@@ -126,16 +126,14 @@ whole thing is live on GitHub Pages with verification gates in CI.
 
 **Investigated 2026-08-17, not started.** The findings below are measured, not estimated — see
 `docs/decisions.md` for the two corrections to what this epic originally assumed.
-- [ ] W9.0 — **Wire `cat-p-applications` to a portal form.** No FORM lists it in `productIds`, and `Portal.jsx:618`
-  scopes the help tree to `form.productIds`, so the whole 44-item Application & Software product is unreachable to
-  a portal visitor. Root cause is a hard-rule-6 smell: the product is declared as a bare string literal
-  (`catalog.js:941`) because `ids.js` has no `P_APPLICATIONS`, so `forms.js` had nothing to reference.
-  **AC:** `P_APPLICATIONS` added to `ids.js` CAT; `form-employee-help` lists it; a smoke guard asserts every root
-  product is reachable from at least one published form. **Do this before W9.1 and W9.2 — both are moot until the
-  product renders at all.**
+- [x] W9.0 — **Wire `cat-p-applications` to a portal form.** DONE, but the gate half of the AC was never
+  written. `P_APPLICATIONS` is in `src/store/seed/ids.js` and `cat-p-applications` is listed on both
+  `form-employee-help` and `form-technology`; all six root products are covered by a published form.
+  `grep productIds test/smoke.js` returns nothing, so the bug can return silently — see W9.7.
 - [ ] W9.1 — General "this application is broken" subform in `src/store/seed/forms.js` — **AC:** no catalog leaf
-  drills to a dead end; every item without its own intake falls back to this one. **29 items are affected, not the
-  ~90 previously recorded** — 28 in Application & Software, 1 in Workplace & Facilities, all `audience: internal`.
+  drills to a dead end; every item without its own intake falls back to this one. **44 items are affected, not the 29 previously
+  recorded** (measured 2026-08-23 against the current seed: 226 authored items, 52 with no intake, 44 with
+  neither an atom nor an intake) — 28 in Application & Software, 1 in Workplace & Facilities, all `audience: internal`.
   8 of them are "Not listed" escape hatches, including `cat-i-apps-not-listed`, the last stop in the whole
   Application & Software branch. No existing subform fits any of them: the nearest candidates either book a
   physical repair (`sf-laptop-repair`) or raise a purchase order (`sf-software-request`) for what is a software
@@ -146,9 +144,74 @@ whole thing is live on GitHub Pages with verification gates in CI.
 - [ ] W9.3 — `LessonRecord` keyed by `knowledgeId` with `source: 'course' | 'deflection' | 'agent_context'` — **AC:** reading an article for deflection counts toward training; the Learning rollup shows where completion came from
 - [ ] W9.4 — Catalog-derived coverage matrix and "generate starter curriculum" — **AC:** shows which catalog items have no atom, and can seed a course from the gaps
 - [ ] W9.5 — Move `prerequisiteIds` off the knowledge atom onto the lesson placement — **AC:** the same atom can be a prerequisite in one course and not another
+- [ ] W9.7 — Smoke guard: every root product is reachable from at least one published form — **AC:** the
+  guard exists in `test/smoke.js` and fails when a product is dropped from every form's `productIds`.
+  This is the unwritten half of W9.0's acceptance criteria.
+- [ ] W9.8 — **A missing `audience` reads as visible to everyone.** 37 of 226 catalog items carry no
+  `audience` key. `Catalog.jsx:869` renders the control as `node.audience || 'internal'` so the editor
+  says Internal; `Portal.jsx:178` returns `true` for a missing value so the runtime shows the item to
+  every audience including external. `test/smoke.js` has zero audience assertions. **AC:** every seeded
+  item carries an explicit audience, `audienceMatch` stops defaulting to visible, and smoke fails on a
+  missing value. Default the failure toward hidden, not leaked.
+- [ ] W9.9 — **Every "Preview in portal" button is dead.** `Forms.jsx:527` navigates to
+  `#/portal?form=<id>` and `:927` to `#/portal?subform=<id>`; `Portal.jsx` never reads `r.params`
+  (grep: zero hits), so it always falls through to the first published form. A draft form cannot be
+  previewed at all. **AC:** the portal honours both params, including for an unpublished draft.
+- [ ] W9.10 — **The subform Builder has no draft.** `Forms.jsx:871` patches the store on every
+  keystroke, so adding a required field to `sf-storefront-bug` takes effect for the next real
+  submission. **AC:** subforms gain the draft/version model knowledge and courses already have.
+- [ ] W9.11 — **On-create business rules never run on a real submission.** All 12 rules in
+  `src/store/seed/rules.js` are `trigger: 'on_create'` and the only executor is the rule tester in
+  `BusinessRules.jsx`; `Portal.submit()` sets a queue from the subform and stops. **AC:** portal
+  submissions run the rule pass, and the record carries the `explain()` trace that produced its queue.
+- [ ] W9.12 — **`asset.catalogItemIds` has no editor.** It is authored only in
+  `src/store/seed/assets.js`; `Assets.jsx:855` renders it read-only and the Catalog panel tells the
+  user links are edited "on the asset record, in the Assets module", which is a screen that does not
+  exist. **AC:** the link is editable from at least one side.
 - [ ] W9.6 — Promote the `SVCSF` service-subform ids into `src/store/seed/ids.js` — **AC:** no service subform id written as a bare string
 
+
+### E12 — Mockup direction, from Phil's review (2026-08-23)
+
+Twenty screens drawn and reviewed with Phil in a private artifact; six lifecycle plans and 36 screen
+specs produced by product teams. **Nothing in this epic is built.** See `docs/design/2026-08-23-*`.
+
+- [ ] W12.1 — **A `class` tier above `product`** — **AC:** `CatalogNode.type` gains `'class'`;
+  `CHILD_TYPE` stops being a 1:1 map so a product may hold categories directly and the subcategory tier
+  is optional; `ENTITIES.class` registered (proposed hue `slate`, all 18 hues are otherwise spoken for);
+  breadcrumbs collapse from the middle past four crumbs.
+- [ ] W12.2 — **`node.ownerId` set on create and shown as inherited** — **AC:** the owner pill renders
+  muted with the parent's name until set locally. The chip exists in `Catalog.jsx:930` and has never
+  rendered, because no seed node carries an owner.
+- [ ] W12.3 — **The readiness strip** — a derived completeness index on the node card at every tier
+  (items · dead ends · audience not set · no intake · no guidance), each count a filter switch —
+  **AC:** computed, never stored; the same five counts drive the pre-publish gate.
+- [ ] W12.4 — **Forms publish as versions and show a delta** — **AC:** publishing promotes v(n) and
+  refusing it never takes v(n−1) down; the screen renders what a stranger gains and loses, not the
+  absolute state; blockers are addressed to the owner who can clear them.
+- [ ] W12.5 — **Audience label `Customers` → `External`** in `AUDIENCE` (`Catalog.jsx:53`) — **AC:**
+  one-word change; the stored value was always `external`. *Customer* becomes a derived state computed
+  from a purchase, never a field.
+- [ ] W12.6 — **Knowledge + Learning merge into `Library`, with `Studio` as the authoring side** —
+  **AC:** one module in the Content nav group; Approvals stops being a module and becomes a Workspace
+  lens; nav goes from 15 items to 12.
+- [ ] W12.7 — **Shared DS components before any area work** — `NodeCard`, `ReadinessStrip`,
+  `AttachDrawer`, `DeltaPanel`, `SelectionBar`, `TraceRail` — **AC:** they exist in `src/ds` with one
+  spelling each. Both critics independently flagged that every area "reuses" components that do not
+  exist, and that without this they get built six times with six different thresholds.
+- [ ] W12.8 — **American spelling of *center*** throughout — **AC:** no `centre` in `src/`.
+- [ ] W12.9 — Draw the remaining 24 screen specs (12 ranked first by the coherence critic) — **AC:**
+  each drawn screen matches its spec in `docs/design/specs/` or the spec is amended to say why not.
+
 ## Held — awaiting Phil's go-ahead
+
+- **The mockup artifact** (private, 20 screens + 6 lifecycle plans) is built and shared with Phil in
+  this session only. It is not cleared for wider sharing and its URL should not be sent onward:
+  `https://claude.ai/code/artifact/12949b78-e9e0-41f9-81e3-846079e11a93`
+- **Two open naming questions.** The `class` tier needs a hue — `slate` is proposed and `slate` is
+  already `release` + `organization`, so every hue in the 18-hue map is now doubled at least once.
+  And "Library" is the applied name for the merged Knowledge + Learning module; the runners-up were
+  Courses, Learn and Knowledge, with the reasoning recorded in the artifact's closing panel.
 
 - **The landing page** (`https://pbueschel.github.io/relayhq/`) is built, live and passing gates,
   but **not cleared for sharing**. Phil's framing was "before we share this out to anyone" — he has

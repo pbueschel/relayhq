@@ -358,3 +358,22 @@ Then E9, starting at **W9.0** (wire `cat-p-applications` to a form), not W9.1.
 
 - The landing page is still HELD for sharing, and its three hand-drawn `<Shot>` mockups are now further
   out of date: they depict the old header, the old alignment AND the old portal home.
+
+## 2026-08-23 — Twenty mockup screens, six lifecycle plans, and eight verified bugs
+
+- **Changed:** No `src/` changes. Design work only, all of it landed in `docs/design/`:
+  `2026-08-23-mockups.md` (the 20 drawn screens and what each argues), `2026-08-23-lifecycle-plans.md`
+  (six product areas: stages, owners, done-means, what is broken today), `specs/2026-08-23-*.md`
+  (42 screen specs — 6 catalog + 36 across the other six areas), `2026-08-23-critiques.md`
+  (two adversarial reviewers over the set). `plan.md` gains **E12** (the mockup direction, nothing
+  built) and **W9.7–W9.12** (bugs measured and verified against the seed this session), and W9.0 is
+  checked off with its missing gate split out as W9.7. W9.1's item count corrected from 29 to 44.
+- **Next:** Draw the 12 screens the coherence critic ranked, in its order, starting with
+  *One atom, three surfaces* (`docs/design/specs/2026-08-23-itil.md`, screen 3) — it draws Rule 0 as
+  geometry and is the one screen the reviewer said should survive if only one did. Before any of it
+  is **built**, land W12.7: the shared DS components (`NodeCard`, `ReadinessStrip`, `AttachDrawer`,
+  `DeltaPanel`, `SelectionBar`, `TraceRail`) exist in no form today and every area's spec assumes them.
+- **Held/blocked:** The mockup artifact is private to Phil and not cleared for sharing — URL in
+  plan.md's Held section, do not send it onward. Two naming questions open: the `class` tier's hue
+  (`slate` proposed; all 18 hues are now doubled at least once) and "Library" as the merged
+  Knowledge + Learning module name.

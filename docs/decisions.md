@@ -538,3 +538,87 @@ correct and leaves the cold ink in place.
 **Note.** The `slate` and `gray` ACCENT hues in the generated `accents.js` are untouched, so muted chips
 keep a cool cast. If that reads wrong next to warm chrome, the fix is `scripts/gen-accents.js` and a
 regenerate, not a hand-edit — `accents.js` is generated.
+
+## 2026-08-23 — A `class` tier sits above `product`; the address is Class › Product › Category › (Subcategory) › Item
+
+- **Why:** Phil's call. The six roots in `CATALOG` are not products in the sense a person means the
+  word — Devices & Hardware, Applications & Software, Microsoft 365 and Network & Security are all
+  products *of one class*, Technology. Adding the tier makes "Technology" and "People & HR" first-class
+  and gives every branch an owner, which is what makes a backlog assignable. The subcategory tier
+  becomes optional in the same change: `CHILD_TYPE` is a 1:1 map today, so a product can only ever hold
+  a subcategory, and Microsoft 365 › Outlook & Teams carries 18 items in one flat list because of it.
+- **Rejected:** Reading "cat/subcat/item" as today's three tiers with no new level — it leaves the
+  flat 18-item branch unfixable and leaves the roots mis-named. Also rejected: showing the class in the
+  portal drill, which would make a customer's journey five taps instead of three. Class is an
+  admin-side grouping.
+
+## 2026-08-23 — The audience control says Internal / External / Both; "customer" becomes a derived state
+
+- **Why:** Phil: "make sure we're listing things as External, not Customers. Customers is derived by
+  adding payment to an item, specifically a course." The stored value was always `external`
+  (`Catalog.jsx:53`); only the label lied. Making *customer* a computed relationship — someone who has
+  bought something — means it can never drift from the truth, and it stops an audience field from being
+  asked to carry a commercial fact.
+- **Rejected:** Keeping "Customers" as the label because the portal calls them customers. An external
+  user who has bought nothing is not a customer, and the paid-course work needs the distinction.
+
+## 2026-08-23 — The shipped guide carousel is not to be redesigned
+
+- **Why:** Phil rejected a two-column redesign of the Stories viewer: "I do not like that you changed
+  the layout of our slide deck, it needs to be changed back to what we have on the github page, but
+  with the comments options built in appropriately." The carousel in `Portal.jsx` — 16:9
+  `object-contain` media, round chevrons, the "3 / 6" counter, caption underneath, dots, hint line,
+  no timer — is settled. New capability goes *below* it, not through it.
+- **Rejected:** The two-column layout (slide left, step list right) and, with it, an invented
+  "counts toward this course" banner on the atom frame. That banner also broke a standing decision:
+  the portal deliberately drops the view count, the objective and the "also a lesson in" banner,
+  because the reader arrived holding a problem. Reading is still recorded as
+  `LessonRecord{ source: 'deflection' }`; it is simply not announced to the reader.
+
+## 2026-08-23 — Completeness is a derived strip on the record, not a report at the end
+
+- **Why:** The first pass at the catalog lifecycle put its only completeness reckoning on the last
+  screen, as a pre-publish gate. That is backwards: it is the reckoning that should order the work.
+  Four or five derived counts now sit on the node card at every tier, each one a filter switch, and the
+  publish gate is those same counts with verbs and an owner attached. Backlogs are ordered by
+  submissions a month that hit the gap, not alphabetically — 44 equal amber chips is a wall of nags.
+- **Rejected:** A separate "health" or "coverage" module. The numbers are only useful standing next to
+  the thing you can fix.
+
+## 2026-08-23 — Publishing promotes a version and renders a delta
+
+- **Why:** Exposure is a difference question — what will a stranger see tomorrow that they cannot see
+  today. Promoting a version rather than flipping `form.published` means a blocking gate is shippable
+  against 44 real dead ends on day one, because refusing v5 never takes v4 down.
+- **Rejected:** Rendering the absolute state of the draft with "Compare with v4" behind a text button,
+  which is what the team's first spec did; and a disabled primary, which hides the blocker count
+  instead of printing it on the button.
+
+## 2026-08-23 — Knowledge + Learning merge into "Library", with "Studio" as the authoring side
+
+- **Why:** Phil: "what other names for Academy can we think of. I'm not a huge fan of Academy."
+  Library is the only candidate true of all four things the module holds — posts, stories, collections
+  *and* courses — it pairs with Studio as reader/author, it carries no school baggage, and it reads the
+  same to a staff member and to someone who paid $249. The name is one variable; the portal tab, the
+  space name and the `Northwind Library Launch` project follow it.
+- **Rejected:** *Courses* (undersells the standalone posts and stories), *Learn* (a verb in a list of
+  nouns, and silent about the half of the module that answers a question fast), *Knowledge* (zero
+  migration but cold as a front door, and it drops the training half back out of the name), and
+  *Academy* (Phil's objection).
+
+## 2026-08-23 — Shared DS components land before any area is built
+
+- **Why:** Both adversarial critics, independently, found that all six area specs "reuse" a node card,
+  a readiness strip, an attach drawer, a delta panel, a selection bar and a trace rail — and that
+  `grep -rn "NodeCard|Readiness|AttachDrawer|SelectionBar|DeltaPanel" src/` returns essentially
+  nothing. Left alone, five specs order the same change to `Breadcrumbs` with four different collapse
+  thresholds, and the attach drawer ships as three different surfaces.
+- **Rejected:** Building area by area and extracting the components afterwards. The first critique
+  showed the divergence already present in the specs, before a line was written.
+
+## 2026-08-23 — American spelling of "center"
+
+- **Why:** Phil's call. Applied across the mockups (187 instances). The repo's own strings still say
+  *centre* — "Employee Help Centre", "help centre" in `seed/forms.js` and `Portal.jsx` — and should
+  follow when W12.8 is built.
+- **Rejected:** Leaving the mockups British to match the current seed.
