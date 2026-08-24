@@ -3,6 +3,40 @@
 *Written 2026-08-23, after the mockup and lifecycle-plan work. Use this prompt to start a
 fresh session on journeys. Read it end to end before running it.*
 
+## Paste this into a fresh session to start
+
+```
+Work in ~/Documents/GitHub/relayhq. Read CLAUDE.md, plan.md, docs/decisions.md, then
+docs/playbooks/user-journeys.md — that playbook is your instruction set for this session.
+Follow the prompt inside it exactly.
+
+Context so you do not rediscover it: RelayHQ is three products on one substrate — internal
+service management, external customer service, and a training platform — and every decision
+must hold for all three. The design direction is settled and recorded in docs/design/2026-08-23-*
+(20 drawn screens, six lifecycle plans, 42 screen specs, two critiques). Design inside it; do
+not relitigate it. Rule 0 — an atom is authored once and referenced everywhere, never copied —
+cannot be traded away. The mockup artifact is HELD: do not send its URL to anyone.
+
+Build the user-journey layer: every part of every module. Use a workflow with an agent team —
+a planner and a designer per journey cluster, then two adversarial critics over the whole set.
+Budget roughly 2–3M subagent tokens. Both critics returned "rework" on the first pass of the
+lifecycle work and were right both times; expect the same and do the second pass rather than
+shipping the first.
+
+Measure, do not estimate. Every count you write must come from reading the seed and must cite
+the file. The last pass corrected plan.md from 29 dead ends to 44 by counting.
+
+Deliver docs/design/journeys/<date>-*.md per cluster, plus <date>-journey-map.md carrying the
+coverage matrix (module x journeys in / out), the joins that work, the joins that are missing,
+and every BREAKS line collected into one list ordered by how many journeys hit it — that list
+is the build backlog and it is the point of the exercise. Then propose the plan.md work items
+it implies, with acceptance criteria.
+
+Do not write any application code. Finish with /wrap-session.
+```
+
+---
+
 ## What a journey is here, and what it is not
 
 The repo already has two of the three layers:
