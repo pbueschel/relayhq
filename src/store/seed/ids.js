@@ -329,6 +329,27 @@ export const MDL = {
   IPAD:     'mdl-ipad',
 };
 
+/* Hardware UNITS, as opposed to models.
+ *
+ * Individual units are declared in assets.js and re-exported here — the same
+ * arrangement people.js has — because service records now point at them: a
+ * ticket names the machine it is about, and a change names the units it
+ * touches. Only the units referenced from outside the assets domain are listed;
+ * the rest of the estate stays private to assets.js. */
+export const AST = {
+  LT_0142: 'ast-lt-0142',   // MacBook Pro 16" — Mike Chen, NYC
+  LT_0143: 'ast-lt-0143',   // MacBook Pro 16" — Jennifer Lopez, NYC
+  LT_0151: 'ast-lt-0151',   // MacBook Pro 14" — Lisa Park, Austin
+  LT_0158: 'ast-lt-0158',   // MacBook Pro 14" — Sam Whitfield, Austin
+  LT_0163: 'ast-lt-0163',   // Latitude 7440 — Devon Okafor, Austin
+  LT_0170: 'ast-lt-0170',   // ThinkPad X1 Carbon — Priya Raman, Austin
+  LT_0171: 'ast-lt-0171',   // MacBook Pro 14" — Tom Alvarez, remote
+  LT_0177: 'ast-lt-0177',   // MacBook Pro 14" — Alex Rivera, Chicago
+  LT_0180: 'ast-lt-0180',   // MacBook Pro 14" — Emma Williams, Chicago
+  LT_0181: 'ast-lt-0181',   // MacBook Pro 14" — Michael Garcia, Chicago
+  LT_0184: 'ast-lt-0184',   // Latitude 7440 — Patricia Davis, Chicago
+};
+
 export const LIC = {
   MS365_E3:    'lic-ms365-e3',
   FIGMA:       'lic-figma',

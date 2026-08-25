@@ -191,6 +191,42 @@
  * @property {'draft'|'published'} status
  */
 
+/**
+ * ============================================================================
+ * READING AN ATOM IS AN EVENT, AND IT IS RECORDED ONCE
+ * ============================================================================
+ * A `LessonRecord` says: this person read this atom, at this time, and THIS is
+ * the surface they read it on. That last field is the whole point.
+ *
+ * The thesis is that one authored atom serves deflection, agent enablement and
+ * training at once (Rule 0). Until reading was recorded, that claim could only
+ * be argued: a customer read the guide that answered their question in the help
+ * centre and nothing counted it — not toward the course the atom is a lesson
+ * in, not toward deflection. The record closes that loop WITHOUT copying the
+ * atom, because it carries the atom's id rather than its content.
+ *
+ * `source` is what makes the rollup honest. The same `knowledgeId` appearing
+ * three times with three sources is one atom read three ways, which is the
+ * product working, not duplication.
+ *
+ * `personId` is a `usr-` id from `directory` OR a `con-` id from `contacts`.
+ * External readers count: a customer's admin reading the webhook guide in the
+ * help centre is progress against the Customer Admin course they are enrolled
+ * on, and the Academy has to be able to say so.
+ *
+ * `courseId` is set only when `source` is 'course' — a deflection read has no
+ * course behind it, and inventing one would attribute progress to a course the
+ * reader never opened.
+ *
+ * @typedef {Object} LessonRecord
+ * @property {string} id
+ * @property {string} knowledgeId          the atom that was read — never a copy of it
+ * @property {string} personId             a `usr-` or a `con-` id; external readers count
+ * @property {'course'|'deflection'|'agent_context'} source  which surface it was read on
+ * @property {string|null} courseId        set only when source is 'course'
+ * @property {string} at                   ISO timestamp
+ */
+
 export const STATE_KEYS = /** @type {const} */ ([
   // people
   'currentUser', 'agents', 'directory', 'contacts', 'organizations', 'jobFunctions',
@@ -209,7 +245,7 @@ export const STATE_KEYS = /** @type {const} */ ([
   // assets
   'assets', 'assetModels', 'locations', 'contracts',
   // learning
-  'curricula', 'courses', 'enrollments',
+  'curricula', 'courses', 'enrollments', 'lessonRecords',
   // system
   'activity', 'settings',
 ]);

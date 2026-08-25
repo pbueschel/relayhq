@@ -25,6 +25,7 @@ import {
   APPROVER_KINDS, STAGE_RULES, TIMEOUT_ACTIONS,
   resolveApprovers, describeApprover, startApproval, progress,
 } from '@/lib/approvals.js';
+import { runRules } from '@/lib/rules.js';
 import { navigate } from '@/lib/router.js';
 import { Q, USR, SF, CAT } from '@/store/seed/ids.js';
 
@@ -36,6 +37,10 @@ import { Q, USR, SF, CAT } from '@/store/seed/ids.js';
  * per-row trace from explain(), and then APPLIES the matched actions in order
  * so you can see the record that comes out the other end — including which rule
  * set which field, and the General-queue fallback when nothing routed it.
+ *
+ * The executor itself is '@/lib/rules.js', not this file. It used to live here,
+ * which meant the only way to run rules on a real submission was for one view
+ * to import another. Same function, same output, one home.
  *
  * Routing is derived, never authored here. One source of truth: a request form's
  * routing.queueId. The Routing tab walks the catalog and reports what that
@@ -64,7 +69,12 @@ const TRIGGERS = [
   { value: 'on_create',        label: 'On create',    icon: Plus,       hint: 'Record submitted' },
   { value: 'on_update',        label: 'On update',    icon: Pencil,     hint: 'Any field edited' },
   { value: 'on_status_change', label: 'Status change', icon: ArrowRight, hint: 'Status moves' },
-  { value: 'scheduled',        label: 'Scheduled',    icon: Clock,      hint: 'Hourly tick' },
+  /* `noRunner` — nothing in src/ holds a timer, so a scheduled rule fires only
+   * when somebody presses Test. The hint and the row chip say that instead of
+   * promising an hourly tick that never comes; a real scheduler would also have
+   * to replay over the seeded tickets, which would reclassify records the specs
+   * were written against. Authorable, testable, and honest about not running. */
+  { value: 'scheduled',        label: 'Scheduled',    icon: Clock,      hint: 'Runs only in the tester', noRunner: true },
 ];
 
 const TRIGGER_BY_VALUE = TRIGGERS.reduce((acc, t) => { acc[t.value] = t; return acc; }, {});
@@ -192,55 +202,6 @@ function fmtValue(v) {
   if (typeof v === 'boolean') return v ? 'true' : 'false';
   if (v === '') return 'empty';
   return String(v);
-}
-
-/* --- rule execution --- */
-
-/**
- * Run the enabled rules whose trigger matches `event`, in order, and apply their
- * actions. Later rules overwrite earlier ones, which is why order is editable —
- * so the outcome panel records WHICH rule set each field.
- */
-function runRules(rules, ctx, event) {
-  const results = [];
-  const outcome = {
-    priority: { value: ctx?.ticket?.priority ?? null, by: 'the submitted record' },
-    queueId: { value: ctx?.ticket?.queueId ?? null, by: null },
-    assigneeId: { value: null, by: null },
-    labels: (ctx?.ticket?.labels || []).map((label) => ({ label, by: 'the submitted record' })),
-    approvals: [],
-    tasks: [],
-    notifications: [],
-    automations: [],
-  };
-
-  for (const rule of rules) {
-    if (!rule.enabled) { results.push({ rule, state: 'disabled' }); continue; }
-    if (rule.trigger !== event) { results.push({ rule, state: 'other_trigger' }); continue; }
-    const trace = explain(rule.conditions, ctx);
-    const matched = evaluate(rule.conditions, ctx);
-    results.push({ rule, state: matched ? 'fired' : 'skipped', trace });
-    if (!matched) continue;
-
-    for (const action of rule.actions || []) {
-      switch (action.type) {
-        case 'set_priority': outcome.priority = { value: action.priority, by: rule.name }; break;
-        case 'assign_queue': outcome.queueId = { value: action.queueId, by: rule.name }; break;
-        case 'assign_user':  outcome.assigneeId = { value: action.userId, by: rule.name }; break;
-        case 'add_label':
-          if (!outcome.labels.some((l) => l.label === action.label)) {
-            outcome.labels.push({ label: action.label, by: rule.name });
-          }
-          break;
-        case 'start_approval': outcome.approvals.push({ policyId: action.policyId, by: rule.name }); break;
-        case 'create_task': outcome.tasks.push({ title: action.title, assigneeId: action.assigneeId, by: rule.name }); break;
-        case 'notify': outcome.notifications.push({ target: action.target, message: action.message, by: rule.name }); break;
-        case 'run_automation': outcome.automations.push({ automationId: action.automationId, by: rule.name }); break;
-        default: break;
-      }
-    }
-  }
-  return { results, outcome };
 }
 
 /* --- routing derivation --- */
@@ -1019,6 +980,9 @@ function RulesTab({ data, tabs }) {
                       <>
                         <span className={cx('text-[11px] tabular-nums w-5 text-right', t.textMuted)}>{i + 1}</span>
                         <Chip accent={rule.enabled ? 'sky' : 'gray'} icon={TrigIcon}>{trig.label}</Chip>
+                        {rule.enabled && trig.noRunner && (
+                          <Chip accent="amber" icon={AlertTriangle}>Never fires on its own</Chip>
+                        )}
                         {/* The row itself opens the editor, so inline controls must not bubble. */}
                         <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
                           <Toggle

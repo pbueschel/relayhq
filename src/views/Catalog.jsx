@@ -48,10 +48,16 @@ const NODE_ICON = { product: Folder, subcategory: Layers, item: Circle };
 const NODE_KIND = { product: 'product', subcategory: 'subcategory', item: 'item' };
 const CHILD_TYPE = { product: 'subcategory', subcategory: 'item' };
 
+/* `external`, never "Customers": the stored value was always `external`, and a
+ * customer is a state derived from a purchase rather than an audience a node is
+ * published to. `unset` is not a fourth choice — it is the absence of one, and
+ * it is listed here so a node that declares nothing can be NAMED on screen and
+ * in the filter instead of being folded into Internal. */
 const AUDIENCE = {
-  internal: { value: 'internal', label: 'Internal',  hue: 'slate',  icon: Building2, hint: 'Employees' },
-  external: { value: 'external', label: 'Customers', hue: 'green',  icon: Globe,     hint: 'Help centre' },
-  both:     { value: 'both',     label: 'Both',      hue: 'violet', icon: Users,     hint: 'Staff + customers' },
+  internal: { value: 'internal', label: 'Internal',  hue: 'slate',  icon: Building2,  hint: 'Employees' },
+  external: { value: 'external', label: 'External',  hue: 'green',  icon: Globe,      hint: 'Help centre' },
+  both:     { value: 'both',     label: 'Both',      hue: 'violet', icon: Users,      hint: 'Staff + customers' },
+  unset:    { value: 'unset',    label: 'Not set',   hue: 'amber',  icon: AlertCircle, hint: 'No audience declared' },
 };
 
 const AUDIENCE_TILES = [AUDIENCE.internal, AUDIENCE.external, AUDIENCE.both].map(a => ({
@@ -59,7 +65,21 @@ const AUDIENCE_TILES = [AUDIENCE.internal, AUDIENCE.external, AUDIENCE.both].map
 }));
 
 function audienceMeta(value) {
-  return AUDIENCE[value] || AUDIENCE.internal;
+  return AUDIENCE[value] || AUDIENCE.unset;
+}
+
+/**
+ * The audience a node can be FILTERED and COUNTED by. An undeclared node is
+ * `unset` and nothing else: coercing it to Internal made the editor and the
+ * filter agree with each other and disagree with the runtime, where an
+ * undeclared node was shown to everyone — so an author filtering by Internal
+ * was shown rows the help centre was publishing. `audienceMatch()` in Portal.jsx
+ * now fails an undeclared record toward hidden, so all three surfaces agree
+ * again; they agree because this one NAMES the absence rather than inventing a
+ * value for it, which is what the filter and the chip need to say out loud.
+ */
+function audienceValue(node) {
+  return node.audience || 'unset';
 }
 
 /* The two knowledge formats, spelled the same way the Knowledge module spells
@@ -99,6 +119,23 @@ function findTrail(nodes, id, trail = []) {
     if (hit) return hit;
   }
   return null;
+}
+
+/**
+ * Who owns a node. Ownership INHERITS: a node without an `ownerId` of its own
+ * belongs to the nearest ancestor that has one, which is how the estate already
+ * reads `managedById` (`responsibleFor()` in Assets.jsx). `from` is the ancestor
+ * it came from, and it is what the pill names — an owner shown with no
+ * indication that it was inherited reads as a local assignment nobody made.
+ */
+function ownerOf(trail) {
+  const chain = trail || [];
+  const self = chain[chain.length - 1];
+  if (self?.ownerId) return { id: self.ownerId, from: null };
+  for (let i = chain.length - 2; i >= 0; i -= 1) {
+    if (chain[i].ownerId) return { id: chain[i].ownerId, from: chain[i] };
+  }
+  return { id: null, from: null };
 }
 
 function updateNode(nodes, id, patch) {
@@ -220,6 +257,20 @@ function labelOf(record, fallback) {
   return record?.title || record?.name || record?.label || fallback;
 }
 
+/**
+ * What an asset is CALLED. No asset carries a title, a name or a label, so
+ * `labelOf` returned the raw id for every one of the 52 — a licence row read
+ * `lic-figma` on both of its lines. A licence is its product, a unit is its
+ * asset tag and the model it is an instance of, and both are spelled here the
+ * way `Assets.jsx` spells them so a row means the same thing in both modules.
+ */
+function assetLabel(asset, models) {
+  if (asset.kind === 'software') return asset.product || asset.id;
+  const model = (models || []).find(m => m.id === asset.modelId);
+  return [asset.assetTag, model ? `${model.manufacturer} ${model.name}` : null]
+    .filter(Boolean).join(' · ') || asset.id;
+}
+
 /* ==================================================================== *
  * View
  * ==================================================================== */
@@ -233,6 +284,9 @@ export default function Catalog({ route }) {
   const subforms = useStore(s => s.subforms);
   const courses = useStore(s => s.courses);
   const assets = useStore(s => s.assets);
+  // Hardware names itself through its model — the unit carries a tag and a
+  // serial, never a product name.
+  const assetModels = useStore(s => s.assetModels);
   const queues = useStore(s => s.queues);
   const directory = useStore(s => s.directory);
   // The author owns what they create here. Read it from state rather than
@@ -376,6 +430,10 @@ export default function Catalog({ route }) {
       name: type === 'subcategory' ? 'New subcategory' : 'New item',
       type,
       audience: parent.audience || 'internal',
+      /* Null, not the author: a child is OWNED BY ITS PARENT until someone says
+         otherwise, and stamping the creator here would make every new node a
+         local assignment and the inherited state unreachable. */
+      ownerId: null,
       description: '',
       ...(type === 'subcategory' ? { children: [] } : { knowledgeIds: [], subformIds: [] }),
     };
@@ -391,6 +449,8 @@ export default function Catalog({ route }) {
       name: 'New product',
       type: 'product',
       audience: 'internal',
+      // A root has nothing to inherit from, so the author owns what they made.
+      ownerId: currentUser?.id || null,
       description: '',
       children: [],
     };
@@ -398,7 +458,7 @@ export default function Catalog({ route }) {
     setExpanded(prev => new Set(prev).add(product.id));
     select(product.id);
     setEditingNode({ id: product.id, value: product.name });
-  }, [select]);
+  }, [currentUser, select]);
 
   const removeSelected = useCallback((node) => {
     const parent = (findTrail(catalog, node.id) || []).slice(-2, -1)[0];
@@ -437,7 +497,7 @@ export default function Catalog({ route }) {
    * filterTree does with its children.
    */
   const matchNode = useCallback((node) => {
-    if (!passes(filters.audience, node.audience || 'internal')) return false;
+    if (!passes(filters.audience, audienceValue(node))) return false;
     const itemFilters = (filters.content?.length || 0) + (filters.assets?.length || 0);
     if (node.type !== 'item') return itemFilters === 0;
     if (!passes(filters.content, contentOf(node))) return false;
@@ -456,13 +516,15 @@ export default function Catalog({ route }) {
    * option tells you how many items exist rather than how many survive the
    * filters you have already set — the latter reads as options vanishing. */
   const FILTER_DEFS = useMemo(() => {
-    const byAudience = optionCounts(allItems, n => n.audience || 'internal');
+    const byAudience = optionCounts(allItems, audienceValue);
     const byContent = optionCounts(allItems, n => contentOf(n));
     const byAssets = optionCounts(allItems, n => assetLinkOf(n, assets));
     return [
       {
         id: 'audience', label: 'Audience', icon: Users,
-        options: [AUDIENCE.internal, AUDIENCE.external, AUDIENCE.both].map(a => ({
+        /* "Not set" is an option because it is a real state of the catalog and
+         * the one an author has to clear before publishing. */
+        options: [AUDIENCE.internal, AUDIENCE.external, AUDIENCE.both, AUDIENCE.unset].map(a => ({
           value: a.value, label: a.label, count: byAudience.get(a.value) || 0,
         })),
       },
@@ -548,6 +610,7 @@ export default function Catalog({ route }) {
               subforms={subforms}
               courses={courses}
               assets={assets}
+              assetModels={assetModels}
               queues={queues}
               directory={directory}
               editingInPane={editingNodeInPane}
@@ -863,10 +926,13 @@ function DetailHeader({ node, trail, onSelect, editingInPane, setEditingInPane, 
             <EntityTag kind={node.type} />
             {/* Audience is a THREE-WAY CHOICE, not a fact, so it is a control —
                 and at 30px it belongs on the identity row rather than in a panel
-                of its own the height of a card. */}
+                of its own the height of a card. And no fallback value: a node
+                that declares no audience shows NO tile selected, because a
+                control saying Internal without a write is the editor asserting
+                something the record does not say. */}
             <SubTabs
               inline
-              value={node.audience || 'internal'}
+              value={node.audience || null}
               onChange={(value) => onPatch(node.id, { audience: value })}
               items={AUDIENCE_TILES.map(x => ({ value: x.value, label: x.label, icon: x.icon, accent: x.accent }))}
             />
@@ -926,7 +992,8 @@ function BranchDetail({
   const childType = CHILD_TYPE[node.type];
   const counts = countTree(node);
   const refs = collectRefs(node);
-  const owner = (directory || []).find(p => p.id === node.ownerId);
+  const owned = ownerOf(trail);
+  const owner = (directory || []).find(p => p.id === owned.id);
 
   return (
     <>
@@ -944,11 +1011,15 @@ function BranchDetail({
             <Stat label="knowledge atoms" value={refs.knowledge.size} accent="blue" icon={BookOpen} />
             <Stat label="request forms" value={refs.subforms.size} accent="purple" icon={FileQuestion} />
             {refs.gaps > 0 && <Stat label="items with no knowledge" value={refs.gaps} accent="amber" icon={AlertCircle} />}
+            {/* Muted, and named as the parent's, while it is inherited — the
+                pill has to say where the name came from or a whole branch reads
+                as individually assigned. */}
             {owner && (
               <span className={cx('flex items-center gap-2 px-3 py-2 rounded-xl border', t.bgCard, t.borderLight)}>
                 <Avatar name={owner.name} size="sm" />
                 <span className={cx('text-xs', t.textMuted)}>owner</span>
-                <span className={cx('text-sm', t.text)}>{owner.name}</span>
+                <span className={cx('text-sm', owned.from ? t.textMuted : t.text)}>{owner.name}</span>
+                {owned.from && <span className={cx('text-xs', t.textMuted)}>via {owned.from.name}</span>}
               </span>
             )}
           </div>
@@ -1066,7 +1137,7 @@ function ContentActions({ kind, itemId, onCreate, onAttach }) {
 }
 
 function ItemDetail({
-  node, trail, knowledge, subforms, courses, assets, queues, onSelect, onCopy,
+  node, trail, knowledge, subforms, courses, assets, assetModels, queues, onSelect, onCopy,
   onDelete, onAttach, onCreate, editingInPane, setEditingInPane, onRename, onPatch,
 }) {
   const { t } = useTheme();
@@ -1168,7 +1239,7 @@ function ItemDetail({
             </div>
           ) : (
             <div className={cx('divide-y px-4', t.border)}>
-              {linkedAssets.map(asset => <AssetRow key={asset.id} asset={asset} />)}
+              {linkedAssets.map(asset => <AssetRow key={asset.id} asset={asset} models={assetModels} />)}
             </div>
           )}
         </Panel>
@@ -1264,20 +1335,35 @@ function SubformRow({ id, record, queues, onDetach }) {
   );
 }
 
-function AssetRow({ asset }) {
+function AssetRow({ asset, models }) {
   const { t, e } = useTheme();
   const kind = asset.kind === 'software' ? 'software' : 'hardware';
   const c = e(kind);
   const Icon = kind === 'software' ? Key : Monitor;
+  const label = assetLabel(asset, models);
+  const sub = kind === 'software'
+    ? [asset.vendor, asset.version].filter(Boolean).join(' · ')
+    : asset.serial ? `S/N ${asset.serial}` : '';
+
   return (
-    <div className={cx('flex items-center gap-3', DENSITY.rowPad)}>
+    /* The row OPENS THE UNIT, the same way KnowledgeRow opens the atom — the
+       estate is the other half of what this item means, and an inert row made
+       the panel a list of ids to go and look up by hand. */
+    <div className={cx('group flex items-center gap-3', DENSITY.rowPad, t.bgHover)}>
       <span className={cx('w-1 self-stretch min-h-8 rounded-full flex-shrink-0', c.rail)} />
+      <button
+        onClick={() => navigate('assets', kind, asset.id)}
+        title={`Open ${label}`}
+        className="flex-1 flex items-center gap-3 min-w-0 text-left cursor-pointer"
+      >
       <Icon size={ICON.base} className={cx(c.fg, 'flex-shrink-0')} />
       <div className="flex-1 min-w-0">
-        <p className={cx('text-sm font-medium truncate', t.text)}>{labelOf(asset, asset.id)}</p>
-        <p className={cx('text-xs truncate', t.textMuted)}>{asset.tag || asset.assetTag || asset.serial || asset.id}</p>
+        <p className={cx('text-sm font-medium truncate', t.text)}>{label}</p>
+        <p className={cx('text-xs truncate', t.textMuted)}>{sub || asset.id}</p>
       </div>
+      </button>
       {asset.status && <StatusPill status={asset.status} />}
+      <ChevronRight size={ICON.base} className={cx('flex-shrink-0', t.textMuted)} />
     </div>
   );
 }

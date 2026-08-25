@@ -6,10 +6,11 @@ import {
   Timer, Send, ListChecks, Heading1, List, ListOrdered, Quote, Minus, Users,
   Tag, Play, Crown, MapPin, ShieldCheck, Check, CornerDownRight, Briefcase,
   MonitorSmartphone, Star, Pause, Trash2, X, Hash, Target, ShoppingCart,
+  BookOpen, Monitor, Key,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON, DENSITY, PRIORITY, STATUS,
-  SLA_STATE, statusMeta, priorityMeta,
+  SLA_STATE, statusMeta, priorityMeta, entityHue,
   Button, IconButton, Chip, ChipGroup, StatusPill, PriorityFlag,
   EntityTag, Avatar, EmptyState, Card, Panel, Section, GroupLabel,
   ListRow, Stat, Banner, Divider,
@@ -23,6 +24,8 @@ import { useStore, patchIn, addTo, uid, NOW } from '@/store/store.js';
 import { navigate } from '@/lib/router.js';
 import { canDecide, decide, progress, startApproval, matchingPolicies } from '@/lib/approvals.js';
 import { raiseServiceRequest, nextTicketKey } from '@/lib/servicerequest.js';
+import { resolveSlaPolicy } from '@/lib/sla.js';
+import { readsBy, creditOf } from '@/lib/reads.js';
 import { LOC } from '@/store/seed/ids.js';
 
 /**
@@ -104,12 +107,21 @@ const LOCATION_NAMES = {
   [LOC.REMOTE]: 'Remote / home office',
 };
 
+/**
+ * The link types this view can draw and open. A type NOT in this map is drawn as
+ * unresolved rather than falling back to `ticket` — see `LinkedItems`.
+ *
+ * `asset` is the base entry for both halves of the estate; a unit and a licence
+ * are different entities living on different tabs, so `assetView()` refines it
+ * from the record itself.
+ */
 const LINK_META = {
-  problem:  { label: 'Problem',  accent: 'fuchsia', icon: AlertOctagon, section: 'problems' },
-  change:   { label: 'Change',   accent: 'orange',  icon: GitBranch,    section: 'changes' },
-  ticket:   { label: 'Ticket',   accent: 'rose',    icon: Inbox,        section: 'workspace' },
-  approval: { label: 'Approval', accent: 'amber',   icon: Stamp,        section: 'approvals' },
-  task:     { label: 'Task',     accent: 'teal',    icon: CheckSquare,  section: 'workspace' },
+  problem:  { label: 'Problem',  accent: 'fuchsia', icon: AlertOctagon,      section: 'problems' },
+  change:   { label: 'Change',   accent: 'orange',  icon: GitBranch,         section: 'changes' },
+  ticket:   { label: 'Ticket',   accent: 'rose',    icon: Inbox,             section: 'workspace' },
+  approval: { label: 'Approval', accent: 'amber',   icon: Stamp,             section: 'approvals' },
+  task:     { label: 'Task',     accent: 'teal',    icon: CheckSquare,       section: 'workspace' },
+  asset:    { label: 'Asset',    accent: 'cyan',    icon: MonitorSmartphone, section: 'assets' },
 };
 
 const SLASH_BLOCKS = [
@@ -224,22 +236,15 @@ function clockState({ startAt, dueAt, metAt, now, paused, stopped }) {
  * the record wins, then the customer's plan, then the internal policy. The
  * panel says which one it used, because "why is this ticket on a one-hour
  * clock?" is a question every support lead asks in week one.
+ *
+ * The ORDER itself now lives in '@/lib/sla.js', because intake has to stamp the
+ * same policy this function would have resolved — every portal submission wrote
+ * `slaPolicyId: null` while the desk re-derived a clock on every render. Two
+ * callers, one order.
  */
 function slaFor(ticket, slaPolicies, organizations, now) {
   if (!ticket) return null;
-  const policies = slaPolicies || [];
-  const org = ticket.orgId ? (organizations || []).find(o => o.id === ticket.orgId) : null;
-
-  let policy = policies.find(p => p.id === ticket.slaPolicyId) || null;
-  let basis = policy ? 'record' : null;
-  if (!policy && org) {
-    policy = policies.find(p => p.appliesTo?.kind === 'plan' && p.appliesTo.plan === org.plan) || null;
-    if (policy) basis = 'plan';
-  }
-  if (!policy) {
-    policy = policies.find(p => p.appliesTo?.kind === 'internal') || null;
-    if (policy) basis = 'internal';
-  }
+  const { policy, basis, org } = resolveSlaPolicy(ticket, slaPolicies, organizations) || {};
   if (!policy) return null;
 
   const target = policy.targets?.[ticket.priority]
@@ -250,7 +255,13 @@ function slaFor(ticket, slaPolicies, organizations, now) {
   const group = statusMeta(ticket.status).group;
   const stopped = DONE_GROUPS.includes(group);
   const paused = !stopped && PAUSED_STATUSES.includes(ticket.status);
-  const closedAt = stopped ? parseDate(ticket.updatedAt) : null;
+  /* The moment the clock stopped comes off `resolvedAt` and nowhere else. It
+   * used to be substituted from `updatedAt`, so one internal note added to a
+   * ticket that closed comfortably inside its target moved the stamp to today
+   * and flipped the historical verdict from met to breached — the record
+   * rewriting its own past because somebody commented on it. A stopped ticket
+   * with no stamp is left unmeasured rather than measured against a guess. */
+  const closedAt = stopped ? parseDate(ticket.resolvedAt) : null;
 
   const first = clockState({
     startAt: created,
@@ -279,6 +290,31 @@ function slaOverall(sla) {
   if (sla.atRisk) return 'at_risk';
   return 'ok';
 }
+
+/**
+ * The bucket the desk filters on, and the reason it is not `slaOverall`.
+ *
+ * `slaOverall` reports a STOPPED ticket as `ok`, because its clock is not
+ * running — it is neither breaching nor safe. A triage bench has to tell those
+ * apart, so the stopped ones get their own value instead of being counted as
+ * within target. Over the seed: 6 breached, 1 at risk, 3 paused, 5 stopped, 8 ok.
+ */
+function slaBucket(sla) {
+  if (!sla) return null;
+  if (sla.stopped) return 'stopped';
+  return slaOverall(sla);
+}
+
+/* Four of the five labels are the DS's own, so the filter option and the chip on
+ * the record read identically. Only `stopped` is local, because SLA_STATE has no
+ * word for a clock that finished. */
+const SLA_BUCKETS = [
+  { value: 'breached', label: SLA_STATE.breached.label },
+  { value: 'at_risk',  label: SLA_STATE.at_risk.label },
+  { value: 'paused',   label: SLA_STATE.paused.label },
+  { value: 'ok',       label: SLA_STATE.ok.label },
+  { value: 'stopped',  label: 'Clock stopped' },
+];
 
 function slaBasisNote(sla) {
   if (!sla) return '';
@@ -418,6 +454,10 @@ function ticketItem(ticket, data, now) {
     overdue: !!sla?.breached,
     atRisk: !!sla?.atRisk,
     done: DONE_GROUPS.includes(group),
+    /* The desk's SLA filter reads this. Only tickets carry it, so filtering to
+     * "Breached" narrows to the breaching TICKETS rather than mixing in tasks
+     * that have no clock at all. */
+    slaState: slaBucket(sla),
     labels: ticket.labels || [],
     searchText: [ticket.key, ticket.title, ticket.description, requester?.name, requester?.org?.name, queue?.name, (ticket.labels || []).join(' ')].join(' ').toLowerCase(),
     record: ticket,
@@ -503,7 +543,7 @@ function approvalItem(request, data, now) {
   };
 }
 
-function learningItem(enrollment, data, now) {
+function learningItem(enrollment, data, now, reads) {
   const courseId = enrollment.courseId || enrollment.course || null;
   const course = courseId ? (data.courses || []).find(c => c.id === courseId) : null;
   const curriculum = enrollment.curriculumId
@@ -517,9 +557,14 @@ function learningItem(enrollment, data, now) {
 
   // Progress is derived from the lessons actually completed rather than stored
   // twice — the enrollment already knows which knowledge atoms the learner has
-  // finished, and a second `progress` number would only drift from it.
-  const totalLessons = (course?.modules || []).reduce((n, m) => n + (m.lessonIds || []).length, 0);
-  const doneLessons = (enrollment.completedLessonIds || []).length;
+  // finished, and a second `progress` number would only drift from it. It
+  // CREDITS EVERY SURFACE the atom was read on, through the same derivation the
+  // Learning module runs: reading the guide in the help centre is the reading
+  // the course asks for. Counting `completedLessonIds` alone put enr-cole-launch
+  // at 0% on this row and 75% in Learning, for one record nobody had touched.
+  const credit = creditOf(enrollment, course, reads);
+  const totalLessons = credit.total;
+  const doneLessons = credit.credited.size;
   const pct = Number.isFinite(Number(enrollment.progress))
     ? Number(enrollment.progress)
     : (totalLessons > 0 ? (doneLessons / totalLessons) * 100 : null);
@@ -669,6 +714,9 @@ export default function Workspace({ route }) {
     tasks: s.tasks,
     approvals: s.approvals,
     enrollments: s.enrollments,
+    /* Reads, because progress on a training row credits every surface the atom
+     * was read on — the same count '@/lib/reads.js' gives the Learning module. */
+    lessonRecords: s.lessonRecords,
     courses: s.courses,
     curricula: s.curricula,
     projects: s.projects,
@@ -686,6 +734,10 @@ export default function Workspace({ route }) {
     problems: s.problems,
     changes: s.changes,
     locations: s.locations,
+    /* The ticket's catalog address and the atoms it reaches: an agent's answer
+     * to "what do we already know about this?" is one id-hop away on the record. */
+    catalog: s.catalog,
+    knowledge: s.knowledge,
   }));
 
   const meId = data.currentUser?.id || null;
@@ -706,7 +758,10 @@ export default function Workspace({ route }) {
     for (const ticket of data.tickets || []) out.push(ticketItem(ticket, data, now));
     for (const task of data.tasks || []) out.push(taskItem(task, data, now));
     for (const req of data.approvals || []) out.push(approvalItem(req, data, now));
-    for (const enr of data.enrollments || []) out.push(learningItem(enr, data, now));
+    /* Built once for the whole list rather than per enrolment — the index is
+     * over every read in the store and there are 37 training rows. */
+    const reads = readsBy(data.lessonRecords);
+    for (const enr of data.enrollments || []) out.push(learningItem(enr, data, now, reads));
     return out;
   }, [data, now]);
 
@@ -719,6 +774,7 @@ export default function Workspace({ route }) {
       if (!passes(filters.status, item.status)) return false;
       if (!passes(filters.priority, item.priority)) return false;
       if (!passes(filters.due, dueBucket(item, now))) return false;
+      if (!passes(filters.sla, item.slaState)) return false;
       // Search layers ON TOP of the filters rather than replacing them.
       if (needle && !item.searchText.includes(needle)) return false;
       return true;
@@ -802,6 +858,7 @@ export default function Workspace({ route }) {
     const byStatus = optionCounts(items, i => i.status);
     const byPriority = optionCounts(items, i => i.priority);
     const byDue = optionCounts(items, i => dueBucket(i, now));
+    const bySla = optionCounts(items, i => i.slaState);
     const count = (pred) => items.filter(pred).length;
 
     return [
@@ -829,6 +886,13 @@ export default function Workspace({ route }) {
       {
         id: 'due', label: 'Due', icon: AlertTriangle,
         options: BUCKET_ORDER.map(b => ({ value: b, label: BUCKET_LABEL[b], count: byDue.get(b) || 0 })),
+      },
+      /* The triage bench. "Due" buckets by calendar date and mixes clocks with
+       * tasks; this buckets by the promise, so the breaching work can be pulled
+       * together in one click instead of being read off six separate rows. */
+      {
+        id: 'sla', label: 'SLA', icon: Timer,
+        options: SLA_BUCKETS.map(b => ({ ...b, count: bySla.get(b.value) || 0 })),
       },
     ];
   }, [items, data.queues, statusOptions, meId, now]);
@@ -1322,6 +1386,29 @@ function SlaPanel({ sla, status, now }) {
   );
 }
 
+/**
+ * How one linked ASSET is drawn and where it opens.
+ *
+ * The estate is two entities on two tabs: a unit is named by its tag and its
+ * model, a licence by its product and its vendor, and neither carries a `title`
+ * or a `name`. Reading `record.title` would have printed the raw id
+ * `ast-lt-0171` at the reader, which is the trap the catalog's asset rows fell
+ * into.
+ */
+function assetView(asset, models) {
+  const software = asset?.kind === 'software';
+  const model = software ? null : (models || []).find(m => m.id === asset?.modelId) || null;
+  return {
+    label: software ? 'Software' : 'Hardware',
+    accent: entityHue(software ? 'software' : 'hardware'),
+    icon: software ? Key : Monitor,
+    tab: software ? 'software' : 'hardware',
+    title: software
+      ? joinDots([asset?.product, asset?.vendor])
+      : joinDots([asset?.assetTag, model ? `${model.manufacturer} ${model.name}` : null]),
+  };
+}
+
 function LinkedItems({ links, data, onOpenTicket }) {
   if (!links || !links.length) return null;
 
@@ -1331,6 +1418,7 @@ function LinkedItems({ links, data, onOpenTicket }) {
     if (link.type === 'ticket') return (data.tickets || []).find(x => x.id === link.id);
     if (link.type === 'approval') return (data.approvals || []).find(x => x.id === link.id);
     if (link.type === 'task') return (data.tasks || []).find(x => x.id === link.id);
+    if (link.type === 'asset') return (data.assets || []).find(x => x.id === link.id);
     return null;
   };
 
@@ -1338,27 +1426,100 @@ function LinkedItems({ links, data, onOpenTicket }) {
     <Section title="Linked items">
       <div className={DENSITY.rowGap}>
         {links.map((link, i) => {
-          const meta = LINK_META[link.type] || LINK_META.ticket;
-          const record = resolve(link);
-          const label = record?.title || record?.subject || link.id;
-          const keyLabel = record?.key || meta.label;
+          const meta = LINK_META[link.type] || null;
+          const record = meta ? resolve(link) : null;
+
+          /* A link this view cannot open used to be drawn with the ticket icon,
+           * the "Ticket" label and the rose accent, and then navigated to a
+           * route that resolved nothing — a dead row wearing a live record's
+           * clothes. It now says which half is missing and does not click. */
+          if (!meta || !record) {
+            return (
+              <ListRow
+                key={`${link.type}-${link.id}-${i}`}
+                accent="red"
+                icon={AlertTriangle}
+                alert
+                title={link.id}
+                subtitle={meta
+                  ? `${meta.label} is not in this workspace`
+                  : `Link type "${link.type}" has no reader here`}
+              />
+            );
+          }
+
+          const view = link.type === 'asset' ? assetView(record, data.assetModels) : null;
+          const typeLabel = view?.label || meta.label;
+          const label = view?.title || record.title || record.subject || link.id;
+          const keyLabel = record.key || record.assetTag || null;
           return (
             <ListRow
               key={`${link.type}-${link.id}-${i}`}
-              accent={meta.accent}
-              icon={meta.icon}
+              accent={view?.accent || meta.accent}
+              icon={view?.icon || meta.icon}
               title={label}
-              subtitle={joinDots([meta.label, keyLabel, record?.status ? statusMeta(record.status).label : null])}
+              subtitle={joinDots([typeLabel, keyLabel, record.status ? statusMeta(record.status).label : null])}
               onClick={() => {
                 if (link.type === 'ticket') { onOpenTicket(link.id); return; }
                 if (link.type === 'task') { navigate('workspace', 'task', link.id); return; }
+                if (link.type === 'asset') { navigate(meta.section, view.tab, link.id); return; }
                 navigate(meta.section, link.type === 'approval' ? 'request' : 'detail', link.id);
               }}
-              meta={record?.status ? <StatusPill status={record.status} /> : <Chip accent={meta.accent}>{meta.label}</Chip>}
+              meta={record.status ? <StatusPill status={record.status} /> : <Chip accent={view?.accent || meta.accent}>{typeLabel}</Chip>}
             />
           );
         })}
       </div>
+    </Section>
+  );
+}
+
+/** The catalog is a tree; a ticket names one node inside it by id. */
+function findCatalogNode(nodes, id) {
+  if (!id) return null;
+  for (const n of nodes || []) {
+    if (n.id === id) return n;
+    const hit = findCatalogNode(n.children, id);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/**
+ * The atoms that answer this ticket, reached through its CATALOG ADDRESS.
+ *
+ * `ticket.catalogItemId` is the item the requester picked on the way in, and
+ * that item's `knowledgeIds` are the same atoms the help centre deflects with
+ * and the course teaches from. They are referenced by id and never copied onto
+ * the ticket — one atom, one id, three readers. 18 of the 23 seeded tickets
+ * carry an address reaching 7 items, and the agent side opened none of them.
+ */
+function CatalogAnswers({ ticket, data }) {
+  const item = findCatalogNode(data.catalog, ticket.catalogItemId);
+  if (!item) return null;
+  const atoms = (item.knowledgeIds || []).map(
+    id => ({ id, atom: (data.knowledge || []).find(k => k.id === id) || null }),
+  );
+  return (
+    <Section title="Knowledge" hint={`Raised against ${item.name}`}>
+      {atoms.length === 0 ? (
+        <Banner accent="amber" icon={AlertCircle} title="No atom answers this item" />
+      ) : (
+        <div className={DENSITY.rowGap}>
+          {atoms.map(({ id, atom }) => (
+            <ListRow
+              key={id}
+              accent={entityHue(atom?.format === 'guide' ? 'guide' : 'article')}
+              icon={atom?.format === 'guide' ? LayoutGrid : BookOpen}
+              alert={!atom}
+              title={atom?.title || id}
+              subtitle={atom?.summary || 'Knowledge atom is not in this workspace'}
+              onClick={atom ? () => navigate('knowledge', null, id) : undefined}
+              meta={atom?.status ? <StatusPill status={atom.status} /> : null}
+            />
+          ))}
+        </div>
+      )}
     </Section>
   );
 }
@@ -1498,6 +1659,21 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
 
   const patch = (fields) => patchIn('tickets', ticket.id, { ...fields, updatedAt: now.toISOString() });
 
+  /* Status goes through here rather than through `patch`, because a status
+   * change is the only thing that starts and stops the resolution clock, and
+   * the clock reads `resolvedAt`. Resolving stamps it; reopening clears it, or
+   * a ticket that is running again stays stopped to the SLA. Moving from
+   * resolved to closed keeps the original stamp — closing is filing, not
+   * resolving a second time. */
+  const setStatus = (status) => {
+    const stopping = DONE_GROUPS.includes(statusMeta(status).group);
+    patchIn('tickets', ticket.id, (current) => ({
+      status,
+      resolvedAt: stopping ? (current.resolvedAt || now.toISOString()) : null,
+      updatedAt: now.toISOString(),
+    }));
+  };
+
   const addComment = (body, internal) => {
     const at = now.toISOString();
     patchIn('tickets', ticket.id, (current) => ({
@@ -1560,7 +1736,7 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
           <div className="flex gap-2">
             <Button variant="outline" onClick={onClose}>Close</Button>
             {!DONE_GROUPS.includes(statusMeta(ticket.status).group) && (
-              <Button variant="grad" module={MODULE} icon={Check} onClick={() => patch({ status: 'resolved' })}>
+              <Button variant="grad" module={MODULE} icon={Check} onClick={() => setStatus('resolved')}>
                 Resolve ticket
               </Button>
             )}
@@ -1597,7 +1773,7 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
             label="Status"
             icon={Target}
             value={ticket.status}
-            onChange={(v) => patch({ status: v })}
+            onChange={setStatus}
             columns={3}
             accent="rose"
             options={['open', 'in_progress', 'pending', 'on_hold', 'resolved', 'closed'].map(s => ({
@@ -1641,6 +1817,8 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
             </p>
           </Card>
         </Section>
+
+        <CatalogAnswers ticket={ticket} data={data} />
 
         <SlaPanel sla={sla} status={ticket.status} now={now} />
 
@@ -2334,6 +2512,9 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated }) {
         links: [],
         slaPolicyId: null,
         firstResponseAt: null,
+        /* Written even though it is empty: an absent key and "not resolved yet"
+         * are different claims, and the SLA reads this field. */
+        resolvedAt: null,
         createdAt: at,
         updatedAt: at,
       });

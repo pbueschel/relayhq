@@ -22,10 +22,12 @@ import {
   Modal, Menu, MenuItem, MenuLabel,
   SubTabs, Breadcrumbs,
 } from '@/ds';
-import { useStore, getState, addTo, uid, NOW } from '@/store/store.js';
+import { useStore, getState, addTo, uid, nowISO, NOW } from '@/store/store.js';
 import { evaluate } from '@/lib/conditions.js';
 import { serviceRequestContext, annualCost, nextTicketKey } from '@/lib/servicerequest.js';
 import { startApproval, matchingPolicies, progress, canDecide } from '@/lib/approvals.js';
+import { runRules, ticketPatchFrom, ruleTrace } from '@/lib/rules.js';
+import { resolveSlaPolicy } from '@/lib/sla.js';
 import { useRoute, navigate } from '@/lib/router.js';
 import { Q, USR, CON, CAT } from '@/store/seed/ids.js';
 
@@ -160,27 +162,88 @@ function walkCatalog(nodes, trail = [], out = []) {
   return out;
 }
 
-/** Counts for a card footer line, resolved for whatever level the node sits at. */
-function nodeStats(node) {
+/**
+ * COUNTS FOR A CARD FOOTER LINE — OF WHAT THE ROW WILL ACTUALLY OPEN.
+ *
+ * It used to count `node.knowledgeIds.length` raw while the list below it
+ * filtered by publishedAtom() and audienceMatch(), so a row promised "2 answers"
+ * and opened one, or none: 22 nodes overstated on the internal help centre and
+ * 7 of them delivered nothing at all. The count and the list now run the SAME
+ * two gates, which is why the gates are an argument rather than something this
+ * function is trusted to remember.
+ *
+ * `children` and `items` need no gate here because the tree they walk is already
+ * pruned to this audience — see visibleTree().
+ */
+function nodeStats(node, { byKb, bySf, audience }) {
   const kids = node.children || [];
   const deep = walkCatalog(kids);
   return {
     children: kids.length,
     items: deep.filter(x => x.node.type === 'item').length,
-    help: (node.knowledgeIds || []).length,
-    intakes: (node.subformIds || []).length,
+    help: (node.knowledgeIds || [])
+      .map(id => byKb?.get(id))
+      .filter(k => readableAtom(k, audience)).length,
+    intakes: (node.subformIds || [])
+      .map(id => bySf?.get(id))
+      .filter(f => !!f && f.enabled !== false && audienceMatch(f.audience, audience)).length,
   };
 }
 
-/** A record is visible on a form when their audiences are compatible. */
+/**
+ * A record is visible on a form when their audiences are compatible.
+ *
+ * AN UNDECLARED AUDIENCE IS HIDDEN, NOT SHOWN. This line returned `true`, which
+ * made a record that never said who it was for visible to EVERY audience —
+ * including external customers — while the catalog editor and its filter both
+ * rendered the same record as Internal. Whichever an author trusted, one of the
+ * other two was wrong, and the one that was wrong leaked. The seed now declares
+ * an audience on every node and test/smoke.js keeps it that way; this is the
+ * runtime half, and it fails toward hidden.
+ */
 function audienceMatch(recordAudience, formAudience) {
   if (!formAudience || formAudience === 'both') return true;
-  if (!recordAudience) return true;
+  if (!recordAudience) return false;
   return recordAudience === formAudience || recordAudience === 'both';
+}
+
+/**
+ * THE CATALOG TREE THIS AUDIENCE MAY SEE, PRUNED AT EVERY LEVEL.
+ *
+ * The drill filtered ROOTS by audience and then rendered every descendant
+ * unfiltered — and the root filter was itself bypassed whenever a form set
+ * `productIds`, which all four published forms do. Adding `cat-p-devices` to the
+ * storefront support form would therefore have published all 32 internal
+ * Devices & Hardware items to customers.
+ *
+ * Pruning once, here, is what makes every consumer right at the same time: the
+ * browse levels render `node.children`, the breadcrumb map is built by walking
+ * this tree, and nodeStats() counts off it. A node whose parent is hidden is
+ * unreachable rather than merely unrendered.
+ */
+function visibleTree(nodes, audience) {
+  const out = [];
+  for (const n of nodes || []) {
+    if (!audienceMatch(n.audience, audience)) continue;
+    out.push(n.children ? { ...n, children: visibleTree(n.children, audience) } : n);
+  }
+  return out;
 }
 
 function publishedAtom(k) {
   return !!k && k.status !== 'draft' && k.status !== 'archived';
+}
+
+/**
+ * THE TWO GATES, AS ONE PREDICATE.
+ *
+ * The help drill applied both and the Academy applied neither, so the customer
+ * being TRAINED on a fix read a draft in full while the customer REPORTING that
+ * fault got a blank card. Same atom, same portal, two answers. One predicate is
+ * how the two surfaces stay in step.
+ */
+function readableAtom(k, audience) {
+  return publishedAtom(k) && audienceMatch(k.audience, audience);
 }
 
 function lessonIdsOf(course) {
@@ -276,6 +339,10 @@ function fmtMinutes(n) {
 
 function plural(n, one, many) {
   return `${n} ${n === 1 ? one : many}`;
+}
+
+function joinParts(parts) {
+  return parts.filter(Boolean).join(' · ');
 }
 
 function isEmptyAnswer(v) {
@@ -452,12 +519,21 @@ function useDialogShell(open, onClose, levelKey, fallbackRef) {
  * Portal
  * ==================================================================== */
 
+/* WHAT THE PORTAL IS ALLOWED TO KNOW.
+ *
+ * The slice carried no problems, no changes, no enrolments and no SLA, so the
+ * product could not tell a customer in an outage that a fix is scheduled, and a
+ * learner four lessons in saw the same page as one who had never started. The
+ * records are selected below (`myProblems`, `myChanges`, `myLearning`, `mySla`);
+ * the SCREENS that read them are Wave 2 and are not drawn yet. */
 const STORE_SLICE = (s) => ({
   catalog: s.catalog, knowledge: s.knowledge, subforms: s.subforms, forms: s.forms,
   serviceCategories: s.serviceCategories, serviceItems: s.serviceItems,
   courses: s.courses, curricula: s.curricula, queues: s.queues, tickets: s.tickets,
   approvalPolicies: s.approvalPolicies, approvals: s.approvals, directory: s.directory,
   contacts: s.contacts, organizations: s.organizations, assets: s.assets,
+  problems: s.problems, changes: s.changes, slaPolicies: s.slaPolicies,
+  enrollments: s.enrollments, lessonRecords: s.lessonRecords,
   currentUser: s.currentUser, settings: s.settings,
 });
 
@@ -561,6 +637,7 @@ export default function Portal({ route }) {
   const [courseId, setCourseId] = useState(null);
   const [lessonId, setLessonId] = useState(null);  // academy reading, still a page
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [personOpen, setPersonOpen] = useState(false);
   const [detailId, setDetailId] = useState(null);
 
   const scroller = useRef(null);
@@ -580,31 +657,72 @@ export default function Portal({ route }) {
     () => (s.queues || []).find(q => q.isDefault) || (s.queues || []).find(q => q.id === Q.GENERAL) || null,
     [s.queues]);
 
-  /* Who is looking. Internal forms resolve against the corporate directory,
-   * external forms against the contact roster — the two people models RelayHQ
-   * keeps side by side. Preference falls back to whoever has history, so the
-   * "My requests" panel is never an empty demo. */
+  /* WHO IS LOOKING, AND IT IS NOT A CONSTANT ANY MORE.
+   *
+   * The requester was hardcoded — Dana Whitmore externally, Sarah Johnson
+   * internally — so a Starter founder's ticket was filed against an Enterprise
+   * org and got an Enterprise clock, and no plan-derived behaviour could be
+   * demonstrated at all. There is no auth in this prototype and none is wanted;
+   * `personId` is simply who the portal is being read AS, and everything
+   * downstream — org, plan, VIP, SLA, my requests, my approvals, the reads
+   * recorded against a person — follows from it.
+   *
+   * Internal forms resolve against the corporate directory, external forms
+   * against the contact roster — the two people models RelayHQ keeps side by
+   * side. An id that does not resolve in the current portal's roster falls back
+   * to the seeded default, which is what makes switching brands safe without a
+   * reset. */
+  const [personId, setPersonId] = useState(null);
+
+  const people = useMemo(
+    () => (external ? s.contacts || [] : s.directory || []),
+    [external, s.contacts, s.directory]);
+
   const requester = useMemo(() => {
-    if (external) {
-      const list = s.contacts || [];
-      return list.find(c => c.id === CON.DANA) || list[0] || null;
-    }
-    const dir = s.directory || [];
-    return dir.find(p => p.id === USR.SARAH) || dir.find(p => p.id === s.currentUser?.id) || s.currentUser || dir[0] || null;
-  }, [external, s.contacts, s.directory, s.currentUser]);
+    const chosen = people.find(p => p.id === personId);
+    if (chosen) return chosen;
+    if (external) return people.find(c => c.id === CON.DANA) || people[0] || null;
+    return people.find(p => p.id === USR.SARAH) || people.find(p => p.id === s.currentUser?.id)
+      || s.currentUser || people[0] || null;
+  }, [external, people, personId, s.currentUser]);
 
   const org = external && requester?.orgId
     ? (s.organizations || []).find(o => o.id === requester.orgId) || null
     : null;
 
+  /* Who the portal can be read as. Everyone in the roster who has raised a
+   * request here, which is the same "whoever has history" preference the
+   * default already used — a person with no history lands on an empty My
+   * requests and proves nothing. The current requester is always in the list
+   * even when they have raised nothing. */
+  const personChoices = useMemo(() => {
+    const seen = new Set((s.tickets || [])
+      .filter(tk => !!tk.isExternal === external)
+      .map(tk => (external ? tk.contactId : tk.requesterId))
+      .filter(Boolean));
+    if (requester?.id) seen.add(requester.id);
+    return people.filter(p => seen.has(p.id));
+  }, [s.tickets, external, people, requester]);
+
   /* ---------------- Get Help: the help tree ---------------- */
 
+  /* The form scopes WHICH products this door opens on; the audience decides
+   * what is visible inside every one of them. Scoping used to REPLACE the
+   * audience filter rather than sit in front of it, and all four published
+   * forms scope — so the audience filter was bypassed in every real case. */
   const products = useMemo(() => {
     const roots = s.catalog || [];
-    return (form?.productIds || []).length
+    const scoped = (form?.productIds || []).length
       ? roots.filter(n => form.productIds.includes(n.id))
-      : roots.filter(n => audienceMatch(n.audience, form?.audience));
+      : roots;
+    return visibleTree(scoped, form?.audience);
   }, [s.catalog, form]);
+
+  /* The gates a count has to run to agree with the list under it, bound once and
+   * handed to every row that prints a number. */
+  const statsFor = useMemo(
+    () => (node) => nodeStats(node, { byKb, bySf, audience: form?.audience }),
+    [byKb, bySf, form]);
 
   /* The whole tree walked once. `byNode` answers "what is this id, and what sits
    * above it" in one lookup, which is what lets a search suggestion open the card
@@ -669,7 +787,7 @@ export default function Portal({ route }) {
   const leafAtoms = useMemo(() => {
     const ids = leafHelp?.node.knowledgeIds || leafService?.knowledgeIds || [];
     return ids.map(id => byKb.get(id))
-      .filter(k => publishedAtom(k) && audienceMatch(k.audience, form?.audience));
+      .filter(k => readableAtom(k, form?.audience));
   }, [leafHelp, leafService, byKb, form]);
 
   const leafForms = useMemo(() => {
@@ -722,7 +840,7 @@ export default function Portal({ route }) {
     const q = query.trim().toLowerCase();
     if (q.length < 2) return null;
     const hit = (...vals) => vals.some(v => String(v ?? '').toLowerCase().includes(q));
-    const readable = (k) => publishedAtom(k) && audienceMatch(k.audience, form?.audience);
+    const readable = (k) => readableAtom(k, form?.audience);
 
     if (tab === 'services') {
       const things = svcItems
@@ -787,12 +905,92 @@ export default function Portal({ route }) {
     return (s.tickets || []).filter(tk => tk.orgId === org.id && tk.contactId !== requester?.id);
   }, [s.tickets, external, org, requester]);
 
+  /* ---------------- W13.3 · what the product knows and could not say ----------------
+   *
+   * The portal's slice carried no problems, no changes, no enrolments and no
+   * SLA, so a customer in an outage could not be told that a fix is scheduled,
+   * and a learner four lessons in saw the same page as one who had never
+   * started. The RECORDS are selected here; the SCREENS that render them are
+   * Wave 2 and are not drawn yet, so nothing below is on screen. Selecting them
+   * is the half that can be got right before anything is designed — a screen
+   * built on a slice that does not carry the record is a redesign later.
+   */
+
+  /* The clock each of my requests is on, resolved by the same order the desk
+   * resolves by. Portal submissions now stamp `slaPolicyId`, so for anything
+   * raised here this reads the record rather than re-deriving it. */
+  const mySla = useMemo(() => {
+    const m = new Map();
+    for (const tk of myTickets) {
+      const r = resolveSlaPolicy(tk, s.slaPolicies || [], s.organizations || []);
+      if (r?.policy) m.set(tk.id, r);
+    }
+    return m;
+  }, [myTickets, s.slaPolicies, s.organizations]);
+
+  /* The known fault behind my request. A problem is the honest answer to "is
+   * anyone actually looking at this" when six tickets share one cause. */
+  const myProblems = useMemo(() => {
+    const mine = new Set([...myTickets, ...orgTickets].map(tk => tk.id));
+    if (!mine.size) return [];
+    return (s.problems || []).filter(pr => (pr.linkedTicketIds || []).some(id => mine.has(id)));
+  }, [s.problems, myTickets, orgTickets]);
+
+  /* The fix, and when it lands. A change reaches me either because it resolves
+   * the problem behind my request or because it touches the catalog item I
+   * raised it against. Already-closed work is history, not news. */
+  const myChanges = useMemo(() => {
+    const problemIds = new Set(myProblems.map(pr => pr.id));
+    const itemIds = new Set([...myTickets, ...orgTickets].map(tk => tk.catalogItemId).filter(Boolean));
+    if (!problemIds.size && !itemIds.size) return [];
+    return (s.changes || []).filter(ch =>
+      ch.status !== 'closed' && ch.status !== 'cancelled'
+      && ((ch.linkedProblemIds || []).some(id => problemIds.has(id))
+        || (ch.affectedCatalogItemIds || []).some(id => itemIds.has(id))));
+  }, [s.changes, myProblems, myTickets, orgTickets]);
+
+  /* A COURSE THIS PORTAL CANNOT OPEN A SINGLE LESSON OF IS NOT OFFERED.
+   *
+   * The Academy is authored for customers and the help drill's gates now apply
+   * to its lessons too, so on an internal portal `crs-customer-onboarding` drew
+   * four consecutive inert rows reading "Not available in this portal" — a card
+   * promising four lessons and delivering none, which is the same lie a help
+   * node telling its reader it has answers it cannot show was telling one level
+   * down. A course with SOME readable lessons is still offered whole, gated rows
+   * included: there the count and the list agree, and dropping the rows silently
+   * would leave the reader unable to tell a short course from an authoring gap.
+   *
+   * Measured over the seed: /help, /technology and /onboarding drop
+   * crs-customer-onboarding and keep crs-customer-admin; /support and /partners,
+   * the portals the Academy is actually for, are unchanged. */
   const academyCourses = useMemo(
-    () => (s.courses || []).filter(c => c.audience === 'external' && c.status !== 'draft'),
-    [s.courses]);
+    () => (s.courses || [])
+      .filter(c => c.audience === 'external' && c.status !== 'draft')
+      .filter(c => lessonIdsOf(c).some(id => readableAtom(byKb.get(id), form?.audience))),
+    [s.courses, byKb, form]);
   const academyCurricula = useMemo(
     () => (s.curricula || []).filter(c => c.audience === 'external' && c.status !== 'draft'),
     [s.curricula]);
+
+  /* Where this reader is in the courses open to them — the enrolment they were
+   * given, and the reads that have actually happened against it. Both halves
+   * are needed: an enrolment says what was asked of them, a LessonRecord says
+   * what they did, and a customer who read four atoms in the help centre has
+   * genuinely done four lessons of the course those atoms belong to. */
+  const myLearning = useMemo(() => {
+    if (!requester?.id) return [];
+    const reads = (s.lessonRecords || []).filter(r => r.personId === requester.id);
+    const readIds = new Set(reads.map(r => r.knowledgeId));
+    return academyCourses.map(c => {
+      const lessons = lessonIdsOf(c).filter(id => readableAtom(byKb.get(id), form?.audience));
+      return {
+        course: c,
+        enrollment: (s.enrollments || []).find(e => e.learnerId === requester.id && e.courseId === c.id) || null,
+        lessons: lessons.length,
+        read: lessons.filter(id => readIds.has(id)).length,
+      };
+    });
+  }, [requester, s.lessonRecords, s.enrollments, academyCourses, byKb, form]);
 
   const course = courseId ? byCourse.get(courseId) || null : null;
   const lesson = lessonId ? byKb.get(lessonId) || null : null;
@@ -828,7 +1026,38 @@ export default function Portal({ route }) {
   const openService = (id) => openCard(serviceFrames(id));
 
   const pushFrame = (next) => setStack(st => [...st, next]);
-  const openAtomFrame = (id) => pushFrame({ type: 'atom', id });
+
+  /* READING IS RECORDED. IT IS NOT ANNOUNCED.
+   *
+   * A customer reads the guide that answers their question and, until now,
+   * nothing counted it — not toward deflection and not toward the course the
+   * same atom is a lesson in. One atom serves both, so the read has to land
+   * somewhere; it lands as a LessonRecord carrying the atom's ID, never a copy
+   * of it, which is Rule 0 holding at runtime.
+   *
+   * WHAT THIS DELIBERATELY DOES NOT DO is tell the reader. docs/decisions.md
+   * settled it on 2026-08-23: the reader arrived holding a problem, so the
+   * portal drops the view count, the objective and the "also a lesson in"
+   * banner. There is no string on any reader-facing surface about lessons or
+   * progress, and adding one breaks the decision.
+   *
+   * It is called where the atom is OPENED rather than in an effect, so a
+   * re-render is not a second read. */
+  const recordRead = (knowledgeId, source, courseId = null) => {
+    if (!knowledgeId || !requester?.id) return;
+    addTo('lessonRecords', {
+      id: uid('lrec'),
+      knowledgeId,
+      personId: requester.id,
+      source,
+      /* Only a course read carries a course. Attributing a deflection read to
+       * one would credit progress against a course the reader never opened. */
+      courseId: source === 'course' ? courseId || null : null,
+      at: nowISO(),
+    });
+  };
+
+  const openAtomFrame = (id) => { recordRead(id, 'deflection'); pushFrame({ type: 'atom', id }); };
   const openIntakeFrame = (id) => {
     setAnswers({}); setTouched(false);
     pushFrame({ type: 'form', id });
@@ -884,38 +1113,110 @@ export default function Portal({ route }) {
     const routed = wantedQueueId ? (st.queues || []).find(q => q.id === wantedQueueId) || null : null;
     const queue = routed || defaultQueue;
 
-    const now = new Date().toISOString();
+    /* The DEMO's clock, not the wall clock. A record stamped with `new Date()`
+     * landed nine days after the clock every surface measures against, so a
+     * ticket raised in the portal rendered as created "in 9 days" with an SLA
+     * that had not started. nowISO() is anchored to NOW. */
+    const now = nowISO();
     const key = nextTicketKey(st.tickets);
     const answerCtx = answerContext(intake, answers);
 
-    const ticket = {
-      id: uid('tkt'),
-      key,
+    /* The record as the requester submitted it, before any rule has touched it.
+     * The rule pass needs something to evaluate and the trace needs a BEFORE, so
+     * the draft is built first and the ticket is assembled from it. */
+    const draft = {
       title: deriveTitle(intake, svc || helpNode, answers),
       description: composeDescription(intake, answers),
       status: 'open',
       priority: derivePriority(answers),
       queueId: queue?.id || null,
       assigneeId: null,
-      isExternal: !!external,
-      requesterId: external ? null : requester?.id || null,
-      contactId: external ? requester?.id || null : null,
-      orgId: external ? org?.id || null : null,
+      labels: [],
       source: 'portal',
       subformId: intake.id,
       catalogItemId: helpNode?.id || null,
       serviceItemId: svc?.id || null,
+    };
+
+    /* WHO the rules and the policies see. One description of the person, built
+     * once, so a rule and an approval can never disagree about whether this
+     * requester is a customer or which plan their org is on. */
+    const who = {
+      id: requester?.id,
+      department: external ? null : requester?.department || null,
+      isExternal: !!external,
+      vip: !!requester?.vip,
+      org: { plan: org?.plan || null },
+    };
+
+    /* THE RULE PASS, ON A REAL SUBMISSION.
+     *
+     * Eleven enabled rules with 47 actions had never touched a record: runRules
+     * had exactly one caller and it was the tester. This is the same executor
+     * the tester runs — '@/lib/rules.js', imported by both — so what the tester
+     * previews is what intake does.
+     *
+     * SCOPED TO NEW SUBMISSIONS. Nothing reclassifies the tickets already in the
+     * store; a rule pass over those would change every number the journeys and
+     * the screen specs were written against.
+     *
+     * Only `on_create` runs here. `on_status_change` belongs to whatever moves a
+     * status, and the two `scheduled` rules have nothing to run them at all. */
+    const ruleCtx = {
+      requesterId: requester?.id,
+      directory: st.directory || [],
+      queues: st.queues || [],
+      answers: answerCtx,
+      /* The service provenance a rule can key on — the CATEGORY rather than one
+       * hard-coded form id, and whether ordering this grants somebody access.
+       * They describe the request, not the ticket, so they stay in the context
+       * the way serviceRequestContext() supplies them to a policy. */
+      ticket: { ...draft, serviceCategoryId: svc?.categoryId || null, grantsAccess: !!svc?.grantsAccess },
+      requester: { department: who.department, isExternal: who.isExternal, vip: who.vip },
+      org: who.org,
+      __now: now,
+    };
+    const rulePass = runRules(st.rules || [], ruleCtx, 'on_create');
+    const rulePatch = ticketPatchFrom(rulePass.outcome, draft);
+
+    /* Which clock this request is on, resolved before the record is built. */
+    const slaPolicy = resolveSlaPolicy(
+      { orgId: external ? org?.id || null : null },
+      st.slaPolicies || [], st.organizations || [],
+    )?.policy || null;
+
+    const ticket = {
+      id: uid('tkt'),
+      key,
+      ...draft,
+      /* Whatever the rules changed, and only that — a pass that fired nothing
+       * leaves the requester's own record exactly as they submitted it. */
+      ...rulePatch,
+      isExternal: !!external,
+      requesterId: external ? null : requester?.id || null,
+      contactId: external ? requester?.id || null : null,
+      orgId: external ? org?.id || null : null,
       formId: form.id,
       answers: { ...answers },
-      labels: [],
       cc: [],
       comments: [],
       links: [],
-      /* Same shape the seed and the agent workspace write, so a portal ticket is
-       * indistinguishable from one raised anywhere else — an absent field and a
+      /* WHICH RULE CLASSIFIED THIS, AND ON WHAT. The explain() trace that
+       * produced the queue, frozen onto the record — the rule itself is live
+       * configuration and will have been edited by the time anybody asks. */
+      ruleRun: ruleTrace(rulePass.results, rulePass.outcome, 'on_create', now),
+      /* THE CLOCK STARTS AT INTAKE. This wrote `null`, so the clock a customer
+       * was promised by their plan never started and the desk re-derived one on
+       * every render instead. resolveSlaPolicy() is the same order slaFor() in
+       * the workspace resolves by — record, then the org's plan, then internal —
+       * so stamping it here cannot disagree with what the desk would have shown.
+       * Same shape the seed and the agent workspace write: an absent field and a
        * null one read differently in the SLA panel. */
-      slaPolicyId: null,
+      slaPolicyId: slaPolicy?.id || null,
       firstResponseAt: null,
+      /* Written even though it is empty: an absent key and "not resolved yet"
+       * are different claims, and the SLA reads this field. */
+      resolvedAt: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -935,14 +1236,6 @@ export default function Portal({ route }) {
     let unresolved = false;
 
     if (policy) {
-      const who = {
-        id: requester?.id,
-        department: external ? null : requester?.department || null,
-        isExternal: !!external,
-        vip: !!requester?.vip,
-        org: { plan: org?.plan || null },
-      };
-
       /* A SERVICE ORDER BUILDS ITS CONTEXT WITH THE SHARED FUNCTION.
        *
        * test/smoke.js asserts that every service item declaring an approval
@@ -962,9 +1255,11 @@ export default function Portal({ route }) {
           ticket: {
             ...ordered.ticket,
             /* The ticket really landed, so the policy sees the destination it
-             * landed in rather than the one the item merely asked for. */
+             * landed in rather than the one the item merely asked for — and the
+             * priority and labels the rule pass gave it, not the ones the
+             * requester submitted. */
             title: ticket.title, priority: ticket.priority, status: ticket.status,
-            queueId: ticket.queueId,
+            queueId: ticket.queueId, labels: ticket.labels,
           },
           __now: now,
         }
@@ -975,7 +1270,7 @@ export default function Portal({ route }) {
           answers: answerCtx,
           ticket: {
             title: ticket.title, priority: ticket.priority, status: ticket.status,
-            queueId: ticket.queueId, source: 'portal', labels: [],
+            queueId: ticket.queueId, source: 'portal', labels: ticket.labels,
             subformId: intake.id, catalogItemId: helpNode?.id || null,
           },
           requester: { department: who.department, isExternal: who.isExternal, vip: who.vip },
@@ -1007,8 +1302,12 @@ export default function Portal({ route }) {
         ticketId: ticket.id,
         key: ticket.key,
         title: ticket.title,
-        queueId: queue?.id || null,
-        fellBack: !routed,
+        /* Where it ACTUALLY landed — a rule may have moved it out of the queue
+         * the form asked for, and the receipt cannot name a queue the ticket is
+         * not in. "No routing on that form" is only true when nothing routed
+         * it: not the form, and not a rule either. */
+        queueId: ticket.queueId,
+        fellBack: !routed && !rulePatch.queueId,
         approvalId,
         policyName: policy?.name || null,
         policyRan,
@@ -1033,7 +1332,9 @@ export default function Portal({ route }) {
    * rather than the vaguest true thing we could have said. */
   const doorFacts = useMemo(() => {
     const topics = helpItems.length;
-    const answered = helpItems.filter(x => (x.node.knowledgeIds || []).length).length;
+    /* Counted through the same gates the item page renders through — a door
+     * that promises answers has to be able to open them. */
+    const answered = helpItems.filter(x => statsFor(x.node).help > 0).length;
     const help = topics
       ? `${plural(topics, 'topic', 'topics')} · ${answered === topics
         ? 'answers attached to every one'
@@ -1053,7 +1354,7 @@ export default function Portal({ route }) {
       : 'Nothing published for your audience yet';
 
     return { help, services };
-  }, [helpItems, svcItems]);
+  }, [helpItems, svcItems, statsFor]);
 
   if (!form) {
     return (
@@ -1178,6 +1479,16 @@ export default function Portal({ route }) {
         tab={tab}
         requester={requester}
         org={org}
+        people={personChoices}
+        orgs={s.organizations || []}
+        personOpen={personOpen}
+        onPersonOpen={() => setPersonOpen(v => !v)}
+        onPersonClose={() => setPersonOpen(false)}
+        /* Reading the portal as somebody else changes the audience-independent
+         * half of the journey — org, plan, VIP, my requests — so it returns to
+         * the front door rather than leaving a card open on the last person's
+         * drill. */
+        onPerson={(id) => { setPersonOpen(false); setPersonId(id); closeCard(); }}
         dark={dark}
         pickerOpen={pickerOpen}
         onHome={() => { setTab('help'); setQuery(''); closeCard(); }}
@@ -1220,7 +1531,10 @@ export default function Portal({ route }) {
               query={query}
               onQuery={setQuery}
               results={results}
-              onAtom={(hit) => openCard([...helpFrames(hit.leaf.id), { type: 'atom', id: hit.id }])}
+              onAtom={(hit) => {
+                recordRead(hit.id, 'deflection');
+                openCard([...helpFrames(hit.leaf.id), { type: 'atom', id: hit.id }]);
+              }}
               onThing={(hit) => openHelpNode(hit.id)}
               doors={<DoorCards facts={doorFacts} onOpen={openDoor} />}
             />
@@ -1250,7 +1564,10 @@ export default function Portal({ route }) {
               query={query}
               onQuery={setQuery}
               results={results}
-              onAtom={(hit) => openCard([...serviceFrames(hit.leaf.id), { type: 'atom', id: hit.id }])}
+              onAtom={(hit) => {
+                recordRead(hit.id, 'deflection');
+                openCard([...serviceFrames(hit.leaf.id), { type: 'atom', id: hit.id }]);
+              }}
               onThing={(hit) => openService(hit.id)}
               doors={<DoorCards facts={doorFacts} onOpen={openDoor} />}
             />
@@ -1298,7 +1615,8 @@ export default function Portal({ route }) {
               <CourseScreen
                 course={course}
                 byKb={byKb}
-                onLesson={setLessonId}
+                audience={form.audience}
+                onLesson={(id) => { recordRead(id, 'course', course.id); setLessonId(id); }}
               />
             </>
           ) : (
@@ -1307,7 +1625,6 @@ export default function Portal({ route }) {
               curricula={academyCurricula}
               courses={academyCourses}
               byKb={byKb}
-              byCourse={byCourse}
               onCourse={setCourseId}
             />
           )
@@ -1370,7 +1687,7 @@ export default function Portal({ route }) {
               defaultQueue={defaultQueue}
               policy={svcPolicy || (s.approvalPolicies || []).find(p => p.id === frameIntake.approvalPolicyId) || null}
               declaredApproval={!!svcPolicy}
-              people={external ? (s.contacts || []) : (s.directory || [])}
+              people={people}
               assets={s.assets || []}
               requesterId={requester?.id}
               onChange={(id, v) => setAnswers(a => ({ ...a, [id]: v }))}
@@ -1395,6 +1712,7 @@ export default function Portal({ route }) {
               level={0}
               node={null}
               nodes={products}
+              stats={statsFor}
               onPick={(n) => pushFrame({ type: 'node', id: n.id })}
             />
           ) : frameKind === 'category' ? (
@@ -1419,6 +1737,7 @@ export default function Portal({ route }) {
               level={helpLevel}
               node={frameNode?.node || null}
               nodes={frameNode?.node.children || []}
+              stats={statsFor}
               onPick={(n) => pushFrame({ type: 'node', id: n.id })}
             />
           ) : leafHelp ? (
@@ -1458,6 +1777,7 @@ export default function Portal({ route }) {
 
 function PortalBar({
   form, forms, brandIcon, orgName, tabs, tab, requester, org, dark, pickerOpen,
+  people, orgs, personOpen, onPersonOpen, onPersonClose, onPerson,
   onHome, onTab, onPickerOpen, onPickerClose, onPick, onToggleTheme,
 }) {
   const { t } = useTheme();
@@ -1499,17 +1819,82 @@ function PortalBar({
           <IconButton icon={dark ? Moon : Sun} label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={onToggleTheme} />
           <IconButton icon={LogOut} label="Back to the RelayHQ workspace" onClick={() => navigate('workspace')} />
           {requester && (
-            <span className="hidden xl:flex items-center gap-2 pl-2 min-w-0">
-              <Avatar name={requester.name} size="lg" />
-              <span className="min-w-0">
-                <span className={cx('block text-xs font-medium leading-tight truncate', t.text)}>{requester.name}</span>
-                {org && <span className={cx('block text-[11px] leading-tight truncate', t.textMuted)}>{org.name}</span>}
-              </span>
-            </span>
+            <PersonPicker
+              requester={requester} org={org} people={people} orgs={orgs}
+              open={personOpen} onOpen={onPersonOpen} onClose={onPersonClose} onPick={onPerson}
+            />
           )}
         </div>
       </div>
     </header>
+  );
+}
+
+/**
+ * WHO THE PORTAL IS BEING READ AS.
+ *
+ * The account block in the bar was a label; it is the same block, and it opens.
+ * That is the whole mechanism W13.10 needs — the requester stops being a
+ * constant, so a Starter founder's ticket is filed against Fernbrook and gets
+ * the Starter clock, and the SLA derived at intake has something to derive
+ * FROM. It is deliberately NOT a sign-in: there is no auth in this prototype
+ * and none is wanted.
+ *
+ * The hint line carries the fact the switch exists to demonstrate — the plan a
+ * customer's clock comes from, the department an internal policy routes on.
+ */
+function PersonPicker({ requester, org, people, orgs, open, onOpen, onClose, onPick }) {
+  const { t } = useTheme();
+  const list = people || [];
+  const byOrg = new Map((orgs || []).map(o => [o.id, o]));
+
+  const hintFor = (p) => {
+    const home = p.orgId ? byOrg.get(p.orgId) : null;
+    if (home) return joinParts([home.name, home.plan, p.vip ? 'VIP' : null]);
+    return joinParts([p.title, p.department]);
+  };
+
+  const trigger = (
+    <>
+      <Avatar name={requester.name} size="lg" />
+      <span className="min-w-0 text-left">
+        <span className={cx('block text-xs font-medium leading-tight truncate', t.text)}>{requester.name}</span>
+        {org && <span className={cx('block text-[11px] leading-tight truncate', t.textMuted)}>{org.name}</span>}
+      </span>
+    </>
+  );
+
+  /* One person in the roster is not a choice, so it stays a label. */
+  if (list.length < 2) {
+    return <span className="hidden xl:flex items-center gap-2 pl-2 min-w-0">{trigger}</span>;
+  }
+
+  return (
+    <div className="relative hidden xl:block">
+      <button
+        onClick={onOpen}
+        aria-expanded={open}
+        aria-label={`Reading as ${requester.name}. Change who is reading this portal.`}
+        className={cx('flex items-center gap-2 pl-2 pr-1 py-1 rounded-lg min-w-0 transition-colors', t.bgHover)}
+      >
+        {trigger}
+        <ChevronDown size={ICON.base}
+          className={cx('flex-shrink-0 transition-transform', t.textMuted, open && 'rotate-180')} />
+      </button>
+      <Menu open={open} onClose={onClose} align="right" width="w-72">
+        <MenuLabel>Reading as</MenuLabel>
+        {list.map(p => (
+          <MenuItem
+            key={p.id}
+            icon={p.orgId ? Building2 : User}
+            label={p.name}
+            hint={hintFor(p)}
+            selected={p.id === requester.id}
+            onClick={() => onPick(p.id)}
+          />
+        ))}
+      </Menu>
+    </div>
   );
 }
 
@@ -2075,12 +2460,12 @@ function TrailBar({ crumbs, onNavigate, onBack }) {
   );
 }
 
-function NodeCard({ node, onPick }) {
+function NodeCard({ node, stats: statsFor, onPick }) {
   const { t, a } = useTheme();
   const hue = entityHue(node.type);
   const c = a(hue);
   const Glyph = nodeIcon(node);
-  const stats = nodeStats(node);
+  const stats = statsFor(node);
 
   return (
     <button
@@ -2151,8 +2536,8 @@ function NodeCard({ node, onPick }) {
  * facts on the meta line rather than chips, because a chip carries a VALUE and
  * "3 categories" is a number.
  */
-function NodeOptionRow({ node, onPick }) {
-  const stats = nodeStats(node);
+function NodeOptionRow({ node, stats: statsFor, onPick }) {
+  const stats = statsFor(node);
   return (
     <OptionRow
       icon={nodeIcon(node)}
@@ -2188,7 +2573,7 @@ function NodeOptionRow({ node, onPick }) {
  * bottom in a single pass. The step label lives in the card header, so the body
  * only has to say what to do.
  */
-function LeafHelpBrowse({ level, node, nodes, onPick }) {
+function LeafHelpBrowse({ level, node, nodes, stats, onPick }) {
   const { t } = useTheme();
   const copy = LEVEL_COPY[Math.min(level, 2)];
   return (
@@ -2206,7 +2591,7 @@ function LeafHelpBrowse({ level, node, nodes, onPick }) {
             hint="This branch of the catalog has no published children for your audience." />
         ) : (
           <div className={OPTION_STACK}>
-            {nodes.map(n => <NodeOptionRow key={n.id} node={n} onPick={onPick} />)}
+            {nodes.map(n => <NodeOptionRow key={n.id} node={n} stats={stats} onPick={onPick} />)}
           </div>
         )}
       </div>
@@ -3686,7 +4071,7 @@ function TicketModal({ ticket, queues, subforms, onClose }) {
  * Academy — the same atoms, sequenced for customers
  * ==================================================================== */
 
-function AcademyScreen({ orgName, curricula, courses, byKb, byCourse, onCourse }) {
+function AcademyScreen({ orgName, curricula, courses, byKb, onCourse }) {
   const { t } = useTheme();
 
   return (
@@ -3716,7 +4101,10 @@ function AcademyScreen({ orgName, curricula, courses, byKb, byCourse, onCourse }
                     accent={entityHue('course')}
                     icon={BookMarked}
                     max={4}
-                    items={(cur.courseIds || []).map(id => byCourse.get(id)).filter(Boolean)}
+                    /* The courses this portal actually offers, not every course
+                     * the curriculum names — a chip for a card that is not below
+                     * it is the same broken promise the card itself would be. */
+                    items={(cur.courseIds || []).map(id => courses.find(c => c.id === id)).filter(Boolean)}
                     render={(c) => c.title}
                   />
                 </div>
@@ -3775,7 +4163,22 @@ function CourseCard({ course, byKb, onOpen }) {
   );
 }
 
-function CourseScreen({ course, byKb, onLesson }) {
+/**
+ * A COURSE, WITH THE SAME TWO GATES THE HELP CENTRE APPLIES.
+ *
+ * This path ran `byKb.get(id)` straight through — neither publishedAtom() nor
+ * audienceMatch() — so a customer being TRAINED on a fix read a draft atom in
+ * full while the customer REPORTING that fault got a blank card. One of
+ * crs-customer-admin's seven placements is exactly that.
+ *
+ * WHAT A GATED-OUT LESSON DOES: it stays on the page as an inert row that says
+ * so. Dropping it silently is its own lie — the module would claim four lessons
+ * and list three, and the reader would have no way to tell an authoring gap from
+ * a course that is simply short. The row names a state, not an explanation, and
+ * it says nothing about WHY (draft or wrong audience is editorial state, and a
+ * customer is not the audience for it).
+ */
+function CourseScreen({ course, byKb, audience, onLesson }) {
   const { t } = useTheme();
   const minutes = courseMinutes(course, byKb);
 
@@ -3804,7 +4207,14 @@ function CourseScreen({ course, byKb, onLesson }) {
               {(m.lessonIds || []).map(id => {
                 const k = byKb.get(id);
                 if (!k) return null;
-                return <LessonRow key={id} atom={k} onOpen={() => onLesson(id)} />;
+                return (
+                  <LessonRow
+                    key={id}
+                    atom={k}
+                    readable={readableAtom(k, audience)}
+                    onOpen={() => onLesson(id)}
+                  />
+                );
               })}
               {m.quiz && (
                 <div className={cx('rounded-xl border flex items-center gap-3', DENSITY.rowPad, t.portalCard)}>
@@ -3826,22 +4236,41 @@ function CourseScreen({ course, byKb, onLesson }) {
   );
 }
 
-function LessonRow({ atom, onOpen }) {
+function LessonRow({ atom, readable, onOpen }) {
   const { t, a } = useTheme();
   const guide = atom.format === 'guide';
   const c = a(entityHue('lesson'));
   const Glyph = guide ? LayoutGrid : BookOpen;
+
+  const body = (
+    <>
+      <IconTile icon={Glyph} accent={entityHue(guide ? 'guide' : 'lesson')} size="sm" />
+      <span className="min-w-0 flex-1">
+        <span className={cx('block text-sm font-medium truncate', readable ? t.text : t.textMuted)}>{atom.title}</span>
+        <span className={cx('block text-xs truncate', t.textMuted)}>
+          {readable ? (atom.objective || atom.summary) : 'Not available in this portal'}
+        </span>
+      </span>
+    </>
+  );
+
+  /* Not a button, because there is nothing to press. It keeps its place in the
+   * sequence so the module's count and its list agree. */
+  if (!readable) {
+    return (
+      <div className={cx('w-full rounded-xl border border-dashed flex items-center gap-3', DENSITY.rowPad, t.portalCard)}>
+        {body}
+      </div>
+    );
+  }
+
   return (
     <button
       onClick={onOpen}
       className={cx('group w-full text-left rounded-xl border flex items-center gap-3 shadow-sm transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-lg',
         DENSITY.rowPad, t.portalCard)}
     >
-      <IconTile icon={Glyph} accent={entityHue(guide ? 'guide' : 'lesson')} size="sm" />
-      <span className="min-w-0 flex-1">
-        <span className={cx('block text-sm font-medium truncate', t.text)}>{atom.title}</span>
-        <span className={cx('block text-xs truncate', t.textMuted)}>{atom.objective || atom.summary}</span>
-      </span>
+      {body}
       <span className="flex items-center gap-2.5 flex-shrink-0">
         <EntityTag kind={guide ? 'guide' : 'article'} />
         {atom.minutes ? <span className={cx('text-xs tabular-nums', t.textMuted)}>{atom.minutes} min</span> : null}

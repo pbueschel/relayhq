@@ -201,10 +201,13 @@ const queueIds = new Set((seed.queues || []).map(q => q.id));
 const personIds = new Set((seed.directory || []).map(p => p.id));
 const locationIds = new Set((seed.locations || []).map(l => l.id));
 
-function walkCatalog(nodes, fn, trail = []) {
+/* `parent` is handed to the visitor as well as the trail, because two guards
+ * below compare a node against the branch it hangs off rather than against the
+ * path that reached it. */
+function walkCatalog(nodes, fn, trail = [], parent = null) {
   for (const n of nodes || []) {
-    fn(n, trail);
-    if (n.children) walkCatalog(n.children, fn, [...trail, n.name]);
+    fn(n, trail, parent);
+    if (n.children) walkCatalog(n.children, fn, [...trail, n.name], n);
   }
 }
 
@@ -574,6 +577,536 @@ for (const it of allItems) {
   if (!it.copyOf) continue;
   ok(`${it.id} copyOf points at a real item`, itemById.has(it.copyOf), it.copyOf);
   ok(`${it.id} copyOf is not itself`, it.copyOf !== it.id);
+}
+
+/* ------------------------------------------------------------------ *
+ * GUARD — an undeclared audience is a leak, not a default.
+ *
+ * Three sites read this field and all three answered differently when it was
+ * missing: the portal's `audienceMatch` returned true, so the node was visible
+ * to EVERYONE including external customers, while the catalog editor and its
+ * filter both rendered it as Internal. Whichever an author trusted, one of the
+ * other two was wrong, and the one that was wrong leaked. 37 items and 26 of
+ * 35 subcategories were undeclared and nothing here asserted anything.
+ *
+ * So the field is mandatory rather than defaulted, and the failure direction is
+ * hidden: a node that does not say who it is for does not ship.
+ * ------------------------------------------------------------------ */
+
+const AUDIENCES = ['internal', 'external', 'both'];
+const undeclared = [];
+walkCatalog(seed.catalog, (n, trail) => {
+  if (!AUDIENCES.includes(n.audience)) {
+    undeclared.push(`${[...trail, n.name].join(' › ')} (${n.id}) = ${String(n.audience)}`);
+  }
+});
+ok('every catalog node declares an explicit audience',
+  undeclared.length === 0,
+  `${undeclared.length} undeclared — ${undeclared.slice(0, 5).join(' | ')}`);
+
+/* A child cannot be broader than the branch it hangs off: an `external` item
+ * under an `internal` product is reachable from no published form, so it reads
+ * as authored-and-live while being invisible everywhere. */
+const widerThanParent = [];
+const CAN_SEE = { internal: ['internal', 'both'], external: ['external', 'both'], both: AUDIENCES };
+walkCatalog(seed.catalog, (n, trail, parent) => {
+  if (!parent || !AUDIENCES.includes(parent.audience) || !AUDIENCES.includes(n.audience)) return;
+  if (!CAN_SEE[parent.audience].includes(n.audience)) {
+    widerThanParent.push(`${n.id} is ${n.audience} under ${parent.id} (${parent.audience})`);
+  }
+});
+ok('no catalog node is broader than its parent', widerThanParent.length === 0,
+  widerThanParent.slice(0, 5).join(' | '));
+
+/* ------------------------------------------------------------------ *
+ * GUARD — W9.7: every root product is reachable from a published form.
+ *
+ * A product nobody's form lists is authored, browsable in the catalog editor
+ * and reachable by no requester at all. This is the unwritten half of W9.0's
+ * acceptance criteria: `productIds` appeared nowhere in this file, so dropping
+ * a product from every form was a silent change.
+ * ------------------------------------------------------------------ */
+
+const rootProducts = (seed.catalog || []).filter(p => p.type === 'product');
+const publishedForms = (seed.forms || []).filter(f => f.published);
+ok('at least one form is published', publishedForms.length > 0, `${publishedForms.length}`);
+
+const reachable = new Set(publishedForms.flatMap(f => f.productIds || []));
+for (const p of rootProducts) {
+  ok(`root product ${p.id} is reachable from a published form`, reachable.has(p.id),
+    `${p.name} appears in no published form's productIds`);
+}
+
+/* And the reverse: a form scoped to something that is not a root product shows
+ * a door that opens on nothing. */
+const rootProductIds = new Set(rootProducts.map(p => p.id));
+for (const f of seed.forms || []) {
+  const stray = (f.productIds || []).filter(id => !rootProductIds.has(id));
+  ok(`form ${f.id} scopes to real root products`, stray.length === 0, stray.join(', '));
+}
+
+/* ------------------------------------------------------------------ *
+ * GUARD — a resolved ticket says WHEN it was resolved.
+ *
+ * `slaFor` had no resolution stamp to read, so it substituted `updatedAt` for
+ * the moment the clock stopped. One internal note added to a ticket that was
+ * resolved comfortably inside its target moves `updatedAt` to today and flips
+ * the historical verdict from met to breached — the record rewriting its own
+ * past because somebody commented on it.
+ * ------------------------------------------------------------------ */
+
+const DONE_GROUPS = ['done', 'closed'];
+for (const t of seed.tickets || []) {
+  const group = tokens.STATUS[t.status]?.group;
+  ok(`ticket ${t.key || t.id} has a known status`, !!group, String(t.status));
+  if (DONE_GROUPS.includes(group)) {
+    ok(`done ticket ${t.key || t.id} carries resolvedAt`, !!t.resolvedAt, String(t.resolvedAt));
+    if (t.resolvedAt) {
+      ok(`ticket ${t.key || t.id} was resolved after it was raised`,
+        Date.parse(t.resolvedAt) >= Date.parse(t.createdAt),
+        `${t.resolvedAt} vs created ${t.createdAt}`);
+    }
+  } else {
+    /* The mirror case, and the one a resolve action gets wrong: reopening a
+     * ticket has to clear the stamp, or it stays "resolved" to the clock. */
+    ok(`open ticket ${t.key || t.id} carries no resolvedAt`, !t.resolvedAt, String(t.resolvedAt));
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * GUARD — a record that names an asset names a real one.
+ *
+ * `LINK_META` had no `asset` entry and no record pointed at a unit, so a ticket
+ * titled "MacBook Pro screen flickers when docked" could not reach the machine,
+ * its warranty or its cover. Now that both can, the references have to land —
+ * an `assetId` that resolves to nothing renders as a raw id at the reader.
+ * ------------------------------------------------------------------ */
+
+const assetIds = new Set((seed.assets || []).map(a => a.id));
+const assetRefProblems = [];
+for (const t of seed.tickets || []) {
+  for (const l of t.links || []) {
+    if (l.type === 'asset' && !assetIds.has(l.id)) assetRefProblems.push(`${t.key || t.id} → ${l.id}`);
+  }
+}
+for (const c of seed.changes || []) {
+  ok(`change ${c.key || c.id} declares the units it touches`, Array.isArray(c.assetIds),
+    'assetIds must be present, even when empty — an absent key and "touches nothing" are different claims');
+  for (const id of c.assetIds || []) {
+    if (!assetIds.has(id)) assetRefProblems.push(`${c.key || c.id} → ${id}`);
+  }
+}
+ok('every asset reference on a ticket or change resolves',
+  assetRefProblems.length === 0, assetRefProblems.slice(0, 6).join(' | '));
+
+/* ------------------------------------------------------------------ *
+ * GUARD — the assessment is reachable, and a certificate has something to
+ * gate on.
+ *
+ * Completion used to close on the lessons alone and mint a score of 100 nobody
+ * had earned, so a course could hand out its certificate with every module quiz
+ * untouched. The player now requires the quizzes — which only means anything if
+ * a certificated course actually carries questions, and if the prerequisites
+ * that gate the run can be satisfied from inside the course itself.
+ *
+ * The prerequisite that gates is the PLACEMENT's (`course.lessonPrereqs`), not
+ * the atom's `prerequisiteIds`: the same atom is required reading in one course
+ * and free-standing in another, and a key on the atom cannot say that.
+ * ------------------------------------------------------------------ */
+
+for (const c of seed.courses || []) {
+  const ids = (c.modules || []).flatMap(m => m.lessonIds || []);
+  const questions = (c.modules || [])
+    .filter(m => m.quiz)
+    .reduce((n, m) => n + (m.quiz.questions || []).length, 0);
+
+  if (c.certificate) {
+    ok(`course ${c.id} certifies against a real assessment`, questions > 0,
+      'a certificate issued off lesson ticks alone is worse than no certificate');
+  }
+
+  for (const [lessonId, prereqs] of Object.entries(c.lessonPrereqs || {})) {
+    ok(`${c.id} gates a lesson it actually carries`, ids.includes(lessonId), lessonId);
+    for (const p of prereqs || []) {
+      /* A prerequisite the course does not carry can never be satisfied from
+       * inside it, and the lesson behind it is unreachable. */
+      ok(`${c.id} prerequisite ${p} is a lesson of this course`, ids.includes(p), `gating ${lessonId}`);
+      if (c.sequencing === 'linear' && ids.includes(p) && ids.includes(lessonId)) {
+        ok(`${c.id} prerequisite ${p} comes before ${lessonId}`,
+          ids.indexOf(p) < ids.indexOf(lessonId),
+          'a sequenced course cannot reach a prerequisite that sits after the lesson it gates');
+      }
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * GUARD — reading an atom is recorded, and the record can be trusted.
+ *
+ * `LessonRecord` is what makes Rule 0 measurable rather than merely asserted:
+ * one atom, read on three surfaces, counted three ways without ever being
+ * copied. `grep -rn "LessonRecord" src/` used to return nothing at all, so a
+ * customer read the guide that answered their question and it counted toward
+ * neither deflection nor the course the atom is a lesson in.
+ * ------------------------------------------------------------------ */
+
+const SOURCES = ['course', 'deflection', 'agent_context'];
+const courseIds = new Set((seed.courses || []).map(c => c.id));
+const readerIds = new Set([
+  ...(seed.directory || []).map(p => p.id),
+  ...(seed.contacts || []).map(c => c.id),
+]);
+
+const records = seed.lessonRecords || [];
+ok('lesson records exist', records.length >= 50, `${records.length}`);
+
+const lrProblems = [];
+for (const r of records) {
+  if (!knowledgeIds.has(r.knowledgeId)) lrProblems.push(`${r.id}: dangling atom ${r.knowledgeId}`);
+  if (!SOURCES.includes(r.source)) lrProblems.push(`${r.id}: unknown source ${r.source}`);
+  /* An external reader counts. A reader nobody can name does not. */
+  if (!readerIds.has(r.personId)) lrProblems.push(`${r.id}: unknown reader ${r.personId}`);
+  if (Number.isNaN(Date.parse(r.at))) lrProblems.push(`${r.id}: unreadable timestamp ${r.at}`);
+  /* Attributing a deflection read to a course would credit progress against a
+   * course the reader never opened, which is the exact lie the source field
+   * exists to prevent. */
+  if (r.source === 'course') {
+    if (!courseIds.has(r.courseId)) lrProblems.push(`${r.id}: course read points at ${r.courseId}`);
+  } else if (r.courseId !== null) {
+    lrProblems.push(`${r.id}: ${r.source} read carries courseId ${r.courseId}`);
+  }
+}
+ok('every lesson record resolves and declares a known source',
+  lrProblems.length === 0, lrProblems.slice(0, 6).join(' | '));
+
+/* All three surfaces must actually appear, or the rollup this exists to feed
+ * has only one thing it can ever say. */
+for (const source of SOURCES) {
+  ok(`lesson records include ${source} reads`,
+    records.some(r => r.source === source));
+}
+ok('external readers are recorded too',
+  records.some(r => r.personId.startsWith('con-')),
+  'a customer reading a guide in the help centre is progress, and has to count');
+
+/* The 'course' half is derived from the enrolments rather than authored, so a
+ * completed lesson and its read cannot drift apart. Assert the derivation, not
+ * the numbers: every completed lesson has exactly one read behind it. */
+const courseReadKey = (personId, courseId, knowledgeId) => `${personId}|${courseId}|${knowledgeId}`;
+const courseReads = new Set(records.filter(r => r.source === 'course')
+  .map(r => courseReadKey(r.personId, r.courseId, r.knowledgeId)));
+const missingReads = [];
+for (const e of seed.enrollments || []) {
+  for (const lessonId of e.completedLessonIds || []) {
+    if (!courseReads.has(courseReadKey(e.learnerId, e.courseId, lessonId))) {
+      missingReads.push(`${e.id}/${lessonId}`);
+    }
+  }
+}
+ok('every completed lesson has a lesson record behind it',
+  missingReads.length === 0, missingReads.slice(0, 6).join(', '));
+
+/* ------------------------------------------------------------------ *
+ * GUARD — one clock.
+ *
+ * The store shipped two: views rendered day-counts against the pinned demo
+ * clock and wrote records with the wall clock, so a ticket raised in the portal
+ * was stamped nine days after the clock measuring it and rendered as created
+ * "in 9 days" with an SLA that had not started.
+ * ------------------------------------------------------------------ */
+
+const { NOW, nowISO } = await import('../src/store/store.js');
+const drift = Math.abs(Date.parse(nowISO()) - NOW.getTime());
+ok('nowISO() writes on the demo clock, not the wall clock', drift < 60_000,
+  `${Math.round(drift / 86400000)} days from NOW — a record written in the demo must land on the demo's timeline`);
+
+/* ------------------------------------------------------------------ *
+ * GUARD — every link a record carries has a reader in the workspace.
+ *
+ * `LinkedItems` used to draw an unrecognised link type with the ticket icon,
+ * the "Ticket" label and the rose accent, then navigate somewhere that resolved
+ * nothing — a dead row wearing a live record's clothes. The runtime now fails
+ * that row visibly, and this catches it a gate earlier: seed a link type nobody
+ * has taught the workspace to open and the build says so.
+ * ------------------------------------------------------------------ */
+
+const workspaceSrc = files.find(f => f.rel.endsWith('src/views/Workspace.jsx'))?.text || '';
+ok('Workspace.jsx was found for the link guards', workspaceSrc.length > 0);
+
+const linkMetaBlock = workspaceSrc.slice(
+  workspaceSrc.indexOf('const LINK_META = {'),
+  workspaceSrc.indexOf('};', workspaceSrc.indexOf('const LINK_META = {')),
+);
+const linkTypes = new Set([...linkMetaBlock.matchAll(/^\s{2}(\w+):/gm)].map(m => m[1]));
+ok('LINK_META reads assets', linkTypes.has('asset'), [...linkTypes].join(', '));
+
+const seededLinkTypes = new Set([
+  ...(seed.tickets || []).flatMap(t => (t.links || []).map(l => l.type)),
+  ...(seed.tasks || []).flatMap(t => (t.links || []).map(l => l.type)),
+]);
+for (const type of seededLinkTypes) {
+  ok(`link type "${type}" has a LINK_META entry`, linkTypes.has(type),
+    `a seeded link nothing can open renders as a dead row`);
+}
+
+/* And the fallback that made the impersonation possible must stay gone. */
+ok('an unknown link type is not drawn as a ticket',
+  !/LINK_META\[link\.type\]\s*\|\|\s*LINK_META\.ticket/.test(workspaceSrc),
+  'LinkedItems fell back to the ticket entry');
+
+/* ------------------------------------------------------------------ *
+ * GUARD — the clock stops on `resolvedAt`, never on `updatedAt`.
+ *
+ * The seed half of this is enforced above. This is the read half: `slaFor`
+ * substituting `updatedAt` is what let one later comment rewrite a historical
+ * verdict, so the substitution must not come back.
+ * ------------------------------------------------------------------ */
+
+ok('slaFor stops the clock on resolvedAt', /stopped\s*\?\s*parseDate\(ticket\.resolvedAt\)/.test(workspaceSrc));
+ok('slaFor does not stop the clock on updatedAt',
+  !/stopped\s*\?\s*parseDate\(ticket\.updatedAt\)/.test(workspaceSrc));
+
+/* ------------------------------------------------------------------ *
+ * GUARD — the agent can reach the ticket's catalog address.
+ *
+ * `ticket.catalogItemId` points at the item whose `knowledgeIds` are the atoms
+ * that answer it — the same atoms the help centre deflects with and the course
+ * teaches from. `grep knowledgeIds src/views/Workspace.jsx` returned nothing,
+ * so the agent side opened none of them. Referenced by id, never copied.
+ * ------------------------------------------------------------------ */
+
+ok('the workspace reads the ticket catalog address', /catalogItemId/.test(workspaceSrc));
+ok('the workspace reads the atoms that address reaches', /knowledgeIds/.test(workspaceSrc));
+
+const catalogNodes = [];
+(function collect(nodes) {
+  for (const n of nodes || []) { catalogNodes.push(n); collect(n.children); }
+})(seed.catalog);
+const catalogById = new Map(catalogNodes.map(n => [n.id, n]));
+const addressed = (seed.tickets || []).filter(t => t.catalogItemId);
+ok('tickets carry a catalog address', addressed.length >= 10, `${addressed.length} of ${(seed.tickets || []).length}`);
+for (const t of addressed) {
+  const node = catalogById.get(t.catalogItemId);
+  ok(`ticket ${t.key || t.id} addresses a real catalog item`, !!node, t.catalogItemId);
+  if (node) {
+    ok(`ticket ${t.key || t.id}'s catalog item carries an answer`, (node.knowledgeIds || []).length > 0,
+      `${node.name} has no knowledgeIds — the agent opens an empty section`);
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * GUARD — the desk can filter to the breaching work.
+ *
+ * Six tickets breach and nothing gathered them, so there was no triage bench.
+ * The filter is derived from `slaFor`, so it cannot drift from the panel.
+ * ------------------------------------------------------------------ */
+
+ok('the workspace offers an SLA filter', /id: 'sla'/.test(workspaceSrc));
+ok('the SLA filter separates a stopped clock from a met one',
+  /if \(sla\.stopped\) return 'stopped'/.test(workspaceSrc));
+
+/* ------------------------------------------------------------------ *
+ * GUARDS — the portal's counts, its gates, its clock and its executors.
+ *
+ * Every one of these closes a defect the journey pass found, and every one of
+ * them is the ABSENCE of something, so they read code rather than prose.
+ * ------------------------------------------------------------------ */
+
+const portalSrc = files.find(f => f.rel.endsWith('src/views/Portal.jsx'))?.text || '';
+ok('Portal.jsx found', !!portalSrc);
+
+/* A COUNT AND THE LIST UNDER IT RUN THE SAME GATES.
+ *
+ * nodeStats() counted `knowledgeIds.length` raw while the list it labelled
+ * filtered by publishedAtom() and audienceMatch(), so a row promised "2 answers"
+ * and opened one, or none — 22 nodes overstated on the internal help centre and
+ * 7 of them delivered nothing. The gates are an ARGUMENT now, so a call with one
+ * argument is the bug coming back. */
+for (const f of files) {
+  const m = stripComments(f.text).match(/nodeStats\(\s*[A-Za-z_$][\w$.?]*\s*\)/);
+  ok(`nodeStats is never called without its gates in ${f.rel}`, !m, m && m[0]);
+}
+
+/* AN UNDECLARED AUDIENCE IS HIDDEN, NOT SHOWN. The runtime half of the same
+ * leak the seed guards above close: this line returned `true`, which made a
+ * record that never said who it was for visible to every audience including
+ * external customers. */
+ok('the portal fails an undeclared audience toward hidden',
+  /!recordAudience\)\s*return false/.test(portalSrc),
+  'audienceMatch must return false for a record with no audience');
+
+/* THE DRILL FILTERS CHILDREN, NOT ONLY ROOTS. All four published forms set
+ * `productIds`, which BYPASSED the root audience filter, and every level below
+ * the root was rendered unfiltered — so adding `cat-p-devices` to the storefront
+ * support form would have published 32 internal items to customers. */
+ok('the portal prunes the catalog tree at every level',
+  /function visibleTree\(/.test(portalSrc) && /visibleTree\(scoped, form\?\.audience\)/.test(portalSrc),
+  'products must be a tree pruned by audience, not roots filtered by productIds');
+
+/* THE ACADEMY APPLIES THE HELP CENTRE'S TWO GATES. It applied neither, so the
+ * customer being TRAINED on a fix read a draft in full while the customer
+ * REPORTING that fault got a blank card. */
+ok('the academy gates a lesson the same way the help drill does',
+  /readable=\{readableAtom\(k, audience\)\}/.test(portalSrc),
+  'CourseScreen must pass every lesson through readableAtom()');
+
+/* READING IS RECORDED. A customer read the guide that answered their question
+ * and nothing counted it, in either direction — deflection or the course the
+ * same atom is a lesson in. */
+ok('the portal records a read as a LessonRecord',
+  /addTo\('lessonRecords'/.test(portalSrc));
+ok('the portal records both the deflection read and the course read',
+  /recordRead\(id, 'deflection'\)/.test(portalSrc) && /recordRead\(id, 'course', course\.id\)/.test(portalSrc));
+
+/* ...AND IT IS NOT ANNOUNCED. docs/decisions.md, 2026-08-23: the reader arrived
+ * holding a problem, so the portal drops the view count, the objective and the
+ * "also a lesson in" banner. The record is written silently. */
+ok('the portal never announces a read to the reader',
+  !/also a lesson in|counts toward|progress so far/i.test(stripComments(portalSrc)),
+  'no reader-facing string may mention lessons or progress');
+
+/* THE CLOCK STARTS AT INTAKE, and it is the demo's clock. */
+ok('a portal submission derives its SLA policy',
+  /slaPolicyId: slaPolicy\?\.id \|\| null/.test(portalSrc),
+  'submit() wrote slaPolicyId: null — the clock a customer was promised never started');
+ok('the portal writes on the demo clock, not the wall clock',
+  !/new Date\(\)\.toISOString\(\)/.test(stripComments(portalSrc)),
+  'a record stamped with new Date() lands nine days off the clock that measures it');
+
+/* THE RULE PASS RUNS ON A REAL SUBMISSION, and the record says which rule
+ * classified it. */
+ok('a portal submission runs the rule pass',
+  /runRules\(st\.rules \|\| \[\], ruleCtx, 'on_create'\)/.test(portalSrc));
+ok('the record carries the trace that produced its queue',
+  /ruleRun: ruleTrace\(/.test(portalSrc));
+
+/* ONE EXECUTOR AND ONE RESOLUTION ORDER, both in lib/ where two callers can
+ * reach them. A view importing another view to run rules is what made the
+ * TESTER the source of truth for production behaviour. */
+for (const f of files) {
+  if (!f.rel.startsWith('src/views/')) continue;
+  const code = stripComments(f.text);
+  ok(`no second rule executor in ${f.rel}`, !/function runRules\(/.test(code));
+  ok(`no second SLA resolution order in ${f.rel}`,
+    !/\.find\(\s*\w+\s*=>\s*\w+\.appliesTo\?\.kind === 'internal'/.test(code),
+    'the order lives in src/lib/sla.js — record, then plan, then internal');
+}
+
+/* THE PORTAL HAS AN IDENTITY. The requester was hardcoded, so a Starter
+ * founder's ticket was filed against an Enterprise org and got an Enterprise
+ * clock — which made every plan-derived behaviour undemonstrable. */
+ok('the portal requester is chosen, not hardcoded',
+  /const \[personId, setPersonId\] = useState\(null\)/.test(portalSrc));
+
+/* THE PORTAL SLICE CARRIES WHAT A CUSTOMER HAS TO BE TOLD. */
+for (const key of ['problems', 'changes', 'slaPolicies', 'enrollments', 'lessonRecords']) {
+  ok(`the portal slice carries ${key}`,
+    new RegExp(`${key}: s\\.${key}`).test(portalSrc),
+    'a screen cannot render a record the slice does not select');
+}
+
+/* ------------------------------------------------------------------ *
+ * GUARDS — the seams between the modules that were rebuilt in parallel.
+ *
+ * Each of these is a fact that no single file can keep true on its own, which
+ * is exactly the kind that survives one agent's own review and fails once the
+ * work is joined.
+ * ------------------------------------------------------------------ */
+
+/* ONE COUNT OF WHAT A LEARNER HAS READ.
+ *
+ * `Learning` moved progress onto a credit model — a lesson read in the help
+ * centre counts — and `Workspace.learningItem()` went on counting
+ * `completedLessonIds` alone. Twelve of the 37 seeded enrolments then reported
+ * two different figures depending on which module the reader stood in:
+ * `enr-cole-launch` read "0 of 4 lessons · 0%" on the desk and "3 of 4 · 75%"
+ * in Learning, for one record nobody had touched. The derivation is
+ * '@/lib/reads.js' now, and a second copy of it in a view is that bug coming
+ * back. */
+for (const f of files) {
+  if (!f.rel.startsWith('src/views/')) continue;
+  const code = stripComments(f.text);
+  ok(`no second read-credit derivation in ${f.rel}`,
+    !/function creditOf\(/.test(code) && !/function readsBy\(/.test(code),
+    'the credit order lives in src/lib/reads.js — marked lessons ∪ every recorded read');
+}
+ok('the desk counts a training row the same way Learning does',
+  /creditOf\(enrollment, course, reads\)/.test(workspaceSrc),
+  'learningItem() must credit every surface, not completedLessonIds alone');
+
+/* THE ACADEMY DOES NOT OFFER A COURSE IT CANNOT OPEN A LESSON OF.
+ *
+ * The help drill's gates were extended to Academy lessons, and the Academy's
+ * own course list was not gated with them — so on an internal portal
+ * `crs-customer-onboarding` drew four consecutive inert rows reading "Not
+ * available in this portal": a card promising four lessons and delivering none.
+ * The seed still contains that case, which is what keeps this guard live. */
+ok('the academy offers only courses this portal can open',
+  /\.filter\(c => lessonIdsOf\(c\)\.some\(id => readableAtom\(byKb\.get\(id\), form\?\.audience\)\)\)/
+    .test(portalSrc),
+  'academyCourses must drop a course with no readable lesson for this audience');
+
+{
+  const kbById = new Map((seed.knowledge || []).map(k => [k.id, k]));
+  const lessonsOf = (c) => (c.modules || []).flatMap(m => m.lessonIds || []);
+  const readableFor = (k, aud) => !!k && k.status === 'published'
+    && (!aud || aud === 'both' || (!!k.audience && (k.audience === aud || k.audience === 'both')));
+  const academy = (seed.courses || []).filter(c => c.audience === 'external' && c.status !== 'draft');
+  const fullyGated = (seed.forms || []).some(f => academy.some(
+    c => !lessonsOf(c).some(id => readableFor(kbById.get(id), f.audience))));
+  ok('a fully gated academy course still exists in the seed', fullyGated,
+    'the guard above defends a case the seed no longer has — check it is still the right gate');
+}
+
+/* A TICKET SAYS WHETHER IT HAS BEEN RESOLVED, WHEREVER IT IS BUILT.
+ *
+ * The SLA stops its clock on `resolvedAt` and nowhere else, so an absent key
+ * and "not resolved yet" are different claims. Four paths build a ticket — the
+ * portal, the desk, the shared service-request builder and the seat purchase in
+ * Assets — and only the desk wrote the field. Every ticket builder is spelled
+ * with `firstResponseAt`, which is what identifies one here. */
+for (const f of files) {
+  if (f.rel.startsWith('src/store/seed/')) continue;
+  if (!/firstResponseAt:/.test(f.text)) continue;
+  ok(`the ticket built in ${f.rel} declares resolvedAt`, /resolvedAt:/.test(f.text),
+    'the SLA reads this field; an absent key is not the same claim as null');
+}
+
+/* ASSETS LEAVES ITS OWN MODULE.
+ *
+ * Every one of its 18 navigations pointed back at `assets`, so the estate was a
+ * cul-de-sac: the ticket about a machine, the change that touches it and the
+ * catalog item it answers for were all reachable data with nowhere to go. */
+const assetsSrc = files.find(f => f.rel.endsWith('src/views/Assets.jsx'))?.text || '';
+ok('Assets.jsx was found for the outbound-edge guard', assetsSrc.length > 0);
+const assetsOut = [...new Set(
+  [...stripComments(assetsSrc).matchAll(/navigate\('([a-z]+)'/g)].map(m => m[1]),
+)].filter(sec => sec !== 'assets');
+ok('the estate can be left', assetsOut.length > 0,
+  'every navigate() in Assets.jsx targets assets — the module is a cul-de-sac again');
+
+/* EVERY MOVEMENT THE MODAL OFFERS ACTUALLY WRITES ONE.
+ *
+ * Seven movements were drawn in the history and two could be performed, so 42
+ * of the 76 seeded events had no producer. `received` is the one exception and
+ * it is deliberate: stock arrives by CREATING an asset and there is no
+ * create-asset screen for the act to hang on. */
+/* The value can be a ternary — a move off a holder is a `transfer` and a move
+ * off nobody is a `checkout` — so every quoted token on an `action:` is
+ * collected, not just a bare literal. */
+const movementActions = new Set(
+  [...stripComments(assetsSrc).matchAll(/action: ([^,\n]+)/g)]
+    .flatMap(m => [...m[1].matchAll(/'(\w+)'/g)].map(q => q[1])),
+);
+const actionBlock = assetsSrc.slice(
+  assetsSrc.indexOf('const ACTION = {'),
+  assetsSrc.indexOf('};', assetsSrc.indexOf('const ACTION = {')),
+);
+for (const m of actionBlock.matchAll(/^\s{2}(\w+):/gm)) {
+  const key = m[1];
+  if (key === 'received') continue;
+  ok(`the movement "${key}" has a writer`, movementActions.has(key),
+    'a label in the history that nothing can produce is a drawn act, not a real one');
 }
 
 /* ------------------------------------------------------------------ *

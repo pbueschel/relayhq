@@ -13,7 +13,9 @@ import {
 import {
   resolveApprovers, describeApprover, matchingPolicies, startApproval,
   canDecide, decide, stageOutcome, progress, isOverdue, applyTimeout, cancelApproval,
+  eligibleApprovers,
 } from '../src/lib/approvals.js';
+import { runRules, ticketPatchFrom, FROM_RECORD } from '../src/lib/rules.js';
 
 let pass = 0;
 const failures = [];
@@ -281,11 +283,155 @@ autoApp = applyTimeout(autoApp, actx, late);
 ok('auto_approve resolves the request', autoApp.state === 'approved', autoApp.state);
 ok('the auto-approved stage is marked as timed out', autoApp.stages[0].timedOut === true);
 
+/* ------------------------------------------------------------------ *
+ * SELF-APPROVAL
+ *
+ * The hole this section exists for: canDecide() used to check stage membership
+ * and prior decision only, so a requester who was also on the stage could sign
+ * off their own request — and under rule 'any', alone. Two seeded requests are
+ * shaped exactly like that (apr-1, a CAB quorum Priya sits on for her own
+ * change; apr-6, an emergency change Mike raised and is on-call for).
+ * ------------------------------------------------------------------ */
+
+// Michael raises the request himself and is also a named approver on it.
+const selfPolicy = {
+  id: 'pol-self', name: 'Self', enabled: true, appliesWhen: null,
+  stages: [{
+    id: 's1', name: 'Finance', rule: 'any', dueInHours: 24, onTimeout: 'wait',
+    approvers: [{ kind: 'user', userId: 'u-mgarcia' }, { kind: 'user', userId: 'u-lisa' }],
+  }],
+};
+const selfCtx = { ...actx, requesterId: 'u-mgarcia' };
+const selfReq = startApproval(selfPolicy, selfCtx, {
+  id: 'apr-self', subject: 'x', targetType: 'ticket', targetId: 't', now: '2026-08-16T09:00:00.000Z',
+});
+
+ok('the requester is not frozen onto a stage they resolved into',
+  !selfReq.stages[0].approverIds.includes('u-mgarcia'), selfReq.stages[0].approverIds);
+ok('the other approver survives', selfReq.stages[0].approverIds.join() === 'u-lisa');
+ok('the requester cannot approve their own request', !canDecide(selfReq, 'u-mgarcia'));
+ok('somebody else still can', canDecide(selfReq, 'u-lisa'));
+ok('decide() from the requester is a no-op',
+  decide(selfReq, { approverId: 'u-mgarcia', verdict: 'approved', now: '2026-08-16T10:00:00.000Z' })
+    .stages[0].decisions.length === 0);
+
+// A request AUTHORED with the requester in approverIds — every seeded one, and
+// anything written before this rule existed — must be blocked at decision time.
+const legacy = {
+  id: 'apr-legacy', requesterId: 'u-mgarcia', state: 'awaiting', currentStage: 0,
+  stages: [{
+    id: 's1', name: 'On-call', rule: 'any',
+    approverIds: ['u-mgarcia', 'u-lisa'], decisions: [],
+    state: 'awaiting',
+  }],
+};
+ok('a legacy request cannot be self-approved either', !canDecide(legacy, 'u-mgarcia'));
+ok('a legacy request is still decidable by everyone else', canDecide(legacy, 'u-lisa'));
+ok('eligibleApprovers drops the requester',
+  eligibleApprovers(legacy.stages[0], 'u-mgarcia').join() === 'u-lisa');
+ok('eligibleApprovers without a requester is a pass-through',
+  eligibleApprovers(legacy.stages[0], null).length === 2);
+
+// rule=all over a stage the requester is on must need one fewer approval, or
+// the stage waits forever on a decision nobody is allowed to make.
+const deadlock = { rule: 'all', approverIds: ['u-mgarcia', 'u-lisa'], decisions: [{ approverId: 'u-lisa', verdict: 'approved' }] };
+ok('rule=all still pending when the requester is not excluded', stageOutcome(deadlock) === 'pending');
+ok('rule=all approves once the requester is excluded',
+  stageOutcome(deadlock, 'u-mgarcia') === 'approved', stageOutcome(deadlock, 'u-mgarcia'));
+let legacyAll = {
+  ...legacy, id: 'apr-legacy-all',
+  stages: [{ ...legacy.stages[0], rule: 'all' }],
+};
+legacyAll = decide(legacyAll, { approverId: 'u-lisa', verdict: 'approved', now: '2026-08-16T10:00:00.000Z' });
+ok('a stage the requester sits on does not deadlock', legacyAll.state === 'approved', legacyAll.state);
+ok('progress counts only the people who may decide',
+  progress({ ...legacy, stages: [{ ...legacy.stages[0], rule: 'all' }] }).need === 1);
+
+// A stage whose ONLY approver resolves to the requester: flagged, not skipped.
+const onlySelf = startApproval({
+  id: 'pol-only-self', name: 'Own manager', enabled: true, appliesWhen: null,
+  stages: [{ id: 's1', name: 'Department head', rule: 'all', dueInHours: 4, onTimeout: 'escalate',
+             approvers: [{ kind: 'department_head', department: 'Finance' }],
+             escalateTo: { kind: 'role', role: 'manager' } }],
+}, selfCtx, { id: 'apr-only-self', subject: 'x', targetType: 'ticket', targetId: 't', now: '2026-08-16T09:00:00.000Z' });
+
+ok('a stage that resolves only to the requester is flagged unresolved',
+  onlySelf.stages[0].unresolved === true);
+ok('and is flagged as self-approval specifically, not as "nobody"',
+  onlySelf.stages[0].selfApprovalOnly === true);
+ok('resolving to nobody is NOT flagged as self-approval',
+  orphan.stages[0].selfApprovalOnly === false);
+ok('a self-only stage does not auto-approve the request', onlySelf.state === 'awaiting');
+ok('the requester still cannot decide it', !canDecide(onlySelf, 'u-mgarcia'));
+
+// ...and its way out is the timeout it already had, which must not escalate
+// back to the requester either.
+const escalated = applyTimeout(onlySelf, selfCtx, late);
+ok('a self-only stage escalates out on its timeout', escalated.stages[0].approverIds.includes('u-lisa'),
+  escalated.stages[0].approverIds);
+ok('escalation never lands on the requester',
+  !escalated.stages[0].approverIds.includes('u-mgarcia'));
+
 // cancellation
 let cancelled = startApproval(policy, actx, { id: 'apr-6', subject: 'x', targetType: 'ticket', targetId: 't', now: '2026-08-16T09:00:00.000Z' });
 cancelled = cancelApproval(cancelled, { reason: 'withdrawn', now: late });
 ok('cancel sets the state', cancelled.state === 'cancelled');
 ok('a cancelled request accepts no decisions', !canDecide(cancelled, 'u-lisa'));
+
+/* ================================================================== *
+ * rule executor
+ *
+ * It lives in lib/ so a write path can run the same rules the tester does.
+ * These assert the executor's contract, not any one rule's content.
+ * ================================================================== */
+
+const execRules = [
+  { id: 'r-vip', name: 'VIP', enabled: true, trigger: 'on_create',
+    conditions: { match: 'all', rows: [{ field: 'requester.vip', op: 'is_true' }] },
+    actions: [{ type: 'set_priority', priority: 'urgent' }, { type: 'add_label', label: 'vip' }] },
+  { id: 'r-spend', name: 'Spend', enabled: true, trigger: 'on_create',
+    conditions: { match: 'all', rows: [{ field: 'answers.amount', op: 'gt', value: 500 }] },
+    actions: [{ type: 'start_approval', policyId: 'pol-spend' }, { type: 'assign_queue', queueId: 'q-it' }] },
+  { id: 'r-off', name: 'Offboarding', enabled: true, trigger: 'on_status_change',
+    conditions: null, actions: [{ type: 'add_label', label: 'never' }] },
+  { id: 'r-dead', name: 'Dead', enabled: false, trigger: 'on_create',
+    conditions: null, actions: [{ type: 'set_priority', priority: 'low' }] },
+];
+
+const run = runRules(execRules, ctx, 'on_create');
+ok('every rule is reported, fired or not', run.results.length === 4);
+ok('a matching rule fires', run.results[0].state === 'fired');
+ok('a rule on another trigger is reported, never run', run.results[2].state === 'other_trigger');
+ok('a disabled rule is reported as disabled', run.results[3].state === 'disabled');
+ok('a fired rule carries its trace', run.results[0].trace.kind === 'group');
+ok('the outcome names which rule set the priority', run.outcome.priority.by === 'VIP', run.outcome.priority);
+ok('the outcome keeps the labels the record arrived with',
+  run.outcome.labels.some(l => l.label === 'billing' && l.by === FROM_RECORD));
+ok('an added label is attributed to its rule',
+  run.outcome.labels.some(l => l.label === 'vip' && l.by === 'VIP'));
+ok('start_approval is collected, not executed', run.outcome.approvals.length === 1
+  && run.outcome.approvals[0].policyId === 'pol-spend');
+ok('a rule that did not match leaves nothing behind',
+  runRules(execRules, { ...ctx, requester: { vip: false }, answers: {} }, 'on_create')
+    .outcome.priority.by === FROM_RECORD);
+ok('no rules at all is not a crash', runRules([], ctx, 'on_create').outcome.labels.length === 2);
+
+/* answers.* rules are unreachable for a ticket with no answers key — which is
+ * every seeded one — and reachable the moment a portal submission carries one. */
+ok('an answers.* rule cannot fire on a record with no answers',
+  runRules(execRules, { ticket: { priority: 'low' }, requester: {} }, 'on_create')
+    .outcome.approvals.length === 0);
+ok('the same rule fires once answers are present',
+  runRules(execRules, { ticket: { priority: 'low' }, requester: {}, answers: { amount: 6400 } }, 'on_create')
+    .outcome.approvals.length === 1);
+
+const patch = ticketPatchFrom(run.outcome, { labels: ['billing', 'p1'] });
+ok('the patch carries only what a rule changed', patch.priority === 'urgent' && patch.queueId === 'q-it');
+ok('the patch merges labels onto the record, never replaces them',
+  patch.labels.join() === 'billing,p1,vip', patch.labels);
+ok('a run that changed nothing produces an empty patch',
+  Object.keys(ticketPatchFrom(runRules([], ctx, 'on_create').outcome, {})).length === 0);
+ok('assigneeId is absent when no rule assigned anybody', !('assigneeId' in patch));
 
 /* ================================================================== */
 

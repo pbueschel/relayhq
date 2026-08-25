@@ -150,6 +150,9 @@ export function raiseServiceRequest({
     links: [],
     slaPolicyId: null,
     firstResponseAt: null,
+    /* Written even though it is empty: an absent key and "not resolved yet"
+     * are different claims, and the SLA reads this field. */
+    resolvedAt: null,
     raisedById: actor?.id || null,
     createdAt: now,
     updatedAt: now,

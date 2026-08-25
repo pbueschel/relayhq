@@ -17,6 +17,7 @@ import { TICKETS, PROBLEMS, CHANGES, APPROVALS } from './service.js';
 import { TASKS, PROJECTS } from './work.js';
 import { ASSETS, ASSET_MODELS, LOCATIONS, CONTRACTS } from './assets.js';
 import { CURRICULA, COURSES, ENROLLMENTS } from './learning.js';
+import { LESSON_RECORDS } from './lessonrecords.js';
 import { AUTOMATIONS, AUTOMATION_RUNS } from './automations.js';
 import { ACTIVITY } from './activity.js';
 
@@ -62,6 +63,9 @@ export function buildSeed() {
   s.curricula = CURRICULA;
   s.courses = COURSES;
   s.enrollments = ENROLLMENTS;
+  // One record per read of an atom, carrying WHICH surface it was read on.
+  // The 'course' half is derived from ENROLLMENTS above, so the two cannot drift.
+  s.lessonRecords = LESSON_RECORDS;
 
   s.automations = AUTOMATIONS;
   s.automationRuns = AUTOMATION_RUNS;

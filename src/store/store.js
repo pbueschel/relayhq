@@ -185,9 +185,43 @@ export function uid(prefix = 'id') {
   return `${prefix}-${Date.now().toString(36)}${counter.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
+/* ------------------------------------------------------------------ *
+ * The demo clock — ONE clock, and this is it.
+ *
+ * WHY IT STAYS PINNED. Every relative date in the seed is authored against this
+ * instant: "2 hours ago", six tickets breaching right now, a contract inside its
+ * notice window, an enrolment two days from its due date. Switching to
+ * `new Date()` does not unfreeze the demo, it wrecks it — the newest ticket
+ * becomes nine days old, every SLA in the set breaches at once, and the renewal
+ * band empties. The alternative considered was regenerating the seed as offsets
+ * from a declared anchor, which buys a demo that is always "today" at the cost
+ * of making every seeded timestamp unreadable in the file it lives in. For a
+ * prototype whose seed IS the argument, a reproducible clock is worth more.
+ *
+ * WHAT WAS ACTUALLY BROKEN was not the pin. It was that the store shipped TWO
+ * clocks: views read `NOW` to render a day-count, and wrote records with
+ * `nowISO()`, which returned the wall clock. So a ticket raised in the portal
+ * was stamped nine days after the clock measuring it, and rendered as created
+ * "in 9 days" with an SLA that had not started. `Approvals.jsx` had already
+ * worked around this privately with `const nowISO = () => NOW.toISOString()`.
+ * Anchoring the shared helper is that fix, made once, for every writer.
+ *
+ * The helper ADVANCES with real elapsed time from page load, so two comments
+ * written a minute apart are a minute apart and "just now" becomes "5 minutes
+ * ago" the way a reader expects. A long-lived tab drifts past the anchor by
+ * however long it has been open, which is a far smaller lie than the nine days
+ * it replaces.
+ *
+ * Surfaces that print a countdown should say which day they measured from —
+ * `Assets.jsx` does, and it should not be the only one.
+ * ------------------------------------------------------------------ */
+
 /** The demo clock. Fixed so seeded relative dates stay meaningful. */
 export const NOW = new Date('2026-08-16T09:00:00');
 
+const BOOT = Date.now();
+
+/** Timestamp for a record written during the demo, on the demo's own clock. */
 export function nowISO() {
-  return new Date().toISOString();
+  return new Date(NOW.getTime() + (Date.now() - BOOT)).toISOString();
 }

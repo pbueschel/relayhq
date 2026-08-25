@@ -5,7 +5,7 @@ import {
   CircleCheck, CircleAlert, TriangleAlert, Info, Play, Pause, Users, Target,
   Lock, GripVertical, Video, RotateCcw, ShieldCheck, CalendarClock,
   Package, Eye, Settings2, User, Building2, Repeat2, Image as ImageGlyph,
-  ArrowLeft, ArrowRight,
+  ArrowLeft, ArrowRight, Globe, Inbox,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON, DENSITY, ENTITIES,
@@ -17,8 +17,9 @@ import {
   SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
-import { useStore, patchIn, addTo, removeFrom, uid, NOW } from '@/store/store.js';
+import { useStore, getState, patchIn, addTo, removeFrom, uid, nowISO, NOW } from '@/store/store.js';
 import { navigate } from '@/lib/router.js';
+import { lessonIdsOf, readsBy, creditOf } from '@/lib/reads.js';
 import { USR } from '@/store/seed/ids.js';
 
 /**
@@ -33,6 +34,9 @@ import { USR } from '@/store/seed/ids.js';
  *   · the author-once panel counts how many of a course's lessons are live help
  *     articles right now,
  *   · estimated time is SUMMED from the lessons and never typed,
+ *   · progress CREDITS every surface the atom was read on — reading the guide
+ *     in the help centre is the reading the course asks for, and the rollup
+ *     says which surface each lesson was credited from,
  *   · lessons are blue (the knowledge hue) inside an indigo learning module,
  *     because the colour is the argument.
  */
@@ -44,7 +48,8 @@ import { USR } from '@/store/seed/ids.js';
 function pickLearning(s) {
   return {
     curricula: s.curricula, courses: s.courses, knowledge: s.knowledge,
-    enrollments: s.enrollments, directory: s.directory, contacts: s.contacts,
+    enrollments: s.enrollments, lessonRecords: s.lessonRecords,
+    directory: s.directory, contacts: s.contacts,
     organizations: s.organizations, jobFunctions: s.jobFunctions,
     catalog: s.catalog, currentUser: s.currentUser,
   };
@@ -60,6 +65,18 @@ const TAB_IDS = TABS.map(x => x.value);
 
 const AUDIENCE_LABEL = { internal: 'Internal staff', external: 'External customers', both: 'Both audiences' };
 const AUDIENCE_HUE = { internal: 'violet', external: 'green', both: 'teal' };
+
+/* The three surfaces a lesson can be read on, in the order a rollup should say
+ * them. Keyed by `LessonRecord.source` — the whole point of that field is that
+ * the same atom read three ways is one atom and three reads, not duplication.
+ * `lesson` keeps the knowledge hue here too, because the surface changes and
+ * the atom does not. */
+const SOURCE_META = {
+  course:        { label: 'in a course',       hue: ENTITIES.course.hue,  icon: BookMarked },
+  deflection:    { label: 'in the help centre', hue: ENTITIES.lesson.hue, icon: Globe },
+  agent_context: { label: 'beside a ticket',   hue: ENTITIES.ticket.hue,  icon: Inbox },
+};
+const SOURCE_ORDER = ['course', 'deflection', 'agent_context'];
 
 /* Filter vocabularies. Every one of these is MULTI-SELECT: "internal or both"
  * and "not started or overdue" are the questions a programme owner actually
@@ -82,12 +99,13 @@ function indexById(list) {
   return m;
 }
 
-function lessonIdsOf(course) {
-  return (course?.modules || []).flatMap(m => m.lessonIds || []);
-}
-
 function lessonCount(course) {
   return lessonIdsOf(course).length;
+}
+
+/** The course's own assessment — distinct from the atom's built-in check. */
+function quizIdsOf(course) {
+  return (course?.modules || []).filter(m => m.quiz).map(m => m.quiz.id);
 }
 
 function minutesOf(course, kb) {
@@ -132,8 +150,11 @@ function plural(n, one, many) {
   return `${n} ${n === 1 ? one : many}`;
 }
 
+/* The demo clock, not the wall clock: `nowISO()` is anchored to NOW, so a
+ * record written here lands on the same timeline the day-counts are measured
+ * against. */
 function todayISO() {
-  return new Date().toISOString().slice(0, 10);
+  return nowISO().slice(0, 10);
 }
 
 function isDone(enrollment) {
@@ -146,12 +167,26 @@ function isOverdue(enrollment) {
   return !!due && due.getTime() < NOW.getTime();
 }
 
-/** Progress is DERIVED. Adding a lesson to a live course must move everyone's bar. */
-function progressOf(enrollment, course) {
+/* `readsBy` and `creditOf` are '@/lib/reads.js'. They were lifted out of this
+ * file because the agent workspace counts the same thing on its training rows
+ * and was still counting `completedLessonIds` alone — one enrolment reporting
+ * 0% there and 75% here. One derivation, three callers. */
+
+/** "4 in a course, 2 in the help centre" — where the credit came from. */
+function creditLine(credit) {
+  const parts = SOURCE_ORDER
+    .filter(s => credit.bySource[s] > 0)
+    .map(s => `${credit.bySource[s]} ${SOURCE_META[s].label}`);
+  return parts.length ? parts.join(', ') : 'nothing read yet';
+}
+
+/** Progress is DERIVED, and it credits every surface. Adding a lesson to a live
+ *  course must move everyone's bar; reading that lesson in the help centre must
+ *  move it too. */
+function progressOf(enrollment, course, reads) {
   const total = lessonCount(course);
   if (!total) return 0;
-  const done = (enrollment?.completedLessonIds || []).filter(id => lessonIdsOf(course).includes(id));
-  return Math.round((done.length / total) * 100);
+  return Math.round((creditOf(enrollment, course, reads).credited.size / total) * 100);
 }
 
 /**
@@ -159,12 +194,12 @@ function progressOf(enrollment, course) {
  * than one at once — two courses under way and a third overdue — so this is a
  * set of values rather than a single bucket, and `passes` matches any of them.
  */
-function progressStates(list) {
+function progressStates(list, courseIndex, reads) {
   const out = new Set();
   for (const e of list || []) {
     if (isOverdue(e)) out.add('overdue');
     if (isDone(e)) out.add('completed');
-    else if ((e.completedLessonIds || []).length || e.startedAt) out.add('in_progress');
+    else if (creditOf(e, courseIndex?.get(e.courseId), reads).credited.size || e.startedAt) out.add('in_progress');
     else out.add('not_started');
   }
   return [...out];
@@ -215,24 +250,43 @@ function stepsOf(course) {
   return out;
 }
 
-function stepDone(step, enrollment) {
+/** `credited` is the set from `creditOf` — every lesson the learner has read,
+ *  whichever surface they read it on. */
+function stepDone(step, enrollment, credited) {
   if (!enrollment) return false;
-  if (step.kind === 'lesson') return (enrollment.completedLessonIds || []).includes(step.lessonId);
+  if (step.kind === 'lesson') return credited.has(step.lessonId);
   return (enrollment.passedQuizIds || []).includes(step.quizId);
 }
 
 /** Linear courses gate the next step; per-lesson prerequisites gate on top of that. */
-function lockReason(step, index, steps, enrollment, course, kb) {
+function lockReason(step, index, steps, enrollment, course, kb, credited) {
   if (course.sequencing === 'linear') {
-    const priorOpen = steps.slice(0, index).find(s => !stepDone(s, enrollment));
+    const priorOpen = steps.slice(0, index).find(s => !stepDone(s, enrollment, credited));
     if (priorOpen) return 'This course is sequenced — finish the step before it first.';
   }
   if (step.kind === 'lesson') {
+    /* The gate is the PLACEMENT's prerequisites — `course.lessonPrereqs` —
+     * never the atom's `prerequisiteIds`, because the same atom is required
+     * reading in one course and free-standing in another, and a key on the
+     * atom cannot say that. */
     const prereqs = (course.lessonPrereqs || {})[step.lessonId] || [];
-    const missing = prereqs.filter(id => !(enrollment?.completedLessonIds || []).includes(id));
+    const missing = prereqs.filter(id => !credited.has(id));
     if (missing.length) return `Requires: ${missing.map(id => kb.get(id)?.title || id).join(', ')}`;
   }
   return null;
+}
+
+/**
+ * The first step the learner can actually take: not already done, and not
+ * gated. "Next open step" used to mean "first step not done", which can be the
+ * locked step the button is offering to escape — no seeded enrollment sits on
+ * that today, and one prerequisite added in the builder would put one there.
+ */
+function nextOpenIndex(steps, enrollment, course, kb, credited) {
+  const open = steps.findIndex((s, i) => !stepDone(s, enrollment, credited)
+    && !lockReason(s, i, steps, enrollment, course, kb, credited));
+  if (open >= 0) return open;
+  return Math.max(0, steps.findIndex(s => !stepDone(s, enrollment, credited)));
 }
 
 function moduleOfLesson(course, lessonId) {
@@ -280,7 +334,7 @@ function formatMeta(atom) {
  * ==================================================================== */
 
 function writeModules(course, modules) {
-  patchIn('courses', course.id, { modules, updatedAt: new Date().toISOString() });
+  patchIn('courses', course.id, { modules, updatedAt: nowISO() });
 }
 
 function mapModules(course, moduleId, fn) {
@@ -365,29 +419,74 @@ function setPrereqs(course, lessonId, ids) {
   const next = { ...(course.lessonPrereqs || {}) };
   if (ids.length) next[lessonId] = ids;
   else delete next[lessonId];
-  patchIn('courses', course.id, { lessonPrereqs: next, updatedAt: new Date().toISOString() });
+  patchIn('courses', course.id, { lessonPrereqs: next, updatedAt: nowISO() });
 }
 
-function completeStep(enrollment, course, step, score) {
+/**
+ * Completion closes on THE LESSONS AND THE ASSESSMENT, and the score is the one
+ * the learner actually got.
+ *
+ * It used to close on the lessons alone and mint a score of 100 nobody had
+ * earned, so `crs-customer-admin` issued its certificate with both module
+ * quizzes untouched. A certificate that can be issued without the assessment is
+ * worse than no certificate. Every quiz score is now kept on the enrollment as
+ * it is earned, and the course score is their mean — never a default.
+ */
+function completeStep(enrollment, course, step, score, credited) {
   const lessons = lessonIdsOf(course);
+  const quizzes = quizIdsOf(course);
   const doneLessons = step.kind === 'lesson'
     ? Array.from(new Set([...(enrollment.completedLessonIds || []), step.lessonId]))
     : (enrollment.completedLessonIds || []);
   const doneQuizzes = step.kind === 'quiz'
     ? Array.from(new Set([...(enrollment.passedQuizIds || []), step.quizId]))
     : (enrollment.passedQuizIds || []);
-  const remaining = lessons.filter(id => !doneLessons.includes(id));
-  const finished = remaining.length === 0;
+  /* A lesson read in the help centre is read. The course does not get to ask
+   * for it a second time, so it counts toward what is left here too. */
+  const remaining = lessons.filter(id => !doneLessons.includes(id) && !credited.has(id));
+  const quizScores = { ...(enrollment.quizScores || {}) };
+  if (step.kind === 'quiz' && score != null) quizScores[step.quizId] = score;
+  const measured = quizzes.map(id => quizScores[id]).filter(n => typeof n === 'number');
+  const earned = measured.length
+    ? Math.round(measured.reduce((n, x) => n + x, 0) / measured.length)
+    : null;
+  const finished = remaining.length === 0 && quizzes.every(id => doneQuizzes.includes(id));
+  const certifies = finished && !!course.certificate
+    && (earned == null || earned >= (course.passingScore ?? 0));
   patchIn('enrollments', enrollment.id, {
     completedLessonIds: doneLessons,
     passedQuizIds: doneQuizzes,
+    quizScores,
     currentLessonId: remaining[0] || null,
     status: finished ? 'passed' : 'in_lesson',
     startedAt: enrollment.startedAt || todayISO(),
     completedAt: finished ? todayISO() : null,
-    score: finished ? (score ?? enrollment.score ?? 100) : enrollment.score,
-    certified: finished ? !!course.certificate : enrollment.certified,
-    certificateId: finished && course.certificate ? (enrollment.certificateId || uid('cert')) : enrollment.certificateId,
+    /* Never invented. A course finished with nothing measured against it keeps
+     * whatever score it already had rather than claiming a mark. */
+    score: finished ? (earned ?? enrollment.score ?? null) : enrollment.score,
+    certified: finished ? certifies : enrollment.certified,
+    certificateId: certifies ? (enrollment.certificateId || uid('cert')) : enrollment.certificateId,
+  });
+}
+
+/**
+ * Reading a lesson is an event, and it is recorded once. The record carries the
+ * atom's id and the surface it was read on — never a copy of the atom — which
+ * is what lets one read count toward this course here and toward deflection in
+ * the help centre without a second article existing anywhere.
+ */
+function recordRead(enrollment, course, lessonId) {
+  const already = (getState().lessonRecords || []).some(r =>
+    r.source === 'course' && r.personId === enrollment.learnerId
+    && r.courseId === course.id && r.knowledgeId === lessonId);
+  if (already) return;
+  addTo('lessonRecords', {
+    id: uid('lrec'),
+    knowledgeId: lessonId,
+    personId: enrollment.learnerId,
+    source: 'course',
+    courseId: course.id,
+    at: nowISO(),
   });
 }
 
@@ -487,13 +586,15 @@ export default function Learning({ route }) {
 
       {tab === 'learners' && (
         <Learners curricula={s.curricula} courses={s.courses} courseIndex={courseIndex} kb={kb}
-          enrollments={s.enrollments} directory={s.directory} contacts={s.contacts}
+          enrollments={s.enrollments} lessonRecords={s.lessonRecords}
+          directory={s.directory} contacts={s.contacts}
           jobFunctions={s.jobFunctions} dirIndex={dirIndex} contactIndex={contactIndex} orgIndex={orgIndex}
           tabs={tabs} />
       )}
 
       {tab === 'my' && (
         <MyLearning currentUser={s.currentUser} enrollments={s.enrollments} courseIndex={courseIndex}
+          lessonRecords={s.lessonRecords}
           curricula={s.curricula} kb={kb} directory={s.directory} contacts={s.contacts}
           dirIndex={dirIndex} contactIndex={contactIndex} orgIndex={orgIndex} tabs={tabs} />
       )}
@@ -966,6 +1067,10 @@ function TeamRow({ person, record, curriculum, courseIndex }) {
 
 function assignCurriculum(person, curriculum, missingCourses) {
   const due = new Date(NOW.getTime() + (curriculum.targetDays || 30) * 86400000).toISOString().slice(0, 10);
+  /* Assigned work has an author. Every seeded enrollment names one and the live
+   * writer used to leave it null, so the one record that could answer "who put
+   * this on me" was blank on exactly the rows a person could still ask about. */
+  const assignedById = getState().currentUser?.id || null;
   for (const c of missingCourses) {
     addTo('enrollments', {
       id: uid('enr'),
@@ -973,7 +1078,7 @@ function assignCurriculum(person, curriculum, missingCourses) {
       learnerKind: person.kind === 'contact' ? 'contact' : 'employee',
       courseId: c.id,
       curriculumId: curriculum.id,
-      assignedById: null,
+      assignedById,
       status: 'enrolled',
       assignedAt: todayISO(),
       startedAt: null,
@@ -1502,7 +1607,7 @@ function CourseSettings({ course, kb, jobFunctions, enrollments }) {
   const { t } = useTheme();
   const mins = minutesOf(course, kb);
   const enrolled = enrollments.filter(e => e.courseId === course.id);
-  const set = (patch) => patchIn('courses', course.id, { ...patch, updatedAt: new Date().toISOString() });
+  const set = (patch) => patchIn('courses', course.id, { ...patch, updatedAt: nowISO() });
 
   return (
     <Panel icon={Settings2} accent="indigo" title="Course settings">
@@ -1588,6 +1693,8 @@ function LessonEditor({ course, atom, moduleId, courses, items, kb, onClear, onP
   const meta = formatMeta(atom);
   const usage = usageOf(atom.id, courses, items, course.id);
   const prereqs = (course.lessonPrereqs || {})[atom.id] || [];
+  const unmigrated = (atom.prerequisiteIds || [])
+    .filter(id => lessonIdsOf(course).includes(id) && !prereqs.includes(id));
   const module = (course.modules || []).find(m => m.id === moduleId);
   const before = [];
   for (const m of course.modules || []) {
@@ -1607,6 +1714,8 @@ function LessonEditor({ course, atom, moduleId, courses, items, kb, onClear, onP
       action={
         <div className="flex items-center gap-1">
           <Button variant="soft" accent="blue" size="xs" icon={Play} onClick={onPreview}>Play</Button>
+          <Button variant="outline" size="xs" icon={BookOpen}
+            onClick={() => navigate('knowledge', 'all', atom.id)}>Library</Button>
           <IconButton icon={ChevronRight} label="Back to course settings" onClick={onClear} />
         </div>
       }
@@ -1650,6 +1759,15 @@ function LessonEditor({ course, atom, moduleId, courses, items, kb, onClear, onP
         <Field label="Prerequisites" hint="Lessons earlier in this course that must be finished first.">
           <div className="space-y-1.5">
             {before.length === 0 && <p className={cx('text-xs', t.textMuted)}>Nothing precedes this lesson in the outline.</p>}
+            {/* The gate reads THIS list and nothing else. The atom's own
+                `prerequisiteIds` is the older, course-blind key and is
+                consulted nowhere — where it names a lesson this course also
+                carries, the placement has to say so itself. */}
+            {unmigrated.length > 0 && (
+              <p className={cx('text-[11px]', t.textMuted)}>
+                On the atom, not on this placement: {unmigrated.map(id => kb.get(id)?.title || id).join(', ')}
+              </p>
+            )}
             {before.map(id => (
               <Checkbox
                 key={id}
@@ -2054,7 +2172,7 @@ function NewCourseModal({ open, onClose, jobFunctions }) {
     addTo('courses', {
       id, title: title.trim() || 'Untitled course', summary: summary.trim(),
       audience, jobFunction: jf, status: 'draft', ownerId: null, version: '0.1',
-      updatedAt: new Date().toISOString(), sequencing: 'linear', passingScore: 80,
+      updatedAt: nowISO(), sequencing: 'linear', passingScore: 80,
       certificate: false, lessonPrereqs: {},
       modules: [{ id: uid('mod'), title: 'Module 1', summary: '', lessonIds: [], quiz: null }],
     });
@@ -2105,7 +2223,7 @@ function NewCourseModal({ open, onClose, jobFunctions }) {
  * ==================================================================== */
 
 function Learners({
-  curricula, courses, courseIndex, kb, enrollments, directory, contacts,
+  curricula, courses, courseIndex, kb, enrollments, lessonRecords, directory, contacts,
   jobFunctions, dirIndex, contactIndex, orgIndex, tabs,
 }) {
   const { t } = useTheme();
@@ -2114,6 +2232,8 @@ function Learners({
   const [expanded, setExpanded] = useState(null);
 
   const clearFilters = () => { setFilters({}); setQuery(''); };
+
+  const reads = useMemo(() => readsBy(lessonRecords), [lessonRecords]);
 
   const everyone = useMemo(() => {
     const byLearner = new Map();
@@ -2130,7 +2250,7 @@ function Learners({
   const rows = everyone.filter(r => {
     if (!passes(filters.jobFunction, r.person.jobFunction)) return false;
     if (!passes(filters.course, r.enrollments.map(e => e.courseId))) return false;
-    if (!passes(filters.progress, progressStates(r.enrollments))) return false;
+    if (!passes(filters.progress, progressStates(r.enrollments, courseIndex, reads))) return false;
     if (!needle) return true;
     return [r.person.name, r.person.title, r.person.org].filter(Boolean).join(' ').toLowerCase().includes(needle);
   });
@@ -2138,7 +2258,7 @@ function Learners({
   const FILTER_DEFS = useMemo(() => {
     const byJf = optionCounts(everyone, r => r.person.jobFunction);
     const byCourse = optionCounts(everyone, r => [...new Set(r.enrollments.map(e => e.courseId))]);
-    const byProgress = optionCounts(everyone, r => progressStates(r.enrollments));
+    const byProgress = optionCounts(everyone, r => progressStates(r.enrollments, courseIndex, reads));
     return [
       {
         id: 'jobFunction', label: 'Job function', icon: Target,
@@ -2153,10 +2273,16 @@ function Learners({
         options: PROGRESS_OPTIONS.map(o => ({ ...o, count: byProgress.get(o.value) || 0 })),
       },
     ];
-  }, [everyone, jobFunctions, courses]);
+  }, [everyone, jobFunctions, courses, courseIndex, reads]);
 
   const overdueCount = rows.reduce((n, r) => n + r.enrollments.filter(isOverdue).length, 0);
   const certCount = rows.reduce((n, r) => n + r.enrollments.filter(e => e.certified).length, 0);
+  /* The number the module exists to be able to state: lessons that count
+   * because somebody read the atom somewhere other than the course player. */
+  const offCourse = rows.reduce((n, r) => n + r.enrollments.reduce((m, e) => {
+    const by = creditOf(e, courseIndex.get(e.courseId), reads).bySource;
+    return m + by.deflection + by.agent_context;
+  }, 0), 0);
 
   return (
     <>
@@ -2193,7 +2319,7 @@ function Learners({
         </div>
       </Section>
 
-      <Section title="Learners" hint={`${plural(rows.length, 'person', 'people')} with at least one enrollment · ${overdueCount} overdue · ${plural(certCount, 'certificate', 'certificates')} issued`}>
+      <Section title="Learners" hint={`${plural(rows.length, 'person', 'people')} with at least one enrollment · ${overdueCount} overdue · ${plural(certCount, 'certificate', 'certificates')} issued · ${offCourse} lessons credited from a read outside a course`}>
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm min-w-[52rem]">
@@ -2210,6 +2336,10 @@ function Learners({
                     key={r.person.id}
                     row={r}
                     courseIndex={courseIndex}
+                    reads={reads}
+                    dirIndex={dirIndex}
+                    contactIndex={contactIndex}
+                    orgIndex={orgIndex}
                     expanded={expanded === r.person.id}
                     onToggle={() => setExpanded(x => x === r.person.id ? null : r.person.id)}
                   />
@@ -2267,11 +2397,11 @@ function RollupCard({ curriculum, courseIndex, enrollments, directory, contacts,
   );
 }
 
-function LearnerRows({ row, courseIndex, expanded, onToggle }) {
+function LearnerRows({ row, courseIndex, reads, dirIndex, contactIndex, orgIndex, expanded, onToggle }) {
   const { t } = useTheme();
   const { person, enrollments } = row;
   const courses = enrollments.map(e => courseIndex.get(e.courseId)).filter(Boolean);
-  const pcts = enrollments.map(e => progressOf(e, courseIndex.get(e.courseId)));
+  const pcts = enrollments.map(e => progressOf(e, courseIndex.get(e.courseId), reads));
   const avg = pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : 0;
   const overdue = enrollments.filter(isOverdue);
   const lastDone = enrollments.filter(e => e.completedAt).map(e => e.completedAt).sort().pop();
@@ -2310,15 +2440,22 @@ function LearnerRows({ row, courseIndex, expanded, onToggle }) {
               {enrollments.map(e => {
                 const course = courseIndex.get(e.courseId);
                 if (!course) return null;
-                const pct = progressOf(e, course);
+                const credit = creditOf(e, course, reads);
+                const pct = progressOf(e, course, reads);
                 const due = daysFromNow(e.dueAt);
+                const assigner = e.assignedById
+                  ? personRecord(e.assignedById, dirIndex, contactIndex, orgIndex).name
+                  : null;
                 return (
                   <ListRow
                     key={e.id}
                     accent={ENTITIES.enrollment.hue}
                     icon={BookMarked}
                     title={course.title}
-                    subtitle={`${(e.completedLessonIds || []).length} of ${lessonCount(course)} lessons · assigned ${fmtDate(e.assignedAt)}${e.dueAt ? ` · due ${fmtDate(e.dueAt)}` : ''}`}
+                    /* Where the credit came from, not just how much of it there
+                     * is: an atom read in the help centre counts toward the
+                     * course it is a lesson in, and the row has to say so. */
+                    subtitle={`${credit.credited.size} of ${credit.total} lessons · ${creditLine(credit)} · assigned ${fmtDate(e.assignedAt)}${assigner ? ` by ${assigner}` : ''}${e.dueAt ? ` · due ${fmtDate(e.dueAt)}` : ''}`}
                     onClick={() => navigate('learning', 'courses', course.id)}
                     meta={
                       <>
@@ -2346,7 +2483,7 @@ function LearnerRows({ row, courseIndex, expanded, onToggle }) {
  * ==================================================================== */
 
 function MyLearning({
-  currentUser, enrollments, courseIndex, curricula, kb, directory, contacts,
+  currentUser, enrollments, lessonRecords, courseIndex, curricula, kb, directory, contacts,
   dirIndex, contactIndex, orgIndex, tabs,
 }) {
   const { t } = useTheme();
@@ -2359,6 +2496,7 @@ function MyLearning({
   const [player, setPlayer] = useState(null);   // { enrollmentId, stepIndex }
   const [query, setQuery] = useState('');
 
+  const reads = useMemo(() => readsBy(lessonRecords), [lessonRecords]);
   const viewer = personRecord(viewerId, dirIndex, contactIndex, orgIndex);
   /* `mine` is everything assigned to the viewer; `shown` is what survives the
    * in-page search. The curriculum meter and the resume card read `mine` on
@@ -2379,11 +2517,12 @@ function MyLearning({
   const curLessons = curCourses.reduce((n, c) => n + lessonCount(c), 0);
   const curDone = curCourses.reduce((n, c) => {
     const e = mine.find(x => x.courseId === c.id);
-    return n + (e ? (e.completedLessonIds || []).filter(id => lessonIdsOf(c).includes(id)).length : 0);
+    return n + (e ? creditOf(e, c, reads).credited.size : 0);
   }, 0);
 
   const live = mine.filter(e => !isDone(e));
-  const resume = live.find(e => (e.completedLessonIds || []).length > 0) || live[0] || null;
+  const resume = live.find(e => creditOf(e, courseIndex.get(e.courseId), reads).credited.size > 0)
+    || live[0] || null;
   const resumeCourse = resume ? courseIndex.get(resume.courseId) : null;
 
   const openPlayer = (enrollment, stepIndex) => setPlayer({ enrollmentId: enrollment.id, stepIndex });
@@ -2469,12 +2608,12 @@ function MyLearning({
                     {resumeCourse.title} · {moduleOfLesson(resumeCourse, resume.currentLessonId)?.title || 'first module'}
                   </p>
                 </div>
-                <div className="w-40"><Meter value={progressOf(resume, resumeCourse)} accent="blue" /></div>
+                <div className="w-40"><Meter value={progressOf(resume, resumeCourse, reads)} accent="blue" /></div>
                 <Button variant="solid" accent="blue" icon={Play}
                   onClick={() => {
                     const steps = stepsOf(resumeCourse);
-                    const i = Math.max(0, steps.findIndex(s => !stepDone(s, resume)));
-                    openPlayer(resume, i);
+                    const credited = creditOf(resume, resumeCourse, reads).credited;
+                    openPlayer(resume, nextOpenIndex(steps, resume, resumeCourse, kb, credited));
                   }}>
                   Resume
                 </Button>
@@ -2486,6 +2625,10 @@ function MyLearning({
             <div className={DENSITY.rowGap}>
               {active.map(e => (
                 <EnrollmentCard key={e.id} enrollment={e} course={courseIndex.get(e.courseId)} kb={kb}
+                  reads={reads}
+                  assignedBy={e.assignedById
+                    ? personRecord(e.assignedById, dirIndex, contactIndex, orgIndex).name
+                    : null}
                   onPlay={(i) => openPlayer(e, i)} />
               ))}
               {!active.length && <EmptyState icon={CircleCheck} title="Nothing outstanding" />}
@@ -2530,6 +2673,7 @@ function MyLearning({
           course={playerCourse}
           enrollment={playerEnrollment}
           kb={kb}
+          reads={reads}
           startStepIndex={player.stepIndex}
         />
       )}
@@ -2537,14 +2681,15 @@ function MyLearning({
   );
 }
 
-function EnrollmentCard({ enrollment, course, kb, onPlay }) {
+function EnrollmentCard({ enrollment, course, kb, reads, assignedBy, onPlay }) {
   const { t, a } = useTheme();
   if (!course) return null;
   const steps = stepsOf(course);
-  const pct = progressOf(enrollment, course);
+  const credit = creditOf(enrollment, course, reads);
+  const pct = progressOf(enrollment, course, reads);
   const overdue = isOverdue(enrollment);
   const due = daysFromNow(enrollment.dueAt);
-  const nextIndex = Math.max(0, steps.findIndex(s => !stepDone(s, enrollment)));
+  const nextIndex = nextOpenIndex(steps, enrollment, course, kb, credit.credited);
 
   return (
     <Card accent={overdue ? 'red' : 'indigo'} className="overflow-hidden">
@@ -2556,17 +2701,18 @@ function EnrollmentCard({ enrollment, course, kb, onPlay }) {
             <StatusPill status={enrollmentStatus(enrollment)} />
             {overdue && <Chip accent="red" icon={CalendarClock}>{Math.abs(due)} days late</Chip>}
             {!overdue && enrollment.dueAt && <Chip accent="gray" icon={CalendarClock}>due {fmtDate(enrollment.dueAt)}</Chip>}
+            {assignedBy && <Chip accent="gray" icon={UserCheck}>Assigned by {assignedBy}</Chip>}
           </div>
           <p className={cx('text-xs mt-0.5', t.textMuted)}>{course.summary}</p>
           <div className="mt-2 flex items-center gap-3">
             <span className="flex-1 max-w-xs"><Meter value={pct} accent={overdue ? 'red' : 'indigo'} /></span>
             <span className={cx('text-[11px]', t.textMuted)}>
-              {(enrollment.completedLessonIds || []).length} of {lessonCount(course)} lessons · {fmtMinutes(minutesOf(course, kb))} total
+              {credit.credited.size} of {credit.total} lessons · {creditLine(credit)} · {fmtMinutes(minutesOf(course, kb))} total
             </span>
           </div>
         </div>
         <Button variant="solid" accent="blue" size="sm" icon={Play} onClick={() => onPlay(nextIndex)}>
-          {(enrollment.completedLessonIds || []).length ? 'Continue' : 'Start'}
+          {credit.credited.size ? 'Continue' : 'Start'}
         </Button>
       </div>
 
@@ -2574,18 +2720,24 @@ function EnrollmentCard({ enrollment, course, kb, onPlay }) {
         {steps.map((s, i) => {
           const atom = s.kind === 'lesson' ? kb.get(s.lessonId) : null;
           const label = s.kind === 'lesson' ? (atom?.title || s.lessonId) : 'Module quiz';
-          const finished = stepDone(s, enrollment);
+          const finished = stepDone(s, enrollment, credit.credited);
+          /* Which surface earned the tick. A lesson credited only because the
+           * learner read it in the help centre wears the help centre's glyph,
+           * so the strip never claims the course player did it. */
+          const on = s.kind === 'lesson' ? credit.sources.get(s.lessonId) : null;
+          const off = on && !on.has('course') ? (on.has('deflection') ? 'deflection' : 'agent_context') : null;
+          const Done = off ? SOURCE_META[off].icon : Check;
           const hue = s.kind === 'quiz' ? ENTITIES.quiz.hue : ENTITIES.lesson.hue;
           const c = a(finished ? 'emerald' : hue);
           return (
             <button
               key={s.key}
               onClick={() => onPlay(i)}
-              title={label}
+              title={on ? `${label} — read ${[...on].map(x => SOURCE_META[x].label).join(', ')}` : label}
               className={cx('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium max-w-[12rem]',
                 finished ? cx(c.soft, c.fgOnSoft) : cx(t.bgCard, t.textMuted, 'border', t.borderLight))}
             >
-              {finished ? <Check size={9} /> : (s.kind === 'quiz' ? <ListChecks size={9} /> : <BookOpen size={9} />)}
+              {finished ? <Done size={9} /> : (s.kind === 'quiz' ? <ListChecks size={9} /> : <BookOpen size={9} />)}
               <span className="truncate">{label}</span>
             </button>
           );
@@ -2603,7 +2755,7 @@ function EnrollmentCard({ enrollment, course, kb, onPlay }) {
  * Articles get a readable prose column. Both end in the atom's own check.
  * ==================================================================== */
 
-function LessonPlayer({ open, onClose, course, enrollment, kb, startStepIndex }) {
+function LessonPlayer({ open, onClose, course, enrollment, kb, reads, startStepIndex }) {
   const { t, a } = useTheme();
   const steps = useMemo(() => stepsOf(course), [course]);
   const [stepIndex, setStepIndex] = useState(startStepIndex || 0);
@@ -2624,9 +2776,10 @@ function LessonPlayer({ open, onClose, course, enrollment, kb, startStepIndex })
   const quiz = step?.kind === 'quiz' ? module?.quiz : null;
   const slides = atom?.format === 'guide' ? (atom.slides || []) : [];
   const questions = step?.kind === 'quiz' ? (quiz?.questions || []) : (atom?.check || []);
-  const locked = enrollment ? lockReason(step, stepIndex, steps, enrollment, course, kb) : null;
+  const credit = useMemo(() => creditOf(enrollment, course, reads), [enrollment, course, reads]);
+  const locked = enrollment && step ? lockReason(step, stepIndex, steps, enrollment, course, kb, credit.credited) : null;
 
-  const doneCount = enrollment ? steps.filter(s => stepDone(s, enrollment)).length : 0;
+  const doneCount = enrollment ? steps.filter(s => stepDone(s, enrollment, credit.credited)).length : 0;
 
   // Auto-advance for guide frames. Paused by default: motion is opt-in.
   useEffect(() => {
@@ -2664,11 +2817,21 @@ function LessonPlayer({ open, onClose, course, enrollment, kb, startStepIndex })
     }
     const score = questions.length ? Math.round((correct / questions.length) * 100) : 100;
     const bar = quiz?.passingScore ?? course.passingScore ?? 80;
+    /* An attempt is counted whether it passed or not. "1 attempt" on a record
+     * that took three is the same kind of lie as a score nobody earned. */
+    if (enrollment && step.kind === 'quiz') {
+      patchIn('enrollments', enrollment.id, { attempts: (enrollment.attempts || 0) + 1 });
+    }
     setResult({ score, correct, total: questions.length, passed: score >= bar, bar });
   };
 
   const commit = (score) => {
-    if (enrollment) completeStep(enrollment, course, step, score);
+    if (enrollment) {
+      /* The read is recorded before the enrollment is patched: reading is the
+       * event, completion is what the course does with it. */
+      if (step.kind === 'lesson') recordRead(enrollment, course, step.lessonId);
+      completeStep(enrollment, course, step, score, credit.credited);
+    }
     if (stepIndex + 1 < steps.length) goStep(stepIndex + 1);
     else onClose();
   };
@@ -2699,6 +2862,15 @@ function LessonPlayer({ open, onClose, course, enrollment, kb, startStepIndex })
               }}>
               Previous
             </Button>
+            {atom && (
+              /* The atom in front of the learner is the same record the Library
+               * holds and the catalog references — the way to it belongs on the
+               * page, not only in the sidebar. */
+              <Button variant="ghost" size="sm" icon={BookOpen}
+                onClick={() => navigate('knowledge', 'all', atom.id)}>
+                Library
+              </Button>
+            )}
             {enrollment && (
               <span className="hidden @lg:flex items-center gap-2 w-40">
                 <Meter value={steps.length ? (doneCount / steps.length) * 100 : 0} accent="emerald" />
@@ -2717,7 +2889,7 @@ function LessonPlayer({ open, onClose, course, enrollment, kb, startStepIndex })
                 are replaced by the jump that actually helps. */}
             {locked && (
               <Button variant="soft" accent="amber" size="sm" iconRight={ArrowRight}
-                onClick={() => goStep(Math.max(0, steps.findIndex(sx => !stepDone(sx, enrollment))))}>
+                onClick={() => goStep(nextOpenIndex(steps, enrollment, course, kb, credit.credited))}>
                 Go to my next open step
               </Button>
             )}

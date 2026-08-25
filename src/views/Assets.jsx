@@ -5,19 +5,21 @@ import {
   Building2, Warehouse, Home, AlertTriangle, AlertCircle, CalendarClock,
   Scale, Trash2, ChevronRight, Plus, Wrench, History, ShieldCheck,
   ShieldAlert, TrendingDown, Layers, Tag, Link2, Recycle, Gauge,
-  CircleDollarSign, LogOut, LogIn, Users, Boxes,
+  CircleDollarSign, LogOut, LogIn, Users, Boxes, Inbox, GitBranch, Check,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON, DENSITY, LAYOUT, GRADIENT,
   Button, IconButton, IconTile, Chip, ChipGroup, StatusPill, EntityTag, Avatar,
   EmptyState, Card, Panel, Section, GroupLabel, ListRow, Banner, Divider,
-  Field, Input, Select, Textarea, TileGroup,
-  Modal,
+  Field, Input, Select, Textarea, TileGroup, SearchInput,
+  Modal, ConfirmDelete,
   SubTabs, ViewSwitcher, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
-import { useStore, patchIn, uid, NOW } from '@/store/store.js';
+import { useStore, patchIn, addTo, getState, uid, nowISO, NOW } from '@/store/store.js';
 import { navigate } from '@/lib/router.js';
+import { nextTicketKey } from '@/lib/servicerequest.js';
+import { Q } from '@/store/seed/ids.js';
 
 /**
  * Assets — hardware, software licensing, locations and vendor contracts.
@@ -115,6 +117,26 @@ const ACTION = {
   lost:     { label: 'Reported lost',       icon: AlertTriangle,   hue: 'red' },
 };
 
+/**
+ * The movements a person can perform, and the label the commit button wears for
+ * each. Every one of them writes an ACTION above, so the vocabulary the history
+ * trail reads is the vocabulary this module can produce — `commit()` used to
+ * write two of the seven, which left 42 seeded events the app could render and
+ * never make.
+ *
+ * `received` is deliberately not here. Stock arrives by CREATING an asset, and
+ * this module has no create-asset screen for the act to hang on; it stays a
+ * display label for the 38 seeded arrivals until there is one.
+ */
+const MOVE_TARGETS = [
+  { value: 'person',   label: 'A person',        icon: User,          accent: 'blue',    hint: 'One named holder',  commit: 'Confirm move' },
+  { value: 'location', label: 'A place',         icon: MapPin,        accent: 'emerald', hint: 'Shared device',     commit: 'Confirm move' },
+  { value: 'stock',    label: 'Back to stock',   icon: PackageOpen,   accent: 'gray',    hint: 'No owner',          commit: 'Check in' },
+  { value: 'repair',   label: 'The vendor depot', icon: Wrench,      accent: 'amber',   hint: 'Returns to its holder', commit: 'Send for repair' },
+  { value: 'retire',   label: 'Out of service',  icon: Recycle,       accent: 'gray',    hint: 'No further movement',   commit: 'Retire this unit' },
+  { value: 'lost',     label: 'Lost or stolen',  icon: AlertTriangle, accent: 'red',     hint: 'Last holder on record', commit: 'Report lost' },
+];
+
 const POSITION = {
   compliant: { label: 'Compliant',     hue: 'emerald' },
   over:      { label: 'Over-deployed', hue: 'red' },
@@ -190,6 +212,15 @@ function today() {
 function byId(list, id) {
   return (list || []).find(r => r.id === id) || null;
 }
+
+/**
+ * Modal dismissal is DOM-containment based, so a nested modal rendered through
+ * its own portal counts as "outside" its parent — one click inside the seat
+ * picker would otherwise close the licence behind it. Handing the parent a
+ * no-op close while a child is open freezes it in place until the child is
+ * done. Problems.jsx keeps the same guard for the same reason.
+ */
+function noop() {}
 
 function personName(directory, id) {
   return byId(directory, id)?.name || 'Unknown person';
@@ -722,6 +753,7 @@ function ModelsGrid({ models, assets, directory, onPick }) {
 function AssetDetail({ asset, models, locations, contracts, directory, currentUser, onClose }) {
   const { t } = useTheme();
   const [moving, setMoving] = useState(null);
+  const [linking, setLinking] = useState(false);
   const model = byId(models, asset.modelId);
   const meta = categoryMeta(model?.category);
   const warranty = warrantyState(asset);
@@ -729,12 +761,13 @@ function AssetDetail({ asset, models, locations, contracts, directory, currentUs
   const contract = byId(contracts, asset.contractId);
   const site = byId(locations, asset.locationId);
   const movable = asset.status !== 'retired';
+  const locked = !!moving || linking;
 
   return (
     <>
       <Modal
         open
-        onClose={onClose}
+        onClose={locked ? noop : onClose}
         accent="cyan"
         size="modalLg"
         icon={meta.icon}
@@ -852,7 +885,7 @@ function AssetDetail({ asset, models, locations, contracts, directory, currentUs
                 { label: 'Warranty', value: fmtDate(asset.warrantyExpires), hint: warranty?.label },
                 { label: 'Location', value: site ? <Chip accent="emerald" icon={MapPin}>{site.name}</Chip> : '—', hint: site?.address },
                 { label: 'Contract', value: contract ? <Chip accent="lime" icon={FileSignature}>{contract.name}</Chip> : <span className={t.textMuted}>None on file</span>, hint: contract ? `Ends ${fmtDate(contract.endDate)}` : null },
-                { label: 'Catalog', value: <CatalogLinks ids={asset.catalogItemIds} /> },
+                { label: 'Catalog', value: <CatalogLinks ids={asset.catalogItemIds} onEdit={() => setLinking(true)} /> },
               ]} />
               {asset.notes && (
                 <p className={cx('text-sm mt-4 pt-3 border-t leading-relaxed', t.borderLight, t.textSecondary)}>
@@ -861,6 +894,8 @@ function AssetDetail({ asset, models, locations, contracts, directory, currentUs
               )}
             </Card>
           </Section>
+
+          <WorkAboutAsset assetId={asset.id} />
 
           <Section title="Chain of custody">
             <HistoryTrail asset={asset} directory={directory} locations={locations} />
@@ -878,26 +913,208 @@ function AssetDetail({ asset, models, locations, contracts, directory, currentUs
           onClose={() => setMoving(null)}
         />
       )}
+
+      {linking && <CatalogLinkModal asset={asset} onClose={() => setLinking(false)} />}
     </>
   );
 }
 
-function CatalogLinks({ ids }) {
+/**
+ * The catalog items this record answers for — the address a requester reaches it
+ * through. Each chip opens that node in the catalog, and the link button opens
+ * the editor.
+ *
+ * W9.12: the list was read-only here while the catalog's own panel told the
+ * reader that links are "edited on the asset record, in the Assets module".
+ * This is the screen that sentence pointed at.
+ */
+function CatalogLinks({ ids, onEdit }) {
   const catalog = useStore(s => s.catalog);
   const { t } = useTheme();
-  const names = useMemo(() => {
+  const nodes = useMemo(() => {
     const out = [];
-    const walk = (nodes) => {
-      for (const node of nodes || []) {
-        if ((ids || []).includes(node.id)) out.push(node.name);
+    const walk = (list) => {
+      for (const node of list || []) {
+        if ((ids || []).includes(node.id)) out.push(node);
         if (node.children) walk(node.children);
       }
     };
     walk(catalog);
     return out;
   }, [catalog, ids]);
-  if (!names.length) return <span className={t.textMuted}>Not linked</span>;
-  return <ChipGroup items={names} accent="amber" icon={Package} max={2} />;
+
+  return (
+    <span className="inline-flex items-center gap-1 flex-wrap min-w-0">
+      {nodes.length === 0 && <span className={t.textMuted}>Not linked</span>}
+      {nodes.map(node => (
+        <button key={node.id} className="min-w-0 max-w-full"
+          onClick={() => navigate('catalog', 'node', node.id)}
+          title={`Open ${node.name} in the catalog`}>
+          <Chip accent="amber" icon={Package}>{node.name}</Chip>
+        </button>
+      ))}
+      {onEdit && <IconButton icon={Link2} label="Edit catalog links" accent="amber" onClick={onEdit} />}
+    </span>
+  );
+}
+
+/** Every leaf item in the catalog, with the trail that addresses it. */
+function catalogItemIndex(catalog) {
+  const out = [];
+  const walk = (list, trail) => {
+    for (const node of list || []) {
+      if (node.type === 'item') out.push({ node, path: trail.join(' › ') });
+      if (node.children) walk(node.children, [...trail, node.name]);
+    }
+  };
+  walk(catalog, []);
+  return out;
+}
+
+/**
+ * Attach the catalog items a unit or a licence answers for.
+ *
+ * The link lives on the asset — `asset.catalogItemIds` — and this is the side it
+ * is edited from, which is what W9.12 asks for. Attaching writes a reference and
+ * nothing is copied, the same contract the catalog's own attach panel keeps.
+ *
+ * It matters beyond tidiness: the seed applies one two-item default to every
+ * non-laptop, so "Keyboard, mouse or headset not working" currently lists three
+ * data-centre servers. A person can now correct that where they find it.
+ */
+function CatalogLinkModal({ asset, onClose }) {
+  const { t } = useTheme();
+  const catalog = useStore(s => s.catalog);
+  const [q, setQ] = useState('');
+
+  const linked = asset.catalogItemIds || [];
+  const items = useMemo(() => catalogItemIndex(catalog), [catalog]);
+
+  const needle = q.trim().toLowerCase();
+  /* Linked first, so what this record already claims is never below the fold. */
+  const results = useMemo(() => items
+    .filter(x => !needle || `${x.node.name} ${x.path}`.toLowerCase().includes(needle))
+    .sort((x, y) => (linked.includes(y.node.id) ? 1 : 0) - (linked.includes(x.node.id) ? 1 : 0)),
+    [items, needle, linked]);
+
+  const shown = results.slice(0, 30);
+
+  const toggle = (id) => {
+    patchIn('assets', asset.id, current => {
+      const list = current.catalogItemIds || [];
+      return {
+        ...current,
+        catalogItemIds: list.includes(id) ? list.filter(x => x !== id) : [...list, id],
+      };
+    });
+  };
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      accent="amber"
+      size="modalLg"
+      z={LAYOUT.zNestedModal}
+      icon={Package}
+      title="Catalog links"
+      subtitle={`${asset.assetTag || asset.product} · ${linked.length} linked`}
+      footer={
+        <>
+          <span className={cx('text-xs', t.textMuted)}>
+            Linking creates a reference. Nothing is copied.
+          </span>
+          <Button variant="solid" accent="amber" icon={Check} onClick={onClose}>Done</Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <SearchInput value={q} onChange={setQ} accent="amber" placeholder="Search catalog items…" />
+
+        {shown.length === 0 ? (
+          <EmptyState icon={Package} title="No catalog items match" hint="Try a shorter search." />
+        ) : (
+          <div className={DENSITY.rowGap}>
+            {shown.map(({ node, path }) => {
+              const on = linked.includes(node.id);
+              return (
+                <ListRow
+                  key={node.id}
+                  accent="amber"
+                  icon={Package}
+                  selected={on}
+                  title={node.name}
+                  subtitle={path || 'Top level'}
+                  meta={on
+                    ? <Chip accent="amber" icon={Check}>Linked</Chip>
+                    : <Chip accent="gray" icon={Plus}>Link</Chip>}
+                  onClick={() => toggle(node.id)}
+                />
+              );
+            })}
+          </div>
+        )}
+
+        {results.length > shown.length && (
+          <p className={cx('text-xs', t.textMuted)}>
+            {results.length - shown.length} more items — search to narrow the list.
+          </p>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * What the rest of the product holds about this record.
+ *
+ * A ticket names the thing it is about through `links` — `{ type: 'asset', id }`
+ * — and a change names the units it touches through `assetIds`. Reading both
+ * here is what stops the estate being a dead end: thirteen journeys enter this
+ * module and every `navigate` in it used to land back inside it.
+ */
+function WorkAboutAsset({ assetId }) {
+  const tickets = useStore(s => s.tickets);
+  const changes = useStore(s => s.changes);
+
+  const raised = useMemo(() => (tickets || []).filter(
+    tk => (tk.links || []).some(l => l.type === 'asset' && l.id === assetId)), [tickets, assetId]);
+  const touching = useMemo(() => (changes || []).filter(
+    ch => (ch.assetIds || []).includes(assetId)), [changes, assetId]);
+
+  if (!raised.length && !touching.length) return null;
+
+  return (
+    <Section
+      title="Work about this record"
+      hint={`${raised.length} ${raised.length === 1 ? 'ticket' : 'tickets'} · ${touching.length} ${touching.length === 1 ? 'change' : 'changes'}`}
+    >
+      <div className={DENSITY.rowGap}>
+        {raised.map(tk => (
+          <ListRow
+            key={tk.id}
+            accent="rose"
+            icon={Inbox}
+            title={`${tk.key} · ${tk.title}`}
+            subtitle={`Raised ${fmtDate((tk.createdAt || '').slice(0, 10))}`}
+            meta={<StatusPill status={tk.status} />}
+            onClick={() => navigate('workspace', 'ticket', tk.id)}
+          />
+        ))}
+        {touching.map(ch => (
+          <ListRow
+            key={ch.id}
+            accent="orange"
+            icon={GitBranch}
+            title={`${ch.key} · ${ch.title}`}
+            subtitle={`Planned ${fmtDate((ch.plannedStart || '').slice(0, 10))}`}
+            meta={<StatusPill status={ch.status} />}
+            onClick={() => navigate('changes', 'list', ch.id)}
+          />
+        ))}
+      </div>
+    </Section>
+  );
 }
 
 function HistoryTrail({ asset, directory, locations }) {
@@ -940,11 +1157,11 @@ function HistoryTrail({ asset, directory, locations }) {
 }
 
 /**
- * Check-out / check-in.
+ * Movement — check-out, check-in, transfer, repair, retirement and loss.
  *
- * One control for all three destinations, because they are the same operation:
- * the asset moves to a person, to a place, or back to stock. Every move appends
- * to the history with who did it and where it went.
+ * One control for all six, because they are the same operation: the unit changes
+ * hands, changes state, or both, and the record says who did it and where it
+ * went. Every one of them appends to the history.
  */
 function MoveModal({ asset, mode, locations, directory, currentUser, onClose }) {
   const { t } = useTheme();
@@ -955,35 +1172,94 @@ function MoveModal({ asset, mode, locations, directory, currentUser, onClose }) 
   const [locId, setLocId] = useState(asset.assignmentType === 'location' ? asset.locationId : '');
   const [note, setNote] = useState('');
 
-  const ready = target === 'stock' || (target === 'person' ? !!personId : !!locId);
+  const ready = target === 'person' ? !!personId : target === 'location' ? !!locId : true;
+  const chosen = MOVE_TARGETS.find(o => o.value === target) || MOVE_TARGETS[0];
+  const held = !!asset.assignmentType;
 
-  function commit() {
-    if (!ready) return;
+  /**
+   * One switch, so the patch and the history entry can never disagree about what
+   * just happened. Moving a unit that somebody already holds writes `transfer`,
+   * not `checkout` — the record said checkout for both, which reads as if the
+   * machine had come out of the stockroom rather than off a colleague's desk.
+   */
+  function movement() {
     const person = byId(directory, personId);
-    const patch = target === 'person'
-      ? {
+    const stockId = stockroom?.id || asset.locationId;
+
+    if (target === 'person') return {
+      action: held ? 'transfer' : 'checkout',
+      toType: 'person',
+      toId: personId,
+      fallbackNote: held ? `Reassigned to ${personName(directory, personId)}.` : 'Checked out.',
+      patch: {
         assignmentType: 'person',
         assignedToId: personId,
         locationId: person?.locationId && byId(locations, person.locationId) ? person.locationId : asset.locationId,
         status: 'deployed',
-      }
-      : target === 'location'
-        ? { assignmentType: 'location', assignedToId: null, locationId: locId, status: 'deployed' }
-        : { assignmentType: null, assignedToId: null, locationId: stockroom?.id || asset.locationId, status: 'in_stock' };
+      },
+    };
+
+    if (target === 'location') return {
+      action: held ? 'transfer' : 'checkout',
+      toType: 'location',
+      toId: locId,
+      fallbackNote: held ? `Moved to ${locationName(locations, locId)}.` : 'Checked out.',
+      patch: { assignmentType: 'location', assignedToId: null, locationId: locId, status: 'deployed' },
+    };
+
+    if (target === 'stock') return {
+      action: 'checkin',
+      toType: 'location',
+      toId: stockId,
+      fallbackNote: 'Returned to stock.',
+      patch: { assignmentType: null, assignedToId: null, locationId: stockId, status: 'in_stock' },
+    };
+
+    /* Repair keeps the holder. The unit is coming back to the same desk, and
+     * clearing the assignment would lose who is waiting for it. */
+    if (target === 'repair') return {
+      action: 'repair',
+      toType: 'vendor',
+      toId: null,
+      fallbackNote: 'Collected by the vendor depot.',
+      patch: { status: 'in_repair' },
+    };
+
+    if (target === 'retire') return {
+      action: 'retire',
+      toType: 'location',
+      toId: stockId,
+      fallbackNote: 'Withdrawn from service.',
+      patch: { assignmentType: null, assignedToId: null, locationId: stockId, status: 'retired' },
+    };
+
+    /* Lost keeps the assignment too — the last known holder IS the finding. */
+    return {
+      action: 'lost',
+      toType: asset.assignmentType === 'person' ? 'person' : 'location',
+      toId: asset.assignmentType === 'person' ? asset.assignedToId : asset.locationId,
+      fallbackNote: 'Reported lost or stolen.',
+      patch: { status: 'lost' },
+    };
+  }
+
+  function commit() {
+    if (!ready) return;
+    const move = movement();
 
     const event = {
       id: uid('hev'),
       at: today(),
-      action: target === 'stock' ? 'checkin' : 'checkout',
+      action: move.action,
       byId: currentUser?.id || null,
-      toType: target === 'stock' ? 'location' : target,
-      toId: target === 'person' ? personId : target === 'location' ? locId : (stockroom?.id || asset.locationId),
-      note: note.trim() || (target === 'stock' ? 'Returned to stock.' : 'Checked out.'),
+      toType: move.toType,
+      toId: move.toId,
+      note: note.trim() || move.fallbackNote,
     };
 
     patchIn('assets', asset.id, current => ({
       ...current,
-      ...patch,
+      ...move.patch,
       history: [...(current.history || []), event],
     }));
     onClose();
@@ -997,7 +1273,7 @@ function MoveModal({ asset, mode, locations, directory, currentUser, onClose }) 
       size="modalMd"
       z={LAYOUT.zNestedModal}
       icon={ArrowRightLeft}
-      title={mode === 'checkin' ? `Check in ${asset.assetTag}` : `Move ${asset.assetTag}`}
+      title={mode === 'checkin' ? `Check in ${asset.assetTag}` : `Record a movement — ${asset.assetTag}`}
       footer={
         <>
           <span className={cx('text-xs', t.textMuted)}>
@@ -1007,21 +1283,16 @@ function MoveModal({ asset, mode, locations, directory, currentUser, onClose }) 
           </span>
           <div className="flex gap-2">
             <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button variant="grad" gradient={GRADIENT.hardware} icon={ArrowRightLeft} disabled={!ready} onClick={commit}>
-              Confirm move
+            <Button variant="grad" gradient={GRADIENT.hardware} icon={chosen.icon} disabled={!ready} onClick={commit}>
+              {chosen.commit}
             </Button>
           </div>
         </>
       }
     >
       <div className="space-y-4">
-        <Field label="Where is it going?" required>
-          <TileGroup value={target} onChange={setTarget} columns={3}
-            options={[
-              { value: 'person', label: 'A person', icon: User, accent: 'blue', hint: 'One named holder' },
-              { value: 'location', label: 'A place', icon: MapPin, accent: 'emerald', hint: 'Shared device' },
-              { value: 'stock', label: 'Back to stock', icon: PackageOpen, accent: 'gray', hint: 'No owner' },
-            ]} />
+        <Field label="What is happening to it?" required>
+          <TileGroup value={target} onChange={setTarget} columns={3} options={MOVE_TARGETS} />
         </Field>
 
         {target === 'person' && (
@@ -1221,76 +1492,98 @@ function LicenseDetail({ license, position, locations, contracts, directory, onC
   const meta = POSITION[position.key];
   const contract = byId(contracts, license.contractId);
   const renewal = daysUntil(license.renewalDate);
+  const [buying, setBuying] = useState(false);
+  const [linking, setLinking] = useState(false);
+  /* The allocation pending release. It lives here rather than in the editor
+   * because it is a third overlay above this modal, and this is the modal that
+   * has to stop dismissing itself while one is open. */
+  const [releasing, setReleasing] = useState(null);
+  const locked = buying || linking || !!releasing;
 
   return (
-    <Modal
-      open
-      onClose={onClose}
-      accent="pink"
-      size="modalLg"
-      icon={Key}
-      title={`${license.product}`}
-      subtitle={`${license.vendor} · ${license.version} · ${LICENSE_MODEL[license.licenseModel]?.label}`}
-      footer={
-        <>
-          <span className={cx('text-xs', t.textMuted)}>
-            {position.assigned} of {license.seatsOwned ?? '∞'} seats allocated
-          </span>
-          <div className="flex gap-2">
-            {contract && (
-              <Button variant="outline" icon={FileSignature} onClick={() => navigate('assets', 'contracts', contract.id)}>
-                Open contract
-              </Button>
-            )}
-            <Button variant="soft" accent="pink" onClick={onClose}>Done</Button>
+    <>
+      <Modal
+        open
+        onClose={locked ? noop : onClose}
+        accent="pink"
+        size="modalLg"
+        icon={Key}
+        title={`${license.product}`}
+        subtitle={`${license.vendor} · ${license.version} · ${LICENSE_MODEL[license.licenseModel]?.label}`}
+        footer={
+          <>
+            <span className={cx('text-xs', t.textMuted)}>
+              {position.assigned} of {license.seatsOwned ?? '∞'} seats allocated
+            </span>
+            <div className="flex gap-2">
+              {contract && (
+                <Button variant="outline" icon={FileSignature} onClick={() => navigate('assets', 'contracts', contract.id)}>
+                  Open contract
+                </Button>
+              )}
+              {/* A site licence has no seat count to raise. */}
+              {position.key !== 'site' && (
+                <Button variant="grad" gradient={GRADIENT.software} icon={Plus} onClick={() => setBuying(true)}>
+                  Add seats
+                </Button>
+              )}
+              <Button variant="soft" accent="pink" onClick={onClose}>Done</Button>
+            </div>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="flex items-center gap-2 flex-wrap">
+            <EntityTag kind="software" />
+            <PositionChip position={position} />
+            <Chip accent="violet">{LICENSE_MODEL[license.licenseModel]?.label}</Chip>
+            <Chip accent="blue">{licenseTerm(license.contractType)}</Chip>
+            {renewal != null && <DaysChip days={renewal} label={`Renews ${fmtDate(license.renewalDate)}`} />}
           </div>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        <div className="flex items-center gap-2 flex-wrap">
-          <EntityTag kind="software" />
-          <PositionChip position={position} />
-          <Chip accent="violet">{LICENSE_MODEL[license.licenseModel]?.label}</Chip>
-          <Chip accent="blue">{licenseTerm(license.contractType)}</Chip>
-          {renewal != null && <DaysChip days={renewal} label={`Renews ${fmtDate(license.renewalDate)}`} />}
-        </div>
 
-        {position.key === 'over' && (
-          <Banner accent="red" icon={ShieldAlert} title={`Over-deployed by ${Math.abs(position.delta)} seats`}>
-            <strong className={t.text}>{fmtMoney(position.exposure)}</strong> of unlicensed use. Reclaim{' '}
-            {Math.abs(position.delta)} allocations or buy up before the {fmtDate(license.renewalDate)} renewal.
-          </Banner>
-        )}
-        {position.key === 'under' && (
-          <Banner accent="amber" icon={TrendingDown} title={`${position.delta} seats paid for and never allocated`}>
-            <strong className={t.text}>{fmtMoney(position.exposure)}</strong> a year. Drop the seat count
-            at renewal on {fmtDate(license.renewalDate)}{contract?.autoRenew ? ` — notice must be served by ${fmtDate(addDays(contract.endDate, -contract.noticeDays))}` : ''}.
-          </Banner>
-        )}
-
-        <Card className={DENSITY.cardPad}>
-          <Facts columns={3} items={[
-            { label: 'Seats owned', value: license.seatsOwned == null ? 'Unlimited' : license.seatsOwned },
-            { label: 'Seats assigned', value: position.assigned },
-            { label: 'Position', value: <PositionChip position={position} /> },
-            { label: 'Cost per seat', value: fmtMoney(license.costPerSeat), hint: 'Annual' },
-            { label: 'Annual spend', value: fmtMoney(annualSpend(license)), hint: license.seatsOwned == null ? 'Flat site fee' : 'Seats × cost' },
-            { label: 'Renews', value: fmtDate(license.renewalDate), hint: renewal != null ? `${renewal} days away` : null },
-            { label: 'Licence model', value: LICENSE_MODEL[license.licenseModel]?.label, hint: LICENSE_MODEL[license.licenseModel]?.hint },
-            { label: 'Owner', value: license.managedById ? <span className="flex items-center gap-1.5"><Avatar name={personName(directory, license.managedById)} size="sm" />{personName(directory, license.managedById)}</span> : '—' },
-            { label: 'Contract', value: contract ? <Chip accent="lime" icon={FileSignature}>{contract.name}</Chip> : <span className={t.textMuted}>None on file</span>, hint: contract ? `Ends ${fmtDate(contract.endDate)}` : null },
-          ]} />
-          {license.notes && (
-            <p className={cx('text-sm mt-4 pt-3 border-t leading-relaxed', t.borderLight, t.textSecondary)}>
-              {license.notes}
-            </p>
+          {position.key === 'over' && (
+            <Banner accent="red" icon={ShieldAlert} title={`Over-deployed by ${Math.abs(position.delta)} seats`}>
+              <strong className={t.text}>{fmtMoney(position.exposure)}</strong> of unlicensed use. Reclaim{' '}
+              {Math.abs(position.delta)} allocations or buy up before the {fmtDate(license.renewalDate)} renewal.
+            </Banner>
           )}
-        </Card>
+          {position.key === 'under' && (
+            <Banner accent="amber" icon={TrendingDown} title={`${position.delta} seats paid for and never allocated`}>
+              <strong className={t.text}>{fmtMoney(position.exposure)}</strong> a year. Drop the seat count
+              at renewal on {fmtDate(license.renewalDate)}{contract?.autoRenew ? ` — notice must be served by ${fmtDate(addDays(contract.endDate, -contract.noticeDays))}` : ''}.
+            </Banner>
+          )}
 
-        <AllocationEditor license={license} position={position} locations={locations} directory={directory} />
-      </div>
-    </Modal>
+          <Card className={DENSITY.cardPad}>
+            <Facts columns={3} items={[
+              { label: 'Seats owned', value: license.seatsOwned == null ? 'Unlimited' : license.seatsOwned },
+              { label: 'Seats assigned', value: position.assigned },
+              { label: 'Position', value: <PositionChip position={position} /> },
+              { label: 'Cost per seat', value: fmtMoney(license.costPerSeat), hint: 'Annual' },
+              { label: 'Annual spend', value: fmtMoney(annualSpend(license)), hint: license.seatsOwned == null ? 'Flat site fee' : 'Seats × cost' },
+              { label: 'Renews', value: fmtDate(license.renewalDate), hint: renewal != null ? `${renewal} days away` : null },
+              { label: 'Licence model', value: LICENSE_MODEL[license.licenseModel]?.label, hint: LICENSE_MODEL[license.licenseModel]?.hint },
+              { label: 'Owner', value: license.managedById ? <span className="flex items-center gap-1.5"><Avatar name={personName(directory, license.managedById)} size="sm" />{personName(directory, license.managedById)}</span> : '—' },
+              { label: 'Contract', value: contract ? <Chip accent="lime" icon={FileSignature}>{contract.name}</Chip> : <span className={t.textMuted}>None on file</span>, hint: contract ? `Ends ${fmtDate(contract.endDate)}` : null },
+              { label: 'Catalog', value: <CatalogLinks ids={license.catalogItemIds} onEdit={() => setLinking(true)} /> },
+            ]} />
+            {license.notes && (
+              <p className={cx('text-sm mt-4 pt-3 border-t leading-relaxed', t.borderLight, t.textSecondary)}>
+                {license.notes}
+              </p>
+            )}
+          </Card>
+
+          <AllocationEditor license={license} position={position} locations={locations} directory={directory}
+            releasing={releasing} onRelease={setReleasing} />
+
+          <WorkAboutAsset assetId={license.id} />
+        </div>
+      </Modal>
+
+      {buying && <SeatPurchaseModal license={license} position={position} onClose={() => setBuying(false)} />}
+      {linking && <CatalogLinkModal asset={license} onClose={() => setLinking(false)} />}
+    </>
   );
 }
 
@@ -1301,13 +1594,17 @@ function LicenseDetail({ license, position, locations, contracts, directory, onC
  * a rack of hosts). Editing here is the only way seatsAssigned changes, which
  * is the point: the number is always the sum of things somebody can point at.
  */
-function AllocationEditor({ license, position, locations, directory }) {
+function AllocationEditor({ license, position, locations, directory, releasing, onRelease }) {
   const { t } = useTheme();
   const [kind, setKind] = useState('person');
   const [who, setWho] = useState('');
   const [seats, setSeats] = useState('1');
   const [note, setNote] = useState('');
   const sites = locations.filter(l => l.type !== 'region');
+
+  const holderName = (al) => (al.type === 'person'
+    ? personName(directory, al.personId)
+    : locationName(locations, al.locationId));
 
   function add() {
     if (!who) return;
@@ -1329,11 +1626,14 @@ function AllocationEditor({ license, position, locations, directory }) {
     setNote('');
   }
 
-  function remove(id) {
+  /* Taking a seat off a named person is destructive and it is confirmed, because
+   * the estate has no undo: the allocation is the only record that they had it. */
+  function release(id) {
     patchIn('assets', license.id, current => ({
       ...current,
       allocations: (current.allocations || []).filter(al => al.id !== id),
     }));
+    onRelease(null);
   }
 
   const allocations = license.allocations || [];
@@ -1371,7 +1671,7 @@ function AllocationEditor({ license, position, locations, directory }) {
               )}
               <Chip accent="pink">{al.seats} {al.seats === 1 ? 'seat' : 'seats'}</Chip>
               <span className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-                <IconButton icon={Trash2} label="Remove allocation" accent="red" onClick={() => remove(al.id)} />
+                <IconButton icon={Trash2} label="Release this seat" accent="red" onClick={() => onRelease(al)} />
               </span>
             </div>
           ))}
@@ -1405,7 +1705,140 @@ function AllocationEditor({ license, position, locations, directory }) {
           </div>
         </div>
       </Card>
+
+      {releasing && (
+        <ConfirmDelete
+          open
+          name={holderName(releasing)}
+          kind="allocation"
+          cascadeNote={`${license.product} drops to ${position.assigned - (releasing.seats || 1)} of ${license.seatsOwned ?? '∞'} seats allocated.`}
+          onCancel={() => onRelease(null)}
+          onConfirm={() => release(releasing.id)}
+        />
+      )}
     </Section>
+  );
+}
+
+/**
+ * Add seats.
+ *
+ * TWO writes, and the modal names both before it commits: the entitlement on the
+ * licence goes up, and a purchase lands in Procurement's queue carrying a link
+ * back to this licence. Nothing in this module could create a record until now —
+ * the compliance screen has been telling its reader to "add 6 seats at $540
+ * each" since it was drawn, and neither half of that sentence could be done.
+ *
+ * The entitlement moves here rather than when Procurement closes the ticket
+ * because this IS the buying decision; the ticket is the paperwork behind it.
+ * The over-deployment therefore clears the moment the decision is taken, which
+ * is what the finding card promises.
+ */
+function SeatPurchaseModal({ license, position, onClose }) {
+  const { t } = useTheme();
+  const shortfall = position.key === 'over' ? Math.abs(position.delta) : 1;
+  const [seats, setSeats] = useState(String(shortfall));
+  const [note, setNote] = useState('');
+
+  const count = Math.max(1, parseInt(seats, 10) || 1);
+  const rate = license.costPerSeat || 0;
+  const owned = license.seatsOwned || 0;
+  const after = owned + count;
+  const spend = count * rate;
+
+  function commit() {
+    const st = getState();
+    const now = nowISO();
+    const ticket = {
+      id: uid('tkt'),
+      key: nextTicketKey(st.tickets),
+      title: `Buy ${count} more ${license.product} ${count === 1 ? 'seat' : 'seats'}`,
+      description:
+        `${license.product} is allocated on ${position.assigned} seats. Entitlement raised from ${owned} to ${after} `
+        + `on the licence record; this request is the purchase.\n\n`
+        + `${count} × ${fmtMoney(rate)} a seat is ${fmtMoney(spend)} a year. Renews ${fmtDate(license.renewalDate)}.`
+        + (note.trim() ? `\n\n${note.trim()}` : ''),
+      status: 'open',
+      priority: 'medium',
+      queueId: Q.PROCUREMENT,
+      assigneeId: null,
+      isExternal: false,
+      requesterId: st.currentUser?.id || null,
+      contactId: null,
+      orgId: null,
+      /* Typed by the person holding the estate, not submitted through the
+       * portal — the record must not claim to be a portal submission. */
+      source: 'agent',
+      subformId: null,
+      catalogItemId: null,
+      serviceItemId: null,
+      formId: null,
+      answers: {},
+      labels: ['software', 'renewal'],
+      cc: [],
+      comments: [],
+      /* The same link the seed writes from a ticket to a unit, so the licence's
+       * own "Work about this record" reads it straight back. */
+      links: [{ type: 'asset', id: license.id }],
+      slaPolicyId: null,
+      firstResponseAt: null,
+      /* Written even though it is empty: an absent key and "not resolved yet"
+       * are different claims, and the SLA reads this field. */
+      resolvedAt: null,
+      raisedById: st.currentUser?.id || null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    patchIn('assets', license.id, current => ({ ...current, seatsOwned: (current.seatsOwned || 0) + count }));
+    addTo('tickets', ticket);
+    onClose();
+    navigate('workspace', 'ticket', ticket.id);
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      accent="pink"
+      size="modalMd"
+      z={LAYOUT.zNestedModal}
+      icon={Plus}
+      title={`Add seats to ${license.product}`}
+      subtitle={`${position.assigned} allocated against ${owned} owned`}
+      footer={
+        <>
+          <span className={cx('text-xs', t.textMuted)}>
+            Raises a purchase with Procurement · {fmtMoney(spend)} a year
+          </span>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={onClose}>Cancel</Button>
+            <Button variant="grad" gradient={GRADIENT.software} icon={Plus} onClick={commit}>
+              Add {count} {count === 1 ? 'seat' : 'seats'}
+            </Button>
+          </div>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <Field label="Seats to add" required>
+          <Input accent="pink" type="number" min="1" value={seats} onChange={(e) => setSeats(e.target.value)} />
+        </Field>
+
+        <Card className={DENSITY.cardPad}>
+          <Facts columns={3} items={[
+            { label: 'Owned now', value: owned },
+            { label: 'Allocated', value: position.assigned },
+            { label: 'Owned after', value: after, hint: after >= position.assigned ? 'Covers every allocation' : `Still ${position.assigned - after} short` },
+          ]} />
+        </Card>
+
+        <Field label="Note for Procurement">
+          <Textarea accent="pink" rows={3} value={note} onChange={(e) => setNote(e.target.value)}
+            placeholder="e.g. Buy against the existing agreement rather than at list price" />
+        </Field>
+      </div>
+    </Modal>
   );
 }
 

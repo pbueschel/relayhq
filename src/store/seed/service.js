@@ -20,14 +20,27 @@
  * Cross-domain ids come from ./ids.js — never spelled as literals.
  */
 
-import { Q, SF, CAT, POL, SLA, KB, LOC, USR, ORG, CON } from './ids.js';
+import { Q, SF, CAT, POL, SLA, KB, LOC, USR, ORG, CON, AST, LIC } from './ids.js';
 
 /* ==================================================================== *
  * TICKETS
  *
- * 22 records across three weeks. Eleven internal employee requests, eleven
+ * 23 records across three weeks. Twelve internal employee requests, eleven
  * external customer tickets. Six are breaching an SLA target right now, which
  * is what gives the workspace's overdue treatment something to draw.
+ *
+ * `resolvedAt` IS ON EVERY DONE TICKET AND ON NO OPEN ONE. The SLA panel used
+ * to fall back to `updatedAt` for the moment a ticket stopped, so one internal
+ * note added to a ticket resolved inside its target moved the stop time to the
+ * note and flipped a historical verdict from met to breached. The resolution
+ * moment is now a fact on the record and a later comment cannot move it.
+ *
+ * A TICKET CAN NAME THE THING IT IS ABOUT. `links` carries `{ type: 'asset' }`
+ * alongside problems, changes and approvals, so TKT-4813 reaches the machine
+ * that is flickering and TKT-4817 reaches the licence being renewed, rather
+ * than describing them in prose the agent has to re-derive. Only where the
+ * seed's own text names a real unit or licence — a request for kit that does
+ * not exist yet has nothing to point at.
  * ==================================================================== */
 
 export const TICKETS = [
@@ -220,6 +233,7 @@ export const TICKETS = [
     links: [],
     slaPolicyId: SLA.STARTER,
     firstResponseAt: '2026-08-11T11:15:00',
+    resolvedAt: '2026-08-11T11:44:00',
     createdAt: '2026-08-11T10:02:00',
     updatedAt: '2026-08-11T11:44:00',
   },
@@ -375,6 +389,7 @@ export const TICKETS = [
     ],
     slaPolicyId: SLA.ENTERPRISE,
     firstResponseAt: '2026-08-01T10:20:00',
+    resolvedAt: '2026-08-03T09:12:00',
     createdAt: '2026-08-01T09:58:00',
     updatedAt: '2026-08-03T09:12:00',
   },
@@ -437,6 +452,7 @@ export const TICKETS = [
       { id: 'cmt-4813-3', authorId: USR.EMMA, body: 'Leaving this open against the dock replacement change rather than closing with a workaround — eleven desks are affected and closing it hides the size of the problem.', internal: true, at: '2026-08-14T09:05:00' },
     ],
     links: [
+      { type: 'asset', id: AST.LT_0171 },
       { type: 'problem', id: 'prb-dock-flicker' },
       { type: 'change', id: 'chg-1049' },
     ],
@@ -470,6 +486,7 @@ export const TICKETS = [
       { id: 'cmt-4814-3', authorId: USR.JAMES, body: 'Vendor price expiry is the 31st. If Finance sits on this past the 25th I will ask for an extension rather than let it lapse quietly.', internal: true, at: '2026-08-16T06:14:00' },
     ],
     links: [
+      { type: 'asset', id: LIC.FIGMA },
       { type: 'approval', id: 'apr-2' },
     ],
     slaPolicyId: SLA.INTERNAL,
@@ -533,6 +550,7 @@ export const TICKETS = [
     links: [],
     slaPolicyId: SLA.INTERNAL,
     firstResponseAt: '2026-08-05T13:20:00',
+    resolvedAt: '2026-08-05T14:02:00',
     createdAt: '2026-08-05T12:40:00',
     updatedAt: '2026-08-05T14:02:00',
   },
@@ -559,7 +577,9 @@ export const TICKETS = [
       { id: 'cmt-4817-1', authorId: USR.JEN, body: 'Usage export attached. Dropping four seats saves roughly $3,400 a year.', internal: false, at: '2026-08-16T07:30:00' },
       { id: 'cmt-4817-2', authorId: USR.JAMES, body: 'Jen — good catch, and the timing works. I will open the renewal conversation with the reseller this week and come back with a quote at 10 seats.', internal: false, at: '2026-08-16T08:05:00' },
     ],
-    links: [],
+    links: [
+      { type: 'asset', id: LIC.ADOBE_CC },
+    ],
     slaPolicyId: SLA.INTERNAL,
     firstResponseAt: '2026-08-16T08:05:00',
     createdAt: '2026-08-16T07:30:00',
@@ -618,6 +638,7 @@ export const TICKETS = [
     links: [],
     slaPolicyId: SLA.INTERNAL,
     firstResponseAt: '2026-08-07T14:05:00',
+    resolvedAt: '2026-08-07T14:09:00',
     createdAt: '2026-08-07T13:50:00',
     updatedAt: '2026-08-07T14:09:00',
   },
@@ -678,6 +699,7 @@ export const TICKETS = [
     ],
     slaPolicyId: SLA.INTERNAL,
     firstResponseAt: '2026-08-06T10:40:00',
+    resolvedAt: '2026-08-06T15:20:00',
     createdAt: '2026-08-06T09:15:00',
     updatedAt: '2026-08-06T15:20:00',
   },
@@ -706,6 +728,7 @@ export const TICKETS = [
       { id: 'cmt-4822-3', authorId: USR.EMMA, body: 'Rejected the standing admin grant. Offering a two-week scoped role instead, which does what Tom actually needs. Reopening as a new request once he confirms.', internal: true, at: '2026-08-15T15:40:00' },
     ],
     links: [
+      { type: 'asset', id: LIC.SALESFORCE },
       { type: 'approval', id: 'apr-4' },
       { type: 'ticket', id: 'tkt-4812' },
     ],
@@ -1006,6 +1029,13 @@ export const PROBLEMS = [
  *
  * `riskAnswers` uses the same eight keys on every record so a risk score can be
  * derived rather than typed in.
+ *
+ * `assetIds` is the fourth impact key, beside services, locations and catalog
+ * items — the units a change touches, so an asset can show the change coming
+ * for it. It is present on every record and empty on most: the dock replacement
+ * (chg-1049) touches eleven DisplayLink docks that are not in the register at
+ * all, which is PRB-205's own root cause, and inventing laptop ids to fill the
+ * field would say the change touches machines it does not.
  * ==================================================================== */
 
 export const CHANGES = [
@@ -1031,6 +1061,7 @@ export const CHANGES = [
     affectedServices: ['Northwind Storefront — Edge', 'Admin console origin'],
     affectedLocationIds: [LOC.DC1],
     affectedCatalogItemIds: [CAT.I_STOREFRONT_SETUP],
+    assetIds: [],
     linkedTicketIds: [],
     linkedProblemIds: [],
     approvalId: null,
@@ -1084,6 +1115,7 @@ export const CHANGES = [
     affectedServices: ['Orders database cluster', 'Northwind Storefront — Checkout API'],
     affectedLocationIds: [LOC.DC1],
     affectedCatalogItemIds: [CAT.I_STOREFRONT_SETUP],
+    assetIds: [],
     linkedTicketIds: [],
     linkedProblemIds: ['prb-checkout-502'],
     approvalId: null,
@@ -1138,6 +1170,7 @@ export const CHANGES = [
     affectedServices: ['Northwind Storefront — Admin console', 'Identity service'],
     affectedLocationIds: [LOC.DC1],
     affectedCatalogItemIds: [CAT.I_STOREFRONT_SETUP],
+    assetIds: [],
     linkedTicketIds: ['tkt-4811'],
     linkedProblemIds: ['prb-safari-session'],
     approvalId: null,
@@ -1194,6 +1227,7 @@ export const CHANGES = [
     affectedServices: ['Webhook dispatcher', 'Event log'],
     affectedLocationIds: [LOC.DC1],
     affectedCatalogItemIds: [CAT.I_PAYMENTS],
+    assetIds: [],
     linkedTicketIds: ['tkt-4808'],
     linkedProblemIds: ['prb-webhook-retry'],
     approvalId: 'apr-6',
@@ -1244,6 +1278,7 @@ export const CHANGES = [
     affectedServices: ['Northwind Storefront — Checkout API', 'Northwind Storefront — Admin console', 'Inventory sync worker'],
     affectedLocationIds: [LOC.DC1],
     affectedCatalogItemIds: [CAT.I_STOREFRONT_SETUP, CAT.I_PAYMENTS],
+    assetIds: [],
     linkedTicketIds: ['tkt-4802', 'tkt-4809', 'tkt-4810'],
     linkedProblemIds: ['prb-sync-334'],
     approvalId: 'apr-1',
@@ -1295,6 +1330,7 @@ export const CHANGES = [
     affectedServices: ['Orders database cluster', 'Reporting service'],
     affectedLocationIds: [LOC.DC1],
     affectedCatalogItemIds: [],
+    assetIds: [],
     linkedTicketIds: [],
     linkedProblemIds: ['prb-checkout-502'],
     approvalId: null,
@@ -1343,6 +1379,7 @@ export const CHANGES = [
     affectedServices: ['Northwind Storefront — Checkout API', 'Edge load balancer'],
     affectedLocationIds: [LOC.DC1],
     affectedCatalogItemIds: [CAT.I_STOREFRONT_SETUP],
+    assetIds: [],
     linkedTicketIds: ['tkt-4801'],
     linkedProblemIds: ['prb-checkout-502'],
     approvalId: null,
@@ -1391,6 +1428,12 @@ export const CHANGES = [
     affectedServices: ['Staff endpoints — all rings'],
     affectedLocationIds: [LOC.CHI, LOC.NYC, LOC.AUS, LOC.REMOTE],
     affectedCatalogItemIds: [CAT.I_LAPTOP_ISSUE],
+    /* The rings are the deployed staff endpoints. Naming them is what lets a
+     * unit's own history show that August's patch window never reached it. */
+    assetIds: [
+      AST.LT_0142, AST.LT_0143, AST.LT_0151, AST.LT_0158, AST.LT_0163, AST.LT_0170,
+      AST.LT_0171, AST.LT_0177, AST.LT_0180, AST.LT_0181, AST.LT_0184,
+    ],
     linkedTicketIds: [],
     linkedProblemIds: [],
     approvalId: null,
@@ -1439,6 +1482,7 @@ export const CHANGES = [
     affectedServices: ['Chicago hot-desk docking stations'],
     affectedLocationIds: [LOC.CHI],
     affectedCatalogItemIds: [CAT.I_LAPTOP_ISSUE],
+    assetIds: [],
     linkedTicketIds: ['tkt-4813'],
     linkedProblemIds: ['prb-dock-flicker'],
     approvalId: null,

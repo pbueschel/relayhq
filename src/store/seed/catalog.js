@@ -43,6 +43,12 @@
  * 3. "NOT LISTED" IS THE LAST OPTION AT EVERY LEVEL — an item at the end of
  *    every subcategory, a subcategory at the end of every product.
  *
+ * 4. EVERY NODE DECLARES ITS `audience`, and it is never left to a default.
+ *    Where a node has no reason to differ it repeats its product's — spelling
+ *    it out is the point, because the three readers of this field disagreed
+ *    about what an absent one meant and the runtime's answer was "show it to
+ *    everyone". `test/smoke.js` fails on a missing value.
+ *
  * Voice: terse, service-desk, sentence case. Descriptions are one line.
  * ------------------------------------------------------------------
  */
@@ -60,8 +66,8 @@ const ITEMS = {
   ['cat-i-laptop-battery']: { id: 'cat-i-laptop-battery', type: 'item', name: 'Battery drains or will not charge', description: 'An hour off the charger, a swollen case, or a charger the machine ignores entirely.', subformIds: [SF.LAPTOP_REPAIR], audience: 'internal', fulfillment: 'Same day triage' },
   ['cat-i-machine-setup']: { id: 'cat-i-machine-setup', type: 'item', name: 'New machine will not finish setup', description: 'Enrolment stalls, encryption never completes, or the VPN profile is missing after first boot.', knowledgeIds: [KB.LAPTOP_SETUP, KB.INSTALL_SOFTWARE, KB.MFA_SETUP], subformIds: [SF.NEW_HARDWARE], audience: 'internal' },
   [CAT.I_NEW_LAPTOP]: { id: CAT.I_NEW_LAPTOP, type: 'item', name: 'Laptop needs replacing', description: 'Past the 36-month cycle or beyond economical repair. Anything above the standard build needs manager approval.', knowledgeIds: [KB.LAPTOP_SETUP, KB.APPROVAL_THRESHOLDS], subformIds: [SF.NEW_HARDWARE], popular: true, audience: 'internal', fulfillment: '5-7 business days' },
-  ['cat-i-laptop-input']: { id: 'cat-i-laptop-input', type: 'item', name: 'Built-in keyboard or trackpad not responding', description: 'Keys repeat or stick, or the trackpad ignores taps after a wake.', subformIds: [SF.LAPTOP_REPAIR] },
-  ['cat-i-disk-full']: { id: 'cat-i-disk-full', type: 'item', name: 'Machine out of disk space', description: 'Saves fail and updates will not install because the drive is full.', subformIds: [SF.LAPTOP_REPAIR] },
+  ['cat-i-laptop-input']: { id: 'cat-i-laptop-input', type: 'item', name: 'Built-in keyboard or trackpad not responding', description: 'Keys repeat or stick, or the trackpad ignores taps after a wake.', subformIds: [SF.LAPTOP_REPAIR], audience: 'internal' },
+  ['cat-i-disk-full']: { id: 'cat-i-disk-full', type: 'item', name: 'Machine out of disk space', description: 'Saves fail and updates will not install because the drive is full.', subformIds: [SF.LAPTOP_REPAIR], audience: 'internal' },
   ['cat-i-wifi']: { id: 'cat-i-wifi', type: 'item', name: 'Wi-Fi or internet dropping', description: 'Drops out around the office, or connects with no traffic behind it.', subformIds: [SF.LAPTOP_REPAIR], audience: 'internal' },
   /* THE LAPTOP HALF OF THE SAME SYMPTOM, as its own record.
    * It is a copy of the leaf, not of the content: both point at the same intake
@@ -132,7 +138,7 @@ const ITEMS = {
   ['cat-i-install-blocked']: { id: 'cat-i-install-blocked', type: 'item', name: 'Install blocked by policy', description: 'Self-Service refuses the app, or the installer wants rights the account does not have.', knowledgeIds: [KB.INSTALL_SOFTWARE, KB.APPROVAL_THRESHOLDS], subformIds: [SF.SOFTWARE_REQUEST], audience: 'internal' },
   ['cat-i-os-updates']: { id: 'cat-i-os-updates', type: 'item', name: 'Update will not install', description: 'A patch that fails every attempt, or a machine stuck asking to restart for a week.', knowledgeIds: [KB.INSTALL_SOFTWARE, KB.CHANGE_PROCESS], subformIds: [SF.SOFTWARE_REQUEST], audience: 'internal' },
   ['cat-i-uninstall']: { id: 'cat-i-uninstall', type: 'item', name: 'Software no longer needed', description: 'An app nobody uses, removed so the seat can be reclaimed before the renewal date.', knowledgeIds: [KB.LICENSE_POLICY, KB.RETURN_EQUIPMENT], subformIds: [SF.SOFTWARE_REQUEST], audience: 'internal' },
-  ['cat-i-update-broke-app']: { id: 'cat-i-update-broke-app', type: 'item', name: 'App broken after an update', description: 'An app that worked last week now crashes or will not open since it updated.', subformIds: [SF.SOFTWARE_REQUEST] },
+  ['cat-i-update-broke-app']: { id: 'cat-i-update-broke-app', type: 'item', name: 'App broken after an update', description: 'An app that worked last week now crashes or will not open since it updated.', subformIds: [SF.SOFTWARE_REQUEST], audience: 'internal' },
   ['cat-i-install-not-listed']: { id: 'cat-i-install-not-listed', type: 'item', name: 'Not listed', description: 'Nothing above matches. Describe it in your own words — a person reads it and routes it by hand.', subformIds: [SF.SOFTWARE_REQUEST], audience: 'internal' },
   ['cat-i-license-expired']: { id: 'cat-i-license-expired', type: 'item', name: 'Licence expired or seat revoked', description: 'The app opens read-only, asks you to buy, or says the subscription ended.', knowledgeIds: [KB.LICENSE_POLICY, KB.ADOBE_ACTIVATION], subformIds: [SF.LICENSE_RENEWAL], popular: true, audience: 'internal', fulfillment: '1 business day' },
   ['cat-i-new-license']: { id: 'cat-i-new-license', type: 'item', name: 'Need a tool Northwind has not bought yet', description: 'A tool nobody has bought yet — needs security review, budget owner sign-off and a renewal date.', knowledgeIds: [KB.LICENSE_POLICY, KB.APPROVAL_THRESHOLDS], subformIds: [SF.LICENSE_RENEWAL, SF.EXPENSE_APPROVAL], audience: 'internal', fulfillment: '5 business days' },
@@ -154,22 +160,22 @@ const ITEMS = {
   ['cat-i-mobile-policy']: { id: 'cat-i-mobile-policy', type: 'item', name: 'Phone blocked by the device policy', description: 'Mail refuses to connect until the phone is enrolled or a passcode is set.', knowledgeIds: [KB.EMAIL_ON_PHONE, KB.MFA_SETUP], subformIds: [SF.EMAIL_PROBLEM], audience: 'internal' },
   ['cat-i-desktop-mail-client']: { id: 'cat-i-desktop-mail-client', type: 'item', name: 'Mail profile will not set up on a new machine', description: 'Outlook or Apple Mail fails to create the profile, or offline mail never finishes downloading.', knowledgeIds: [KB.EMAIL_ON_PHONE, KB.INSTALL_SOFTWARE], subformIds: [SF.EMAIL_PROBLEM, SF.SOFTWARE_REQUEST], audience: 'internal' },
   ['cat-i-m365-copilot']: { id: 'cat-i-m365-copilot', type: 'item', name: 'Copilot missing or refusing to answer', description: 'The Copilot button is not there, or it replies that it cannot reach your files.', knowledgeIds: [KB.LICENSE_POLICY], subformIds: [SF.SOFTWARE_REQUEST], audience: 'internal' },
-  ['cat-i-m365-no-licence']: { id: 'cat-i-m365-no-licence', type: 'item', name: 'Office says this product is unlicensed', description: 'An app opens read-only or refuses to start until a Microsoft 365 licence is assigned.', subformIds: [SF.SOFTWARE_REQUEST] },
-  ['cat-i-m365-account-not-listed']: { id: 'cat-i-m365-account-not-listed', type: 'item', name: 'Not listed', description: 'Nothing above matches. Describe it in your own words — a person reads it and routes it by hand.' },
+  ['cat-i-m365-no-licence']: { id: 'cat-i-m365-no-licence', type: 'item', name: 'Office says this product is unlicensed', description: 'An app opens read-only or refuses to start until a Microsoft 365 licence is assigned.', subformIds: [SF.SOFTWARE_REQUEST], audience: 'internal' },
+  ['cat-i-m365-account-not-listed']: { id: 'cat-i-m365-account-not-listed', type: 'item', name: 'Not listed', description: 'Nothing above matches. Describe it in your own words — a person reads it and routes it by hand.', audience: 'internal' },
   ['cat-i-m365-onedrive-sync']: { id: 'cat-i-m365-onedrive-sync', type: 'item', name: 'OneDrive not syncing', description: 'The sync icon spins forever, or a file saved this morning is not on the other machine.', popular: true, audience: 'internal' },
   ['cat-i-m365-files-missing']: { id: 'cat-i-m365-files-missing', type: 'item', name: 'Files missing or deleted from SharePoint', description: 'A folder that emptied, a document nobody admits to moving, or a library that vanished from a site.', audience: 'internal', fulfillment: 'Same day' },
   ['cat-i-m365-permissions']: { id: 'cat-i-m365-permissions', type: 'item', name: 'No permission to a file or site', description: 'A document opens read-only, or a SharePoint site answers that you do not have permission.', knowledgeIds: [KB.SSO_EXPLAINED], subformIds: [SF.REQUEST_ACCESS], audience: 'internal' },
-  ['cat-i-m365-sharing-link']: { id: 'cat-i-m365-sharing-link', type: 'item', name: 'Sharing link will not open for someone outside Northwind', description: 'An external guest hits a sign-in wall or an access-denied page from a link you sent.', subformIds: [SF.REQUEST_ACCESS] },
-  ['cat-i-m365-file-locked']: { id: 'cat-i-m365-file-locked', type: 'item', name: 'File locked by someone else', description: 'A document opens read-only because it is checked out or still open on another machine.' },
-  ['cat-i-m365-onedrive-space']: { id: 'cat-i-m365-onedrive-space', type: 'item', name: 'OneDrive is out of storage' },
-  ['cat-i-m365-files-not-listed']: { id: 'cat-i-m365-files-not-listed', type: 'item', name: 'Not listed', description: 'Nothing above matches. Describe it in your own words — a person reads it and routes it by hand.' },
+  ['cat-i-m365-sharing-link']: { id: 'cat-i-m365-sharing-link', type: 'item', name: 'Sharing link will not open for someone outside Northwind', description: 'An external guest hits a sign-in wall or an access-denied page from a link you sent.', subformIds: [SF.REQUEST_ACCESS], audience: 'internal' },
+  ['cat-i-m365-file-locked']: { id: 'cat-i-m365-file-locked', type: 'item', name: 'File locked by someone else', description: 'A document opens read-only because it is checked out or still open on another machine.', audience: 'internal' },
+  ['cat-i-m365-onedrive-space']: { id: 'cat-i-m365-onedrive-space', type: 'item', name: 'OneDrive is out of storage', audience: 'internal' },
+  ['cat-i-m365-files-not-listed']: { id: 'cat-i-m365-files-not-listed', type: 'item', name: 'Not listed', description: 'Nothing above matches. Describe it in your own words — a person reads it and routes it by hand.', audience: 'internal' },
   ['cat-i-m365-office-crash']: { id: 'cat-i-m365-office-crash', type: 'item', name: 'Word or Excel crashes or loses work', description: 'The app closes mid-edit, a file will not open, or autosave lost the last hour.', audience: 'internal' },
-  ['cat-i-m365-office-autosave']: { id: 'cat-i-m365-office-autosave', type: 'item', name: 'AutoSave overwrote work you wanted back', description: 'Changes saved over the version you needed, or AutoSave is greyed out entirely.' },
-  ['cat-i-m365-office-coauthor']: { id: 'cat-i-m365-office-coauthor', type: 'item', name: 'Co-authoring left conflicting copies of a document', description: 'Two people edited at once and the file split into duplicate versions.' },
-  ['cat-i-m365-office-template']: { id: 'cat-i-m365-office-template', type: 'item', name: 'Company template or branding missing', description: 'The Northwind template does not appear when starting a new document or deck.' },
-  ['cat-i-m365-office-addin']: { id: 'cat-i-m365-office-addin', type: 'item', name: 'Add-in missing or disabled in Word or Excel', subformIds: [SF.SOFTWARE_REQUEST] },
-  ['cat-i-m365-office-macro']: { id: 'cat-i-m365-office-macro', type: 'item', name: 'Macros blocked in a workbook', description: 'A spreadsheet that used to run its macros now opens with them disabled.' },
-  ['cat-i-m365-office-not-listed']: { id: 'cat-i-m365-office-not-listed', type: 'item', name: 'Not listed', description: 'Nothing above matches. Describe it in your own words — a person reads it and routes it by hand.' },
+  ['cat-i-m365-office-autosave']: { id: 'cat-i-m365-office-autosave', type: 'item', name: 'AutoSave overwrote work you wanted back', description: 'Changes saved over the version you needed, or AutoSave is greyed out entirely.', audience: 'internal' },
+  ['cat-i-m365-office-coauthor']: { id: 'cat-i-m365-office-coauthor', type: 'item', name: 'Co-authoring left conflicting copies of a document', description: 'Two people edited at once and the file split into duplicate versions.', audience: 'internal' },
+  ['cat-i-m365-office-template']: { id: 'cat-i-m365-office-template', type: 'item', name: 'Company template or branding missing', description: 'The Northwind template does not appear when starting a new document or deck.', audience: 'internal' },
+  ['cat-i-m365-office-addin']: { id: 'cat-i-m365-office-addin', type: 'item', name: 'Add-in missing or disabled in Word or Excel', subformIds: [SF.SOFTWARE_REQUEST], audience: 'internal' },
+  ['cat-i-m365-office-macro']: { id: 'cat-i-m365-office-macro', type: 'item', name: 'Macros blocked in a workbook', description: 'A spreadsheet that used to run its macros now opens with them disabled.', audience: 'internal' },
+  ['cat-i-m365-office-not-listed']: { id: 'cat-i-m365-office-not-listed', type: 'item', name: 'Not listed', description: 'Nothing above matches. Describe it in your own words — a person reads it and routes it by hand.', audience: 'internal' },
   ['cat-i-email-not-working']: { id: 'cat-i-email-not-working', type: 'item', name: 'Email not sending or receiving', description: 'Messages stuck in the outbox, or a mailbox that has stopped syncing in either direction.', knowledgeIds: [KB.SPAM_QUARANTINE, KB.EMAIL_ON_PHONE], subformIds: [SF.EMAIL_PROBLEM], popular: true, audience: 'internal', fulfillment: 'Same day' },
   ['cat-i-email-on-phone']: { id: 'cat-i-email-on-phone', type: 'item', name: 'Mail not syncing on a phone or tablet', description: 'The profile will not install, the app keeps asking to sign in, or new mail stops arriving on mobile.', knowledgeIds: [KB.EMAIL_ON_PHONE, KB.MFA_SETUP], subformIds: [SF.EMAIL_PROBLEM], popular: true, audience: 'internal' },
   ['cat-i-m365-teams-call']: { id: 'cat-i-m365-teams-call', type: 'item', name: 'Teams call has no sound or video', description: 'Nobody can hear you, the camera never starts, or a screen share shows a black window.', popular: true, audience: 'internal' },
@@ -186,7 +192,7 @@ const ITEMS = {
   ['cat-i-distribution-list']: { id: 'cat-i-distribution-list', type: 'item', name: 'Distribution list missing people or refusing senders', description: 'Mail to a team list skips members, or a sender outside Northwind is bounced.', knowledgeIds: [KB.EMAIL_SIGNATURE, KB.APPROVAL_THRESHOLDS], subformIds: [SF.DISTRIBUTION_LIST], audience: 'internal', fulfillment: '1 business day' },
   ['cat-i-room-booking']: { id: 'cat-i-room-booking', type: 'item', name: 'Room shows free but is taken', description: 'Room calendars out of step with the panel at the door, or a booking that will not release.', knowledgeIds: [KB.EMAIL_SIGNATURE], subformIds: [SF.FACILITIES_ISSUE], audience: 'internal' },
   ['cat-i-room-kit']: { id: 'cat-i-room-kit', type: 'item', name: 'Video kit in the room not working', description: 'No display, no camera, or the room will not join the meeting on the screen.', subformIds: [SF.FACILITIES_ISSUE], audience: 'internal', fulfillment: 'Same day' },
-  ['cat-i-m365-teams-recording']: { id: 'cat-i-m365-teams-recording', type: 'item', name: 'Teams meeting recording or transcript missing', description: 'The recording never appeared after the meeting, or the transcript is empty.' },
+  ['cat-i-m365-teams-recording']: { id: 'cat-i-m365-teams-recording', type: 'item', name: 'Teams meeting recording or transcript missing', description: 'The recording never appeared after the meeting, or the transcript is empty.', audience: 'internal' },
   ['cat-i-mail-delivery-not-listed']: { id: 'cat-i-mail-delivery-not-listed', type: 'item', name: 'Not listed', description: 'Nothing above matches. Describe it in your own words — a person reads it and routes it by hand.', subformIds: [SF.EMAIL_PROBLEM], audience: 'internal' },
   ['cat-i-m365-not-listed']: { id: 'cat-i-m365-not-listed', type: 'item', name: 'Not listed', description: 'Nothing above matches. Describe it in your own words — a person reads it and routes it by hand.', audience: 'internal' },
   [CAT.I_CANNOT_SIGN_IN]: { id: CAT.I_CANNOT_SIGN_IN, type: 'item', name: 'Cannot sign in', description: 'The password is refused at the sign-in page, on a machine or an app that worked yesterday.', knowledgeIds: [KB.RESET_PASSWORD, KB.ACCOUNT_LOCKED], subformIds: [SF.REPORT_SIGNIN], popular: true, audience: 'internal', fulfillment: 'Same day' },
@@ -211,31 +217,31 @@ const ITEMS = {
   ['cat-i-duplicate-account']: { id: 'cat-i-duplicate-account', type: 'item', name: 'Duplicate or leftover account', description: 'Two records for one person, or an old account still live after a rehire.', knowledgeIds: [KB.ACCOUNT_LOCKED, KB.SSO_EXPLAINED], subformIds: [SF.REPORT_SIGNIN], audience: 'internal' },
   ['cat-i-missing-from-group']: { id: 'cat-i-missing-from-group', type: 'item', name: 'Missing from a team or group', description: 'The person is absent from the directory group that drives access and mailing lists.', knowledgeIds: [KB.EMAIL_SIGNATURE, KB.SSO_EXPLAINED], subformIds: [SF.DISTRIBUTION_LIST, SF.REQUEST_ACCESS], audience: 'internal' },
   ['cat-i-identity-not-listed']: { id: 'cat-i-identity-not-listed', type: 'item', name: 'Not listed', description: 'Nothing above matches. Describe it in your own words — a person reads it and routes it by hand.', subformIds: [SF.REQUEST_ACCESS], audience: 'internal' },
-  ['cat-i-vpn-not-connecting']: { id: 'cat-i-vpn-not-connecting', type: 'item', name: 'VPN will not connect', description: 'The client hangs at connecting, or drops the moment it authenticates.', subformIds: [SF.REPORT_SIGNIN] },
-  ['cat-i-wifi-weak-in-one-area']: { id: 'cat-i-wifi-weak-in-one-area', type: 'item', name: 'Wi-Fi weak or dropping in one room', description: 'Fine everywhere else, unusable in one meeting room or corner of the floor.' },
-  ['cat-i-dead-network-port']: { id: 'cat-i-dead-network-port', type: 'item', name: 'Dead network port at the desk', description: 'Nothing comes up when a cable goes into the wall socket.', subformIds: [SF.FACILITIES_ISSUE] },
-  ['cat-i-dns-not-resolving']: { id: 'cat-i-dns-not-resolving', type: 'item', name: 'Sites will not load though the network is up', description: 'Names fail to resolve while the connection itself looks connected.' },
-  ['cat-i-guest-wifi']: { id: 'cat-i-guest-wifi', type: 'item', name: 'Visitor cannot get on guest Wi-Fi', description: 'The guest code is refused, or the sign-in page never appears.' },
-  ['cat-i-office-offline']: { id: 'cat-i-office-offline', type: 'item', name: 'Whole floor or office is offline' },
-  ['cat-i-network-not-listed']: { id: 'cat-i-network-not-listed', type: 'item', name: 'Not listed', description: 'Nothing above matches. Describe it in your own words — a person reads it and routes it by hand.' },
+  ['cat-i-vpn-not-connecting']: { id: 'cat-i-vpn-not-connecting', type: 'item', name: 'VPN will not connect', description: 'The client hangs at connecting, or drops the moment it authenticates.', subformIds: [SF.REPORT_SIGNIN], audience: 'internal' },
+  ['cat-i-wifi-weak-in-one-area']: { id: 'cat-i-wifi-weak-in-one-area', type: 'item', name: 'Wi-Fi weak or dropping in one room', description: 'Fine everywhere else, unusable in one meeting room or corner of the floor.', audience: 'internal' },
+  ['cat-i-dead-network-port']: { id: 'cat-i-dead-network-port', type: 'item', name: 'Dead network port at the desk', description: 'Nothing comes up when a cable goes into the wall socket.', subformIds: [SF.FACILITIES_ISSUE], audience: 'internal' },
+  ['cat-i-dns-not-resolving']: { id: 'cat-i-dns-not-resolving', type: 'item', name: 'Sites will not load though the network is up', description: 'Names fail to resolve while the connection itself looks connected.', audience: 'internal' },
+  ['cat-i-guest-wifi']: { id: 'cat-i-guest-wifi', type: 'item', name: 'Visitor cannot get on guest Wi-Fi', description: 'The guest code is refused, or the sign-in page never appears.', audience: 'internal' },
+  ['cat-i-office-offline']: { id: 'cat-i-office-offline', type: 'item', name: 'Whole floor or office is offline', audience: 'internal' },
+  ['cat-i-network-not-listed']: { id: 'cat-i-network-not-listed', type: 'item', name: 'Not listed', description: 'Nothing above matches. Describe it in your own words — a person reads it and routes it by hand.', audience: 'internal' },
   /* Facilities' own leaf for the same door. Security owns badge RIGHTS; the
    * building team owns the door itself, and they are different tickets. */
   ['cat-i-badge-door']: { id: 'cat-i-badge-door', type: 'item', name: 'Door or badge reader not working', description: 'The reader is dead, the door will not release, or it opens for nobody.', subformIds: [SF.FACILITIES_ISSUE], audience: 'internal', copyOf: 'cat-i-badge-access' },
   ['cat-i-badge-access']: { id: 'cat-i-badge-access', type: 'item', name: 'Badge not opening a door', description: 'A new badge, a lost one, or access that stops at the Elk Grove data-centre door.', knowledgeIds: [KB.ACCOUNT_LOCKED, KB.APPROVAL_THRESHOLDS], subformIds: [SF.REQUEST_ACCESS, SF.FACILITIES_ISSUE], audience: 'internal', fulfillment: '1 business day' },
-  ['cat-i-badge-reader-dead']: { id: 'cat-i-badge-reader-dead', type: 'item', name: 'Badge reader dead at a door', description: 'No light and no beep for anyone, not just one badge.', subformIds: [SF.FACILITIES_ISSUE] },
-  ['cat-i-badge-lost']: { id: 'cat-i-badge-lost', type: 'item', name: 'Badge lost or stolen', description: 'Needs deactivating now and a replacement issued.', subformIds: [SF.FACILITIES_ISSUE, SF.REQUEST_ACCESS] },
-  ['cat-i-door-not-latching']: { id: 'cat-i-door-not-latching', type: 'item', name: 'Door not latching or propped open', subformIds: [SF.FACILITIES_ISSUE] },
-  ['cat-i-door-alarm']: { id: 'cat-i-door-alarm', type: 'item', name: 'Door alarm sounding and will not stop', subformIds: [SF.FACILITIES_ISSUE] },
-  ['cat-i-tailgating']: { id: 'cat-i-tailgating', type: 'item', name: 'Someone on the floor without a badge', description: 'Tailgated in behind a badged person, or unescorted in a restricted area.', subformIds: [SF.FACILITIES_ISSUE] },
-  ['cat-i-camera-offline']: { id: 'cat-i-camera-offline', type: 'item', name: 'Security camera offline or pointed the wrong way', subformIds: [SF.FACILITIES_ISSUE] },
-  ['cat-i-physical-security-not-listed']: { id: 'cat-i-physical-security-not-listed', type: 'item', name: 'Not listed', description: 'Nothing above matches. Describe it in your own words — a person reads it and routes it by hand.', subformIds: [SF.FACILITIES_ISSUE] },
-  ['cat-i-comms-room-beeping']: { id: 'cat-i-comms-room-beeping', type: 'item', name: 'Something beeping in the comms room', description: 'A steady alarm from a network closet or server room, source unknown.', subformIds: [SF.FACILITIES_ISSUE] },
-  ['cat-i-ups-on-battery']: { id: 'cat-i-ups-on-battery', type: 'item', name: 'UPS on battery or showing a fault light', subformIds: [SF.FACILITIES_ISSUE] },
-  ['cat-i-comms-room-hot']: { id: 'cat-i-comms-room-hot', type: 'item', name: 'Comms room is hot', description: 'The room is noticeably warm or the cooling has stopped.', subformIds: [SF.FACILITIES_ISSUE] },
-  ['cat-i-switch-red-light']: { id: 'cat-i-switch-red-light', type: 'item', name: 'Switch or access point showing red or no lights', subformIds: [SF.FACILITIES_ISSUE] },
-  ['cat-i-cable-unplugged']: { id: 'cat-i-cable-unplugged', type: 'item', name: 'Cable pulled out or kit unplugged', description: 'A patch lead out of the panel, or something switched off at the socket.', subformIds: [SF.FACILITIES_ISSUE] },
-  ['cat-i-comms-cabinet-open']: { id: 'cat-i-comms-cabinet-open', type: 'item', name: 'Comms cabinet left open or unlocked', subformIds: [SF.FACILITIES_ISSUE] },
-  ['cat-i-closet-not-listed']: { id: 'cat-i-closet-not-listed', type: 'item', name: 'Not listed', description: 'Nothing above matches. Describe it in your own words — a person reads it and routes it by hand.', subformIds: [SF.FACILITIES_ISSUE] },
+  ['cat-i-badge-reader-dead']: { id: 'cat-i-badge-reader-dead', type: 'item', name: 'Badge reader dead at a door', description: 'No light and no beep for anyone, not just one badge.', subformIds: [SF.FACILITIES_ISSUE], audience: 'internal' },
+  ['cat-i-badge-lost']: { id: 'cat-i-badge-lost', type: 'item', name: 'Badge lost or stolen', description: 'Needs deactivating now and a replacement issued.', subformIds: [SF.FACILITIES_ISSUE, SF.REQUEST_ACCESS], audience: 'internal' },
+  ['cat-i-door-not-latching']: { id: 'cat-i-door-not-latching', type: 'item', name: 'Door not latching or propped open', subformIds: [SF.FACILITIES_ISSUE], audience: 'internal' },
+  ['cat-i-door-alarm']: { id: 'cat-i-door-alarm', type: 'item', name: 'Door alarm sounding and will not stop', subformIds: [SF.FACILITIES_ISSUE], audience: 'internal' },
+  ['cat-i-tailgating']: { id: 'cat-i-tailgating', type: 'item', name: 'Someone on the floor without a badge', description: 'Tailgated in behind a badged person, or unescorted in a restricted area.', subformIds: [SF.FACILITIES_ISSUE], audience: 'internal' },
+  ['cat-i-camera-offline']: { id: 'cat-i-camera-offline', type: 'item', name: 'Security camera offline or pointed the wrong way', subformIds: [SF.FACILITIES_ISSUE], audience: 'internal' },
+  ['cat-i-physical-security-not-listed']: { id: 'cat-i-physical-security-not-listed', type: 'item', name: 'Not listed', description: 'Nothing above matches. Describe it in your own words — a person reads it and routes it by hand.', subformIds: [SF.FACILITIES_ISSUE], audience: 'internal' },
+  ['cat-i-comms-room-beeping']: { id: 'cat-i-comms-room-beeping', type: 'item', name: 'Something beeping in the comms room', description: 'A steady alarm from a network closet or server room, source unknown.', subformIds: [SF.FACILITIES_ISSUE], audience: 'internal' },
+  ['cat-i-ups-on-battery']: { id: 'cat-i-ups-on-battery', type: 'item', name: 'UPS on battery or showing a fault light', subformIds: [SF.FACILITIES_ISSUE], audience: 'internal' },
+  ['cat-i-comms-room-hot']: { id: 'cat-i-comms-room-hot', type: 'item', name: 'Comms room is hot', description: 'The room is noticeably warm or the cooling has stopped.', subformIds: [SF.FACILITIES_ISSUE], audience: 'internal' },
+  ['cat-i-switch-red-light']: { id: 'cat-i-switch-red-light', type: 'item', name: 'Switch or access point showing red or no lights', subformIds: [SF.FACILITIES_ISSUE], audience: 'internal' },
+  ['cat-i-cable-unplugged']: { id: 'cat-i-cable-unplugged', type: 'item', name: 'Cable pulled out or kit unplugged', description: 'A patch lead out of the panel, or something switched off at the socket.', subformIds: [SF.FACILITIES_ISSUE], audience: 'internal' },
+  ['cat-i-comms-cabinet-open']: { id: 'cat-i-comms-cabinet-open', type: 'item', name: 'Comms cabinet left open or unlocked', subformIds: [SF.FACILITIES_ISSUE], audience: 'internal' },
+  ['cat-i-closet-not-listed']: { id: 'cat-i-closet-not-listed', type: 'item', name: 'Not listed', description: 'Nothing above matches. Describe it in your own words — a person reads it and routes it by hand.', subformIds: [SF.FACILITIES_ISSUE], audience: 'internal' },
   ['cat-i-accounts-not-listed']: { id: 'cat-i-accounts-not-listed', type: 'item', name: 'Not listed', description: 'Describe the problem in your own words — a person reads it and routes it by hand.', subformIds: [SF.REPORT_SIGNIN], audience: 'internal' },
   ['cat-i-facilities-issue']: { id: 'cat-i-facilities-issue', type: 'item', name: 'Something in the building is broken', description: 'A leak, a broken chair, a door that will not shut — anything about the physical space.', subformIds: [SF.FACILITIES_ISSUE], popular: true, audience: 'internal', fulfillment: 'Same day' },
   ['cat-i-comfort']: { id: 'cat-i-comfort', type: 'item', name: 'Too hot, too cold or no lighting', description: 'A floor that never settles, a dead light, or a room nobody can sit in for an hour.', subformIds: [SF.FACILITIES_ISSUE], audience: 'internal' },
@@ -289,15 +295,26 @@ const ITEMS = {
   ['cat-i-storefront-not-listed']: { id: 'cat-i-storefront-not-listed', type: 'item', name: 'Not listed', description: 'Describe the problem in your own words — a person reads it and routes it by hand.', subformIds: [SF.STOREFRONT_BUG], audience: 'external' },
 };
 
-/** A subcategory holds REFERENCES, so one item can appear under several. */
-const sub = (id, name, description, audience, itemIds) => ({
-  id,
-  type: 'subcategory',
-  name,
-  ...(description ? { description } : {}),
-  ...(audience ? { audience } : {}),
-  children: itemIds.map(x => ITEMS[x]),
-});
+/**
+ * A subcategory holds REFERENCES, so one item can appear under several.
+ *
+ * `audience` is REQUIRED and throws when it is missing, because the three
+ * places that read it used to disagree about what a missing value meant: the
+ * portal showed the node to everyone, and the editor and its filter both said
+ * Internal. An undeclared audience is therefore not a default, it is a leak —
+ * so it fails here, at seed build, rather than silently on a customer's screen.
+ */
+const sub = (id, name, description, audience, itemIds) => {
+  if (!audience) throw new Error(`catalog seed: subcategory "${id}" declares no audience`);
+  return {
+    id,
+    type: 'subcategory',
+    name,
+    ...(description ? { description } : {}),
+    audience,
+    children: itemIds.map(x => ITEMS[x]),
+  };
+};
 
 export const CATALOG = [
   {
@@ -307,11 +324,11 @@ export const CATALOG = [
     description: 'Laptops, phones, peripherals and the return or repair loop.',
     audience: 'internal',
     children: [
-      sub('cat-s-computers', 'Laptops & desktops', 'The machine itself — power, speed, screen, battery, connectivity.', null, [CAT.I_LAPTOP_ISSUE, 'cat-i-laptop-performance', 'cat-i-laptop-screen', 'cat-i-laptop-battery', 'cat-i-machine-setup', CAT.I_NEW_LAPTOP, 'cat-i-laptop-input', 'cat-i-disk-full', 'cat-i-laptop-wifi', 'cat-i-computers-not-listed']),
-      sub('cat-s-peripherals', 'Peripherals & accessories', 'Monitors, docks, keyboards, headsets and what plugs into them.', null, ['cat-i-monitor', 'cat-i-desk-accessories', 'cat-i-webcam', 'cat-i-printing', 'cat-i-adapters', 'cat-i-peripheral-worn', 'cat-i-peripherals-not-listed']),
-      sub('cat-s-mobile', 'Mobile devices', 'Company phones and tablets.', null, ['cat-i-lost-device', 'cat-i-phone-damaged', 'cat-i-phone-service', 'cat-i-mdm-enrolment', 'cat-i-roaming', 'cat-i-company-phone', 'cat-i-mobile-not-listed']),
-      sub('cat-s-returns', 'Returns & repairs', 'Sending kit back, swapping it out, getting it fixed.', null, ['cat-i-repair-warranty', 'cat-i-loaner', 'cat-i-return-equipment', 'cat-i-return-label', 'cat-i-asset-record', 'cat-i-disposal', 'cat-i-returns-not-listed']),
-      sub('cat-s-devices-not-listed', 'Not listed', 'Hardware that does not fit the shelves above.', null, ['cat-i-devices-not-listed']),
+      sub('cat-s-computers', 'Laptops & desktops', 'The machine itself — power, speed, screen, battery, connectivity.', 'internal', [CAT.I_LAPTOP_ISSUE, 'cat-i-laptop-performance', 'cat-i-laptop-screen', 'cat-i-laptop-battery', 'cat-i-machine-setup', CAT.I_NEW_LAPTOP, 'cat-i-laptop-input', 'cat-i-disk-full', 'cat-i-laptop-wifi', 'cat-i-computers-not-listed']),
+      sub('cat-s-peripherals', 'Peripherals & accessories', 'Monitors, docks, keyboards, headsets and what plugs into them.', 'internal', ['cat-i-monitor', 'cat-i-desk-accessories', 'cat-i-webcam', 'cat-i-printing', 'cat-i-adapters', 'cat-i-peripheral-worn', 'cat-i-peripherals-not-listed']),
+      sub('cat-s-mobile', 'Mobile devices', 'Company phones and tablets.', 'internal', ['cat-i-lost-device', 'cat-i-phone-damaged', 'cat-i-phone-service', 'cat-i-mdm-enrolment', 'cat-i-roaming', 'cat-i-company-phone', 'cat-i-mobile-not-listed']),
+      sub('cat-s-returns', 'Returns & repairs', 'Sending kit back, swapping it out, getting it fixed.', 'internal', ['cat-i-repair-warranty', 'cat-i-loaner', 'cat-i-return-equipment', 'cat-i-return-label', 'cat-i-asset-record', 'cat-i-disposal', 'cat-i-returns-not-listed']),
+      sub('cat-s-devices-not-listed', 'Not listed', 'Hardware that does not fit the shelves above.', 'internal', ['cat-i-devices-not-listed']),
     ],
   },
   {
@@ -321,15 +338,15 @@ export const CATALOG = [
     description: 'The business applications Northwind runs on, and the licences behind them.',
     audience: 'internal',
     children: [
-      sub('cat-s-crm', 'Salesforce & CRM', '', null, ['cat-i-crm-signin', 'cat-i-crm-permissions', 'cat-i-crm-save', 'cat-i-crm-sync', 'cat-i-crm-report', 'cat-i-crm-slow', 'cat-i-crm-not-listed']),
-      sub('cat-s-creative-cloud', 'Adobe Creative Cloud', '', null, ['cat-i-cc-activation', 'cat-i-adobe', 'cat-i-cc-crash', 'cat-i-cc-fonts', 'cat-i-cc-cloud-files', 'cat-i-cc-export', 'cat-i-cc-acrobat', 'cat-i-cc-not-listed']),
-      sub('cat-s-collab', 'Slack & Zoom', '', null, ['cat-i-collab-signin', 'cat-i-collab-audio', 'cat-i-collab-share', 'cat-i-collab-notifications', 'cat-i-collab-guest', 'cat-i-collab-recording', 'cat-i-collab-not-listed']),
-      sub('cat-s-web-apps', 'Browsers & web apps', '', null, ['cat-i-web-not-loading', 'cat-i-web-session-drop', 'cat-i-web-blocked', 'cat-i-web-extension', 'cat-i-web-transfer', 'cat-i-web-slow', 'cat-i-web-not-listed']),
-      sub('cat-s-lob-apps', 'Line-of-business apps', '', null, ['cat-i-lob-signin', 'cat-i-lob-permissions', 'cat-i-lob-error', 'cat-i-lob-integration', 'cat-i-lob-print', 'cat-i-lob-slow', 'cat-i-lob-not-listed']),
-      sub('cat-s-install', 'Install & updates', '', null, [CAT.I_SOFTWARE_REQ, 'cat-i-install-blocked', 'cat-i-os-updates', 'cat-i-uninstall', 'cat-i-update-broke-app', 'cat-i-install-not-listed']),
-      sub('cat-s-licensing', 'Licences & renewals', '', null, ['cat-i-license-expired', 'cat-i-new-license', 'cat-i-renewal', 'cat-i-seat-transfer', 'cat-i-spend-approval', 'cat-i-vendor-invoice', 'cat-i-licensing-not-listed']),
-      sub('cat-s-dev-tooling', 'Developer tooling', '', null, ['cat-i-api-credentials', 'cat-i-sandbox', 'cat-i-rate-limit', 'cat-i-repo-access', 'cat-i-local-env', 'cat-i-test-data', 'cat-i-dev-tooling-not-listed']),
-      sub('cat-s-apps-not-listed', 'Not listed', 'An application that does not fit the shelves above.', null, ['cat-i-apps-not-listed']),
+      sub('cat-s-crm', 'Salesforce & CRM', '', 'internal', ['cat-i-crm-signin', 'cat-i-crm-permissions', 'cat-i-crm-save', 'cat-i-crm-sync', 'cat-i-crm-report', 'cat-i-crm-slow', 'cat-i-crm-not-listed']),
+      sub('cat-s-creative-cloud', 'Adobe Creative Cloud', '', 'internal', ['cat-i-cc-activation', 'cat-i-adobe', 'cat-i-cc-crash', 'cat-i-cc-fonts', 'cat-i-cc-cloud-files', 'cat-i-cc-export', 'cat-i-cc-acrobat', 'cat-i-cc-not-listed']),
+      sub('cat-s-collab', 'Slack & Zoom', '', 'internal', ['cat-i-collab-signin', 'cat-i-collab-audio', 'cat-i-collab-share', 'cat-i-collab-notifications', 'cat-i-collab-guest', 'cat-i-collab-recording', 'cat-i-collab-not-listed']),
+      sub('cat-s-web-apps', 'Browsers & web apps', '', 'internal', ['cat-i-web-not-loading', 'cat-i-web-session-drop', 'cat-i-web-blocked', 'cat-i-web-extension', 'cat-i-web-transfer', 'cat-i-web-slow', 'cat-i-web-not-listed']),
+      sub('cat-s-lob-apps', 'Line-of-business apps', '', 'internal', ['cat-i-lob-signin', 'cat-i-lob-permissions', 'cat-i-lob-error', 'cat-i-lob-integration', 'cat-i-lob-print', 'cat-i-lob-slow', 'cat-i-lob-not-listed']),
+      sub('cat-s-install', 'Install & updates', '', 'internal', [CAT.I_SOFTWARE_REQ, 'cat-i-install-blocked', 'cat-i-os-updates', 'cat-i-uninstall', 'cat-i-update-broke-app', 'cat-i-install-not-listed']),
+      sub('cat-s-licensing', 'Licences & renewals', '', 'internal', ['cat-i-license-expired', 'cat-i-new-license', 'cat-i-renewal', 'cat-i-seat-transfer', 'cat-i-spend-approval', 'cat-i-vendor-invoice', 'cat-i-licensing-not-listed']),
+      sub('cat-s-dev-tooling', 'Developer tooling', '', 'internal', ['cat-i-api-credentials', 'cat-i-sandbox', 'cat-i-rate-limit', 'cat-i-repo-access', 'cat-i-local-env', 'cat-i-test-data', 'cat-i-dev-tooling-not-listed']),
+      sub('cat-s-apps-not-listed', 'Not listed', 'An application that does not fit the shelves above.', 'internal', ['cat-i-apps-not-listed']),
     ],
   },
   {
@@ -339,11 +356,11 @@ export const CATALOG = [
     description: 'The Microsoft suite Northwind runs on — account, files, apps and mail.',
     audience: 'internal',
     children: [
-      sub('cat-s-m365-account', 'M365 Account', 'Sign-in prompts, licences and mailbox limits on the account itself.', null, ['cat-i-m365-outlook-password', 'cat-i-mailbox-storage', 'cat-i-mobile-policy', 'cat-i-desktop-mail-client', 'cat-i-m365-copilot', 'cat-i-m365-no-licence', 'cat-i-m365-account-not-listed']),
-      sub('cat-s-m365-files', 'SharePoint & OneDrive', 'Files, libraries, sync and who can open what.', null, ['cat-i-m365-onedrive-sync', 'cat-i-m365-files-missing', 'cat-i-m365-permissions', 'cat-i-m365-sharing-link', 'cat-i-m365-file-locked', 'cat-i-m365-onedrive-space', 'cat-i-m365-files-not-listed']),
-      sub('cat-s-m365-office', 'Office Apps', 'Word, Excel and PowerPoint — crashes, templates, add-ins and lost edits.', null, ['cat-i-m365-office-crash', 'cat-i-m365-office-autosave', 'cat-i-m365-office-coauthor', 'cat-i-m365-office-template', 'cat-i-m365-office-addin', 'cat-i-m365-office-macro', 'cat-i-m365-office-not-listed']),
-      sub('cat-s-m365-outlook', 'Outlook & Teams', 'Mail, calendars, meetings and calls.', null, ['cat-i-email-not-working', 'cat-i-email-on-phone', 'cat-i-m365-teams-call', 'cat-i-quarantine', 'cat-i-email-bounce', 'cat-i-email-missing', 'cat-i-phishing', 'cat-i-mail-search', 'cat-i-email-signature', 'cat-i-calendar-sync', 'cat-i-shared-calendar', 'cat-i-invite-missing', 'cat-i-out-of-office', 'cat-i-distribution-list', 'cat-i-room-booking', 'cat-i-room-kit', 'cat-i-m365-teams-recording', 'cat-i-mail-delivery-not-listed']),
-      sub('cat-s-m365-not-listed', 'Not listed', 'Anything in the Microsoft suite that does not fit the four lanes above.', null, ['cat-i-m365-not-listed']),
+      sub('cat-s-m365-account', 'M365 Account', 'Sign-in prompts, licences and mailbox limits on the account itself.', 'internal', ['cat-i-m365-outlook-password', 'cat-i-mailbox-storage', 'cat-i-mobile-policy', 'cat-i-desktop-mail-client', 'cat-i-m365-copilot', 'cat-i-m365-no-licence', 'cat-i-m365-account-not-listed']),
+      sub('cat-s-m365-files', 'SharePoint & OneDrive', 'Files, libraries, sync and who can open what.', 'internal', ['cat-i-m365-onedrive-sync', 'cat-i-m365-files-missing', 'cat-i-m365-permissions', 'cat-i-m365-sharing-link', 'cat-i-m365-file-locked', 'cat-i-m365-onedrive-space', 'cat-i-m365-files-not-listed']),
+      sub('cat-s-m365-office', 'Office Apps', 'Word, Excel and PowerPoint — crashes, templates, add-ins and lost edits.', 'internal', ['cat-i-m365-office-crash', 'cat-i-m365-office-autosave', 'cat-i-m365-office-coauthor', 'cat-i-m365-office-template', 'cat-i-m365-office-addin', 'cat-i-m365-office-macro', 'cat-i-m365-office-not-listed']),
+      sub('cat-s-m365-outlook', 'Outlook & Teams', 'Mail, calendars, meetings and calls.', 'internal', ['cat-i-email-not-working', 'cat-i-email-on-phone', 'cat-i-m365-teams-call', 'cat-i-quarantine', 'cat-i-email-bounce', 'cat-i-email-missing', 'cat-i-phishing', 'cat-i-mail-search', 'cat-i-email-signature', 'cat-i-calendar-sync', 'cat-i-shared-calendar', 'cat-i-invite-missing', 'cat-i-out-of-office', 'cat-i-distribution-list', 'cat-i-room-booking', 'cat-i-room-kit', 'cat-i-m365-teams-recording', 'cat-i-mail-delivery-not-listed']),
+      sub('cat-s-m365-not-listed', 'Not listed', 'Anything in the Microsoft suite that does not fit the four lanes above.', 'internal', ['cat-i-m365-not-listed']),
     ],
   },
   {
@@ -353,13 +370,13 @@ export const CATALOG = [
     description: 'Getting in, staying in, the network you get in over, and the doors and cabinets behind it.',
     audience: 'internal',
     children: [
-      sub('cat-s-signin', 'Sign-in & passwords', 'Passwords, multi-factor and lockouts.', null, [CAT.I_CANNOT_SIGN_IN, CAT.I_MFA, 'cat-i-account-locked', 'cat-i-password-policy', 'cat-i-sso', 'cat-i-passkey', 'cat-i-signin-wrong-account', 'cat-i-signin-not-listed']),
-      sub('cat-s-app-access', 'Application access', 'Rights inside a system you can already sign in to.', null, ['cat-i-request-app', 'cat-i-access-denied', 'cat-i-access-lost', 'cat-i-shared-mailbox-access', 'cat-i-elevated-rights', 'cat-i-access-approval-stuck', 'cat-i-app-access-not-listed']),
-      sub('cat-s-identity', 'Identity & directory', 'Who you are on paper — names, groups, joiners and leavers.', null, ['cat-i-directory-profile', 'cat-i-name-change', 'cat-i-contractor-account', 'cat-i-wrong-manager', 'cat-i-duplicate-account', 'cat-i-missing-from-group', 'cat-i-identity-not-listed']),
-      sub('cat-s-network', 'Network & Wi-Fi', 'Wi-Fi, VPN, ports and connectivity.', null, ['cat-i-wifi', 'cat-i-vpn-not-connecting', 'cat-i-wifi-weak-in-one-area', 'cat-i-dead-network-port', 'cat-i-dns-not-resolving', 'cat-i-guest-wifi', 'cat-i-office-offline', 'cat-i-network-not-listed']),
-      sub('cat-s-physical', 'Physical security', 'Badges, doors, readers and cameras.', null, ['cat-i-badge-access', 'cat-i-badge-reader-dead', 'cat-i-badge-lost', 'cat-i-door-not-latching', 'cat-i-door-alarm', 'cat-i-tailgating', 'cat-i-camera-offline', 'cat-i-physical-security-not-listed']),
-      sub('cat-s-closet', 'Network closet & on-site kit', 'Comms rooms, racks, UPS and the noises they make.', null, ['cat-i-comms-room-beeping', 'cat-i-ups-on-battery', 'cat-i-comms-room-hot', 'cat-i-switch-red-light', 'cat-i-cable-unplugged', 'cat-i-comms-cabinet-open', 'cat-i-closet-not-listed']),
-      sub('cat-s-netsec-not-listed', 'Not listed', 'Access or network trouble that does not fit the shelves above.', null, ['cat-i-accounts-not-listed']),
+      sub('cat-s-signin', 'Sign-in & passwords', 'Passwords, multi-factor and lockouts.', 'internal', [CAT.I_CANNOT_SIGN_IN, CAT.I_MFA, 'cat-i-account-locked', 'cat-i-password-policy', 'cat-i-sso', 'cat-i-passkey', 'cat-i-signin-wrong-account', 'cat-i-signin-not-listed']),
+      sub('cat-s-app-access', 'Application access', 'Rights inside a system you can already sign in to.', 'internal', ['cat-i-request-app', 'cat-i-access-denied', 'cat-i-access-lost', 'cat-i-shared-mailbox-access', 'cat-i-elevated-rights', 'cat-i-access-approval-stuck', 'cat-i-app-access-not-listed']),
+      sub('cat-s-identity', 'Identity & directory', 'Who you are on paper — names, groups, joiners and leavers.', 'internal', ['cat-i-directory-profile', 'cat-i-name-change', 'cat-i-contractor-account', 'cat-i-wrong-manager', 'cat-i-duplicate-account', 'cat-i-missing-from-group', 'cat-i-identity-not-listed']),
+      sub('cat-s-network', 'Network & Wi-Fi', 'Wi-Fi, VPN, ports and connectivity.', 'internal', ['cat-i-wifi', 'cat-i-vpn-not-connecting', 'cat-i-wifi-weak-in-one-area', 'cat-i-dead-network-port', 'cat-i-dns-not-resolving', 'cat-i-guest-wifi', 'cat-i-office-offline', 'cat-i-network-not-listed']),
+      sub('cat-s-physical', 'Physical security', 'Badges, doors, readers and cameras.', 'internal', ['cat-i-badge-access', 'cat-i-badge-reader-dead', 'cat-i-badge-lost', 'cat-i-door-not-latching', 'cat-i-door-alarm', 'cat-i-tailgating', 'cat-i-camera-offline', 'cat-i-physical-security-not-listed']),
+      sub('cat-s-closet', 'Network closet & on-site kit', 'Comms rooms, racks, UPS and the noises they make.', 'internal', ['cat-i-comms-room-beeping', 'cat-i-ups-on-battery', 'cat-i-comms-room-hot', 'cat-i-switch-red-light', 'cat-i-cable-unplugged', 'cat-i-comms-cabinet-open', 'cat-i-closet-not-listed']),
+      sub('cat-s-netsec-not-listed', 'Not listed', 'Access or network trouble that does not fit the shelves above.', 'internal', ['cat-i-accounts-not-listed']),
     ],
   },
   {

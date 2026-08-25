@@ -339,10 +339,16 @@ const HARDWARE = [
     ],
   }),
   hw({
-    id: 'ast-lt-0171', assetTag: 'NW-LT-0171', serial: 'PF3ZK9RB', modelId: MDL.X1C11,
+    /* A Mac, not the ThinkPad this unit used to be recorded as. TKT-4813 reports
+     * a MacBook Pro flickering on the Chicago hot-desk docks, and PRB-205's
+     * workaround is macOS-only ("hold Option and click Scaled"). The estate was
+     * the record disagreeing with the rest of the seed, so the estate moved —
+     * a ticket that names a machine has to be able to reach the right one. */
+    id: 'ast-lt-0171', assetTag: 'NW-LT-0171', serial: 'C02YH4NPQ1GJ', modelId: MDL.MBP14,
     status: 'deployed', assignmentType: 'person', assignedToId: USR.TOM, locationId: LOC.REMOTE,
-    purchaseDate: '2024-08-19', cost: 1899, vendor: 'Insight', warrantyExpires: '2027-08-19',
-    poNumber: 'PO-2024-0703', catalogItemIds: CI_LAPTOP,
+    purchaseDate: '2024-08-19', cost: 2399, vendor: 'Insight', warrantyExpires: '2027-08-19',
+    poNumber: 'PO-2024-0703', contractId: CTR.APPLECARE, catalogItemIds: CI_LAPTOP,
+    notes: 'Home-based in Dallas, hot-desks in Chicago. The 12th-floor dock flicker (PRB-205) is reported against this unit.',
     history: [
       hev('2024-08-26', 'received', USR.JAMES, 'location', LOC.WAREHOUSE, 'Received from Insight.'),
       hev('2024-09-02', 'checkout', USR.EMMA, 'person', USR.TOM, 'Shipped to home address, Dallas.'),
@@ -936,7 +942,7 @@ export const CONTRACTS = [
     type: 'hardware_maintenance', startDate: '2025-01-15', endDate: '2028-01-14',
     value: 31500, currency: 'USD', autoRenew: false, noticeDays: 90, ownerId: USR.EMMA,
     status: 'active',
-    assetIds: ['ast-lt-0142', 'ast-lt-0143', 'ast-lt-0151', 'ast-lt-0158', 'ast-lt-0177', 'ast-lt-0180', 'ast-lt-0181', 'ast-lt-0190'],
+    assetIds: ['ast-lt-0142', 'ast-lt-0143', 'ast-lt-0151', 'ast-lt-0158', 'ast-lt-0171', 'ast-lt-0177', 'ast-lt-0180', 'ast-lt-0181', 'ast-lt-0190'],
     licenseIds: [],
     notes: '4-hour on-site response in Chicago and New York, next-business-day elsewhere.',
   },

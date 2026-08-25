@@ -118,6 +118,26 @@ export function resolveApprovers(spec, ctx) {
   }
 }
 
+/**
+ * The people on a stage who may actually decide.
+ *
+ * The requester is removed, always. Self-approval is the one hole a dynamic
+ * approver opens on its own: `manager` resolves to the requester when a
+ * manager orders for their own team, `queue` resolves to them when they are a
+ * member of the queue that reviews the request, `role` and `department_head`
+ * resolve to them whenever the policy names a hat they happen to wear. None of
+ * those is a configuration mistake — each is the right rule for everybody
+ * except the one person asking.
+ *
+ * Applied at RESOLUTION time so a new request never freezes the requester onto
+ * a stage, and again at DECISION time so a request authored before this rule —
+ * every seeded one — cannot be self-approved either.
+ */
+export function eligibleApprovers(stage, requesterId) {
+  const ids = stage?.approverIds || [];
+  return requesterId ? ids.filter(id => id !== requesterId) : ids;
+}
+
 /** Human-readable description of an approver spec, for the policy editor. */
 export function describeApprover(spec, ctx = {}) {
   const dir = ctx.directory || [];
@@ -160,9 +180,10 @@ export function explainPolicies(policies, ctx) {
 export function startApproval(policy, ctx, { id, subject, targetType, targetId, now }) {
   const at = now || new Date().toISOString();
   const stages = (policy.stages || []).map((stage, i) => {
-    const approverIds = dedupe(
+    const resolved = dedupe(
       (stage.approvers || []).flatMap(spec => resolveApprovers(spec, ctx)),
     );
+    const approverIds = eligibleApprovers({ approverIds: resolved }, ctx.requesterId);
     return {
       ...stage,
       index: i,
@@ -170,6 +191,12 @@ export function startApproval(policy, ctx, { id, subject, targetType, targetId, 
       // A stage that resolved to nobody is a configuration fault. Surfaced,
       // never silently skipped.
       unresolved: approverIds.length === 0,
+      // ...and a stage that resolved ONLY to the requester is a different
+      // fault with a different fix — the policy names a role the requester
+      // holds and needs a fallback approver, not a different lookup. It waits,
+      // visibly, until its timeout escalates it or somebody edits the policy;
+      // auto-approving it would be the self-approval this exists to stop.
+      selfApprovalOnly: approverIds.length === 0 && resolved.length > 0,
       decisions: [],
       state: i === 0 ? 'awaiting' : 'pending',
       startedAt: i === 0 ? at : null,
@@ -203,7 +230,8 @@ export function canDecide(request, userId) {
   if (!request || request.state !== 'awaiting') return false;
   const stage = request.stages[request.currentStage];
   if (!stage) return false;
-  if (!stage.approverIds.includes(userId)) return false;
+  // Nobody approves their own request, however they got onto the stage.
+  if (!eligibleApprovers(stage, request.requesterId).includes(userId)) return false;
   return !stage.decisions.some(d => d.approverId === userId);
 }
 
@@ -220,7 +248,7 @@ export function decide(request, { approverId, verdict, comment, now }) {
   const stage = stages[request.currentStage];
   stage.decisions.push({ approverId, verdict, comment: comment || '', at });
 
-  const outcome = stageOutcome(stage);
+  const outcome = stageOutcome(stage, request.requesterId);
   if (outcome === 'pending') {
     return { ...request, stages };
   }
@@ -239,11 +267,21 @@ export function decide(request, { approverId, verdict, comment, now }) {
   return advance({ ...request, stages }, at);
 }
 
-/** Has the current stage reached a verdict? */
-export function stageOutcome(stage) {
-  const approvals = stage.decisions.filter(d => d.verdict === 'approved').length;
-  const rejections = stage.decisions.filter(d => d.verdict === 'rejected').length;
-  const total = stage.approverIds.length;
+/**
+ * Has the current stage reached a verdict?
+ *
+ * `requesterId` is optional so the function stays callable on a bare stage,
+ * but pass it wherever you have it: a stage of three that includes the
+ * requester needs two approvals under `all`, not three, and counting the
+ * third is how a stage waits forever on a decision nobody is allowed to make.
+ */
+export function stageOutcome(stage, requesterId = null) {
+  const decisions = requesterId
+    ? stage.decisions.filter(d => d.approverId !== requesterId)
+    : stage.decisions;
+  const approvals = decisions.filter(d => d.verdict === 'approved').length;
+  const rejections = decisions.filter(d => d.verdict === 'rejected').length;
+  const total = eligibleApprovers(stage, requesterId).length;
 
   switch (stage.rule) {
     case 'any':
@@ -328,7 +366,8 @@ export function applyTimeout(request, ctx, now) {
       stage.resolvedAt = at;
       return { ...request, stages, state: 'rejected', resolvedAt: at };
     case 'escalate': {
-      const extra = resolveApprovers(stage.escalateTo, ctx).filter(id => !stage.approverIds.includes(id));
+      const extra = resolveApprovers(stage.escalateTo, ctx)
+        .filter(id => id !== request.requesterId && !stage.approverIds.includes(id));
       stage.approverIds = [...stage.approverIds, ...extra];
       stage.escalated = true;
       stage.dueAt = addHours(at, stage.dueInHours);
@@ -352,11 +391,16 @@ export function pendingFor(requests, userId) {
 export function progress(request) {
   const total = request.stages.length;
   const stage = request.stages[request.currentStage];
-  const approvals = stage ? stage.decisions.filter(d => d.verdict === 'approved').length : 0;
+  // Same denominator canDecide() and stageOutcome() use, or the bar promises
+  // an approval the engine will never wait for.
+  const eligible = eligibleApprovers(stage, request.requesterId);
+  const approvals = stage
+    ? stage.decisions.filter(d => d.verdict === 'approved' && d.approverId !== request.requesterId).length
+    : 0;
   const need = !stage ? 0
     : stage.rule === 'any' ? 1
-    : stage.rule === 'quorum' ? Math.max(1, Math.min(stage.quorum || 1, stage.approverIds.length))
-    : stage.approverIds.length;
+    : stage.rule === 'quorum' ? Math.max(1, Math.min(stage.quorum || 1, eligible.length))
+    : eligible.length;
   return { stageNumber: request.currentStage + 1, totalStages: total, approvals, need };
 }
 
