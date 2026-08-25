@@ -388,7 +388,7 @@ export const CATALOG = [
     children: [
       sub('cat-s-building', 'Building & desks', 'Chicago HQ, New York, Austin and the Bolingbrook warehouse.', 'internal', ['cat-i-facilities-issue', 'cat-i-comfort', 'cat-i-badge-door', 'cat-i-desk-move', 'cat-i-supplies', 'cat-i-parking-deliveries', 'cat-i-building-not-listed']),
       sub('cat-s-joining-leaving', 'Joining & leaving', 'The two most cross-functional requests Northwind runs. Both fan out to IT, Facilities and People Ops.', 'internal', ['cat-i-new-hire', 'cat-i-starter-not-ready', 'cat-i-contractor-onboarding', 'cat-i-role-change', 'cat-i-offboarding', 'cat-i-leaver-access', 'cat-i-joining-not-listed']),
-      sub('cat-s-ways-of-working', 'Ways of working', 'The service desk’s own enablement material. Every atom here is also a lesson in the Support Agent curriculum.', 'internal', ['cat-i-working-a-queue', 'cat-i-customer-comms', 'cat-i-escalation-sla', 'cat-i-wrong-queue', 'cat-i-knowledge-gap', 'cat-i-raise-a-change', 'cat-i-ways-not-listed']),
+      sub('cat-s-ways-of-working', 'Ways of working', 'How the service desk works a queue, writes to customers and escalates.', 'internal', ['cat-i-working-a-queue', 'cat-i-customer-comms', 'cat-i-escalation-sla', 'cat-i-wrong-queue', 'cat-i-knowledge-gap', 'cat-i-raise-a-change', 'cat-i-ways-not-listed']),
       sub('cat-s-workplace-not-listed', 'Not listed', 'Something about the workplace that none of the above covers. Read and routed by hand.', 'internal', ['cat-i-workplace-not-listed']),
     ],
   },

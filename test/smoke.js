@@ -1110,6 +1110,48 @@ for (const m of actionBlock.matchAll(/^\s{2}(\w+):/gm)) {
 }
 
 /* ------------------------------------------------------------------ *
+ * The portal never announces that an atom is also a lesson.
+ *
+ * Standing decision, docs/decisions.md 2026-08-23: the reader arrived holding
+ * a problem, so the portal drops the view count, the objective and the "also a
+ * lesson in" banner. Reading is recorded as LessonRecord{ source: 'deflection' }
+ * and is NOT surfaced.
+ *
+ * The decision was broken in the seed rather than in a view: a subcategory
+ * description read "Every atom here is also a lesson in the Support Agent
+ * curriculum", and Portal.jsx renders node.description verbatim on three
+ * surfaces. A rule that lives only in a view can be undone by a string, so it
+ * is asserted over the strings a portal reader can actually see.
+ * ------------------------------------------------------------------ */
+
+const LESSON_TELL = /\b(also a lesson|counts toward|counts towards|part of a course|earns? (?:you )?credit)\b/i;
+
+function portalStrings() {
+  const out = [];
+  walkCatalog(seed.catalog, (n, trail) => {
+    const at = [...trail, n.name].join(' › ');
+    if (n.name) out.push([`catalog node name · ${at}`, n.name]);
+    if (n.description) out.push([`catalog node description · ${at}`, n.description]);
+  });
+  for (const k of seed.knowledge || []) {
+    if (k.summary) out.push([`atom summary · ${k.id}`, k.summary]);
+  }
+  for (const sf of seed.subforms || []) {
+    if (sf.description) out.push([`subform description · ${sf.id}`, sf.description]);
+    if (sf.confirmation) out.push([`subform confirmation · ${sf.id}`, sf.confirmation]);
+  }
+  for (const si of seed.serviceItems || []) {
+    if (si.description) out.push([`service item description · ${si.id}`, si.description]);
+    if (si.shortDescription) out.push([`service item shortDescription · ${si.id}`, si.shortDescription]);
+  }
+  return out;
+}
+
+for (const [where, str] of portalStrings()) {
+  ok(`no lesson announcement on a portal-visible string — ${where}`, !LESSON_TELL.test(str), JSON.stringify(str).slice(0, 160));
+}
+
+/* ------------------------------------------------------------------ *
  * Report
  * ------------------------------------------------------------------ */
 
