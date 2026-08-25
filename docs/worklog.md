@@ -377,3 +377,64 @@ Then E9, starting at **W9.0** (wire `cat-p-applications` to a form), not W9.1.
   plan.md's Held section, do not send it onward. Two naming questions open: the `class` tier's hue
   (`slate` proposed; all 18 hues are now doubled at least once) and "Library" as the merged
   Knowledge + Learning module name.
+
+---
+
+## 2026-08-23/24 — The user-journey layer: 48 journeys, a ranked backlog, and eleven corrections
+
+**What this was.** The third layer of the design record. The repo had lifecycle plans (what stages
+a *thing* passes through) and 42 screen specs (what is on *one screen*); this adds journeys — what
+**one named person** does, **across modules**, to get **one thing** done. Journeys are where the
+joins between modules are proved or found missing, which was the coherence critic's standing
+objection to the lifecycle sets.
+
+- **Changed:**
+  - `docs/design/journeys/` — nine new files. Eight cluster files (A–H) carrying **48 journeys,
+    370 steps, 8 TRIPLEs, 469 BREAKS bullets**, plus `2026-08-23-journey-map.md` — the coverage
+    matrix, the joins, and **the ranked build backlog**, which is the point of the exercise.
+  - `plan.md` — new **E13** (16 work items with acceptance criteria, ordered by how many of the 48
+    journeys hit each). Three existing items corrected in place: **W9.1**'s breakdown, **W9.11**'s
+    premise, **W12.9**'s count. Three artifacts added to **Held**.
+  - `docs/playbooks/user-journeys.md` — the persona table corrected (it had three roles wrong, and
+    eight agents would have inherited them), and the cost/method notes rewritten from what actually
+    happened.
+  - No `src/` change. `bun test/smoke.js` 842 passed, `bun test/engines.js` 99 passed.
+
+- **The headline finding.** **95 of 370 steps (25.7%) pass through a screen that does not exist**,
+  and they concentrate on one surface: the Portal's three highest-volume forms carry **2,282
+  submissions a month** (`src/store/seed/forms.js:623`, `:641`, `:657`) and the Portal appears in
+  **none of the 20 drawn screens and none of the 42 screen specs**. That is W13.1.
+
+- **Method that worked, and should be repeated.** Measure first in its own pass (7 agents, 1.31M
+  tokens) and write the numbers to a shared file every author then quotes verbatim — that is what
+  kept 48 journeys arithmetically consistent. Dedup the BREAKS by **primary `file:line` citation**,
+  not by name: it is objective, it needs no judgement, and it collapsed 469 bullets to **369
+  distinct defects** with 47 found by more than one cluster. Compute the coverage matrix from the
+  `MODULE` lines themselves, never from the authors' own coverage tables.
+
+- **Both critics were right again, as the playbook predicted.** Reviewer 1 `ship-with-changes`
+  (11 blocking, 18 bad cites), Reviewer 2 `rework` (13 blocking). Their top four findings were one
+  problem: eight parallel authors named one defect up to five ways, filed 22 module pairs in
+  contradictory join buckets, and used three definitions of "LEFT". Reviewer 1 also **defended a
+  spec against a false finding** — cluster A had reported the catalog specs as self-contradicting on
+  44/43/47, and all three are correct for their own scope. That finding was withdrawn rather than
+  shipped.
+
+- **Next:** Build **W13.1 — draw the Portal**. Seven screens (door, drill, address card, intake,
+  receipt, my-requests, Academy), each with a spec in `docs/design/specs/` and a drawn screen. It is
+  first because it is the cause of most of the 95 undrawn steps and it is the busiest surface in the
+  product. Read `docs/design/journeys/2026-08-23-journey-map.md` §1 and §5 first, then cluster A
+  (`2026-08-23-raise-and-resolve.md`), whose every Portal step is currently `SCREEN NONE`.
+
+- **Held/blocked:** Three new artifacts (Journey Map, Forty-Eight Journeys, Epic E13 Work Items),
+  private to Phil, **URLs in plan.md's Held section — do not send onward**, same standing as the
+  mockup deck. Two journeys the set still needs and nobody wrote, both assigned in W13.15: the
+  **approver's** journey (on the one engine that runs on real records) and the **notification**
+  (the join that would reach every person, absent because no notification record exists — 9 seeded
+  rule actions are `notify` with nothing to write to).
+
+- **Cost, for the next estimate:** ~7.5M subagent tokens over 4 workflow invocations against a 2–3M
+  budget. Most of the overrun was re-running work lost to API 529s, not extra scope. Two whole
+  phases died mid-run and one `resumeFromRunId` lost agents that had already succeeded. What made
+  that survivable: **agents wrote their files to disk rather than returning them**, so nothing had
+  to be regenerated. Budget 4M for a clean run.

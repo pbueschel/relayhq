@@ -73,12 +73,25 @@ a lifecycle stage wearing a persona.
 > exited is a dead end in the product, and saying so is a finding, not a gap in the work.
 >
 > ### Personas — use the real directory, invent nobody
-> `src/store/seed/people.js` and `service.js` carry them. At minimum: **Alex Rivera** (Service
-> Operations Lead), **Emma Williams** (IT Manager, owns Technology), **Sam Whitfield** (Support Team
-> Lead, the creator in Studio), **Priya Raman** (approver), **Devon Okafor** (agent), **Lisa Park**
-> (employee requester), **Mei Tanaka** (Vireo Health — external contact on an Enterprise plan),
-> **Cole Brennan** (Fernbrook Studios — external, Starter plan), and a **new hire** on day one.
-> Every journey names one of them and uses their real org, plan and job function.
+> `src/store/seed/people.js` and `service.js` carry them. **Verify every role in the seed before
+> using it — the list below was corrected on 2026-08-24, because three roles in the original
+> version of this playbook were wrong and eight agents would have inherited them.**
+>
+> | Persona | Verified from `src/store/seed/people.js` |
+> |---|---|
+> | **Alex Rivera** `usr-admin` | Service Operations Lead · Operations · `admin`. Also `CURRENT_USER`. |
+> | **Emma Williams** `usr-emma` | IT Manager · IT · `agent` / `it-support` |
+> | **Sam Whitfield** `usr-sam` | **Support Agent (new)** — *not* a Support Team Lead and not the Studio creator. He is the seeded **new hire**, so he is the right persona for every day-one journey and there is no need to invent one. |
+> | **Lisa Park** `usr-lisa` | **Support Team Lead** — *not* an employee requester. CSM for `org-lumen` and `org-vireo`. |
+> | **Priya Raman** `usr-priya` | **Engineer** · Product · directory-only, **not in `AGENTS`** — *not* an approver. That is exactly what makes her the right internal *requester*: her manager approves. |
+> | **Devon Okafor** `usr-devon` | Support Agent · reports to Lisa Park · CSM for `org-parkway` |
+> | **Mei Tanaka** `con-5` | Clinical Systems · Vireo Health · Enterprise · 1,200 seats |
+> | **Cole Brennan** `con-6` | Founder · Fernbrook Studios · **Starter** · 12 seats · no CSM |
+> | **Dana Whitmore** `con-1` | IT Director · Lumen Retail Group · Enterprise · 420 seats · VIP |
+>
+> Every journey names one of them and uses their real org, plan and job function. If a journey needs
+> a role no seeded person holds, **that absence is a finding** — name the nearest real person and
+> record what the seed lacks.
 >
 > ### The three-product rule
 > RelayHQ is internal service management, external customer service, and a training platform on one
@@ -151,8 +164,25 @@ a lifecycle stage wearing a persona.
 
 ## Notes for whoever runs it
 
-- Expect ~14 agents and 2–3M subagent tokens for full coverage; the lifecycle pass over six areas
-  cost 2.29M. Run it as one workflow, not several.
+- **Actual cost, 2026-08-23/24: ~7.5M subagent tokens over 4 workflow invocations, not the 2–3M
+  estimated above.** The measurement pass alone was 1.31M over 7 agents; the authoring pass was 5.6M
+  over 30. Most of the overrun was **re-running work lost to API 529s**, not extra scope — two whole
+  phases died mid-run and one resume lost agents that had already succeeded. Budget 4M for a clean
+  run and expect more if the API is busy.
+- **Write the files to disk, not just into agent return values.** That is what made the 529s
+  survivable: every cluster file was already committed to `docs/design/journeys/` when the workflow
+  died, so nothing had to be regenerated. Back the directory up to the scratchpad before any resume.
+- **A resume can lose cached agents.** `resumeFromRunId` replayed 9 of 30 and then failed the rest.
+  Prefer a fresh, smaller workflow over resuming a large failed one.
+- **Do the aggregation as a separate step, and give it a vocabulary first.** Both critics' top
+  findings were the same: eight parallel authors named one defect up to five ways, filed 22 module
+  pairs in contradictory join buckets, and used three different definitions of "LEFT". Dedup on the
+  primary `file:line` citation — it is objective and it collapsed 469 bullets to 369 distinct
+  defects without judgement calls. Compute the coverage matrix from the `MODULE` lines themselves,
+  never from the authors' own coverage tables.
+- **Split the backlog into `defect` and `unbuilt`.** A leak that exists today and a screen that was
+  never drawn cannot be ranked against each other.
+- Run it as one workflow, not several — but keep each phase small enough to survive a retry.
 - The drawn screens are in a private artifact
   (`https://claude.ai/code/artifact/12949b78-e9e0-41f9-81e3-846079e11a93`) — **held, do not share.**
   Every screen's argument is also recorded in `docs/design/2026-08-23-mockups.md`, so the artifact

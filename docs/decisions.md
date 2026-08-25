@@ -622,3 +622,65 @@ regenerate, not a hand-edit — `accents.js` is generated.
   *centre* — "Employee Help Centre", "help centre" in `seed/forms.js` and `Portal.jsx` — and should
   follow when W12.8 is built.
 - **Rejected:** Leaving the mockups British to match the current seed.
+
+## 2026-08-24 — The BREAKS backlog splits into `defect` and `unbuilt`, and dedupes on the citation
+
+- **Why:** Both journey-layer critics found the same thing: ~469 BREAKS bullets in which one defect
+  appeared under as many as five names, which made the list unrankable and therefore unusable as a
+  fix queue. Two rules fixed it. **Dedup on the primary `file:line` citation**, not on the prose —
+  it is objective, needs no judgement call, and collapsed 469 bullets to 369 distinct defects with
+  47 found independently by more than one cluster. And **split the list in two**: a leak that exists
+  today (`defect`) and a screen that was never drawn (`unbuilt`) are different kinds of work and
+  ranking them against each other produces a list nobody can act on.
+- **Rejected:** One merged list ordered by journeys hit, which is what the first pass produced —
+  it put "the class tier does not exist" (a design decision already carried by W12.1) directly
+  above "reading is never recorded" (a live defect), as though they were the same call. Also
+  rejected: deduping by having each author rename their own bullets, which is how eight parallel
+  authors created the problem in the first place.
+
+## 2026-08-24 — The coverage matrix is computed from the journeys, and the sidebar does not count as leaving
+
+- **Why:** Three different definitions of "LEFT" were in use across the eight cluster files, so the
+  coverage tables could not be compared or merged. One definition was imposed and applied
+  mechanically to the `MODULE` lines themselves rather than to the authors' own tables: a journey
+  leaves a module when a step in it is followed by a step in a different module. **Sidebar
+  navigation is deliberately excluded** — it reaches all 15 sections from everywhere
+  (`src/App.jsx:215`), so counting it would make every row green and the metric meaningless.
+- **What it revealed:** all eleven modules meet the bar, which is a statement about the *journeys*
+  and not about the *product*. Measured against the code, **6 of the 15 shipped modules have no
+  in-page exit at all** — Projects, Learning, Automations, Assets, ServiceCatalog, DesignSystem.
+  The journeys cross boundaries the product cannot. That gap is W13.9, and it would have been
+  invisible under a definition that counted the sidebar.
+- **Rejected:** Trusting the authors' own coverage tables (they disagreed with their own journeys in
+  several places); and counting a narrative that moves on without a record carrying context, which
+  would have scored the missing joins as present.
+
+## 2026-08-24 — A journey-layer finding is withdrawn when measurement disproves it
+
+- **Why:** Cluster A reported that the catalog specs contradict themselves on the size of the
+  dead-end problem — 44, 43 and 47 across three screens of one area. Re-derived from the seed, **all
+  three are correct for their own scope**: 44 authored catalog-wide, 43 the Technology-class subtotal
+  (of 175 items), 47 the `/help` runtime count (of 197) after `publishedAtom()` and `audienceMatch()`
+  run. The specs are right. The finding was deleted and replaced with the real, smaller one — the
+  number is printed without a scope label, so an owner reading two screens cannot tell whether the
+  work grew — and reclassified from `defect` to `unbuilt`.
+- **Why it is worth recording:** a critique pass that only ever *adds* findings is not adversarial,
+  it is accumulative. Reviewer 1 caught this by opening the three cites and doing the arithmetic,
+  and defending a correct spec against a wrong finding is as valuable as catching a real bug. The
+  same pass corrected ten off-by-one cite anchors, an asset-event count (41→42), a badge
+  overstatement (14/4→10/3) and a claim that every ticket carries `answers: {}` when 0 of 23 carry
+  the key at all.
+- **Rejected:** Shipping the finding because it was already written and looked plausible.
+
+## 2026-08-24 — The playbook's persona list was wrong; the seed is the authority
+
+- **Why:** `docs/playbooks/user-journeys.md` named Sam Whitfield a "Support Team Lead, the creator in
+  Studio", Lisa Park an "employee requester", and Priya Raman an "approver". The seed has Sam as
+  **Support Agent (new)** — he is the seeded day-one hire, so there is no need to invent one — Lisa
+  as the **Support Team Lead**, and Priya as an **Engineer** who is not in `AGENTS` at all, which is
+  exactly what makes her the right internal *requester*: her manager approves. The playbook has been
+  corrected to a verified table, because eight agents read it simultaneously and would each have
+  inherited the same three errors.
+- **Rejected:** Letting the journeys follow the playbook for consistency with the brief. A journey
+  written on a persona the seed does not have is unusable as evidence, and the whole exercise rests
+  on being able to re-derive every claim from a file.

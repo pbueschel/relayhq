@@ -133,9 +133,15 @@ whole thing is live on GitHub Pages with verification gates in CI.
 - [ ] W9.1 — General "this application is broken" subform in `src/store/seed/forms.js` — **AC:** no catalog leaf
   drills to a dead end; every item without its own intake falls back to this one. **44 items are affected, not the 29 previously
   recorded** (measured 2026-08-23 against the current seed: 226 authored items, 52 with no intake, 44 with
-  neither an atom nor an intake) — 28 in Application & Software, 1 in Workplace & Facilities, all `audience: internal`.
-  8 of them are "Not listed" escape hatches, including `cat-i-apps-not-listed`, the last stop in the whole
-  Application & Software branch. No existing subform fits any of them: the nearest candidates either book a
+  neither an atom nor an intake). **The breakdown below was corrected on 2026-08-24** — it had been left in its
+  old 29-item shape when the total was corrected to 44, and all three sub-claims were wrong. Measured:
+  **23 in Applications & Software · 15 in Microsoft 365 · 5 in Network & Security · 1 in Workplace & Facilities**;
+  **29 are `audience: internal` and 15 carry no `audience` key at all** (so they are simultaneously a dead end
+  and a W9.8 leak); and **12 of them are "Not listed" escape hatches**, not 8 — including `cat-i-apps-not-listed`,
+  the last stop in the whole Application & Software branch. A thirteenth, `cat-i-dev-tooling-not-listed`, is a
+  dead end only at runtime, because its one intake is `audience: 'external'` and is filtered out of every internal
+  form — no static check sees it. At runtime on `/help` the figure is **47 of 197 reachable items**, after
+  `publishedAtom()` and `audienceMatch()` run. No existing subform fits any of them: the nearest candidates either book a
   physical repair (`sf-laptop-repair`) or raise a purchase order (`sf-software-request`) for what is a software
   fault. The fallback must be audience-aware, or an external item without an intake would be offered an internal form.
 - [ ] W9.2 — `PRODUCT_ICON` entry for `cat-p-applications` in `src/views/Portal.jsx` — **AC:** the Application &
@@ -160,10 +166,18 @@ whole thing is live on GitHub Pages with verification gates in CI.
 - [ ] W9.10 — **The subform Builder has no draft.** `Forms.jsx:871` patches the store on every
   keystroke, so adding a required field to `sf-storefront-bug` takes effect for the next real
   submission. **AC:** subforms gain the draft/version model knowledge and courses already have.
-- [ ] W9.11 — **On-create business rules never run on a real submission.** All 12 rules in
-  `src/store/seed/rules.js` are `trigger: 'on_create'` and the only executor is the rule tester in
-  `BusinessRules.jsx`; `Portal.submit()` sets a queue from the subform and stops. **AC:** portal
+- [ ] W9.11 — **Business rules never run on a real record.** The only executor is the rule tester in
+  `BusinessRules.jsx` — `runRules` (`:204`) has exactly one caller, a `useMemo` at `:1879` over a
+  hand-built sample. `Portal.submit()` sets a queue from the subform and stops. **AC:** portal
   submissions run the rule pass, and the record carries the `explain()` trace that produced its queue.
+  **Premise corrected 2026-08-24:** this item said "All 12 rules are `trigger: 'on_create'`". Measured,
+  it is **9 `on_create`, 2 `scheduled`, 1 `on_status_change`**, with 11 of 12 enabled. The correction
+  makes the item bigger, not smaller: `setInterval` appears **0 times** in `src/`, so neither
+  scheduled rule can fire even in principle, and `rule-offboarding-revoke` is the only
+  `on_status_change` rule — the one an offboarding journey depends on. Replayed over the 23 seeded
+  tickets, the 9 enabled `on_create` rules would change **9 of them**: 2 queue, 3 priority, 3 labels,
+  plus 1 approval, 2 tasks and 1 automation run that do not exist. Note also that 3 of the 5
+  `start_approval` actions key on `answers.*` paths, and **0 of 23 tickets carry an `answers` key**.
 - [ ] W9.12 — **`asset.catalogItemIds` has no editor.** It is authored only in
   `src/store/seed/assets.js`; `Assets.jsx:855` renders it read-only and the Catalog panel tells the
   user links are edited "on the asset record, in the Assets module", which is a screen that does not
@@ -200,14 +214,113 @@ specs produced by product teams. **Nothing in this epic is built.** See `docs/de
   spelling each. Both critics independently flagged that every area "reuses" components that do not
   exist, and that without this they get built six times with six different thresholds.
 - [ ] W12.8 — **American spelling of *center*** throughout — **AC:** no `centre` in `src/`.
-- [ ] W12.9 — Draw the remaining 24 screen specs (12 ranked first by the coherence critic) — **AC:**
+- [ ] W12.9 — Draw the remaining **36** screen specs (12 ranked first by the coherence critic) — **AC:**
   each drawn screen matches its spec in `docs/design/specs/` or the spec is amended to say why not.
+  **Count corrected 2026-08-24: 36, not 24.** `grep -h '^## ' docs/design/specs/*.md | wc -l` → **42**
+  specs (exactly 6 in each of the 7 files), of which 6 are drawn. `docs/worklog.md:367` already said
+  42 = 6 + 36 and was right. Separately, "36 screen specs" in `plan.md:176` and `critiques.md:2` is
+  correct for *what the critics reviewed* and wrong as a total — it drops the 6 catalog specs.
+  **And the 42 do not include the Portal at all** — see W13.1, which is the larger gap.
+
+### E13 — From the user-journey layer (2026-08-23/24)
+
+48 journeys across 8 clusters, 370 steps, two adversarial critiques and a second pass. The full
+evidence is in `docs/design/journeys/`; the ranked backlog is
+`docs/design/journeys/2026-08-23-journey-map.md` §5. **Nothing in this epic is built.**
+
+Ordered by **how many of the 48 journeys hit each item**, which is what the exercise measured.
+`J` = journeys hit. Items already covered by an E9/E12 work item are named rather than duplicated.
+
+**The headline.** 95 of 370 steps (25.7%) pass through a screen that does not exist, and they
+concentrate on one surface: the Portal's three highest-volume forms carry **2,282 submissions a
+month** (`src/store/seed/forms.js:623`, `:641`, `:657`) and the Portal appears in **none of the 20
+drawn screens and none of the 42 screen specs**.
+
+- [ ] W13.1 — **Draw the Portal.** Door, drill, address card, intake, receipt, my-requests, Academy —
+  **AC:** each has a spec in `docs/design/specs/` and a drawn screen; the busiest surface in the
+  product stops being the only one with no design. (J=4 as a named finding; it is the *cause* of 95
+  `SCREEN NONE` steps.) Extends W12.9, which counted 36 remaining specs and did not include these.
+- [ ] W13.2 — **`LessonRecord{ knowledgeId, source, at }`, written on every read** — **AC:** reading
+  an atom in the portal records `source: 'deflection'` and is **not announced to the reader**; the
+  Learning rollup shows where completion came from. **This is W9.3**, and the journeys raise it from
+  a nice-to-have to the single most-hit item in the set. (J=9, 5 clusters.)
+- [ ] W13.3 — **The portal store slice carries problems, changes, enrolments and SLA** — **AC:** a
+  customer in an outage can be shown that a fix is scheduled, and a learner sees their own progress;
+  `grep -n "enrollment" src/views/Portal.jsx` stops returning 0. `src/views/Portal.jsx:455-462`. (J=9.)
+- [ ] W13.4 — **The answer badge counts what will actually open** — **AC:** the count above a leaf
+  applies the same `publishedAtom()` + `audienceMatch()` gates as the list below it. Measured today:
+  **10 nodes overstate and 3 promise answers and deliver none on `/support`; 22 and 7 on `/help`.**
+  `src/views/Portal.jsx:170` vs `:672`. (J=8, 6 clusters — the widest-found defect in the set.)
+- [ ] W13.5 — **An SLA is derived at intake** — **AC:** `Portal.submit()` stops writing
+  `slaPolicyId: null` (`src/views/Portal.jsx:917`); the clock a plan promises actually starts.
+  Pairs with W9.11, which names only the queue. (J=8.)
+- [ ] W13.6 — **Unfreeze the clock** — **AC:** `NOW` stops being pinned to `2026-08-16`
+  (`src/store/store.js:189`), or every surface that prints a day-count says which clock it used.
+  Every warranty, renewal and notice figure in Assets is currently 7 days stale. (J=8.)
+- [ ] W13.7 — **Assets can write** — **AC:** the module gains create/delete; a renewal decision
+  produces a work item and a seat can be added or released. `src/views/Assets.jsx:984` — 0
+  `addTo`/`removeFrom` calls today. (J=7.)
+- [ ] W13.8 — **`ticket.assetId` and `change.assetIds[]`** — **AC:** TKT-4813 "MacBook Pro screen
+  flickers when docked" reaches the MacBook, its warranty and its AppleCare contract; a change can
+  name the units it touches. `LINK_META` (`src/views/Workspace.jsx:107-113`) gains an `asset` entry.
+  Both critics of the lifecycle set flagged change→asset; the journeys add the ticket side. (J=6+5.)
+- [ ] W13.9 — **Give the six exit-less modules an in-page exit** — **AC:** Projects, Learning,
+  Automations, Assets, ServiceCatalog and DesignSystem each gain at least one outbound edge that is
+  not the sidebar. Today `src/views/Assets.jsx` has 18 `navigate(` calls and every one targets
+  `'assets'`; `src/views/Projects.jsx` has 7, all `'projects'`; Business Rules' only exit is inside
+  an EmptyState (`:800`) and its only inbound edge is the marketing page. (J=7+6+5.)
+- [ ] W13.10 — **The portal has an identity** — **AC:** the requester stops being hardcoded
+  (`src/views/Portal.jsx:590` — Sarah Johnson internally, Dana Whitmore externally), so a Starter
+  founder's ticket is no longer filed against an Enterprise org and given an Enterprise clock.
+  Without this, no plan-derived behaviour can be demonstrated at all. (J=5.)
+- [ ] W13.11 — **A requester cannot approve their own request** — **AC:** `canDecide()`
+  (`src/lib/approvals.js:202`) excludes the requester; `bun test/engines.js` covers it. Today Mike
+  Chen can authorise his own emergency change alone under rule `any`. (J=3, and it is a correctness
+  hole in **the one engine that runs on real records**.)
+- [ ] W13.12 — **The Academy stops rendering what the help centre hides** — **AC:** the lesson path
+  applies `publishedAtom()` and `audienceMatch()` (`src/views/Portal.jsx:3804-3807`), so the customer
+  being *trained* on a fix and the customer *reporting* that fault see consistent content. One of
+  `crs-customer-admin`'s 7 placements points at a draft atom while the course is published. (J=3.)
+- [ ] W13.13 — **Close the resolution record** — **AC:** resolving writes `resolvedAt` and the
+  resolution, not `status` alone (`src/views/Workspace.jsx:253`, `:1563`); `slaFor` stops
+  substituting `updatedAt`, so a later comment cannot flip a historical SLA verdict. (J=4.)
+- [ ] W13.14 — **The agent reads the ticket's address** — **AC:** the work record renders the atoms
+  its `catalogItemId` points at. `src/views/Workspace.jsx` has **zero** references to `knowledgeIds`
+  today, so the address that is the reason the agent knows anything is never opened. (J=4.)
+- [ ] W13.15 — **Write the two journeys nobody wrote** — the **approver's** journey, on the approval
+  engine (7 approvals, 7 policies, 13 stages, genuinely started by `Portal.submit()`), and the
+  **notification**, which would be the join reaching every person in the product and which appears in
+  no join table because **no notification record exists** — 9 seeded rule actions are `notify` with
+  nothing to write to. **AC:** both exist in `docs/design/journeys/`, and the notification gets a
+  record shape. This is the first work of the next journey pass.
+- [ ] W13.16 — **Merge the four duplicated journeys** — **AC:** the ownership rulings in the map's §5
+  note are applied (H keeps the Sam traversal, E the ranked desk backlog, C the estate half of the
+  leaver, and JE5 re-spines onto `kb-import-catalog`), so no defect's hit-count is double-counted.
+
+**Corrections this pass made to this file** — all re-derived from the seed, see the map's §7:
+W9.1's breakdown (was "28 + 1 = 29" against a corrected total of 44; measured **23 · 15 · 5 · 1**
+across four roots, **15 of the 44 carry no `audience` key**, and **12** are "Not listed" escape
+hatches, not 8); W9.11's premise (`plan.md:163` said all 12 rules are `on_create`; measured **9
+`on_create`, 2 `scheduled`, 1 `on_status_change`** — and `setInterval` appears **0 times** in
+`src/`, so no scheduled rule can ever fire); and W12.9's remaining-spec count (said 24, measured
+**36** — 42 written, 6 drawn).
 
 ## Held — awaiting Phil's go-ahead
 
 - **The mockup artifact** (private, 20 screens + 6 lifecycle plans) is built and shared with Phil in
   this session only. It is not cleared for wider sharing and its URL should not be sent onward:
   `https://claude.ai/code/artifact/12949b78-e9e0-41f9-81e3-846079e11a93`
+
+- **The three journey-layer artifacts** (2026-08-24, private, built for Phil). Same standing as the
+  mockup deck: shared with Phil, **not cleared for wider sharing, URLs not to be sent onward.**
+  The repo copies in `docs/design/journeys/` are the authoritative versions; these are readable
+  presentations of them.
+  - Journey Map — coverage matrix, joins, the two ranked backlogs:
+    `https://claude.ai/code/artifact/c042c7ee-2318-4f79-914b-c23fad0f9421`
+  - Forty-Eight Journeys — the journey set, browsable by cluster:
+    `https://claude.ai/code/artifact/5a51aaed-74b3-4737-806f-286da0f6e577`
+  - Epic E13 — Work Items — the plan.md proposal with acceptance criteria:
+    `https://claude.ai/code/artifact/99fb1bbe-fddb-489a-a107-8306a4d69c66`
 - **Two open naming questions.** The `class` tier needs a hue — `slate` is proposed and `slate` is
   already `release` + `organization`, so every hue in the 18-hue map is now doubled at least once.
   And "Library" is the applied name for the merged Knowledge + Learning module; the runners-up were
