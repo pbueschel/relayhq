@@ -684,3 +684,24 @@ regenerate, not a hand-edit — `accents.js` is generated.
 - **Rejected:** Letting the journeys follow the playbook for consistency with the brief. A journey
   written on a persona the seed does not have is unusable as evidence, and the whole exercise rests
   on being able to re-derive every claim from a file.
+
+## 2026-08-25 — The record is a pop-up card. Never a three-panel page.
+
+- **Why:** Phil's call, and he was emphatic: *"Never NEVER agree to build a three panel page like
+  these to display ticket/task information again."* The model is **list → pop-up card → scroll as
+  needed**, and **the same card serves both the issuer and the agent**. One card carries the whole
+  record. His reasoning: three-panel record pages are dated industry-standard convention, and
+  RelayHQ is extracting and boiling every surface down to its bare essence — *simplicity is our gift
+  to the end user*.
+- **What it supersedes:** the E12 mockup-direction line "records are pages, not modals", and every
+  screen spec that specifies three panes for a record. `grep -c "three panes|PANE 3|PANE C"` over
+  `docs/design/specs/` returns hits in six files — workspace 9, portal 17, library 10, assets 6,
+  projects 6, config 2. Those specs are wrong on this point.
+- **How it got in:** the 2026-08-23 screen specs were written by agent teams working from
+  "records are pages, not modals", which reads as a rejection of modals and was implemented as a
+  three-pane page. The 166 journey mockups then rendered those specs faithfully, and nobody asked
+  whether three panes was the right answer — including me. The rule now lives in `CLAUDE.md` rather
+  than in a spec, because a spec is what got this wrong.
+- **Rejected:** keeping three panes for the agent and the card for the customer. Phil named both
+  audiences explicitly — the card is how the record is delivered to whoever opens it, and a second
+  layout for agents would reintroduce the convention the rule exists to kill.

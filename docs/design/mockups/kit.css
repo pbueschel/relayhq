@@ -118,14 +118,46 @@
   color:var(--muted);padding:9px 12px 5px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 
 /* ---- list rows with entity rail ---- */
-.rq-row{display:flex;gap:8px;padding:7px 12px;border-bottom:1px solid var(--soft);
-  border-left:2px solid var(--h,transparent);align-items:flex-start}
-.rq-row.sel{background:var(--active)}
-.rq-row .t{font-size:11.5px;font-weight:600;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rq-row .s{font-size:10.5px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rq-row .m{font-family:var(--mono);font-size:9.5px;color:var(--muted);margin-top:3px}
+/* THE ROW IS A CARD. src/ds/primitives.jsx ListRow: rounded-lg border on bgCard,
+   a w-1 self-stretch rounded-full accent RAIL, an accent icon, a flex-1 body and a
+   right-hand meta cluster. Rows are separate cards separated by a gap (DENSITY.rowGap
+   = space-y-1.5), never by a divider. The first cut of this kit drew a flat table row
+   with a hard left border and it read as a wireframe. Phil, 2026-08-25. */
+.rq-rows{display:flex;flex-direction:column;gap:6px;padding:8px 12px}
+.rq-row{display:flex;gap:9px;align-items:center;padding:7px 10px;border-radius:8px;
+  border:1px solid var(--line);background:var(--card);transition:background .12s}
+.rq-row::before{content:"";width:4px;align-self:stretch;min-height:26px;border-radius:99px;
+  background:var(--h,var(--gray));flex:none}
+.rq-row.sel{background:color-mix(in srgb,var(--h,var(--teal)) 9%,var(--card));
+  border-color:color-mix(in srgb,var(--h,var(--teal)) 38%,transparent)}
+.rq-row.alert{border-color:color-mix(in srgb,var(--red) 55%,transparent)}
+/* rows are cards, so siblings need air whether or not they sit in .rq-rows */
+.rq-row + .rq-row{margin-top:6px}
+.rq-pane > .rq-row:first-of-type,.rq-scroll > .rq-row:first-of-type{margin-top:2px}
+.rq-pane .rq-row,.rq-scroll .rq-row{margin-left:10px;margin-right:10px}
+.rq-row .ic{width:14px;height:14px;flex:none;background:var(--h,var(--gray));
+  -webkit-mask:var(--i,none) center/contain no-repeat; mask:var(--i,none) center/contain no-repeat}
+.rq-row .t{font-size:11.5px;font-weight:500;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rq-row .s{font-size:10.5px;color:var(--muted);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rq-row .m{display:flex;gap:6px;align-items:center;margin-top:3px;font-size:10px;min-width:0}
 .rq-row .grow{flex:1;min-width:0}
-.rq-row .tr{flex:none;display:flex;gap:5px;align-items:center}
+.rq-row .tr{flex:none;display:flex;gap:6px;align-items:center}
+/* the uppercase soft type chip that opens the second line, then the queue tag */
+.rq-type{display:inline-flex;align-items:center;border-radius:4px;padding:1px 5px;
+  font-weight:700;text-transform:uppercase;letter-spacing:.05em;font-size:8.5px;flex:none;
+  background:color-mix(in srgb,var(--h,var(--gray)) 15%,transparent);color:var(--h,var(--gray))}
+.rq-queue{display:inline-flex;align-items:center;gap:4px;color:var(--text2);font-size:10px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* priority flag — four escalating marks, not a word */
+.rq-flag{width:9px;height:11px;flex:none;background:var(--h,var(--gray));
+  -webkit-mask:var(--flagi) center/contain no-repeat;mask:var(--flagi) center/contain no-repeat}
+/* status badge — a dot plus a word, the shipped StatusBadge */
+.rq-badge{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:600;
+  color:var(--h,var(--gray));white-space:nowrap}
+.rq-badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.rq-due{font-size:10px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.rq-due.late{color:var(--red);font-weight:600}
+.rq-due.risk{color:var(--amber);font-weight:600}
 
 /* ---- chips / pills / tags ---- */
 .rq-chip{display:inline-flex;align-items:center;gap:4px;font-size:9.5px;padding:2px 6px;border-radius:4px;
@@ -156,7 +188,7 @@
 
 /* ---- readiness strip: exactly five derived counts ---- */
 .rq-strip{display:flex;gap:6px;flex-wrap:wrap}
-.rq-stat{border:1px solid var(--line);border-radius:6px;padding:5px 9px;background:var(--card);min-width:64px}
+.rq-stat{border:1px solid var(--line);border-radius:11px;padding:6px 11px;background:var(--card);min-width:66px}
 .rq-stat .n{font-family:var(--mono);font-size:15px;font-weight:600;line-height:1;color:var(--h,var(--text));
   font-variant-numeric:tabular-nums}
 .rq-stat .l{font-size:9px;color:var(--muted);margin-top:3px;line-height:1.25}
@@ -212,8 +244,9 @@
 .rq-doorc .s{font-size:10.5px;color:var(--muted);margin-top:3px;line-height:1.4}
 
 /* ---- misc ---- */
-.rq-avatar{width:20px;height:20px;border-radius:50%;background:var(--subtle);border:1px solid var(--line2);
-  display:flex;align-items:center;justify-content:center;font-size:8.5px;font-weight:700;color:var(--muted);flex:none}
+.rq-avatar{width:20px;height:20px;border-radius:50%;flex:none;color:#fff;
+  background:linear-gradient(135deg,var(--g1,#8b5cf6),var(--g2,#06b6d4));
+  display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:600;letter-spacing:.02em}
 .rq-mono{font-family:var(--mono);font-size:10px}
 .rq-muted{color:var(--muted)}
 .rq-hr{height:1px;background:var(--soft);margin:9px 0}
@@ -318,3 +351,19 @@
 .rq [data-i="clock"]{--i:url("data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2%22/%3E%3C/svg%3E")}
 .rq [data-i="key"]{--i:url("data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22m21 2-2 2m-3.5 3.5L19 4M7.5 21a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM10.7 13.3 19 5l2 2-8.3 8.3%22/%3E%3C/svg%3E")}
 .rq [data-i="grad"]{--i:url("data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M22 10 12 5 2 10l10 5 10-5zM6 12v5c3 3 9 3 12 0v-5%22/%3E%3C/svg%3E")}
+
+/* ---- the board card — Projects BoardCard, rounded-lg border p-2.5 ---- */
+.rq-board{display:flex;gap:9px;padding:10px 12px;overflow:hidden;flex:1;align-items:flex-start}
+.rq-col2{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.rq-colh{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:600;color:var(--text2);
+  padding:0 2px 2px}
+.rq-colh .ct{font-family:var(--mono);font-size:9.5px;color:var(--muted);font-weight:500}
+.rq-bc{border:1px solid var(--line);border-radius:8px;padding:9px;background:var(--card);
+  display:flex;flex-direction:column;gap:6px}
+.rq-bc .top{display:flex;gap:7px;align-items:flex-start}
+.rq-bc .rail{width:4px;align-self:stretch;min-height:22px;border-radius:99px;background:var(--h,var(--gray));flex:none}
+.rq-bc .ti{font-size:11px;font-weight:500;line-height:1.35;color:var(--text)}
+.rq-bc .foot{display:flex;align-items:center;gap:7px}
+.rq-bc .foot .sp{flex:1}
+.rq-bc .cnt{font-family:var(--mono);font-size:9.5px;color:var(--muted);display:inline-flex;gap:3px;align-items:center}
+.rq{--flagi:url("data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222.4%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7%22/%3E%3C/svg%3E")}

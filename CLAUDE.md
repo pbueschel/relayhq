@@ -42,6 +42,27 @@ because the colour map encodes this rule. Do not weaken those guards to land a f
 7. **Public URL back-compat**: the site is served from `/relayhq/`. `vite.config.js` `base` must
    match, and routing is hash-based so deep links survive on Pages.
 
+## The record is a pop-up card. Never a three-panel page.
+
+**Phil's standing rule, 2026-08-25, and it overrides every screen spec that predates it.**
+
+A ticket, a task, a request — any record — is delivered as **list → pop-up card → scroll as
+needed**, and the same card serves **both the issuer and the agent**. One card carries everything.
+
+**Never build a three-panel page to display ticket or task information.** Not for the agent, not
+for the customer, not as a "record page". Several 2026-08-23 screen specs specify three panes
+(`docs/design/specs/2026-08-23-workspace.md` says "PageBody, left-aligned, width-capped, three
+panes" for the Triage Bench and the Work Record). **Those specs are wrong on this point and are
+superseded.** Where a spec calls for three panes on a record, build the card and amend the spec.
+
+**Why**, in Phil's words: three-panel record pages are dated industry-standard convention. RelayHQ
+is extracting and boiling every surface down to its bare essence — *simplicity is our gift to the
+end user*. A pop-up card that scrolls delivers the whole record without splitting the reader's
+attention across three columns and without a layout that only works at 1440px.
+
+This supersedes the earlier "records are pages, not modals" line in the E12 mockup direction, which
+was written against the same convention this rule rejects.
+
 ## Verification gates
 
 All of these must pass before any work is called done, and CI runs all of them:
