@@ -574,71 +574,105 @@
       <div class="rq-b1">
         <div class="rq-ident">
           <div class="rq-tile" data-hue="violet">N</div>
-          <div><div class="rq-ttl">Halcyon Clinical</div><div class="rq-sub">Northwind Storefront Support</div></div>
+          <div>
+            <div class="rq-ttl">Halcyon Clinical</div>
+            <div class="rq-sub">Northwind Storefront Support</div>
+          </div>
         </div>
-        <div class="rq-view"><span>Home</span><span class="on">My requests 1</span><span>Academy 2</span></div>
+        <div class="rq-view"><span>Home</span><span class="on">My requests 1</span><span>Academy 1</span></div>
         <div class="rq-right">
-          <span class="rq-btn">Northwind Storefront Support</span>
-          <span class="rq-avatar">MT</span><span class="rq-sub">Mei Tanaka</span>
+          <div class="rq-avatar">MT</div><span class="rq-sub">Mei Tanaka</span>
         </div>
       </div>
       <div class="rq-b2">
-        <span class="rq-search">Search 2 things…</span>
-        <span class="rq-pill" data-hue="rose">Waiting on <b>Us 2</b></span>
-        <span class="rq-pill">Clock <b>On target 2</b></span>
-        <span class="rq-pill">Kind <b>Requests 1</b> <b>Courses 1</b></span>
+        <div class="rq-search">Search 2 things&hellip;</div>
+        <span class="rq-pill">Waiting on <b>Northwind 1 &middot; You 1</b></span>
+        <span class="rq-pill">Clock <b>On time 2</b></span>
+        <span class="rq-pill">Kind <b>Requests 1 &middot; Courses 1</b></span>
         <span class="rq-clear">Clear all</span>
       </div>
-      <div class="rq-body">
-        <div class="rq-pane dec">
-          <div class="rq-grp"><span>Your requests</span><span>1 on the go</span></div>
+      <div class="rq-body" style="position:relative">
+        <div class="rq-pane flex">
+          <div class="rq-grp"><span class="rq-crumb">Halcyon Clinical <i>&rsaquo;</i> <b>My requests</b></span><span>1 on the go</span></div>
           <div class="rq-row sel" data-hue="rose"><span class="ic" data-i="inbox"></span>
             <div class="grow">
-              <div class="t">Bulk catalog import stalls at 40%</div>
-              <div class="s">TKT-4805 · Customer Support · 20 m ago</div>
-              <div class="m">first reply due 12:40 · 3h 40m left</div>
+              <div class="t">Bulk catalog import stalls at 40% for files over 20,000 rows</div>
+              <div class="m"><span class="rq-type">TKT-4805</span><span class="rq-queue">Customer Support &middot; raised by you &middot; 20 m ago</span></div>
             </div>
+            <div class="tr"><span class="rq-badge" data-hue="blue">Open</span><span class="rq-due">first reply due 12:40</span></div>
           </div>
-          <div class="rq-grp"><span>Your courses</span><span>1 course</span></div>
+          <div class="rq-grp"><span>Your Academy</span><span>1 course</span></div>
           <div class="rq-row" data-hue="indigo"><span class="ic" data-i="grad"></span>
             <div class="grow">
               <div class="t">Storefront Administrator certification</div>
-              <div class="s">3 of 6 lessons read · 2 knowledge checks outstanding</div>
-              <div class="m">due Sun 20 Sep</div>
+              <div class="m"><span class="rq-type">Course</span><span class="rq-queue">Assigned by Lisa Park &middot; 2 of 7 lessons done</span></div>
             </div>
+            <div class="tr"><span class="rq-badge" data-hue="indigo">In progress</span><span class="rq-due">due Sun 20 Sep</span></div>
+          </div>
+          <div class="rq-pad">
+            <div class="rq-muted">Nothing else is open in your name. Owen Fitzgerald has two requests open for Halcyon Clinical.</div>
           </div>
         </div>
-        <div class="rq-pane flex">
-          <div class="rq-pad">
-            <div class="rq-flex">
-              <div class="rq-tile" data-hue="rose" data-i="package">T</div>
-              <div class="grow">
-                <div class="rq-ttl">Bulk catalog import stalls at 40% for files over 20,000 rows</div>
-                <div class="rq-sub">TKT-4805 · raised Sun 16 Aug 08:40 by you · Customer Support</div>
+
+        <div class="rq-over">
+          <div class="rq-mc" data-hue="rose">
+            <div class="rq-mch"><span class="rail"></span>
+              <div style="flex:1;min-width:0">
+                <div class="k">TKT-4805 &middot; Halcyon Clinical</div>
+                <h4>Bulk catalog import stalls at 40% for files over 20,000 rows</h4>
+              </div>
+              <span class="x">&#10005;</span>
+            </div>
+            <div class="rq-mcb">
+              <div class="rq-blk">
+                <div class="rq-wrap">
+                  <span class="rq-chip" data-hue="blue">Open</span>
+                  <span class="rq-chip" data-hue="amber">Medium priority</span>
+                  <span class="rq-chip" data-hue="purple">Report a Storefront bug</span>
+                </div>
+                <div class="rq-muted">Raised by you, Sun 16 Aug 08:40 &middot; Sam Whitfield on the Customer Support team has it.</div>
+                <div class="rq-banner" data-hue="blue">
+                  <div>
+                    <b>You will hear back by 12:40 today</b>
+                    Nobody has written to you yet &middot; 3 h 40 m left on that promise.
+                  </div>
+                </div>
+              </div>
+
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>The conversation</span><span>2 messages &middot; both yours</span></div>
+                <div class="rq-msg">
+                  <div class="rq-avatar">MT</div>
+                  <div class="bod">
+                    <div class="who">You <span>Sun 16 Aug 08:40 &middot; what you raised</span></div>
+                    Our clinical supplies catalog is 31,000 SKUs. The import gets to about 40% and then sits there &mdash; no error, no progress. Splitting the file into three works, but we have to do this weekly and the manual split is not sustainable.
+                  </div>
+                </div>
+                <div class="rq-msg">
+                  <div class="rq-avatar">MT</div>
+                  <div class="bod">
+                    <div class="who">You <span>Sun 16 Aug 08:40</span></div>
+                    Third time this month. Happy to jump on a call if it helps to see it live.
+                  </div>
+                </div>
+                <div class="rq-reply">
+                  <div class="tabs"><span class="on">Add to this request</span><span>Attach a file</span></div>
+                  Anything that helps them reproduce it, or a time you could get on a call&hellip;
+                </div>
+              </div>
+
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>What Northwind has promised you</span><span>Enterprise &middot; 24&times;7</span></div>
+                <div class="rq-facts">
+                  <div class="rq-fact"><span class="k">First reply</span><span class="v">4 hours from 08:40 &middot; due 12:40 today</span></div>
+                  <div class="rq-fact"><span class="k">An answer</span><span class="v">24 hours &middot; due Mon 17 Aug 08:40</span></div>
+                  <div class="rq-fact"><span class="k">Also copied</span><span class="v">Lisa Park, your account lead at Northwind</span></div>
+                </div>
               </div>
             </div>
-            <div class="rq-wrap">
-              <span class="rq-chip" data-hue="blue">Open</span>
-              <span class="rq-chip" data-hue="amber">Medium</span>
-              <span class="rq-chip" data-hue="purple">Report a Storefront bug</span>
-            </div>
-            <div class="rq-hr"></div>
-            <div class="rq-facts">
-              <div class="rq-fact"><div class="k">First reply</div><div class="v">due 12:40 today · no reply yet</div><span class="rq-chip" data-hue="gray">3h 40m left</span></div>
-            </div>
-            <div class="rq-muted rq-mono">Enterprise — 24×7 · Halcyon Clinical is on Enterprise.</div>
-            <div class="rq-grp"><span>What you told us</span></div>
-            <div>Our clinical supplies catalog is 31,000 SKUs. The import gets to about 40% and then sits there — no error, no progress. Splitting the file into three works, but we have to do this weekly and the manual split is not sustainable.</div>
-            <div class="rq-grp"><span>Your answers</span><span>8</span></div>
-            <div class="rq-facts">
-              <div class="rq-fact"><div class="k">Where in Storefront?</div><div class="v">Product catalog</div></div>
-              <div class="rq-fact"><div class="k">Customers cannot complete a purchase</div><div class="v">Not ticked</div></div>
-            </div>
-            <div class="rq-muted rq-mono">6 more answers</div>
-            <div class="rq-grp"><span>Replies</span><span>1</span></div>
-            <div class="rq-card">
-              <div class="rq-cardh"><span class="rq-mono rq-muted">Sun 16 Aug 08:40</span></div>
-              <div class="rq-cardb">Third time this month. Happy to jump on a call if it helps to see it live.</div>
+            <div class="rq-mcf">
+              <span class="rq-muted">Open &middot; nobody has replied yet &middot; first reply due 12:40 today</span>
+              <span class="rq-btn grad" data-hue="rose">Send</span>
             </div>
           </div>
         </div>
@@ -879,37 +913,72 @@
       <div class="rq-b1">
         <div class="rq-ident">
           <div class="rq-tile" data-hue="violet" data-i="life">N</div>
-          <div><div class="rq-ttl">Northwind Systems</div><div class="rq-sub">Employee Help Centre · Northwind Storefront Support</div></div>
+          <div><div class="rq-ttl">Northwind Systems</div><div class="rq-sub">Employee Help Centre</div></div>
         </div>
-        <div class="rq-view"><span class="on">Home</span><span>My requests</span><span>Academy</span></div>
+        <div class="rq-view"><span class="on">Home</span><span>My requests 2</span><span>Academy 7</span></div>
         <div class="rq-right">
-          <span class="rq-avatar">DO</span><span class="rq-avatar">MT</span><span class="rq-avatar">DW</span>
+          <span class="rq-btn">Employee Help Centre</span>
+          <span class="rq-avatar">DO</span><span class="rq-sub">Devon Okafor</span>
         </div>
       </div>
-      <div class="rq-body">
+      <div class="rq-b2">
+        <span class="rq-search">Search 197 topics…</span>
+        <span class="rq-pill" data-hue="violet">Door <b>Get help 197</b> <b>Order something 18</b></span>
+        <span class="rq-pill">Answer <b>Attached 96</b> <b>None 101</b></span>
+        <span class="rq-pill">Sign-in <b>Required</b></span>
+        <span class="rq-clear">Clear all</span>
+      </div>
+      <div class="rq-body" style="position:relative">
         <div class="rq-pane flex">
-          <div class="rq-grp"><span>Internal · Employee Help Centre</span><span>Devon Okafor</span></div>
-          <div class="rq-pad"><div class="rq-ttl">Where do you need help?</div><div class="rq-muted rq-mono">197 topics · 96 with an answer</div></div>
-          <div class="rq-row" data-hue="amber"><span class="ic" data-i="check"></span><div class="grow"><div class="t">Devices &amp; Hardware</div><div class="s">32 topics · 21 with an answer</div></div></div>
+          <div class="rq-grp"><span>Get help · Northwind Systems</span><span>5 areas · 197 topics</span></div>
+          <div class="rq-row sel" data-hue="amber"><span class="ic" data-i="check"></span><div class="grow"><div class="t">Devices &amp; Hardware</div><div class="s">32 topics · 21 with an answer</div></div></div>
           <div class="rq-row" data-hue="amber"><span class="ic" data-i="check"></span><div class="grow"><div class="t">Applications &amp; Software</div><div class="s">57 topics · 28 with an answer</div></div></div>
           <div class="rq-row" data-hue="amber"><span class="ic" data-i="check"></span><div class="grow"><div class="t">Microsoft 365</div><div class="s">40 topics · 15 with an answer</div></div></div>
           <div class="rq-row" data-hue="amber"><span class="ic" data-i="check"></span><div class="grow"><div class="t">Network &amp; Security</div><div class="s">46 topics · 19 with an answer</div></div></div>
           <div class="rq-row" data-hue="amber"><span class="ic" data-i="check"></span><div class="grow"><div class="t">Workplace &amp; Facilities</div><div class="s">22 topics · 13 with an answer</div></div></div>
         </div>
-        <div class="rq-pane flex">
-          <div class="rq-grp"><span>External · Storefront Support</span><span>Mei Tanaka</span></div>
-          <div class="rq-pad"><div class="rq-ttl">Where do you need help?</div><div class="rq-muted rq-mono">29 topics · 21 with an answer</div></div>
-          <div class="rq-row" data-hue="amber"><span class="ic" data-i="check"></span><div class="grow"><div class="t">Northwind Storefront</div><div class="s">29 topics · 21 with an answer</div></div></div>
-          <div class="rq-pad"><div class="rq-muted">The five internal roots are not reachable from this form at any depth.</div></div>
-        </div>
-        <div class="rq-pane flex">
-          <div class="rq-grp"><span>Learner · Academy</span><span>Dana Whitmore</span></div>
-          <div class="rq-grp"><span>Support Agent</span><span>5 courses</span></div>
-          <div class="rq-row" data-hue="indigo"><span class="ic" data-i="grad"></span><div class="grow"><div class="t">Northwind Storefront: launch in a week</div><div class="s">4 modules · 4 lessons</div></div></div>
-          <div class="rq-row" data-hue="gray"><span class="ic" data-i="filter"></span><div class="grow"><div class="s">4 more courses · not offered on this portal</div></div></div>
-          <div class="rq-grp"><span>Storefront Administrator (Academy)</span><span>2 courses</span></div>
-          <div class="rq-row" data-hue="indigo"><span class="ic" data-i="grad"></span><div class="grow"><div class="t">Northwind Storefront: launch in a week</div><div class="s">Certified 2 May 2026 · 95</div></div><div class="tr"><span class="rq-chip" data-hue="amber">Certificate</span></div></div>
-          <div class="rq-row" data-hue="indigo"><span class="ic" data-i="grad"></span><div class="grow"><div class="t">Storefront Administrator certification</div><div class="s">4 modules · 7 lessons · due Sun 30 Aug</div></div></div>
+
+        <div class="rq-over">
+          <div class="rq-mc" data-hue="violet">
+            <div class="rq-mch"><span class="rail"></span>
+              <div class="grow">
+                <div class="k">NORTHWIND SYSTEMS · HELP CENTER</div>
+                <h4>Where do you need help?</h4>
+              </div>
+              <span class="x">✕</span>
+            </div>
+            <div class="rq-mcb">
+
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>What is behind this door</span><span>Sign-in required</span></div>
+                <div class="rq-facts">
+                  <div class="rq-fact"><div class="k">Get help</div><div class="v">197 topics · 96 with an answer</div></div>
+                  <div class="rq-fact"><div class="k">Order something</div><div class="v">18 things · 12 arrive in 3 days or less</div></div>
+                </div>
+              </div>
+
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Signed in as staff · Devon Okafor</span><span>5 areas</span></div>
+                <div class="rq-row" data-hue="amber"><span class="ic" data-i="check"></span><div class="grow"><div class="t">Employee Help Centre</div><div class="s">Devices &amp; Hardware · Applications &amp; Software · Microsoft 365 · Network &amp; Security · Workplace &amp; Facilities</div></div></div>
+              </div>
+
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Signed out, on the customer site · Mei Tanaka</span><span>1 area</span></div>
+                <div class="rq-row" data-hue="amber"><span class="ic" data-i="cart"></span><div class="grow"><div class="t">Northwind Storefront</div><div class="s">29 topics · 21 with an answer · the five staff areas are not reachable here at any depth</div></div></div>
+              </div>
+
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>In the Academy · Dana Whitmore</span><span>2 curricula</span></div>
+                <div class="rq-row" data-hue="indigo"><span class="ic" data-i="grad"></span><div class="grow"><div class="t">Support Agent</div><div class="s">5 courses · 1 listed here · 4 not offered on this portal</div></div><div class="tr"><span class="rq-tag">Curriculum</span></div></div>
+                <div class="rq-row" data-hue="indigo"><span class="ic" data-i="grad"></span><div class="grow"><div class="t">Storefront Administrator</div><div class="s">2 courses · both listed here · 21 days</div></div><div class="tr"><span class="rq-tag">Curriculum</span></div></div>
+              </div>
+
+            </div>
+            <div class="rq-mcf">
+              <span class="rq-muted">197 topics · 96 with an answer</span>
+              <span class="rq-btn grad">Open Devices &amp; Hardware</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -922,48 +991,79 @@
     <div class="rq-main">
       <div class="rq-b1">
         <div class="rq-ident">
-          <div class="rq-tile" data-hue="violet" data-i="life">N</div>
-          <div><div class="rq-ttl">Northwind Systems</div><div class="rq-sub">Employee Help Centre · Northwind Storefront Support</div></div>
+          <div class="rq-tile" data-hue="violet">N</div>
+          <div><div class="rq-ttl">Halcyon Clinical</div><div class="rq-sub">Northwind Storefront Support</div></div>
         </div>
-        <div class="rq-view"><span class="on">Home</span><span>My requests</span><span>Academy</span></div>
+        <div class="rq-view"><span class="on">Home</span><span>My requests 1</span><span>Academy 2</span></div>
         <div class="rq-right">
-          <span class="rq-avatar">DO</span><span class="rq-avatar">MT</span><span class="rq-avatar">DW</span>
+          <span class="rq-btn">Northwind Storefront Support</span>
+          <span class="rq-avatar">MT</span><span class="rq-sub">Mei Tanaka</span>
         </div>
       </div>
-      <div class="rq-body">
+      <div class="rq-b2">
+        <span class="rq-search">Search 29 topics…</span>
+        <span class="rq-pill" data-hue="blue">Area <b>Problems &amp; feedback 8</b></span>
+        <span class="rq-pill">Answer <b>Attached 6</b> <b>None 2</b></span>
+        <span class="rq-pill">Form <b>Attached 3</b></span>
+        <span class="rq-clear">Clear all</span>
+      </div>
+      <div class="rq-body" style="position:relative">
         <div class="rq-pane flex">
-          <div class="rq-grp"><span>Internal · Devon Okafor</span></div>
-          <div class="rq-pad">
-            <div class="rq-crumb"><b>Workplace &amp; Facilities</b><i>›</i><b>Ways of working</b></div>
-            <div class="rq-ttl">Not sure who to escalate to</div>
-            <div class="rq-muted">Who to pull in, when the clock pauses, and what an Enterprise customer has actually been promised.</div>
-          </div>
-          <div class="rq-grp"><span>Answers first</span><span>2</span></div>
-          <div class="rq-row" data-hue="blue"><span class="ic" data-i="book"></span><div class="grow"><div class="t">Escalation paths</div><div class="m"><span class="rq-type">9 min read</span><span class="rq-queue">188 found this helpful</span></div></div><div class="tr"><span class="rq-tag">Article</span></div></div>
-          <div class="rq-row" data-hue="blue"><span class="ic" data-i="book"></span><div class="grow"><div class="t">SLAs explained: what the clock is actually measuring</div><div class="m"><span class="rq-type">8 min read</span><span class="rq-queue">231 found this helpful</span></div></div><div class="tr"><span class="rq-tag">Article</span></div></div>
+          <div class="rq-grp"><span>Northwind Storefront › Problems &amp; feedback</span><span>8 topics</span></div>
+          <div class="rq-row" data-hue="rose"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">Checkout is failing for shoppers</div><div class="s">2 answers · 1 form</div></div></div>
+          <div class="rq-row" data-hue="rose"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">Product import failed or dropped rows</div><div class="s">2 answers · 1 form</div></div></div>
+          <div class="rq-row sel" data-hue="rose"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">An incident breached your SLA</div><div class="s">2 answers · 1 form</div></div></div>
+          <div class="rq-row" data-hue="rose"><span class="ic" data-i="pen"></span><div class="grow"><div class="t">Suggest an improvement</div><div class="s">No answers · 1 form</div></div></div>
+          <div class="rq-row" data-hue="rose"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">Not listed</div><div class="s">No answers · 1 form</div></div></div>
         </div>
-        <div class="rq-pane flex">
-          <div class="rq-grp"><span>External · Mei Tanaka</span></div>
-          <div class="rq-pad">
-            <div class="rq-crumb"><b>Northwind Storefront</b><i>›</i><b>Problems &amp; feedback</b></div>
-            <div class="rq-ttl">An incident breached your SLA</div>
-            <div class="rq-muted">Downtime past what the contract promises, and the credit that follows from it.</div>
+
+        <div class="rq-over">
+          <div class="rq-mc" data-hue="blue">
+            <div class="rq-mch"><span class="rail"></span>
+              <div class="grow">
+                <div class="k">NORTHWIND STOREFRONT › PROBLEMS &amp; FEEDBACK</div>
+                <h4>An incident breached your SLA</h4>
+              </div>
+              <span class="x">✕</span>
+            </div>
+            <div class="rq-mcb">
+
+              <div class="rq-blk">
+                <div>Downtime past what the contract promises, and the credit that follows from it. Open to anyone, signed in or not.</div>
+              </div>
+
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Answers first · try these before you raise anything</span><span>2</span></div>
+                <div class="rq-row" data-hue="blue"><span class="ic" data-i="book"></span><div class="grow"><div class="t">SLAs explained: what the clock is actually measuring</div><div class="m"><span class="rq-type">8 min read</span><span class="rq-queue">231 found this helpful</span></div></div><div class="tr"><span class="rq-tag">Article</span></div></div>
+                <div class="rq-row" data-hue="blue"><span class="ic" data-i="book"></span><div class="grow"><div class="t">Reading your Northwind invoice</div><div class="m"><span class="rq-type">5 min read</span><span class="rq-queue">549 found this helpful</span></div></div><div class="tr"><span class="rq-tag">Article</span></div></div>
+              </div>
+
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Still stuck?</span><span>1 form</span></div>
+                <div class="rq-row" data-hue="purple"><span class="ic" data-i="file"></span><div class="grow"><div class="t">Billing question</div><div class="s">Goes to Finance · 6 questions, 3 of them required</div></div></div>
+              </div>
+
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Same topic, read as staff</span><span class="rq-chip" data-hue="amber">Staff only</span></div>
+                <div class="rq-msg int">
+                  <div class="bod">
+                    <div class="who">Devon Okafor <span>Employee Help Centre</span></div>
+                    Same two answers at <b>Ways of working</b>, and no form attached — his card ends there.
+                  </div>
+                </div>
+              </div>
+
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>In the Academy · Dana Whitmore</span><span>Module 4</span></div>
+                <div class="rq-muted">One lesson — the same SLA article, referenced not copied — plus SLA check.</div>
+              </div>
+
+            </div>
+            <div class="rq-mcf">
+              <span class="rq-muted">2 answers · 1 form</span>
+              <span class="rq-btn grad">Raise a billing question</span>
+            </div>
           </div>
-          <div class="rq-grp"><span>Answers first</span><span>2</span></div>
-          <div class="rq-row" data-hue="blue"><span class="ic" data-i="book"></span><div class="grow"><div class="t">SLAs explained: what the clock is actually measuring</div><div class="m"><span class="rq-type">8 min read</span><span class="rq-queue">231 found this helpful</span></div></div><div class="tr"><span class="rq-tag">Article</span></div></div>
-          <div class="rq-row" data-hue="blue"><span class="ic" data-i="book"></span><div class="grow"><div class="t">Reading your Northwind invoice</div><div class="m"><span class="rq-type">5 min read</span><span class="rq-queue">549 found this helpful</span></div></div><div class="tr"><span class="rq-tag">Article</span></div></div>
-          <div class="rq-grp"><span>Still stuck?</span><span>1 form</span></div>
-          <div class="rq-row" data-hue="purple"><span class="ic" data-i="file"></span><div class="grow"><div class="t">Billing question</div><div class="m"><span class="rq-chip" data-hue="gray">Finance</span> <span class="rq-chip" data-hue="gray">6 questions</span></div></div></div>
-        </div>
-        <div class="rq-pane flex">
-          <div class="rq-grp"><span>Learner · Dana Whitmore</span></div>
-          <div class="rq-pad">
-            <div class="rq-crumb"><b>Storefront Administrator certification</b></div>
-            <div class="rq-ttl">Module 4 · What support promises you</div>
-            <div class="rq-muted">The same SLA article the agents are trained on, read from the customer side.</div>
-          </div>
-          <div class="rq-row" data-hue="blue"><span class="ic" data-i="book"></span><div class="grow"><div class="t">SLAs explained: what the clock is actually measuring</div><div class="m"><span class="rq-type">Article</span><span class="rq-queue">8 min</span></div></div><div class="tr"><span class="rq-tag">Lesson</span></div></div>
-          <div class="rq-row" data-hue="amber"><span class="ic" data-i="check"></span><div class="grow"><div class="t">SLA check</div><div class="s">1 question · pass at 85%</div></div><div class="tr"><span class="rq-chip" data-hue="gray">Not taken</span></div></div>
         </div>
       </div>
     </div>
@@ -976,52 +1076,80 @@
     <div class="rq-main">
       <div class="rq-b1">
         <div class="rq-ident">
-          <div class="rq-tile" data-hue="violet" data-i="life">N</div>
-          <div><div class="rq-ttl">Northwind Systems</div><div class="rq-sub">Employee Help Centre · Northwind Storefront Support</div></div>
+          <div class="rq-tile" data-hue="violet">N</div>
+          <div><div class="rq-ttl">Halcyon Clinical</div><div class="rq-sub">Northwind Storefront Support</div></div>
         </div>
-        <div class="rq-view"><span class="on">Home</span><span>My requests</span><span>Academy</span></div>
+        <div class="rq-view"><span class="on">Home</span><span>My requests 1</span><span>Academy 2</span></div>
         <div class="rq-right">
-          <span class="rq-avatar">DO</span><span class="rq-avatar">MT</span><span class="rq-avatar">DW</span>
+          <span class="rq-btn">Northwind Storefront Support</span>
+          <span class="rq-avatar">MT</span><span class="rq-sub">Mei Tanaka</span>
         </div>
       </div>
-      <div class="rq-body">
+      <div class="rq-b2">
+        <span class="rq-search">Search 29 topics…</span>
+        <span class="rq-pill" data-hue="purple">Form <b>Billing question</b></span>
+        <span class="rq-pill">Questions <b>6</b> <b>Required 3</b></span>
+        <span class="rq-pill">Answered <b>4 of 6</b></span>
+        <span class="rq-clear">Clear all</span>
+      </div>
+      <div class="rq-body" style="position:relative">
         <div class="rq-pane flex">
-          <div class="rq-grp"><span>Internal · Devon Okafor</span></div>
-          <div class="rq-pad">
-            <div class="rq-crumb"><b>Workplace &amp; Facilities</b><i>›</i><b>Ways of working</b></div>
-            <div class="rq-ttl">Not sure who to escalate to</div>
-          </div>
-          <div class="rq-pad">
-            <div class="rq-banner" data-hue="blue"><div><b>No request form attached</b></div></div>
-          </div>
-          <div class="rq-pad"><div class="rq-muted">6 of the 7 topics under Ways of working carry no form of their own.</div></div>
+          <div class="rq-grp"><span>Northwind Storefront › Problems &amp; feedback</span><span>8 topics</span></div>
+          <div class="rq-row" data-hue="rose"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">Checkout is failing for shoppers</div><div class="s">2 answers · 1 form</div></div></div>
+          <div class="rq-row" data-hue="rose"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">Product import failed or dropped rows</div><div class="s">2 answers · 1 form</div></div></div>
+          <div class="rq-row sel" data-hue="rose"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">An incident breached your SLA</div><div class="s">2 answers · 1 form</div></div></div>
+          <div class="rq-row" data-hue="rose"><span class="ic" data-i="pen"></span><div class="grow"><div class="t">Suggest an improvement</div><div class="s">No answers · 1 form</div></div></div>
+          <div class="rq-row" data-hue="rose"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">Not listed</div><div class="s">No answers · 1 form</div></div></div>
         </div>
-        <div class="rq-pane flex">
-          <div class="rq-grp"><span>External · Mei Tanaka</span></div>
-          <div class="rq-pad">
-            <div class="rq-tag">Request</div>
-            <div class="rq-ttl">Billing question</div>
-            <div class="rq-crumb"><b>Northwind Storefront</b><i>›</i><b>Problems &amp; feedback</b><i>›</i><b>An incident breached your SLA</b></div>
-          </div>
-          <div class="rq-pad">
-            <div class="rq-facts">
-              <div class="rq-fact"><div class="k">What is this about?</div><div class="v">Refund request</div></div>
-              <div class="rq-fact"><div class="k">Amount in question</div><div class="v">USD 4,000.00</div></div>
-              <div class="rq-fact"><div class="k">Billing contact</div><div class="v">finance@halcyonclinical.example</div></div>
-              <div class="rq-fact"><div class="k">Tell us more</div><div class="v">Checkout was down past the target on the 15th.</div></div>
+
+        <div class="rq-over">
+          <div class="rq-mc" data-hue="purple">
+            <div class="rq-mch"><span class="rail"></span>
+              <div class="grow">
+                <div class="k">NORTHWIND STOREFRONT › PROBLEMS &amp; FEEDBACK › AN INCIDENT BREACHED YOUR SLA</div>
+                <h4>Billing question</h4>
+              </div>
+              <span class="x">✕</span>
             </div>
-            <div class="rq-mono rq-muted">6 questions · 3 required</div>
-            <div class="rq-hr"></div>
-            <div class="rq-muted">Billing answers within one business day. Nothing is charged while a query is open.</div>
+            <div class="rq-mcb">
+
+              <div class="rq-blk">
+                <div class="rq-facts">
+                  <div class="rq-fact"><div class="k">About</div><div class="v">Refund request</div></div>
+                  <div class="rq-fact"><div class="k">Amount</div><div class="v">USD 4,000.00</div></div>
+                  <div class="rq-fact"><div class="k">Details</div><div class="v">Checkout was down past the target on the 15th.</div></div>
+                </div>
+              </div>
+
+              <div class="rq-blk">
+                <div class="rq-banner" data-hue="blue">
+                  <div><b>Billing answers within one business day.</b>Nothing is charged while a query is open.</div>
+                </div>
+              </div>
+
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Same step, read as staff</span><span class="rq-chip" data-hue="amber">Staff only</span></div>
+                <div class="rq-banner" data-hue="blue">
+                  <div><b>No request form attached</b>6 of the 7 topics under Ways of working carry none.</div>
+                </div>
+              </div>
+
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>In the Academy · Dana Whitmore</span><span>4 modules, all open</span></div>
+                <div class="rq-facts">
+                  <div class="rq-fact"><div class="k">Module 1</div><div class="v">Your team’s accounts · 3 lessons</div></div>
+                  <div class="rq-fact"><div class="k">Module 2</div><div class="v">The integration surface · 2 lessons · Integration check</div></div>
+                  <div class="rq-fact"><div class="k">Module 3</div><div class="v">Billing you can explain to Finance · 1 lesson</div></div>
+                  <div class="rq-fact"><div class="k">Module 4</div><div class="v">What support promises you · 1 lesson · SLA check</div></div>
+                </div>
+              </div>
+
+            </div>
+            <div class="rq-mcf">
+              <span class="rq-muted">6 questions · 3 required · 4 answered</span>
+              <span class="rq-btn grad">Send the billing question</span>
+            </div>
           </div>
-        </div>
-        <div class="rq-pane flex">
-          <div class="rq-grp"><span>Learner · Dana Whitmore</span></div>
-          <div class="rq-pad"><div class="rq-ttl">Storefront Administrator certification</div><div class="rq-muted rq-mono">4 modules · free sequencing · pass at 85%</div></div>
-          <div class="rq-row" data-hue="indigo"><span class="ic" data-i="grad"></span><div class="grow"><div class="t">1 · Your team's accounts</div><div class="s">3 lessons · no check</div></div></div>
-          <div class="rq-row" data-hue="indigo"><span class="ic" data-i="grad"></span><div class="grow"><div class="t">2 · The integration surface</div><div class="s">2 lessons · Integration check · 2 questions</div></div></div>
-          <div class="rq-row" data-hue="indigo"><span class="ic" data-i="grad"></span><div class="grow"><div class="t">3 · Billing you can explain to Finance</div><div class="s">1 lesson · no check</div></div></div>
-          <div class="rq-row" data-hue="indigo"><span class="ic" data-i="grad"></span><div class="grow"><div class="t">4 · What support promises you</div><div class="s">1 lesson · SLA check · 1 question</div></div></div>
         </div>
       </div>
     </div>
@@ -1034,53 +1162,104 @@
     <div class="rq-main">
       <div class="rq-b1">
         <div class="rq-ident">
-          <div class="rq-tile" data-hue="violet" data-i="life">N</div>
-          <div><div class="rq-ttl">Northwind Systems</div><div class="rq-sub">Employee Help Centre · Northwind Storefront Support</div></div>
+          <div class="rq-tile" data-hue="violet">N</div>
+          <div><div class="rq-ttl">Halcyon Clinical</div><div class="rq-sub">Northwind Storefront Support</div></div>
         </div>
-        <div class="rq-view"><span>Home</span><span class="on">My requests</span><span>Academy</span></div>
+        <div class="rq-view"><span>Home</span><span class="on">My requests 1</span><span>Academy 2</span></div>
         <div class="rq-right">
-          <span class="rq-avatar">DO</span><span class="rq-avatar">MT</span><span class="rq-avatar">DW</span>
+          <span class="rq-btn">Northwind Storefront Support</span>
+          <span class="rq-avatar">MT</span><span class="rq-sub">Mei Tanaka</span>
         </div>
       </div>
-      <div class="rq-body">
+      <div class="rq-b2">
+        <span class="rq-search">Search 2 things…</span>
+        <span class="rq-pill" data-hue="rose">Waiting on <b>Us 2</b></span>
+        <span class="rq-pill">Clock <b>On target 2</b></span>
+        <span class="rq-pill">Kind <b>Requests 1</b> <b>Courses 1</b></span>
+        <span class="rq-clear">Clear all</span>
+      </div>
+      <div class="rq-body" style="position:relative">
         <div class="rq-pane flex">
-          <div class="rq-grp"><span>Internal · My requests</span><span>reading as Sarah Johnson</span></div>
+          <div class="rq-grp"><span>Your requests</span><span>1 on the go</span></div>
           <div class="rq-row sel" data-hue="rose"><span class="ic" data-i="inbox"></span>
             <div class="grow">
-              <div class="t">Cannot sign in to the reporting console after MFA reset</div>
-              <div class="s">TKT-4812 · IT Support · 1 h ago</div>
+              <div class="t">Bulk catalog import stalls at 40%</div>
+              <div class="s">TKT-4805 · Customer Support · 20 m ago</div>
+              <div class="m"><span class="rq-badge" data-hue="blue">Open</span><span class="rq-due risk">first reply due 12:40 · 3h 40m left</span></div>
             </div>
-            <div class="tr"><span class="rq-chip" data-hue="amber">In Progress</span></div>
+            <div class="tr"><span class="rq-flag" data-hue="amber"></span></div>
           </div>
-          <div class="rq-pad"><div class="rq-muted">Reading as Sarah Johnson · Senior Marketing Manager · Marketing.</div></div>
-        </div>
-        <div class="rq-pane flex">
-          <div class="rq-grp"><span>External · My requests</span><span>Mei Tanaka</span></div>
-          <div class="rq-pad">
-            <div class="rq-ttl">Bulk catalog import stalls at 40%</div>
-            <div class="rq-sub">TKT-4805 · Customer Support · raised 08:40 today</div>
-            <div class="rq-wrap">
-              <span class="rq-chip" data-hue="blue">Open</span>
-              <span class="rq-chip" data-hue="amber">Medium</span>
-              <span class="rq-chip" data-hue="purple">Report a Storefront bug</span>
-            </div>
-          </div>
-          <div class="rq-grp"><span>Replies</span><span>1</span></div>
-          <div class="rq-pad">
-            <div class="rq-card">
-              <div class="rq-cardh"><span class="rq-mono rq-muted">Sun 16 Aug 08:40</span></div>
-              <div class="rq-cardb">Third time this month. Happy to jump on a call if it helps to see it live.</div>
+          <div class="rq-grp"><span>Your courses</span><span>1 course</span></div>
+          <div class="rq-row" data-hue="indigo"><span class="ic" data-i="grad"></span>
+            <div class="grow">
+              <div class="t">Storefront Administrator certification</div>
+              <div class="s">3 of 6 lessons read · 2 knowledge checks outstanding</div>
+              <div class="m"><span class="rq-due">due Sun 20 Sep</span></div>
             </div>
           </div>
         </div>
-        <div class="rq-pane flex">
-          <div class="rq-grp"><span>Learner · Academy</span><span>Dana Whitmore</span></div>
-          <div class="rq-pad"><div class="rq-ttl">Storefront Administrator certification</div><div class="rq-muted rq-mono">4 modules · 7 lessons</div></div>
-          <div class="rq-row" data-hue="indigo"><span class="ic" data-i="grad"></span><div class="grow"><div class="t">1 · Your team's accounts</div><div class="s">3 lessons</div></div></div>
-          <div class="rq-row" data-hue="indigo"><span class="ic" data-i="grad"></span><div class="grow"><div class="t">2 · The integration surface</div><div class="s">2 lessons · 1 check</div></div></div>
-          <div class="rq-row" data-hue="indigo"><span class="ic" data-i="grad"></span><div class="grow"><div class="t">3 · Billing you can explain to Finance</div><div class="s">1 lesson</div></div></div>
-          <div class="rq-row" data-hue="indigo"><span class="ic" data-i="grad"></span><div class="grow"><div class="t">4 · What support promises you</div><div class="s">1 lesson · 1 check</div></div></div>
-          <div class="rq-pad"><div class="rq-muted">No lesson on this page is marked read.</div></div>
+
+        <div class="rq-over">
+          <div class="rq-mc wide" data-hue="rose">
+            <div class="rq-mch"><span class="rail"></span>
+              <div class="grow">
+                <div class="k">TKT-4805 · HALCYON HEALTH</div>
+                <h4>Bulk catalog import stalls at 40% for files over 20,000 rows</h4>
+              </div>
+              <span class="x">✕</span>
+            </div>
+            <div class="rq-mcb">
+
+              <div class="rq-blk">
+                <div class="rq-wrap">
+                  <span class="rq-badge" data-hue="blue">Open</span>
+                  <span class="rq-chip" data-hue="amber">Medium</span>
+                  <span class="rq-chip" data-hue="purple">Report a Storefront bug</span>
+                </div>
+                <div class="rq-muted">Raised Sun 16 Aug 08:40 by you · Customer Support · Halcyon Clinical is on Enterprise, 24×7.</div>
+                <div class="rq-facts">
+                  <div class="rq-fact"><div class="k">First reply</div><div class="v">due 12:40 today · no reply yet</div><span class="rq-due risk">3h 40m left</span></div>
+                </div>
+              </div>
+
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Conversation</span><span>1 reply</span></div>
+                <div class="rq-msg">
+                  <span class="rq-avatar" data-hue="gray">?</span>
+                  <div class="bod">
+                    <div class="who">No name on this reply <span>Sun 16 Aug 08:40</span></div>
+                    Third time this month. Happy to jump on a call if it helps to see it live.
+                  </div>
+                </div>
+                <div class="rq-reply">
+                  <div class="tabs"><span class="on">Reply to Customer Support</span><span>Internal note</span></div>
+                  <div class="rq-muted rq-mono">The internal note tab is shown to agents only — Mei never sees what is written there.</div>
+                </div>
+              </div>
+
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Same page, read as staff</span><span class="rq-chip" data-hue="amber">Staff only</span></div>
+                <div class="rq-row alert" data-hue="rose"><span class="ic" data-i="inbox"></span>
+                  <div class="grow">
+                    <div class="t">Cannot sign in to the reporting console after MFA reset</div>
+                    <div class="s">TKT-4812 · IT Support · raised by Sarah Johnson · not by Devon Okafor</div>
+                  </div>
+                  <div class="tr"><span class="rq-badge" data-hue="amber">In Progress</span></div>
+                </div>
+                <div class="rq-muted">Devon’s list shows this one request. Neither of his own two is on it.</div>
+              </div>
+
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>In the Academy · Dana Whitmore</span><span>4 modules · 7 lessons</span></div>
+                <div class="rq-muted">Modules 1–4, all open, none marked read — the same four a stranger is shown.</div>
+              </div>
+
+            </div>
+            <div class="rq-mcf">
+              <span class="rq-muted">Open · first reply due 12:40 today · 3h 40m left</span>
+              <span class="rq-btn grad">Send reply</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>

@@ -367,3 +367,52 @@
 .rq-bc .foot .sp{flex:1}
 .rq-bc .cnt{font-family:var(--mono);font-size:9.5px;color:var(--muted);display:inline-flex;gap:3px;align-items:center}
 .rq{--flagi:url("data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222.4%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7%22/%3E%3C/svg%3E")}
+
+/* ============================================================
+   THE RECORD IS A POP-UP CARD.  Phil, 2026-08-25.
+   List -> pop-up card -> scroll as needed, and the SAME card
+   serves the issuer and the agent. Never a three-panel page.
+   Geometry from the shipped Modal (src/ds/overlays.jsx):
+   rounded-3xl, border-2, shadow-2xl, max-h-[90vh], a scrolling
+   body, over a backdrop-blurred overlay.
+   ============================================================ */
+.rq-over{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  padding:16px;background:rgba(28,25,23,.34);backdrop-filter:blur(3px);z-index:20}
+:root[data-theme="dark"] .rq-over,.rq.dark .rq-over{background:rgba(0,0,0,.55)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .rq:not(.light) .rq-over{background:rgba(0,0,0,.55)}}
+
+/* the card. one column. everything the record has, in reading order. */
+.rq-mc{width:100%;max-width:560px;max-height:100%;background:var(--card);
+  border:2px solid var(--line2);border-radius:22px;box-shadow:0 24px 60px -24px rgba(0,0,0,.5);
+  display:flex;flex-direction:column;overflow:hidden}
+.rq-mc.wide{max-width:660px}
+.rq-mch{padding:14px 16px;border-bottom:1px solid var(--soft);flex:none;display:flex;gap:10px;align-items:flex-start}
+.rq-mch .rail{width:4px;align-self:stretch;min-height:30px;border-radius:99px;background:var(--h,var(--gray));flex:none}
+.rq-mch .k{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.04em}
+.rq-mch h4{font-size:14px;font-weight:600;line-height:1.3;letter-spacing:-.01em;margin:2px 0 0}
+.rq-mch .x{margin-left:auto;width:24px;height:24px;border-radius:99px;flex:none;
+  display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:14px;background:var(--subtle)}
+/* the scrolling body — this is the "scroll as needed" */
+.rq-mcb{padding:14px 16px;overflow:hidden;flex:1;display:flex;flex-direction:column;gap:11px;position:relative}
+.rq-mcb::after{content:"";position:absolute;left:0;right:0;bottom:0;height:22px;pointer-events:none;
+  background:linear-gradient(180deg,transparent,var(--card))}
+.rq-mcf{padding:11px 16px;border-top:1px solid var(--soft);flex:none;display:flex;
+  justify-content:space-between;align-items:center;gap:9px;background:var(--subtle)}
+/* a titled block inside the card — the only structure the card needs */
+.rq-blk{display:flex;flex-direction:column;gap:6px}
+.rq-blkh{font-family:var(--mono);font-size:8.5px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--muted);display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+/* the conversation, in the card */
+.rq-msg{display:flex;gap:8px;align-items:flex-start}
+.rq-msg .bod{flex:1;min-width:0;background:var(--subtle);border-radius:10px;padding:8px 10px;font-size:11px;
+  color:var(--text2);line-height:1.5}
+.rq-msg.int .bod{background:color-mix(in srgb,var(--amber) 10%,transparent);
+  border:1px solid color-mix(in srgb,var(--amber) 26%,transparent)}
+.rq-msg .who{font-size:10px;font-weight:600;color:var(--text);margin-bottom:2px;display:flex;gap:6px;align-items:baseline}
+.rq-msg .who span{font-weight:400;color:var(--muted);font-size:9.5px}
+/* the reply box that closes the card */
+.rq-reply{border:1px solid var(--line2);border-radius:10px;padding:9px 10px;background:var(--card);
+  font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:7px}
+.rq-reply .tabs{display:flex;gap:2px;background:var(--subtle);border-radius:6px;padding:2px;align-self:flex-start}
+.rq-reply .tabs span{font-size:9.5px;padding:3px 8px;border-radius:4px;color:var(--muted)}
+.rq-reply .tabs span.on{background:var(--card);color:var(--text);font-weight:600}

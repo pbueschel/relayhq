@@ -44,16 +44,16 @@
         <span class="rq-pill">Over 4h <b>1</b></span>
         <span class="rq-clear">Clear all</span>
       </div>
-      <div class="rq-body">
-        <div class="rq-pane rec">
-          <div class="rq-grp"><span>Arrivals</span><span>4</span></div>
+      <div class="rq-body" style="position:relative">
+        <div class="rq-pane flex">
+          <div class="rq-grp"><span>Arrivals · nothing routed yet</span><span>4</span></div>
           <div class="rq-row sel" data-hue="rose"><span class="ic" data-i="inbox"></span>
             <div class="grow">
               <div class="t">TKT-4805 · Bulk catalog import stalls at 40%</div>
               <div class="s">Mei Tanaka · Halcyon Clinical · Enterprise</div>
               <div class="m"><span class="rq-type">Portal</span><span class="rq-queue">20m ago</span></div>
             </div>
-            <div class="tr"><span class="rq-dot" data-hue="amber"></span></div>
+            <div class="tr"><span class="rq-flag" data-hue="amber"></span></div>
           </div>
           <div class="rq-row" data-hue="rose"><span class="ic" data-i="inbox"></span>
             <div class="grow">
@@ -75,57 +75,56 @@
               <div class="s">Devon Okafor · Procurement</div>
               <div class="m"><span class="rq-type">Portal</span><span class="rq-queue">14h 30m ago</span></div>
             </div>
-            <div class="tr"><span class="rq-dot" data-hue="red"></span></div>
-          </div>
-          <div class="rq-pad">
-            <div class="rq-opt" data-hue="teal"><div class="g">+</div><div class="grow"><div class="t">Raise a record for someone</div><div class="s">Employee · Contact at a customer org · Learner</div></div><div class="chev">›</div></div>
+            <div class="tr"><span class="rq-due late">14h 30m</span></div>
           </div>
         </div>
-        <div class="rq-pane flex">
-          <div class="rq-pad">
-            <div class="rq-crumb">Commercial<i>›</i>Northwind Storefront<i>›</i>Getting started<i>›</i><b>Set up your storefront</b></div>
-            <div class="rq-hr"></div>
-            <div class="rq-flex">
-              <div class="rq-tile" data-hue="rose" data-i="package">IC</div>
+        <div class="rq-over">
+          <div class="rq-mc" data-hue="rose">
+            <div class="rq-mch"><span class="rail"></span>
               <div class="grow">
-                <div class="rq-ttl">Bulk catalog import stalls at 40% for files over 20,000 rows</div>
-                <div class="rq-sub">Incident · EXTERNAL · Mei Tanaka is a contact at Halcyon Clinical</div>
+                <div class="k">TKT-4805 · Halcyon Clinical · arrived 16 Aug 08:40</div>
+                <h4>Bulk catalog import stalls at 40% for files over 20,000 rows</h4>
+              </div>
+              <span class="x">✕</span>
+            </div>
+            <div class="rq-mcb">
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Where it goes</span><span>4 accepted · 1 overridden</span></div>
+                <div class="rq-wrap"><span class="rq-tag">Incident</span><span class="rq-chip" data-hue="blue">Open</span><span class="rq-chip" data-hue="amber">Medium</span><span class="rq-chip" data-hue="gray">Customer Support</span><span class="rq-chip" data-hue="amber">First response due 12:40</span></div>
+                <div class="rq-crumb">Commercial<i>›</i>Northwind Storefront<i>›</i>Getting started<i>›</i><b>Product import failed or dropped rows</b></div>
+                <div class="rq-muted rq-mono">Address changed by Alex Rivera 08:57 — the fault is the importer, not setup.</div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>What Mei Tanaka told us</span><span>Report a Storefront bug · 08:40</span></div>
+                <div class="rq-facts">
+                  <div class="rq-fact"><div class="k">Where</div><div class="v">Product catalog</div></div>
+                  <div class="rq-fact"><div class="k">What happened</div><div class="v">Our clinical supplies catalog is 31,000 SKUs. The import gets to about 40% and then sits there — no error, no progress. Splitting the file into three works, but we do this weekly.</div></div>
+                  <div class="rq-fact"><div class="k">Cannot purchase</div><div class="v">No</div></div>
+                  <div class="rq-fact"><div class="k">Browser</div><div class="v">Chrome · first seen 4 Aug · screenshot attached</div></div>
+                </div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Only agents see this</span><span>12 rules read</span></div>
+                <div class="rq-msg int"><div class="bod">
+                  <div class="who">Routing<span>no rule overrode the form</span></div>
+                  Enterprise plan goes to the senior queue — did not fire, priority is medium. Production down means urgent — did not fire, none of those words appear. Nothing fell to General.
+                </div></div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>The record</span></div>
+                <div class="rq-facts">
+                  <div class="rq-fact"><div class="k">Requester</div><div class="v">Mei Tanaka · Clinical Systems · contact at Halcyon Clinical</div></div>
+                  <div class="rq-fact"><div class="k">Account</div><div class="v">Halcyon Clinical · Enterprise · 1,200 seats · since 20 Jan 2022</div></div>
+                  <div class="rq-fact"><div class="k">Assignee</div><div class="v">Sam Whitfield · Support Agent</div></div>
+                  <div class="rq-fact"><div class="k">Copied</div><div class="v">Lisa Park</div></div>
+                  <div class="rq-fact"><div class="k">Labels</div><div class="v">import · enterprise</div></div>
+                </div>
               </div>
             </div>
-            <div class="rq-wrap"><span class="rq-chip" data-hue="gray">Customer Support</span><span class="rq-tag">enterprise</span><span class="rq-tag">import</span></div>
-            <div class="rq-hr"></div>
-            <div class="rq-grp"><span>Report a Storefront bug · Portal · 16 Aug 08:40</span></div>
-            <div class="rq-facts">
-              <div class="rq-fact"><div class="k">Where in Storefront?</div><div class="v">Product catalog</div></div>
-              <div class="rq-fact"><div class="k">What happened?</div><div class="v">Our clinical supplies catalog is 31,000 SKUs. The import gets to about 40% and then sits there…</div></div>
-              <div class="rq-fact"><div class="k">Cannot purchase</div><div class="v">No</div></div>
-              <div class="rq-fact"><div class="k">Browser</div><div class="v">Chrome · first seen 4 Aug · screenshot attached</div></div>
+            <div class="rq-mcf">
+              <span class="rq-muted">Open · Medium · first response due 12:40</span>
+              <span class="rq-btn grad" data-hue="rose">Send to Customer Support</span>
             </div>
-            <div class="rq-muted rq-mono">Stored on the record. The requester can see these.</div>
-          </div>
-          <div class="rq-grp"><span>Derived</span><span>4 accepted · 1 overridden</span></div>
-          <div class="rq-row sel" data-hue="rose"><span class="ic" data-i="inbox"></span>
-            <div class="grow"><div class="t">Address · Product import failed or dropped rows</div><div class="s">Overridden — the fault is the importer, not setup · Alex Rivera 08:57</div></div>
-            <div class="tr"><span class="rq-btn ghost">Override</span></div>
-          </div>
-          <div class="rq-row" data-hue="emerald"><span class="ic" data-i="package"></span><div class="grow"><div class="t">Queue · Customer Support</div><div class="s">Accepted</div></div></div>
-          <div class="rq-row" data-hue="emerald"><span class="ic" data-i="package"></span><div class="grow"><div class="t">Priority · Medium</div><div class="s">Accepted</div></div></div>
-          <div class="rq-row" data-hue="emerald"><span class="ic" data-i="package"></span><div class="grow"><div class="t">SLA policy · Enterprise — 24×7</div><div class="s">First response 12:40 today · resolution Mon 17 Aug 08:40</div></div></div>
-          <div class="rq-row" data-hue="emerald"><span class="ic" data-i="package"></span><div class="grow"><div class="t">Approval · none</div><div class="s">Accepted</div></div></div>
-        </div>
-        <div class="rq-pane dec">
-          <div class="rq-grp"><span>Queue · Customer Support</span></div>
-          <div class="rq-pad">
-            <div class="rq-mono rq-muted">Report a Storefront bug → routing.queueId</div>
-            <div class="rq-muted">Subform owned by Lisa Park, updated 15 Aug 07:50</div>
-          </div>
-          <div class="rq-row" data-hue="gray"><span class="ic" data-i="filter"></span><div class="grow"><div class="t">Escalate VIP customers on arrival</div><div class="s">Did not fire · requester.vip is false</div></div></div>
-          <div class="rq-row" data-hue="gray"><span class="ic" data-i="filter"></span><div class="grow"><div class="t">Enterprise plan goes to the senior queue</div><div class="s">Did not fire · plan Enterprise ✓ · external ✓ · priority medium ✗ · source portal ✗</div></div></div>
-          <div class="rq-row" data-hue="gray"><span class="ic" data-i="filter"></span><div class="grow"><div class="t">Production down means urgent, no exceptions</div><div class="s">Did not fire · none of “production down”, “outage”, “cannot check out”</div></div></div>
-          <div class="rq-row" data-hue="gray"><span class="ic" data-i="filter"></span><div class="grow"><div class="t">Auto-label billing questions and loop in Finance</div><div class="s">Did not fire · subform is Report a Storefront bug</div></div></div>
-          <div class="rq-row" data-hue="gray"><span class="ic" data-i="filter"></span><div class="grow"><div class="t">8 more evaluated, none matched</div><div class="s">Show all 12</div></div></div>
-          <div class="rq-pad">
-            <div class="rq-banner" data-hue="emerald"><div><b>No rule overrode the form.</b>Nothing fell to General.</div></div>
           </div>
         </div>
       </div>
@@ -177,78 +176,92 @@
         <span class="rq-pill">Support Agent <b>4</b></span>
         <span class="rq-clear">Clear all</span>
       </div>
-      <div class="rq-body">
-        <div class="rq-pane rec">
-          <div class="rq-pad">
-            <div class="rq-crumb">Commercial<i>›</i>Northwind Storefront<i>›</i>Getting started<i>›</i><b>Product import failed or dropped rows</b></div>
-            <div class="rq-muted rq-mono">reclassified by Alex Rivera 16 Aug 08:57 · from Set up your storefront</div>
-            <div class="rq-hr"></div>
-            <div class="rq-wrap"><span class="rq-tag">Incident</span><span class="rq-chip" data-hue="blue">Open</span><span class="rq-chip" data-hue="amber">Medium</span><span class="rq-tag">Portal</span></div>
-            <div class="rq-ttl">TKT-4805</div>
-            <div class="rq-sub">Bulk catalog import stalls at 40% for files over 20,000 rows</div>
+      <div class="rq-body" style="position:relative">
+        <div class="rq-pane flex">
+          <div class="rq-grp"><span>Assigned to Sam Whitfield</span><span>5</span></div>
+          <div class="rq-row sel" data-hue="rose"><span class="ic" data-i="inbox"></span>
+            <div class="grow">
+              <div class="t">TKT-4805 · Bulk catalog import stalls at 40% for files over 20,000 rows</div>
+              <div class="s">Mei Tanaka · Halcyon Clinical · Customer Support</div>
+              <div class="m"><span class="rq-type">Incident</span><span class="rq-queue">Open · Medium</span></div>
+            </div>
+            <div class="tr"><span class="rq-due risk">12:40</span></div>
           </div>
-          <div class="rq-grp"><span>Party</span></div>
-          <div class="rq-pad">
-            <div class="rq-facts">
-              <div class="rq-fact"><div class="k">Requester</div><div class="v">Mei Tanaka · Clinical Systems</div></div>
-              <div class="rq-fact"><div class="k">Account</div><div class="v">Halcyon Clinical · Enterprise · 1,200 seats · since 20 Jan 2022</div></div>
-              <div class="rq-fact"><div class="k">CSM</div><div class="v">Lisa Park · Support Team Lead</div></div>
+          <div class="rq-row" data-hue="indigo"><span class="ic" data-i="grad"></span>
+            <div class="grow">
+              <div class="t">Launch your first Northwind storefront</div>
+              <div class="s">Lesson 1 of Northwind Storefront: launch in a week · Stand up the storefront</div>
+              <div class="m"><span class="rq-type">Done</span><span class="rq-queue">9 min</span></div>
             </div>
           </div>
-          <div class="rq-grp"><span>Clocks</span></div>
-          <div class="rq-pad">
-            <div class="rq-flex"><span class="rq-chip" data-hue="amber">First response 12:40 · 1h 40m left</span></div>
-            <div class="rq-flex"><span class="rq-chip" data-hue="emerald">Resolution Mon 17 Aug 08:40 · 21h 40m left</span></div>
-            <div class="rq-muted">Enterprise — 24×7 · from Halcyon Clinical’s plan · medium: 4h first, 24h resolve</div>
+          <div class="rq-row" data-hue="indigo"><span class="ic" data-i="grad"></span>
+            <div class="grow">
+              <div class="t">Import your product catalog</div>
+              <div class="s">Lesson 2 of Northwind Storefront: launch in a week · Load your products</div>
+              <div class="m"><span class="rq-type">Current</span><span class="rq-queue">due 11 Sep</span></div>
+            </div>
           </div>
-          <div class="rq-grp"><span>Links</span></div>
-          <div class="rq-pad"><div class="rq-muted">Nothing linked to this record. 2 open problems on this branch.</div></div>
+          <div class="rq-row" data-hue="indigo"><span class="ic" data-i="grad"></span>
+            <div class="grow">
+              <div class="t">2 more lessons in Northwind Storefront: launch in a week</div>
+              <div class="s">Both due 11 Sep</div>
+            </div>
+          </div>
         </div>
-        <div class="rq-pane flex">
-          <div class="rq-grp"><span>2 atoms referenced by Product import failed or dropped rows</span><span>Attach another</span></div>
-          <div class="rq-pad">
-            <div class="rq-card">
-              <div class="rq-cardh"><div class="rq-tile" data-hue="blue" data-i="package">GD</div><div class="grow"><div class="rq-ttl">Import your product catalog</div><div class="rq-sub">Guide · Draft · Nadia Haddad · 7 min · 615 views · 41 helpful, 9 not · updated 14 Aug</div></div></div>
-              <div class="rq-cardb">
-                <div class="rq-banner" data-hue="amber"><div><b>Draft</b>The portal cannot deflect with it.</div></div>
-                <div class="rq-hr"></div>
-                <div>After this you can import a product catalog from CSV, read the validation report, and roll back a bad import without losing orders.</div>
-                <div class="rq-wrap"><span class="rq-chip" data-hue="purple">Needs first: Launch your first Northwind storefront</span></div>
-                <div class="rq-hr"></div>
-                <div class="rq-muted">Also referenced by · Product import failed or dropped rows · lesson 2 of Northwind Storefront: launch in a week, module Load your products · Sam Whitfield’s current lesson, due 11 Sep.</div>
+        <div class="rq-over">
+          <div class="rq-mc wide" data-hue="rose">
+            <div class="rq-mch"><span class="rail"></span>
+              <div class="grow">
+                <div class="k">TKT-4805 · Halcyon Clinical · Customer Support</div>
+                <h4>Bulk catalog import stalls at 40% for files over 20,000 rows</h4>
+              </div>
+              <span class="x">✕</span>
+            </div>
+            <div class="rq-mcb">
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>State</span><span>Sam Whitfield</span></div>
+                <div class="rq-wrap"><span class="rq-tag">Incident</span><span class="rq-chip" data-hue="blue">Open</span><span class="rq-chip" data-hue="amber">Medium</span><span class="rq-chip" data-hue="amber">First response 12:40 · 1h 40m left</span><span class="rq-chip" data-hue="emerald">Resolution Mon 17 Aug 08:40</span></div>
+                <div class="rq-crumb">Commercial<i>›</i>Northwind Storefront<i>›</i>Getting started<i>›</i><b>Product import failed or dropped rows</b></div>
+                <div class="rq-facts">
+                  <div class="rq-fact"><div class="k">Requester</div><div class="v">Mei Tanaka · Clinical Systems</div></div>
+                  <div class="rq-fact"><div class="k">Account</div><div class="v">Halcyon Clinical · Enterprise · 1,200 seats · Lisa Park is the CSM</div></div>
+                  <div class="rq-fact"><div class="k">Clock</div><div class="v">Enterprise — 24×7 · medium: 4h first, 24h resolve</div></div>
+                </div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>The conversation</span><span>16 Aug</span></div>
+                <div class="rq-msg"><span class="rq-avatar">MT</span><div class="bod">
+                  <div class="who">Mei Tanaka<span>08:40 · customer</span></div>
+                  Third time this month. Happy to jump on a call if it helps to see it live.
+                </div></div>
+                <div class="rq-msg int"><span class="rq-avatar">LP</span><div class="bod">
+                  <div class="who">Lisa Park<span>08:52 · only agents see this</span></div>
+                  Sam, this is a good first enterprise ticket for you — the guide Import your product catalog covers the row-count ceiling and Mei has already done the workaround. Read it before you reply.
+                </div></div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Your reply</span><span>First response stamps once</span></div>
+                <div class="rq-reply">
+                  <div class="tabs"><span class="on">Mei Tanaka sees this</span><span>Only agents see it</span></div>
+                  <div>Write to Mei Tanaka…</div>
+                  <div class="rq-wrap"><span class="rq-chip" data-hue="blue">Links the guide · Import your product catalog</span><span class="rq-tag">draft guide</span></div>
+                </div>
+                <div class="rq-muted rq-mono">Mei receives a link. Nothing is copied into the thread.</div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Before this can close</span><span>2 of 5 clear</span></div>
+                <div class="rq-row" data-hue="red"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">First response — not sent</div><div class="s">due 12:40 · Sam Whitfield</div></div></div>
+                <div class="rq-row" data-hue="red"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">Answer linked — nothing linked yet</div><div class="s">Sam Whitfield</div></div></div>
+                <div class="rq-row" data-hue="gray"><span class="ic" data-i="filter"></span><div class="grow"><div class="t">Requester confirmed — not asked</div></div></div>
+                <div class="rq-row" data-hue="emerald"><span class="ic" data-i="package"></span><div class="grow"><div class="t">Provisioning recorded — none required</div></div></div>
+                <div class="rq-row" data-hue="amber"><span class="ic" data-i="check"></span><div class="grow"><div class="t">Pattern named — 6 records on Getting started in 15 days, none named</div><div class="s">Lisa Park</div></div></div>
               </div>
             </div>
-            <div class="rq-card">
-              <div class="rq-cardh"><div class="rq-tile" data-hue="blue">GD</div><div class="grow"><div class="rq-ttl">Launch your first Northwind storefront</div><div class="rq-sub">Guide · Published · Lisa Park · 9 min · 12,480 views</div></div></div>
+            <div class="rq-mcf">
+              <span class="rq-muted">Open · 2 of 5 clear · waiting on no one</span>
+              <span class="rq-btn grad" data-hue="rose">Send the first response</span>
             </div>
           </div>
-          <div class="rq-grp"><span>Known errors on this branch</span><span>2</span></div>
-          <div class="rq-row" data-hue="fuchsia"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">PRB-201 · Checkout service returns 502 under sustained peak load</div><div class="s">Known error · workaround not published to the portal · Priya Raman</div></div><div class="tr"><span class="rq-btn ghost">Attach</span></div></div>
-          <div class="rq-row" data-hue="fuchsia"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">PRB-202 · Register sync silently drops updates for tenants created before 2023</div><div class="s">Investigating · no workaround · Priya Raman</div></div><div class="tr"><span class="rq-btn ghost">Attach</span></div></div>
-          <div class="rq-pad"><div class="rq-flex"><span class="rq-btn">Cite in reply</span><span class="rq-btn">Attach to the record</span><span class="rq-btn">Flag a gap for Studio</span></div></div>
-        </div>
-        <div class="rq-pane dec">
-          <div class="rq-pad">
-            <div class="rq-view"><span class="on">Customer-visible</span><span>Internal note</span></div>
-          </div>
-          <div class="rq-row" data-hue="emerald"><span class="ic" data-i="package"></span><div class="grow"><div class="t">Mei Tanaka · 08:40 · Customer</div><div class="s">Third time this month. Happy to jump on a call if it helps to see it live.</div></div></div>
-          <div class="rq-row" data-hue="slate"><span class="ic" data-i="users"></span><div class="grow"><div class="t">Lisa Park · 08:52 · Internal</div><div class="s">Sam, this is a good first enterprise ticket for you — the import guide covers the row-count ceiling and Mei has already done the workaround. Read it before you reply.</div></div></div>
-          <div class="rq-pad">
-            <div class="rq-card"><div class="rq-cardb">
-              <div class="rq-muted">Write to Mei Tanaka…</div>
-              <div class="rq-hr"></div>
-              <div class="rq-wrap"><span class="rq-chip" data-hue="blue">Cites · Import your product catalog</span></div>
-              <div class="rq-flex"><span class="rq-muted rq-mono">First response stamps once. Target 12:40.</span></div>
-            </div></div>
-            <div class="rq-opt" data-hue="gray"><div class="g">◦</div><div class="grow"><div class="t">Waiting on no one</div><div class="s">The clock pauses only while this names somebody.</div></div></div>
-          </div>
-          <div class="rq-grp"><span>Before this can close</span><span>2 of 5 clear</span></div>
-          <div class="rq-row" data-hue="red"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">First response — not sent</div><div class="s">due 12:40 · Sam Whitfield</div></div></div>
-          <div class="rq-row" data-hue="red"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">Answer cited — 0 atoms cited</div><div class="s">Sam Whitfield</div></div></div>
-          <div class="rq-row" data-hue="gray"><span class="ic" data-i="filter"></span><div class="grow"><div class="t">Requester confirmed — not asked</div></div></div>
-          <div class="rq-row" data-hue="emerald"><span class="ic" data-i="package"></span><div class="grow"><div class="t">Provisioning recorded — none required</div></div></div>
-          <div class="rq-row" data-hue="amber"><span class="ic" data-i="check"></span><div class="grow"><div class="t">Pattern named — 6 records on Getting started in 15 days, none named</div><div class="s">Lisa Park</div></div></div>
-          <div class="rq-pad"><div class="rq-flex"><span class="rq-muted">2 of 5 clear</span><span class="rq-btn off">Resolve</span></div></div>
         </div>
       </div>
     </div>
@@ -600,50 +613,76 @@
         <span class="rq-pill">Urgent <b>1</b></span>
         <span class="rq-clear">Clear all</span>
       </div>
-      <div class="rq-body">
+      <div class="rq-body" style="position:relative">
         <div class="rq-pane flex">
-          <div class="rq-pad">
-            <div class="rq-crumb">Commercial<i>›</i>Northwind Storefront<i>›</i>Payments &amp; billing<i>›</i><b>Payments not going through</b></div>
-            <div class="rq-hr"></div>
-            <div class="rq-flex">
-              <div class="rq-tile" data-hue="rose">IC</div>
-              <div class="grow">
-                <div class="rq-ttl">TKT-4808 · Shipment webhook retries exhausted — orders stuck in Awaiting Fulfilment</div>
-                <div class="rq-sub">Beatriz Salas · Operations Manager · Parkway Logistics · Business · 85 seats · at risk</div>
-              </div>
+          <div class="rq-grp"><span>Assigned to Mike Chen</span><span>6</span></div>
+          <div class="rq-row sel" data-hue="rose"><span class="ic" data-i="inbox"></span>
+            <div class="grow">
+              <div class="t">TKT-4808 · Shipment webhook retries exhausted — orders stuck in Awaiting Fulfilment</div>
+              <div class="s">Beatriz Salas · Parkway Logistics · Engineering Escalations</div>
+              <div class="m"><span class="rq-type">Incident</span><span class="rq-queue">In progress · Urgent</span></div>
             </div>
-            <div class="rq-wrap"><span class="rq-tag">Incident</span><span class="rq-chip" data-hue="amber">In progress</span><span class="rq-chip" data-hue="red">Urgent</span><span class="rq-tag">webhooks</span><span class="rq-tag">fulfilment</span></div>
-            <div class="rq-hr"></div>
-            <div class="rq-flex"><span class="rq-chip" data-hue="emerald">First response 16:48 · Met with 17m to spare</span><span class="rq-chip" data-hue="red">Resolution 00:05 · breached 8h 55m ago</span></div>
-            <div class="rq-muted">Business — business hours · Parkway Logistics is on Business · urgent: 1h first, 8h resolve</div>
+            <div class="tr"><span class="rq-due late">8h 55m over</span></div>
           </div>
-          <div class="rq-grp"><span>Linked</span><span>2</span></div>
-          <div class="rq-row" data-hue="fuchsia"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">PRB-203 · Webhook retry budget is shorter than a normal customer maintenance window</div><div class="s">Mike Chen · Engineering Escalations · 2 incidents</div></div><div class="tr"><span class="rq-chip" data-hue="fuchsia">Known error</span></div></div>
-          <div class="rq-row" data-hue="orange"><span class="ic" data-i="refresh"></span><div class="grow"><div class="t">CHG-1044 · Emergency: replay held shipment webhooks for Parkway Logistics</div><div class="s">Mike Chen · emergency · high risk · window Sun 16 Aug 10:30–12:00</div></div><div class="tr"><span class="rq-chip" data-hue="orange">Authorize</span></div></div>
-          <div class="rq-grp"><span>Thread</span></div>
-          <div class="rq-row" data-hue="emerald"><span class="ic" data-i="package"></span><div class="grow"><div class="t">Beatriz Salas · 15 Aug 16:05 · Customer</div><div class="s">This is holding up same-day dispatch for two distribution centres. We need those events replayed this morning.</div></div></div>
-          <div class="rq-row" data-hue="slate"><span class="ic" data-i="users"></span><div class="grow"><div class="t">Mike Chen · 16 Aug 08:10 · Internal</div><div class="s">Retry budget is five attempts over ten minutes, which is shorter than most maintenance windows. That is the real defect — PRB-203.</div></div></div>
+          <div class="rq-row" data-hue="orange"><span class="ic" data-i="refresh"></span>
+            <div class="grow">
+              <div class="t">CHG-1044 · Emergency: replay held shipment webhooks for Parkway Logistics</div>
+              <div class="s">Window Sun 16 Aug 10:30–12:00 · high risk</div>
+              <div class="m"><span class="rq-type">Change</span><span class="rq-queue">Awaiting on-call authorisation</span></div>
+            </div>
+          </div>
+          <div class="rq-row" data-hue="fuchsia"><span class="ic" data-i="alert"></span>
+            <div class="grow">
+              <div class="t">PRB-203 · Webhook retry budget is shorter than a normal customer maintenance window</div>
+              <div class="s">Engineering Escalations · 2 incidents</div>
+              <div class="m"><span class="rq-type">Problem</span><span class="rq-queue">Known error</span></div>
+            </div>
+          </div>
+          <div class="rq-row" data-hue="gray"><span class="ic" data-i="inbox"></span>
+            <div class="grow">
+              <div class="t">3 more assigned to you</div>
+              <div class="s">2 tickets · 1 task</div>
+            </div>
+          </div>
         </div>
-        <div class="rq-pane dec">
-          <div class="rq-grp"><span>Context</span><span>From PRB-203</span></div>
-          <div class="rq-pad">
-            <div class="rq-banner" data-hue="fuchsia"><div><b>Containment · support-run replay</b>Raised as an emergency change because it writes to production.</div></div>
-          </div>
-          <div class="rq-row" data-hue="fuchsia"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">1 · Confirm the endpoint is healthy</div><div class="s">Before replaying anything.</div></div></div>
-          <div class="rq-row" data-hue="fuchsia"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">2 · Raise an emergency change</div><div class="s">With the tenant id and the event window. CHG-1044 · awaiting on-call authorisation, closes 10:30.</div></div></div>
-          <div class="rq-row" data-hue="fuchsia"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">3 · Run the replay with --dry-run</div><div class="s">Share the event count with Beatriz Salas.</div></div></div>
-          <div class="rq-row" data-hue="fuchsia"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">4 · Execute, then confirm</div><div class="s">Delivered count must match the dry run. 1,180 orders held.</div></div></div>
-          <div class="rq-pad">
-            <div class="rq-card">
-              <div class="rq-cardh"><div class="rq-tile" data-hue="blue">GD</div><div class="grow"><div class="rq-ttl">Set up webhooks</div><div class="rq-sub">Guide · Draft · Priya Raman · 8 min · 302 views</div></div></div>
-              <div class="rq-cardb">
-                <div class="rq-muted">Register an endpoint, verify signatures, and handle retries without processing an event twice.</div>
-                <div class="rq-wrap"><span class="rq-chip" data-hue="purple">Needs first: Create and rotate API keys</span></div>
-                <div class="rq-hr"></div>
-                <div class="rq-muted">Read here as agent context. 5 placements · not published.</div>
+        <div class="rq-over">
+          <div class="rq-mc" data-hue="rose">
+            <div class="rq-mch"><span class="rail"></span>
+              <div class="grow">
+                <div class="k">TKT-4808 · Parkway Logistics · Engineering Escalations</div>
+                <h4>Shipment webhook retries exhausted — orders stuck in Awaiting Fulfilment</h4>
+              </div>
+              <span class="x">✕</span>
+            </div>
+            <div class="rq-mcb">
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>State</span><span>Mike Chen</span></div>
+                <div class="rq-wrap"><span class="rq-tag">Incident</span><span class="rq-chip" data-hue="amber">In progress</span><span class="rq-chip" data-hue="red">Urgent</span><span class="rq-chip" data-hue="emerald">First response 16:48 · Met</span><span class="rq-chip" data-hue="red">Resolution due 00:05 · breached 8h 55m ago</span></div>
+                <div class="rq-muted">Beatriz Salas · Operations Manager · Parkway Logistics · Business · 85 seats · at risk. 1,180 orders held.</div>
+                <div class="rq-crumb">Commercial<i>›</i>Northwind Storefront<i>›</i>Payments &amp; billing<i>›</i><b>Payments not going through</b></div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Linked</span><span>2</span></div>
+                <div class="rq-row" data-hue="fuchsia"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">PRB-203 · Webhook retry budget is shorter than a normal customer maintenance window</div><div class="s">Mike Chen · Engineering Escalations · 2 incidents</div></div><div class="tr"><span class="rq-chip" data-hue="fuchsia">Known error</span></div></div>
+                <div class="rq-row" data-hue="orange"><span class="ic" data-i="refresh"></span><div class="grow"><div class="t">CHG-1044 · Emergency: replay held shipment webhooks for Parkway Logistics</div><div class="s">Mike Chen · emergency · high risk · window Sun 16 Aug 10:30–12:00</div></div><div class="tr"><span class="rq-chip" data-hue="orange">Authorize</span></div></div>
+                <div class="rq-muted rq-mono">Both are referenced from this record. Neither is copied into it.</div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>The conversation</span><span>15–16 Aug</span></div>
+                <div class="rq-msg"><span class="rq-avatar">BS</span><div class="bod">
+                  <div class="who">Beatriz Salas<span>15 Aug 16:05 · customer</span></div>
+                  This is holding up same-day dispatch for two distribution centres. We need those events replayed this morning.
+                </div></div>
+                <div class="rq-msg int"><span class="rq-avatar">MC</span><div class="bod">
+                  <div class="who">Mike Chen<span>16 Aug 08:10 · only agents see this</span></div>
+                  Retry budget is five attempts over ten minutes, which is shorter than most maintenance windows. That is the real defect — PRB-203.
+                </div></div>
               </div>
             </div>
-            <div class="rq-flex"><span class="rq-btn">Cite in reply</span><span class="rq-btn">Ask Priya Raman to publish</span></div>
+            <div class="rq-mcf">
+              <span class="rq-muted">Urgent · resolution breached 8h 55m ago</span>
+              <span class="rq-btn grad" data-hue="orange">Authorize CHG-1044 · closes 10:30</span>
+            </div>
           </div>
         </div>
       </div>
@@ -694,87 +733,71 @@
         <span class="rq-pill">Customer Support <b>1</b></span>
         <span class="rq-clear">Clear all</span>
       </div>
-      <div class="rq-body">
-        <div class="rq-pane rec">
-          <div class="rq-pad">
-            <div class="rq-crumb">Commercial<i>›</i>Northwind Storefront<i>›</i>Getting started<i>›</i><b>Product import failed or dropped rows</b></div>
-          </div>
-          <div class="rq-grp"><span>Resolution</span></div>
-          <div class="rq-pad">
-            <div class="rq-opt" data-hue="emerald"><div class="g">✓</div><div class="grow"><div class="t">Workaround given</div><div class="s">Cites · Import your product catalog</div></div></div>
-            <div class="rq-opt" data-hue="gray"><div class="g">·</div><div class="grow"><div class="t">Fixed — configuration change</div></div></div>
-            <div class="rq-opt" data-hue="gray"><div class="g">·</div><div class="grow"><div class="t">Answered — no defect</div></div></div>
-            <div class="rq-opt" data-hue="gray"><div class="g">+</div><div class="grow"><div class="t">Write one</div></div></div>
-          </div>
-          <div class="rq-grp"><span>Knowledge</span></div>
-          <div class="rq-pad">
-            <div class="rq-opt" data-hue="blue"><div class="g">A</div><div class="grow"><div class="t">Cite the existing atom · Import your product catalog</div><div class="s">Draft. Citing it answers Mei. Publishing it deflects the next one.</div></div></div>
-            <div class="rq-opt" data-hue="purple"><div class="g">+</div><div class="grow"><div class="t">Promote this thread into a draft atom</div><div class="s">“Importing a catalog above 20,000 rows” · address pre-filled · owner Nadia Haddad</div></div></div>
-            <div class="rq-muted">Studio receives it addressed. Nothing is copied out of this record.</div>
-          </div>
-          <div class="rq-grp"><span>Clocks, frozen</span></div>
-          <div class="rq-pad">
-            <div class="rq-facts">
-              <div class="rq-fact"><div class="k">Resolved</div><div class="v">16 Aug 11:48 · Sam Whitfield</div></div>
-              <div class="rq-fact"><div class="k">First response</div><div class="v">11:04 · Met · target 12:40</div></div>
-              <div class="rq-fact"><div class="k">Resolution</div><div class="v">11:48 · Met · target Mon 17 Aug 08:40</div></div>
-              <div class="rq-fact"><div class="k">Provisioning</div><div class="v">No asset or licence changed.</div></div>
+      <div class="rq-body" style="position:relative">
+        <div class="rq-pane flex">
+          <div class="rq-grp"><span>Resolved, not confirmed</span><span>2</span></div>
+          <div class="rq-row sel" data-hue="rose"><span class="ic" data-i="inbox"></span>
+            <div class="grow">
+              <div class="t">TKT-4805 · Bulk catalog import stalls at 40% for files over 20,000 rows</div>
+              <div class="s">Mei Tanaka · Halcyon Clinical · Customer Support</div>
+              <div class="m"><span class="rq-type">Incident</span><span class="rq-queue">Resolving · Medium</span></div>
             </div>
-            <div class="rq-muted">Frozen against the moment it was resolved. Editing this record later does not move the verdict.</div>
-            <div class="rq-hr"></div>
-            <div class="rq-flex"><span class="rq-btn grad" data-hue="emerald">Resolve · notify Mei Tanaka</span><span class="rq-btn">Back</span></div>
+            <div class="tr"><span class="rq-badge" data-hue="emerald">Met</span></div>
+          </div>
+          <div class="rq-row" data-hue="rose"><span class="ic" data-i="inbox"></span>
+            <div class="grow">
+              <div class="t">TKT-4811 · Storefront admin session times out after five minutes on Safari</div>
+              <div class="s">Ravi Menon · Lumen Retail Group · resolved 1 Aug</div>
+              <div class="m"><span class="rq-type">Incident</span><span class="rq-queue">Not rated</span></div>
+            </div>
           </div>
         </div>
-        <div class="rq-pane flex">
-          <div class="rq-grp"><span>What Mei Tanaka sees</span></div>
-          <div class="rq-pad">
-            <div class="rq-card">
-              <div class="rq-cardh"><div class="rq-tile" data-hue="rose" data-i="package">TK</div><div class="grow"><div class="rq-ttl">TKT-4805 · Resolved 16 Aug 11:48 by Sam Whitfield</div><div class="rq-sub">Bulk catalog import stalls at 40% for files over 20,000 rows</div></div><span class="rq-chip" data-hue="emerald">Resolved</span></div>
-              <div class="rq-cardb">
-                <div class="rq-grp"><span>What you told us</span></div>
-                <div class="rq-muted">Our clinical supplies catalog is 31,000 SKUs. The import gets to about 40% and then sits there — no error, no progress. Splitting the file into three works, but we have to do this weekly and the manual split is not sustainable.</div>
-                <div class="rq-hr"></div>
-                <div class="rq-grp"><span>The answer</span></div>
-                <div class="rq-opt" data-hue="blue"><div class="g">GD</div><div class="grow"><div class="t">Import your product catalog</div><div class="s">7 min · not in the help centre yet</div></div></div>
-                <div class="rq-hr"></div>
-                <div class="rq-grp"><span>Did this resolve it?</span></div>
-                <div class="rq-wrap">
-                  <span class="rq-chip" data-hue="emerald">Great</span>
-                  <span class="rq-chip" data-hue="lime">Good</span>
-                  <span class="rq-chip" data-hue="amber">OK</span>
-                  <span class="rq-chip" data-hue="orange">Bad</span>
-                  <span class="rq-chip" data-hue="red">Awful</span>
+        <div class="rq-over">
+          <div class="rq-mc" data-hue="emerald">
+            <div class="rq-mch"><span class="rail"></span>
+              <div class="grow">
+                <div class="k">TKT-4805 · Halcyon Clinical · resolving</div>
+                <h4>Bulk catalog import stalls at 40% for files over 20,000 rows</h4>
+              </div>
+              <span class="x">✕</span>
+            </div>
+            <div class="rq-mcb">
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>What resolved it</span><span>Sam Whitfield</span></div>
+                <div class="rq-opt" data-hue="emerald"><div class="g">✓</div><div class="grow"><div class="t">Workaround given</div><div class="s">Links the guide Import your product catalog</div></div></div>
+                <div class="rq-muted">Instead: Fixed — configuration change · Answered — no defect · write one.</div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>What Mei Tanaka will read</span><span>Sent on resolve</span></div>
+                <div class="rq-msg"><span class="rq-avatar">SW</span><div class="bod">
+                  <div class="who">Sam Whitfield<span>11:04 · customer</span></div>
+                  The import holds above roughly 20,000 rows on a single file. Splitting is the right workaround for now, and the guide below has the exact steps plus how to read the validation report. I have asked engineering to lift the row-count ceiling and will come back to you on Monday.
+                </div></div>
+                <div class="rq-wrap"><span class="rq-chip" data-hue="blue">Import your product catalog · 7 min</span><span class="rq-tag">draft · not in the help centre yet</span></div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Clocks, frozen</span><span>16 Aug 11:48</span></div>
+                <div class="rq-facts">
+                  <div class="rq-fact"><div class="k">First response</div><div class="v">11:04 · Met · target 12:40</div></div>
+                  <div class="rq-fact"><div class="k">Resolution</div><div class="v">11:48 · Met · target Mon 17 Aug 08:40</div></div>
+                  <div class="rq-fact"><div class="k">Provisioning</div><div class="v">No asset or licence changed</div></div>
                 </div>
-                <div class="rq-muted">Rating this answer, not the last message.</div>
-                <div class="rq-hr"></div>
-                <div class="rq-flex"><span class="rq-btn">Reopen · 14 days left</span><span class="rq-muted">Reopens TKT-4805. No new ticket is raised.</span></div>
-                <div class="rq-hr"></div>
-                <div class="rq-flex"><span class="rq-muted grow">Waiting on you.</span><span class="rq-btn grad" data-hue="rose">Reply</span></div>
+                <div class="rq-muted rq-mono">Read at the moment the button is pressed. Editing this record later does not move the verdict.</div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Only agents see this</span><span>Pattern</span></div>
+                <div class="rq-msg int"><div class="bod">
+                  <div class="who">6 records on Getting started in 15 days<span>none named</span></div>
+                  TKT-4811, TKT-4809, TKT-4802, TKT-4807, TKT-4801 and this one. PRB-201 and PRB-202 sit on this branch and neither covers a row-count ceiling.
+                </div></div>
+                <div class="rq-opt" data-hue="fuchsia"><div class="g">P</div><div class="grow"><div class="t">Raise a problem · Bulk catalog import stalls above 20,000 rows</div><div class="s">Owner proposed Priya Raman · links TKT-4805 and every future record on this address</div></div><div class="chev">›</div></div>
+                <div class="rq-opt" data-hue="purple"><div class="g">+</div><div class="grow"><div class="t">Send the thread to Studio as a draft</div><div class="s">Owner Nadia Haddad · address pre-filled · nothing is copied out of this record</div></div><div class="chev">›</div></div>
               </div>
             </div>
-          </div>
-        </div>
-        <div class="rq-pane dec">
-          <div class="rq-pad">
-            <div class="rq-stat on" data-hue="rose"><div class="n">6</div><div class="l">Records on Getting started in 15 days</div></div>
-          </div>
-          <div class="rq-row" data-hue="rose"><span class="ic" data-i="inbox"></span><div class="grow"><div class="t">TKT-4811</div><div class="s">1 Aug</div></div></div>
-          <div class="rq-row" data-hue="rose"><span class="ic" data-i="inbox"></span><div class="grow"><div class="t">TKT-4809</div><div class="s">13 Aug</div></div></div>
-          <div class="rq-row" data-hue="rose"><span class="ic" data-i="inbox"></span><div class="grow"><div class="t">TKT-4802</div><div class="s">14 Aug</div></div></div>
-          <div class="rq-row" data-hue="rose"><span class="ic" data-i="inbox"></span><div class="grow"><div class="t">TKT-4807</div><div class="s">14 Aug</div></div></div>
-          <div class="rq-row" data-hue="rose"><span class="ic" data-i="inbox"></span><div class="grow"><div class="t">TKT-4801</div><div class="s">15 Aug</div></div></div>
-          <div class="rq-row" data-hue="rose"><span class="ic" data-i="inbox"></span><div class="grow"><div class="t">TKT-4805</div><div class="s">16 Aug</div></div></div>
-          <div class="rq-grp"><span>Already named on this branch</span><span>2</span></div>
-          <div class="rq-row" data-hue="fuchsia"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">PRB-201</div><div class="s">Known error · workaround not published to the portal</div></div></div>
-          <div class="rq-row" data-hue="fuchsia"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">PRB-202</div><div class="s">Investigating</div></div></div>
-          <div class="rq-pad">
-            <div class="rq-muted">Neither covers a row-count ceiling.</div>
-            <div class="rq-hr"></div>
-            <div class="rq-opt" data-hue="fuchsia"><div class="g">P</div><div class="grow"><div class="t">Raise a problem · Bulk catalog import stalls above 20,000 rows</div><div class="s">Owner proposed Priya Raman · links TKT-4805 and every future record on this address</div></div></div>
-            <div class="rq-opt" data-hue="orange"><div class="g">C</div><div class="grow"><div class="t">Raise a change</div><div class="s">CHG-1045 already touches this service and is at CAB</div></div></div>
-            <div class="rq-opt" data-hue="blue"><div class="g">K</div><div class="grow"><div class="t">Publish a known error</div><div class="s">PRB-201’s workaround is not on the portal. Publishing puts it in front of the next customer.</div></div></div>
-            <div class="rq-opt" data-hue="gray"><div class="g">×</div><div class="grow"><div class="t">Dismiss the pattern</div><div class="s">Needs a reason. Stops asking for 30 days.</div></div></div>
-            <div class="rq-banner" data-hue="amber"><div><b>CSAT 3 or lower opens a coaching review for Lisa Park</b>and posts the verbatim internally — CSAT follow-up on low scores, 96 runs in 7 days.</div></div>
+            <div class="rq-mcf">
+              <span class="rq-muted">Both clocks Met · pattern not named</span>
+              <span class="rq-btn grad" data-hue="emerald">Resolve · notify Mei Tanaka</span>
+            </div>
           </div>
         </div>
       </div>
@@ -882,41 +905,114 @@
 
 <!-- S105 -->
 <div class="rq" data-screen="S105">
-  <div class="rq-b1">
-    <div class="rq-ident">
-      <div class="rq-tile" data-hue="violet">LR</div>
-      <div>
-        <div class="rq-ttl">Lumen Retail Group</div>
-        <div class="rq-sub">Northwind Storefront support</div>
-      </div>
-    </div>
-    <div class="rq-view"><span>Home</span><span class="on">My requests 2</span><span>Academy 1</span></div>
-    <div class="rq-right"><span class="rq-avatar">RM</span><span class="rq-sub">Ravi Menon</span></div>
-  </div>
-  <div class="rq-portal">
-    <div class="rq-pcard">
-      <div class="rq-pcardh">
-        <div class="rq-flex">
-          <div class="rq-tile" data-hue="rose">TK</div>
-          <div class="grow">
-            <div class="rq-ttl">Store 214 register cannot sync inventory after the 3.4 upgrade</div>
-            <div class="rq-sub">TKT-4802 · raised 14 Aug</div>
+  <div class="rq-shell">
+    <div class="rq-main">
+      <div class="rq-b1">
+        <div class="rq-ident">
+          <div class="rq-tile" data-hue="violet">LR</div>
+          <div>
+            <div class="rq-ttl">Lumen Retail Group</div>
+            <div class="rq-sub">Northwind Storefront support</div>
           </div>
-          <span class="rq-chip" data-hue="blue">Open</span>
+        </div>
+        <div class="rq-view"><span>Home</span><span class="on">My requests 2</span><span>Academy 1</span></div>
+        <div class="rq-right">
+          <span class="rq-btn">Northwind Storefront support</span>
+          <span class="rq-avatar">RM</span><span class="rq-sub">Ravi Menon</span>
         </div>
       </div>
-      <div class="rq-pcardb">
-        <div class="rq-grp"><span>What you told us</span></div>
-        <div>Since the 3.4 rollout on Tuesday, the register at store 214 shows stock counts that are two to three hours stale. Manual “sync now” reports success but nothing changes. Two other stores in the Midwest region look the same.</div>
-        <div class="rq-hr"></div>
-        <div class="rq-grp"><span>Replies</span></div>
-        <div class="rq-row" data-hue="gray"><span class="ic" data-i="filter"></span><div class="grow"><div class="m">14 Aug 09:40</div><div class="s">Attaching the register log for 214. The sync job says “completed 0 records” every fifteen minutes.</div></div></div>
-        <div class="rq-row" data-hue="gray"><span class="ic" data-i="filter"></span><div class="grow"><div class="m">14 Aug 10:12</div><div class="s">Thanks Ravi — I can reproduce this against your sandbox. “Completed 0 records” is the tell: the delta cursor is not advancing. Escalating to engineering with the log attached.</div></div></div>
-        <div class="rq-row" data-hue="gray"><span class="ic" data-i="filter"></span><div class="grow"><div class="m">16 Aug 09:24</div><div class="s">The cause is confirmed: the 3.4 migration left the sync cursor empty for stores created before 2023. The fix is a one-line backfill and it is in the next patch train. Until it ships, a manual re-index on the register clears the stale counts.</div></div></div>
+      <div class="rq-b2">
+        <span class="rq-search">Search 3 things&hellip;</span>
+        <span class="rq-pill on" data-hue="rose">Still open <b>1</b></span>
+        <span class="rq-pill">Closed <b>1</b></span>
+        <span class="rq-pill">Kind <b>Requests 2</b> <b>Courses 1</b></span>
+        <span class="rq-clear">Clear all</span>
       </div>
-      <div class="rq-pcardf">
-        <span class="rq-muted">Customer Support</span>
-        <span class="rq-btn">Close</span>
+      <div class="rq-body" style="position:relative">
+        <div class="rq-pane flex">
+          <div class="rq-grp"><span>Your requests</span><span>2</span></div>
+          <div class="rq-row sel" data-hue="rose"><span class="ic" data-i="inbox"></span>
+            <div class="grow">
+              <div class="t">Store 214 register cannot sync inventory after the 3.4 upgrade</div>
+              <div class="s">TKT-4802 &middot; Customer Support &middot; raised 14 Aug 09:40</div>
+              <div class="m"><span class="rq-badge" data-hue="blue">Open</span><span class="rq-due late">past the 8 hour target</span></div>
+            </div>
+            <div class="tr"><span class="rq-flag" data-hue="rose"></span></div>
+          </div>
+          <div class="rq-row" data-hue="gray"><span class="ic" data-i="inbox"></span>
+            <div class="grow">
+              <div class="t">Storefront admin session times out after five minutes on Safari</div>
+              <div class="s">TKT-4811 &middot; Customer Support &middot; raised 1 Aug 09:58</div>
+              <div class="m"><span class="rq-badge" data-hue="emerald">Resolved</span><span class="rq-due">closed 3 Aug 09:12</span></div>
+            </div>
+          </div>
+          <div class="rq-grp"><span>Your courses</span><span>1</span></div>
+          <div class="rq-row" data-hue="indigo"><span class="ic" data-i="grad"></span>
+            <div class="grow">
+              <div class="t">Northwind Storefront: launch in a week</div>
+              <div class="s">4 lessons read &middot; scored 82 on the second attempt</div>
+              <div class="m"><span class="rq-badge" data-hue="emerald">Passed</span><span class="rq-due">certified 11 Jun</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rq-over">
+          <div class="rq-mc" data-hue="rose">
+            <div class="rq-mch"><span class="rail"></span>
+              <div class="grow">
+                <div class="k">TKT-4802 &middot; Lumen Retail Group &middot; Customer Support</div>
+                <h4>Store 214 register cannot sync inventory after the 3.4 upgrade</h4>
+              </div>
+              <span class="x">&#10005;</span>
+            </div>
+            <div class="rq-mcb">
+
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>State</span><span>Devon Okafor</span></div>
+                <div class="rq-wrap"><span class="rq-tag">Incident</span><span class="rq-chip" data-hue="blue">Open</span><span class="rq-chip" data-hue="orange">High</span><span class="rq-tag">Email</span><span class="rq-chip" data-hue="purple">Report a Storefront bug</span></div>
+                <div class="rq-facts">
+                  <div class="rq-fact"><div class="k">Requester</div><div class="v">Ravi Menon &middot; Store Systems Lead (you)</div></div>
+                  <div class="rq-fact"><div class="k">Account</div><div class="v">Lumen Retail Group &middot; Enterprise &middot; 420 seats</div></div>
+                  <div class="rq-fact"><div class="k">Raised</div><div class="v">14 Aug 09:40 &middot; copied to Dana Whitmore</div></div>
+                </div>
+                <div class="rq-crumb">Commercial<i>&rsaquo;</i>Northwind Storefront<i>&rsaquo;</i>Getting started<i>&rsaquo;</i><b>Set up your storefront</b></div>
+              </div>
+
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>How long you have</span><span>Enterprise &mdash; 24&times;7</span></div>
+                <div class="rq-flex"><span class="rq-chip" data-hue="emerald">First response &middot; Met</span><span class="rq-muted">1 hour target &middot; answered 10:12, met with 28m to spare</span></div>
+                <div class="rq-flex"><span class="rq-chip" data-hue="red">Resolution &middot; Breached</span><span class="rq-muted">8 hour target &middot; due 17:40, breached 1d 15h ago</span></div>
+                <div class="rq-banner" data-hue="slate"><div><b>Stamped on the ticket when it arrived</b>Lumen Retail Group is on Enterprise. High: 1h first, 8h resolve, calendar clock &mdash; it does not stop overnight.</div></div>
+              </div>
+
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Conversation</span><span>2 replies</span></div>
+                <div class="rq-msg">
+                  <span class="rq-avatar" data-hue="violet">RM</span>
+                  <div class="bod">
+                    <div class="who">Ravi Menon<span>14 Aug 09:40</span></div>
+                    Attaching the register log for 214. The sync job says &ldquo;completed 0 records&rdquo; every fifteen minutes.
+                  </div>
+                </div>
+                <div class="rq-msg">
+                  <span class="rq-avatar" data-hue="teal">DO</span>
+                  <div class="bod">
+                    <div class="who">Devon Okafor<span>14 Aug 10:12</span></div>
+                    Thanks Ravi &mdash; I can reproduce this against your sandbox. &ldquo;Completed 0 records&rdquo; is the tell: the delta cursor is not advancing. Escalating to engineering with the log attached.
+                  </div>
+                </div>
+                <div class="rq-reply">
+                  <div class="rq-muted">Write a reply to Customer Support&hellip;</div>
+                </div>
+              </div>
+
+            </div>
+            <div class="rq-mcf">
+              <span class="rq-muted">Open &middot; with Devon Okafor since 14 Aug</span>
+              <span class="rq-btn grad" data-hue="rose">Send reply</span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -1212,54 +1308,76 @@
         <span class="rq-pill">High <b>1</b></span>
         <span class="rq-clear">Clear all</span>
       </div>
-      <div class="rq-body">
-        <div class="rq-pane rec">
-          <div class="rq-pad">
-            <div class="rq-crumb">Commercial<i>›</i>Northwind Storefront<i>›</i>Getting started<i>›</i><b>Set up your storefront</b></div>
-            <div class="rq-hr"></div>
-            <div class="rq-ttl">TKT-4802</div>
-            <div class="rq-sub">Store 214 register cannot sync inventory after the 3.4 upgrade</div>
-            <div class="rq-wrap"><span class="rq-tag">Incident</span><span class="rq-chip" data-hue="blue">Open</span><span class="rq-chip" data-hue="orange">High</span><span class="rq-tag">Email</span></div>
-            <div class="rq-hr"></div>
-            <div class="rq-facts">
-              <div class="rq-fact"><div class="k">Requester</div><div class="v">Ravi Menon · Store Systems Lead</div></div>
-              <div class="rq-fact"><div class="k">Account</div><div class="v">Lumen Retail Group · Enterprise · 420 seats</div></div>
-              <div class="rq-fact"><div class="k">Queue</div><div class="v">Customer Support</div></div>
-            </div>
-          </div>
-        </div>
+      <div class="rq-body" style="position:relative">
         <div class="rq-pane flex">
-          <div class="rq-grp"><span>How long you have</span></div>
-          <div class="rq-pad">
-            <div class="rq-card">
-              <div class="rq-cardh"><div class="grow"><b>First response</b></div><span class="rq-chip" data-hue="emerald">Met</span></div>
-              <div class="rq-cardb">
-                <div class="rq-facts">
-                  <div class="rq-fact"><div class="k">Target</div><div class="v">1 hour from 14 Aug 09:40</div></div>
-                  <div class="rq-fact"><div class="k">Answered</div><div class="v">14 Aug 10:12 · met with 28m to spare</div></div>
-                </div>
-              </div>
+          <div class="rq-grp"><span>Devon Okafor · today</span><span>9</span></div>
+          <div class="rq-row sel" data-hue="rose"><span class="ic" data-i="inbox"></span>
+            <div class="grow">
+              <div class="t">TKT-4802 · Store 214 register cannot sync inventory after the 3.4 upgrade</div>
+              <div class="s">Ravi Menon · Lumen Retail Group · Customer Support</div>
+              <div class="m"><span class="rq-type">Incident</span><span class="rq-queue">Open · High</span></div>
             </div>
-            <div class="rq-card">
-              <div class="rq-cardh"><div class="grow"><b>Resolution</b></div><span class="rq-chip" data-hue="red">Breached</span></div>
-              <div class="rq-cardb">
-                <div class="rq-facts">
-                  <div class="rq-fact"><div class="k">Target</div><div class="v">8 hours · due 14 Aug 17:40</div></div>
-                  <div class="rq-fact"><div class="k">Now</div><div class="v">Breached 1d 15h ago · still open</div></div>
-                </div>
-              </div>
+            <div class="tr"><span class="rq-due late">1d 15h over</span></div>
+          </div>
+          <div class="rq-row" data-hue="violet"><span class="ic" data-i="folder"></span>
+            <div class="grow">
+              <div class="t">Draft the SLA lesson</div>
+              <div class="s">Basis: task due date · 12 Aug</div>
+              <div class="m"><span class="rq-type">Task</span><span class="rq-queue">4 days over</span></div>
             </div>
-            <div class="rq-banner" data-hue="slate"><div><b>Enterprise — 24×7 · stamped on the ticket</b>Lumen Retail Group is on Enterprise. High: 1h first, 8h resolve, calendar clock.</div></div>
+          </div>
+          <div class="rq-row" data-hue="indigo"><span class="ic" data-i="grad"></span>
+            <div class="grow">
+              <div class="t">Escalation, change and the money questions</div>
+              <div class="s">Basis: course due date · 7 Aug</div>
+              <div class="m"><span class="rq-type">Course</span><span class="rq-queue">9 days over</span></div>
+            </div>
+          </div>
+          <div class="rq-row" data-hue="gray"><span class="ic" data-i="inbox"></span>
+            <div class="grow">
+              <div class="t">6 more assigned to you</div>
+              <div class="s">1 ticket · 1 task · 1 approval · 4 lessons — none past target</div>
+            </div>
           </div>
         </div>
-        <div class="rq-pane dec">
-          <div class="rq-grp"><span>The other two clocks on your day</span></div>
-          <div class="rq-row" data-hue="violet"><span class="ic" data-i="folder"></span><div class="grow"><div class="t">Draft the SLA lesson</div><div class="s">Basis: task due date · 12 Aug · 4 days over</div></div></div>
-          <div class="rq-row" data-hue="indigo"><span class="ic" data-i="grad"></span><div class="grow"><div class="t">Escalation, change and the money questions</div><div class="s">Basis: course due date · 7 Aug · 9 days over</div></div></div>
-          <div class="rq-pad">
-            <div class="rq-muted">One predicate reads all three. Only this one is contractual.</div>
-            <div class="rq-hr"></div>
-            <div class="rq-flex"><span class="rq-btn grad" data-hue="teal">Book 10:00–12:00 today</span></div>
+        <div class="rq-over">
+          <div class="rq-mc" data-hue="rose">
+            <div class="rq-mch"><span class="rail"></span>
+              <div class="grow">
+                <div class="k">TKT-4802 · Lumen Retail Group · Customer Support</div>
+                <h4>Store 214 register cannot sync inventory after the 3.4 upgrade</h4>
+              </div>
+              <span class="x">✕</span>
+            </div>
+            <div class="rq-mcb">
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>State</span><span>Devon Okafor</span></div>
+                <div class="rq-wrap"><span class="rq-tag">Incident</span><span class="rq-chip" data-hue="blue">Open</span><span class="rq-chip" data-hue="orange">High</span><span class="rq-tag">Email</span></div>
+                <div class="rq-facts">
+                  <div class="rq-fact"><div class="k">Requester</div><div class="v">Ravi Menon · Store Systems Lead</div></div>
+                  <div class="rq-fact"><div class="k">Account</div><div class="v">Lumen Retail Group · Enterprise · 420 seats</div></div>
+                  <div class="rq-fact"><div class="k">Raised</div><div class="v">14 Aug 09:40</div></div>
+                </div>
+                <div class="rq-crumb">Commercial<i>›</i>Northwind Storefront<i>›</i>Getting started<i>›</i><b>Set up your storefront</b></div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>How long you have</span><span>Enterprise — 24×7</span></div>
+                <div class="rq-flex"><span class="rq-chip" data-hue="emerald">First response · Met</span><span class="rq-muted">1 hour target · answered 10:12, met with 28m to spare</span></div>
+                <div class="rq-flex"><span class="rq-chip" data-hue="red">Resolution · Breached</span><span class="rq-muted">8 hour target · due 17:40, breached 1d 15h ago</span></div>
+                <div class="rq-banner" data-hue="slate"><div><b>Stamped on the ticket when it arrived</b>Lumen Retail Group is on Enterprise. High: 1h first, 8h resolve, calendar clock — it does not stop overnight.</div></div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Only agents see this</span><span>Your other two clocks</span></div>
+                <div class="rq-msg int"><div class="bod">
+                  <div class="who">One reading, three sources<span>only this one is contractual</span></div>
+                  Draft the SLA lesson is 4 days past its task due date. Escalation, change and the money questions is 9 days past its course due date. Neither is measured against a customer.
+                </div></div>
+              </div>
+            </div>
+            <div class="rq-mcf">
+              <span class="rq-muted">Open · breached 1d 15h ago</span>
+              <span class="rq-btn grad" data-hue="rose">Book 10:00–12:00 today</span>
+            </div>
           </div>
         </div>
       </div>
@@ -1400,68 +1518,87 @@
         <span class="rq-pill">High <b>2</b></span>
         <span class="rq-clear">Clear all</span>
       </div>
-      <div class="rq-body">
-        <div class="rq-pane rec">
-          <div class="rq-pad">
-            <div class="rq-crumb">People<i>›</i>Joining &amp; leaving<i>›</i><b>Offboard someone</b></div>
-            <div class="rq-hr"></div>
-            <div class="rq-wrap"><span class="rq-tag">Service request</span><span class="rq-chip" data-hue="amber">In progress</span><span class="rq-chip" data-hue="orange">High</span><span class="rq-tag">Portal</span></div>
-            <div class="rq-ttl">TKT-4820</div>
-            <div class="rq-sub">Offboarding: Marcus Bell, last working day 21 August</div>
-          </div>
-          <div class="rq-grp"><span>Party</span></div>
-          <div class="rq-pad">
-            <div class="rq-facts">
-              <div class="rq-fact"><div class="k">Requester</div><div class="v">Robert Smith · VP Sales · Chicago HQ</div></div>
-              <div class="rq-fact"><div class="k">Assignee</div><div class="v">Patricia Davis · People Ops</div></div>
-              <div class="rq-fact"><div class="k">Copied</div><div class="v">Emma Williams · Linda Martinez · Alex Rivera</div></div>
-            </div>
-          </div>
-          <div class="rq-grp"><span>Clocks</span></div>
-          <div class="rq-pad">
-            <div class="rq-flex"><span class="rq-chip" data-hue="emerald">First response 14 Aug 10:00 · Met</span></div>
-            <div class="rq-flex"><span class="rq-chip" data-hue="red">Resolution 15 Aug · breached</span></div>
-            <div class="rq-muted">Internal staff requests · high: 4h first, 16h resolve, business hours.</div>
-          </div>
-          <div class="rq-grp"><span>Links</span></div>
-          <div class="rq-empty"><b>Nothing linked</b>No return, no unit, no clearance record.</div>
-        </div>
+      <div class="rq-body" style="position:relative">
         <div class="rq-pane flex">
-          <div class="rq-grp"><span>What Robert Smith filled in</span><span>Offboard someone · Portal · 14 Aug 09:35</span></div>
-          <div class="rq-pad">
-            <div class="rq-facts">
-              <div class="rq-fact"><div class="k">Who is leaving</div><div class="v">Marcus Bell · typed in, not picked from the directory</div></div>
-              <div class="rq-fact"><div class="k">Last working day</div><div class="v">21 August</div></div>
-              <div class="rq-fact"><div class="k">Reason</div><div class="v">Resignation</div></div>
-              <div class="rq-fact"><div class="k">Immediate revocation</div><div class="v">No</div></div>
-              <div class="rq-fact"><div class="k">Mailbox</div><div class="v">Delegate to Robert Smith for 90 days</div></div>
-              <div class="rq-fact"><div class="k">Equipment</div><div class="v">Handing back in person</div></div>
+          <div class="rq-grp"><span>Assigned to Patricia Davis</span><span>5</span></div>
+          <div class="rq-row sel" data-hue="rose"><span class="ic" data-i="inbox"></span>
+            <div class="grow">
+              <div class="t">TKT-4820 · Offboarding: Marcus Bell, last working day 21 August</div>
+              <div class="s">Robert Smith · VP Sales · People Ops</div>
+              <div class="m"><span class="rq-type">Request</span><span class="rq-queue">In progress · High</span></div>
             </div>
-            <div class="rq-muted rq-mono">Stored on the record. The requester can see these.</div>
-            <div class="rq-hr"></div>
-            <div class="rq-banner" data-hue="amber"><div><b>The form asks how equipment comes back, never which units.</b>Nothing on this record names a unit, a seat or an enrolment.</div></div>
+            <div class="tr"><span class="rq-due late">breached</span></div>
           </div>
-          <div class="rq-grp"><span>Guidance from the address</span></div>
-          <div class="rq-pad">
-            <div class="rq-card">
-              <div class="rq-cardh"><div class="rq-tile" data-hue="blue" data-i="package">GD</div><div class="grow"><div class="rq-ttl">Return Northwind equipment</div><div class="rq-sub">Guide · Published · 4 min · referenced by 14 catalog items and one lesson</div></div></div>
-              <div class="rq-cardb rq-muted">Prepaid label, wipe confirmation and the asset record hand-back. Required within 5 days of a leave date.</div>
+          <div class="rq-row" data-hue="rose"><span class="ic" data-i="inbox"></span>
+            <div class="grow">
+              <div class="t">TKT-4817 · Adobe Creative Cloud renewal — 14 seats due 30 September</div>
+              <div class="s">Jennifer Lopez · Procurement</div>
+              <div class="m"><span class="rq-type">Request</span><span class="rq-queue">Open · renewal, software, cost-saving</span></div>
+            </div>
+          </div>
+          <div class="rq-row" data-hue="gray"><span class="ic" data-i="inbox"></span>
+            <div class="grow">
+              <div class="t">3 more assigned to you</div>
+              <div class="s">1 ticket · 1 task · 1 lesson</div>
             </div>
           </div>
         </div>
-        <div class="rq-pane dec">
-          <div class="rq-pad"><div class="rq-view"><span class="on">Customer-visible</span><span>Internal note</span></div></div>
-          <div class="rq-row" data-hue="emerald"><span class="ic" data-i="package"></span><div class="grow"><div class="t">Robert Smith · 14 Aug 09:35</div><div class="s">Amicable departure, going to a non-competing company. Standard process is fine.</div></div></div>
-          <div class="rq-row" data-hue="emerald"><span class="ic" data-i="package"></span><div class="grow"><div class="t">Patricia Davis · 14 Aug 10:00</div><div class="s">Robert — the clearance chain has started. I will confirm the final date with you before IT revokes anything.</div></div></div>
-          <div class="rq-row" data-hue="slate"><span class="ic" data-i="users"></span><div class="grow"><div class="t">Emma Williams · 15 Aug 11:30 · Internal</div><div class="s">Privileged access list pulled: Salesforce admin, the reporting console and the shared sales drive. All three scheduled for 21 August 18:00.</div></div></div>
-          <div class="rq-row" data-hue="slate"><span class="ic" data-i="users"></span><div class="grow"><div class="t">Alex Rivera · 16 Aug 08:40 · Internal</div><div class="s">Resolution target went past on the 15th. The work is date-bound to the 21st, but the record says late.</div></div></div>
-          <div class="rq-grp"><span>Before this can close</span><span>1 of 5 clear</span></div>
-          <div class="rq-row" data-hue="emerald"><span class="ic" data-i="package"></span><div class="grow"><div class="t">First response — sent 14 Aug 10:00</div></div></div>
-          <div class="rq-row" data-hue="red"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">Units returned — no unit named</div><div class="s">Emma Williams</div></div></div>
-          <div class="rq-row" data-hue="red"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">Seats released — no seat named</div><div class="s">Emma Williams</div></div></div>
-          <div class="rq-row" data-hue="amber"><span class="ic" data-i="check"></span><div class="grow"><div class="t">Access revoked — 3 scheduled for 21 Aug 18:00</div><div class="s">Emma Williams</div></div></div>
-          <div class="rq-row" data-hue="red"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">Date confirmed with Robert Smith — not confirmed</div><div class="s">Patricia Davis</div></div></div>
-          <div class="rq-pad"><div class="rq-flex"><span class="rq-muted">1 of 5 clear</span><span class="rq-btn off">Resolve</span></div></div>
+        <div class="rq-over">
+          <div class="rq-mc wide" data-hue="rose">
+            <div class="rq-mch"><span class="rail"></span>
+              <div class="grow">
+                <div class="k">TKT-4820 · People Ops · raised by Robert Smith</div>
+                <h4>Offboarding: Marcus Bell, last working day 21 August</h4>
+              </div>
+              <span class="x">✕</span>
+            </div>
+            <div class="rq-mcb">
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>State</span><span>Patricia Davis</span></div>
+                <div class="rq-wrap"><span class="rq-tag">Service request</span><span class="rq-chip" data-hue="amber">In progress</span><span class="rq-chip" data-hue="orange">High</span><span class="rq-chip" data-hue="emerald">First response 14 Aug 10:00 · Met</span><span class="rq-chip" data-hue="red">Resolution 15 Aug · breached</span></div>
+                <div class="rq-crumb">People<i>›</i>Joining &amp; leaving<i>›</i><b>Offboard someone</b></div>
+                <div class="rq-facts">
+                  <div class="rq-fact"><div class="k">Requester</div><div class="v">Robert Smith · VP Sales · Chicago HQ</div></div>
+                  <div class="rq-fact"><div class="k">Assignee</div><div class="v">Patricia Davis · copied: Emma Williams, Linda Martinez, Alex Rivera</div></div>
+                </div>
+                <div class="rq-muted">Internal staff requests · high: 4h first, 16h resolve, business hours. Nothing is linked to this record — no return, no unit, no clearance record.</div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>What Robert Smith filled in</span><span>Offboard someone · 14 Aug 09:35</span></div>
+                <div class="rq-facts">
+                  <div class="rq-fact"><div class="k">Who is leaving</div><div class="v">Marcus Bell · typed in, not picked from the directory</div></div>
+                  <div class="rq-fact"><div class="k">Last working day</div><div class="v">21 August</div></div>
+                  <div class="rq-fact"><div class="k">Reason</div><div class="v">Resignation · no immediate revocation</div></div>
+                  <div class="rq-fact"><div class="k">Mailbox</div><div class="v">Delegate to Robert Smith for 90 days</div></div>
+                  <div class="rq-fact"><div class="k">Equipment</div><div class="v">Handing back in person</div></div>
+                </div>
+                <div class="rq-banner" data-hue="amber"><div><b>The form asks how equipment comes back, never which units.</b>Nothing on this record names a unit, a seat or an enrolment.</div></div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>The conversation</span><span>2 of 4 · 14–16 Aug</span></div>
+                <div class="rq-msg"><span class="rq-avatar">PD</span><div class="bod">
+                  <div class="who">Patricia Davis<span>14 Aug 10:00 · customer</span></div>
+                  Robert — the clearance chain has started. I will confirm the final date with you before IT revokes anything.
+                </div></div>
+                <div class="rq-msg int"><span class="rq-avatar">AR</span><div class="bod">
+                  <div class="who">Alex Rivera<span>16 Aug 08:40 · only agents see this</span></div>
+                  Resolution target went past on the 15th. The work is date-bound to the 21st, but the record says late.
+                </div></div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Before this can close</span><span>1 of 5 clear</span></div>
+                <div class="rq-row" data-hue="emerald"><span class="ic" data-i="package"></span><div class="grow"><div class="t">First response — sent 14 Aug 10:00</div></div></div>
+                <div class="rq-row" data-hue="red"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">Units returned — no unit named</div><div class="s">Emma Williams</div></div></div>
+                <div class="rq-row" data-hue="red"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">Seats released — no seat named</div><div class="s">Emma Williams</div></div></div>
+                <div class="rq-row" data-hue="amber"><span class="ic" data-i="check"></span><div class="grow"><div class="t">Access revoked — 3 scheduled for 21 Aug 18:00</div><div class="s">Emma Williams</div></div></div>
+                <div class="rq-row" data-hue="red"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">Date confirmed with Robert Smith — not confirmed</div><div class="s">Patricia Davis</div></div></div>
+              </div>
+            </div>
+            <div class="rq-mcf">
+              <span class="rq-muted">In progress · 1 of 5 clear · resolution breached</span>
+              <span class="rq-btn grad" data-hue="rose">Confirm the date with Robert Smith</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -1511,67 +1648,67 @@
         <span class="rq-pill">People Ops <b>3</b></span>
         <span class="rq-clear">Clear all</span>
       </div>
-      <div class="rq-body">
-        <div class="rq-pane rec">
-          <div class="rq-pad">
-            <div class="rq-crumb">People<i>›</i>Joining &amp; leaving<i>›</i><b>Offboard someone</b></div>
-          </div>
-          <div class="rq-grp"><span>Resolution</span></div>
-          <div class="rq-pad">
-            <div class="rq-opt" data-hue="emerald"><div class="g">✓</div><div class="grow"><div class="t">Completed as asked</div><div class="s">Marcus Bell left on 21 August.</div></div></div>
-            <div class="rq-opt" data-hue="gray"><div class="g">·</div><div class="grow"><div class="t">Completed with exceptions</div></div></div>
-            <div class="rq-opt" data-hue="gray"><div class="g">·</div><div class="grow"><div class="t">Cancelled</div></div></div>
-            <div class="rq-opt" data-hue="gray"><div class="g">+</div><div class="grow"><div class="t">Write one</div></div></div>
-          </div>
-          <div class="rq-grp"><span>Clocks, frozen</span></div>
-          <div class="rq-pad">
-            <div class="rq-facts">
-              <div class="rq-fact"><div class="k">Resolved</div><div class="v">23 Aug 11:20 · Patricia Davis</div></div>
-              <div class="rq-fact"><div class="k">First response</div><div class="v">14 Aug 10:00 · Met · target 14 Aug 13:35</div></div>
-              <div class="rq-fact"><div class="k">Resolution</div><div class="v">23 Aug 11:20 · Missed · target 15 Aug 02:15</div></div>
+      <div class="rq-body" style="position:relative">
+        <div class="rq-pane flex">
+          <div class="rq-grp"><span>Resolved, not confirmed</span><span>1</span></div>
+          <div class="rq-row sel" data-hue="rose"><span class="ic" data-i="inbox"></span>
+            <div class="grow">
+              <div class="t">TKT-4820 · Offboarding: Marcus Bell, last working day 21 August</div>
+              <div class="s">Robert Smith · VP Sales · People Ops</div>
+              <div class="m"><span class="rq-type">Request</span><span class="rq-queue">Resolving · High</span></div>
             </div>
-            <div class="rq-muted">Frozen against the moment it was resolved. Editing this record later does not move the verdict.</div>
-            <div class="rq-hr"></div>
-            <div class="rq-flex"><span class="rq-btn grad" data-hue="emerald">Resolve · notify Robert Smith</span><span class="rq-btn">Back</span></div>
+            <div class="tr"><span class="rq-badge" data-hue="red">Missed</span></div>
+          </div>
+          <div class="rq-row" data-hue="gray"><span class="ic" data-i="inbox"></span>
+            <div class="grow">
+              <div class="t">4 more assigned to you</div>
+              <div class="s">2 tickets · 1 task · 1 lesson</div>
+            </div>
           </div>
         </div>
-        <div class="rq-pane flex">
-          <div class="rq-grp"><span>What Robert Smith sees</span></div>
-          <div class="rq-pad">
-            <div class="rq-card">
-              <div class="rq-cardh"><div class="rq-tile" data-hue="rose">TK</div><div class="grow"><div class="rq-ttl">TKT-4820 · Resolved 23 Aug 11:20 by Patricia Davis</div><div class="rq-sub">Offboarding: Marcus Bell, last working day 21 August</div></div><span class="rq-chip" data-hue="emerald">Resolved</span></div>
-              <div class="rq-cardb">
-                <div class="rq-grp"><span>What you told us</span></div>
-                <div class="rq-muted">Resigned Tuesday. Sales, Chicago, reports to Robert Smith. Needs access revoked at end of day on the 21st, laptop and badge collected, and his pipeline reassigned.</div>
-                <div class="rq-hr"></div>
-                <div class="rq-grp"><span>The answer</span></div>
-                <div class="rq-muted">Access to Salesforce admin, the reporting console and the shared sales drive was revoked on 21 August at 18:00. The mailbox is delegated to you for 90 days.</div>
-                <div class="rq-hr"></div>
-                <div class="rq-grp"><span>Did this answer it?</span></div>
-                <div class="rq-wrap">
-                  <span class="rq-chip" data-hue="emerald">Great</span>
-                  <span class="rq-chip" data-hue="lime">Good</span>
-                  <span class="rq-chip" data-hue="amber">OK</span>
-                  <span class="rq-chip" data-hue="orange">Bad</span>
-                  <span class="rq-chip" data-hue="red">Awful</span>
+        <div class="rq-over">
+          <div class="rq-mc" data-hue="emerald">
+            <div class="rq-mch"><span class="rail"></span>
+              <div class="grow">
+                <div class="k">TKT-4820 · People Ops · resolving</div>
+                <h4>Offboarding: Marcus Bell, last working day 21 August</h4>
+              </div>
+              <span class="x">✕</span>
+            </div>
+            <div class="rq-mcb">
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>What happened</span><span>Patricia Davis</span></div>
+                <div class="rq-opt" data-hue="emerald"><div class="g">✓</div><div class="grow"><div class="t">Completed as asked</div><div class="s">Marcus Bell left on 21 August.</div></div></div>
+                <div class="rq-muted">Instead: Completed with exceptions · Cancelled · write one.</div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>What Robert Smith will read</span><span>Sent on resolve</span></div>
+                <div class="rq-msg"><span class="rq-avatar">PD</span><div class="bod">
+                  <div class="who">Patricia Davis<span>23 Aug 11:20 · customer</span></div>
+                  Access to Salesforce admin, the reporting console and the shared sales drive was revoked on 21 August at 18:00. The mailbox is delegated to you for 90 days.
+                </div></div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Clocks, frozen</span><span>23 Aug 11:20</span></div>
+                <div class="rq-facts">
+                  <div class="rq-fact"><div class="k">First response</div><div class="v">14 Aug 10:00 · Met · target 14 Aug 13:35</div></div>
+                  <div class="rq-fact"><div class="k">Resolution</div><div class="v">23 Aug 11:20 · Missed · target 15 Aug 02:15</div></div>
                 </div>
-                <div class="rq-hr"></div>
-                <div class="rq-flex"><span class="rq-muted grow">Waiting on you.</span><span class="rq-btn">Reopen · 14 days left</span><span class="rq-btn grad" data-hue="rose">Reply</span></div>
+                <div class="rq-muted rq-mono">Read at the moment the button is pressed. Editing this record later does not move the verdict.</div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Only agents see this</span><span>What the estate says changed</span></div>
+                <div class="rq-row" data-hue="red"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">Units returned · 0</div><div class="s">No unit changed status against this record.</div></div></div>
+                <div class="rq-row" data-hue="red"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">Seats released · 0</div><div class="s">No allocation was removed against this record.</div></div></div>
+                <div class="rq-row" data-hue="amber"><span class="ic" data-i="check"></span><div class="grow"><div class="t">Access revoked · 3</div><div class="s">Recorded by Emma Williams on the thread, not on a record.</div></div></div>
+                <div class="rq-row" data-hue="red"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">Wipe attested · none</div><div class="s">No certificate of destruction exists.</div></div></div>
+                <div class="rq-banner" data-hue="red"><div><b>“Resolved” is the only evidence this departure produced.</b>Nothing downstream of the ticket moved.</div></div>
               </div>
             </div>
-          </div>
-        </div>
-        <div class="rq-pane dec">
-          <div class="rq-grp"><span>What the estate says changed</span></div>
-          <div class="rq-row" data-hue="red"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">Units returned · 0</div><div class="s">No unit changed status against this record.</div></div></div>
-          <div class="rq-row" data-hue="red"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">Seats released · 0</div><div class="s">No allocation was removed against this record.</div></div></div>
-          <div class="rq-row" data-hue="amber"><span class="ic" data-i="check"></span><div class="grow"><div class="t">Access revoked · 3</div><div class="s">Recorded by Emma Williams on the thread, not on a record.</div></div></div>
-          <div class="rq-row" data-hue="red"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">Wipe attested · none</div><div class="s">No certificate of destruction exists.</div></div></div>
-          <div class="rq-pad">
-            <div class="rq-banner" data-hue="red"><div><b>“Resolved” is the only evidence this departure produced.</b>Nothing downstream of the ticket moved.</div></div>
-            <div class="rq-hr"></div>
-            <div class="rq-opt" data-hue="emerald"><div class="g">U</div><div class="grow"><div class="t">Record the unit hand-back</div><div class="s">Opens the estate filtered to Chicago HQ · Sales</div></div><div class="chev">›</div></div>
-            <div class="rq-opt" data-hue="pink"><div class="g">S</div><div class="grow"><div class="t">Release the named seats</div><div class="s">Sales Cloud Enterprise · Figma Organization</div></div><div class="chev">›</div></div>
+            <div class="rq-mcf">
+              <span class="rq-muted">Resolution Missed · 3 of 4 checks empty</span>
+              <span class="rq-btn grad" data-hue="emerald">Resolve · notify Robert Smith</span>
+            </div>
           </div>
         </div>
       </div>
@@ -1799,51 +1936,68 @@
         <span class="rq-pill">Support Agent <b>4</b></span>
         <span class="rq-clear">Clear all</span>
       </div>
-      <div class="rq-body">
-        <div class="rq-pane rec">
-          <div class="rq-pad">
-            <div class="rq-crumb">Commercial<i>›</i>Northwind Storefront<i>›</i>Getting started<i>›</i><b>Set up your storefront</b></div>
-            <div class="rq-hr"></div>
-            <div class="rq-ttl">TKT-4805</div>
-            <div class="rq-sub">Bulk catalog import stalls at 40% for files over 20,000 rows</div>
-            <div class="rq-wrap"><span class="rq-tag">Incident</span><span class="rq-chip" data-hue="blue">Open</span><span class="rq-chip" data-hue="amber">Medium</span></div>
-            <div class="rq-hr"></div>
-            <div class="rq-facts">
-              <div class="rq-fact"><div class="k">Requester</div><div class="v">Mei Tanaka · Halcyon Clinical · Enterprise</div></div>
-              <div class="rq-fact"><div class="k">First response</div><div class="v">due 12:40 · 1h 40m left</div></div>
+      <div class="rq-body" style="position:relative">
+        <div class="rq-pane flex">
+          <div class="rq-grp"><span>Northwind Storefront · assigned to Sam Whitfield</span><span>1</span></div>
+          <div class="rq-row sel" data-hue="rose"><span class="ic" data-i="inbox"></span>
+            <div class="grow">
+              <div class="t">TKT-4805 · Bulk catalog import stalls at 40% for files over 20,000 rows</div>
+              <div class="s">Mei Tanaka · Halcyon Clinical · Customer Support</div>
+              <div class="m"><span class="rq-type">Incident</span><span class="rq-queue">Open · Medium</span></div>
+            </div>
+            <div class="tr"><span class="rq-due risk">12:40</span></div>
+          </div>
+          <div class="rq-row" data-hue="indigo"><span class="ic" data-i="grad"></span>
+            <div class="grow">
+              <div class="t">4 lessons · Northwind Storefront: launch in a week</div>
+              <div class="s">Support Agent · due 11 Sep</div>
             </div>
           </div>
         </div>
-        <div class="rq-pane flex">
-          <div class="rq-grp"><span>Guidance from the address</span><span>Attach another</span></div>
-          <div class="rq-pad">
-            <div class="rq-card">
-              <div class="rq-cardh"><div class="rq-tile" data-hue="blue">GD</div><div class="grow"><div class="rq-ttl">Launch your first Northwind storefront</div><div class="rq-sub">Guide · Published · Lisa Park · 9 min · 12,480 views · updated 11 Aug</div></div></div>
-              <div class="rq-cardb">
-                <div class="rq-muted">The only atom this address holds. It covers first-run setup, not import limits.</div>
-                <div class="rq-hr"></div>
-                <div class="rq-muted">Also referenced by · Set up your storefront · lesson 1 of Northwind Storefront: launch in a week, module Stand up the storefront.</div>
+        <div class="rq-over">
+          <div class="rq-mc" data-hue="rose">
+            <div class="rq-mch"><span class="rail"></span>
+              <div class="grow">
+                <div class="k">TKT-4805 · Halcyon Clinical · Customer Support</div>
+                <h4>Bulk catalog import stalls at 40% for files over 20,000 rows</h4>
+              </div>
+              <span class="x">✕</span>
+            </div>
+            <div class="rq-mcb">
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>State</span><span>Sam Whitfield</span></div>
+                <div class="rq-wrap"><span class="rq-tag">Incident</span><span class="rq-chip" data-hue="blue">Open</span><span class="rq-chip" data-hue="amber">Medium</span><span class="rq-chip" data-hue="gray">Customer Support</span><span class="rq-chip" data-hue="amber">First response due 12:40 · 1h 40m left</span></div>
+                <div class="rq-crumb">Commercial<i>›</i>Northwind Storefront<i>›</i>Getting started<i>›</i><b>Set up your storefront</b></div>
+                <div class="rq-muted">Mei Tanaka · Clinical Systems · contact at Halcyon Clinical · Enterprise.</div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>What Mei Tanaka described</span><span>16 Aug 08:40</span></div>
+                <div class="rq-msg"><span class="rq-avatar">MT</span><div class="bod">
+                  <div class="who">Mei Tanaka<span>08:40 · customer</span></div>
+                  Our clinical supplies catalog is 31,000 SKUs. The import gets to about 40% and then sits there — no error, no progress. Splitting the file into three works, but we have to do this weekly and the manual split is not sustainable. Third time this month. Happy to jump on a call if it helps to see it live.
+                </div></div>
+                <div class="rq-msg int"><span class="rq-avatar">LP</span><div class="bod">
+                  <div class="who">Lisa Park<span>08:52 · only agents see this</span></div>
+                  Sam, this is a good first enterprise ticket for you — the guide Import your product catalog covers the row-count ceiling and Mei has already done the workaround. Read it before you reply.
+                </div></div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Only agents see this</span><span>What this address holds</span></div>
+                <div class="rq-opt" data-hue="blue"><div class="g">GD</div><div class="grow"><div class="t">Launch your first Northwind storefront</div><div class="s">Lisa Park · 9 min · covers first-run setup, not import limits</div></div><div class="chev">›</div></div>
+                <div class="rq-banner" data-hue="amber"><div><b>The guide Lisa Park named is not on this address.</b>Import your product catalog sits on Product import failed or dropped rows and five other items — attach it, or move this record to that address.</div></div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Your reply</span><span>First response stamps once</span></div>
+                <div class="rq-reply">
+                  <div class="tabs"><span class="on">Mei Tanaka sees this</span><span>Only agents see it</span></div>
+                  <div>Write to Mei Tanaka…</div>
+                </div>
               </div>
             </div>
-            <div class="rq-banner" data-hue="amber"><div><b>The guide Lisa Park named is not on this address.</b>Import your product catalog sits on Product import failed or dropped rows and five other items.</div></div>
-            <div class="rq-opt" data-hue="blue"><div class="g">GD</div><div class="grow"><div class="t">Import your product catalog</div><div class="s">Guide · Draft · Nadia Haddad · 7 min · 615 views · 41 helpful, 9 not</div></div><div class="chev">›</div></div>
-            <div class="rq-flex"><span class="rq-btn">Attach it to this record</span><span class="rq-btn">Move this record to that address</span></div>
-          </div>
-          <div class="rq-grp"><span>Known errors on this branch</span><span>2</span></div>
-          <div class="rq-row" data-hue="fuchsia"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">PRB-201 · Checkout service returns 502 under sustained peak load</div><div class="s">Known error · workaround not published to the portal · Priya Raman</div></div><div class="tr"><span class="rq-btn ghost">Attach</span></div></div>
-          <div class="rq-row" data-hue="fuchsia"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">PRB-202 · Register sync silently drops updates for tenants created before 2023</div><div class="s">Investigating · no workaround · Priya Raman</div></div><div class="tr"><span class="rq-btn ghost">Attach</span></div></div>
-          <div class="rq-pad"><div class="rq-flex"><span class="rq-btn">Cite in reply</span><span class="rq-btn">Attach to the record</span><span class="rq-btn">Flag a gap for Studio</span></div></div>
-        </div>
-        <div class="rq-pane dec">
-          <div class="rq-grp"><span>Thread</span></div>
-          <div class="rq-row" data-hue="emerald"><span class="ic" data-i="package"></span><div class="grow"><div class="t">Mei Tanaka · 08:40 · Customer</div><div class="s">Third time this month. Happy to jump on a call if it helps to see it live.</div></div></div>
-          <div class="rq-row" data-hue="slate"><span class="ic" data-i="users"></span><div class="grow"><div class="t">Lisa Park · 08:52 · Internal</div><div class="s">Sam, this is a good first enterprise ticket for you — the import guide (Import your product catalog) covers the row-count ceiling and Mei has already done the workaround. Read it before you reply.</div></div></div>
-          <div class="rq-pad">
-            <div class="rq-card"><div class="rq-cardb">
-              <div class="rq-muted">Write to Mei Tanaka…</div>
-              <div class="rq-hr"></div>
-              <div class="rq-flex"><span class="rq-muted grow rq-mono">First response stamps once. Target 12:40.</span><span class="rq-btn grad" data-hue="rose">Send</span></div>
-            </div></div>
+            <div class="rq-mcf">
+              <span class="rq-muted">Open · first response due 12:40</span>
+              <span class="rq-btn grad" data-hue="rose">Send the first response</span>
+            </div>
           </div>
         </div>
       </div>
@@ -1894,49 +2048,69 @@
         <span class="rq-pill">Medium <b>1</b></span>
         <span class="rq-clear">Clear all</span>
       </div>
-      <div class="rq-body">
-        <div class="rq-pane rec">
-          <div class="rq-pad">
-            <div class="rq-crumb">Commercial<i>›</i>Northwind Storefront<i>›</i>Getting started<i>›</i><b>Set up your storefront</b></div>
-            <div class="rq-hr"></div>
-            <div class="rq-ttl">TKT-4805</div>
-            <div class="rq-sub">Bulk catalog import stalls at 40% for files over 20,000 rows</div>
-            <div class="rq-hr"></div>
-            <div class="rq-flex"><span class="rq-chip" data-hue="emerald">First response 11:04 · Met · target 12:40</span></div>
-            <div class="rq-flex"><span class="rq-chip" data-hue="emerald">Resolution due Mon 17 Aug 08:40 · 21h left</span></div>
-            <div class="rq-muted">Enterprise — 24×7 · from Halcyon Clinical’s plan.</div>
-          </div>
-        </div>
+      <div class="rq-body" style="position:relative">
         <div class="rq-pane flex">
-          <div class="rq-pad"><div class="rq-view"><span class="on">Customer-visible</span><span>Internal note</span></div></div>
-          <div class="rq-row" data-hue="emerald"><span class="ic" data-i="package"></span><div class="grow"><div class="t">Mei Tanaka · 08:40 · Customer</div><div class="s">Third time this month. Happy to jump on a call if it helps to see it live.</div></div></div>
-          <div class="rq-row" data-hue="slate"><span class="ic" data-i="users"></span><div class="grow"><div class="t">Lisa Park · 08:52 · Internal</div><div class="s">Sam, this is a good first enterprise ticket for you — the import guide (Import your product catalog) covers the row-count ceiling and Mei has already done the workaround. Read it before you reply.</div></div></div>
-          <div class="rq-row sel" data-hue="emerald"><span class="ic" data-i="package"></span>
+          <div class="rq-grp"><span>Assigned to Sam Whitfield</span><span>5</span></div>
+          <div class="rq-row sel" data-hue="rose"><span class="ic" data-i="inbox"></span>
             <div class="grow">
-              <div class="t">Sam Whitfield · 11:04 · Customer-visible</div>
-              <div class="s">Hello Mei — the import holds above roughly 20,000 rows on a single file. Splitting is the right workaround for now, and the guide below has the exact steps plus how to read the validation report. I have asked engineering for the row-count ceiling to be lifted and will come back to you on Monday.</div>
-              <div class="m"><span class="rq-type">Cites</span><span class="rq-queue">Import your product catalog</span></div>
+              <div class="t">TKT-4805 · Bulk catalog import stalls at 40% for files over 20,000 rows</div>
+              <div class="s">Mei Tanaka · Halcyon Clinical · Customer Support</div>
+              <div class="m"><span class="rq-type">Incident</span><span class="rq-queue">Open · Medium</span></div>
+            </div>
+            <div class="tr"><span class="rq-badge" data-hue="emerald">Met</span></div>
+          </div>
+          <div class="rq-row" data-hue="indigo"><span class="ic" data-i="grad"></span>
+            <div class="grow">
+              <div class="t">4 lessons · Northwind Storefront: launch in a week</div>
+              <div class="s">Support Agent · due 11 Sep</div>
             </div>
           </div>
-          <div class="rq-pad">
-            <div class="rq-banner" data-hue="amber"><div><b>The citation is on the reply, not in it.</b>Mei receives a link to the guide. Nothing is copied into the thread.</div></div>
-            <div class="rq-hr"></div>
-            <div class="rq-opt" data-hue="gray"><div class="g">◦</div><div class="grow"><div class="t">Waiting on no one</div><div class="s">The clock pauses only while this names somebody.</div></div></div>
-            <div class="rq-opt" data-hue="rose"><div class="g">V</div><div class="grow"><div class="t">Halcyon Clinical — Mei Tanaka</div></div></div>
-            <div class="rq-opt" data-hue="rose"><div class="g">E</div><div class="grow"><div class="t">Engineering Escalations</div></div></div>
-          </div>
         </div>
-        <div class="rq-pane dec">
-          <div class="rq-grp"><span>Before this can close</span><span>3 of 5 clear</span></div>
-          <div class="rq-row" data-hue="emerald"><span class="ic" data-i="package"></span><div class="grow"><div class="t">First response — sent 11:04</div><div class="s">Met against 12:40 · Sam Whitfield</div></div></div>
-          <div class="rq-row" data-hue="emerald"><span class="ic" data-i="package"></span><div class="grow"><div class="t">Answer cited — 1 atom cited</div><div class="s">Import your product catalog</div></div></div>
-          <div class="rq-row" data-hue="gray"><span class="ic" data-i="filter"></span><div class="grow"><div class="t">Requester confirmed — not asked</div></div></div>
-          <div class="rq-row" data-hue="emerald"><span class="ic" data-i="package"></span><div class="grow"><div class="t">Provisioning recorded — none required</div></div></div>
-          <div class="rq-row" data-hue="amber"><span class="ic" data-i="check"></span><div class="grow"><div class="t">Pattern named — 6 records on Getting started in 15 days, none named</div><div class="s">Lisa Park</div></div></div>
-          <div class="rq-pad">
-            <div class="rq-banner" data-hue="amber"><div><b>Import your product catalog is a draft.</b>Citing it answers Mei. Publishing it deflects the next one — Nadia Haddad owns it.</div></div>
-            <div class="rq-hr"></div>
-            <div class="rq-flex"><span class="rq-muted grow">3 of 5 clear</span><span class="rq-btn grad" data-hue="emerald">Resolve</span></div>
+        <div class="rq-over">
+          <div class="rq-mc" data-hue="rose">
+            <div class="rq-mch"><span class="rail"></span>
+              <div class="grow">
+                <div class="k">TKT-4805 · Halcyon Clinical · Customer Support</div>
+                <h4>Bulk catalog import stalls at 40% for files over 20,000 rows</h4>
+              </div>
+              <span class="x">✕</span>
+            </div>
+            <div class="rq-mcb">
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>State</span><span>Sam Whitfield</span></div>
+                <div class="rq-wrap"><span class="rq-tag">Incident</span><span class="rq-chip" data-hue="blue">Open</span><span class="rq-chip" data-hue="emerald">First response 11:04 · Met against 12:40</span><span class="rq-chip" data-hue="emerald">Resolution Mon 17 Aug 08:40 · 21h left</span></div>
+                <div class="rq-muted">Enterprise — 24×7 · from Halcyon Clinical’s plan. Waiting on no one, so the clock runs.</div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>The conversation</span><span>16 Aug</span></div>
+                <div class="rq-msg"><span class="rq-avatar">MT</span><div class="bod">
+                  <div class="who">Mei Tanaka<span>08:40 · customer</span></div>
+                  Third time this month. Happy to jump on a call if it helps to see it live.
+                </div></div>
+                <div class="rq-msg int"><span class="rq-avatar">LP</span><div class="bod">
+                  <div class="who">Lisa Park<span>08:52 · only agents see this</span></div>
+                  Sam, this is a good first enterprise ticket for you — the guide Import your product catalog covers the row-count ceiling and Mei has already done the workaround. Read it before you reply.
+                </div></div>
+                <div class="rq-msg"><span class="rq-avatar">SW</span><div class="bod">
+                  <div class="who">Sam Whitfield<span>11:04 · customer · first response</span></div>
+                  Hello Mei — the import holds above roughly 20,000 rows on a single file. Splitting is the right workaround for now, and the guide below has the exact steps plus how to read the validation report. I have asked engineering for the row-count ceiling to be lifted and will come back to you on Monday.
+                  <div class="rq-wrap" style="margin-top:6px"><span class="rq-chip" data-hue="blue">Import your product catalog · 7 min</span></div>
+                </div></div>
+                <div class="rq-muted rq-mono">Mei received a link. Nothing was copied into the thread.</div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Before this can close</span><span>3 of 5 clear</span></div>
+                <div class="rq-row" data-hue="emerald"><span class="ic" data-i="package"></span><div class="grow"><div class="t">First response — sent 11:04</div><div class="s">Met against 12:40 · Sam Whitfield</div></div></div>
+                <div class="rq-row" data-hue="emerald"><span class="ic" data-i="package"></span><div class="grow"><div class="t">Answer linked — Import your product catalog</div><div class="s">Sam Whitfield</div></div></div>
+                <div class="rq-row" data-hue="gray"><span class="ic" data-i="filter"></span><div class="grow"><div class="t">Requester confirmed — not asked</div></div></div>
+                <div class="rq-row" data-hue="emerald"><span class="ic" data-i="package"></span><div class="grow"><div class="t">Provisioning recorded — none required</div></div></div>
+                <div class="rq-row" data-hue="amber"><span class="ic" data-i="check"></span><div class="grow"><div class="t">Pattern named — 6 records on Getting started in 15 days, none named</div><div class="s">Lisa Park</div></div></div>
+              </div>
+            </div>
+            <div class="rq-mcf">
+              <span class="rq-muted">3 of 5 clear · waiting on no one</span>
+              <span class="rq-btn grad" data-hue="emerald">Resolve</span>
+            </div>
           </div>
         </div>
       </div>
@@ -1987,40 +2161,53 @@
         <span class="rq-pill">Last 15 days <b>6</b></span>
         <span class="rq-clear">Clear all</span>
       </div>
-      <div class="rq-body">
-        <div class="rq-pane rec">
-          <div class="rq-grp"><span>Linked to TKT-4805</span><span>0</span></div>
-          <div class="rq-empty"><b>Nothing linked</b>No problem, no change, no task and no other record names this one.</div>
-          <div class="rq-pad">
-            <div class="rq-crumb">Commercial<i>›</i>Northwind Storefront<i>›</i>Getting started<i>›</i><b>Product import failed or dropped rows</b></div>
-            <div class="rq-hr"></div>
-            <div class="rq-muted">Resolved 16 Aug 11:48 · Workaround given · cites Import your product catalog.</div>
-          </div>
-        </div>
+      <div class="rq-body" style="position:relative">
         <div class="rq-pane flex">
-          <div class="rq-pad">
-            <div class="rq-stat on" data-hue="rose"><div class="n">6</div><div class="l">Records on Commercial › Northwind Storefront › Getting started in 15 days</div></div>
-          </div>
+          <div class="rq-grp"><span>Commercial › Northwind Storefront › Getting started · last 15 days</span><span>6</span></div>
           <div class="rq-row" data-hue="rose"><span class="ic" data-i="inbox"></span><div class="grow"><div class="t">TKT-4811 · Storefront admin session times out after five minutes on Safari</div><div class="s">Ravi Menon · Lumen Retail Group · 1 Aug · Resolved</div></div></div>
           <div class="rq-row" data-hue="rose"><span class="ic" data-i="inbox"></span><div class="grow"><div class="t">TKT-4809 · Quarterly access review export is missing deactivated users</div><div class="s">Owen Fitzgerald · Halcyon Clinical · 13 Aug · Open</div></div></div>
           <div class="rq-row" data-hue="rose"><span class="ic" data-i="inbox"></span><div class="grow"><div class="t">TKT-4802 · Store 214 register cannot sync inventory after the 3.4 upgrade</div><div class="s">Ravi Menon · Lumen Retail Group · 14 Aug · Open</div></div></div>
           <div class="rq-row" data-hue="rose"><span class="ic" data-i="inbox"></span><div class="grow"><div class="t">TKT-4807 · Feature request: scheduled export of order data to our S3 bucket</div><div class="s">Dana Whitmore · Lumen Retail Group · 14 Aug · Open</div></div></div>
           <div class="rq-row" data-hue="rose"><span class="ic" data-i="inbox"></span><div class="grow"><div class="t">TKT-4801 · Checkout returns 502 during Saturday peak traffic</div><div class="s">Dana Whitmore · Lumen Retail Group · 15 Aug · In progress</div></div></div>
           <div class="rq-row sel" data-hue="rose"><span class="ic" data-i="inbox"></span><div class="grow"><div class="t">TKT-4805 · Bulk catalog import stalls at 40% for files over 20,000 rows</div><div class="s">Mei Tanaka · Halcyon Clinical · 16 Aug · Resolving</div></div></div>
-          <div class="rq-grp"><span>Already named on this branch</span><span>2</span></div>
-          <div class="rq-row" data-hue="fuchsia"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">PRB-201 · Checkout service returns 502 under sustained peak load</div><div class="s">Known error · workaround not published to the portal</div></div></div>
-          <div class="rq-row" data-hue="fuchsia"><span class="ic" data-i="alert"></span><div class="grow"><div class="t">PRB-202 · Register sync silently drops updates for tenants created before 2023</div><div class="s">Investigating · no workaround</div></div></div>
-          <div class="rq-pad"><div class="rq-muted">Neither covers a row-count ceiling.</div></div>
         </div>
-        <div class="rq-pane dec">
-          <div class="rq-grp"><span>Name it, or say why not</span></div>
-          <div class="rq-pad">
-            <div class="rq-opt" data-hue="fuchsia"><div class="g">P</div><div class="grow"><div class="t">Raise a problem · Bulk catalog import stalls above 20,000 rows</div><div class="s">Owner proposed Priya Raman · links TKT-4805 and every future record on this address</div></div><div class="chev">›</div></div>
-            <div class="rq-opt" data-hue="orange"><div class="g">C</div><div class="grow"><div class="t">Raise a change</div><div class="s">None proposed. CHG-1045 · Northwind Storefront 3.5 release to production already touches this service and is at CAB.</div></div><div class="chev">›</div></div>
-            <div class="rq-opt" data-hue="blue"><div class="g">K</div><div class="grow"><div class="t">Publish a known error</div><div class="s">PRB-201’s workaround is not on the portal. Publishing puts it in front of the next customer.</div></div><div class="chev">›</div></div>
-            <div class="rq-opt" data-hue="gray"><div class="g">×</div><div class="grow"><div class="t">Dismiss the pattern</div><div class="s">Needs a reason. Stops asking for 30 days.</div></div><div class="chev">›</div></div>
-            <div class="rq-hr"></div>
-            <div class="rq-banner" data-hue="amber"><div><b>Six records, one address, fifteen days.</b>Two of the six are Halcyon Clinical’s and three are Lumen Retail Group’s.</div></div>
+        <div class="rq-over">
+          <div class="rq-mc" data-hue="emerald">
+            <div class="rq-mch"><span class="rail"></span>
+              <div class="grow">
+                <div class="k">TKT-4805 · Halcyon Clinical · resolving</div>
+                <h4>Bulk catalog import stalls at 40% for files over 20,000 rows</h4>
+              </div>
+              <span class="x">✕</span>
+            </div>
+            <div class="rq-mcb">
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>The verdict</span><span>Sam Whitfield</span></div>
+                <div class="rq-wrap"><span class="rq-chip" data-hue="emerald">Resolved 16 Aug 11:48</span><span class="rq-chip" data-hue="emerald">Workaround given</span><span class="rq-chip" data-hue="blue">Import your product catalog</span></div>
+                <div class="rq-crumb">Commercial<i>›</i>Northwind Storefront<i>›</i>Getting started<i>›</i><b>Product import failed or dropped rows</b></div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Linked to this record</span><span>0</span></div>
+                <div class="rq-empty"><b>Nothing linked</b>No problem, no change, no task and no other record names this one.</div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Only agents see this</span><span>Pattern on the address</span></div>
+                <div class="rq-msg int"><div class="bod">
+                  <div class="who">Six records, one address, fifteen days<span>none named</span></div>
+                  Two of the six are Halcyon Clinical’s and three are Lumen Retail Group’s. PRB-201 (known error, workaround not on the portal) and PRB-202 (investigating) sit on this branch. Neither covers a row-count ceiling.
+                </div></div>
+              </div>
+              <div class="rq-blk">
+                <div class="rq-blkh"><span>Name it, or say why not</span></div>
+                <div class="rq-opt" data-hue="fuchsia"><div class="g">P</div><div class="grow"><div class="t">Raise a problem · Bulk catalog import stalls above 20,000 rows</div><div class="s">Owner proposed Priya Raman · links TKT-4805 and every future record on this address</div></div><div class="chev">›</div></div>
+                <div class="rq-opt" data-hue="blue"><div class="g">K</div><div class="grow"><div class="t">Put PRB-201’s workaround in front of the next customer</div><div class="s">It is written, it is just not on the portal yet</div></div><div class="chev">›</div></div>
+                <div class="rq-opt" data-hue="gray"><div class="g">×</div><div class="grow"><div class="t">Dismiss the pattern</div><div class="s">Needs a reason. Stops asking for 30 days.</div></div><div class="chev">›</div></div>
+              </div>
+            </div>
+            <div class="rq-mcf">
+              <span class="rq-muted">Resolved · nothing linked · pattern not named</span>
+              <span class="rq-btn grad" data-hue="fuchsia">Raise the problem</span>
+            </div>
           </div>
         </div>
       </div>
