@@ -311,8 +311,9 @@ hatches, not 8); W9.11's premise (`plan.md:163` said all 12 rules are `on_create
   this session only. It is not cleared for wider sharing and its URL should not be sent onward:
   `https://claude.ai/code/artifact/12949b78-e9e0-41f9-81e3-846079e11a93`
 
-- **The three journey-layer artifacts** (2026-08-24, private, built for Phil). Same standing as the
-  mockup deck: shared with Phil, **not cleared for wider sharing, URLs not to be sent onward.**
+- **The journey-layer and walkthrough artifacts** (2026-08-24/25, private, built for Phil). Same
+  standing as the mockup deck: shared with Phil, **not cleared for wider sharing, URLs not to be
+  sent onward.**
   The repo copies in `docs/design/journeys/` are the authoritative versions; these are readable
   presentations of them.
   - Journey Map — coverage matrix, joins, the two ranked backlogs:
@@ -321,6 +322,12 @@ hatches, not 8); W9.11's premise (`plan.md:163` said all 12 rules are `on_create
     `https://claude.ai/code/artifact/5a51aaed-74b3-4737-806f-286da0f6e577`
   - Epic E13 — Work Items — the plan.md proposal with acceptance criteria:
     `https://claude.ai/code/artifact/99fb1bbe-fddb-489a-a107-8306a4d69c66`
+  - Journeys and Their Screens — the join: every step, and the screen it lands on:
+    `https://claude.ai/code/artifact/efe242cd-2fba-45b3-8829-b9fc31120da2`
+  - **Journey Walkthroughs** — all 48 journeys walked step by step with every screen drawn.
+    The one to review: `https://claude.ai/code/artifact/419179d2-185a-498a-add7-3215723c3a24`
+  - CRM / Client space and multi-company mode — the brief:
+    `https://claude.ai/code/artifact/11b9e0d7-6092-4b42-bbea-cf7b6f5f032b`
 - **Two open naming questions.** The `class` tier needs a hue — `slate` is proposed and `slate` is
   already `release` + `organization`, so every hue in the 18-hue map is now doubled at least once.
   And "Library" is the applied name for the merged Knowledge + Learning module; the runners-up were
