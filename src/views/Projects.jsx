@@ -5,20 +5,22 @@ import {
   Settings2, Trash2, Check, X, Link2, ListChecks, CornerDownRight,
   TriangleAlert, Columns3, Hash, Type, DollarSign,
   ToggleRight, CalendarClock, Eye, BookMarked, GraduationCap, Layers,
-  MoreHorizontal, ArrowRight,
+  MoreHorizontal, ArrowRight, Building2, Timer, Lock, EyeOff,
 } from 'lucide-react';
 import {
   useTheme, useDismiss, cx, ICON, DENSITY, LAYOUT, ENTITIES, PRIORITY, priorityMeta, CONTROL_H,
   Button, IconButton, IconTile, Chip, ChipGroup, PriorityFlag, EntityTag,
   Avatar, AvatarStack, EmptyState, Card, GroupLabel, Banner, Divider,
+  Monogram, CompanyCell,
   Field, Input, Textarea, Select, Checkbox, Toggle,
   Modal, ConfirmDelete, Menu, MenuItem, MenuDivider, MenuLabel,
-  SubTabs, ViewSwitcher, PageBody,
+  SubTabs, ViewSwitcher, PageBody, Stat,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
-import { useStore, setCollection, addTo, patchIn, removeFrom, uid, NOW } from '@/store/store.js';
+import { useStore, setCollection, addTo, patchIn, removeFrom, uid, NOW, selfOrgId as operatorId } from '@/store/store.js';
 import { useRoute, navigate } from '@/lib/router.js';
 import { PERSONAL_STATUSES } from '@/store/seed/work.js';
+import { canSee, seesRows, RUNG, TYPE_LABEL } from '@/lib/grants.js';
 
 /**
  * Projects — ClickUp-shaped work management on RelayHQ's substrate.
@@ -98,8 +100,11 @@ const GROUP_BY = [
 
 /** How the landing draws the SAME set of projects — a view switch, not a tab. */
 const LANDING_VIEWS = [
-  { value: 'list', label: 'List', icon: List },
-  { value: 'grid', label: 'Grid', icon: LayoutGrid },
+  { value: 'list',    label: 'List',       icon: List },
+  { value: 'grid',    label: 'Grid',       icon: LayoutGrid },
+  /* The same projects added up per company — the third drawing exists because
+   * effort rolls up: a company's hours are its projects' hours summed. */
+  { value: 'company', label: 'By company', icon: Building2 },
 ];
 
 /**
@@ -288,6 +293,122 @@ function progressOf(project, list) {
   return { pct: Math.round((done / list.length) * 100), done, total: list.length };
 }
 
+/* ==================================================================== *
+ * The company dimension
+ *
+ * A project belongs to exactly one company. `projects.orgId` is required and
+ * resolves against `organizations`, which is a tree one level deep: Northwind
+ * Systems is the row with no parent and `settings.selfOrgId` points at it.
+ * So "is this a client engagement?" is a comparison, never a stored flag.
+ *
+ * THE GRANT POINTS FROM THE CHILD TO THE OPERATOR. `grants.projects` on the
+ * client's own row is what that client lets Northwind see of its engagements —
+ * `none | count | read | work` — and this module asks `canSee()` for it rather
+ * than re-deciding the boundary. A company at `count` is told to us as a
+ * NUMBER: the desk prints how many engagements exist and no rows at all,
+ * because an empty list and a withheld list look identical unless the screen
+ * says which one it is looking at.
+ * ==================================================================== */
+
+/** The company row, by id. */
+function companyOf(orgs, orgId) {
+  return (orgs || []).find(o => o.id === orgId) || null;
+}
+
+/**
+ * WHAT KIND OF PROJECT THIS IS, derived from two fields and stored nowhere.
+ *
+ * A project whose company is not ours is a CLIENT ENGAGEMENT; one that names a
+ * curriculum is a COURSE BUILD; anything else is INTERNAL. The three-option
+ * control the charter spec draws reads this, so the type can never disagree
+ * with the company the record actually carries.
+ */
+const KIND = {
+  personal:   { label: 'Personal list',     hue: 'teal',   icon: User },
+  engagement: { label: 'Client engagement', hue: 'green',  icon: Building2 },
+  course:     { label: 'Course build',      hue: 'indigo', icon: GraduationCap },
+  internal:   { label: 'Internal',          hue: 'slate',  icon: Briefcase },
+};
+
+const KIND_ORDER = ['engagement', 'course', 'internal', 'personal'];
+
+function kindOf(project, selfOrgId) {
+  if (!project) return 'internal';
+  if (project.personal) return 'personal';
+  if (project.orgId && selfOrgId && project.orgId !== selfOrgId) return 'engagement';
+  if (project.curriculumId) return 'course';
+  return 'internal';
+}
+
+/** Dot-joined, skipping anything that resolved to nothing. */
+function line(parts) {
+  return parts.filter(Boolean).join(' · ');
+}
+
+/* ==================================================================== *
+ * Effort
+ *
+ * 53 work items carry 474 hours estimated and 178 tracked, and until now the
+ * only surface that read either was one field inside the task card. Effort is
+ * the one number that ADDS UP — a task's hours roll into its project's, and a
+ * project's into its company's — which is exactly what a percentage of rows
+ * done cannot do: four projects at four genuinely different stages all report
+ * within three points of each other on that measure.
+ *
+ * `unestimated` travels with the total because a roll-up over rows that carry
+ * no estimate is a roll-up with a hole in it, and the hole is the interesting
+ * part.
+ * ==================================================================== */
+
+function effortOf(rows) {
+  let estimate = 0;
+  let tracked = 0;
+  let unestimated = 0;
+  for (const r of rows || []) {
+    const est = Number(r.estimateHours) || 0;
+    estimate += est;
+    tracked += Number(r.timeSpentHours) || 0;
+    if (!est) unestimated += 1;
+  }
+  return {
+    estimate, tracked, unestimated,
+    items: (rows || []).length,
+    pct: estimate ? Math.min(100, Math.round((tracked / estimate) * 100)) : 0,
+    over: estimate > 0 && tracked > estimate,
+  };
+}
+
+/** Add one roll-up into another. Company totals are project totals summed. */
+function addEffort(a, b) {
+  return {
+    estimate: a.estimate + b.estimate,
+    tracked: a.tracked + b.tracked,
+    unestimated: a.unestimated + b.unestimated,
+    items: a.items + b.items,
+    pct: (a.estimate + b.estimate) ? Math.min(100, Math.round(((a.tracked + b.tracked) / (a.estimate + b.estimate)) * 100)) : 0,
+    over: (a.estimate + b.estimate) > 0 && (a.tracked + b.tracked) > (a.estimate + b.estimate),
+  };
+}
+
+const NO_EFFORT = { estimate: 0, tracked: 0, unestimated: 0, items: 0, pct: 0, over: false };
+
+/** Hours, printed the way a person says them. */
+function fmtHours(h) {
+  if (!h) return '0h';
+  return `${Math.round(h * 10) / 10}h`;
+}
+
+/** The roll-up as one sentence, in the words the meter uses. */
+function effortSentence(e) {
+  if (!e.items) return 'no work items';
+  if (!e.estimate) return `${e.items} work items · ${fmtHours(e.tracked)} tracked · nothing estimated`;
+  return line([
+    `${e.items} work ${e.items === 1 ? 'item' : 'items'}`,
+    `${fmtHours(e.tracked)} tracked of ${fmtHours(e.estimate)} estimated`,
+    e.unestimated ? `${e.unestimated} unestimated` : null,
+  ]);
+}
+
 /**
  * The workflow states a project currently has work sitting in.
  *
@@ -402,11 +523,22 @@ function buildGroups(project, rows, groupBy, people) {
   }));
 }
 
-function newTask(project, patch, title) {
+/**
+ * A new work item.
+ *
+ * `orgId` IS REQUIRED and it is always the OPERATOR's, never the project's.
+ * The engagement is the client's; the labour is not — all 53 seeded items sit
+ * under Northwind Systems even though one of the four projects belongs to
+ * Halcyon Clinical. A builder that wrote no company at all would drop every
+ * item raised during a demo out of every company-scoped roll-up on the desk
+ * it was raised from.
+ */
+function newTask(project, patch, title, selfOrgId) {
   const fallback = firstStatusOfGroup(project, 'not_started') || (project.statuses || PERSONAL_STATUSES)[0];
   return {
     id: uid('tsk'),
     projectId: project.personal ? null : project.id,
+    orgId: selfOrgId || null,
     parentId: null,
     title: title.trim(),
     description: '',
@@ -451,6 +583,74 @@ function ProgressBar({ pct, hue, className }) {
       <span className={cx('block h-full rounded-full transition-all', c.solid)} style={{ width: `${pct}%` }} />
     </span>
   );
+}
+
+/**
+ * A company's identity is a FIELD, not a hash. `abbr` and `hue` are stored on
+ * the row because the shared avatar gradient collides two of the five
+ * companies on one colour and gets three of the monograms wrong. A company
+ * with no hue renders gray — an absent colour beats a colliding one.
+ */
+/* Monogram and CompanyCell now come from `@/ds` — they were written here and
+ * in src/views/Workspace.jsx byte for byte, which is two spellings of the one
+ * company column. */
+
+/** What kind of delivery this is, in the words the charter control uses. */
+function KindChip({ kind }) {
+  const meta = KIND[kind] || KIND.internal;
+  return <Chip accent={meta.hue} icon={meta.icon}>{meta.label}</Chip>;
+}
+
+/**
+ * EFFORT, as a meter — tracked against estimated, with the hours on it.
+ *
+ * It replaces a percentage of rows done in every band that carried one. The
+ * bar turns red past 100% rather than clamping silently, because "we are over
+ * the estimate" is the only reading of this number anyone acts on.
+ */
+function EffortMeter({ effort, hue = HUE_PROJECT, className, width = 'w-24', compact }) {
+  const { t, a } = useTheme();
+  const tone = effort.over ? 'red' : hue;
+  const c = a(tone);
+  if (!effort.estimate) {
+    return (
+      <span className={cx('text-[11px] whitespace-nowrap', t.textMuted, className)}>
+        {effort.tracked ? `${fmtHours(effort.tracked)} tracked · nothing estimated` : 'No effort recorded'}
+      </span>
+    );
+  }
+  /* Band 1 is 52px and never wraps, so the bar comes off there and the number
+   * stays. The number was always the part anyone reads out loud. */
+  if (compact) {
+    return (
+      <span className={cx('text-[11px] tabular-nums whitespace-nowrap', effort.over ? c.fg : t.textSecondary, className)}
+        title={`${fmtHours(effort.tracked)} tracked against ${fmtHours(effort.estimate)} estimated`}>
+        {fmtHours(effort.tracked)} of {fmtHours(effort.estimate)}
+      </span>
+    );
+  }
+  return (
+    <span className={cx('inline-flex items-center gap-2 min-w-0', className)}>
+      <span className={cx('block h-1.5 rounded-full overflow-hidden flex-shrink-0', t.bgSubtle, width)}>
+        <span className={cx('block h-full rounded-full transition-all', c.solid)} style={{ width: `${effort.pct}%` }} />
+      </span>
+      <span className={cx('text-[11px] tabular-nums whitespace-nowrap', effort.over ? c.fg : t.textSecondary)}>
+        {fmtHours(effort.tracked)} of {fmtHours(effort.estimate)}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * What this company has shared of its engagements, said as a word.
+ *
+ * Never rendered for the operator's own row: a company does not grant itself
+ * permission to read its own records.
+ */
+function GrantChip({ level }) {
+  const meta = RUNG[level] || RUNG.none;
+  const icon = level === 'work' ? Check : level === 'read' ? Eye : level === 'count' ? Hash : EyeOff;
+  return <Chip accent={meta.accent} icon={icon}>{TYPE_LABEL.projects} · {meta.label}</Chip>;
 }
 
 function DueDateLabel({ value, overdue, className }) {
@@ -780,6 +980,11 @@ export default function Projects({ route: routeProp }) {
   const people = useStore(s => s.directory);
   const currentUser = useStore(s => s.currentUser);
   const curricula = useStore(s => s.curricula);
+  /* The company dimension. Both slices are read here and threaded down, so
+   * every surface in this module answers "whose engagement is this?" and
+   * "what have they shared?" from ONE state, and no two of them can disagree. */
+  const organizations = useStore(s => s.organizations);
+  const settings = useStore(s => s.settings);
 
   const [openTaskId, setOpenTaskId] = useState(null);
   const [newProject, setNewProject] = useState(false);
@@ -788,7 +993,28 @@ export default function Projects({ route: routeProp }) {
   const projectId = route.sub || null;
   const project = projectId === PERSONAL_ID ? personal : (projects || []).find(p => p.id === projectId) || null;
 
-  const openTask = (id) => setOpenTaskId(id);
+  /* `canSee()` takes a plain state object, so the module hands it exactly the
+   * two collections the boundary is made of rather than the store singleton. */
+  const scope = useMemo(
+    () => ({ organizations: organizations || [], settings: settings || {} }),
+    [organizations, settings],
+  );
+
+  /* A work item is a record, and a record is a pop-up card — so it has an
+   * ADDRESS. `#/projects/<project>/<view>/<task>` opens the card over the list
+   * it was opened from, which is what makes a task in this module sendable in
+   * a link the way a ticket already is. */
+  const routedTaskId = route.segments?.[3] || null;
+  const openTaskId2 = openTaskId || routedTaskId;
+
+  const openTask = (id) => {
+    if (project) navigate('projects', project.id, route.id || 'list', id);
+    else setOpenTaskId(id);
+  };
+  const closeTask = () => {
+    setOpenTaskId(null);
+    if (routedTaskId && project) navigate('projects', project.id, route.id || 'list');
+  };
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
@@ -799,6 +1025,7 @@ export default function Projects({ route: routeProp }) {
           tasks={tasks || []}
           people={people || []}
           curricula={curricula || []}
+          scope={scope}
           onOpenTask={openTask}
         />
       ) : (
@@ -807,16 +1034,19 @@ export default function Projects({ route: routeProp }) {
           personal={personal}
           tasks={tasks || []}
           people={people || []}
-          onOpenTask={openTask}
+          scope={scope}
+          view={route.params?.view || 'list'}
+          onOpenTask={setOpenTaskId}
           onNewProject={() => setNewProject(true)}
         />
       )}
 
-      {openTaskId && (
+      {openTaskId2 && (
         <TaskModal
-          taskId={openTaskId}
-          onClose={() => setOpenTaskId(null)}
-          onOpenTask={setOpenTaskId}
+          taskId={openTaskId2}
+          scope={scope}
+          onClose={closeTask}
+          onOpenTask={openTask}
         />
       )}
 
@@ -824,15 +1054,63 @@ export default function Projects({ route: routeProp }) {
         open={newProject}
         people={people || []}
         currentUser={currentUser}
+        scope={scope}
         onClose={() => setNewProject(false)}
       />
     </div>
   );
 }
 
-function ProjectsLanding({ projects, personal, tasks, people, onOpenTask, onNewProject }) {
-  const { a } = useTheme();
-  const [mode, setMode] = useState('list');
+/**
+ * Everything one row of the landing needs, resolved once.
+ *
+ * The grant is resolved HERE, before any filter runs, because a company at
+ * `count` must not contribute options to a filter pill either — a pill that
+ * offers "Parkway Logistics (2)" has already leaked the rows the grant
+ * withheld.
+ */
+function entryFor(project, tasks, scope) {
+  const rows = tasksOfProject(tasks, project.id);
+  const selfId = scope.settings?.selfOrgId || null;
+  /* The personal list is a synthetic project with no row of its own, and the
+   * tasks under it are stamped with the operator. It rolls up there too — a
+   * `No company` bucket would be a fifth company that does not exist. */
+  const orgId = project.personal ? selfId : project.orgId;
+  const org = companyOf(scope.organizations, orgId);
+  return {
+    project,
+    rows,
+    org,
+    self: !orgId || orgId === selfId,
+    kind: kindOf(project, selfId),
+    effort: effortOf(rows),
+    progress: progressOf(project, rows),
+    /* The personal list is nobody's engagement, so it is never gated. */
+    level: project.personal ? 'work' : canSee(scope, project.orgId, 'projects'),
+  };
+}
+
+/** The identity sentence a project carries in every band that names it. */
+function projectLine(entry, people) {
+  const owner = (people || []).find(p => p.id === entry.project.ownerId);
+  return line([
+    KIND[entry.kind].label,
+    entry.kind === 'engagement' ? entry.org?.name : null,
+    owner ? `owner ${owner.name}` : null,
+    entry.project.dueDate
+      ? `${entry.kind === 'engagement' ? 'ships' : 'target'} ${fmtDay(entry.project.dueDate)}`
+      : null,
+    effortSentence(entry.effort),
+  ]);
+}
+
+function ProjectsLanding({ projects, personal, tasks, people, scope, view, onOpenTask, onNewProject }) {
+  const { t, a } = useTheme();
+  /* The drawing is an ADDRESS, like every other view control in the app:
+   * `#/projects?view=company` is the company roll-up, and it survives a
+   * refresh and a pasted link. */
+  const mode = LANDING_VIEWS.some(v => v.value === view) ? view : 'list';
+  const setMode = (v) => navigate('projects', null, null, v === 'list' ? undefined : { view: v });
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState(() => new Set([projects[0]?.id].filter(Boolean)));
 
@@ -847,59 +1125,108 @@ function ProjectsLanding({ projects, personal, tasks, people, onOpenTask, onNewP
 
   /* Resolved once per render rather than per row per predicate — every filter,
    * the search and the counts all ask the same question of the same task list. */
-  const rowsOf = useMemo(() => {
-    const map = new Map();
-    for (const p of all) map.set(p.id, tasksOfProject(tasks, p.id));
-    return map;
-  }, [all, tasks]);
+  const entries = useMemo(() => all.map(p => entryFor(p, tasks, scope)), [all, tasks, scope]);
+
+  /**
+   * THE GRANT, APPLIED BEFORE ANYTHING ELSE.
+   *
+   *   visible  rows we may open
+   *   counted  companies that share a number and no rows
+   *   (hidden) not shared at all, and not named — a `none` grant means we are
+   *            not even told the engagement exists, so there is nothing
+   *            truthful to print about it
+   */
+  const { visible, counted } = useMemo(() => {
+    const vis = [];
+    const cnt = new Map();
+    for (const e of entries) {
+      if (e.level === 'read' || e.level === 'work') { vis.push(e); continue; }
+      if (e.level === 'count') {
+        const key = e.org?.id || 'unknown';
+        const at = cnt.get(key) || { org: e.org, n: 0 };
+        at.n += 1;
+        cnt.set(key, at);
+      }
+    }
+    return { visible: vis, counted: [...cnt.values()] };
+  }, [entries]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return all.filter(p => {
-      const rows = rowsOf.get(p.id) || [];
-      if (!passes(filters.status, statusesInPlay(rows))) return false;
+    return visible.filter(e => {
+      const p = e.project;
+      if (!passes(filters.company, e.org ? [e.org.id] : [])) return false;
+      if (!passes(filters.kind, [e.kind])) return false;
+      if (!passes(filters.status, statusesInPlay(e.rows))) return false;
       if (!passes(filters.member, p.memberIds || [])) return false;
-      if (!passes(filters.health, healthOf(p, rows))) return false;
+      if (!passes(filters.health, healthOf(p, e.rows))) return false;
       // Search layers ON TOP of the filters rather than replacing them.
       if (!q) return true;
       if (p.name.toLowerCase().includes(q) || (p.description || '').toLowerCase().includes(q)) return true;
-      return rows.some(ts => ts.title.toLowerCase().includes(q));
+      if ((e.org?.name || '').toLowerCase().includes(q)) return true;
+      return e.rows.some(ts => ts.title.toLowerCase().includes(q));
     });
-  }, [all, rowsOf, filters, query]);
+  }, [visible, filters, query]);
+
+  /* The desk's own roll-up: every hour behind every engagement it may open. */
+  const total = useMemo(
+    () => filtered.reduce((acc, e) => addEffort(acc, e.effort), NO_EFFORT),
+    [filtered],
+  );
 
   const stats = useMemo(() => {
     let open = 0, overdue = 0;
-    for (const p of all) {
-      for (const ts of rowsOf.get(p.id) || []) {
-        if (!isComplete(p, ts)) open += 1;
-        if (isOverdue(p, ts)) overdue += 1;
+    for (const e of visible) {
+      for (const ts of e.rows) {
+        if (!isComplete(e.project, ts)) open += 1;
+        if (isOverdue(e.project, ts)) overdue += 1;
       }
     }
     return { open, overdue };
-  }, [all, rowsOf]);
+  }, [visible]);
 
-  /* Counts are computed over EVERY project, not the filtered view, so an option
-   * says how many projects exist rather than how many survive the filters you
-   * have already set — the latter reads as options vanishing as you work. */
+  /* Counts are computed over every project THE GRANT ALLOWS, not the filtered
+   * view, so an option says how many exist rather than how many survive the
+   * filters you have already set — the latter reads as options vanishing as
+   * you work. */
   const FILTER_DEFS = useMemo(() => {
-    const byStatus = optionCounts(all, p => statusesInPlay(rowsOf.get(p.id) || []));
-    const byMember = optionCounts(all, p => p.memberIds || []);
-    const byHealth = optionCounts(all, p => healthOf(p, rowsOf.get(p.id) || []));
+    const byCompany = optionCounts(visible, e => (e.org ? [e.org.id] : []));
+    const byKind = optionCounts(visible, e => [e.kind]);
+    const byStatus = optionCounts(visible, e => statusesInPlay(e.rows));
+    const byMember = optionCounts(visible, e => e.project.memberIds || []);
+    const byHealth = optionCounts(visible, e => healthOf(e.project, e.rows));
 
     // Every project authors its own workflow, so the option list is the union of
     // those workflows, keyed by status id and labelled the way its project spells it.
     const statuses = new Map();
-    for (const p of all) for (const s of p.statuses || []) if (!statuses.has(s.id)) statuses.set(s.id, s);
+    for (const e of visible) for (const st of e.project.statuses || []) if (!statuses.has(st.id)) statuses.set(st.id, st);
 
     const memberIds = new Set();
-    for (const p of all) for (const id of p.memberIds || []) memberIds.add(id);
+    for (const e of visible) for (const id of e.project.memberIds || []) memberIds.add(id);
+
+    const orgs = new Map();
+    for (const e of visible) if (e.org) orgs.set(e.org.id, e.org);
 
     return [
+      /* COMPANY FIRST, and it never collapses: which company's work this is
+       * is read before anything that narrows it further. */
+      {
+        id: 'company', label: 'Company', icon: Building2,
+        options: [...orgs.values()]
+          .map(o => ({ value: o.id, label: o.name, dot: a(o.hue || 'gray').dot, count: byCompany.get(o.id) || 0 }))
+          .sort((x, y) => x.label.localeCompare(y.label)),
+      },
+      {
+        id: 'kind', label: 'Delivery', icon: Layers,
+        options: KIND_ORDER
+          .filter(k => (byKind.get(k) || 0) > 0)
+          .map(k => ({ value: k, label: KIND[k].label, dot: a(KIND[k].hue).dot, count: byKind.get(k) || 0 })),
+      },
       {
         id: 'status', label: 'Status', icon: Circle,
         options: [...statuses.values()]
           .sort((x, y) => x.label.localeCompare(y.label))
-          .map(s => ({ value: s.id, label: s.label, dot: a(s.hue).dot, count: byStatus.get(s.id) || 0 })),
+          .map(st => ({ value: st.id, label: st.label, dot: a(st.hue).dot, count: byStatus.get(st.id) || 0 })),
       },
       {
         id: 'member', label: 'Members', icon: Users,
@@ -912,7 +1239,7 @@ function ProjectsLanding({ projects, personal, tasks, people, onOpenTask, onNewP
         options: HEALTH_BUCKETS.map(h => ({ value: h.value, label: h.label, count: byHealth.get(h.value) || 0 })),
       },
     ];
-  }, [all, rowsOf, people, a]);
+  }, [visible, people, a]);
 
   const toggle = (id) => setExpanded(prev => {
     const next = new Set(prev);
@@ -932,13 +1259,27 @@ function ProjectsLanding({ projects, personal, tasks, people, onOpenTask, onNewP
          * second time is gone. */
         subtitle={subsetLabel(
           filtered.length,
-          all.length,
-          `${projects.length} projects and your personal list · ${stats.open} tasks open · ${stats.overdue} overdue`,
+          visible.length,
+          line([
+            `${projects.length} projects and your personal list`,
+            `${stats.open} tasks open`,
+            `${stats.overdue} overdue`,
+          ]),
         )}
         /* The view switch is centred in row 1, between the module identity and
          * the primary action, so it holds still while either changes width. */
         nav={<ViewSwitcher items={LANDING_VIEWS} value={mode} onChange={setMode} inline />}
         primary={<Button variant="grad" module={MODULE} icon={Plus} onClick={onNewProject}>New project</Button>}
+        actions={
+          /* THE ROLL-UP, at the altitude the desk is standing at. Hours add up
+             across projects; a percentage of rows done does not. It sheds
+             below 1180px so the primary action never wraps — band 1 is 52px
+             and its height may not change with the window. */
+          <span className="hidden min-[1180px]:flex items-center gap-2">
+            <EffortMeter effort={total} />
+            <Divider vertical className="h-5" />
+          </span>
+        }
         filterBar={
           <FilterBar
             accent={HUE_PROJECT}
@@ -952,7 +1293,7 @@ function ProjectsLanding({ projects, personal, tasks, people, onOpenTask, onNewP
                 onChange={setQuery}
                 /* Names its own scope, so it can never be mistaken for the global
                    field in the bar above. */
-                scope={`${all.length} projects`}
+                scope={`${visible.length} projects`}
                 accent={HUE_PROJECT}
               />
             }
@@ -975,20 +1316,40 @@ function ProjectsLanding({ projects, personal, tasks, people, onOpenTask, onNewP
             />
           )}
 
-          {mode === 'list' ? (
+          {mode === 'list' && (
             <div className={DENSITY.rowGap}>
-              {filtered.map(p => (
+              {filtered.map(e => (
                 <ProjectRow
-                  key={p.id} project={p} tasks={tasks} people={people}
-                  expanded={expanded.has(p.id)} onToggle={() => toggle(p.id)}
+                  key={e.project.id} entry={e} people={people}
+                  expanded={expanded.has(e.project.id)} onToggle={() => toggle(e.project.id)}
                   onOpenTask={onOpenTask}
                 />
               ))}
             </div>
-          ) : (
+          )}
+
+          {mode === 'grid' && (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {filtered.map(p => (
-                <ProjectCard key={p.id} project={p} tasks={tasks} people={people} />
+              {filtered.map(e => <ProjectCard key={e.project.id} entry={e} people={people} />)}
+            </div>
+          )}
+
+          {mode === 'company' && (
+            <CompanyRollup entries={filtered} people={people} scope={scope} />
+          )}
+
+          {/* THE REDACTION LINE. A company at Count tells us how many
+              engagements it has and shows us none of them, and the desk says
+              so — an empty list and a withheld list look identical unless the
+              screen names which one you are looking at. */}
+          {counted.length > 0 && (
+            <div className={cx('flex items-center gap-2 flex-wrap text-xs px-1', t.textMuted)}>
+              <Lock size={ICON.sm} />
+              <span>Shared as a count only:</span>
+              {counted.map(c => (
+                <Chip key={c.org?.id || 'unknown'} accent={c.org?.hue || 'gray'} icon={Building2}>
+                  {c.org?.name || 'A company'} · {c.n} {c.n === 1 ? 'engagement' : 'engagements'}
+                </Chip>
               ))}
             </div>
           )}
@@ -998,12 +1359,87 @@ function ProjectsLanding({ projects, personal, tasks, people, onOpenTask, onNewP
   );
 }
 
-function ProjectRow({ project, tasks, people, expanded, onToggle, onOpenTask }) {
+/**
+ * THE COMPANY ROLL-UP — the same projects, added up per company.
+ *
+ * This is the third landing view and the reason effort had to roll up at all:
+ * a company's hours are its projects' hours summed, and its projects' hours
+ * are its work items' hours summed. Northwind sorts with everyone rather than
+ * being special-cased to the top, but it carries the word `us` so the reader
+ * can tell which row is the operator's own.
+ */
+function CompanyRollup({ entries, people, scope }) {
+  const { t } = useTheme();
+  const selfId = scope.settings?.selfOrgId || null;
+
+  const groups = useMemo(() => {
+    const map = new Map();
+    for (const e of entries) {
+      const key = e.org?.id || 'none';
+      const at = map.get(key) || { org: e.org, self: e.self, level: e.level, rows: [], effort: NO_EFFORT };
+      at.rows.push(e);
+      at.effort = addEffort(at.effort, e.effort);
+      map.set(key, at);
+    }
+    return [...map.values()].sort((x, y) => (x.org?.name || '').localeCompare(y.org?.name || ''));
+  }, [entries]);
+
+  if (!groups.length) return null;
+
+  return (
+    <div className="space-y-3">
+      {groups.map(g => (
+        <Card key={g.org?.id || 'none'} className="overflow-hidden">
+          <div className={cx('flex items-center gap-3 flex-wrap', DENSITY.cardPad)}>
+            <Monogram org={g.org} size={28} />
+            <div className="min-w-0">
+              <p className={cx('text-sm font-medium truncate', t.text)}>{g.org?.name || 'No company'}</p>
+              <p className={cx('text-xs', t.textMuted)}>
+                {line([
+                  `${g.rows.length} ${g.rows.length === 1 ? 'project' : 'projects'}`,
+                  effortSentence(g.effort),
+                ])}
+              </p>
+            </div>
+            <span className="flex-1" />
+            {g.self
+              ? <Chip accent="slate" icon={Building2}>Our own work</Chip>
+              : <GrantChip level={g.level} />}
+            <EffortMeter effort={g.effort} width="w-32" />
+          </div>
+
+          <div className={cx('border-t divide-y', t.borderLight, t.divide)}>
+            {g.rows.map(e => (
+              <button
+                key={e.project.id}
+                onClick={() => navigate('projects', e.project.id, 'list')}
+                className={cx('w-full flex items-center gap-3 px-4 py-2 text-left', t.bgHover)}
+              >
+                <IconTile icon={e.project.personal ? User : Briefcase} accent={e.project.personal ? HUE_TASK : HUE_PROJECT} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <p className={cx('text-xs font-medium truncate', t.text)}>{e.project.name}</p>
+                  <p className={cx('text-[11px] truncate', t.textMuted)}>{projectLine(e, people)}</p>
+                </div>
+                <EffortMeter effort={e.effort} width="w-20" />
+                {/* Overdue means the PROJECT's own date has passed with work
+                    still open — not that one item inside it is late. Health
+                    asks the wider question and answers it on the list. */}
+                <DueDateLabel value={e.project.dueDate}
+                  overdue={!!e.project.dueDate && toDay(e.project.dueDate) < TODAY && e.progress.pct < 100} />
+              </button>
+            ))}
+          </div>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+function ProjectRow({ entry, people, expanded, onToggle, onOpenTask }) {
   const { t, a } = useTheme();
+  const { project, rows, org, self, kind, effort, progress: prog } = entry;
   const hue = project.personal ? HUE_TASK : HUE_PROJECT;
   const c = a(hue);
-  const rows = useMemo(() => tasksOfProject(tasks, project.id), [tasks, project.id]);
-  const prog = progressOf(project, rows);
   const overdue = rows.filter(ts => isOverdue(project, ts)).length;
   const memberNames = (project.memberIds || []).map(id => people.find(p => p.id === id)?.name).filter(Boolean);
   const dueOver = project.dueDate && toDay(project.dueDate) < TODAY && prog.pct < 100;
@@ -1036,15 +1472,19 @@ function ProjectRow({ project, tasks, people, expanded, onToggle, onOpenTask }) 
             >
               {project.name}
             </button>
-            {project.personal && <EntityTag kind="task" />}
-            {project.audience === 'external' && <Chip accent="green" icon={Users}>Customer facing</Chip>}
+            {/* The company the engagement belongs to, on the identity line —
+                not a "customer facing" boolean, which said less and could
+                disagree with the record's own company. */}
+            {!self && <Chip accent={org?.hue || 'gray'} icon={Building2}>{org?.name || 'No company'}</Chip>}
           </div>
-          <p className={cx('text-xs truncate', t.textMuted)}>{project.description}</p>
+          {/* WHAT THIS PROJECT IS, in one derived sentence: the delivery kind,
+              whose engagement it is, who owns it, when it lands, and the
+              effort behind it. */}
+          <p className={cx('text-xs truncate', t.textMuted)}>{projectLine(entry, people)}</p>
         </div>
 
-        <div className="hidden @2xl:flex items-center gap-2 w-40 flex-shrink-0">
-          <ProgressBar pct={prog.pct} hue={hue} className="flex-1" />
-          <span className={cx('text-xs tabular-nums w-8 text-right', t.textSecondary)}>{prog.pct}%</span>
+        <div className="hidden @2xl:flex items-center gap-2 flex-shrink-0">
+          <EffortMeter effort={effort} hue={hue} width="w-20" />
         </div>
 
         <div className={cx('hidden @4xl:block text-xs tabular-nums w-24 text-right flex-shrink-0', t.textMuted)}>
@@ -1123,7 +1563,7 @@ function ProjectTaskGroups({ project, rows, people, onOpenTask }) {
                   accent={hue}
                   indent={4}
                   placeholder={`Add a task in ${statusMetaOf(project, g.key).label}…`}
-                  onAdd={(title) => addTo('tasks', newTask(project, g.patch, title))}
+                  onAdd={(title) => addTo('tasks', newTask(project, g.patch, title, operatorId()))}
                 />
               </div>
             )}
@@ -1172,12 +1612,11 @@ function ExpandedTaskRow({ project, task, rows, people, onOpenTask, depth }) {
   );
 }
 
-function ProjectCard({ project, tasks, people }) {
+function ProjectCard({ entry, people }) {
   const { t, a } = useTheme();
+  const { project, rows, org, self, kind, effort, progress: prog } = entry;
   const hue = project.personal ? HUE_TASK : HUE_PROJECT;
   const c = a(hue);
-  const rows = tasksOfProject(tasks, project.id);
-  const prog = progressOf(project, rows);
   const memberNames = (project.memberIds || []).map(id => people.find(p => p.id === id)?.name).filter(Boolean);
   const milestones = rows.filter(ts => ts.milestone);
 
@@ -1194,12 +1633,19 @@ function ProjectCard({ project, tasks, people }) {
         </div>
       </div>
 
+      {/* WHOSE WORK THIS IS, before anything about how far along it is. */}
+      <div className="flex items-center gap-1.5 flex-wrap">
+        <KindChip kind={kind} />
+        {!self && <Chip accent={org?.hue || 'gray'} icon={Building2}>{org?.name || 'No company'}</Chip>}
+      </div>
+
       <div className="space-y-1">
         <div className="flex items-center justify-between">
           <span className={cx('text-[11px]', t.textMuted)}>{prog.done} of {prog.total} done</span>
           <span className={cx('text-[11px] font-medium tabular-nums', c.fg)}>{prog.pct}%</span>
         </div>
         <ProgressBar pct={prog.pct} hue={hue} />
+        <EffortMeter effort={effort} hue={hue} width="w-24" className="pt-0.5" />
       </div>
 
       {/* Chips carry values, never counts: the overdue chip names the task that is
@@ -1257,7 +1703,7 @@ function patchField(task, fieldId, value) {
  * Project workspace
  * ==================================================================== */
 
-function ProjectWorkspace({ project, view, tasks, people, curricula, onOpenTask }) {
+function ProjectWorkspace({ project, view, tasks, people, curricula, scope, onOpenTask }) {
   const [groupBy, setGroupBy] = useState('status');
   const [query, setQuery] = useState('');
   const [settings, setSettings] = useState(false);
@@ -1272,12 +1718,16 @@ function ProjectWorkspace({ project, view, tasks, people, curricula, onOpenTask 
   }, [rows, query]);
 
   const topLevel = visible.filter(r => !r.parentId);
-  const prog = progressOf(project, rows);
   const hue = project.personal ? HUE_TASK : HUE_PROJECT;
   const curriculum = (curricula || []).find(c => c.id === project.curriculumId);
 
+  /* THE COMPANY, and what it has shared. Resolved from the same two
+   * collections the landing reads, so the band and the list agree. */
+  const entry = useMemo(() => entryFor(project, tasks, scope), [project, tasks, scope]);
+  const { org, self, kind, effort, level } = entry;
+
   const addFromGroup = useCallback((group, title) => {
-    addTo('tasks', newTask(project, group.patch, title));
+    addTo('tasks', newTask(project, group.patch, title, operatorId()));
   }, [project]);
 
   return (
@@ -1296,27 +1746,51 @@ function ProjectWorkspace({ project, view, tasks, people, curricula, onOpenTask 
          * this header was built to remove — the old stat strip and lens bar
          * disagreed in exactly that way. The bar shows the progress; the
          * subtitle says what the project is, or what the filters have done. */
-        subtitle={subsetLabel(
-          visible.length,
-          rows.length,
-          project.description || `${prog.total} ${prog.total === 1 ? 'task' : 'tasks'}`,
-        )}
+        /* THE IDENTITY SENTENCE. `Client engagement · Halcyon Clinical · owner
+         * Jennifer Lopez · ships 11 Sep · 12 work items · 69h tracked of 126h
+         * estimated` — every clause derived, none of it typed in, and the
+         * company clause is real now that a project carries one. */
+        subtitle={subsetLabel(visible.length, rows.length, projectLine(entry, people))}
         /* Which of the four drawings you are on is centred in row 1, so it holds
          * still while the project name and the progress cluster change width. */
         nav={<ViewSwitcher items={VIEWS} value={view} onChange={(v) => navigate('projects', project.id, v)} inline />}
         primary={
           <Button variant="grad" module={gradKeyFor(project)} icon={Plus}
-            onClick={() => addTo('tasks', newTask(project, {}, 'New task'))}>
+            onClick={() => addTo('tasks', newTask(project, {}, 'New task', operatorId()))}>
             New task
           </Button>
         }
+        /* BAND 1 IS 52px AND NEVER WRAPS, and this band carries the most
+         * trailing content in the app. The four view chips in the centre are
+         * fixed-width, so everything here sheds off its own priority as the
+         * window narrows — the member stack and the back control first (the
+         * top bar's breadcrumb already goes back), the curriculum next, the
+         * hours last, because the hours are the only clause the subtitle does
+         * not already carry. Measured at 1024 / 1280 / 1440 / 1728: without
+         * this the primary action wrapped to two lines below 1536 and the
+         * band's control rows changed with the window. */
         actions={
           <>
-            <AvatarStack names={(project.memberIds || []).map(id => people.find(p => p.id === id)?.name).filter(Boolean)} max={5} size="sm" />
-            {curriculum && <Chip accent="indigo" icon={GraduationCap}>{curriculum.name || curriculum.title}</Chip>}
-            <ProgressBar pct={prog.pct} hue={hue} className="w-20" />
-            <Divider vertical className="h-5" />
-            <Button variant="ghost" size="xs" icon={ChevronLeft} onClick={() => navigate('projects')}>Projects</Button>
+            <span className="hidden min-[1400px]:flex items-center gap-2">
+              <AvatarStack names={(project.memberIds || []).map(id => people.find(p => p.id === id)?.name).filter(Boolean)} max={4} size="sm" />
+            </span>
+            <span className="hidden min-[1500px]:flex items-center gap-2">
+              {curriculum && <Chip accent="indigo" icon={GraduationCap}>{curriculum.name || curriculum.title}</Chip>}
+            </span>
+            {/* The company is already the second clause of the subtitle, so
+                the band prints only what the subtitle cannot: a grant that
+                CONSTRAINS us. At Work there is nothing to say — a chip reading
+                "allowed" on every client engagement is decoration, and band 1
+                has no room for decoration. */}
+            {!self && level !== 'work' && <GrantChip level={level} />}
+            {/* Hours, not a percentage of rows done: the one number on this
+                band that adds up to the project above it and the company
+                above that. */}
+            <EffortMeter effort={effort} hue={hue} compact className="hidden min-[1180px]:inline" />
+            <span className="hidden min-[1400px]:flex items-center gap-2">
+              <Divider vertical className="h-5" />
+              <Button variant="ghost" size="xs" icon={ChevronLeft} onClick={() => navigate('projects')}>Projects</Button>
+            </span>
             {!project.personal && (
               <IconButton icon={Settings2} label="Project settings" accent={hue} onClick={() => setSettings(true)} />
             )}
@@ -1354,6 +1828,26 @@ function ProjectWorkspace({ project, view, tasks, people, curricula, onOpenTask 
       />
 
       <PageBody width={view === 'list' || view === 'calendar' ? 'max-w-6xl' : 'max-w-7xl'}>
+        {/* THE GRANT IS ENFORCED, NOT DECORATED. A deep link into an
+            engagement whose company shares its projects at Count or lower
+            lands here, and the screen says which of the two it is looking at:
+            a company that told us how many and no more, or one that shared
+            nothing. An empty board would have said neither. */}
+        {!self && !seesRows(scope, project.orgId, 'projects') && (
+          <EmptyState
+            icon={Lock}
+            title={level === 'count'
+              ? `${org?.name || 'This company'} shares how many, not which`
+              : `${org?.name || 'This company'} has not shared its projects`}
+            hint={level === 'count'
+              ? 'The number is on the Projects desk. The work items behind it stay with the company that owns them.'
+              : `Ask ${org?.name || 'them'} to raise Projects to Read before opening this engagement.`}
+            action={<Button variant="soft" accent={HUE_PROJECT} icon={ChevronLeft} onClick={() => navigate('projects')}>Back to projects</Button>}
+          />
+        )}
+
+        {self || seesRows(scope, project.orgId, 'projects') ? (
+          <>
         {view === 'list' && (
           <ListView
             project={project} rows={visible} topLevel={topLevel} people={people}
@@ -1373,6 +1867,8 @@ function ProjectWorkspace({ project, view, tasks, people, curricula, onOpenTask 
         {view === 'timeline' && (
           <TimelineView project={project} rows={visible} people={people} onOpenTask={onOpenTask} />
         )}
+          </>
+        ) : null}
       </PageBody>
 
       {settings && !project.personal && (
@@ -2174,7 +2670,50 @@ function TimelineBar({ project, task, people, geo, index, onOpenTask }) {
  * Task detail modal
  * ==================================================================== */
 
-function TaskModal({ taskId, onClose, onOpenTask }) {
+/**
+ * A fact: a label, a glyph and a value. Values that merely DESCRIBE live here
+ * rather than each taking a section of its own.
+ */
+function Fact({ icon: Icon, label, accent, children, span }) {
+  const { t, a } = useTheme();
+  const c = accent ? a(accent) : null;
+  return (
+    <div className={cx('min-w-0', span && 'col-span-2 @2xl:col-span-4')}>
+      <p className={cx('text-[10px] uppercase tracking-wider flex items-center gap-1 mb-1', t.textMuted)}>
+        {Icon && <Icon size={ICON.xs} />}{label}
+      </p>
+      <div className={cx('text-xs min-w-0', c ? c.fg : t.text)}>{children}</div>
+    </div>
+  );
+}
+
+/**
+ * ==================================================================== *
+ * THE WORK ITEM IS A POP-UP CARD. Never a three-panel page.
+ * ==================================================================== *
+ *
+ * List → pop-up card → scroll as needed, and the SAME card serves the person
+ * who raised the work and the person doing it. Five blocks, and every one of
+ * them had to earn its place against one question: does the person opening
+ * this need it to decide what to do next?
+ *
+ *   1. WHAT IT IS       the state, whose engagement it belongs to, what is
+ *                       blocking it — the things that change the answer
+ *   2. WHAT WAS SAID    the description, in the record's own words
+ *   3. THE FACTS        everything that merely describes, in one grid:
+ *                       who, when, effort, the project's own custom fields,
+ *                       who is watching, and the stamps
+ *   4. THE WORK BENEATH subtasks and checks under one progress line
+ *   5. WHAT IT WAITS ON dependencies, both directions
+ *   footer              ONE decision
+ *
+ * What this replaced was eleven stacked sections — a Title field, a six-cell
+ * form grid, a milestone toggle on a row of its own, dependencies, the
+ * description, a custom-field card, subtasks, checklists, watchers and a
+ * timestamp line — which is a three-pane page stacked vertically wearing a
+ * modal's clothes. Facts that describe do not get a section; they compress.
+ */
+function TaskModal({ taskId, scope, onClose, onOpenTask }) {
   const { t, a } = useTheme();
   const tasks = useStore(s => s.tasks);
   const projects = useStore(s => s.projects);
@@ -2198,11 +2737,29 @@ function TaskModal({ taskId, onClose, onOpenTask }) {
   const parent = task.parentId ? (tasks || []).find(x => x.id === task.parentId) : null;
   const rel = relationsOf(task, siblings);
   const blockers = rel.blockers.filter(b => !isComplete(project, b));
-  const started = statusMetaOf(project, task.status).group === 'active';
+  const meta = statusMetaOf(project, task.status);
+  const started = meta.group === 'active';
+  const done = isComplete(project, task);
   const hue = taskHue(task);
   const memberIds = project.memberIds || [];
   const course = task.courseId ? (courses || []).find(c => c.id === task.courseId) : null;
   const cl = checklistProgress(task);
+  const fields = (project.fields || []).filter(f => !project.personal);
+
+  /* WHOSE ENGAGEMENT THIS ITEM SERVES. The item's own company is Northwind's —
+   * the labour is ours even when the engagement is not — so the card names the
+   * PROJECT's company, which is the one that answers "who is this for?". */
+  const selfOrgId = scope?.settings?.selfOrgId || null;
+  const org = companyOf(scope?.organizations, project.orgId);
+  const selfOrg = !project.orgId || project.orgId === selfOrgId;
+  const kind = kindOf(project, selfOrgId);
+
+  /* Effort, this item and everything beneath it. A parent whose own estimate
+   * is empty still costs whatever its subtasks cost, and that is the number
+   * that rolls up into the project. */
+  const own = effortOf([task]);
+  const beneath = effortOf(kids);
+  const rolled = addEffort(own, beneath);
 
   const runCommand = (id) => {
     if (id === 'checklist') {
@@ -2238,88 +2795,73 @@ function TaskModal({ taskId, onClose, onOpenTask }) {
         size="modalLg"
         icon={task.milestone ? Flag : Circle}
         title={task.title}
-        subtitle={`${project.name} · ${statusMetaOf(project, task.status).label}${parent ? ` · subtask of ${parent.title}` : ''}`}
+        subtitle={line([
+          task.milestone ? 'Milestone' : 'Work item',
+          project.name,
+          !selfOrg ? org?.name : null,
+          meta.label,
+          parent ? `subtask of ${parent.title}` : null,
+        ])}
+        bodyClassName="p-0"
         footer={
           <>
-            <div className="flex items-center gap-3">
-              <span className={cx('text-xs', t.textMuted)}>
-                {kids.length} subtasks · {cl.done}/{cl.total} checklist · {(task.dependencies || []).length} dependencies
+            <div className="flex items-center gap-2 min-w-0">
+              <Button variant="ghost" accent="red" size="xs" icon={Trash2} onClick={() => setConfirmDelete(true)}>Delete</Button>
+              <span className={cx('text-xs truncate', t.textMuted)}>
+                {line([
+                  kids.length ? `${kids.length} ${kids.length === 1 ? 'subtask' : 'subtasks'}` : null,
+                  cl.total ? `${cl.done}/${cl.total} checks` : null,
+                  blockers.length ? `${blockers.length} unfinished blocker${blockers.length === 1 ? '' : 's'}` : null,
+                ]) || `Updated ${fmtDayYear(task.updatedAt)}`}
               </span>
             </div>
+            {/* ONE DECISION IN THE FOOTER. Everything else on this card is a
+                property, a fact or a piece of the work beneath it. */}
             <div className="flex gap-2">
-              <Button variant="ghost" accent="red" icon={Trash2} onClick={() => setConfirmDelete(true)}>Delete</Button>
-              <Button variant="grad" module={gradKeyFor(project)} icon={Check} onClick={onClose}>Done</Button>
+              <Button variant="outline" onClick={onClose}>Close</Button>
+              {done ? (
+                <Button variant="outline" accent={hue} icon={Circle} onClick={() => toggleComplete(project, task)}>
+                  Reopen
+                </Button>
+              ) : (
+                <Button variant="grad" module={gradKeyFor(project)} icon={Check} onClick={() => toggleComplete(project, task)}>
+                  Mark complete
+                </Button>
+              )}
             </div>
           </>
         }
       >
-        {/* @container: the modal is a nested pane, so its grids size off the
-            modal's own width. sm:/lg: would fire on the WINDOW and give a
-            three-up grid inside a 48rem dialog. */}
-        <div className="space-y-4 @container">
-          {/* quick chip row — counts above the title, ClickUp's own arrangement */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <EntityTag kind={task.milestone ? 'milestone' : (task.projectId ? 'projectTask' : 'task')} />
-            <StatusTag status={statusMetaOf(project, task.status)} />
-            <PriorityFlag priority={task.priority || 'medium'} />
-            {course && <Chip accent="indigo" icon={BookMarked}>{course.title || course.name}</Chip>}
-            <ChipGroup accent="slate" max={3} items={task.tags || []} />
-          </div>
-
-          {started && blockers.length > 0 && (
-            <Banner accent="red" icon={TriangleAlert} title="Started while blocked">
-              Waiting on <strong className={t.text}>{blockers.map(b => b.title).join(', ')}</strong>.
-            </Banner>
-          )}
-
-          <Field label="Title">
-            <Input accent={hue} value={task.title} onChange={(e) => patchTask(task.id, { title: e.target.value })} />
-          </Field>
-
-          <div className="grid @md:grid-cols-2 @2xl:grid-cols-3 gap-3">
-            <Field label="Status">
-              <Select accent={hue} value={task.status} onChange={(e) => setStatus(project, task, e.target.value)}
-                options={(project.statuses || PERSONAL_STATUSES).map(s => ({ value: s.id, label: s.label }))} />
-            </Field>
-            <Field label="Assignee">
-              <Select accent={hue} value={task.assigneeId || ''} placeholder="Unassigned"
-                onChange={(e) => patchTask(task.id, { assigneeId: e.target.value || null })}
-                options={(memberIds.length ? memberIds : people.map(p => p.id))
-                  .map(id => ({ value: id, label: people.find(p => p.id === id)?.name || id }))} />
-            </Field>
-            <Field label="Priority">
-              <Select accent={hue} value={task.priority || 'medium'}
-                onChange={(e) => patchTask(task.id, { priority: e.target.value })}
-                options={PRIORITY_ORDER.map(p => ({ value: p, label: PRIORITY[p].label }))} />
-            </Field>
-            <Field label="Start date">
-              <Input type="date" accent={hue} value={task.startDate || ''}
-                onChange={(e) => patchTask(task.id, { startDate: e.target.value || null })} />
-            </Field>
-            <Field label="Due date" hint={isOverdue(project, task) ? 'Past due' : undefined}>
-              <Input type="date" accent={hue} value={task.dueDate || ''}
-                onChange={(e) => patchTask(task.id, { dueDate: e.target.value || null })} />
-            </Field>
-            <Field label="Time estimate (hours)" hint={task.timeSpentHours ? `${task.timeSpentHours}h tracked` : undefined}>
-              <Input type="number" accent={hue} value={task.estimateHours ?? ''}
-                onChange={(e) => patchTask(task.id, { estimateHours: e.target.value === '' ? null : Number(e.target.value) })} />
-            </Field>
-          </div>
-
-          {/* Milestone is a project concept — hidden on personal tasks rather than shown disabled. */}
-          {task.projectId && (
-            <div className="flex items-center gap-4 flex-wrap">
-              <Toggle accent={HUE_MILESTONE} checked={!!task.milestone}
-                onChange={(v) => patchTask(task.id, { milestone: v })}
-                label="Milestone" />
+        {/* ---------- 1 · WHAT IT IS ---------- */}
+        {/* @container: the card is a nested pane, so its grids size off the
+            card's OWN width. sm:/lg: would fire on the WINDOW and give a
+            four-up grid inside a 48rem dialog. */}
+        <div className="@container">
+          <div className={cx('px-5 py-2.5 border-b space-y-2', t.border, t.bgSubtle)}>
+            <div className="flex items-center gap-2 flex-wrap">
+              <EntityTag kind={task.milestone ? 'milestone' : (task.projectId ? 'projectTask' : 'task')} />
+              <StatusTag status={meta} />
+              <PriorityFlag priority={task.priority || 'medium'} />
+              {task.milestone && <Chip accent={HUE_MILESTONE} icon={Flag}>Milestone</Chip>}
+              {course && <Chip accent="indigo" icon={BookMarked}>{course.title || course.name}</Chip>}
+              {!project.personal && <KindChip kind={kind} />}
+              {!selfOrg && <Chip accent={org?.hue || 'gray'} icon={Building2}>{org?.name || 'No company'}</Chip>}
+              <ChipGroup accent="slate" max={3} items={task.tags || []} />
             </div>
-          )}
 
-          <DependencySection project={project} task={task} siblings={siblings}
-            picker={depPicker} setPicker={setDepPicker} onOpenTask={onOpenTask} />
+            {started && blockers.length > 0 && (
+              <Banner accent="red" icon={TriangleAlert} title="Started while blocked">
+                Waiting on <strong className={t.text}>{blockers.map(b => b.title).join(', ')}</strong>.
+              </Banner>
+            )}
+          </div>
 
-          <div>
-            <GroupLabel className="mb-1.5">Description</GroupLabel>
+          {/* ---------- 2 · WHAT WAS SAID ---------- */}
+          <div className={cx('px-5 py-4 border-b space-y-2', t.border)}>
+            <div className="flex items-center gap-2">
+              <GroupLabel>What this is</GroupLabel>
+              <Divider className="flex-1" />
+            </div>
             <SlashEditor
               value={task.description || ''}
               accent={hue}
@@ -2328,43 +2870,102 @@ function TaskModal({ taskId, onClose, onOpenTask }) {
             />
           </div>
 
-          {/* Custom fields are a project concept — personal tasks do not get them. */}
-          {!project.personal && (project.fields || []).length > 0 && (
-            <div>
-              <GroupLabel className="mb-1.5">Custom fields</GroupLabel>
-              <Card className="p-3 grid @md:grid-cols-2 gap-3">
-                {(project.fields || []).map(f => (
-                  <Field key={f.id} label={f.label} hint={f.type === 'currency' ? 'USD' : undefined}>
-                    <CustomFieldInput field={f} task={task} people={people} memberIds={memberIds} accent={hue} />
-                  </Field>
-                ))}
-              </Card>
+          {/* ---------- 3 · THE FACTS ---------- */}
+          <div className={cx('px-5 py-4 border-b space-y-3', t.border)}>
+            <div className="flex items-center gap-2">
+              <GroupLabel>Facts</GroupLabel>
+              <Divider className="flex-1" />
             </div>
-          )}
 
-          <SubtaskSection project={project} task={task} kids={kids} people={people} onOpenTask={onOpenTask} />
+            <div className="grid grid-cols-2 @2xl:grid-cols-4 gap-x-4 gap-y-3">
+              <Fact icon={Type} label="Name" span>
+                <Input accent={hue} value={task.title} onChange={(e) => patchTask(task.id, { title: e.target.value })} />
+              </Fact>
+              <Fact icon={Circle} label="Status">
+                <Select accent={hue} value={task.status} onChange={(e) => setStatus(project, task, e.target.value)}
+                  options={(project.statuses || PERSONAL_STATUSES).map(st => ({ value: st.id, label: st.label }))} />
+              </Fact>
+              <Fact icon={User} label="Assignee">
+                <Select accent={hue} value={task.assigneeId || ''} placeholder="Unassigned"
+                  onChange={(e) => patchTask(task.id, { assigneeId: e.target.value || null })}
+                  options={(memberIds.length ? memberIds : people.map(p => p.id))
+                    .map(id => ({ value: id, label: people.find(p => p.id === id)?.name || id }))} />
+              </Fact>
+              <Fact icon={Flag} label="Priority">
+                <Select accent={hue} value={task.priority || 'medium'}
+                  onChange={(e) => patchTask(task.id, { priority: e.target.value })}
+                  options={PRIORITY_ORDER.map(pr => ({ value: pr, label: PRIORITY[pr].label }))} />
+              </Fact>
+              <Fact icon={Calendar} label="Starts">
+                <Input type="date" accent={hue} value={task.startDate || ''}
+                  onChange={(e) => patchTask(task.id, { startDate: e.target.value || null })} />
+              </Fact>
+              <Fact icon={CalendarClock} label="Due" accent={isOverdue(project, task) ? 'red' : null}>
+                <Input type="date" accent={isOverdue(project, task) ? 'red' : hue} value={task.dueDate || ''}
+                  onChange={(e) => patchTask(task.id, { dueDate: e.target.value || null })} />
+              </Fact>
+              <Fact icon={Timer} label="Estimate">
+                <Input type="number" accent={hue} value={task.estimateHours ?? ''} placeholder="hours"
+                  onChange={(e) => patchTask(task.id, { estimateHours: e.target.value === '' ? null : Number(e.target.value) })} />
+              </Fact>
+              {/* EFFORT, AND WHERE IT GOES. The item's own hours, the hours
+                  beneath it, and the sentence naming the project and company
+                  they roll into — a number that only ever lived on one record
+                  is a number nobody manages. */}
+              <Fact icon={Timer} label="Effort" accent={rolled.over ? 'red' : null} span>
+                <span className="flex items-center gap-3 flex-wrap">
+                  <EffortMeter effort={rolled} hue={hue} width="w-20" />
+                  <span className={t.textMuted}>
+                    {line([
+                      kids.length ? `${fmtHours(own.tracked)} here · ${fmtHours(beneath.tracked)} beneath` : null,
+                      `rolls into ${project.name}`,
+                      !selfOrg && org ? org.name : null,
+                    ])}
+                  </span>
+                </span>
+              </Fact>
+              {task.projectId && (
+                <Fact icon={Flag} label="Milestone">
+                  <Toggle accent={HUE_MILESTONE} checked={!!task.milestone}
+                    onChange={(v) => patchTask(task.id, { milestone: v })}
+                    label={task.milestone ? 'Yes' : 'No'} />
+                </Fact>
+              )}
+              {/* The project's OWN fields sit with the rest of the facts rather
+                  than in a card of their own — they are exactly the same kind
+                  of thing, authored per project instead of per app. */}
+              {fields.map(f => (
+                <Fact key={f.id} icon={FIELD_TYPE_ICON[f.type] || Hash} label={f.label}>
+                  <CustomFieldInput field={f} task={task} people={people} memberIds={memberIds} accent={hue} />
+                </Fact>
+              ))}
+              <Fact icon={Eye} label="Watchers" span>
+                <span className="flex items-center gap-2 flex-wrap">
+                  <ChipGroup
+                    accent={hue} icon={Eye} max={4}
+                    items={(task.watcherIds || []).map(id => people.find(p => p.id === id)).filter(Boolean)}
+                    render={(pp) => pp.name}
+                    empty={<span className={t.textMuted}>Nobody is watching this.</span>}
+                  />
+                  <WatcherMenu task={task} people={people} memberIds={memberIds} />
+                </span>
+              </Fact>
+            </div>
 
-          <ChecklistSection task={task} />
-
-          <div>
-            <GroupLabel className="mb-1.5">Watchers</GroupLabel>
-            <div className="flex items-center gap-2 flex-wrap">
-              <ChipGroup
-                accent={hue} icon={Eye} max={4}
-                items={(task.watcherIds || []).map(id => people.find(p => p.id === id)).filter(Boolean)}
-                render={(p) => p.name}
-                empty={<span className={cx('text-xs', t.textMuted)}>Nobody is watching this task.</span>}
-              />
-              <WatcherMenu task={task} people={people} memberIds={memberIds} />
+            <div className={cx('text-[11px] flex items-center gap-3 flex-wrap', t.textMuted)}>
+              <span>Created {fmtDayYear(task.createdAt)}</span>
+              <span>·</span>
+              <span>Updated {fmtDayYear(task.updatedAt)}</span>
+              {task.completedAt && <><span>·</span><span className={a('emerald').fg}>Completed {fmtDayYear(task.completedAt)}</span></>}
             </div>
           </div>
 
-          <div className={cx('text-[11px] flex items-center gap-3', t.textMuted)}>
-            <span>Created {fmtDayYear(task.createdAt)}</span>
-            <span>·</span>
-            <span>Updated {fmtDayYear(task.updatedAt)}</span>
-            {task.completedAt && <><span>·</span><span className={a('emerald').fg}>Completed {fmtDayYear(task.completedAt)}</span></>}
-          </div>
+          {/* ---------- 4 · THE WORK BENEATH ---------- */}
+          <WorkBeneath project={project} task={task} kids={kids} people={people} cl={cl} onOpenTask={onOpenTask} />
+
+          {/* ---------- 5 · WHAT IT WAITS ON ---------- */}
+          <DependencySection project={project} task={task} siblings={siblings}
+            picker={depPicker} setPicker={setDepPicker} onOpenTask={onOpenTask} />
         </div>
       </Modal>
 
@@ -2382,6 +2983,35 @@ function TaskModal({ taskId, onClose, onOpenTask }) {
         }}
       />
     </>
+  );
+}
+
+/**
+ * THE WORK BENEATH — subtasks and checks under ONE progress line.
+ *
+ * They were two sections asking the same question at two grains, each with its
+ * own heading, its own count and its own progress bar. A reader deciding what
+ * to do next wants one answer: how much of this is finished.
+ */
+function WorkBeneath({ project, task, kids, people, cl, onOpenTask }) {
+  const { t } = useTheme();
+  const doneKids = kids.filter(k => isComplete(project, k)).length;
+  const total = kids.length + cl.total;
+  const finished = doneKids + cl.done;
+
+  return (
+    <div className={cx('px-5 py-4 border-b space-y-3', t.border)}>
+      <div className="flex items-center gap-2">
+        <GroupLabel>The work beneath</GroupLabel>
+        <span className={cx('text-xs tabular-nums', t.textMuted)}>
+          {total ? `${finished} of ${total} done` : 'nothing yet'}
+        </span>
+        <Divider className="flex-1" />
+      </div>
+
+      <SubtaskSection project={project} task={task} kids={kids} people={people} onOpenTask={onOpenTask} />
+      <ChecklistSection task={task} />
+    </div>
   );
 }
 
@@ -2464,16 +3094,19 @@ function DependencySection({ project, task, siblings, picker, setPicker, onOpenT
   };
 
   return (
-    <div>
-      <div className="flex items-center gap-2 mb-1.5">
-        <GroupLabel>Dependencies</GroupLabel>
-        <span className="flex-1" />
+    <div className="px-5 py-4 space-y-3">
+      <div className="flex items-center gap-2">
+        <GroupLabel>What it waits on</GroupLabel>
+        <span className={cx('text-xs tabular-nums', t.textMuted)}>
+          {rel.blockers.length + rel.blocking.length || 'none'}
+        </span>
+        <Divider className="flex-1" />
         <Button size="xs" variant="soft" accent="red" icon={Link2} onClick={() => setPicker('waiting_on')}>Waiting on</Button>
         <Button size="xs" variant="soft" accent={HUE_PROJECT} icon={Link2} onClick={() => setPicker('blocks')}>Blocking</Button>
       </div>
 
       {!rel.blockers.length && !rel.blocking.length && (
-        <p className={cx('text-xs', t.textMuted)}>No dependencies.</p>
+        <p className={cx('text-xs', t.textMuted)}>Nothing blocks this, and it blocks nothing.</p>
       )}
 
       <div className="space-y-1">
@@ -2541,17 +3174,13 @@ function SubtaskSection({ project, task, kids, people, onOpenTask }) {
 
   const addSubtask = (title) => {
     addTo('tasks', {
-      ...newTask(project, { status: task.status, assigneeId: task.assigneeId }, title),
+      ...newTask(project, { status: task.status, assigneeId: task.assigneeId }, title, operatorId()),
       parentId: task.id,
     });
   };
 
   return (
     <div>
-      <div className="flex items-center gap-2 mb-1.5">
-        <GroupLabel>Subtasks</GroupLabel>
-        <span className={cx('text-xs tabular-nums', t.textMuted)}>{kids.length}</span>
-      </div>
       <Card className="p-2">
         {[...kids].sort(sortTasks).map(k => {
           const done = isComplete(project, k);
@@ -2595,17 +3224,19 @@ function ChecklistSection({ task }) {
   const setLists = (next) => patchTask(task.id, { checklists: next });
 
   return (
-    <div>
-      <div className="flex items-center gap-2 mb-1.5">
-        <GroupLabel>Checklists</GroupLabel>
+    <div className="space-y-2">
+      <div className="flex items-center gap-2">
+        {!lists.length && (
+          <p className={cx('text-xs flex-1', t.textMuted)}>
+            No checks yet. Type <code>/todo</code> in the description above to start one.
+          </p>
+        )}
         <span className="flex-1" />
         <Button size="xs" variant="soft" accent={HUE_PROJECT} icon={Plus}
           onClick={() => setLists([...lists, { id: uid('ck'), name: 'Checklist', items: [] }])}>
           Checklist
         </Button>
       </div>
-
-      {!lists.length && <p className={cx('text-xs', t.textMuted)}>No checklists yet. Type <code>/todo</code> in the description to start one.</p>}
 
       <div className="space-y-2">
         {lists.map((list) => {
@@ -3030,23 +3661,29 @@ const WORKFLOW_TEMPLATES = [
   },
 ];
 
-function NewProjectModal({ open, people, currentUser, onClose }) {
+function NewProjectModal({ open, people, currentUser, scope, onClose }) {
   const { t } = useTheme();
+  const selfOrgId = scope?.settings?.selfOrgId || null;
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [template, setTemplate] = useState('delivery');
+  const [orgId, setOrgId] = useState(selfOrgId);
   const [members, setMembers] = useState(() => (currentUser ? [currentUser.id] : []));
 
   useEffect(() => {
     if (!open) return;
     setName(''); setDescription(''); setDueDate(''); setTemplate('delivery');
+    setOrgId(selfOrgId);
     setMembers(currentUser ? [currentUser.id] : []);
-  }, [open, currentUser]);
+  }, [open, currentUser, selfOrgId]);
 
   if (!open) return null;
 
   const chosen = WORKFLOW_TEMPLATES.find(x => x.id === template) || WORKFLOW_TEMPLATES[0];
+  const orgs = scope?.organizations || [];
+  const org = companyOf(orgs, orgId);
+  const forClient = !!orgId && orgId !== selfOrgId;
 
   const create = () => {
     if (!name.trim()) return;
@@ -3057,7 +3694,12 @@ function NewProjectModal({ open, people, currentUser, onClose }) {
       key: name.trim().slice(0, 4).toUpperCase(),
       description: description.trim(),
       status: 'in_progress',
-      audience: 'internal',
+      /* AUDIENCE FOLLOWS THE COMPANY. It used to be hardcoded `internal` with
+       * no control at all, which made a client engagement inexpressible — and
+       * a project created with no company would fall out of every
+       * company-scoped count on the desk it was created from. */
+      audience: forClient ? 'external' : 'internal',
+      orgId: orgId || selfOrgId,
       ownerId: currentUser?.id || null,
       memberIds: members,
       startDate: dayKey(TODAY),
@@ -3079,7 +3721,13 @@ function NewProjectModal({ open, people, currentUser, onClose }) {
       title="New project"
       footer={
         <>
-          <span className={cx('text-xs', t.textMuted)}>{chosen.statuses.length} statuses · {members.length} members</span>
+          <span className={cx('text-xs', t.textMuted)}>
+            {line([
+              forClient ? `A client engagement for ${org?.name || 'a client'}` : 'Our own work',
+              `${chosen.statuses.length} statuses`,
+              `${members.length} members`,
+            ])}
+          </span>
           <div className="flex gap-2">
             <Button variant="outline" onClick={onClose}>Cancel</Button>
             <Button variant="grad" module={MODULE} icon={Check} disabled={!name.trim()} onClick={create}>
@@ -3098,9 +3746,17 @@ function NewProjectModal({ open, people, currentUser, onClose }) {
           <Textarea accent={HUE_PROJECT} rows={2} value={description}
             onChange={(e) => setDescription(e.target.value)} placeholder="What does done look like?" />
         </Field>
-        <Field label="Due date">
-          <Input type="date" accent={HUE_PROJECT} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-        </Field>
+        <div className="grid @lg:grid-cols-2 gap-3">
+          <Field label="Due date">
+            <Input type="date" accent={HUE_PROJECT} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          </Field>
+          {/* WHOSE WORK THIS IS, asked at creation. Every record carries
+              exactly one company and this is where a project gets its. */}
+          <Field label="Company" hint={forClient ? 'A client engagement' : 'Our own work'}>
+            <Select accent={HUE_PROJECT} value={orgId || ''} onChange={(e) => setOrgId(e.target.value || selfOrgId)}
+              options={orgs.map(o => ({ value: o.id, label: o.id === selfOrgId ? `${o.name} (us)` : o.name }))} />
+          </Field>
+        </div>
 
         <Field label="Workflow">
           <div className="grid @lg:grid-cols-3 gap-2">

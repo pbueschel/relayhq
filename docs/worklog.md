@@ -438,3 +438,92 @@ objection to the lifecycle sets.
   phases died mid-run and one `resumeFromRunId` lost agents that had already succeeded. What made
   that survivable: **agents wrote their files to disk rather than returning them**, so nothing had
   to be regenerated. Budget 4M for a clean run.
+
+## 2026-08-25/26 — The v2 round's gate and seam pass: the last three-panel record page, and four collapsed duplicates
+
+Eight agents built the multi-company round in parallel (companies + grants, workspace + time,
+portal card, proposals + shelf, catalog push-down, estate, projects). This entry covers the closing
+pass that ran every gate, hunted the seams that only appear once the parallel work is combined, and
+walked the demo in headless Chrome.
+
+**All six gates green, in the order CLAUDE.md sets:** `smoke 2035 passed` · `engines 136 passed` ·
+`bun run build` clean · `render-check 30 routes ok` · `width-check 12 routes hold their shape` ·
+`BASE=/relayhq/v2/ bun run build` clean. `public/shots/` regenerated (6 shots).
+
+- **The last three-panel record page is gone.** `src/views/Changes.jsx` still rendered a change as a
+  full-page takeover — an early `if (selectedId) return <ChangeDetail …>` that replaced the register,
+  whose body was `@3xl:grid-cols-3`: two columns of substance and a right rail of schedule, affected
+  items, links and people. That is exactly the shape Phil's standing rule rejects, and a change IS a
+  record. It is now `ChangeCard`, a `Modal` over the register, one scrolling column ordered
+  *where it stands → what it is → how risky → when → how → who signs it → what it touches → what
+  happened*, with the lifecycle transition as the single footer decision and the other three actions
+  behind the footer's overflow. `Window` was promoted out of the right rail because "when" is the
+  second question anyone opening a change asks. Four new smoke guards keep it a card; one new
+  render-check route (`#/changes/list/chg-1046` → "What is changing") proves the deep link opens the
+  card and not the page. Each guard was negative-tested.
+  **Not done, deliberately:** Affected / Linked records / People are three panels rather than one
+  read-only Facts grid, because each carries its own write path. Boiling them down means rewriting
+  three editors, which is not a demo-eve change.
+
+- **Four duplicates collapsed.** (1) `src/views/Workspace.jsx` carried its own `GRANT_LABEL`,
+  `GRANT_RANK` and `GRANT_TYPE_LABEL` beside `src/lib/grants.js`'s `RUNG`/`TYPE_LABEL` — so the desk
+  called the third grant "Catalog" while the company card called it "Catalog & config", and coloured
+  `count` gray where two other screens coloured it slate. All three now derive from `RUNG`, and
+  `accessFor()` asks `canSee()` instead of reading `org.grants` a second time. (2) `pushdown.js`'s
+  `GRANT_WORDS` was a third spelling of the same four rungs; derived now. (3) `Monogram` and
+  `CompanyCell` — the company column — were written byte for byte in both `Workspace.jsx` and
+  `Projects.jsx`; they moved into `src/ds/primitives.jsx`, where visual construction belongs.
+  (4) `src/lib/grants.js` imported through the `@/` alias, which only Vite resolves; a gate importing
+  a lib file directly under bun could not, so it is relative like every other module in `src/lib/`.
+
+- **A writer with no reader.** `src/components/ActivityFeed.jsx` shipped complete — actor resolution
+  across the directory, the contact roster and the automations, day grouping, entity colouring — and
+  **nothing in `src/` imported it**, while the grant grid, the push-down, the workspace and the
+  proposals module all grew an `addTo('activity', …)`. It is now mounted as the company card's last
+  block, *What changed here*. Which company an audit line is about is DERIVED (target id → the
+  record → its `orgId`), never stored: stamping a company on the log would be the same fact written
+  twice, and the copies would disagree the first time a record moved.
+
+- **A live cross-company leak, closed.** `Portal.jsx`'s `asset` intake field falls back to
+  `assets.slice(0, 40)` when the requester holds no device. That was written when all 52 assets were
+  Northwind's; the estate now holds 60 across four companies, and indices 38–39 are Lumen kit — two
+  Lumen asset tags reachable in a dropdown. The pool is now scoped to the requester's company at the
+  boundary rather than in the leaf, so no field type added later can reintroduce it.
+
+- **A layout bug both gates were blind to.** `ModuleHeader`'s band 1 is a three-column grid whose
+  centre track was `auto`, so it sized to the view control's max-content and never yielded: at 1024
+  `#/workspace` measured **19 / 690 / 19** — the scope control clipped to a sliver, the primary
+  action squeezed to nothing — while `width-check` reported a steady 97px and two control rows,
+  because it measures HEIGHT and control-row count. Tracks are now
+  `minmax(150px,1fr) minmax(0,auto) minmax(150px,1fr)`: the same header measures **150 / 428 / 150**
+  at 1024 with the LensBar scrolling, and 1440 is byte-for-byte what it was (227 / 690 / 227).
+  `width-check` now measures the track widths too and fails a starved side track; reverting the
+  header makes it report 3 failures.
+
+- **One guard was rewritten rather than satisfied, and this is the reasoning.** Smoke asserted the
+  header's track list as a single literal string under the name "centres its nav with equal grid
+  tracks". That asserted more than it meant — the invariant is that the two SIDES are equal, not that
+  the centre is spelled `auto` — and `auto` was the bug. The guard now asserts the three things it
+  actually means, including that the centre can shrink and that the sides carry a floor. It is
+  strictly stronger: it catches the old string, which the old guard required.
+
+- **Fixture facts re-verified against the combined seed**, because six agents moved it: SLA outcomes
+  still **6 breaching · 1 at risk · 3 paused · 5 stopped · 8 within target**; Rule 0 intact —
+  `knowledge 31`, `subforms 38`, unchanged after smoke drives every push-down writer; every record
+  in every company-scoped collection carries an `orgId`; assets are **60** (52 NW · 3 LR · 3 HC ·
+  2 PL) and every surface that prints an estate count derives it.
+
+- **The demo was walked by clicking, in headless Chrome, not asserted from source.** All seven steps
+  work. The one worth knowing: the `count` rung had never been exercised by the fixture. Flipping
+  Halcyon's Tickets grant to Count on the company card writes
+  `Alex Rivera changed Tickets · Work → Count · agreed by Owen Fitzgerald · Aug 16, 2026`, the card's
+  visibility line becomes *"3 records — the number only. We cannot open them or act on them."*, and
+  the ticket desk **drops TKT-4809 and prints "Halcyon Clinical · Tickets · 3 records · content not
+  shared."** Restoring the rung brings the row back. Time logs and rolls up (2 entries 1h 10m → 3
+  entries 1h 30m on the card; 17 → 18 entries and 15h 55m → 16h 15m on the Time lens). Accepting
+  PRO-1003 wrote contract 17.
+
+- **Next / still open:** the change card's Affected·Links·People boil-down; a `Changes` view over the
+  activity rows now that something renders them; `Monogram` is still spelled three more ways
+  (`Companies.jsx`, `Catalog.jsx`'s `CompanyMark`, `Assets.jsx`'s `CompanyChip`) — those are genuinely
+  different designs of one idea and want a decision, not a merge; `plan.md` was not updated this round.

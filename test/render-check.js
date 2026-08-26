@@ -158,8 +158,22 @@ const ROUTES = [
   ['#/',            'Service Management'],
   ['#/workspace',   'My Workspace'],
   ['#/projects',    'Projects'],
+  /* EFFORT ROLLS UP, and the roll-up is an address. `?view=company` adds the
+     same projects up per company; "Our own work" is the operator's own row and
+     is produced by the roll-up alone, never by the list behind it. */
+  ['#/projects?view=company', 'Our own work'],
+  /* A WORK ITEM IS A POP-UP CARD, so its deep link has to open the CARD and
+     not the board behind it. "The work beneath" heads the block that merges
+     subtasks and checks and exists nowhere else in the module. */
+  ['#/projects/prj-mobile-release/list/tsk-mob-01', 'The work beneath'],
   ['#/approvals',   'Approvals'],
   ['#/changes',     'Changes'],
+  /* THE CHANGE RECORD IS A POP-UP CARD. It was the last three-panel record page
+     in the app — a full-page takeover whose body was `@3xl:grid-cols-3`. The
+     deep link must now open the CARD over the register, so this asserts on
+     "What is changing", which heads the card's first substance block and is
+     produced nowhere else in the module. */
+  ['#/changes/list/chg-1046', 'What is changing'],
   ['#/problems',    'Problems'],
   ['#/catalog',     'Catalog'],
   ['#/knowledge',   'Knowledge'],
@@ -168,6 +182,57 @@ const ROUTES = [
   ['#/rules',       'Business Rules'],
   ['#/automations', 'Automations'],
   ['#/assets',      'Assets'],
+  /* The estate now holds more than one company's kit, and the unit record is a
+   * pop-up card like every other record. Asserting on the sharing sentence
+   * checks both at once: it exists only inside the card, and only on a unit
+   * that belongs to a client. */
+  ['#/assets/hardware/ast-hc-sv-0301', 'can read these units'],
+  ['#/companies',   'Companies'],
+  ['#/proposals',   'Proposals'],
+  /* The record is a pop-up card, so the deep link has to open the CARD and not
+   * just the list behind it. Asserting on a string that only the card carries
+   * is what makes that check real. */
+  /* The grant points from the CHILD to the OPERATOR: it is what Halcyon lets
+   * Northwind see, not what Halcyon can see. The stub's heading said it
+   * backwards, and on a screen about permissions that is the worst possible
+   * error, so the card's heading — and this assertion with it — names both
+   * companies and the direction between them. */
+  ['#/companies/org-halcyon', 'can see of Halcyon Clinical'],
+  ['#/proposals/pro-1001',    'What was offered'],
+  /* THE SHELF. A client's own service rows are written on first mount rather
+   * than seeded, so this is the one route where a render check is also a
+   * behaviour check: the sentence it asserts on can only be produced by rows
+   * that exist, resolve against Northwind's catalog, and price themselves. */
+  ['#/proposals/sellable/org-halcyon', 'items are offered to Halcyon Clinical'],
+  /* PUSH-DOWN AND INHERITANCE. Three routes, and each asserts on a string only
+   * the surface being checked can produce.
+   *
+   * `#/catalog/release` is the publish act: the string names the two companies
+   * that have actually granted Catalog & config, which is derived from the
+   * grants and cannot be produced by the tree behind it.
+   *
+   * `#/catalog/org-halcyon` is a CLIENT company's tree, resolved out of
+   * Northwind's nodes plus four stored rows. The tree footer prints the five
+   * tags, and they partition — so the string is both a render check and a check
+   * that resolution ran.
+   *
+   * `#/catalog/org-halcyon/cat-i-import-catalog` must open the pop-up CARD and
+   * not just the list behind it. "cannot fork" exists only inside the card, in
+   * the block that names what a push never copies. */
+  ['#/catalog/release', 'companies have shared Catalog'],
+  ['#/catalog/org-halcyon', 'inherited'],
+  ['#/catalog/org-halcyon/cat-i-import-catalog', 'What cannot fork'],
+  /* THE RECORD IS A POP-UP CARD, so a ticket deep link has to open the CARD.
+   * Asserting on a string only the card carries is what makes that check real:
+   * "Opened the ticket" labels the description as the first message in the
+   * conversation and exists nowhere else. */
+  ['#/workspace/ticket/tkt-4804', 'Opened the ticket'],
+  /* And the grant is enforced on the card, not decorated: Parkway shares its
+   * tickets at Read, so the same card refuses the write and says who to ask. */
+  ['#/workspace/ticket/tkt-4808', 'Time cannot be logged against this company'],
+  /* A lens is an address. The Time roll-up is reachable by link, not only by
+   * clicking a pill nobody can drive from a gate. */
+  ['#/workspace/time', 'Project time'],
   ['#/portal',      'RelayHQ'],
   ['#/design',      'RelayHQ Design System'],
 ];

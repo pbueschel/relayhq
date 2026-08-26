@@ -307,7 +307,12 @@ function requesterNameOf(ticket, people) {
 function affiliationOf(ticket, people) {
   const contact = people.contacts.find(c => c.id === ticket.contactId);
   const orgId = ticket.orgId || ticket.organizationId || contact?.orgId || null;
-  const org = people.organizations.find(o => o.id === orgId);
+  /* Every ticket carries a company now, including the twelve that are the
+   * operator's own. The operator is the one row with no parent, and a ticket
+   * raised by staff is a TEAM's — so the self row falls through to the
+   * department below rather than reporting Northwind as an account with no
+   * plan, which is what an unqualified lookup started doing. */
+  const org = people.organizations.find(o => o.id === orgId && o.parentId != null);
   if (org) return { kind: 'org', name: org.name, plan: org.plan };
   const person = people.directory.find(p => p.id === (ticket.requesterId || ticket.requestedById));
   if (person?.department) return { kind: 'team', name: person.department };

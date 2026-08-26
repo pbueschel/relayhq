@@ -152,6 +152,18 @@ export const CAT = {
   I_STOREFRONT_SETUP:'cat-i-storefront-setup',
   I_PAYMENTS:       'cat-i-payments',
   I_BILLING:        'cat-i-billing',
+  /* The Storefront branch, named because `childNodes` rows point at these nodes
+   * from another seed file — a child company's stored row IS a reference to one
+   * of them, so hard rule 6 applies to every id in the push-down fixture. */
+  S_GETTING_STARTED:  'cat-s-getting-started',
+  S_PROBLEMS_FEEDBACK:'cat-s-problems-feedback',
+  I_IMPORT_CATALOG:   'cat-i-import-catalog',
+  I_TAX_SHIPPING:     'cat-i-tax-shipping',
+  I_API_ERRORS:       'cat-i-api-errors',
+  I_STORE_SLOW:       'cat-i-store-slow',
+  I_STATUS_INCIDENTS: 'cat-i-status-incidents',
+  I_FEATURE_REQUEST:  'cat-i-feature-request',
+  I_IMPORT_STALLS:    'cat-i-import-stalls',   // arrived with v4
 };
 
 /* ------------------------------------------------------------------ *
@@ -289,11 +301,72 @@ export const USR = {
   PRIYA:  'usr-priya',
 };
 
+/* ------------------------------------------------------------------ *
+ * Companies.
+ *
+ * A company is an `organizations` row with a nullable `parentId` — the same
+ * pattern `locations` already ships as a working tree. NORTHWIND is the
+ * operator itself: the one row with `parentId: null`, pointed at by
+ * `settings.selfOrgId`. The other four are its children, and children never
+ * see each other.
+ *
+ * Every record in the nine record collections carries exactly one `orgId`, so
+ * `isExternal` stops being a stored flag and becomes `orgId !== selfOrgId`.
+ * ------------------------------------------------------------------ */
 export const ORG = {
+  NORTHWIND: 'org-northwind',   // the operator — settings.selfOrgId points here
   LUMEN:     'org-lumen',
   PARKWAY:   'org-parkway',
-  HALCYON:     'org-halcyon',
+  HALCYON:   'org-halcyon',
   FERNBROOK: 'org-fernbrook',
+};
+
+/* ------------------------------------------------------------------ *
+ * Tickets. Only the ones referenced from outside `service.js` are listed —
+ * time entries book against them, so hard rule 6 applies.
+ * ------------------------------------------------------------------ */
+export const TKT = {
+  LUMEN_CHECKOUT_502:  'tkt-4801',
+  LUMEN_STORE_SYNC:    'tkt-4802',
+  PARKWAY_DUP_CHARGE:  'tkt-4803',
+  HALCYON_WEBHOOKS:    'tkt-4804',
+  HALCYON_IMPORT:      'tkt-4805',
+  FERNBROOK_STRIPE:    'tkt-4806',
+  LUMEN_EXPORT_REQ:    'tkt-4807',
+  PARKWAY_SHIPMENTS:   'tkt-4808',
+  HALCYON_ACCESS_REV:  'tkt-4809',
+  FERNBROOK_SEATS:     'tkt-4810',
+  NW_MFA_CONSOLE:      'tkt-4812',
+  NW_DOCK_FLICKER:     'tkt-4813',
+  NW_NEW_HIRE:         'tkt-4815',
+  NW_OFFBOARDING:      'tkt-4820',
+};
+
+/* ------------------------------------------------------------------ *
+ * SOLD contracts — the agreements the operator holds WITH a client, as
+ * opposed to the thirteen it holds with a vendor (those ids stay private to
+ * assets.js). These are cross-domain because a time entry books against one,
+ * so hard rule 6 puts them here.
+ *
+ * The discriminator is not a new field: a contract whose `orgId` is a child
+ * company is one Northwind SOLD; a contract whose `orgId` is Northwind's own
+ * is one it BOUGHT. Same derivation as `isExternal`.
+ * ------------------------------------------------------------------ */
+export const CTR_SOLD = {
+  HALCYON_PREMIUM:   'ctr-halcyon-premium',
+  LUMEN_PREMIUM:     'ctr-lumen-premium',
+  FERNBROOK_PREMIUM: 'ctr-fernbrook-2026',
+};
+
+/* ------------------------------------------------------------------ *
+ * Proposals — a priced offer to a child company. Lines REFERENCE
+ * `serviceItems` by id and stamp the price at send; nothing is copied.
+ * ------------------------------------------------------------------ */
+export const PRO = {
+  FERNBROOK_GROWTH: 'pro-1001',   // accepted 16 Aug 08:55 by Cole Brennan
+  HALCYON_SOW:      'pro-1002',   // draft
+  LUMEN_REFRESH:    'pro-1003',   // sent
+  PARKWAY_SUPPORT:  'pro-1004',   // declined
 };
 
 export const CON = {

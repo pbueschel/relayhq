@@ -1,21 +1,32 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
-  Package, Folder, Layers, Circle, ChevronRight, Plus, Pencil, Copy, Trash2,
+  Package, Folder, Layers, Circle, ChevronRight, ChevronDown, Plus, Pencil, Copy, Trash2,
   BookOpen, LayoutGrid, FileQuestion, Inbox, AlertCircle, Monitor, Key, Link2,
   GraduationCap, Building2, Globe, Users, Check, X, Star, Clock, Search,
+  Upload, GitBranch, History, Unlink, Eye, EyeOff, RotateCcw,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON, DENSITY, ENTITIES, entityHue, tint,
   Button, IconButton, IconTile, Chip, ChipGroup, StatusPill, EntityTag, Avatar,
-  EmptyState, Card, Panel, GroupLabel, Stat, Banner,
-  Field, Input, Textarea, Select, SearchInput, TileGroup,
-  Modal, ConfirmDelete,
+  EmptyState, Card, Panel, GroupLabel, Stat, Banner, ListRow,
+  Field, Input, Textarea, Select, SearchInput, TileGroup, Checkbox,
+  Modal, ConfirmDelete, Menu, MenuItem, MenuDivider, MenuLabel,
   PageBody, Breadcrumbs, SubTabs,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
 import { useStore, setCollection, addTo, uid, nowISO } from '@/store/store.js';
 import { useRoute, navigate } from '@/lib/router.js';
 import { Q } from '@/store/seed/ids.js';
+import {
+  logCatalog, revertField, setNodeHidden, detachNode, publishRelease, takeRelease,
+  addLocalItem, GRANT_WORDS,
+} from '@/lib/pushdown.js';
+import {
+  OVERRIDABLE_FIELDS, FIELD_ORDER, FIELD_LABELS, TAGS,
+  rowsFor, resolveTree, flattenTree, provenanceCounts, tierCounts, contentCounts,
+  audienceCounts, resolveFields, readsThroughCount, previewPush,
+  lineageOf, latestVersion, valueAtVersion, revisionsSince, arrivalsSince,
+} from '@/lib/inheritance.js';
 
 /**
  * Products & Services — the catalog.
@@ -275,7 +286,30 @@ function assetLabel(asset, models) {
  * View
  * ==================================================================== */
 
+/**
+ * WHOSE CATALOG. One module, two readings of it.
+ *
+ * `#/catalog` and `#/catalog/node/<id>` are Northwind's own tree — the authoring
+ * surface, unchanged. `#/catalog/release` is the push-down act over it.
+ * `#/catalog/<orgId>/<nodeId>` is a CLIENT COMPANY's tree, resolved out of
+ * Northwind's nodes plus the handful of fields that company overrode. There is
+ * no second collection of nodes and no copy: see src/lib/inheritance.js.
+ *
+ * The scope is a route segment rather than a component flag so a company's
+ * catalog is a URL somebody can send.
+ */
 export default function Catalog({ route }) {
+  const liveRoute = useRoute();
+  const r = route || liveRoute;
+  const settings = useStore(s => s.settings);
+  const self = settings?.selfOrgId || null;
+  const scope = r.sub && r.sub !== 'node' && r.sub !== 'release' ? r.sub : self;
+  return scope && self && scope !== self
+    ? <CompanyCatalog key={scope} orgId={scope} nodeId={r.id} />
+    : <OperatorCatalog route={r} />;
+}
+
+function OperatorCatalog({ route }) {
   const liveRoute = useRoute();
   const r = route || liveRoute;
 
@@ -289,6 +323,10 @@ export default function Catalog({ route }) {
   const assetModels = useStore(s => s.assetModels);
   const queues = useStore(s => s.queues);
   const directory = useStore(s => s.directory);
+  // The company dimension. Read here so band 1's scope control and the release
+  // act see the same rows the tree does.
+  const organizations = useStore(s => s.organizations);
+  const childNodes = useStore(s => s.childNodes);
   // The author owns what they create here. Read it from state rather than
   // spelling a person id into a view — those live in seed/ids.js.
   const currentUser = useStore(s => s.currentUser);
@@ -546,9 +584,56 @@ export default function Catalog({ route }) {
     ];
   }, [allItems, assets]);
 
+  /* The one versioned product — the only branch a client company has ever been
+   * given, and therefore the only one a release can be published from. */
+  const releaseProduct = (catalog || []).find(p => p.version) || null;
+  const releasing = r.sub === 'release' && !!releaseProduct;
+  const selfOrg = (organizations || []).find(o => o.parentId === null) || null;
+
+  /* The release, as a list of rows a person can search. Band 2 is permanent on
+   * every module surface, so the publish act gets its own scoped search and its
+   * own pill rather than a blank second band. */
+  const releaseRows = useMemo(() => {
+    if (!releaseProduct) return [];
+    const to = latestVersion(releaseProduct);
+    const changed = revisionsSince(releaseProduct, to - 1).map(rev => ({
+      key: `${rev.nodeId}-${rev.field}`,
+      kind: 'changed',
+      name: rev.node.name,
+      field: FIELD_LABELS[rev.field],
+      value: rev.to,
+      fieldKey: rev.field,
+    }));
+    const added = arrivalsSince(releaseProduct, to - 1).map(n => ({
+      key: n.id, kind: 'new', name: n.name, field: null, value: n.description, fieldKey: null,
+    }));
+    return [...changed, ...added];
+  }, [releaseProduct]);
+
+  const RELEASE_FILTERS = useMemo(() => [{
+    id: 'change', label: 'In this release', icon: GitBranch,
+    options: [
+      { value: 'changed', label: 'Changed', count: releaseRows.filter(x => x.kind === 'changed').length },
+      { value: 'new', label: 'New', count: releaseRows.filter(x => x.kind === 'new').length },
+    ],
+  }], [releaseRows]);
+
+  const shownRelease = useMemo(() => releaseRows.filter(x => {
+    if (!passes(filters.change, x.kind)) return false;
+    const q = query.trim().toLowerCase();
+    return !q || `${x.name} ${x.field || ''}`.toLowerCase().includes(q);
+  }), [releaseRows, filters, query]);
+
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       <ModuleHeader
+        lead={
+          <CompanyChip
+            organizations={organizations || []}
+            value={selfOrg?.id}
+            onChange={(id) => navigate('catalog', id === selfOrg?.id ? 'node' : id, null)}
+          />
+        }
         icon={Package}
         module="catalog"
         accent="amber"
@@ -561,8 +646,37 @@ export default function Catalog({ route }) {
           allItems.length,
           `${(catalog || []).length} products · ${allItems.length} items`,
         )}
-        primary={<Button variant="grad" module="catalog" icon={Plus} onClick={addProduct}>New product</Button>}
-        filterBar={
+        nav={releaseProduct ? (
+          <SubTabs
+            inline
+            items={[
+              { value: 'node', label: 'Tree' },
+              { value: 'release', label: `${releaseProduct.name} v${latestVersion(releaseProduct)}` },
+            ]}
+            value={releasing ? 'release' : 'node'}
+            onChange={(v) => navigate('catalog', v, null)}
+          />
+        ) : null}
+        primary={releasing
+          ? <Button variant="ghost" icon={ChevronRight} onClick={() => navigate('catalog', 'node', null)}>Back to the tree</Button>
+          : <Button variant="grad" module="catalog" icon={Plus} onClick={addProduct}>New product</Button>}
+        filterBar={releasing ? (
+          <FilterBar
+            accent="amber"
+            filters={RELEASE_FILTERS}
+            value={filters}
+            onChange={setFilters}
+            onClearAll={clearFilters}
+            search={
+              <ScopedSearch
+                value={query}
+                onChange={setQuery}
+                scope={`${releaseRows.length} rows in this release`}
+                accent="amber"
+              />
+            }
+          />
+        ) : (
           <FilterBar
             accent="amber"
             filters={FILTER_DEFS}
@@ -580,9 +694,22 @@ export default function Catalog({ route }) {
               />
             }
           />
-        }
+        )}
       />
 
+      {releasing ? (
+        <PageBody>
+          <ReleaseView
+            product={releaseProduct}
+            organizations={organizations || []}
+            childNodes={childNodes || []}
+            currentUser={currentUser}
+            rows={shownRelease}
+            totalRows={releaseRows.length}
+            onLeave={() => navigate('catalog', 'node', null)}
+          />
+        </PageBody>
+      ) : (
       <div className="flex-1 flex overflow-hidden min-h-0">
         <TreePane
           nodes={visible}
@@ -634,6 +761,7 @@ export default function Catalog({ route }) {
           )}
         </PageBody>
       </div>
+      )}
 
       <ConfirmDelete
         open={!!confirming}
@@ -1689,6 +1817,1301 @@ function AttachRow({ record, isKnowledge, attached, queues, courses, onToggle })
             ? <Chip accent={queue.hue || entityHue('queue')} icon={Inbox}>{labelOf(queue, queue.id)}</Chip>
             : <Chip accent="amber" icon={AlertCircle}>General (unrouted)</Chip>
         )}
+      </div>
+    </div>
+  );
+}
+
+/* ==================================================================== *
+ * THE COMPANY DIMENSION — push-down, inheritance and lineage
+ *
+ * Everything below this line answers one question: what does a CLIENT
+ * company's copy of Northwind's catalog look like, given that there is no copy?
+ *
+ * RULE 0, RESTATED WHERE IT IS ENFORCED. What pushes down is the PLACEMENT — a
+ * node's name, description, audience, ordering and which atoms and intake form
+ * it points at. `knowledge` and `subforms` never fork. Halcyon Clinical's own
+ * local item cites Northwind's article; the library is 31 rows before it and 31
+ * rows after it, and the card says so out loud in a block it cannot hide.
+ *
+ * THE CHILD STORES ONLY WHAT IT OVERRODE. Three fields on the node it has
+ * customised most; the other eight read through live. That is why Northwind's
+ * seven-change release costs Halcyon one decision instead of seven, and it is
+ * the number the card leads with.
+ *
+ * THE FIVE TAGS PARTITION THE TREE, and they render in ONE tree at ONE address.
+ * Customising a node never moves its breadcrumb: the resolved row keeps the
+ * parent's id, so a ticket that stored `catalogItemId` last year still resolves.
+ * The rail says where a row came from; the chip says what state it is in. They
+ * are different questions and they get different marks.
+ * ==================================================================== */
+
+/** The rail colour for a provenance tag. Where it came from, never what state it is in. */
+function railAccent(tag) {
+  return tag === 'local' ? 'emerald' : tag === 'detached' ? 'gray' : 'slate';
+}
+
+/**
+ * A date the way every stamp in this module prints it.
+ *
+ * A bare `YYYY-MM-DD` is parsed by `new Date()` as UTC MIDNIGHT, which in
+ * Chicago renders as the day before — a grant dated 11 Apr 2023 printed as
+ * 10 Apr. Date-only strings are calendar days and are split by hand.
+ */
+function stampDate(iso) {
+  if (!iso) return '';
+  const str = String(iso);
+  const [datePart, timePart] = str.split('T');
+  const [y, m, d] = datePart.split('-').map(Number);
+  if (!y || !m || !d) return str;
+  const day = new Date(y, m - 1, d).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+  if (!timePart || timePart.startsWith('00:00')) return day;
+  return `${day} ${timePart.slice(0, 5)}`;
+}
+
+/** A company reads as its own monogram in its own hue, never a hashed one. */
+function CompanyMark({ org, className }) {
+  const { t, a } = useTheme();
+  const c = a(org?.hue || 'slate');
+  return (
+    <span className={cx('w-7 h-7 rounded-lg flex items-center justify-center text-[11px] font-semibold flex-shrink-0',
+      c.softStrong, c.fgOnSoft, className)}>
+      {org?.abbr || (org?.name || '?').slice(0, 2).toUpperCase()}
+    </span>
+  );
+}
+
+/** The breadcrumb IS the address, so it is built once and read everywhere. */
+function addressOf(trail) {
+  return trail.map(n => n.name).join(' › ');
+}
+
+/** A field value, rendered as a person reads it rather than as it is stored. */
+function fieldText(field, value, knowledge, subforms) {
+  if (value === null || value === undefined || value === '') return 'Not set';
+  if (field === 'knowledgeIds') {
+    const names = (value || []).map(id => (knowledge || []).find(k => k.id === id)?.title || id);
+    return names.length ? names.join(' · ') : 'None';
+  }
+  if (field === 'subformIds') {
+    const names = (value || []).map(id => (subforms || []).find(s => s.id === id)?.name || id);
+    return names.length ? names.join(' · ') : 'None';
+  }
+  if (field === 'audience') return audienceMeta(value).label;
+  if (field === 'type') return NODE_KIND[value] ? value.charAt(0).toUpperCase() + value.slice(1) : String(value);
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (field === 'order') return `${(value || 0) + 1}`;
+  return String(value);
+}
+
+/* ==================================================================== *
+ * The scope control — band 1 LEFT on every catalog surface
+ * ==================================================================== */
+
+function CompanyChip({ organizations, value, onChange }) {
+  const { t } = useTheme();
+  const [open, setOpen] = useState(false);
+  const self = organizations.find(o => o.parentId === null) || null;
+  const current = organizations.find(o => o.id === value) || self;
+  const children = organizations.filter(o => o.parentId === self?.id);
+
+  return (
+    <div className="relative flex-shrink-0">
+      <button
+        onClick={() => setOpen(v => !v)}
+        className={cx('flex items-center gap-2 h-[26px] px-2 rounded-lg border', t.bgInput, t.borderLight, t.text)}
+      >
+        <Building2 size={ICON.sm} className={t.textMuted} />
+        <span className="text-xs font-medium truncate max-w-[130px]">{current?.name}</span>
+        <ChevronDown size={ICON.xs} className={t.textMuted} />
+      </button>
+      <Menu open={open} onClose={() => setOpen(false)} width="w-72">
+        <MenuLabel>Whose catalog</MenuLabel>
+        {self && (
+          <MenuItem
+            icon={Building2}
+            label={self.name}
+            hint="Authored here"
+            selected={value === self.id}
+            accent="amber"
+            onClick={() => { setOpen(false); onChange(self.id); }}
+          />
+        )}
+        <MenuDivider />
+        {children.map((o) => {
+          const level = o.grants?.catalog?.level || 'none';
+          const shared = level === 'read' || level === 'work';
+          return (
+            <MenuItem
+              key={o.id}
+              icon={Building2}
+              label={o.name}
+              hint={shared
+                ? `${GRANT_WORDS[level]} · ${o.catalogHeld ? `holds v${o.catalogHeld.version}` : 'no tree yet'}`
+                : `${GRANT_WORDS[level]} — nothing to show`}
+              selected={value === o.id}
+              accent="amber"
+              onClick={shared ? () => { setOpen(false); onChange(o.id); } : undefined}
+            />
+          );
+        })}
+      </Menu>
+    </div>
+  );
+}
+
+/* ==================================================================== *
+ * INSIDE A CLIENT COMPANY — one tree, one address, five tags
+ * ==================================================================== */
+
+const PROV_FILTER = [
+  { value: 'inherited', label: 'Inherited' },
+  { value: 'modified',  label: 'Modified' },
+  { value: 'local',     label: 'Local' },
+  { value: 'hidden',    label: 'Hidden' },
+  { value: 'detached',  label: 'Detached' },
+];
+
+function CompanyCatalog({ orgId, nodeId }) {
+  const { t } = useTheme();
+  const organizations = useStore(s => s.organizations);
+  const childNodes = useStore(s => s.childNodes);
+  const catalog = useStore(s => s.catalog);
+  const knowledge = useStore(s => s.knowledge);
+  const subforms = useStore(s => s.subforms);
+  const tickets = useStore(s => s.tickets);
+  const projects = useStore(s => s.projects);
+  const assets = useStore(s => s.assets);
+  const currentUser = useStore(s => s.currentUser);
+
+  const [query, setQuery] = useState('');
+  const [filters, setFilters] = useState({});
+  const [expanded, setExpanded] = useState(() => new Set());
+  const [taking, setTaking] = useState(false);
+  const [detaching, setDetaching] = useState(null);
+
+  const org = useMemo(() => (organizations || []).find(o => o.id === orgId) || null, [organizations, orgId]);
+  const held = org?.catalogHeld || null;
+  const product = useMemo(
+    () => (catalog || []).find(p => p.id === held?.productId) || null,
+    [catalog, held],
+  );
+  const rows = useMemo(() => rowsFor(childNodes, orgId), [childNodes, orgId]);
+  const heldVersion = held?.version || 0;
+  const releaseVersion = product ? latestVersion(product) : 0;
+  const behind = Math.max(0, releaseVersion - heldVersion);
+
+  const tree = useMemo(
+    () => (product ? resolveTree(product, rows, heldVersion) : null),
+    [product, rows, heldVersion],
+  );
+  const flat = useMemo(() => (tree ? flattenTree(tree) : []), [tree]);
+  const counts = useMemo(() => (tree ? provenanceCounts(tree) : null), [tree]);
+  const tiers = useMemo(() => (tree ? tierCounts(tree) : null), [tree]);
+  const content = useMemo(() => (tree ? contentCounts(tree) : null), [tree]);
+  const auds = useMemo(() => (tree ? audienceCounts(tree) : null), [tree]);
+  const preview = useMemo(
+    () => (product ? previewPush({ product, rows, heldVersion, toVersion: releaseVersion, mode: held?.mode || 'suggest' }) : null),
+    [product, rows, heldVersion, releaseVersion, held],
+  );
+
+  useEffect(() => {
+    if (!tree) return;
+    setExpanded(prev => (prev.size ? prev : new Set([tree.id, ...(tree.children || []).map(c => c.id)])));
+  }, [tree]);
+
+  const entry = useMemo(() => flat.find(f => f.node.id === nodeId) || null, [flat, nodeId]);
+  const openItem = entry && entry.node.type === 'item' ? entry : null;
+  const branch = useMemo(() => {
+    if (openItem) return openItem.trail[openItem.trail.length - 1];
+    if (entry) return entry.node;
+    return tree;
+  }, [entry, openItem, tree]);
+  const branchTrail = useMemo(() => {
+    const hit = flat.find(f => f.node.id === branch?.id);
+    return hit ? [...hit.trail, hit.node] : (tree ? [tree] : []);
+  }, [flat, branch, tree]);
+
+  const select = useCallback((id) => navigate('catalog', orgId, id), [orgId]);
+  const toggle = useCallback((id) => setExpanded(prev => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  }), []);
+
+  const matchNode = useCallback((node) => {
+    if (!passes(filters.provenance, node.prov?.tag)) return false;
+    if (!passes(filters.audience, node.audience || 'unset')) return false;
+    if (!passes(filters.tier, node.type)) return false;
+    if (node.type !== 'item') return !(filters.content?.length);
+    return passes(filters.content, contentOf(node));
+  }, [filters]);
+
+  const visibleTree = useMemo(
+    () => (tree ? filterTree([tree], query, matchNode) : []),
+    [tree, query, matchNode],
+  );
+  const searching = query.trim().length > 0;
+  const activeFilters = Object.values(filters).reduce((n, v) => n + (v?.length || 0), 0);
+
+  const FILTER_DEFS = useMemo(() => {
+    if (!counts) return [];
+    return [
+      {
+        id: 'provenance', label: 'Provenance', icon: Link2,
+        options: PROV_FILTER.map(p => ({ value: p.value, label: p.label, count: counts[p.value] || 0 })),
+      },
+      {
+        id: 'tier', label: 'Tier', icon: Layers,
+        options: [
+          { value: 'product', label: 'Product', count: tiers.product || 0 },
+          { value: 'subcategory', label: 'Subcategory', count: tiers.subcategory || 0 },
+          { value: 'item', label: 'Item', count: tiers.item || 0 },
+        ],
+      },
+      {
+        id: 'content', label: 'Content', icon: BookOpen,
+        options: [
+          { value: 'knowledge', label: 'Has an article', count: content.article || 0 },
+          { value: 'form', label: 'Has a request form', count: content.intake || 0 },
+          { value: 'none', label: 'Has neither', count: content.neither || 0 },
+        ],
+      },
+      {
+        id: 'audience', label: 'Audience', icon: Users,
+        options: [
+          { value: 'external', label: 'External', count: auds.external || 0 },
+          { value: 'both', label: 'Both', count: auds.both || 0 },
+          { value: 'internal', label: 'Internal', count: auds.internal || 0 },
+        ],
+      },
+    ];
+  }, [counts, tiers, content, auds]);
+
+  if (!org) return <EmptyState icon={Building2} title="No such company" />;
+
+  if (!product || !held) {
+    return (
+      <div className="flex-1 flex flex-col overflow-hidden">
+        <ModuleHeader
+          lead={<CompanyChip organizations={organizations} value={orgId} onChange={(id) => navigate('catalog', id === selfOrgId() ? 'node' : id, null)} />}
+          icon={Package}
+          module="catalog"
+          accent="amber"
+          title="Catalog"
+          subtitle={`${org.name} · no tree of its own`}
+        />
+        <PageBody>
+          <EmptyState
+            icon={Package}
+            title={`${org.name} has no catalog of its own`}
+            hint={(org.grants?.catalog?.level || 'none') === 'none'
+              ? 'It has not shared Catalog & config, so nothing can be published to it. Its tickets address Northwind’s own tree directly.'
+              : 'Nothing has been published to it yet.'}
+          />
+        </PageBody>
+      </div>
+    );
+  }
+
+  const desk = [
+    { value: 'tickets', label: `Tickets ${(tickets || []).filter(x => x.orgId === orgId).length}`, grant: 'tickets' },
+    { value: 'projects', label: `Projects ${(projects || []).filter(x => x.orgId === orgId).length}`, grant: 'projects' },
+    { value: 'estate', label: `Estate ${(assets || []).filter(x => x.orgId === orgId).length}`, grant: 'estate' },
+    { value: 'catalog', label: `Catalog ${flat.length}`, grant: 'catalog' },
+    { value: 'sharing', label: 'Sharing', grant: null },
+  ].filter(x => !x.grant || (org.grants?.[x.grant]?.level || 'none') !== 'none');
+
+  return (
+    <div className="flex-1 flex flex-col overflow-hidden">
+      <ModuleHeader
+        lead={<CompanyChip organizations={organizations} value={orgId} onChange={(id) => navigate('catalog', id === selfOrgId() ? 'node' : id, null)} />}
+        icon={Package}
+        module="catalog"
+        accent="amber"
+        title="Catalog"
+        subtitle={`${org.name} · ${flat.length} nodes · ${flat.length - (counts.hidden || 0)} visible · ${counts.local} local`}
+        nav={<SubTabs items={desk} value="catalog" onChange={(v) => { if (v !== 'catalog') navigate('companies', orgId, null); }} />}
+        /* ONE primary, never two. A second button beside it wrapped its own
+         * label at 1024 and put band 1 on two control rows — authoring a local
+         * item belongs on the branch it is authored into, which is where
+         * artboard 11 puts it anyway. */
+        primary={behind > 0
+          ? (
+            <Button variant="grad" module="catalog" icon={Upload} className="whitespace-nowrap" onClick={() => setTaking(true)}>
+              {`Take v${releaseVersion}`}
+            </Button>
+          )
+          : (
+            <Button
+              variant="grad" module="catalog" icon={Plus} className="whitespace-nowrap"
+              onClick={() => addLocalItem({ orgId, parentNodeId: branch?.type === 'subcategory' ? branch.id : (tree.children || [])[0]?.id, actorId: currentUser?.id, orgName: org.name })}
+            >
+              New local item
+            </Button>
+          )}
+        filterBar={
+          <FilterBar
+            accent="amber"
+            filters={FILTER_DEFS}
+            value={filters}
+            onChange={setFilters}
+            onClearAll={() => { setFilters({}); setQuery(''); }}
+            search={<ScopedSearch value={query} onChange={setQuery} scope={`${flat.length} nodes in ${org.name}`} accent="amber" />}
+          />
+        }
+      />
+
+      <div className="flex-1 flex overflow-hidden min-h-0">
+        <aside className={cx('w-80 flex-shrink-0 flex flex-col overflow-hidden border-r', t.border, t.bgSidebar)}>
+          <div className={cx('p-2 m-2 rounded-lg', t.bgSubtle)}>
+            <p className={cx('text-sm font-medium truncate', t.text)}>{product.name}</p>
+            <p className={cx('text-[11px] mt-0.5', t.textMuted)}>Inherited from Northwind Systems</p>
+            <div className="flex items-center gap-1.5 mt-1.5">
+              <Chip accent="gray" icon={Link2}>{`Northwind v${heldVersion}`}</Chip>
+              {behind > 0
+                ? <Chip accent="amber" icon={Clock}>{`Behind by ${behind}`}</Chip>
+                : <span className={cx('text-[11px]', t.textMuted)}>{`taken ${stampDate(held.takenAt)}`}</span>}
+            </div>
+          </div>
+          <div className="flex-1 overflow-auto px-2 pb-2">
+            {visibleTree.length === 0
+              ? <EmptyState icon={Search} title="Nothing matches" hint="Clear the search, or a filter in the header." className="py-8" />
+              : visibleTree.map(n => (
+                <ChildTreeNode
+                  key={n.id} node={n} depth={0} expanded={expanded}
+                  forceOpen={searching || activeFilters > 0}
+                  selectedId={nodeId || branch?.id} onToggle={toggle} onSelect={select}
+                />
+              ))}
+          </div>
+          <div className={cx('px-3 py-2 border-t text-[11px]', t.border, t.textMuted)}>
+            {`${counts.inherited} inherited · ${counts.modified} modified · ${counts.local} local · ${counts.hidden} hidden · ${counts.detached} detached`}
+          </div>
+        </aside>
+
+        <PageBody>
+          <BranchBody
+            org={org} product={product} branch={branch} branchTrail={branchTrail}
+            counts={counts} flat={flat} knowledge={knowledge} subforms={subforms}
+            heldVersion={heldVersion} behind={behind} preview={preview}
+            filters={filters} setFilters={setFilters} onOpen={select}
+            onAddLocal={(parentNodeId) => addLocalItem({ orgId, parentNodeId, actorId: currentUser?.id, orgName: org.name })}
+          />
+        </PageBody>
+      </div>
+
+      {openItem && (
+        <ChildNodeCard
+          org={org} product={product} entry={openItem} rows={rows}
+          heldVersion={heldVersion} releaseVersion={releaseVersion} held={held}
+          knowledge={knowledge} subforms={subforms} currentUser={currentUser}
+          onClose={() => select(branch?.id === tree.id ? null : branch?.id)}
+          onDetach={() => setDetaching(openItem)}
+        />
+      )}
+
+      {taking && preview && (
+        <TakeReleaseModal
+          org={org} product={product} preview={preview} rows={rows}
+          releaseVersion={releaseVersion} currentUser={currentUser}
+          knowledge={knowledge} subforms={subforms}
+          onClose={() => setTaking(false)}
+        />
+      )}
+
+      <ConfirmDelete
+        open={!!detaching}
+        name={detaching?.node.name || ''}
+        kind="node from Northwind Systems"
+        cascadeNote={detaching
+          ? `${org.name} takes all ${FIELD_ORDER.length} fields outright — the ${readsThroughCount(detaching.node.prov?.row)} that read through are copied once, now, at v${heldVersion}. It stops receiving every future Northwind change, and "behind by" stops being computable for it. Where it came from is recorded and never cleared. The articles it cites are unaffected. Re-attaching is not an undo — it creates a new inherited node.`
+          : ''}
+        onCancel={() => setDetaching(null)}
+        onConfirm={() => {
+          detachNode({
+            row: detaching.node.prov?.row, orgId, nodeId: detaching.node.id,
+            resolved: detaching.node, heldVersion, actorId: currentUser?.id,
+            orgName: org.name, nodeName: detaching.node.name,
+          });
+          setDetaching(null);
+        }}
+      />
+    </div>
+  );
+}
+
+/**
+ * A row in the child's tree. The RAIL says where it came from; the CHIP says
+ * what state it is in. A modified row keeps the slate rail of a Northwind node
+ * and gains an amber cap — a whole amber rail would say the row is the child's,
+ * and it is not.
+ */
+function ChildTreeNode({ node, depth, expanded, forceOpen, selectedId, onToggle, onSelect }) {
+  const { t, e, a, dark } = useTheme();
+  const c = e(node.type);
+  const Icon = NODE_ICON[node.type] || Circle;
+  const tag = node.prov?.tag || 'inherited';
+  const rail = a(railAccent(tag));
+  const hasChildren = !!(node.children && node.children.length);
+  const open = forceOpen || expanded.has(node.id);
+  const selected = selectedId === node.id;
+
+  return (
+    <div>
+      <div
+        onClick={() => onSelect(node.id)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(ev) => { if (ev.key === 'Enter') onSelect(node.id); }}
+        className={cx('group/row flex items-center gap-1 rounded-lg pr-1 py-1 cursor-pointer border transition-colors',
+          selected ? cx(tint('catalog', dark), t.text) : cx('border-transparent', t.bgHover))}
+      >
+        <button
+          onClick={(ev) => { ev.stopPropagation(); if (hasChildren) onToggle(node.id); }}
+          aria-label={hasChildren ? (open ? 'Collapse' : 'Expand') : undefined}
+          className={cx('w-5 h-5 flex items-center justify-center flex-shrink-0 rounded', hasChildren ? t.textMuted : 'opacity-0 pointer-events-none')}
+        >
+          <ChevronRight size={ICON.sm} className={cx('transition-transform', open && 'rotate-90')} />
+        </button>
+
+        <span className={cx('w-1 self-stretch min-h-5 rounded-full flex-shrink-0',
+          tag === 'hidden' ? cx(rail.rail, 'opacity-40') : rail.rail)} />
+
+        <Icon size={ICON.base} className={cx(c.fg, 'flex-shrink-0 ml-1', tag === 'hidden' && 'opacity-50')} />
+
+        <span className={cx('flex-1 min-w-0 truncate text-sm',
+          selected ? t.text : t.textSecondary,
+          tag === 'hidden' && 'line-through opacity-60')}>
+          {node.name}
+        </span>
+
+        {tag === 'modified' && <span className={cx('w-1.5 h-1.5 rounded-full flex-shrink-0', a('amber').rail)} title="Modified here" />}
+        {tag === 'local' && <span className={cx('w-1.5 h-1.5 rounded-full flex-shrink-0', a('emerald').rail)} title="Authored here" />}
+        {tag === 'detached' && <Unlink size={ICON.xs} className={cx('flex-shrink-0', t.textMuted)} />}
+        {tag === 'hidden' && <EyeOff size={ICON.xs} className={cx('flex-shrink-0', t.textMuted)} />}
+
+        {hasChildren && (
+          <span className={cx('text-[10px] tabular-nums px-1.5 rounded-full flex-shrink-0', t.bgSubtle, t.textMuted)}>
+            {node.children.length}
+          </span>
+        )}
+      </div>
+
+      {open && hasChildren && (
+        <div className={cx('ml-[13px] pl-1.5 border-l', t.border)}>
+          {node.children.map(child => (
+            <ChildTreeNode
+              key={child.id} node={child} depth={depth + 1} expanded={expanded}
+              forceOpen={forceOpen} selectedId={selectedId} onToggle={onToggle} onSelect={onSelect}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The branch a person is standing in: the five tags as switches, the branch's
+ * own card, and the rows beneath it. The breadcrumb is the ADDRESS — it is
+ * built from the resolved tree, and it does not move when a node is customised.
+ */
+function BranchBody({ org, product, branch, branchTrail, counts, flat, knowledge, subforms, heldVersion, behind, preview, filters, setFilters, onOpen, onAddLocal }) {
+  const { t, e } = useTheme();
+  if (!branch) return null;
+  const kids = branch.children || [];
+  const fromParent = kids.filter(k => k.prov?.tag !== 'local').length;
+  const local = kids.filter(k => k.prov?.tag === 'local').length;
+  const modified = kids.filter(k => k.prov?.tag === 'modified').length;
+  const hidden = kids.filter(k => k.prov?.tag === 'hidden').length;
+  const c = e(branch.type);
+  const Icon = NODE_ICON[branch.type] || Circle;
+
+  const toggleTag = (value) => setFilters(prev => {
+    const on = prev.provenance || [];
+    return { ...prev, provenance: on.includes(value) ? on.filter(x => x !== value) : [...on, value] };
+  });
+
+  return (
+    <div className="space-y-4">
+      {behind > 0 && (
+        <Banner accent="amber" icon={Clock} title={`${org.name} is behind by ${behind}`}>
+          {`Northwind has published v${preview.toVersion}. ${preview.merges.length} change${preview.merges.length === 1 ? '' : 's'} land with nobody doing anything, ${preview.decisions.length} need${preview.decisions.length === 1 ? 's' : ''} an answer, and ${preview.arrivals.length} row${preview.arrivals.length === 1 ? ' arrives' : 's arrive'} new. No article and no request form is written.`}
+        </Banner>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        {TAGS.map(tag => (
+          <Stat
+            key={tag.value}
+            value={counts[tag.value]}
+            label={tag.label}
+            accent={tag.hue}
+            active={(filters.provenance || []).includes(tag.value)}
+            onClick={() => toggleTag(tag.value)}
+          />
+        ))}
+      </div>
+      <p className={cx('text-[11px] -mt-2', t.textMuted)}>
+        {`Across ${org.name}'s ${flat.length} nodes. Every row counts once.`}
+      </p>
+
+      <Card>
+        <div className="p-4">
+          <Breadcrumbs items={branchTrail.map(n => ({ name: n.name, id: n.id }))} onNavigate={(x) => onOpen(x.id)} />
+          <div className="flex items-center gap-3 mt-2">
+            <IconTile icon={Icon} accent={c.hue} size="lg" />
+            <div className="min-w-0 flex-1">
+              <h3 className={cx('text-base font-semibold truncate', t.text)}>{branch.name}</h3>
+              <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                <EntityTag kind={branch.type} />
+                <Chip accent={audienceMeta(branch.audience).hue}>{audienceMeta(branch.audience).label}</Chip>
+                <ProvChips node={branch} heldVersion={heldVersion} />
+              </div>
+            </div>
+          </div>
+          {branch.description && (
+            <p className={cx('text-sm mt-3 flex items-start gap-2', t.textSecondary)}>
+              <Link2 size={ICON.sm} className={cx('mt-0.5 flex-shrink-0', t.textMuted)} />
+              <span>
+                {branch.description}
+                {branch.prov?.tag === 'inherited' && (
+                  <span className={cx('ml-1', t.textMuted)}>Northwind’s words, read live.</span>
+                )}
+              </span>
+            </p>
+          )}
+        </div>
+      </Card>
+
+      <Panel
+        icon={Circle}
+        accent="emerald"
+        title={`Rows in ${branch.name}`}
+        subtitle={`${kids.length} row${kids.length === 1 ? '' : 's'} · ${fromParent} came from Northwind Systems · ${local} written here${modified ? ` · ${modified} modified` : ''}${hidden ? ` · ${hidden} hidden` : ''}`}
+        action={branch.type === 'subcategory' && onAddLocal
+          ? <Button variant="solid" accent="emerald" size="sm" icon={Plus} onClick={() => onAddLocal(branch.id)}>Add a local item</Button>
+          : null}
+      >
+        <div className="p-4 space-y-1.5">
+          {kids.length === 0 && <p className={cx('text-sm', t.textMuted)}>Nothing beneath this row.</p>}
+          {kids.map(k => (
+            <ChildRowLine key={k.id} node={k} knowledge={knowledge} subforms={subforms} heldVersion={heldVersion} onOpen={onOpen} />
+          ))}
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
+/** The two provenance chips, beside the audience chip exactly as the rule sets. */
+function ProvChips({ node, heldVersion }) {
+  const tag = node.prov?.tag || 'inherited';
+  const overridden = node.prov?.overridden?.length || 0;
+  if (tag === 'local') return <Chip accent="emerald" icon={Circle}>Local</Chip>;
+  if (tag === 'detached') return <Chip accent="gray" icon={Unlink}>{`Detached · was Northwind v${node.prov?.row?.inheritedVersion ?? heldVersion}`}</Chip>;
+  return (
+    <>
+      <Chip accent="gray" icon={Link2}>{`Inherited · Northwind v${heldVersion}`}</Chip>
+      {tag === 'modified' && (
+        <Chip accent="amber" icon={GitBranch}>{`Modified · ${overridden} of ${OVERRIDABLE_FIELDS.length} overridable fields`}</Chip>
+      )}
+      {tag === 'hidden' && <Chip accent="gray" icon={EyeOff}>Hidden · lineage kept</Chip>}
+    </>
+  );
+}
+
+function ChildRowLine({ node, knowledge, subforms, heldVersion, onOpen }) {
+  const { t } = useTheme();
+  const tag = node.prov?.tag || 'inherited';
+  const Icon = NODE_ICON[node.type] || Circle;
+  const arts = (node.knowledgeIds || []).map(id => (knowledge || []).find(k => k.id === id)?.title).filter(Boolean);
+  const forms = (node.subformIds || []).map(id => (subforms || []).find(s => s.id === id)?.name).filter(Boolean);
+  return (
+    <ListRow
+      accent={railAccent(tag)}
+      icon={Icon}
+      title={node.name}
+      subtitle={node.description || undefined}
+      onClick={() => onOpen(node.id)}
+      className={tag === 'hidden' ? 'opacity-60' : undefined}
+      meta={
+        <div className="hidden @2xl:flex items-center gap-1.5">
+          {tag === 'modified' && <Chip accent="amber" icon={GitBranch}>{`Modified · ${node.prov.overridden.length} fields`}</Chip>}
+          {tag === 'local' && <Chip accent="emerald">Local</Chip>}
+          {tag === 'hidden' && <Chip accent="gray" icon={EyeOff}>Hidden</Chip>}
+          {tag === 'detached' && <Chip accent="gray" icon={Unlink}>Detached</Chip>}
+          {(node.prov?.arrivedAt || 1) === heldVersion && heldVersion > 1 && (
+            <Chip accent="slate">{`New · arrived with v${heldVersion}`}</Chip>
+          )}
+          {arts.length > 0 && <Chip accent="blue" icon={BookOpen}>{arts[0]}</Chip>}
+          {forms.length > 0 && <Chip accent="purple" icon={FileQuestion}>{forms[0]}</Chip>}
+        </div>
+      }
+    />
+  );
+}
+
+/* ==================================================================== *
+ * THE RECORD IS A POP-UP CARD.
+ *
+ * List → card → scroll. One column, five blocks, one decision in the footer,
+ * and the same card serves the person who authored the override and the person
+ * who has to live with it. It is deliberately NOT a three-pane page stacked
+ * vertically: what this node IS, then what it stores against what it reads,
+ * then what happened to it, then the one thing that could never have forked.
+ * ==================================================================== */
+
+function ChildNodeCard({ org, product, entry, rows, heldVersion, releaseVersion, held, knowledge, subforms, currentUser, onClose, onDetach }) {
+  const { t, e, a } = useTheme();
+  const node = entry.node;
+  const row = node.prov?.row || null;
+  const parentNode = node.prov?.parent || null;
+  const tag = node.prov?.tag || 'inherited';
+  const address = addressOf(entry.trail);
+  const [tab, setTab] = useState('resolved');
+
+  const fields = useMemo(() => resolveFields({
+    parentNode, row, resolved: node, heldVersion,
+    address: entry.trail[entry.trail.length - 1]?.name || product.name,
+    releaseVersion,
+  }), [parentNode, row, node, heldVersion, entry, product, releaseVersion]);
+
+  const through = fields.filter(f => f.source === 'through' || f.source === 'structural' || f.source === 'neither');
+  const stored = fields.filter(f => f.source === 'stored');
+  const conflicts = fields.filter(f => f.conflict);
+  const merging = fields.filter(f => f.moved && !f.conflict);
+  const overridden = node.prov?.overridden || [];
+  const arts = (node.knowledgeIds || []).map(id => (knowledge || []).find(k => k.id === id)).filter(Boolean);
+  const forms = (node.subformIds || []).map(id => (subforms || []).find(s => s.id === id)).filter(Boolean);
+
+  const lineage = useMemo(() => lineageOf({
+    parentNode, row, held, product, orgName: org.name, parentName: 'Northwind Systems',
+  }), [parentNode, row, held, product, org]);
+
+  const c = e(node.type);
+  const Icon = NODE_ICON[node.type] || Circle;
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      accent="amber"
+      size="modalXl"
+      icon={Icon}
+      title={node.name}
+      subtitle={`${org.name} · ${address}`}
+      footer={
+        <>
+          <div className="min-w-0">
+            <p className={cx('text-xs', t.textSecondary)}>
+              {tag === 'local'
+                ? `Written at ${org.name}. Nothing to read through to.`
+                : `${readsThroughCount(row)} of ${FIELD_ORDER.length} fields read through from Northwind Systems.`}
+            </p>
+            <p className={cx('text-[11px]', t.textMuted)}>
+              {tag === 'local'
+                ? 'It cites Northwind’s article. The library did not grow.'
+                : `${org.name} stores ${overridden.length} field${overridden.length === 1 ? '' : 's'}.`}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {tag !== 'local' && tag !== 'detached' && (
+              <Button variant="ghost" accent="red" icon={Unlink} onClick={onDetach}>Detach lineage</Button>
+            )}
+            {tag === 'hidden' ? (
+              <Button
+                variant="grad" module="catalog" icon={Eye}
+                onClick={() => { setNodeHidden({ orgId: org.id, nodeId: node.id, row, hidden: false, actorId: currentUser?.id, orgName: org.name, nodeName: node.name, heldVersion }); onClose(); }}
+              >
+                Put it back in the tree
+              </Button>
+            ) : tag === 'modified' ? (
+              <Button
+                variant="grad" module="catalog" icon={RotateCcw}
+                onClick={() => {
+                  for (const f of overridden) revertField(row, f, currentUser?.id, org.name, node.name);
+                  onClose();
+                }}
+              >
+                {`Revert all ${overridden.length}`}
+              </Button>
+            ) : tag === 'local' ? (
+              <Button variant="grad" module="catalog" icon={Check} onClick={onClose}>Done</Button>
+            ) : (
+              <Button
+                variant="grad" module="catalog" icon={EyeOff}
+                onClick={() => { setNodeHidden({ orgId: org.id, nodeId: node.id, row, hidden: true, reason: null, actorId: currentUser?.id, orgName: org.name, nodeName: node.name, heldVersion }); onClose(); }}
+              >
+                Remove from this tree
+              </Button>
+            )}
+          </div>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {/* 1 · WHAT THIS IS */}
+        <div>
+          <p className={cx('text-[11px] truncate', t.textMuted)}>{address}</p>
+          <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+            <EntityTag kind={node.type} />
+            <Chip accent={audienceMeta(node.audience).hue}>{audienceMeta(node.audience).label}</Chip>
+            <ProvChips node={node} heldVersion={heldVersion} />
+            {node.popular && <Chip accent="emerald" icon={Star}>Popular</Chip>}
+          </div>
+          {parentNode && node.name !== valueAtVersion(parentNode, 'name', heldVersion) && (
+            <p className={cx('text-xs mt-2', t.textMuted)}>
+              {`Northwind calls this node ${valueAtVersion(parentNode, 'name', heldVersion)}. The address did not move.`}
+            </p>
+          )}
+          {node.description && (
+            <p className={cx('text-sm mt-2 pl-3 border-l-[3px]', t.textSecondary,
+              row?.overrides?.description ? a('amber').borderStrong : t.borderLight)}>
+              {node.description}
+            </p>
+          )}
+        </div>
+
+        {/* 2 · THE FACTS THAT DECIDE WHAT TO DO NEXT */}
+        <div className="flex flex-wrap gap-2">
+          <Stat value={tag === 'local' ? '—' : `${readsThroughCount(row)} of ${FIELD_ORDER.length}`} label="read through" accent="slate" />
+          <Stat value={`${overridden.length} of ${OVERRIDABLE_FIELDS.length}`} label="overridden" accent="amber" />
+          <Stat value={Math.max(0, releaseVersion - heldVersion)} label="behind" accent={releaseVersion > heldVersion ? 'red' : 'emerald'} />
+          <Stat value={arts.length} label={arts.length === 1 ? 'article cited' : 'articles cited'} accent="blue" />
+          <Stat value={0} label="atoms copied" accent="slate" />
+        </div>
+
+        {/* 3 · HOW IT RESOLVES */}
+        <Panel
+          icon={Layers}
+          accent="slate"
+          title="How this node resolves"
+          subtitle={tag === 'local'
+            ? `${org.name} wrote every field on this row. There is no parent behind it.`
+            : `${org.name} stores ${overridden.length}. The other ${readsThroughCount(row)} are read from Northwind Systems every time this page renders.`}
+          action={
+            <SubTabs
+              inline
+              items={[{ value: 'resolved', label: 'Resolved' }, { value: 'stored', label: 'Stored' }]}
+              value={tab}
+              onChange={setTab}
+            />
+          }
+        >
+          {tab === 'stored' ? (
+            <div className="p-4 space-y-1.5">
+              {stored.length === 0 && <p className={cx('text-sm', t.textMuted)}>{`${org.name} stores nothing on this row.`}</p>}
+              {stored.map(f => (
+                <FieldLine key={f.field} f={f} node={node} knowledge={knowledge} subforms={subforms} />
+              ))}
+              <p className={cx('text-[11px] pt-1', t.textMuted)}>
+                {`${stored.length} field${stored.length === 1 ? '' : 's'} stored. ${FIELD_ORDER.length - stored.length} read from Northwind Systems. No article and no request form is stored here.`}
+              </p>
+            </div>
+          ) : (
+            <div className="p-4 space-y-3">
+              {conflicts.length > 0 && (
+                <div className="space-y-1.5">
+                  <GroupLabel>{`Needs a decision · ${conflicts.length}`}</GroupLabel>
+                  {conflicts.map(f => (
+                    <FieldLine
+                      key={f.field} f={f} node={node} knowledge={knowledge} subforms={subforms}
+                      conflictNote={`Northwind rewrote it at v${releaseVersion}. ${org.name} rewrote it ${stampDate(f.stamp?.at)}.`}
+                    />
+                  ))}
+                </div>
+              )}
+              {merging.length > 0 && (
+                <div className="space-y-1.5">
+                  <GroupLabel>{`Merges on its own · ${merging.length}`}</GroupLabel>
+                  {merging.map(f => (
+                    <FieldLine
+                      key={f.field} f={f} node={node} knowledge={knowledge} subforms={subforms}
+                      mergeNote={`Northwind moved it at v${releaseVersion}. Nobody here overrode it, so nobody here is asked.`}
+                    />
+                  ))}
+                </div>
+              )}
+              <div className="space-y-1.5">
+                <GroupLabel>{`Reads through from Northwind · ${through.filter(f => !f.moved).length}`}</GroupLabel>
+                {through.filter(f => !f.moved).map(f => (
+                  <FieldLine key={f.field} f={f} node={node} knowledge={knowledge} subforms={subforms} />
+                ))}
+              </div>
+              {stored.filter(f => !f.conflict).length > 0 && (
+                <div className="space-y-1.5">
+                  <GroupLabel>{`Stored by ${org.name} · ${stored.filter(f => !f.conflict).length}`}</GroupLabel>
+                  {stored.filter(f => !f.conflict).map(f => (
+                    <FieldLine
+                      key={f.field} f={f} node={node} knowledge={knowledge} subforms={subforms}
+                      onRevert={tag === 'local' || tag === 'detached' ? null : () => revertField(row, f.field, currentUser?.id, org.name, node.name)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </Panel>
+
+        {/* 4 · WHERE IT CAME FROM */}
+        <Panel
+          icon={History}
+          accent="slate"
+          title="Lineage"
+          subtitle={`${lineage.length} event${lineage.length === 1 ? '' : 's'}`}
+        >
+          <div className="p-4 space-y-2.5">
+            {lineage.map((ev, i) => (
+              <div key={`${ev.kind}-${i}`} className="flex gap-2.5">
+                <span className={cx('w-2 h-2 rounded-full mt-1.5 flex-shrink-0',
+                  a(ev.kind === 'modified' ? 'amber' : ev.kind === 'updated' ? 'emerald' : 'slate').rail)} />
+                <div className="min-w-0 flex-1">
+                  <p className={cx('text-sm font-medium', t.text)}>{ev.title}</p>
+                  <p className={cx('text-xs', t.textMuted)}>
+                    {[ev.at ? stampDate(ev.at) : null, ev.detail].filter(Boolean).join(' · ')}
+                  </p>
+                </div>
+                {ev.running && <Chip accent="amber">{ev.running}</Chip>}
+                {ev.version && <Chip accent={ev.current ? 'emerald' : 'gray'}>{`v${ev.version}${ev.current ? ' · current' : ''}`}</Chip>}
+              </div>
+            ))}
+          </div>
+          <p className={cx('text-[11px] px-4 pb-4 -mt-1', t.textMuted)}>
+            Lineage is never cleared. This stays answerable after a detach, after an offboarding, and after the person who made the change has left.
+          </p>
+        </Panel>
+
+        {/* 5 · WHAT COULD NEVER HAVE FORKED */}
+        <Panel
+          icon={BookOpen}
+          accent="blue"
+          title="What cannot fork"
+          subtitle={`${arts.length} article${arts.length === 1 ? '' : 's'} cited · ${forms.length} request form${forms.length === 1 ? '' : 's'} cited · 0 copies exist anywhere`}
+        >
+          <div className="p-4 space-y-1.5">
+            {[...arts.map(x => ({ rec: x, kind: 'article' })), ...forms.map(x => ({ rec: x, kind: 'subform' }))].map(({ rec, kind }) => (
+              <ListRow
+                key={rec.id}
+                accent={kind === 'article' ? 'blue' : 'purple'}
+                icon={kind === 'article' ? BookOpen : FileQuestion}
+                title={rec.title || rec.name}
+                subtitle={kind === 'article'
+                  ? 'One record. Referenced wherever it is needed and copied nowhere.'
+                  : 'One request form. The same intake serves every company that cites it.'}
+                meta={<Chip accent="slate" icon={GitBranch}>0 derive from this</Chip>}
+              />
+            ))}
+            {arts.length === 0 && forms.length === 0 && (
+              <p className={cx('text-sm', t.textMuted)}>This row cites nothing yet.</p>
+            )}
+          </div>
+          <p className={cx('text-[11px] px-4 pb-4 -mt-1', t.textMuted)}>
+            {`Customising this node moved a placement. It did not fork an article and it did not fork a request form — ${org.name} and Northwind Systems read the same records.`}
+          </p>
+        </Panel>
+      </div>
+    </Modal>
+  );
+}
+
+/** One of the eleven. The rail says whether the value is stored here or read. */
+function FieldLine({ f, node, knowledge, subforms, onRevert, conflictNote, mergeNote }) {
+  const { t, a } = useTheme();
+  const stored = f.source === 'stored';
+  return (
+    <div className={cx('flex items-start gap-2.5 rounded-lg border px-2.5 py-2', t.bgCard, t.borderLight)}>
+      {/* The rail says WHERE the value comes from, never what state it is in. */}
+      <span className={cx('w-1 self-stretch min-h-6 rounded-full flex-shrink-0',
+        a(conflictNote ? 'red' : stored ? 'amber' : 'slate').rail)} />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className={cx('text-xs font-medium', t.textMuted)}>{f.label}</span>
+          <span className={cx('text-sm', t.text)}>{fieldText(f.field, f.value, knowledge, subforms)}</span>
+        </div>
+        {f.source === 'structural' && <p className={cx('text-[11px]', t.textMuted)}>Structural — never overridable, and the reason the breadcrumb cannot move.</p>}
+        {stored && f.wasValue !== undefined && f.wasValue !== null && (
+          <p className={cx('text-[11px] line-through', t.textMuted)}>{fieldText(f.field, f.wasValue, knowledge, subforms)}</p>
+        )}
+        {conflictNote && <p className={cx('text-[11px]', t.textSecondary)}>{conflictNote}</p>}
+        {mergeNote && <p className={cx('text-[11px]', t.textSecondary)}>{mergeNote}</p>}
+        {stored && f.stamp && (
+          <p className={cx('text-[11px]', t.textMuted)}>{`Overridden ${stampDate(f.stamp.at)}`}</p>
+        )}
+      </div>
+      {onRevert && (
+        <Button variant="ghost" size="xs" icon={RotateCcw} onClick={onRevert}>Stop storing it</Button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * TAKING A RELEASE — the other half of a `suggest` push.
+ *
+ * Everything that merges is listed and needs no answer; everything the company
+ * has already overridden is one row with two buttons. Answering is what moves
+ * the version, which is why a company under `suggest` can sit behind for days
+ * and a company under `require` never can.
+ */
+function TakeReleaseModal({ org, product, preview, rows, releaseVersion, currentUser, knowledge, subforms, onClose }) {
+  const { t, a } = useTheme();
+  const [choices, setChoices] = useState(() => Object.fromEntries(
+    preview.decisions.map(d => [`${d.nodeId}::${d.field}`, 'child']),
+  ));
+  const answered = preview.decisions.every(d => !!choices[`${d.nodeId}::${d.field}`]);
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      accent="amber"
+      size="modalXl"
+      icon={Upload}
+      title={`${product.name} v${releaseVersion}`}
+      subtitle={`${org.name} holds v${preview.heldVersion} · ${preview.merges.length} merge · ${preview.decisions.length} to decide · ${preview.arrivals.length} new`}
+      footer={
+        <>
+          <p className={cx('text-xs', t.textMuted)}>
+            {`${preview.atomsCopied} atoms copied. ${preview.articlesReferenced} articles and ${preview.formsReferenced} request forms are referenced by this branch, and none is written.`}
+          </p>
+          <Button
+            variant="grad" module="catalog" icon={Check} disabled={!answered}
+            onClick={() => {
+              takeRelease({ org, product, toVersion: releaseVersion, choices, rows, actorId: currentUser?.id });
+              onClose();
+            }}
+          >
+            {`Take v${releaseVersion}`}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {preview.decisions.length > 0 && (
+          <Panel icon={AlertCircle} accent="red" title={`Needs a decision · ${preview.decisions.length}`}
+            subtitle={`${org.name} changed these fields before Northwind did.`}>
+            <div className="p-4 space-y-2">
+              {preview.decisions.map(d => {
+                const key = `${d.nodeId}::${d.field}`;
+                return (
+                  <div key={key} className={cx('rounded-lg border p-3', t.bgCard, t.borderLight)}>
+                    <p className={cx('text-sm font-medium', t.text)}>{`${d.node.name} · ${d.label}`}</p>
+                    <div className="grid @lg:grid-cols-2 gap-2 mt-2">
+                      <button
+                        onClick={() => setChoices(c => ({ ...c, [key]: 'parent' }))}
+                        className={cx('text-left rounded-lg border p-2.5 transition-colors',
+                          choices[key] === 'parent' ? cx(a('amber').borderStrong, a('amber').soft) : cx(t.borderLight, t.bgHover))}
+                      >
+                        <p className={cx('text-[11px] font-medium', t.textMuted)}>Northwind Systems</p>
+                        <p className={cx('text-sm', t.text)}>{fieldText(d.field, d.to, knowledge, subforms)}</p>
+                        <p className={cx('text-[11px] mt-1', t.textMuted)}>Stops storing the field here. It reads through again.</p>
+                      </button>
+                      <button
+                        onClick={() => setChoices(c => ({ ...c, [key]: 'child' }))}
+                        className={cx('text-left rounded-lg border p-2.5 transition-colors',
+                          choices[key] === 'child' ? cx(a('amber').borderStrong, a('amber').soft) : cx(t.borderLight, t.bgHover))}
+                      >
+                        <p className={cx('text-[11px] font-medium', t.textMuted)}>{org.name}</p>
+                        <p className={cx('text-sm', t.text)}>{fieldText(d.field, d.childValue, knowledge, subforms)}</p>
+                        <p className={cx('text-[11px] mt-1', t.textMuted)}>Keeps the override. The other fields still move.</p>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </Panel>
+        )}
+
+        <Panel icon={Check} accent="emerald" title={`Merges on its own · ${preview.merges.length}`}
+          subtitle="Nobody here overrode these, so nobody here is asked.">
+          <div className="p-4 space-y-1.5">
+            {preview.merges.length === 0 && <p className={cx('text-sm', t.textMuted)}>Nothing.</p>}
+            {preview.merges.map(m => (
+              <div key={`${m.nodeId}-${m.field}`} className="flex items-start gap-2.5">
+                <span className={cx('w-1 self-stretch min-h-6 rounded-full flex-shrink-0', a('emerald').rail)} />
+                <div className="min-w-0">
+                  <p className={cx('text-sm', t.text)}>{`${m.node.name} · ${m.label}`}</p>
+                  <p className={cx('text-xs', t.textMuted)}>{fieldText(m.field, m.to, knowledge, subforms)}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Panel>
+
+        {preview.arrivals.length > 0 && (
+          <Panel icon={Plus} accent="slate" title={`Arrives new · ${preview.arrivals.length}`}
+            subtitle="Lands tagged Inherited, at the address Northwind gave it.">
+            <div className="p-4 space-y-1.5">
+              {preview.arrivals.map(n => (
+                <div key={n.id} className="flex items-start gap-2.5">
+                  <span className={cx('w-1 self-stretch min-h-6 rounded-full flex-shrink-0', a('slate').rail)} />
+                  <div className="min-w-0">
+                    <p className={cx('text-sm', t.text)}>{n.name}</p>
+                    <p className={cx('text-xs', t.textMuted)}>{n.description}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Panel>
+        )}
+
+        {preview.untouched.length > 0 && (
+          <Panel icon={Link2} accent="gray" title={`Untouched · ${preview.untouched.length}`}
+            subtitle="What this company stores that the release did not reach.">
+            <div className="p-4 space-y-1.5">
+              {preview.untouched.map(u => (
+                <p key={u.row.id} className={cx('text-xs', t.textMuted)}>
+                  {u.why === 'local' ? `${u.row.overrides?.name?.value || 'A local row'} — written here. Nothing to merge.`
+                    : u.why === 'hidden' ? 'A row removed from this tree stays removed.'
+                      : 'An override the release did not touch stands as it is.'}
+                </p>
+              ))}
+            </div>
+          </Panel>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+/* ==================================================================== *
+ * THE PUSH-DOWN ACT — artboard 8, in the operator's own module
+ *
+ * Publishing is not copying: you pick a subtree, you pick companies that have
+ * ACTUALLY GRANTED you their catalog, and before anything is written the screen
+ * tells you per company how much merges by itself, how much needs a human, and
+ * that the number of atoms copied is zero.
+ *
+ * The two ineligible companies are the point of the screen, not its edge case,
+ * and the two reasons differ: one granted Not shared, one granted nothing at
+ * all. The refusal names who refused; the absence names the working fallback.
+ * ==================================================================== */
+
+function ReleaseView({ product, organizations, childNodes, currentUser, rows, totalRows, onLeave }) {
+  const { t, a } = useTheme();
+  const self = organizations.find(o => o.parentId === null) || null;
+  const children = organizations.filter(o => o.parentId === self?.id);
+  const releaseVersion = product ? latestVersion(product) : 0;
+
+  const rowsBy = useMemo(
+    () => Object.fromEntries(children.map(o => [o.id, rowsFor(childNodes, o.id)])),
+    [children, childNodes],
+  );
+
+  const eligible = children.filter(o => ['read', 'work'].includes(o.grants?.catalog?.level || 'none'));
+  const [picked, setPicked] = useState(() => new Set(
+    eligible.filter(o => (o.catalogHeld?.version || 0) < releaseVersion).map(o => o.id),
+  ));
+  const [modes, setModes] = useState(() => Object.fromEntries(children.map(o => [o.id, o.catalogHeld?.mode || 'suggest'])));
+
+  const previews = useMemo(() => Object.fromEntries(eligible.map(o => [o.id, previewPush({
+    product,
+    rows: rowsBy[o.id] || [],
+    heldVersion: o.catalogHeld?.version || 0,
+    toVersion: releaseVersion,
+    mode: modes[o.id] || 'suggest',
+  })])), [eligible, product, rowsBy, releaseVersion, modes]);
+
+  const chosen = eligible.filter(o => picked.has(o.id));
+  const totalMerges = chosen.reduce((n, o) => n + previews[o.id].merges.length, 0);
+  const totalDecisions = chosen.reduce((n, o) => n + previews[o.id].decisions.length, 0);
+  const totalArrivals = chosen.reduce((n, o) => n + previews[o.id].arrivals.length, 0);
+  const withDecisions = chosen.filter(o => previews[o.id].decisions.length > 0).length;
+  const nothingToSend = chosen.every(o => {
+    const p = previews[o.id];
+    return p.merges.length === 0 && p.decisions.length === 0 && p.deletions.length === 0 && p.arrivals.length === 0;
+  });
+
+  const toggle = (id) => setPicked(prev => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+
+  return (
+    <div className="space-y-4">
+      <Panel
+        icon={Upload}
+        accent="amber"
+        title={`${product.name} v${releaseVersion}`}
+        subtitle={`Published ${stampDate(product.publishedAt)} · ${eligible.length} of ${children.length} companies have shared Catalog & config`}
+        action={
+          <Button
+            variant="grad" module="catalog" icon={Upload}
+            disabled={chosen.length === 0 || nothingToSend}
+            onClick={() => {
+              publishRelease({ orgs: chosen, product, toVersion: releaseVersion, modes, childNodes, actorId: currentUser?.id });
+              onLeave();
+            }}
+          >
+            {chosen.length === 0
+              ? 'Pick a company'
+              : nothingToSend
+                ? 'Everything is already there'
+                : `Publish v${releaseVersion} to ${chosen.length} ${chosen.length === 1 ? 'company' : 'companies'}`}
+          </Button>
+        }
+      >
+        <div className="p-4">
+          <p className={cx('text-xs', t.textSecondary)}>
+            {`${totalMerges} change${totalMerges === 1 ? '' : 's'} merge with nobody doing anything · ${totalArrivals} row${totalArrivals === 1 ? ' arrives' : 's arrive'} new · ${withDecisions} compan${withDecisions === 1 ? 'y' : 'ies'} will have ${totalDecisions} decision${totalDecisions === 1 ? '' : 's'}.`}
+          </p>
+          <p className={cx('text-[11px] mt-1', t.textMuted)}>
+            0 articles in this release. Articles and request forms are referenced by this branch and none is copied.
+          </p>
+        </div>
+      </Panel>
+
+      <Panel
+        icon={GitBranch}
+        accent="amber"
+        title="What is in this release"
+        subtitle={`${(rows || []).length} of ${totalRows} rows shown · 0 articles and 0 request forms are in it`}
+      >
+        <div className={cx('p-4 space-y-1.5', (rows || []).length === 0 && 'hidden')}>
+          {(rows || []).map(row => (
+            <div key={row.key} className="flex items-start gap-2.5">
+              <span className={cx('w-1 self-stretch min-h-6 rounded-full flex-shrink-0',
+                a(row.kind === 'new' ? 'emerald' : 'amber').rail)} />
+              <div className="min-w-0 flex-1">
+                <p className={cx('text-sm', t.text)}>{row.name}</p>
+                <p className={cx('text-xs truncate', t.textMuted)}>
+                  {row.field ? `${row.field} · ${String(row.value)}` : String(row.value || 'New row')}
+                </p>
+              </div>
+              <Chip accent={row.kind === 'new' ? 'emerald' : 'amber'}>{row.kind === 'new' ? 'New' : 'Changed'}</Chip>
+            </div>
+          ))}
+        </div>
+      </Panel>
+
+      <Panel icon={Building2} accent="slate" title="Publish to"
+        subtitle={`${children.length} companies · ${eligible.length} have shared Catalog & config`}>
+        <div className={cx('divide-y', t.divide)}>
+          {children.map((o) => {
+            const level = o.grants?.catalog?.level || 'none';
+            const can = level === 'read' || level === 'work';
+            const p = previews[o.id];
+            const held = o.catalogHeld;
+            const behind = Math.max(0, releaseVersion - (held?.version || 0));
+            return (
+              <DestinationRow
+                key={o.id}
+                org={o}
+                level={level}
+                can={can}
+                preview={p}
+                held={held}
+                behind={behind}
+                checked={picked.has(o.id)}
+                mode={modes[o.id]}
+                onToggle={() => toggle(o.id)}
+                onMode={(m) => setModes(prev => ({ ...prev, [o.id]: m }))}
+              />
+            );
+          })}
+          <div className={cx('px-4 py-3 flex items-center gap-3', t.bgSubtle)}>
+            <CompanyMark org={self} />
+            <div className="min-w-0 flex-1">
+              <p className={cx('text-sm font-medium truncate', t.text)}>{self?.name}</p>
+              <p className={cx('text-[11px]', t.textMuted)}>
+                {`Source · v${releaseVersion} · published ${stampDate(product.publishedAt)}`}
+              </p>
+            </div>
+            <Chip accent="gray">Source</Chip>
+          </div>
+        </div>
+      </Panel>
+
+      <Panel icon={GitBranch} accent="amber" title="What pressing Publish writes"
+        subtitle="Read it before you press it.">
+        <div className="p-4 space-y-1.5">
+          {[
+            `${totalArrivals} new inherited row${totalArrivals === 1 ? ' becomes' : 's become'} visible across ${chosen.length} compan${chosen.length === 1 ? 'y' : 'ies'}.`,
+            `${chosen.length - withDecisions} compan${chosen.length - withDecisions === 1 ? 'y moves' : 'ies move'} to v${releaseVersion} at once. ${withDecisions} stay${withDecisions === 1 ? 's' : ''} where ${withDecisions === 1 ? 'it is' : 'they are'} until the decision is taken.`,
+            'One audit entry per company, naming who published, to whom, in which mode.',
+            'No article and no request form is written. The library is the same size before and after.',
+            `Nothing at all in the ${children.length - eligible.length} compan${children.length - eligible.length === 1 ? 'y' : 'ies'} that have not shared Catalog & config.`,
+          ].map((line, i) => (
+            <p key={i} className={cx('text-sm flex gap-2', t.textSecondary)}>
+              <Check size={ICON.sm} className={cx('mt-0.5 flex-shrink-0', t.textMuted)} />
+              <span>{line}</span>
+            </p>
+          ))}
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
+function DestinationRow({ org, level, can, preview, held, behind, checked, mode, onToggle, onMode }) {
+  const { t } = useTheme();
+  const grantedBy = org.grants?.catalog;
+  if (!can) {
+    return (
+      <div className="px-4 py-3 flex items-start gap-3 opacity-60">
+        <CompanyMark org={org} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className={cx('text-sm font-medium line-through', t.text)}>{org.name}</span>
+            <Chip accent="slate">{`${org.plan} · ${(org.seats || 0).toLocaleString()} seats`}</Chip>
+            <Chip accent="red">{`Catalog & config · ${GRANT_WORDS[level]}`}</Chip>
+          </div>
+          <p className={cx('text-[11px] mt-0.5', t.textMuted)}>
+            {level === 'none'
+              ? 'Not shared. It has no tree of its own, and its tickets address Northwind’s nodes directly.'
+              : 'No catalog has been shared with this company.'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="px-4 py-3 flex items-start gap-3">
+      <Checkbox checked={checked} onChange={onToggle} accent="amber" />
+      <CompanyMark org={org} />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className={cx('text-sm font-medium', t.text)}>{org.name}</span>
+          <Chip accent="slate">{`${org.plan} · ${(org.seats || 0).toLocaleString()} seats`}</Chip>
+          <Chip accent={level === 'work' ? 'emerald' : 'slate'}>{`Catalog & config · ${GRANT_WORDS[level]}`}</Chip>
+          {behind > 0
+            ? <Chip accent="amber" icon={Clock}>{`Behind by ${behind} · v${held?.version}`}</Chip>
+            : <Chip accent="emerald" icon={Check}>{`Current · v${held?.version}`}</Chip>}
+        </div>
+        <p className={cx('text-[11px] mt-0.5', t.textMuted)}>
+          {(() => {
+            const stands = preview.untouched.filter(u => u.why === 'stands').length;
+            const local = preview.untouched.filter(u => u.why === 'local').length;
+            const hidden = preview.untouched.filter(u => u.why === 'hidden').length;
+            return `Holds v${held?.version} · pushed ${stampDate(held?.pushedAt)} · ${stands} override${stands === 1 ? ' stands' : 's stand'} · ${local} local · ${hidden} hidden`;
+          })()}
+        </p>
+        <div className="flex items-center gap-2 mt-2 flex-wrap">
+          <SubTabs
+            inline
+            items={[{ value: 'suggest', label: 'Suggest' }, { value: 'require', label: 'Require' }]}
+            value={level === 'read' ? 'require' : mode}
+            onChange={(v) => { if (level !== 'read') onMode(v); }}
+          />
+          <span className={cx('text-[11px]', t.textMuted)}>
+            {level === 'read'
+              ? `A Read grant cannot author an override, so there is nothing to decline. ${grantedBy?.by ? 'Granted' : ''} ${grantedBy?.at ? stampDate(grantedBy.at) : ''}.`
+              : mode === 'require'
+                ? 'Northwind’s value lands and the override is deleted. That is a real loss.'
+                : 'This company decides each conflicting field. Nothing else waits on it.'}
+          </span>
+        </div>
+      </div>
+      <div className="flex items-center gap-1.5 flex-shrink-0">
+        <Chip accent="emerald">{`${preview.merges.length} merge`}</Chip>
+        <Chip accent={preview.decisions.length ? 'red' : 'slate'}>
+          {`${preview.decisions.length + preview.deletions.length} ${mode === 'require' && preview.deletions.length ? 'deleted' : 'decision'}${(preview.decisions.length + preview.deletions.length) === 1 ? '' : 's'}`}
+        </Chip>
+        <Chip accent="slate">{`${preview.arrivals.length} new`}</Chip>
       </div>
     </div>
   );

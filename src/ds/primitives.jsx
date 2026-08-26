@@ -440,3 +440,52 @@ export function Divider({ vertical, className }) {
     ? <span className={cx('w-px self-stretch flex-shrink-0', tone, className)} />
     : <span className={cx('block h-px w-full', tone, className)} />;
 }
+
+/* ==================================================================== *
+ * Monogram + CompanyCell — the company column
+ *
+ * A record's company is drawn identically on every desk that lists records
+ * across the boundary. It was written twice, byte for byte, in
+ * `src/views/Workspace.jsx` and `src/views/Projects.jsx` — two spellings of one
+ * concept, which is how a monogram ends up bordered on one desk and not on the
+ * next. One definition, in the only module allowed to build visuals.
+ *
+ * The `hue` is a FIELD on the organizations row, never hashed from the name:
+ * the shared gradient helper collides two of the five seeded companies and
+ * gets three monograms wrong. A company with no hue draws gray rather than
+ * borrowing one, because a colour that collides is worse than an absent one.
+ * ==================================================================== */
+
+export function Monogram({ org, size = 20, className }) {
+  const { t, a } = useTheme();
+  const c = a(org?.hue || 'gray');
+  const label = org?.abbr || (org?.name || '??').slice(0, 2).toUpperCase();
+  return (
+    <span
+      title={org?.name || 'No company'}
+      style={{ width: size, height: size }}
+      className={cx('inline-flex items-center justify-center rounded-md border font-semibold flex-shrink-0 tabular-nums',
+        size >= 24 ? 'text-[11px]' : 'text-[9px]', c.soft, c.border, c.fgOnSoft, !org && t.textMuted, className)}
+    >
+      {label}
+    </span>
+  );
+}
+
+/**
+ * Monogram plus name — the company column, wherever a record is listed.
+ *
+ * `self` marks the operator's own row. It is a quiet word rather than a special
+ * case in the sort: the operator is one company among the five and a list that
+ * hides that fact teaches the reader to stop checking whose record they are on.
+ */
+export function CompanyCell({ org, self, size = 18, mark = true, className }) {
+  const { t } = useTheme();
+  return (
+    <span className={cx('inline-flex items-center gap-1.5 min-w-0', className)}>
+      {mark && <Monogram org={org} size={size} />}
+      <span className={cx('truncate', t.textSecondary)}>{org?.name || 'No company'}</span>
+      {self && <span className={cx('text-[10px] uppercase tracking-wide flex-shrink-0', t.textMuted)}>us</span>}
+    </span>
+  );
+}

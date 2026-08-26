@@ -97,7 +97,19 @@ const PROBE = `
       for (var j = 0; j < tops.length; j++) if (Math.abs(tops[j] - top) < 8) seen = true;
       if (!seen) tops.push(top);
     }
-    return { w: window.innerWidth, h: Math.round(r.height), rows: tops.length, title: (h2.textContent || '').trim() };
+    /* THE HEADER CAN HOLD ITS HEIGHT AND STILL LOSE ITS CONTENT.
+     * Band 1 is a three-column grid, and when the centred view control sizes to
+     * its own max-content the two side tracks collapse: #/workspace at 1024
+     * measured 19 / 690 / 19 — the scope control clipped to a sliver, the
+     * primary action squeezed to nothing — while this gate reported a steady
+     * 97px and two control rows. Height and row count are blind to a starved
+     * track, so the track widths are measured too. */
+    var row1 = band.firstElementChild;
+    var cols = [];
+    if (row1) for (var k = 0; k < row1.children.length; k++) {
+      cols.push(Math.round(row1.children[k].getBoundingClientRect().width));
+    }
+    return { w: window.innerWidth, h: Math.round(r.height), rows: tops.length, cols: cols, title: (h2.textContent || '').trim() };
   }
 
   function emit(data) {
@@ -190,7 +202,20 @@ async function probe(route, width) {
 /* Chosen to straddle every threshold the old header wrapped at: the narrowest
  * usable pane, two laptop widths, and wide enough that the old bar unwrapped. */
 const WIDTHS = [1024, 1280, 1440, 1728];
-const ROUTES = ['#/workspace', '#/assets', '#/approvals', '#/knowledge'];
+
+/* The narrowest a band-1 side track may measure before it has stopped carrying
+ * what it is for. The grid's own floor is 150px; this is the gate's tolerance
+ * for a track that renders slightly under it at a given zoom. */
+const FLOOR = 120;
+/* `#/proposals/sellable/...` earns its place: it is the one header in the app
+ * whose band 2 carries a company chooser as well as the scoped search, so it
+ * has the most to fit and the most to lose at 1024. */
+const ROUTES = ['#/workspace', '#/assets', '#/approvals', '#/knowledge', '#/companies', '#/proposals',
+  '#/proposals/sellable/org-halcyon', '#/catalog/org-halcyon', '#/catalog', '#/catalog/release',
+  /* A project's band 1 carries the most trailing content in the app — a member
+     stack, a curriculum, a grant that constrains, the effort roll-up, a back
+     control and a settings button — so it is the band most likely to reflow. */
+  '#/projects', '#/projects/prj-mobile-release/list'];
 
 console.log(`width-check: ${CHROME.split('/').pop()} → ${origin}\n`);
 
@@ -218,6 +243,13 @@ for (const route of ROUTES) {
     failed++;
   } else if (rows.length > 1) {
     console.error(`FAIL  ${route}  → header control rows change with width: ${shape}`);
+    failed++;
+  } else if (seen.some(r => (r.cols || []).length === 3 && (r.cols[0] < FLOOR || r.cols[2] < FLOOR))) {
+    /* A side track under the floor is band 1 losing its identity or its primary
+     * action to the centred view control, at a height this gate cannot see. */
+    const bad = seen.filter(r => (r.cols || []).length === 3 && (r.cols[0] < FLOOR || r.cols[2] < FLOOR));
+    console.error(`FAIL  ${route}  → band 1 side track starved: `
+      + bad.map(r => `${r.w}:[${r.cols.join('/')}]`).join('  '));
     failed++;
   } else {
     console.log(`ok    ${route}  ${seen[0].h}px, ${seen[0].rows} control row${seen[0].rows === 1 ? '' : 's'}, unchanged across ${WIDTHS.length} widths`);

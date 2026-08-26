@@ -8,6 +8,10 @@
 
 import { emptyState } from '../schema.js';
 import { CURRENT_USER, AGENTS, DIRECTORY, CONTACTS, ORGANIZATIONS, JOB_FUNCTIONS } from './people.js';
+import { SELF_ORG_ID, stampOrgIds } from './companies.js';
+import { PROPOSALS } from './proposals.js';
+import { CHILD_NODES } from './childnodes.js';
+import { TIME_ENTRIES } from './time.js';
 import { CATALOG } from './catalog.js';
 import { KNOWLEDGE } from './knowledge.js';
 import { SUBFORMS, FORMS } from './forms.js';
@@ -54,6 +58,9 @@ export function buildSeed() {
 
   s.tasks = TASKS;
   s.projects = PROJECTS;
+  // Service time. Extends the tasks model — a task keeps its estimate and its
+  // hours; a time entry answers who spent how long on whose ticket.
+  s.timeEntries = TIME_ENTRIES;
 
   s.assets = ASSETS;
   s.assetModels = ASSET_MODELS;
@@ -70,6 +77,14 @@ export function buildSeed() {
   s.automations = AUTOMATIONS;
   s.automationRuns = AUTOMATION_RUNS;
 
+  // A priced offer to one company. Lines reference serviceItems by id.
+  s.proposals = PROPOSALS;
+
+  /* What a child company stores about the parent's catalog — ONLY what it
+   * changed. Every other field reads through live at the version the child
+   * holds, and no article and no intake form is ever copied. */
+  s.childNodes = CHILD_NODES;
+
   s.activity = ACTIVITY;
 
   s.settings = {
@@ -78,8 +93,20 @@ export function buildSeed() {
     // fork the data model.
     mode: 'both',              // 'internal' | 'external' | 'both'
     orgName: 'Northwind Systems',
+    /* WHICH COMPANY THIS INSTANCE IS. Northwind Systems is an ordinary
+     * `organizations` row — the one with `parentId: null` — and this points at
+     * it. Everything that used to be a stored `isExternal` flag derives from
+     * the comparison `record.orgId !== settings.selfOrgId`. */
+    selfOrgId: SELF_ORG_ID,
     businessHours: { start: '09:00', end: '17:00', days: [1, 2, 3, 4, 5], tz: 'America/Chicago' },
   };
+
+  /* EVERY RECORD LANDS IN EXACTLY ONE COMPANY, and this is where that happens.
+   * The pass runs LAST because it derives two collections from others: an
+   * approval takes its company from the record it is deciding, and an enrolment
+   * from its learner. Run it earlier and both would read an empty table.
+   * The policy, and the two rulings that look arbitrary, are in companies.js. */
+  stampOrgIds(s);
 
   return s;
 }

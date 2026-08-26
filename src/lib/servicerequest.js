@@ -135,7 +135,11 @@ export function raiseServiceRequest({
     isExternal: false,
     requesterId: requester?.id || null,
     contactId: null,
-    orgId: null,
+    /* EVERY RECORD LANDS IN EXACTLY ONE COMPANY. This builder only ever raises
+     * a request FOR STAFF, so the company is the operator's own — read off the
+     * store it was handed rather than reached for, because this function does
+     * not touch the store. */
+    orgId: store.settings?.selfOrgId || null,
     /* Says how it got here. A request typed by an agent is not a portal
      * submission and the record should not claim to be one. */
     source: 'agent',

@@ -264,6 +264,183 @@ for (const c of seed.courses || []) {
 ok('cross-collection references resolve', refProblems.length === 0, refProblems.slice(0, 6).join(' | '));
 
 /* ------------------------------------------------------------------ *
+ * THE COMPANY DIMENSION.
+ *
+ * A company is an `organizations` row with a nullable `parentId` — no
+ * `tenants` collection, no partition key. Northwind Systems is a REAL ROW, the
+ * one with no parent, and `settings.selfOrgId` points at it.
+ *
+ * Every one of these guards defends a specific way the model can rot into the
+ * thing it replaced: two roots is two operators, a grandchild is a hierarchy
+ * nobody designed screens for, a record with no company is the `isExternal`
+ * flag coming back, and a grant with no signatory is a permission asserted from
+ * nowhere.
+ * ------------------------------------------------------------------ */
+
+const { ORG_SCOPED_COLLECTIONS } = await import('../src/store/seed/companies.js');
+const orgRows = seed.organizations || [];
+const orgIds = new Set(orgRows.map(o => o.id));
+
+ok('settings.selfOrgId resolves to a company',
+  !!seed.settings?.selfOrgId && orgIds.has(seed.settings.selfOrgId),
+  `selfOrgId = ${seed.settings?.selfOrgId}`);
+
+const roots = orgRows.filter(o => o.parentId == null);
+ok('exactly one company has no parent',
+  roots.length === 1,
+  `${roots.length} roots: ${roots.map(o => o.id).join(', ')}`);
+
+ok('the company with no parent IS the operator',
+  roots.length === 1 && roots[0].id === seed.settings?.selfOrgId,
+  `root ${roots[0]?.id} vs selfOrgId ${seed.settings?.selfOrgId}`);
+
+/* THE DEPTH GUARD. Children never see each other and no child has a child, so
+ * every non-root company hangs directly off the operator. A grandchild would
+ * make "what can this company see" a recursive question, and nothing in the
+ * design answers it. */
+const grandchildren = orgRows.filter(o => o.parentId != null && o.parentId !== roots[0]?.id);
+ok('no company has a child of its own — the tree is exactly one deep',
+  grandchildren.length === 0,
+  grandchildren.map(o => `${o.id} → ${o.parentId}`).join(', '));
+
+const danglingParents = orgRows.filter(o => o.parentId != null && !orgIds.has(o.parentId));
+ok('every parentId resolves', danglingParents.length === 0,
+  danglingParents.map(o => `${o.id} → ${o.parentId}`).join(', '));
+
+/* THE OPERATOR HAS NO PLAN, and that is load-bearing rather than cosmetic.
+ * `resolveSlaPolicy()` matches an SLA policy on `org.plan`, so the moment the
+ * operator's own row carries one, backfilling `orgId` onto the twelve internal
+ * tickets moves them off the internal clock and every seeded SLA outcome
+ * changes. Measured before and after the backfill: 6 breaching, 1 at risk,
+ * 3 paused, 5 stopped, 8 within target. */
+ok('the operator carries no plan, so an internal ticket cannot take a customer clock',
+  roots[0] && roots[0].plan == null,
+  `plan = ${JSON.stringify(roots[0]?.plan)}`);
+
+/* IDENTITY IS A FIELD, NOT A HASH. Run on the real names the shared gradient
+ * helper collides two of these five companies on one colour and gets three
+ * monograms wrong, so `abbr` and `hue` are hand-assigned and guarded unique. */
+const identityProblems = [];
+const hueSeen = new Map();
+for (const o of orgRows) {
+  if (!o.abbr) identityProblems.push(`${o.id}: no abbr`);
+  if (!o.hue) identityProblems.push(`${o.id}: no hue`);
+  else if (!ACCENT_HUES.includes(o.hue)) identityProblems.push(`${o.id}: hue ${o.hue} is not an accent`);
+  const key = `${o.parentId || 'root'}:${o.hue}`;
+  if (hueSeen.has(key)) identityProblems.push(`${o.id} and ${hueSeen.get(key)} share hue ${o.hue}`);
+  hueSeen.set(key, o.id);
+}
+ok('every company carries a hand-assigned monogram and a hue unique among its siblings',
+  identityProblems.length === 0, identityProblems.slice(0, 5).join(' | '));
+
+/* THE GRANT IS THE CHILD'S CONSENT, so it lives on the child's own row and it
+ * is stamped with somebody who could actually give it. Four record types, four
+ * rungs, a contact AT THAT COMPANY and a date. */
+const GRANT_TYPES = ['tickets', 'projects', 'estate', 'catalog'];
+const GRANT_LEVELS = ['none', 'count', 'read', 'work'];
+const contactsByOrg = new Map();
+for (const c of seed.contacts || []) {
+  if (!contactsByOrg.has(c.orgId)) contactsByOrg.set(c.orgId, new Set());
+  contactsByOrg.get(c.orgId).add(c.id);
+}
+const grantProblems = [];
+for (const o of orgRows) {
+  if (o.parentId == null) {
+    /* The operator does not grant itself access to its own records. A full set
+     * of `work` rungs stamped by nobody would be a lie in the shape of a fact. */
+    if (o.grants != null) grantProblems.push(`${o.id}: the operator carries grants`);
+    continue;
+  }
+  if (!o.grants) { grantProblems.push(`${o.id}: no grants`); continue; }
+  for (const type of GRANT_TYPES) {
+    const cell = o.grants[type];
+    if (!cell) { grantProblems.push(`${o.id}.${type}: missing`); continue; }
+    if (!GRANT_LEVELS.includes(cell.level)) grantProblems.push(`${o.id}.${type}: rung ${cell.level}`);
+    if (!cell.by) grantProblems.push(`${o.id}.${type}: nobody granted it`);
+    else if (!(contactsByOrg.get(o.id) || new Set()).has(cell.by)) {
+      grantProblems.push(`${o.id}.${type}: granted by ${cell.by}, who is not at ${o.id}`);
+    }
+    if (!/^\d{4}-\d{2}-\d{2}/.test(cell.at || '')) grantProblems.push(`${o.id}.${type}: no date`);
+  }
+  const extra = Object.keys(o.grants).filter(k => !GRANT_TYPES.includes(k));
+  if (extra.length) grantProblems.push(`${o.id}: unknown grant row ${extra.join(', ')}`);
+}
+ok('every client grant names a rung, the contact who agreed to it and the date',
+  grantProblems.length === 0, grantProblems.slice(0, 6).join(' | '));
+
+/* EVERY RECORD LANDS IN EXACTLY ONE COMPANY. This is the guard that lets
+ * `isExternal` be derived instead of stored: a record with no company is the
+ * old flag coming back in a new spelling. */
+const orgScopeProblems = [];
+for (const key of ORG_SCOPED_COLLECTIONS) {
+  const rows = seed[key];
+  if (!Array.isArray(rows)) { orgScopeProblems.push(`${key}: not a collection`); continue; }
+  for (const r of rows) {
+    if (!r.orgId) orgScopeProblems.push(`${key}:${r.id} has no company`);
+    else if (typeof r.orgId !== 'string') orgScopeProblems.push(`${key}:${r.id} carries more than one company`);
+    else if (!orgIds.has(r.orgId)) orgScopeProblems.push(`${key}:${r.id} → ${r.orgId} (dangling)`);
+  }
+}
+ok('every record in the nine record collections carries one company that resolves',
+  orgScopeProblems.length === 0, orgScopeProblems.slice(0, 6).join(' | '));
+
+/* The stored flag and the derivation must agree while both exist. A ticket
+ * flagged external whose company is the operator's own is the exact
+ * contradiction this model was built to remove. */
+const flagDrift = (seed.tickets || []).filter(
+  tk => !!tk.isExternal !== (tk.orgId !== seed.settings?.selfOrgId));
+ok('no ticket\'s isExternal flag disagrees with its company',
+  flagDrift.length === 0, flagDrift.slice(0, 5).map(t => t.key).join(', '));
+
+/* A PROPOSAL LINE REFERENCES A SERVICE ITEM. It never copies one — Rule 0
+ * applied to money. `priceAtSend` is the term of the offer, so it may differ
+ * from the item's current price, but the item itself has to be there. */
+const serviceItemIds = new Set((seed.serviceItems || []).map(i => i.id));
+const contactIds = new Set((seed.contacts || []).map(c => c.id));
+const proposalProblems = [];
+for (const p of seed.proposals || []) {
+  if (!orgIds.has(p.orgId)) proposalProblems.push(`${p.id}: dangling company ${p.orgId}`);
+  if (!['draft', 'sent', 'accepted', 'declined'].includes(p.status)) proposalProblems.push(`${p.id}: status ${p.status}`);
+  if (!contactIds.has(p.contactId)) proposalProblems.push(`${p.id}: dangling contact ${p.contactId}`);
+  if (!personIds.has(p.ownerId)) proposalProblems.push(`${p.id}: dangling owner ${p.ownerId}`);
+  if (!Array.isArray(p.lines) || p.lines.length === 0) proposalProblems.push(`${p.id}: no lines`);
+  let once = 0, monthly = 0;
+  for (const line of p.lines || []) {
+    if (!serviceItemIds.has(line.serviceItemId)) {
+      proposalProblems.push(`${p.id}: dangling service item ${line.serviceItemId}`);
+      continue;
+    }
+    if (line.recurrence === 'monthly') monthly += line.priceAtSend * line.qty;
+    else if (line.recurrence == null) once += line.priceAtSend * line.qty;
+  }
+  /* The totals are STORED, because they are what the document said. So they
+   * have to be checked, or a stored total drifts from the lines it claims. */
+  if (once !== p.subtotal) proposalProblems.push(`${p.id}: subtotal ${p.subtotal} but lines make ${once}`);
+  if (monthly !== p.recurringTotal) proposalProblems.push(`${p.id}: recurring ${p.recurringTotal} but lines make ${monthly}`);
+}
+ok('every proposal line resolves to a service item and every total matches its lines',
+  proposalProblems.length === 0, proposalProblems.slice(0, 6).join(' | '));
+
+/* A TIME ENTRY REACHES ITS COMPANY THROUGH ITS TICKET, which is why it has no
+ * `orgId` of its own: the hours a client is shown and the ticket they were
+ * booked against can never disagree if there is only one answer. */
+const ticketIds = new Set((seed.tickets || []).map(t => t.id));
+const contractIds = new Set((seed.contracts || []).map(c => c.id));
+const timeProblems = [];
+for (const e of seed.timeEntries || []) {
+  if (!ticketIds.has(e.ticketId)) timeProblems.push(`${e.id}: dangling ticket ${e.ticketId}`);
+  if (!personIds.has(e.personId)) timeProblems.push(`${e.id}: dangling person ${e.personId}`);
+  if (!(Number.isFinite(e.minutes) && e.minutes > 0)) timeProblems.push(`${e.id}: minutes ${e.minutes}`);
+  if (typeof e.billable !== 'boolean') timeProblems.push(`${e.id}: billable is not a boolean`);
+  if (e.contractId && !contractIds.has(e.contractId)) timeProblems.push(`${e.id}: dangling contract ${e.contractId}`);
+  if (e.orgId) timeProblems.push(`${e.id}: carries its own company — it must derive through its ticket`);
+}
+ok('every time entry books against a real ticket, person and agreement',
+  timeProblems.length === 0, timeProblems.slice(0, 6).join(' | '));
+ok('the seed carries enough tracked time for a roll-up to be real',
+  (seed.timeEntries || []).length >= 12, `${(seed.timeEntries || []).length} entries`);
+
+/* ------------------------------------------------------------------ *
  * RULE 0 — the author-once invariant.
  *
  * The product thesis is that ONE authored knowledge atom serves deflection,
@@ -420,10 +597,37 @@ if (dsHeader) {
     'flex-wrap in header.jsx — the band must shrink by scrolling, never by wrapping');
 
   /* A flex spacer centres against whatever flanks it, so the centred control
-   * would slide every time the subtitle changed length. Equal grid tracks do not. */
-  ok('module header centres its nav with equal grid tracks',
-    /grid-cols-\[minmax\(0,1fr\)_auto_minmax\(0,1fr\)\]/.test(code),
-    'row 1 must be a three-column grid, not a flex row with spacers');
+   * would slide every time the subtitle changed length. Equal grid tracks do not.
+   *
+   * This used to pin the track list as one literal string, which asserted more
+   * than it meant: the invariant is that the two SIDES are equal and that row 1
+   * is a grid, not that the centre track is spelled `auto`. And `auto` was
+   * actively wrong — it sizes to the view control's max-content and never
+   * yields, so at 1024 both `1fr` sides collapsed to zero and band 1 left lost
+   * its scope control entirely while width-check stayed green (that gate
+   * measures the header's height and control-row count, not what a track
+   * squeezed out of it). So the guard now asserts the three things it actually
+   * means, INCLUDING that the centre can shrink. */
+  const row1 = /grid-cols-\[([^\]]+)\]/.exec(code);
+  const tracks = row1 ? row1[1].split('_') : [];
+  ok('module header row 1 is a three-column grid, not a flex row with spacers',
+    tracks.length === 3, row1 ? row1[1] : 'no grid-cols track list in header.jsx');
+  ok('module header centres its nav between IDENTICAL side tracks',
+    !!tracks[0] && tracks[0] === tracks[2],
+    `sides: ${tracks[0]} / ${tracks[2]} — unequal sides slide the centred control`);
+  /* MEASURED, not guessed. With `auto` in the centre and no floor on the sides,
+   * #/workspace at 1024 sized its columns 19 / 690 / 19: the scope control was
+   * clipped to a sliver and the primary action was squeezed to nothing, while
+   * width-check stayed green because it measures the header's HEIGHT and its
+   * control-row count. With a floor on each side and a shrinkable centre the
+   * same header measures 150 / 428 / 150 — scope readable, LensBar scrolling,
+   * primary intact — and 1440 is byte-for-byte what it was (227 / 690 / 227). */
+  ok('the centred view control can shrink, so band 1 keeps its sides at 1024px',
+    tracks[1] !== 'auto' && /^minmax\(0,/.test(tracks[1] || ''),
+    `centre track is ${tracks[1]} — a bare \`auto\` sizes to max-content and starves the sides`);
+  ok('band 1 sides carry a floor, so neither the scope control nor the primary is squeezed out',
+    /^minmax\((\d+)px,/.test(tracks[0] || '') && Number(/^minmax\((\d+)px,/.exec(tracks[0])[1]) >= 120,
+    `side track is ${tracks[0]} — a 0 minimum lets the centre take the whole row`);
 
   /* The filter bar scrolls, which clips absolutely-positioned children in both
    * axes. The filter menus must therefore be fixed, or they get sliced off. */
@@ -1072,6 +1276,159 @@ for (const f of files) {
     'the SLA reads this field; an absent key is not the same claim as null');
 }
 
+/* AND IT SAYS WHICH COMPANY IT BELONGS TO.
+ *
+ * Every record lands in exactly one company, which is what lets `isExternal` be
+ * derived rather than stored. All four ticket builders wrote `orgId: null` for
+ * a staff request, because "internal" used to mean "no company at all" — so a
+ * ticket raised during the demo fell out of every company-scoped count on the
+ * desk. A staff request is not a ticket with no company; it is one of the
+ * operator's own. */
+for (const f of files) {
+  if (f.rel.startsWith('src/store/seed/')) continue;
+  if (!/firstResponseAt:/.test(f.text)) continue;
+  const code = stripComments(f.text);
+  ok(`the ticket built in ${f.rel} stamps a company`,
+    /\borgId:/.test(code) && !/\borgId:\s*null\s*,/.test(code),
+    'a staff request belongs to the operator — write selfOrgId(), not null');
+}
+
+/* The shared service-request builder is pure: it reads the store it is handed.
+ * The company can only reach it through that slice. */
+ok('the workspace slice carries settings, so a raised request can name its company',
+  /\bsettings:\s*s\.settings/.test(workspaceSrc),
+  'raiseServiceRequest() reads store.settings.selfOrgId and nothing else');
+
+/* ------------------------------------------------------------------ *
+ * THE CROSS-COMPANY DESK AND THE TIME BAND
+ *
+ * Each of these is a fact the workspace cannot keep true on its own once
+ * somebody edits it in six months, and each one failed for real at least once
+ * while it was being built.
+ * ------------------------------------------------------------------ */
+
+const wsCode = stripComments(workspaceSrc);
+
+/* A screen cannot render a record the slice does not select. Both of these
+ * were added for the Time lens and the card's time band. */
+for (const key of ['timeEntries', 'contracts', 'organizations', 'settings']) {
+  ok(`the workspace slice carries ${key}`,
+    new RegExp(`\\b${key}:\\s*s\\.${key}`).test(wsCode),
+    'the Time lens and the company column read these');
+}
+
+/* EVERY ROW NAMES ITS COMPANY. The four builders normalise four record types
+ * into one row model; a builder that forgets `orgId` puts a row on a
+ * cross-company desk with no company on it, which reads as the operator's. */
+for (const [fn, field] of [
+  ['ticketItem', 'ticket.orgId'],
+  ['taskItem', 'task.orgId'],
+  ['approvalItem', 'request.orgId'],
+  ['learningItem', 'enrollment.orgId'],
+]) {
+  const start = wsCode.indexOf(`function ${fn}(`);
+  const body = start >= 0 ? wsCode.slice(start, wsCode.indexOf('\nfunction ', start + 1)) : '';
+  ok(`${fn}() stamps the company on the row`, body.includes(`orgId: ${field}`),
+    'a row with no company on a cross-company desk reads as ours');
+}
+
+/* THE GRANT IS ENFORCED, NOT DECORATED. The desk resolves what it may do from
+ * the child's own grant row rather than from `isExternal`, and the ticket card
+ * gates its writes on the answer. */
+ok('the desk resolves access from the grant', /accessFor\(data, item\.orgId, item\.kind\)/.test(wsCode));
+ok('the ticket card gates its writes on the grant',
+  /const canWork = GRANT_RANK\[access\.level\] >= GRANT_RANK\.work/.test(wsCode),
+  'a card that draws a Read chip and still writes is a card that lies');
+
+/* A TIME ENTRY HAS NO COMPANY OF ITS OWN. It reaches one through
+ * `ticketId → ticket.orgId`, so the hours a client is shown and the ticket they
+ * were booked against can never disagree. The writer must not invent a second
+ * tenancy field. */
+const writeStart = wsCode.indexOf("addTo('timeEntries'");
+ok('the workspace writes time entries', writeStart > 0);
+const writeBlock = wsCode.slice(writeStart, writeStart + 600);
+for (const field of ['ticketId', 'personId', 'minutes', 'at', 'note', 'billable', 'contractId']) {
+  ok(`a logged entry carries ${field}`, new RegExp(`\\b${field}:`).test(writeBlock),
+    'an entry without an actor, a day and a note is a number nobody can defend');
+}
+ok('a logged entry carries no company of its own', !/\borgId:/.test(writeBlock),
+  'an entry reaches its company through its ticket — a second field is a second thing to get wrong');
+
+/* EVERY TASK BUILDER STAMPS A COMPANY TOO. The desk draws a company column on
+ * every row now, so a task written live during a demo with no company renders
+ * as belonging to nobody and falls out of every company-scoped count — the same
+ * defect the four ticket builders had before the backfill. */
+for (const m of wsCode.matchAll(/addTo\('tasks',\s*\{/g)) {
+  const block = wsCode.slice(m.index, m.index + 500);
+  ok('a task built in src/views/Workspace.jsx stamps a company',
+    /\borgId:/.test(block),
+    'write settings.selfOrgId, not nothing');
+}
+
+/* THE AUDIT SHIPS WITH THE FEATURE. Changing whether an hour is chargeable is
+ * a money decision; if nothing records who did it and when, the "who and when"
+ * on the screen is decoration. */
+ok('the workspace writes to the activity log', /addTo\('activity'/.test(wsCode),
+  'the billable-flag change and the log-time action both have to leave a trace');
+
+/* COVERAGE IS DERIVED, NEVER STORED. Stamp it on an entry and deleting one
+ * entry silently makes every later entry's stamp wrong. */
+ok('coverage is computed over the period', /function coverageFor\(/.test(wsCode));
+ok('coverage is not stamped on an entry',
+  !/coverage:/.test(writeBlock) && !/includedAtLog/.test(wsCode),
+  'same shape as "drift is derived, never stored"');
+
+/* THE READINESS STRIP IS EXACTLY FIVE DERIVED COUNTS, on both of its bases. */
+for (const fn of ['ticketStripTiles', 'timeStripTiles']) {
+  const start = wsCode.indexOf(`function ${fn}(`);
+  const body = start >= 0 ? wsCode.slice(start, wsCode.indexOf('\nfunction ', start + 1)) : '';
+  const tiles = (body.match(/\{ id: '/g) || []).length;
+  ok(`${fn}() returns exactly five tiles`, tiles === 5, `${tiles} tiles`);
+}
+
+/* BAND 2 IS EIGHT PILLS IN ONE ORDER, and Company is first because on a
+ * cross-company desk it is the filter that says which boundary you are in. */
+const defsStart = wsCode.indexOf('const FILTER_DEFS = useMemo(');
+const defsBody = wsCode.slice(defsStart, wsCode.indexOf('  }, [onTime', defsStart));
+const workPills = defsBody.slice(defsBody.indexOf('const byQueue'));
+const pillOrder = [...workPills.matchAll(/id: '(\w+)', label:/g)].map(m => m[1]);
+ok('the ticket desk carries the eight pills in priority order',
+  pillOrder.join(' ') === 'company access queue status priority sla assignment due',
+  pillOrder.join(' '));
+
+/* THE RECORD IS A POP-UP CARD. The ticket card is a Modal and the stacked
+ * panes it replaced do not come back under new names. */
+ok('the ticket record is a pop-up card', /size="modalXl"/.test(wsCode));
+for (const gone of ['function PartyRow', 'function MetaTabs', 'function SlaPanel']) {
+  ok(`the ticket card does not restore ${gone.replace('function ', '')}`,
+    !wsCode.includes(gone),
+    'those three were a three-pane record stacked vertically inside a modal');
+}
+
+/* THE CHANGE RECORD IS A POP-UP CARD TOO, and this is the guard that keeps it
+ * one. Changes.jsx held the last three-panel record page in the app: an early
+ * `if (selectedId) return <ChangeDetail …>` that REPLACED the register, whose
+ * body was a `@3xl:grid-cols-3` split — two columns of substance and a right
+ * rail of schedule, affected items, links and people. Phil's standing rule
+ * (CLAUDE.md, 2026-08-25) rejects that shape for any record, and a change IS a
+ * record. Three things have to stay true for it to remain a card:
+ *   1. the component is a card, not a page — no PageHeader inside it
+ *   2. it renders as a Modal
+ *   3. the register still renders behind it, so closing is a return
+ */
+const changesSrc = files.find(f => f.rel.endsWith('src/views/Changes.jsx'))?.text || '';
+ok('Changes.jsx was found for the card guard', changesSrc.length > 0);
+ok('the change record is a pop-up card, not a page',
+  changesSrc.includes('function ChangeCard(') && !changesSrc.includes('function ChangeDetail('),
+  'ChangeDetail was the full-page record takeover');
+ok('the change card renders as a Modal', /<Modal\s[\s\S]{0,400}?size="modalXl"/.test(changesSrc));
+ok('Changes.jsx no longer builds a three-column record body',
+  !stripComments(changesSrc).includes('@3xl:grid-cols-3'),
+  'that grid was the two-columns-plus-right-rail record page');
+ok('the change register renders behind its card',
+  !/if \(selectedId\) \{\s*\n\s*return selected/.test(changesSrc),
+  'an early return on selectedId replaces the list instead of opening a card over it');
+
 /* ASSETS LEAVES ITS OWN MODULE.
  *
  * Every one of its 18 navigations pointed back at `assets`, so the estate was a
@@ -1108,6 +1465,74 @@ for (const m of actionBlock.matchAll(/^\s{2}(\w+):/gm)) {
   ok(`the movement "${key}" has a writer`, movementActions.has(key),
     'a label in the history that nothing can produce is a drawn act, not a real one');
 }
+
+/* ------------------------------------------------------------------ *
+ * THE ESTATE READ THROUGH IMPACT.
+ *
+ * A configuration item is an `assets` row read through `dependsOnIds`, not a
+ * second collection — so the field carries the whole weight and these are the
+ * guards that make it trustworthy. A dangling edge is worse than no edge: the
+ * impact count would silently drop it, and an impact count that quietly
+ * under-reports is exactly the failure a CMDB exists to prevent.
+ * ------------------------------------------------------------------ */
+
+const assetById = new Map((seed.assets || []).map(a => [a.id, a]));
+const badEdges = [];
+for (const a of seed.assets || []) {
+  if (a.dependsOnIds == null) continue;
+  if (!Array.isArray(a.dependsOnIds)) { badEdges.push(`${a.id}: dependsOnIds is not an array`); continue; }
+  for (const id of a.dependsOnIds) {
+    if (id === a.id) badEdges.push(`${a.id}: depends on itself`);
+    else if (!assetById.has(id)) badEdges.push(`${a.id} → ${id} (dangling)`);
+  }
+}
+ok('every dependency an asset records resolves to another asset',
+  badEdges.length === 0, badEdges.slice(0, 5).join(' | '));
+
+/* No unit may sit in its own blast radius. A cycle makes "what stops if this
+ * one does" unanswerable, and the traversal that answers it would loop. */
+const cycles = [];
+for (const a of seed.assets || []) {
+  const seen = new Set();
+  const queue = [...(a.dependsOnIds || [])];
+  while (queue.length) {
+    const next = queue.shift();
+    if (next === a.id) { cycles.push(a.id); break; }
+    if (seen.has(next)) continue;
+    seen.add(next);
+    for (const up of assetById.get(next)?.dependsOnIds || []) queue.push(up);
+  }
+}
+ok('the dependency graph has no cycles', cycles.length === 0, [...new Set(cycles)].join(', '));
+
+/* THE ESTATE IS PER-COMPANY, AND THE RUNGS ARE EXERCISED AGAINST REAL ROWS.
+ *
+ * Every asset belonged to Northwind until the client kit landed, which meant
+ * three of the four Estate grants governed an empty set — a grant that has
+ * never had a record behind it has never been tested. */
+const estateOwners = new Map();
+for (const a of seed.assets || []) estateOwners.set(a.orgId, (estateOwners.get(a.orgId) || 0) + 1);
+ok('more than one company owns part of the estate', estateOwners.size > 1,
+  `${estateOwners.size} companies own assets`);
+
+const selfIdForEstate = seed.settings?.selfOrgId;
+const estateRungsInUse = new Set();
+for (const [orgId, count] of estateOwners) {
+  if (!orgId || orgId === selfIdForEstate || count === 0) continue;
+  const org = (seed.organizations || []).find(o => o.id === orgId);
+  estateRungsInUse.add(org?.grants?.estate?.level || 'none');
+}
+ok('the Estate grant is exercised at more than one rung against real rows',
+  estateRungsInUse.size > 1, [...estateRungsInUse].join(', '));
+
+/* A client's kit is still OUR responsibility: `orgId` says whose it is and
+ * `managedById` says who looks after it, and collapsing the two is how a
+ * managed estate loses track of who to call. */
+const unmanagedClientKit = (seed.assets || []).filter(
+  a => a.orgId && a.orgId !== selfIdForEstate && a.kind === 'hardware' && !a.managedById,
+).map(a => a.id);
+ok('every client-owned unit still names the person responsible for it',
+  unmanagedClientKit.length === 0, unmanagedClientKit.join(', '));
 
 /* ------------------------------------------------------------------ *
  * The portal never announces that an atom is also a lesson.
@@ -1205,6 +1630,262 @@ for (const f of files) {
   }
   ok(`divide-y carries a divide colour in ${f.rel}`, bad.length === 0, bad.join(' ⏎ ').slice(0, 220));
 }
+
+/* ------------------------------------------------------------------ *
+ * PUSH-DOWN AND INHERITANCE
+ *
+ * A child company's catalog is a DERIVATION, never a copy. The parent's tree
+ * plus the handful of fields the child overrode resolve into the tree the child
+ * reads, and the five provenance tags partition that tree — every row counted
+ * once, in exactly one tag.
+ *
+ * RULE 0 IS THE POINT OF THIS BLOCK. What pushes down is the PLACEMENT. The
+ * last four guards drive the real writers over the real seed and assert that
+ * `knowledge` and `subforms` are the same size afterwards — because a guard
+ * that only reads the seed cannot catch a push that copies an atom, and that is
+ * the one failure this whole design exists to prevent.
+ * ------------------------------------------------------------------ */
+
+const INH = await import('../src/lib/inheritance.js');
+const PUSH = await import('../src/lib/pushdown.js');
+const storeMod = await import('../src/store/store.js');
+
+const orgById = new Map((seed.organizations || []).map(o => [o.id, o]));
+const catalogNodeById = new Map();
+walkCatalog(seed.catalog, (n) => catalogNodeById.set(n.id, n));
+
+const storefront = (seed.catalog || []).find(p => p.id === 'cat-p-storefront');
+ok('the storefront product carries a version', !!storefront?.version, String(storefront?.version));
+
+/* A release is a LOG, not a snapshot: every revision names the value it moved
+ * from, which is what lets a child still on the previous version read the
+ * previous value without anybody storing it twice. */
+const revisionProblems = [];
+walkCatalog(seed.catalog, (n, trail) => {
+  for (const r of n.revisions || []) {
+    const at = [...trail, n.name].join(' › ');
+    if (!Number.isInteger(r.version)) revisionProblems.push(`${at}: revision with no version`);
+    if (!INH.FIELD_ORDER.includes(r.field)) revisionProblems.push(`${at}: revision on unknown field ${r.field}`);
+    if (r.to === undefined) revisionProblems.push(`${at}: revision with no new value`);
+    if (r.from === undefined) revisionProblems.push(`${at}: revision on ${r.field} does not record what it moved FROM — a child a version behind cannot read through`);
+    if (!r.at || !r.byId) revisionProblems.push(`${at}: revision with no stamp`);
+  }
+});
+ok('every catalog revision records a version, a field, both values and a stamp',
+  revisionProblems.length === 0, revisionProblems.slice(0, 4).join(' | '));
+
+ok('v4 is 7 field changes across 6 nodes plus 1 new item',
+  INH.revisionsSince(storefront, 3).length === 7 && INH.arrivalsSince(storefront, 3).length === 1,
+  `${INH.revisionsSince(storefront, 3).length} revisions, ${INH.arrivalsSince(storefront, 3).length} arrivals`);
+
+/* ---- the child's stored rows ---- */
+
+const cnProblems = [];
+for (const row of seed.childNodes || []) {
+  const at = row.id;
+  if (!['catalog', 'service', 'course'].includes(row.kind)) cnProblems.push(`${at}: unknown kind ${row.kind}`);
+  if (!orgById.has(row.orgId)) cnProblems.push(`${at}: unknown company ${row.orgId}`);
+  if (row.local) {
+    if (row.nodeId) cnProblems.push(`${at}: a local row names a parent node`);
+    if (!catalogNodeById.has(row.parentNodeId)) cnProblems.push(`${at}: local row hangs off an unknown node`);
+    if (row.inheritedFrom || row.inheritedVersion) cnProblems.push(`${at}: a local row claims lineage it does not have`);
+  } else {
+    if (!catalogNodeById.has(row.nodeId)) cnProblems.push(`${at}: stands for an unknown node ${row.nodeId}`);
+    if (!orgById.has(row.inheritedFrom)) cnProblems.push(`${at}: inheritedFrom does not resolve`);
+    if (!Number.isInteger(row.inheritedVersion)) cnProblems.push(`${at}: no inheritedVersion`);
+  }
+  for (const [field, o] of Object.entries(row.overrides || {})) {
+    if (!INH.OVERRIDABLE_FIELDS.includes(field)) cnProblems.push(`${at}: overrides ${field}, which is not overridable`);
+    if (!o || o.value === undefined) cnProblems.push(`${at}: ${field} override stores no value`);
+    if (!o?.at || !o?.byId) cnProblems.push(`${at}: ${field} override carries no who-and-when`);
+  }
+  if (row.hidden && (!row.hiddenAt || !row.hiddenById)) cnProblems.push(`${at}: hidden with no stamp`);
+}
+ok('every child node row resolves and every override names a field, a value and a stamp',
+  cnProblems.length === 0, cnProblems.slice(0, 4).join(' | '));
+
+/* A child row must never carry an atom's CONTENT. It may cite one by id, and
+ * that is the whole of Rule 0 expressed as a shape. */
+const ATOM_CONTENT = ['body', 'slides', 'fields', 'summary', 'objective', 'title'];
+const contentLeak = [];
+for (const row of seed.childNodes || []) {
+  for (const key of ATOM_CONTENT) {
+    if (key in row) contentLeak.push(`${row.id} carries ${key}`);
+    if (row.overrides && key in row.overrides) contentLeak.push(`${row.id}.overrides carries ${key}`);
+  }
+  for (const field of ['knowledgeIds', 'subformIds']) {
+    for (const id of row.overrides?.[field]?.value || []) {
+      const pool = field === 'knowledgeIds' ? knowledgeIds : subformIds;
+      if (!pool.has(id)) contentLeak.push(`${row.id}.${field} → ${id} does not resolve`);
+    }
+  }
+}
+ok('no child node row stores an atom — it cites one, and the citation resolves',
+  contentLeak.length === 0, contentLeak.slice(0, 4).join(' | '));
+
+/* A company that holds a tree must have granted Catalog & config, and a
+ * company that has not must hold nothing. */
+const holdProblems = [];
+for (const o of seed.organizations || []) {
+  const level = o.grants?.catalog?.level || (o.parentId === null ? 'work' : 'none');
+  const rows = INH.rowsFor(seed.childNodes, o.id);
+  if (o.catalogHeld) {
+    if (!['read', 'work'].includes(level)) holdProblems.push(`${o.name} holds a catalog without granting one`);
+    if (!catalogNodeById.has(o.catalogHeld.productId)) holdProblems.push(`${o.name} holds an unknown product`);
+    if (!['suggest', 'require'].includes(o.catalogHeld.mode)) holdProblems.push(`${o.name} has no push mode`);
+  } else if (rows.length) {
+    holdProblems.push(`${o.name} stores ${rows.length} rows over a tree it does not hold`);
+  }
+  /* A read grant cannot author an override, so it cannot be on `suggest` —
+   * there would be nothing for it to decline. */
+  if (level === 'read' && o.catalogHeld?.mode === 'suggest') {
+    holdProblems.push(`${o.name} is on suggest with only a read grant`);
+  }
+}
+ok('a company holds a catalog only where it granted one, and a read grant is on require',
+  holdProblems.length === 0, holdProblems.join(' | '));
+
+/* ---- resolution ---- */
+
+const halcyon = orgById.get('org-halcyon');
+const halcyonRows = INH.rowsFor(seed.childNodes, 'org-halcyon');
+const heldNow = halcyon.catalogHeld.version;
+const treeNow = INH.resolveTree(storefront, halcyonRows, heldNow);
+const treeNext = INH.resolveTree(storefront, halcyonRows, 4);
+const countsNow = INH.provenanceCounts(treeNow);
+const flatNow = INH.flattenTree(treeNow);
+
+ok('the five provenance tags partition the resolved tree',
+  Object.values(countsNow).reduce((a, b) => a + b, 0) === flatNow.length,
+  `${Object.values(countsNow).reduce((a, b) => a + b, 0)} tagged vs ${flatNow.length} rows`);
+
+ok('a customised node keeps the parent’s id, so its address cannot move',
+  flatNow.some(f => f.node.id === 'cat-i-import-catalog' && f.node.prov.tag === 'modified'
+    && f.trail.map(n => n.name).join(' › ') === 'Northwind Storefront › Getting started'),
+  flatNow.find(f => f.node.id === 'cat-i-import-catalog')?.trail.map(n => n.name).join(' › '));
+
+ok('Halcyon resolves 36 rows at v3 out of 4 stored ones',
+  flatNow.length === 36 && halcyonRows.length === 4,
+  `${flatNow.length} resolved from ${halcyonRows.length} stored`);
+
+ok('taking v4 moves Halcyon to 37 rows and 33 inherited, with nothing stored',
+  INH.flattenTree(treeNext).length === 37 && INH.provenanceCounts(treeNext).inherited === 33,
+  JSON.stringify(INH.provenanceCounts(treeNext)));
+
+ok('Lumen resolves the whole tree out of ZERO stored rows',
+  INH.rowsFor(seed.childNodes, 'org-lumen').length === 0
+  && INH.flattenTree(INH.resolveTree(storefront, [], 4)).length === 36,
+  `${INH.rowsFor(seed.childNodes, 'org-lumen').length} stored`);
+
+/* An un-overridden field reads THROUGH, at the version the child holds — which
+ * is the difference between "behind by 1" meaning something and being a label. */
+const importNode = catalogNodeById.get('cat-i-import-catalog');
+ok('an un-overridden field reads the parent value as of the version held',
+  INH.valueAtVersion(importNode, 'knowledgeIds', 3).length === 2
+  && INH.valueAtVersion(importNode, 'knowledgeIds', 4).length === 1,
+  `v3 ${INH.valueAtVersion(importNode, 'knowledgeIds', 3).length} · v4 ${INH.valueAtVersion(importNode, 'knowledgeIds', 4).length}`);
+
+ok('a node overrides only fields it stores, and stores only 3 of 11 on the busiest one',
+  INH.readsThroughCount(halcyonRows.find(r => r.nodeId === 'cat-i-import-catalog')) === 8,
+  String(INH.readsThroughCount(halcyonRows.find(r => r.nodeId === 'cat-i-import-catalog'))));
+
+/* ---- the preview, before anything is written ---- */
+
+const hcPreview = INH.previewPush({ product: storefront, rows: halcyonRows, heldVersion: 3, toVersion: 4, mode: 'suggest' });
+ok('the release reaches Halcyon as 6 merges, 1 decision and 1 arrival',
+  hcPreview.merges.length === 6 && hcPreview.decisions.length === 1 && hcPreview.arrivals.length === 1,
+  `${hcPreview.merges.length}/${hcPreview.decisions.length}/${hcPreview.arrivals.length}`);
+
+ok('the same release reaches a company with no overrides as 7 merges and 0 decisions',
+  (() => {
+    const p = INH.previewPush({ product: storefront, rows: [], heldVersion: 3, toVersion: 4, mode: 'require' });
+    return p.merges.length === 7 && p.decisions.length === 0;
+  })(), 'the override record is what turns 7 decisions into 1');
+
+ok('under require the conflict is a deletion, not a question',
+  (() => {
+    const p = INH.previewPush({ product: storefront, rows: halcyonRows, heldVersion: 3, toVersion: 4, mode: 'require' });
+    return p.decisions.length === 0 && p.deletions.length === 1;
+  })(), 'a require push must never report that nothing happened');
+
+const inhSrc = readFileSync(join(ROOT, 'src/lib/inheritance.js'), 'utf8');
+ok('a push reports zero atoms copied, and the zero is hard-coded rather than passed in',
+  hcPreview.atomsCopied === 0
+  && /atomsCopied: 0,/.test(inhSrc)
+  && !/previewPush\(\{[^}]*atomsCopied/.test(inhSrc),
+  'atomsCopied is a fact about the algorithm, not an argument a caller supplies');
+
+/* ---- the writers, driven for real ---- */
+
+const live = buildSeed();
+storeMod.initStore(live);
+const st = () => storeMod.getState();
+const atomsBefore = [st().knowledge.length, st().subforms.length];
+const parentBefore = INH.flattenTree(st().catalog.find(p => p.id === 'cat-p-storefront')).length;
+const activityBefore = st().activity.length;
+
+PUSH.publishRelease({
+  orgs: [st().organizations.find(o => o.id === 'org-halcyon')],
+  product: st().catalog.find(p => p.id === 'cat-p-storefront'),
+  toVersion: 4,
+  modes: { 'org-halcyon': 'suggest' },
+  childNodes: st().childNodes,
+  actorId: 'usr-admin',
+});
+ok('a suggest push does NOT move a company that has a decision waiting',
+  st().organizations.find(o => o.id === 'org-halcyon').catalogHeld.version === 3,
+  'the version is the record that the question was answered');
+
+PUSH.takeRelease({
+  org: st().organizations.find(o => o.id === 'org-halcyon'),
+  product: st().catalog.find(p => p.id === 'cat-p-storefront'),
+  toVersion: 4,
+  choices: { 'cat-i-import-catalog::description': 'child' },
+  rows: INH.rowsFor(st().childNodes, 'org-halcyon'),
+  actorId: 'usr-admin',
+});
+ok('answering the decision moves the company onto the release',
+  st().organizations.find(o => o.id === 'org-halcyon').catalogHeld.version === 4);
+
+const takenTree = INH.resolveTree(
+  st().catalog.find(p => p.id === 'cat-p-storefront'),
+  INH.rowsFor(st().childNodes, 'org-halcyon'), 4,
+);
+ok('after taking the release the child reads 37 rows, still out of 4 stored ones',
+  INH.flattenTree(takenTree).length === 37 && INH.rowsFor(st().childNodes, 'org-halcyon').length === 4,
+  `${INH.flattenTree(takenTree).length} resolved from ${INH.rowsFor(st().childNodes, 'org-halcyon').length} stored`);
+
+/* Reverting DELETES A KEY. It does not write the parent's value into the child,
+ * which is why it is safe and why the tally moves 3 → 2. */
+const busiest = INH.rowsFor(st().childNodes, 'org-halcyon').find(r => r.nodeId === 'cat-i-import-catalog');
+PUSH.revertField(busiest, 'name', 'usr-admin', 'Halcyon Clinical', 'Clinical catalog import failed or dropped rows');
+const reverted = INH.rowsFor(st().childNodes, 'org-halcyon').find(r => r.nodeId === 'cat-i-import-catalog');
+ok('reverting stops STORING a field rather than writing the parent’s value into the child',
+  INH.overriddenFields(reverted).length === 2 && reverted.overrides.name === undefined,
+  `${INH.overriddenFields(reverted).length} still stored`);
+
+ok('THE LIBRARY DID NOT GROW — a push moves placements and never an atom',
+  st().knowledge.length === atomsBefore[0] && st().subforms.length === atomsBefore[1],
+  `${atomsBefore[0]}/${atomsBefore[1]} before, ${st().knowledge.length}/${st().subforms.length} after`);
+
+ok('the parent’s own tree is untouched by everything a child did to its copy',
+  INH.flattenTree(st().catalog.find(p => p.id === 'cat-p-storefront')).length === parentBefore,
+  `${parentBefore} before, ${INH.flattenTree(st().catalog.find(p => p.id === 'cat-p-storefront')).length} after`);
+
+ok('every act wrote its own audit line',
+  st().activity.length - activityBefore === 3,
+  `${st().activity.length - activityBefore} entries for 3 acts`);
+
+/* Six consumers read `activity`; a grant's "who and when" that nothing writes
+ * is decoration, so the writer ships in the same file as the act. */
+ok('the push-down writers write to the activity log',
+  /addTo\('activity'/.test(readFileSync(join(ROOT, 'src/lib/pushdown.js'), 'utf8')),
+  'src/lib/pushdown.js');
+
+ok('the push-down writers never write to knowledge or subforms',
+  !/addTo\('(knowledge|subforms)'|patchIn\('(knowledge|subforms)'|removeFrom\('(knowledge|subforms)'/
+    .test(readFileSync(join(ROOT, 'src/lib/pushdown.js'), 'utf8')),
+  'Rule 0, asserted over the only file that could break it');
 
 /* ------------------------------------------------------------------ *
  * Report

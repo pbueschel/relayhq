@@ -22,7 +22,7 @@ import {
   Modal, Menu, MenuItem, MenuLabel,
   SubTabs, Breadcrumbs,
 } from '@/ds';
-import { useStore, getState, addTo, uid, nowISO, NOW } from '@/store/store.js';
+import { useStore, getState, addTo, patchIn, uid, nowISO, NOW } from '@/store/store.js';
 import { evaluate } from '@/lib/conditions.js';
 import { serviceRequestContext, annualCost, nextTicketKey } from '@/lib/servicerequest.js';
 import { startApproval, matchingPolicies, progress, canDecide } from '@/lib/approvals.js';
@@ -690,6 +690,25 @@ export default function Portal({ route }) {
     ? (s.organizations || []).find(o => o.id === requester.orgId) || null
     : null;
 
+  /* THE INTAKE PICKER NEVER REACHES ACROSS THE COMPANY BOUNDARY.
+   *
+   * An `asset` field offers the requester's own devices and falls back to a
+   * slice of the estate when they hold none. That fallback was written when
+   * every asset belonged to Northwind; the estate now holds four companies'
+   * kit, so index 38 of `assets` is a Lumen server and a requester with no
+   * assigned device could read another company's asset tags out of a dropdown.
+   * Scoping the pool HERE, at the boundary, rather than inside the leaf means
+   * no field type added later can reintroduce the leak. An internal
+   * requester's company is the operator's own; an external one's is the
+   * company on their contact row. */
+  const requesterOrgId = external
+    ? requester?.orgId || null
+    : s.settings?.selfOrgId || null;
+  const intakeAssets = useMemo(
+    () => (s.assets || []).filter(a => a.orgId === requesterOrgId),
+    [s.assets, requesterOrgId],
+  );
+
   /* Who the portal can be read as. Everyone in the roster who has raised a
    * request here, which is the same "whoever has history" preference the
    * default already used — a person with no history lands on an empty My
@@ -921,12 +940,51 @@ export default function Portal({ route }) {
    * raised here this reads the record rather than re-deriving it. */
   const mySla = useMemo(() => {
     const m = new Map();
-    for (const tk of myTickets) {
+    for (const tk of [...myTickets, ...orgTickets]) {
       const r = resolveSlaPolicy(tk, s.slaPolicies || [], s.organizations || []);
       if (r?.policy) m.set(tk.id, r);
     }
     return m;
-  }, [myTickets, s.slaPolicies, s.organizations]);
+  }, [myTickets, orgTickets, s.slaPolicies, s.organizations]);
+
+  /* ...and it is now SAID. The clock was selected here and rendered nowhere,
+     so a list of open requests answered "when did I raise this" — a question
+     nobody has — and never "when will somebody get back to me", which is the
+     only one they came with. One line per row, in the same words the card
+     uses, so opening the record confirms the list rather than restating it. */
+  const clocks = useMemo(() => {
+    const m = new Map();
+    for (const [id, resolved] of mySla) {
+      const tk = (s.tickets || []).find(x => x.id === id);
+      const note = tk ? clockNote(tk, resolved, NOW) : null;
+      if (note) m.set(id, note);
+    }
+    return m;
+  }, [mySla, s.tickets]);
+
+  /* WHOSE WORDS ARE ON A MESSAGE. A ticket's comments are authored by contacts
+     and by staff, and the portal keeps those two people models side by side —
+     one lookup over both, so a reply from Lisa Park and a reply from Dana
+     Whitmore both render with a name instead of an id. */
+  const nameOf = useMemo(() => {
+    const m = new Map();
+    for (const p of s.directory || []) m.set(p.id, p.name);
+    for (const c of s.contacts || []) m.set(c.id, c.name);
+    return (id) => m.get(id) || null;
+  }, [s.directory, s.contacts]);
+
+  /* The record the card is open on. Resolved here rather than inline so the
+     card is mounted only when its ticket exists, which is what lets it hold
+     the reply draft in its own state. `mySla` covers my requests; a colleague's
+     request opened from the shared list needs the same resolution order, so the
+     card asks for it directly. */
+  const detailTicket = useMemo(
+    () => (s.tickets || []).find(tk => tk.id === detailId) || null,
+    [s.tickets, detailId]);
+
+  const detailSla = useMemo(
+    () => (detailTicket ? resolveSlaPolicy(detailTicket, s.slaPolicies || [], s.organizations || []) : null),
+    [detailTicket, s.slaPolicies, s.organizations]);
 
   /* The known fault behind my request. A problem is the honest answer to "is
    * anyone actually looking at this" when six tickets share one cause. */
@@ -1195,7 +1253,11 @@ export default function Portal({ route }) {
       isExternal: !!external,
       requesterId: external ? null : requester?.id || null,
       contactId: external ? requester?.id || null : null,
-      orgId: external ? org?.id || null : null,
+      /* EVERY RECORD LANDS IN EXACTLY ONE COMPANY. A customer's request is
+       * their company's; a staff request is the operator's own. Writing null
+       * for staff is the `isExternal` flag coming back as an absence, and it
+       * would drop the record out of every company-scoped count on the desk. */
+      orgId: (external ? org?.id : null) || st.settings?.selfOrgId || null,
       formId: form.id,
       answers: { ...answers },
       cc: [],
@@ -1548,6 +1610,7 @@ export default function Portal({ route }) {
               approvals={myApprovals}
               blocked={blockedTickets}
               queues={byQueue}
+              clocks={clocks}
               onTicket={(id) => setDetailId(id)}
               onApproval={() => navigate('approvals')}
             />
@@ -1585,6 +1648,7 @@ export default function Portal({ route }) {
             orgTickets={orgTickets}
             org={org}
             queues={byQueue}
+            clocks={clocks}
             requester={requester}
             onOpen={setDetailId}
             onBrowse={() => { setTab('help'); setQuery(''); }}
@@ -1688,7 +1752,7 @@ export default function Portal({ route }) {
               policy={svcPolicy || (s.approvalPolicies || []).find(p => p.id === frameIntake.approvalPolicyId) || null}
               declaredApproval={!!svcPolicy}
               people={people}
-              assets={s.assets || []}
+              assets={intakeAssets}
               requesterId={requester?.id}
               onChange={(id, v) => setAnswers(a => ({ ...a, [id]: v }))}
             />
@@ -1761,12 +1825,23 @@ export default function Portal({ route }) {
         </LeafCard>
       )}
 
-      <TicketModal
-        ticket={(s.tickets || []).find(tk => tk.id === detailId) || null}
-        queues={byQueue}
-        subforms={bySf}
-        onClose={() => setDetailId(null)}
-      />
+      {/* THE RECORD IS A POP-UP CARD, and it is the SAME card the agent opens.
+          Keyed on the ticket so the reply box empties when a different request
+          is opened rather than carrying half a sentence across records. */}
+      {detailTicket && (
+        <TicketModal
+          key={detailTicket.id}
+          ticket={detailTicket}
+          queue={byQueue.get(detailTicket.queueId) || null}
+          subform={bySf.get(detailTicket.subformId) || null}
+          requester={requester}
+          sla={detailSla}
+          businessHours={s.settings?.businessHours || null}
+          nameOf={nameOf}
+          now={NOW}
+          onClose={() => setDetailId(null)}
+        />
+      )}
     </div>
   );
 }
@@ -1971,7 +2046,7 @@ function relDays(iso) {
   return 'a while ago';
 }
 
-function MyWork({ tickets, approvals, blocked, queues, onTicket, onApproval }) {
+function MyWork({ tickets, approvals, blocked, queues, clocks, onTicket, onApproval }) {
   const { t } = useTheme();
   const done = ['resolved', 'closed', 'cancelled'];
   const open = tickets.filter(tk => !done.includes(tk.status));
@@ -2007,7 +2082,7 @@ function MyWork({ tickets, approvals, blocked, queues, onTicket, onApproval }) {
           <div className={DENSITY.rowGap}>
             {open.map(tk => (
               <RequestRow key={tk.id} ticket={tk} queue={queues.get(tk.queueId)}
-                blocked={blocked.has(tk.id)} onOpen={() => onTicket(tk.id)} />
+                clock={clocks?.get(tk.id)} blocked={blocked.has(tk.id)} onOpen={() => onTicket(tk.id)} />
             ))}
           </div>
         </div>
@@ -3916,7 +3991,7 @@ function LeafReceipt({ receipt, queue, approval, directory }) {
  * My requests
  * ==================================================================== */
 
-function RequestsScreen({ tickets, orgTickets, org, queues, requester, onOpen, onBrowse }) {
+function RequestsScreen({ tickets, orgTickets, org, queues, clocks, requester, onOpen, onBrowse }) {
   const { t } = useTheme();
 
   return (
@@ -3939,7 +4014,8 @@ function RequestsScreen({ tickets, orgTickets, org, queues, requester, onOpen, o
           ) : (
             <div className={DENSITY.rowGap}>
               {tickets.map(tk => (
-                <RequestRow key={tk.id} ticket={tk} queue={queues.get(tk.queueId)} onOpen={() => onOpen(tk.id)} />
+                <RequestRow key={tk.id} ticket={tk} queue={queues.get(tk.queueId)}
+                  clock={clocks?.get(tk.id)} onOpen={() => onOpen(tk.id)} />
               ))}
             </div>
           )}
@@ -3954,7 +4030,8 @@ function RequestsScreen({ tickets, orgTickets, org, queues, requester, onOpen, o
             />
             <div className={DENSITY.rowGap}>
               {orgTickets.map(tk => (
-                <RequestRow key={tk.id} ticket={tk} queue={queues.get(tk.queueId)} muted onOpen={() => onOpen(tk.id)} />
+                <RequestRow key={tk.id} ticket={tk} queue={queues.get(tk.queueId)} muted
+                  clock={clocks?.get(tk.id)} onOpen={() => onOpen(tk.id)} />
               ))}
             </div>
           </section>
@@ -3964,10 +4041,14 @@ function RequestsScreen({ tickets, orgTickets, org, queues, requester, onOpen, o
   );
 }
 
-function RequestRow({ ticket, queue, muted, blocked, onOpen }) {
+function RequestRow({ ticket, queue, muted, blocked, clock, onOpen }) {
   const { t, a } = useTheme();
   const hue = muted ? 'slate' : entityHue('ticket');
   const c = a(hue);
+  /* The clock gets the second line whenever there is one, because "when will
+     somebody get back to me" is the question the row is opened with. "Raised
+     three days ago" is a fact about the past and it lives in the card. */
+  const clockTone = clock && (clock.hue === 'red' || clock.hue === 'amber') ? a(clock.hue).fg : t.textMuted;
   return (
     <button
       onClick={onOpen}
@@ -3980,10 +4061,12 @@ function RequestRow({ ticket, queue, muted, blocked, onOpen }) {
         {/* The other sense of "my approvals": not one waiting on me, but one
             holding up something I asked for. It belongs on the ticket row, not
             in a second list — the question is "is my thing moving". */}
-        <span className={cx('block text-xs truncate', t.textMuted)}>
+        <span className={cx('block text-xs truncate', blocked || !clock ? t.textMuted : clockTone)}>
           {blocked
             ? `${ticket.key} · waiting on an approval`
-            : `${ticket.key} · ${queue?.name || 'Unrouted'} · raised ${fmtWhen(ticket.createdAt)}`}
+            : clock
+              ? `${ticket.key} · ${clock.text}`
+              : `${ticket.key} · ${queue?.name || 'Unrouted'} · raised ${fmtWhen(ticket.createdAt)}`}
         </span>
       </span>
       <span className="flex items-center gap-2.5 flex-shrink-0">
@@ -3995,12 +4078,294 @@ function RequestRow({ ticket, queue, muted, blocked, onOpen }) {
   );
 }
 
-function TicketModal({ ticket, queues, subforms, onClose }) {
-  const { t } = useTheme();
-  if (!ticket) return null;
-  const publicComments = (ticket.comments || []).filter(c => !c.internal);
-  const sf = subforms.get(ticket.subformId) || null;
+/* ==================================================================== *
+ * THE CUSTOMER'S CLOCK
+ *
+ * The desk resolves a policy and buckets it — breached, at risk, paused.
+ * None of those are words a customer is owed. What a customer is owed is an
+ * INSTANT and a REASON: when will somebody reply, and why that time and not
+ * another. `slaPolicyId` is stamped on the record at submission now, so both
+ * halves are facts on the ticket rather than something re-derived per render.
+ *
+ * The instant is computed the same way `Workspace.slaFor()` computes it —
+ * same target off `policy.targets[priority]`, same hours added to
+ * `createdAt` — because a customer reading a different deadline from the
+ * agent working their request is the one failure mode this screen cannot
+ * have. The WORDS differ; the arithmetic must not.
+ *
+ * And it reads differently per plan, which is the whole external-customer-
+ * service product becoming visible on the one screen a customer opens:
+ * Lumen on Enterprise is told "any hour of any day", Fernbrook on Starter is
+ * told "one working day" and given the working hours that phrase depends on.
+ * Neither sentence is written down anywhere — both are derived from the
+ * policy the plan resolved to.
+ * ==================================================================== */
+
+const MS_HOUR = 3600000;
+
+const DAY_WORDS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const COUNT_WORDS = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six' };
+const TZ_WORDS = {
+  'America/Chicago': 'Central time',
+  'America/New_York': 'Eastern time',
+  'America/Denver': 'Mountain time',
+  'America/Los_Angeles': 'Pacific time',
+};
+
+function startOfDay(d) {
+  const x = new Date(d);
+  x.setHours(0, 0, 0, 0);
+  return x;
+}
+
+/** A span in the words a person uses, never the desk's "2d 3h". */
+function fmtSpanWords(ms) {
+  const mins = Math.abs(Math.round(Number(ms) / 60000));
+  if (!Number.isFinite(mins)) return '';
+  if (mins < 60) return plural(Math.max(mins, 1), 'minute', 'minutes');
+  const hours = Math.round(mins / 60);
+  if (hours < 48) return plural(hours, 'hour', 'hours');
+  return plural(Math.round(hours / 24), 'day', 'days');
+}
+
+/** A deadline said the way somebody would say it out loud. */
+function fmtDue(d, now) {
+  if (!d) return '';
+  const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const days = Math.round((startOfDay(d).getTime() - startOfDay(now).getTime()) / 86400000);
+  if (days === 0) return `today at ${time}`;
+  if (days === 1) return `tomorrow at ${time}`;
+  if (days === -1) return `yesterday at ${time}`;
+  if (days > 1 && days < 7) return `${DAY_WORDS[d.getDay()]} at ${time}`;
+  return `${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} at ${time}`;
+}
+
+function fmtDay(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+}
+
+function fmtClock(hhmm) {
+  const [h, m] = String(hhmm || '').split(':').map(Number);
+  if (!Number.isFinite(h)) return hhmm || '';
+  const suffix = h >= 12 ? 'pm' : 'am';
+  const hour = h % 12 === 0 ? 12 : h % 12;
+  return m ? `${hour}:${String(m).padStart(2, '0')}${suffix}` : `${hour}${suffix}`;
+}
+
+/**
+ * The promised window, in the unit the policy actually counts in. A calendar
+ * clock counts every hour; a business clock counts only the hours in
+ * `settings.businessHours`, which is eight of them — so eight is one working
+ * day and sixteen is two, and saying "16 hours" to a Starter customer whose
+ * request landed on a Friday evening would be a lie by rounding.
+ */
+function slaWindow(hours, clock) {
+  const h = Number(hours);
+  if (!Number.isFinite(h) || h <= 0) return null;
+  if (clock === 'business') {
+    if (h >= 8 && h % 8 === 0) {
+      const d = h / 8;
+      return d === 1 ? 'one working day' : `${COUNT_WORDS[d] || d} working days`;
+    }
+    if (h < 1) return `${Math.round(h * 60)} working minutes`;
+    return h === 1 ? 'one working hour' : `${h} working hours`;
+  }
+  if (h < 1) return `${Math.round(h * 60)} minutes`;
+  return h === 1 ? 'one hour' : `${h} hours`;
+}
+
+/** What "working time" means here, read off settings rather than assumed. */
+function coverSentence(policy, businessHours) {
+  if (policy?.clock === 'calendar') return 'Counted around the clock — nights, weekends and public holidays included.';
+  const bh = businessHours || {};
+  if (!bh.start || !bh.end) return 'Counted during working hours only.';
+  const days = Array.isArray(bh.days) ? bh.days : [];
+  const span = days.length === 5 && days[0] === 1 && days[4] === 5
+    ? 'Monday to Friday'
+    : days.map(d => DAY_WORDS[d]).filter(Boolean).join(', ');
+  const tz = TZ_WORDS[bh.tz] || bh.tz || null;
+  return `Counted ${fmtClock(bh.start)} to ${fmtClock(bh.end)}${span ? `, ${span}` : ''}${tz ? `, ${tz}` : ''}.`;
+}
+
+/**
+ * Where this request stands against the promise, said in the second person.
+ * Returns null when no policy resolved — a request with no clock says nothing
+ * rather than inventing one.
+ */
+function customerClock(ticket, resolved, businessHours, now) {
+  if (!ticket || !resolved?.policy) return null;
+  const { policy, org } = resolved;
+  const target = policy.targets?.[ticket.priority]
+    || { first: policy.firstResponseHours, resolve: policy.resolutionHours };
+  const created = new Date(ticket.createdAt);
+  if (Number.isNaN(created.getTime())) return null;
+
+  const group = statusMeta(ticket.status).group;
+  const finished = group === 'done' || group === 'closed';
+  const replyDue = new Date(created.getTime() + Number(target.first) * MS_HOUR);
+  const fixDue = new Date(created.getTime() + Number(target.resolve) * MS_HOUR);
+  const repliedAt = ticket.firstResponseAt ? new Date(ticket.firstResponseAt) : null;
+  const closedAt = finished && ticket.resolvedAt ? new Date(ticket.resolvedAt) : null;
+
+  const replyWindow = slaWindow(target.first, policy.clock);
+  const fixWindow = slaWindow(target.resolve, policy.clock);
+
+  /* A CALENDAR CLOCK CAN NAME AN INSTANT. A BUSINESS CLOCK CANNOT.
+   *
+   * Both deadlines are the SAME arithmetic the desk uses — hours added to
+   * `createdAt` — because a customer reading a different deadline from the
+   * agent working their request is the one failure mode this screen cannot
+   * have. But that arithmetic only lands on a real instant when every hour
+   * counts. On a business clock it walks straight through a Friday night and
+   * says "by 11:52 PM" under a policy that stops at 5pm, so a business clock
+   * is told its WINDOW and the working hours that window is counted in, and
+   * never a wall-clock time it does not mean.
+   *
+   * The difference is the product, not a compromise: Enterprise is quoted an
+   * instant because Enterprise bought one; Starter is quoted a working day. */
+  const precise = policy.clock === 'calendar';
+
+  /* The operator's own row carries no plan, because a plan is what a customer
+     buys. A staff request says so instead of printing "Your null plan". */
+  const planLine = org?.plan
+    ? `Your ${org.plan} plan promises a first reply within ${replyWindow}.`
+    : `Staff requests get a first reply within ${replyWindow}.`;
+
+  let hue = 'emerald';
+  let headline = '';
+  let detail = null;
+
+  if (finished) {
+    if (closedAt) {
+      const took = closedAt.getTime() - created.getTime();
+      const over = closedAt.getTime() - fixDue.getTime();
+      headline = `Sorted ${fmtWhen(ticket.resolvedAt)}`;
+      detail = over <= 0
+        ? `Closed ${fmtSpanWords(took)} after you raised it, inside the ${fixWindow} we aim for.`
+        : `Closed ${fmtSpanWords(took)} after you raised it — ${fmtSpanWords(over)} longer than the ${fixWindow} we aim for. That one is on us.`;
+      hue = over <= 0 ? 'emerald' : 'amber';
+    } else {
+      headline = 'This request is closed';
+      detail = 'Reply below if it is not actually sorted and it comes straight back to us.';
+    }
+  } else if (repliedAt) {
+    const spare = replyDue.getTime() - repliedAt.getTime();
+    hue = spare >= 0 ? 'emerald' : 'red';
+    headline = `We first replied ${fmtWhen(ticket.firstResponseAt)}`;
+    /* How long it ACTUALLY took, measured against the promise — rather than
+       how much of the promise was left over, which is a number about the
+       policy and not about the person waiting. */
+    const took = fmtSpanWords(repliedAt.getTime() - created.getTime());
+    detail = spare >= 0
+      ? `That took ${took}, against the ${replyWindow} you were promised.`
+      : `That took ${took} — longer than the ${replyWindow} you were promised. Sorry about that.`;
+  } else if (now.getTime() >= replyDue.getTime()) {
+    hue = 'red';
+    headline = precise
+      ? `We are ${fmtSpanWords(now.getTime() - replyDue.getTime())} late replying`
+      : 'We still owe you a first reply';
+    detail = precise
+      ? `A first reply was due ${fmtDue(replyDue, now)} and has not gone out. Your request is still open and still ours.`
+      : `You raised this ${fmtSpanWords(now.getTime() - created.getTime())} ago and were promised a reply within ${replyWindow}. Your request is still open and still ours.`;
+  } else {
+    const span = replyDue.getTime() - created.getTime();
+    const used = span > 0 ? (now.getTime() - created.getTime()) / span : 0;
+    hue = used >= 0.75 ? 'amber' : 'blue';
+    headline = precise
+      ? `Someone will reply by ${fmtDue(replyDue, now)}`
+      : `Someone will reply within ${replyWindow}`;
+    detail = precise
+      ? `That is ${fmtSpanWords(replyDue.getTime() - now.getTime())} from now.`
+      : `You raised this ${fmtSpanWords(now.getTime() - created.getTime())} ago.`;
+  }
+
+  /* The second clock, and it is muted on purpose: the question a person opens
+     this card with is "has anyone answered me", not "when is it fixed". */
+  let repair = null;
+  if (!finished && fixWindow) {
+    repair = now.getTime() >= fixDue.getTime()
+      ? `Still open, and past the ${fixWindow} we aim to fix it in.`
+      : precise
+        ? `We aim to have it sorted by ${fmtDue(fixDue, now)}.`
+        : `We aim to have it sorted within ${fixWindow} of you raising it.`;
+  }
+
+  return { hue, headline, detail, planLine, cover: coverSentence(policy, businessHours), repair, finished };
+}
+
+/** The one line a list row can carry without becoming a card. */
+function clockNote(ticket, resolved, now) {
+  const c = customerClock(ticket, resolved, null, now);
+  if (!c || c.finished) return null;
+  return { hue: c.hue, text: c.headline };
+}
+
+function TicketModal({ ticket, queue, subform, requester, sla, businessHours, nameOf, now, onClose }) {
+  const { t, a } = useTheme();
+  const [reply, setReply] = useState('');
+
+  const clock = customerClock(ticket, sla, businessHours, now);
+  const clockAccent = a(clock?.hue || 'gray');
+  const finished = ['done', 'closed'].includes(statusMeta(ticket.status).group);
   const answers = ticket.answers || null;
+  const answered = answers && subform
+    ? (subform.fields || []).filter(f => !isEmptyAnswer(answers[f.id]))
+    : [];
+
+  /* PUBLIC ONLY, AND THAT IS THE WHOLE DIFFERENCE BETWEEN THE TWO CARDS.
+     The agent's card and this one are the same card; an internal note is the
+     one thing this audience does not get. Everything else on screen —
+     the clock, the facts, the conversation, the reply — is identical. */
+  const messages = (ticket.comments || [])
+    .filter(c => !c.internal)
+    .slice()
+    .sort((x, y) => String(x.at || '').localeCompare(String(y.at || '')));
+
+  /* THE REQUESTER CAN WRITE BACK, WHICH UNTIL NOW THEY COULD NOT.
+     A customer reply is never a first response — that stamp belongs to the
+     people who owe the answer, and letting an inbound message set it would
+     have every clock stopping itself. Replying to a closed request reopens
+     it, because the alternative is a person typing into a record nobody
+     will ever route. */
+  const send = () => {
+    const body = reply.trim();
+    if (!body || !requester?.id) return;
+    const at = nowISO();
+    patchIn('tickets', ticket.id, (current) => ({
+      comments: [
+        ...(current.comments || []),
+        { id: uid('cmt'), authorId: requester.id, body, internal: false, at },
+      ],
+      ...(finished ? { status: 'open', resolvedAt: null } : null),
+      updatedAt: at,
+    }));
+    setReply('');
+  };
+
+  /* THE DESCRIPTION AND THE ANSWERS ARE THE SAME SENTENCE WHEN THE REQUEST
+     CAME FROM THIS PORTAL. `composeDescription()` builds the description out
+     of "label: value" pairs off the very answers a facts block would list, so
+     drawing both printed every answer twice — the exact opposite of a boiled-
+     down card. One account, once: the long-form answer leads as the person's
+     own words, everything else that merely describes drops into the facts, and
+     a record typed straight into the desk falls back to its prose because
+     there the description is the only account there is. */
+  const narrativeField = answered.find(f => f.type === 'textarea') || null;
+  const narrative = narrativeField ? String(answers[narrativeField.id]) : (answered.length ? null : ticket.description);
+
+  const facts = [
+    ['Reference', ticket.key || ticket.id],
+    ['Raised', joinParts([fmtDay(ticket.createdAt), fmtWhen(ticket.createdAt)])],
+    ['With', queue?.name || 'Waiting to be routed'],
+    ticket.contactId && requester && ticket.contactId !== requester.id
+      ? ['Raised by', nameOf(ticket.contactId) || 'A colleague']
+      : null,
+    ...answered.filter(f => f !== narrativeField).map(f => [f.label, Array.isArray(answers[f.id])
+      ? answers[f.id].join(', ')
+      : answers[f.id] === true ? 'Yes' : String(answers[f.id])]),
+  ].filter(Boolean);
 
   return (
     <Modal
@@ -4010,60 +4375,119 @@ function TicketModal({ ticket, queues, subforms, onClose }) {
       size="modalMd"
       icon={Inbox}
       title={ticket.title}
-      subtitle={`${ticket.key} · raised ${fmtWhen(ticket.createdAt)}`}
+      subtitle={joinParts([ticket.key, `raised ${fmtWhen(ticket.createdAt)}`])}
       footer={<>
-        <span className={cx('text-xs', t.textMuted)}>
-          {queues.get(ticket.queueId)?.name || 'Unrouted'}
+        <span className={cx('text-xs truncate', t.textMuted)}>
+          {joinParts([statusMeta(ticket.status).label, ticket.updatedAt ? `updated ${fmtWhen(ticket.updatedAt)}` : null])}
         </span>
-        <Button variant="outline" onClick={onClose}>Close</Button>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <Button variant="outline" onClick={onClose}>Close</Button>
+          <Button variant="grad" module="portal" icon={Send} disabled={!reply.trim()} onClick={send}>
+            {finished ? 'Reply and reopen' : 'Send reply'}
+          </Button>
+        </div>
       </>}
     >
-      <div className="space-y-4">
+      <div className="space-y-5">
         <div className="flex items-center gap-2 flex-wrap">
           <StatusPill status={ticket.status} />
           <PriorityFlag priority={ticket.priority} />
-          {sf && <Chip accent={entityHue('subform')} icon={FileQuestion}>{sf.name}</Chip>}
+          {queue && <Chip accent="gray" icon={Users}>{queue.name}</Chip>}
         </div>
 
-        {ticket.description && (
-          <div>
-            <GroupLabel>What you told us</GroupLabel>
-            <p className={cx('text-sm mt-1 whitespace-pre-line leading-relaxed', t.textSecondary)}>{ticket.description}</p>
+        {clock && (
+          <div className={cx('rounded-xl border p-4', clockAccent.soft, clockAccent.border)}>
+            <p className={cx('flex items-start gap-2 text-sm font-semibold', clockAccent.fgOnSoft)}>
+              <Clock size={ICON.md} className="mt-0.5 flex-shrink-0" />
+              <span>{clock.headline}</span>
+            </p>
+            {clock.detail && (
+              <p className={cx('text-sm mt-1.5 leading-relaxed', t.textSecondary)}>{clock.detail}</p>
+            )}
+            <p className={cx('text-xs mt-3 leading-relaxed', t.textMuted)}>
+              {clock.planLine} {clock.cover}
+            </p>
+            {clock.repair && (
+              <p className={cx('text-xs mt-1 leading-relaxed', t.textMuted)}>{clock.repair}</p>
+            )}
           </div>
         )}
 
-        {answers && Object.keys(answers).length > 0 && sf && (
+        {narrative && (
           <div>
-            <GroupLabel>Your answers</GroupLabel>
-            <dl className="mt-1 space-y-1">
-              {(sf.fields || []).filter(f => !isEmptyAnswer(answers[f.id])).map(f => (
-                <div key={f.id} className="flex items-baseline gap-2 text-xs">
-                  <dt className={cx('flex-shrink-0 w-40 truncate', t.textMuted)}>{f.label}</dt>
-                  <dd className={t.text}>
-                    {Array.isArray(answers[f.id]) ? answers[f.id].join(', ')
-                      : answers[f.id] === true ? 'Yes' : String(answers[f.id])}
-                  </dd>
+            <GroupLabel>What you told us</GroupLabel>
+            <p className={cx('text-sm mt-1.5 whitespace-pre-line leading-relaxed', t.textSecondary)}>
+              {narrative}
+            </p>
+          </div>
+        )}
+
+        {facts.length > 0 && (
+          <div>
+            <GroupLabel>Facts</GroupLabel>
+            <dl className={cx('mt-1.5 rounded-xl border divide-y', t.portalCard, t.divideSoft)}>
+              {facts.map(([label, value], i) => (
+                <div key={`${label}-${i}`} className="flex items-baseline gap-3 px-3 py-2">
+                  <dt className={cx('flex-shrink-0 w-36 text-xs truncate', t.textMuted)}>{label}</dt>
+                  <dd className={cx('text-sm min-w-0 flex-1', t.text)}>{value}</dd>
                 </div>
               ))}
             </dl>
           </div>
         )}
 
-        {publicComments.length > 0 && (
-          <div>
-            <GroupLabel>Replies</GroupLabel>
-            <div className="mt-1 space-y-2">
-              {publicComments.map(c => (
-                <div key={c.id} className={cx('rounded-lg border p-2.5', t.portalCard)}>
-                  <p className={cx('text-[11px] mb-1', t.textMuted)}>{fmtWhen(c.at)}</p>
-                  <p className={cx('text-sm leading-relaxed', t.textSecondary)}>{c.body}</p>
-                </div>
+        <div>
+          <GroupLabel>Messages</GroupLabel>
+          {messages.length === 0 ? (
+            <p className={cx('text-sm mt-1.5', t.textMuted)}>
+              Nothing yet — the first reply from the team shows up here.
+            </p>
+          ) : (
+            <div className="mt-1.5 space-y-2">
+              {messages.map(c => (
+                <MessageBubble
+                  key={c.id}
+                  message={c}
+                  who={nameOf(c.authorId)}
+                  mine={!!requester && c.authorId === requester.id}
+                />
               ))}
             </div>
-          </div>
-        )}
+          )}
+        </div>
+
+        <div>
+          <GroupLabel>Reply</GroupLabel>
+          <Textarea
+            accent={entityHue('ticket')}
+            rows={3}
+            className="mt-1.5"
+            value={reply}
+            onChange={(e) => setReply(e.target.value)}
+            placeholder="Anything that helps — what changed, what you have already tried."
+          />
+          {finished && (
+            <p className={cx('text-xs mt-1.5', t.textMuted)}>
+              Sending this opens the request again and puts it back in front of the team.
+            </p>
+          )}
+        </div>
       </div>
     </Modal>
+  );
+}
+
+function MessageBubble({ message, who, mine }) {
+  const { t } = useTheme();
+  return (
+    <div className={cx('rounded-xl border p-3', t.portalCard)}>
+      <div className="flex items-center gap-2 mb-1.5">
+        <Avatar name={who || 'Support'} size="sm" />
+        <span className={cx('text-xs font-medium truncate', t.text)}>{mine ? 'You' : (who || 'Support')}</span>
+        <span className={cx('text-[11px] ml-auto flex-shrink-0', t.textMuted)}>{fmtWhen(message.at)}</span>
+      </div>
+      <p className={cx('text-sm leading-relaxed whitespace-pre-line', t.textSecondary)}>{message.body}</p>
+    </div>
   );
 }
 

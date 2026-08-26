@@ -13,7 +13,7 @@ import {
   Avatar, EmptyState, Card, Panel, Section, GroupLabel, ListRow, Banner, Divider,
   Field, Input, Textarea, Select, TileGroup, SearchInput,
   Modal, ConfirmDelete, Menu, MenuItem, MenuLabel, MenuDivider,
-  ViewSwitcher, PageHeader, PageBody, Breadcrumbs,
+  ViewSwitcher, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
 import { useStore, patchIn, addTo, removeFrom, uid, NOW } from '@/store/store.js';
@@ -972,23 +972,6 @@ export default function Changes({ route }) {
 
   const clearFilters = () => { setFilters({}); setSearch(''); };
 
-  if (selectedId) {
-    return selected
-      ? <ChangeDetail change={normalize(selected)} all={rawChanges} view={view} />
-      : (
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <PageHeader icon={GitBranch} module={MODULE} accent={HUE} title="Change not found" subtitle={selectedId} />
-          <PageBody>
-            <EmptyState
-              icon={GitBranch}
-              title="That change is not here"
-              action={<Button variant="soft" accent={HUE} icon={ChevronLeft} onClick={() => navigate('changes', view)}>Back to changes</Button>}
-            />
-          </PageBody>
-        </div>
-      );
-  }
-
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       <ModuleHeader
@@ -1042,6 +1025,40 @@ export default function Changes({ route }) {
       )}
       {view === 'board' && <BoardView entries={shown} view={view} />}
       {view === 'calendar' && <CalendarView entries={shown} view={view} />}
+
+      {/* THE RECORD IS A POP-UP CARD OVER THE LIST, never a page that replaces
+        * it. `#/changes/list/chg-1048` still opens the record directly — the
+        * list renders behind it, which is what makes closing the card a return
+        * rather than a navigation. */}
+      {selectedId && selected && (
+        <ChangeCard
+          change={normalize(selected)}
+          all={rawChanges}
+          view={view}
+          onClose={() => navigate('changes', view)}
+        />
+      )}
+
+      {selectedId && !selected && (
+        <Modal
+          open
+          onClose={() => navigate('changes', view)}
+          accent={HUE}
+          size="modalSm"
+          icon={GitBranch}
+          title="That change is not here"
+          subtitle={selectedId}
+          footer={
+            <Button variant="soft" accent={HUE} icon={ChevronLeft} onClick={() => navigate('changes', view)}>
+              Back to changes
+            </Button>
+          }
+        >
+          <p className={'text-sm'}>
+            Nothing in the register carries that id. It may have been deleted, or the link may be stale.
+          </p>
+        </Modal>
+      )}
 
       <NewChangeModal open={creating} onClose={() => setCreating(false)} existing={rawChanges} />
     </div>
@@ -1438,10 +1455,34 @@ function CalendarDay({ day, inMonth, frozen, changes, conflictIndex, view }) {
 }
 
 /* ==================================================================== *
- * DETAIL
+ * THE CHANGE IS A POP-UP CARD. Never a three-panel page.
+ *
+ * This was the last three-panel record page in the app: a full-page takeover
+ * with a `@3xl:grid-cols-3` body — two columns of substance and a right rail of
+ * schedule, affected items, links and people. Phil's standing rule
+ * (CLAUDE.md, 2026-08-25) rejects exactly that shape, for the agent as much as
+ * for the customer, and it applies to a change request as much as to a ticket:
+ * a change IS a record.
+ *
+ * ONE SCROLLING COLUMN, in the order the reader needs it:
+ *   1  WHERE IT STANDS   the lifecycle, and what is blocking the next move
+ *   2  WHAT IT IS        the description
+ *   3  HOW RISKY         the assessment that decides which approval path it takes
+ *   4  WHEN              the window, its conflicts and any freeze it lands in —
+ *                        promoted out of the old right rail, because "when" is
+ *                        the second question anyone opening a change asks
+ *   5  HOW               implementation, backout and test plans
+ *   6  WHO SIGNS IT      CAB, on-call or pre-authorised, per type
+ *   7  WHAT IT TOUCHES   affected services and assets, linked records, people
+ *   8  WHAT HAPPENED     the post-implementation review, once there is one
+ *
+ * ONE DECISION IN THE FOOTER — the lifecycle transition, disabled with its
+ * blockers named above it. Everything else that acts on the record (open the
+ * approval, cancel, delete) sits behind the footer's overflow, because a card
+ * with four primaries has none.
  * ==================================================================== */
 
-function ChangeDetail({ change: c, all, view }) {
+function ChangeCard({ change: c, all, view, onClose }) {
   const { t } = useTheme();
   const directory = useStore(s => s.directory || []);
   const approvals = useStore(s => s.approvals || []);
@@ -1493,51 +1534,59 @@ function ChangeDetail({ change: c, all, view }) {
     patchIn('changes', c.id, patch);
   }
 
+  /* A nested confirm owns the dismiss while it is open, so the card must not
+   * close underneath it — the same rule ProblemDetail's card already follows. */
+  const locked = cancelling || deleting;
+
   return (
-    <div className="flex-1 flex flex-col overflow-hidden">
-      <PageHeader
-        icon={type.icon}
-        module={MODULE}
+    <>
+      <Modal
+        open
+        onClose={locked ? noopClose : onClose}
         accent={HUE}
+        size="modalXl"
+        icon={type.icon}
         title={`${c.key} · ${c.title}`}
-        subtitle={`${type.label} change · raised by ${personName(c.requestedById, directory)} · ${fmtWindow(c)}`}
-        actions={
+        subtitle={`Changes › ${type.label} change › ${c.key}`}
+        footer={
           <>
-            {!terminal && next && (
-              <Button variant="grad" module={MODULE} icon={ArrowRight} disabled={blockers.length > 0}
-                onClick={advance}>{transitionLabel(c, next)}</Button>
-            )}
-            <div className="relative">
-              <IconButton icon={Pencil} label="Change actions" onClick={() => setMenu(v => !v)} />
-              <Menu open={menu} onClose={() => setMenu(false)} align="right" width="w-56">
-                <MenuLabel>Change actions</MenuLabel>
-                {approval && (
-                  <MenuItem icon={ExternalLink} label="Open the approval" accent="amber"
-                    hint={approval.policyName || 'Approval run'}
-                    onClick={() => { setMenu(false); navigate('approvals', null, approval.id); }} />
-                )}
-                {!terminal && (
-                  <MenuItem icon={Ban} label="Cancel this change" accent="red"
-                    hint="Withdraw before implementation"
-                    onClick={() => { setMenu(false); setCancelling(true); }} />
-                )}
-                <MenuDivider />
-                <MenuItem icon={Trash2} label="Delete the record" accent="red"
-                  hint="Removes the audit trail"
-                  onClick={() => { setMenu(false); setDeleting(true); }} />
-              </Menu>
-            </div>
+            <p className={cx('text-[11px] min-w-0 flex-1', t.textMuted)}>
+              {`Raised by ${personName(c.requestedById, directory)} · ${fmtWindow(c)}`}
+              {blockers.length > 0 && !terminal && next
+                ? ` · ${blockers.length} ${blockers.length === 1 ? 'blocker' : 'blockers'} named above`
+                : ''}
+            </p>
+            <span className="flex items-center gap-2 flex-shrink-0">
+              <div className="relative">
+                <IconButton icon={Pencil} label="Change actions" onClick={() => setMenu(v => !v)} />
+                <Menu open={menu} onClose={() => setMenu(false)} align="right" width="w-56">
+                  <MenuLabel>Change actions</MenuLabel>
+                  {approval && (
+                    <MenuItem icon={ExternalLink} label="Open the approval" accent="amber"
+                      hint={approval.policyName || 'Approval run'}
+                      onClick={() => { setMenu(false); navigate('approvals', null, approval.id); }} />
+                  )}
+                  {!terminal && (
+                    <MenuItem icon={Ban} label="Cancel this change" accent="red"
+                      hint="Withdraw before implementation"
+                      onClick={() => { setMenu(false); setCancelling(true); }} />
+                  )}
+                  <MenuDivider />
+                  <MenuItem icon={Trash2} label="Delete the record" accent="red"
+                    hint="Removes the audit trail"
+                    onClick={() => { setMenu(false); setDeleting(true); }} />
+                </Menu>
+              </div>
+              {!terminal && next && (
+                <Button variant="grad" module={MODULE} size="sm" icon={ArrowRight} disabled={blockers.length > 0}
+                  onClick={advance}>{transitionLabel(c, next)}</Button>
+              )}
+            </span>
           </>
         }
       >
-        <Breadcrumbs
-          items={[{ id: 'root', name: 'Changes' }, { id: 'type', name: `${type.label} change` }, { id: c.id, name: c.key }]}
-          onNavigate={(item) => { if (item.id === 'root') navigate('changes', view); }}
-        />
-      </PageHeader>
-
-      <PageBody>
         <div className="@container space-y-3">
+          {/* 1 — WHERE IT STANDS */}
           <Stepper change={c} />
 
           {!!blockers.length && !terminal && next && (
@@ -1553,30 +1602,30 @@ function ChangeDetail({ change: c, all, view }) {
             </Banner>
           )}
 
-          <div className="grid gap-3 @3xl:grid-cols-3">
-            <div className="@3xl:col-span-2 space-y-3">
-              <DescriptionPanel change={c} />
-              <RiskPanel change={c} />
-              <PlanningPanel change={c} />
-              {type.approval === 'cab' && (
-                <CabPanel change={c} approval={approval} policy={policy} onSubmit={submitForApproval} />
-              )}
-              {type.approval === 'oncall' && (
-                <EmergencyPanel change={c} approval={approval} policy={policy} onSubmit={submitForApproval} />
-              )}
-              {type.approval === 'none' && <StandardPanel change={c} />}
-              <ReviewPanel change={c} />
-            </div>
+          {/* 2–6 — what it is, how risky, when, how, who signs it */}
+          <DescriptionPanel change={c} />
+          <RiskPanel change={c} />
+          <SchedulePanel change={c} conflicts={conflicts} freezes={freezes} view={view} />
+          <PlanningPanel change={c} />
+          {type.approval === 'cab' && (
+            <CabPanel change={c} approval={approval} policy={policy} onSubmit={submitForApproval} />
+          )}
+          {type.approval === 'oncall' && (
+            <EmergencyPanel change={c} approval={approval} policy={policy} onSubmit={submitForApproval} />
+          )}
+          {type.approval === 'none' && <StandardPanel change={c} />}
 
-            <div className="space-y-3">
-              <SchedulePanel change={c} conflicts={conflicts} freezes={freezes} view={view} />
-              <AffectedPanel change={c} />
-              <LinksPanel change={c} />
-              <PeoplePanel change={c} />
-            </div>
-          </div>
+          {/* 7 — what it touches. These three merely describe the record, so they
+            * come last; each still carries its own write, which is why they are
+            * three panels and not one read-only Facts grid. */}
+          <AffectedPanel change={c} />
+          <LinksPanel change={c} />
+          <PeoplePanel change={c} />
+
+          {/* 8 — what happened, once there is anything to say */}
+          <ReviewPanel change={c} />
         </div>
-      </PageBody>
+      </Modal>
 
       <CancelModal open={cancelling} change={c} onClose={() => setCancelling(false)} />
       <ConfirmDelete
@@ -1587,9 +1636,12 @@ function ChangeDetail({ change: c, all, view }) {
         onCancel={() => setDeleting(false)}
         onConfirm={() => { removeFrom('changes', c.id); setDeleting(false); navigate('changes', view); }}
       />
-    </div>
+    </>
   );
 }
+
+/** A card with a confirm open on top of it does not dismiss. */
+function noopClose() {}
 
 /* ------------------------------------------------------------------ *
  * Stepper

@@ -28,7 +28,7 @@
  * warranty, renewal and compliance screens all have real findings.
  */
 
-import { LOC, USR, CAT, MDL, LIC } from './ids.js';
+import { LOC, USR, CAT, MDL, LIC, CTR_SOLD, ORG } from './ids.js';
 
 /* Region nodes are location-internal — nothing outside this domain references
  * them, so they are not in ids.js. The sites themselves always use LOC ids. */
@@ -214,6 +214,17 @@ function hw(o) {
     notes: '',
     catalogItemIds: CI_DEVICE,
     contractId: null,
+    /* THE CONFIGURATION-ITEM FIELD, and the whole of it.
+     *
+     * A configuration item is not a second collection and not a rename: it is
+     * these same rows read through IMPACT rather than through ownership. The
+     * only thing ownership cannot answer is "what else goes down with it", so
+     * that is the one field added — the units this one needs in order to work.
+     * Most of the estate records none, which is honest: a laptop depends on
+     * nothing the estate tracks. Edges point DOWNWARD (a host depends on its
+     * switch); the reverse direction is derived, never stored, so the two can
+     * never disagree. */
+    dependsOnIds: null,
     history: [],
     ...o,
   };
@@ -256,7 +267,7 @@ function sw(o) {
 }
 
 /* ------------------------------------------------------------------ *
- * Hardware — 38 instances
+ * Hardware — 46 instances: 38 Northwind's own, 8 racked for three clients
  * ------------------------------------------------------------------ */
 
 const HARDWARE = [
@@ -602,6 +613,7 @@ const HARDWARE = [
   /* --- Servers, all in the cage --- */
   hw({
     id: 'ast-sv-0003', assetTag: 'NW-SV-0003', serial: '9KJ2TL3', modelId: MDL.R650,
+    dependsOnIds: ['ast-sw-0007'],
     status: 'deployed', assignmentType: 'location', assignedToId: null, locationId: LOC.DC1,
     purchaseDate: '2023-06-08', cost: 12400, vendor: 'Dell Technologies', warrantyExpires: '2026-06-08',
     poNumber: 'PO-2023-0511', contractId: CTR.DELL_PROSUPPORT, managedById: USR.PRIYA,
@@ -613,6 +625,7 @@ const HARDWARE = [
   }),
   hw({
     id: 'ast-sv-0004', assetTag: 'NW-SV-0004', serial: '9KJ2TL4', modelId: MDL.R650,
+    dependsOnIds: ['ast-sw-0007'],
     status: 'deployed', assignmentType: 'location', assignedToId: null, locationId: LOC.DC1,
     purchaseDate: '2023-06-08', cost: 12400, vendor: 'Dell Technologies', warrantyExpires: '2026-06-08',
     poNumber: 'PO-2023-0511', contractId: CTR.DELL_PROSUPPORT, managedById: USR.PRIYA,
@@ -624,6 +637,7 @@ const HARDWARE = [
   }),
   hw({
     id: 'ast-sv-0009', assetTag: 'NW-SV-0009', serial: '9KJ4QM8', modelId: MDL.R650,
+    dependsOnIds: ['ast-sw-0008'],
     status: 'deployed', assignmentType: 'location', assignedToId: null, locationId: LOC.DC1,
     purchaseDate: '2025-03-17', cost: 12400, vendor: 'Dell Technologies', warrantyExpires: '2028-03-17',
     poNumber: 'PO-2025-0140', contractId: CTR.DELL_PROSUPPORT, managedById: USR.PRIYA,
@@ -677,6 +691,145 @@ const HARDWARE = [
     history: [
       hev('2025-06-25', 'received', USR.JAMES, 'location', LOC.WAREHOUSE, 'Received and enrolled.'),
       hev('2025-06-27', 'checkout', USR.EMMA, 'person', USR.LINDA, 'Facilities inspection app.'),
+    ],
+  }),
+
+  /* ------------------------------------------------------------------ *
+   * CLIENT KIT — 8 units that are NOT Northwind's.
+   *
+   * WHY THE ESTATE HAS TO HOLD MORE THAN ONE COMPANY. Three of the four
+   * children hold an Estate grant. Until now all 52 rows were Northwind's, so
+   * the grant governed an empty set and the tab it opens read `0` at every
+   * rung — a real state, and a state that teaches a demo audience nothing about
+   * what the grant is FOR. These eight rows are the smallest set that makes the
+   * four rungs legible against real records: Lumen may work its own three,
+   * Halcyon may read its own three, Parkway sees the count of its two and no
+   * rows, Fernbrook holds no Estate grant and owns nothing.
+   *
+   * WHY THEY SIT IN NORTHWIND'S CAGE AND NOT AT A CLIENT SITE. `locations` is
+   * Northwind's own nine-row site tree and `assignedToId` resolves against the
+   * employee directory — a client site or a client holder would dangle in both.
+   * Managed hosting is the arrangement that is true without inventing either:
+   * the hardware is the client's, the rack, the hands and the cross-connect are
+   * Northwind's, which is exactly why `managedById` is a Northwind engineer and
+   * `orgId` is not Northwind. That distinction — WHOSE it is against WHO LOOKS
+   * AFTER IT — is the one this module was built around, now stretched across
+   * the company boundary.
+   *
+   * AND WHY THE DEPENDENCIES CROSS. Every client host hangs off its own cabinet
+   * switch, and every client switch hangs off one of Northwind's two top-of-rack
+   * switches. So NW-SW-0008 supports six units belonging to three different
+   * companies, and that number is the argument for reading the estate through
+   * impact: ownership cannot see it, because ownership stops at the boundary.
+   * ------------------------------------------------------------------ */
+
+  /* --- Lumen Retail Group · Estate grant: Work --- */
+  hw({
+    id: 'ast-lr-sw-0203', assetTag: 'LR-SW-0203', serial: 'FOC2711K4AB', modelId: MDL.C9300,
+    orgId: ORG.LUMEN,
+    status: 'deployed', assignmentType: 'location', assignedToId: null, locationId: LOC.DC1,
+    purchaseDate: '2023-05-02', cost: 6850, vendor: 'Presidio', warrantyExpires: '2027-05-02',
+    poNumber: 'PO-2023-0326', contractId: CTR_SOLD.LUMEN_PREMIUM, managedById: USR.PRIYA,
+    dependsOnIds: ['ast-sw-0007'],
+    notes: 'Lumen cabinet 14C-1, top of rack. Uplinks to NW-SW-0007.',
+    history: [
+      hev('2023-05-09', 'received', USR.JAMES, 'location', LOC.WAREHOUSE, 'Received on Lumen\u2019s behalf, staged.'),
+      hev('2023-05-16', 'checkout', USR.PRIYA, 'location', LOC.DC1, 'Racked 14C-1 and cross-connected.'),
+    ],
+  }),
+  hw({
+    id: 'ast-lr-sv-0201', assetTag: 'LR-SV-0201', serial: '9KJ7RT1', modelId: MDL.R650,
+    orgId: ORG.LUMEN,
+    status: 'deployed', assignmentType: 'location', assignedToId: null, locationId: LOC.DC1,
+    purchaseDate: '2023-05-02', cost: 12400, vendor: 'Dell Technologies', warrantyExpires: '2027-05-02',
+    poNumber: 'PO-2023-0326', contractId: CTR_SOLD.LUMEN_PREMIUM, managedById: USR.PRIYA,
+    dependsOnIds: ['ast-lr-sw-0203'],
+    notes: 'Store systems host 1. Runs the price and promotions service for 420 stores.',
+    history: [
+      hev('2023-05-09', 'received', USR.JAMES, 'location', LOC.WAREHOUSE, 'Received and firmware-updated.'),
+      hev('2023-05-16', 'checkout', USR.PRIYA, 'location', LOC.DC1, 'Racked 14C-1 U10.'),
+    ],
+  }),
+  hw({
+    id: 'ast-lr-sv-0202', assetTag: 'LR-SV-0202', serial: '9KJ7RT2', modelId: MDL.R650,
+    orgId: ORG.LUMEN,
+    status: 'deployed', assignmentType: 'location', assignedToId: null, locationId: LOC.DC1,
+    purchaseDate: '2023-05-02', cost: 12400, vendor: 'Dell Technologies', warrantyExpires: '2027-05-02',
+    poNumber: 'PO-2023-0326', contractId: CTR_SOLD.LUMEN_PREMIUM, managedById: USR.PRIYA,
+    dependsOnIds: ['ast-lr-sw-0203'],
+    notes: 'Store systems host 2. Warm standby for LR-SV-0201.',
+    history: [
+      hev('2023-05-09', 'received', USR.JAMES, 'location', LOC.WAREHOUSE, 'Received and firmware-updated.'),
+      hev('2023-05-16', 'checkout', USR.PRIYA, 'location', LOC.DC1, 'Racked 14C-1 U12.'),
+    ],
+  }),
+
+  /* --- Halcyon Clinical · Estate grant: Read --- */
+  hw({
+    id: 'ast-hc-sw-0303', assetTag: 'HC-SW-0303', serial: 'FOC2802M7CD', modelId: MDL.C9300,
+    orgId: ORG.HALCYON,
+    status: 'deployed', assignmentType: 'location', assignedToId: null, locationId: LOC.DC1,
+    purchaseDate: '2024-03-04', cost: 6850, vendor: 'Presidio', warrantyExpires: '2027-03-04',
+    poNumber: 'PO-2024-0211', contractId: CTR_SOLD.HALCYON_PREMIUM, managedById: USR.PRIYA,
+    dependsOnIds: ['ast-sw-0008'],
+    notes: 'Halcyon cabinet 14C-2, top of rack. Uplinks to NW-SW-0008.',
+    history: [
+      hev('2024-03-11', 'received', USR.JAMES, 'location', LOC.WAREHOUSE, 'Received on Halcyon\u2019s behalf.'),
+      hev('2024-03-18', 'checkout', USR.PRIYA, 'location', LOC.DC1, 'Racked 14C-2 and cross-connected.'),
+    ],
+  }),
+  hw({
+    id: 'ast-hc-sv-0301', assetTag: 'HC-SV-0301', serial: '9KJ8WE1', modelId: MDL.R650,
+    orgId: ORG.HALCYON,
+    status: 'deployed', assignmentType: 'location', assignedToId: null, locationId: LOC.DC1,
+    purchaseDate: '2024-03-04', cost: 12400, vendor: 'Dell Technologies', warrantyExpires: '2027-03-04',
+    poNumber: 'PO-2024-0211', contractId: CTR_SOLD.HALCYON_PREMIUM, managedById: USR.PRIYA,
+    dependsOnIds: ['ast-hc-sw-0303'],
+    notes: 'Clinical integration host. Terminates the HL7 feed from the two hospital sites.',
+    history: [
+      hev('2024-03-11', 'received', USR.JAMES, 'location', LOC.WAREHOUSE, 'Received and staged.'),
+      hev('2024-03-18', 'checkout', USR.PRIYA, 'location', LOC.DC1, 'Racked 14C-2 U08.'),
+    ],
+  }),
+  hw({
+    id: 'ast-hc-sv-0302', assetTag: 'HC-SV-0302', serial: '9KJ8WE2', modelId: MDL.R650,
+    orgId: ORG.HALCYON,
+    status: 'deployed', assignmentType: 'location', assignedToId: null, locationId: LOC.DC1,
+    purchaseDate: '2023-10-05', cost: 12400, vendor: 'Dell Technologies', warrantyExpires: '2026-10-05',
+    poNumber: 'PO-2023-0904', contractId: CTR_SOLD.HALCYON_PREMIUM, managedById: USR.PRIYA,
+    dependsOnIds: ['ast-hc-sw-0303'],
+    notes: 'Clinical supply catalog host. Warranty ends 5 October \u2014 renewal quote with Owen Fitzgerald.',
+    history: [
+      hev('2023-10-12', 'received', USR.JAMES, 'location', LOC.WAREHOUSE, 'Received and staged.'),
+      hev('2023-10-19', 'checkout', USR.PRIYA, 'location', LOC.DC1, 'Racked 14C-2 U10.'),
+    ],
+  }),
+
+  /* --- Parkway Logistics · Estate grant: Count only --- */
+  hw({
+    id: 'ast-pl-sw-0402', assetTag: 'PL-SW-0402', serial: 'FOC2905N1EF', modelId: MDL.C9300,
+    orgId: ORG.PARKWAY,
+    status: 'deployed', assignmentType: 'location', assignedToId: null, locationId: LOC.DC1,
+    purchaseDate: '2024-09-10', cost: 6850, vendor: 'Presidio', warrantyExpires: '2027-09-10',
+    poNumber: 'PO-2024-0755', managedById: USR.PRIYA,
+    dependsOnIds: ['ast-sw-0008'],
+    notes: 'Parkway quarter-cabinet 14D-1, top of rack. Uplinks to NW-SW-0008.',
+    history: [
+      hev('2024-09-17', 'received', USR.JAMES, 'location', LOC.WAREHOUSE, 'Received on Parkway\u2019s behalf.'),
+      hev('2024-09-24', 'checkout', USR.PRIYA, 'location', LOC.DC1, 'Racked 14D-1.'),
+    ],
+  }),
+  hw({
+    id: 'ast-pl-sv-0401', assetTag: 'PL-SV-0401', serial: '9KJ9YU1', modelId: MDL.R650,
+    orgId: ORG.PARKWAY,
+    status: 'deployed', assignmentType: 'location', assignedToId: null, locationId: LOC.DC1,
+    purchaseDate: '2024-09-10', cost: 12400, vendor: 'Dell Technologies', warrantyExpires: '2027-09-10',
+    poNumber: 'PO-2024-0755', managedById: USR.PRIYA,
+    dependsOnIds: ['ast-pl-sw-0402'],
+    notes: 'Route planning host. The only unit behind Parkway\u2019s two-line estate count.',
+    history: [
+      hev('2024-09-17', 'received', USR.JAMES, 'location', LOC.WAREHOUSE, 'Received and staged.'),
+      hev('2024-09-24', 'checkout', USR.PRIYA, 'location', LOC.DC1, 'Racked 14D-1 U06.'),
     ],
   }),
 ];
@@ -998,5 +1151,44 @@ export const CONTRACTS = [
     assetIds: ['ast-sw-0007', 'ast-sw-0008', 'ast-sv-0003', 'ast-sv-0004', 'ast-sv-0009'],
     licenseIds: [],
     notes: 'Two cabinets in cage 14B, 8kW each, with cross-connects. Five-year term.',
+  },
+
+  /* ------------------------------------------------------------------ *
+   * SOLD — the three agreements Northwind holds WITH a client, as opposed to
+   * the thirteen above, which it holds with a vendor.
+   *
+   * There is no `direction` flag. A contract whose `orgId` is a child company
+   * is one that was sold; a contract whose `orgId` is Northwind's own is one
+   * that was bought — the same derivation that replaced `isExternal`. The
+   * `orgId` is stamped in companies.js, where every such ruling lives.
+   *
+   * `vendor` names the counterparty, which on a sold agreement is the client.
+   * `includedHoursPerMonth` is what makes a time entry's `billable` flag mean
+   * something: Halcyon's ten included hours are the budget the Time roll-up
+   * measures against.
+   * ------------------------------------------------------------------ */
+  {
+    id: CTR_SOLD.HALCYON_PREMIUM, name: 'Halcyon Clinical — Premium support', vendor: 'Halcyon Clinical',
+    type: 'support', startDate: '2022-01-20', endDate: '2027-01-19',
+    value: 14400, currency: 'USD', autoRenew: true, noticeDays: 30, ownerId: USR.LISA,
+    status: 'active', assetIds: ['ast-hc-sv-0301', 'ast-hc-sv-0302', 'ast-hc-sw-0303'], licenseIds: [],
+    includedHoursPerMonth: 10,
+    notes: 'Premium support at $1,200 a month, ten hours of engineering time included. Auto-renews 20 January 2027 unless notice is served 30 days out.',
+  },
+  {
+    id: CTR_SOLD.LUMEN_PREMIUM, name: 'Lumen Retail Group — Premium support', vendor: 'Lumen Retail Group',
+    type: 'support', startDate: '2023-04-11', endDate: '2027-04-10',
+    value: 14400, currency: 'USD', autoRenew: true, noticeDays: 30, ownerId: USR.LISA,
+    status: 'active', assetIds: ['ast-lr-sv-0201', 'ast-lr-sv-0202', 'ast-lr-sw-0203'], licenseIds: [],
+    includedHoursPerMonth: 10,
+    notes: 'Premium support at $1,200 a month, ten hours included. Renewed at the 2025 term without a price change.',
+  },
+  {
+    id: CTR_SOLD.FERNBROOK_PREMIUM, name: 'Fernbrook Studios — Premium support', vendor: 'Fernbrook Studios',
+    type: 'support', startDate: '2026-08-16', endDate: '2027-08-15',
+    value: 17184, currency: 'USD', autoRenew: true, noticeDays: 30, ownerId: USR.LISA,
+    status: 'active', assetIds: [], licenseIds: [],
+    includedHoursPerMonth: 10,
+    notes: 'Written by PRO-1001 when Cole Brennan accepted it on 16 August. Premium support plus eight additional Storefront seats at the price stamped when the proposal was sent.',
   },
 ];

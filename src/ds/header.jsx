@@ -54,6 +54,13 @@ const ROW2_H = 'h-[44px]';
 
 export function ModuleHeader({
   module: moduleKey,
+  /**
+   * Band 1 LEFT, before the module's own identity: the SCOPE control — which
+   * company's records this module is currently reading. It sits left because
+   * scope is read before the title is: "whose catalog is this" comes before
+   * "the catalog". Omit it and the left cluster is exactly as it was.
+   */
+  lead,
   icon: Icon,
   gradient,
   accent = 'purple',
@@ -87,8 +94,18 @@ export function ModuleHeader({
      * which is row 1 — so the gate silently measured only half the header and
      * would have passed a filter bar that wrapped. */
     <div data-module-header="" className={cx('flex-shrink-0 border-b', t.border, headWash(dark), className)}>
-      <div className={cx('px-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3', ROW1_H)}>
+      {/* THE CENTRE COLUMN MUST BE ABLE TO SHRINK.
+        * It was `auto`, which sizes to the view control's max-content and never
+        * yields — so at 1024 the two `1fr` sides collapsed to nothing and band 1
+        * left lost its subtitle, then its title, then everything but the tile.
+        * On the ticket desk that took the whole scope control off screen while
+        * `width-check` stayed green, because that gate measures the header's
+        * HEIGHT and its control-row count, not what a track squeezed out of it.
+        * `minmax(0,auto)` lets the centre shrink below max-content; the inline
+        * LensBar already carries `min-w-0 overflow-x-auto` and scrolls. */}
+      <div className={cx('px-4 grid grid-cols-[minmax(150px,1fr)_minmax(0,auto)_minmax(150px,1fr)] items-center gap-3', ROW1_H)}>
         <div className="flex items-center gap-3 min-w-0">
+          {lead}
           {Icon && (
             tile
               ? <span className={cx('w-[30px] h-[30px] rounded-lg flex items-center justify-center shadow-md flex-shrink-0', tile)}>

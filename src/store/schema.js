@@ -227,6 +227,113 @@
  * @property {string} at                   ISO timestamp
  */
 
+/**
+ * ============================================================================
+ * A COMPANY IS AN `organizations` ROW WITH A NULLABLE `parentId`
+ * ============================================================================
+ * There is no `tenants` collection and no partition key. `locations` already
+ * ships this exact pattern as a working nine-row tree, and a second hierarchy
+ * mechanism would be a second thing to get wrong.
+ *
+ * `org-northwind` is the operator — the one row with `parentId: null`, pointed
+ * at by `settings.selfOrgId`. Every record in the nine record collections
+ * carries exactly one `orgId` and none carries two, so `isExternal` stops being
+ * a stored flag and becomes `orgId !== settings.selfOrgId` (see
+ * `isExternalOrg()` in store.js). Children never see each other, and the depth
+ * is one: a child never has a child. test/smoke.js asserts all four.
+ *
+ * @typedef {Object} Organization
+ * @property {string} id
+ * @property {string} name
+ * @property {string} domain
+ * @property {string|null} parentId   null on the operator; the operator's id on a client
+ * @property {string} abbr            hand-assigned monogram — NOT derived from the name
+ * @property {string} hue             an ACCENT_HUES member, unique across siblings
+ * @property {string|null} plan       null on the operator, which is why an internal
+ *   ticket cannot resolve onto a customer's SLA clock
+ * @property {number|null} seats
+ * @property {string|null} csm        a `usr-` id
+ * @property {string|null} since      ISO date
+ * @property {string|null} healthScore
+ * @property {Grants|null} grants     null on the operator — it grants nothing to itself
+ */
+
+/**
+ * WHAT A CLIENT IS ALLOWED TO SEE, STORED ON THE CLIENT'S OWN ROW.
+ *
+ * The grant lives on the child, not on the operator, because the grant reads as
+ * the CHILD'S CONSENT: this is what we agreed you could see, this is who at our
+ * company agreed to it, and this is when. A permission table owned by the
+ * operator would say the opposite thing about the same four rungs.
+ *
+ * @typedef {Object} Grants
+ * @property {Grant} tickets
+ * @property {Grant} projects
+ * @property {Grant} estate
+ * @property {Grant} catalog
+ */
+
+/**
+ * @typedef {Object} Grant
+ * @property {'none'|'count'|'read'|'work'} level
+ *   none = the record type is not shared · count = a number and no rows ·
+ *   read = the rows · work = the rows, and the client can act on them
+ * @property {string} by   a `con-` id at the GRANTING company
+ * @property {string} at   ISO date
+ */
+
+/**
+ * A priced offer to one company. Lines REFERENCE `serviceItems` by id and stamp
+ * the price they were offered at; nothing about the item is copied. Rule 0,
+ * applied to money — a price rise next quarter cannot rewrite what a client
+ * already accepted.
+ *
+ * @typedef {Object} Proposal
+ * @property {string} id
+ * @property {string} key                the human key, PRO-1001
+ * @property {string} orgId
+ * @property {string} title
+ * @property {'draft'|'sent'|'accepted'|'declined'} status
+ * @property {ProposalLine[]} lines
+ * @property {number} subtotal           the one-off total, as the document said it
+ * @property {number} recurringTotal     per month
+ * @property {string|null} sentAt
+ * @property {string|null} decidedAt
+ * @property {string} ownerId            a `usr-` id
+ * @property {string} contactId          a `con-` id at `orgId`
+ * @property {string|null} decisionNote
+ * @property {string|null} contractId    the agreement an acceptance wrote
+ */
+
+/**
+ * @typedef {Object} ProposalLine
+ * @property {string} serviceItemId      references `serviceItems` — never a copy
+ * @property {number} qty
+ * @property {number} priceAtSend        the term of the offer, not a cache
+ * @property {'monthly'|'annual'|null} recurrence   null = one-off
+ */
+
+/**
+ * One person, one ticket, one stretch of work. EXTENDS the `tasks` model rather
+ * than forking it: a task keeps `estimateHours`/`timeSpentHours` for planned
+ * project effort, and a time entry answers the question a task cannot — who
+ * spent how long on which customer's ticket, and whether it is chargeable.
+ *
+ * No `orgId`. A time entry reaches its company through `ticketId → ticket.orgId`
+ * so the hours a client is shown and the ticket they were booked against can
+ * never disagree.
+ *
+ * @typedef {Object} TimeEntry
+ * @property {string} id
+ * @property {string} ticketId
+ * @property {string} personId       a `usr-` id
+ * @property {number} minutes
+ * @property {string} at             ISO timestamp
+ * @property {string} note
+ * @property {boolean} billable      a claim about the WORK, not about an invoice
+ * @property {string|null} contractId
+ */
+
 export const STATE_KEYS = /** @type {const} */ ([
   // people
   'currentUser', 'agents', 'directory', 'contacts', 'organizations', 'jobFunctions',
@@ -236,14 +343,18 @@ export const STATE_KEYS = /** @type {const} */ ([
   'serviceCategories', 'serviceItems',
   // service records
   'tickets', 'problems', 'changes', 'approvals',
-  // work management
-  'tasks', 'projects',
+  // work management — timeEntries extends this model, it does not fork it
+  'tasks', 'projects', 'timeEntries',
   // rules
   'queues', 'rules', 'approvalPolicies', 'slaPolicies',
   // automation
   'automations', 'automationRuns',
   // assets
   'assets', 'assetModels', 'locations', 'contracts',
+  // the client space — a company is an organizations row with a parentId
+  'proposals',
+  // what a child company stores about the parent's catalog: only what it changed
+  'childNodes',
   // learning
   'curricula', 'courses', 'enrollments', 'lessonRecords',
   // system

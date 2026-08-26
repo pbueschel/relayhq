@@ -96,12 +96,181 @@ export function managerOf(id) {
  * External customers
  * ------------------------------------------------------------------ */
 
+/**
+ * ============================================================================
+ * A COMPANY IS AN `organizations` ROW WITH A NULLABLE `parentId`
+ * ============================================================================
+ * There is no `tenants` collection and no partition key. The pattern is the one
+ * `locations` already ships as a working tree: one flat collection, a nullable
+ * `parentId`, and the hierarchy read off it.
+ *
+ * NORTHWIND SYSTEMS IS A REAL ROW. It is the operator — the company this
+ * instance IS — and it is the only row with `parentId: null`.
+ * `settings.selfOrgId` points at it. The other four are its children, and
+ * children never see each other. The UI word is **company**, never *tenant*.
+ *
+ * Because Northwind is a row, `orgId` can be required on every record: an
+ * internal ticket is not a ticket with no company, it is one of Northwind's
+ * own. `isExternal` therefore stops being a stored flag and becomes derivable
+ * as `orgId !== settings.selfOrgId` (see `isExternalOrg()` in store.js). The
+ * flag is still stamped on the 11 seeded customer tickets because four call
+ * sites read it; the derivation is what new code should use.
+ *
+ * `plan: null` on the operator is load-bearing. `resolveSlaPolicy()` looks for
+ * an SLA policy whose `appliesTo.plan` matches the org's plan; with no plan
+ * there is no match, so backfilling `orgId` onto the 12 internal tickets
+ * cannot move them off the internal clock. Measured before and after: 6
+ * breaching, 1 at risk, 3 paused, 5 stopped, 8 within target.
+ *
+ * ---------------------------------------------------------------------------
+ * GRANTS LIVE ON THE CHILD'S OWN ROW, BECAUSE THE GRANT IS THE CHILD'S CONSENT
+ * ---------------------------------------------------------------------------
+ * Four record types — Tickets · Projects · Estate · Catalog — each at one of
+ * four rungs:
+ *
+ *     none   the child does not know the record type exists here
+ *     count  the child sees how many, and no rows
+ *     read   the child sees the rows
+ *     work   the child can act on them
+ *
+ * Every cell is stamped with the contact who granted it and the date, so the
+ * screen can say who agreed to this and when rather than asserting a
+ * permission from nowhere. The stamping contact is always one of that
+ * company's own contacts — a guard in test/smoke.js enforces it.
+ *
+ * The operator's row carries `grants: null`. Northwind does not grant itself
+ * access to its own records, and a full set of `work` rungs stamped by nobody
+ * would be a lie in the shape of a fact.
+ *
+ * `abbr` and `hue` are FIELDS, not a hash. Run on the real names, the shared
+ * `avatarGradient()` collides two of these five companies on one colour and
+ * gets three monograms wrong, and a hash that collides is worse than an absent
+ * colour. Hues are hand-assigned, unique across siblings, and drawn from a ramp
+ * that excludes the four entity-rail hues (rose · amber · violet · cyan).
+ */
+
+/** The four rungs, lowest to highest. Exported so a view never invents a fifth. */
+export const GRANT_LEVELS = ['none', 'count', 'read', 'work'];
+
+/** The four record types a grant covers, in the order every screen draws them. */
+export const GRANT_TYPES = ['tickets', 'projects', 'estate', 'catalog'];
+
+/** One grant cell. `by` is a contact at the granting company; `at` is a date. */
+const grant = (level, by, at) => ({ level, by, at });
+
 export const ORGANIZATIONS = [
-  { id: 'org-lumen',   name: 'Lumen Retail Group', domain: 'lumenretail.example', plan: 'Enterprise', seats: 420, csm: 'usr-lisa',  since: '2023-04-11', healthScore: 'good' },
-  { id: 'org-parkway', name: 'Parkway Logistics',  domain: 'parkwaylog.example',  plan: 'Business',   seats: 85,  csm: 'usr-devon', since: '2024-09-02', healthScore: 'at_risk' },
-  { id: 'org-halcyon',   name: 'Halcyon Clinical',       domain: 'halcyonclinical.example', plan: 'Enterprise', seats: 1200,csm: 'usr-lisa',  since: '2022-01-20', healthScore: 'good' },
-  { id: 'org-fernbrook',name:'Fernbrook Studios',  domain: 'fernbrook.example',   plan: 'Starter',    seats: 12,  csm: null,        since: '2026-02-14', healthScore: 'new' },
+  /* The operator. Row 5 in the fixture, first here because it is the root. */
+  {
+    id: 'org-northwind', name: 'Northwind Systems', domain: 'northwind.example',
+    parentId: null,
+    abbr: 'NW', hue: 'slate',
+    plan: null, seats: null, csm: null, since: null, healthScore: null,
+    grants: null,
+    /* The operator authors the catalog; it does not hold anybody else's. */
+    catalogHeld: null,
+  },
+  {
+    id: 'org-lumen', name: 'Lumen Retail Group', domain: 'lumenretail.example',
+    parentId: 'org-northwind',
+    abbr: 'LR', hue: 'blue',
+    plan: 'Enterprise', seats: 420, csm: 'usr-lisa', since: '2023-04-11', healthScore: 'good',
+    /* Dana Whitmore signed the original four on the day Lumen came on; she
+     * raised Estate to `work` in February when her team took over the store
+     * hardware refresh. */
+    grants: {
+      tickets:  grant('work', 'con-1', '2023-04-11'),
+      projects: grant('read', 'con-1', '2023-04-11'),
+      estate:   grant('work', 'con-1', '2026-02-02'),
+      catalog:  grant('read', 'con-1', '2023-04-11'),
+    },
+    /* WHAT A CHILD HOLDS OF THE PARENT'S CATALOG, and it lives on the child's
+     * own row for the same reason the grant does: it is the child's consent
+     * and the child's state, not a fact the operator keeps about it.
+     *
+     * Lumen is on `require`, and that is not a preference — a `read` grant
+     * cannot author an override, so there is nothing for Lumen to decline. It
+     * therefore took v4 at the instant it was published. */
+    catalogHeld: {
+      productId: 'cat-p-storefront',
+      version: 4,
+      mode: 'require',
+      pushedAt: '2026-06-02',
+      pushedById: 'usr-lisa',
+      takenAt: '2026-08-15T16:20:00',
+      takenById: 'usr-lisa',
+    },
+  },
+  {
+    id: 'org-parkway', name: 'Parkway Logistics', domain: 'parkwaylog.example',
+    parentId: 'org-northwind',
+    abbr: 'PL', hue: 'orange',
+    plan: 'Business', seats: 85, csm: 'usr-devon', since: '2024-09-02', healthScore: 'at_risk',
+    /* The narrowest set in the fixture, and the only `count` cell: Parkway is
+     * told how many assets Northwind manages for it and sees none of the rows. */
+    grants: {
+      tickets:  grant('read',  'con-3', '2024-09-02'),
+      projects: grant('none',  'con-3', '2024-09-02'),
+      estate:   grant('count', 'con-3', '2024-09-02'),
+      catalog:  grant('none',  'con-3', '2024-09-02'),
+    },
+    /* Beatriz Salas has not granted Catalog & config, so Parkway has no tree
+     * of its own and cannot be a destination for a push. */
+    catalogHeld: null,
+  },
+  {
+    id: 'org-halcyon', name: 'Halcyon Clinical', domain: 'halcyonclinical.example',
+    parentId: 'org-northwind',
+    abbr: 'HC', hue: 'emerald',
+    plan: 'Enterprise', seats: 1200, csm: 'usr-lisa', since: '2022-01-20', healthScore: 'good',
+    /* The widest set: Owen Fitzgerald runs his own catalog placements and his
+     * own engagement. Estate stayed at `read` when it was added in 2024 —
+     * Halcyon looks at the estate Northwind manages and does not touch it. */
+    grants: {
+      tickets:  grant('work', 'con-4', '2022-01-20'),
+      projects: grant('work', 'con-4', '2022-01-20'),
+      estate:   grant('read', 'con-4', '2024-03-04'),
+      catalog:  grant('work', 'con-4', '2022-01-20'),
+    },
+    /* Halcyon is on `suggest`, which is what a `work` grant buys: it decides
+     * each field Northwind changed under one it had already changed itself.
+     * It is still on v3 at the demo clock because v4 carried exactly one such
+     * field and nobody has answered it yet. */
+    catalogHeld: {
+      productId: 'cat-p-storefront',
+      version: 3,
+      mode: 'suggest',
+      pushedAt: '2026-06-02',
+      pushedById: 'usr-lisa',
+      takenAt: '2026-06-02',
+      takenById: 'usr-admin',
+    },
+  },
+  {
+    id: 'org-fernbrook', name: 'Fernbrook Studios', domain: 'fernbrook.example',
+    parentId: 'org-northwind',
+    abbr: 'FS', hue: 'purple',
+    plan: 'Starter', seats: 12, csm: null, since: '2026-02-14', healthScore: 'new',
+    /* One rung, granted on the day Cole Brennan signed up. A Starter company
+     * that has been open six months is what a brand-new client desk looks like. */
+    grants: {
+      tickets:  grant('work', 'con-6', '2026-02-14'),
+      projects: grant('none', 'con-6', '2026-02-14'),
+      estate:   grant('none', 'con-6', '2026-02-14'),
+      catalog:  grant('none', 'con-6', '2026-02-14'),
+    },
+    /* No catalog grant and no tree. Fernbrook's two tickets address
+     * Northwind's own nodes directly, which is the working fallback. */
+    catalogHeld: null,
+  },
 ];
+
+/** The operator's own row — the one company with no parent. */
+export const SELF_ORG_ID = 'org-northwind';
+
+/** Direct children of a company. Children never see each other. */
+export function childrenOf(parentId) {
+  return ORGANIZATIONS.filter(o => o.parentId === parentId);
+}
 
 export const CONTACTS = [
   { id: 'con-1', name: 'Dana Whitmore',  email: 'dana.w@lumenretail.example',   orgId: 'org-lumen',    title: 'IT Director',        phone: '+1 (312) 555-0148', vip: true,  timezone: 'CST' },

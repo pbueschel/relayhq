@@ -6,6 +6,7 @@ import {
   Scale, Trash2, ChevronRight, Plus, Wrench, History, ShieldCheck,
   ShieldAlert, TrendingDown, Layers, Tag, Link2, Recycle, Gauge,
   CircleDollarSign, LogOut, LogIn, Users, Boxes, Inbox, GitBranch, Check,
+  Share2, Eye, EyeOff, Building,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON, DENSITY, LAYOUT, GRADIENT,
@@ -16,10 +17,14 @@ import {
   SubTabs, ViewSwitcher, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
-import { useStore, patchIn, addTo, getState, uid, nowISO, NOW } from '@/store/store.js';
+import { useStore, patchIn, addTo, getState, selfOrgId, uid, nowISO, NOW } from '@/store/store.js';
 import { navigate } from '@/lib/router.js';
 import { nextTicketKey } from '@/lib/servicerequest.js';
 import { Q } from '@/store/seed/ids.js';
+import {
+  rungOf, estateRung, estateAsSeenBy, companyOf,
+  dependencyIndex, impactOf,
+} from '@/lib/estate.js';
 
 /**
  * Assets — hardware, software licensing, locations and vendor contracts.
@@ -39,6 +44,20 @@ import { Q } from '@/store/seed/ids.js';
  *    asset overrides it). Facilities owns print; IT owns endpoints; the
  *    infrastructure engineer owns the cage. Both are shown, always, because
  *    collapsing them is how an estate loses track of who to call.
+ *
+ * 3. WHOSE IT IS vs WHO SEES IT. Every unit carries one company. Eight of the
+ *    60 belong to clients, racked in Northwind's cage under a support
+ *    agreement, and what each of those clients may see of its own kit is the
+ *    Estate rung on its own row — Work, Read, Count only or Not shared. The
+ *    operator always sees everything; the rung is what the CLIENT sees, and the
+ *    list says so out loud rather than filtering the operator's own screen.
+ *
+ * 4. OWNERSHIP vs IMPACT. A configuration item is not a second collection. It
+ *    is these same rows read through `dependsOnIds` — the units a unit needs to
+ *    work — which is the one question ownership cannot answer. The By impact
+ *    lens is that reading, and because client hosts hang off Northwind's
+ *    switches, the blast radius crosses the company boundary that ownership
+ *    stops at. `src/lib/estate.js` holds every one of those derivations.
  *
  * The Compliance tab is the payoff: seats owned minus seats actually allocated,
  * priced, sorted by exposure. That single screen is what a SAM tool is for.
@@ -172,10 +191,21 @@ const RENEWAL_OPTIONS = [
 
 const GROUP_OPTIONS = [
   { value: 'none',     label: 'No grouping' },
+  { value: 'company',  label: 'Company' },
   { value: 'status',   label: 'Status' },
   { value: 'location', label: 'Location' },
   { value: 'category', label: 'Category' },
   { value: 'model',    label: 'Model' },
+];
+
+/* The two readings of the estate, and the models catalogue behind them. The
+ * first two are the same rows through different questions — ownership answers
+ * "whose is it", impact answers "what goes down with it" — which is why they
+ * are a ViewSwitcher and not a SubTab. */
+const VIEW_OPTIONS = [
+  { value: 'list',   label: 'By ownership', icon: Boxes },
+  { value: 'impact', label: 'By impact',    icon: Share2 },
+  { value: 'models', label: 'Models',       icon: Tag },
 ];
 
 /* ------------------------------------------------------------------ *
@@ -330,6 +360,12 @@ export default function Assets({ route }) {
   const contracts = useStore(s => s.contracts);
   const directory = useStore(s => s.directory);
   const currentUser = useStore(s => s.currentUser);
+  /* The company dimension. `organizations` is a tree whose root is this
+   * instance's own company, so `selfId` is what separates "ours" from "a
+   * client's" everywhere below — the same derivation that replaced the stored
+   * `isExternal` flag on tickets. */
+  const organizations = useStore(s => s.organizations);
+  const selfId = useStore(s => s.settings?.selfOrgId) || null;
 
   const tab = TABS.some(x => x.value === route?.sub) ? route.sub : 'hardware';
   const openId = route?.id || null;
@@ -366,19 +402,22 @@ export default function Assets({ route }) {
     <div className="flex-1 flex flex-col overflow-hidden">
       {tab === 'hardware' && (
         <HardwareTab assets={hardware} models={models} locations={locations} contracts={contracts}
-          directory={directory} currentUser={currentUser} openId={openId} tabs={tabBar} />
+          directory={directory} currentUser={currentUser} organizations={organizations} selfId={selfId}
+          openId={openId} tabs={tabBar} />
       )}
       {tab === 'software' && (
         <SoftwareTab licenses={licenses} locations={locations} contracts={contracts}
-          directory={directory} openId={openId} tabs={tabBar} />
+          directory={directory} organizations={organizations} selfId={selfId}
+          openId={openId} tabs={tabBar} />
       )}
       {tab === 'locations' && (
         <LocationsTab locations={locations} assets={assets} models={models}
-          directory={directory} openId={openId} tabs={tabBar} />
+          directory={directory} organizations={organizations} openId={openId} tabs={tabBar} />
       )}
       {tab === 'contracts' && (
         <ContractsTab contracts={contracts} assets={assets} models={models}
-          directory={directory} openId={openId} tabs={tabBar} />
+          directory={directory} organizations={organizations} selfId={selfId}
+          openId={openId} tabs={tabBar} />
       )}
       {tab === 'compliance' && (
         <ComplianceTab licenses={licenses} hardware={hardware} models={models}
@@ -458,10 +497,166 @@ function DaysChip({ days, label }) {
 }
 
 /* ------------------------------------------------------------------ *
+ * The company dimension
+ * ------------------------------------------------------------------ */
+
+/**
+ * Whose unit this is.
+ *
+ * The colour is the company's own `hue` field, not a hash of its name: two
+ * clients that hashed to the same colour would be worse than no colour at all,
+ * and the name was always the identifier. `compact` prints the monogram alone
+ * for a list row, where the full name would push the meta cluster off the end.
+ */
+function CompanyChip({ org, compact = false }) {
+  if (!org) return null;
+  return (
+    <Chip accent={org.hue || 'slate'} icon={Building} title={org.name}>
+      {compact ? org.abbr : org.name}
+    </Chip>
+  );
+}
+
+/** The rung one company holds over its own estate, as a chip. */
+function RungChip({ orgId, organizations, selfId }) {
+  const rung = rungOf(estateRung(companyOf(organizations, orgId), selfId));
+  return <Chip accent={rung.hue} icon={rung.rows ? Eye : EyeOff}>{rung.label}</Chip>;
+}
+
+/**
+ * What the OWNING company may see of these units, in a sentence.
+ *
+ * This screen belongs to the operator, who sees the whole estate — so the rung
+ * never hides a row here. It states the boundary instead: an agent who is about
+ * to tell a client to check their own dashboard needs to know whether that
+ * client can see anything at all. The stamp is named because a permission
+ * nobody consented to is not a grant.
+ */
+function GrantLine({ org, selfId }) {
+  const { t } = useTheme();
+  const contacts = useStore(s => s.contacts);
+  const assets = useStore(s => s.assets);
+  /* The whole estate, not the hardware the tab happens to be showing: the
+   * number a client is told it holds cannot depend on which tab an agent is
+   * standing on. */
+  const seen = estateAsSeenBy(assets, org, selfId);
+  if (!org) return null;
+  const stamp = seen.stamp;
+  const by = stamp?.by ? (contacts || []).find(c => c.id === stamp.by) : null;
+  const granted = by && stamp?.at
+    ? ` Granted by ${by.name}, ${fmtDate(stamp.at)}.`
+    : '';
+
+  const sentence = seen.level === 'work'
+    ? (stamp
+      ? `${org.name} works these units in their own space — they can move and update them.`
+      : `${org.name} is this instance's own company. Everything here is theirs.`)
+    : seen.level === 'read'
+      ? `${org.name} can read these units. Changing one goes through this desk.`
+      : seen.level === 'count'
+        ? `${org.name} sees the number — ${seen.owned.length} ${seen.owned.length === 1 ? 'unit' : 'units'} — and none of the rows.`
+        : `${org.name} sees nothing of this. The estate is not shared with them.`;
+
+  return (
+    <p className={cx('text-xs leading-relaxed', t.textSecondary)}>
+      <Chip accent={seen.rung.hue} icon={seen.rung.rows ? Eye : EyeOff}>{seen.rung.label}</Chip>
+      <span className="ml-2">{sentence}{granted}</span>
+    </p>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * The configuration-item lens
+ * ------------------------------------------------------------------ */
+
+/**
+ * One unit's edges, both directions.
+ *
+ * Downward is stored (`dependsOnIds`), upward is derived. The sentence beneath
+ * counts the whole blast radius rather than the direct dependents, because
+ * "two things are plugged into this" and "six things stop" are different
+ * numbers and only the second one is the answer to "can I reboot it".
+ */
+function DependencyBlock({ asset, index, organizations, models }) {
+  const { t } = useTheme();
+  const impact = impactOf(index, asset.id);
+  if (!impact.dependsOn.length && !impact.supports.length) return null;
+
+  const label = (unit) => `${unit.assetTag} · ${modelLabel(byId(models, unit.modelId))}`;
+
+  return (
+    <Card className={DENSITY.cardPad}>
+      <div className="space-y-2.5">
+        {impact.dependsOn.length > 0 && (
+          <div>
+            <GroupLabel>Needs</GroupLabel>
+            <div className="flex items-center gap-1.5 flex-wrap mt-1">
+              {impact.dependsOn.map(unit => (
+                <Chip key={unit.id} accent="cyan" icon={Network} title={label(unit)}>{unit.assetTag}</Chip>
+              ))}
+            </div>
+          </div>
+        )}
+        {impact.supports.length > 0 && (
+          <div>
+            <GroupLabel>Carries</GroupLabel>
+            <div className="flex items-center gap-1.5 flex-wrap mt-1">
+              {impact.supports.map(unit => (
+                <Chip key={unit.id} accent="violet" icon={Share2} title={label(unit)}>{unit.assetTag}</Chip>
+              ))}
+            </div>
+          </div>
+        )}
+        <p className={cx('text-xs leading-relaxed', t.textSecondary)}>
+          {impact.downstream.length === 0
+            ? 'Nothing in the estate depends on this unit.'
+            : impact.crossesCompanies
+              ? `${impact.downstream.length} ${impact.downstream.length === 1 ? 'unit stops' : 'units stop'} if this one does, across ${impact.companies.length} companies: ${impact.companies.map(id => companyOf(organizations, id)?.abbr).filter(Boolean).join(' · ')}.`
+              : `${impact.downstream.length} ${impact.downstream.length === 1 ? 'unit stops' : 'units stop'} if this one does.`}
+        </p>
+      </div>
+    </Card>
+  );
+}
+
+/** One row of the impact list: the same unit, read through what it carries. */
+function ImpactRow({ asset, index, models, organizations, onOpen }) {
+  const model = byId(models, asset.modelId);
+  const meta = categoryMeta(model?.category);
+  const impact = impactOf(index, asset.id);
+  const org = companyOf(organizations, asset.orgId);
+
+  return (
+    <ListRow
+      accent="violet"
+      icon={meta.icon}
+      onClick={onOpen}
+      alert={impact.crossesCompanies}
+      title={`${asset.assetTag} · ${modelLabel(model)}`}
+      subtitle={impact.dependsOn.length
+        ? `Needs ${impact.dependsOn.map(u => u.assetTag).join(', ')}`
+        : 'Needs nothing else in the estate'}
+      meta={
+        <>
+          {impact.crossesCompanies && (
+            <Chip accent="amber" icon={Building}>{impact.companies.length} companies</Chip>
+          )}
+          <Chip accent="violet" icon={Share2}>
+            {impact.downstream.length} downstream
+          </Chip>
+          <CompanyChip org={org} compact />
+          <StatusPill status={asset.status} />
+        </>
+      }
+    />
+  );
+}
+
+/* ------------------------------------------------------------------ *
  * HARDWARE
  * ------------------------------------------------------------------ */
 
-function HardwareTab({ assets, models, locations, contracts, directory, currentUser, openId, tabs }) {
+function HardwareTab({ assets, models, locations, contracts, directory, currentUser, organizations, selfId, openId, tabs }) {
   const { t } = useTheme();
   /* One header state: the multi-select filter values and the in-page query.
    * There is no tray flag any more — the filter bar is always on screen, so a
@@ -485,10 +680,17 @@ function HardwareTab({ assets, models, locations, contracts, directory, currentU
     return out;
   }, [filters.location, locations]);
 
+  /* The dependency graph is built over the WHOLE estate, never over the
+   * filtered rows: a switch that has been filtered off the screen still carries
+   * the host that survived the filter, and an impact count that changed when
+   * you typed in the search box would be worthless. */
+  const index = useMemo(() => dependencyIndex(assets), [assets]);
+
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return assets.filter(asset => {
       const model = byId(models, asset.modelId);
+      if (!passes(filters.company, asset.orgId)) return false;
       if (!passes(filters.status, asset.status)) return false;
       if (locScope && !locScope.has(asset.locationId)) return false;
       if (!passes(filters.model, asset.modelId)) return false;
@@ -499,25 +701,50 @@ function HardwareTab({ assets, models, locations, contracts, directory, currentU
       const hay = [
         asset.assetTag, asset.serial, asset.poNumber, asset.notes, asset.vendor,
         modelLabel(model),
+        companyOf(organizations, asset.orgId)?.name || '',
         asset.assignedToId ? personName(directory, asset.assignedToId) : '',
         asset.locationId ? locationName(locations, asset.locationId) : '',
       ].join(' ').toLowerCase();
       return hay.includes(needle);
     });
-  }, [assets, models, directory, locations, q, filters, locScope]);
+  }, [assets, models, directory, locations, organizations, q, filters, locScope]);
 
   /* The four figures the subtitle prints. The stat strip's other numbers — in
    * stock, in repair, warranty ending — are not gone: they are the counts on
    * the status and warranty filter options, where they cost something to act on
    * rather than sitting in a band nobody could click. */
-  const stats = useMemo(() => ({
-    total: assets.length,
-    deployed: assets.filter(x => x.status === 'deployed').length,
-    unassigned: assets.filter(x => !x.assignmentType && x.status !== 'retired').length,
-    value: assets.reduce((n, x) => n + (x.cost || 0), 0),
-  }), [assets]);
+  const stats = useMemo(() => {
+    const clients = new Set(assets.filter(x => x.orgId && x.orgId !== selfId).map(x => x.orgId));
+    return {
+      total: assets.length,
+      ours: assets.filter(x => x.orgId === selfId).length,
+      clientUnits: assets.filter(x => x.orgId && x.orgId !== selfId).length,
+      clientCompanies: clients.size,
+      unassigned: assets.filter(x => !x.assignmentType && x.status !== 'retired').length,
+      value: assets.reduce((n, x) => n + (x.cost || 0), 0),
+    };
+  }, [assets, selfId]);
 
-  const groups = useMemo(() => groupHardware(rows, group, { models, locations }), [rows, group, models, locations]);
+  const groups = useMemo(() => groupHardware(rows, group, { models, locations, organizations }),
+    [rows, group, models, locations, organizations]);
+
+  /* The companies the Company pill currently names, in the order the roster
+   * holds them. Selecting one is how an agent asks "and what can THEY see of
+   * this?", which is the question the sharing note answers. */
+  const chosenCompanies = useMemo(() => (filters.company || [])
+    .map(id => companyOf(organizations, id))
+    .filter(Boolean), [filters.company, organizations]);
+
+  /* The impact reading: every unit that records an edge in either direction,
+   * heaviest blast radius first. The rest of the estate is not hidden — its
+   * count is printed beneath, because "34 units depend on nothing" is a real
+   * answer to the same question. */
+  const impactRows = useMemo(() => rows
+    .map(asset => ({ asset, impact: impactOf(index, asset.id) }))
+    .filter(({ impact }) => impact.dependsOn.length || impact.supports.length)
+    .sort((a, b) => b.impact.downstream.length - a.impact.downstream.length
+      || a.asset.assetTag.localeCompare(b.asset.assetTag)),
+    [rows, index]);
 
   const statusOptions = useMemo(() => {
     const seen = [];
@@ -535,7 +762,18 @@ function HardwareTab({ assets, models, locations, contracts, directory, currentU
     const byLocation = optionCounts(assets, a => a.locationId);
     const byWarranty = optionCounts(assets, warrantyBucket);
     const byModel = optionCounts(assets, a => a.modelId);
+    const byCompany = optionCounts(assets, a => a.orgId);
     return [
+      /* Company leads, and it is the one pill that never collapses: on a
+       * cross-company desk it is the difference between a list and a leak. Only
+       * companies that actually own something appear — an option that can only
+       * ever return nothing is a promise the data cannot keep. */
+      {
+        id: 'company', label: 'Company', icon: Building,
+        options: (organizations || [])
+          .filter(org => (byCompany.get(org.id) || 0) > 0)
+          .map(org => ({ value: org.id, label: org.name, count: byCompany.get(org.id) || 0 })),
+      },
       {
         id: 'status', label: 'Status', icon: Gauge,
         options: statusOptions.map(s => ({ value: s, label: statusLabel(s), count: byStatus.get(s) || 0 })),
@@ -557,7 +795,7 @@ function HardwareTab({ assets, models, locations, contracts, directory, currentU
         options: models.map(m => ({ value: m.id, label: modelLabel(m), count: byModel.get(m.id) || 0 })),
       },
     ];
-  }, [assets, statusOptions, locations, models]);
+  }, [assets, statusOptions, locations, models, organizations]);
 
   const stockroom = locations.find(l => l.type === 'warehouse');
   const filtered = rows.length !== assets.length;
@@ -571,8 +809,11 @@ function HardwareTab({ assets, models, locations, contracts, directory, currentU
         title="Assets"
         /* The subtitle tells the truth about what is on screen, and carries the
          * estate figures the stat strip used to print above the list. */
+        /* The subtitle tells the truth about what is on screen, and the estate
+         * is no longer one company's: the split is the first thing an agent
+         * needs, because the answer to "can they see this" depends on it. */
         subtitle={subsetLabel(rows.length, assets.length,
-          `${stats.total} tracked units · ${stats.deployed} deployed · ${stats.unassigned} unassigned · ${fmtMoney(stats.value)} at purchase`)}
+          `${stats.total} tracked units · ${stats.ours} ours · ${stats.clientUnits} held for ${stats.clientCompanies} client companies · ${stats.unassigned} unassigned · ${fmtMoney(stats.value)} at purchase`)}
         nav={tabs}
         filterBar={
           <FilterBar
@@ -602,14 +843,54 @@ function HardwareTab({ assets, models, locations, contracts, directory, currentU
           )}
 
           <ViewSwitcher value={view} onChange={setView} inline
-            items={[
-              { value: 'list', label: `Assets${filtered ? ` (${rows.length})` : ''}`, icon: Boxes },
-              { value: 'models', label: `Models (${models.length})`, icon: Tag },
-            ]} />
+            items={VIEW_OPTIONS.map(item => ({
+              ...item,
+              label: item.value === 'list' ? `${item.label}${filtered ? ` (${rows.length})` : ''}`
+                : item.value === 'impact' ? `${item.label} (${impactRows.length})`
+                : `${item.label} (${models.length})`,
+            }))} />
+
+          {/* What the selected companies can see of their own units. The rung
+              never filters this screen — the operator owns the desk — so the
+              boundary has to be stated, or an agent reads a list and assumes
+              the client is reading the same one. */}
+          {chosenCompanies.length > 0 && (
+            <Card className={cx(DENSITY.cardPad, 'space-y-2')}>
+              <GroupLabel>What these companies see of their own units</GroupLabel>
+              {chosenCompanies.map(org => (
+                <GrantLine key={org.id} org={org} selfId={selfId} />
+              ))}
+            </Card>
+          )}
 
           {view === 'models' ? (
             <ModelsGrid models={models} assets={assets} directory={directory}
               onPick={(id) => { setFilters(f => ({ ...f, model: [id] })); setView('list'); }} />
+          ) : view === 'impact' ? (
+            <div className="space-y-3">
+              <p className={cx('text-xs leading-relaxed', t.textSecondary)}>
+                The same {rows.length} units, read through what they carry rather than who owns them.
+                A unit is a configuration item here and a possession on the other tab — one record, two questions.
+              </p>
+              {impactRows.length === 0 ? (
+                <EmptyState icon={Share2} title="Nothing on screen records a dependency"
+                  hint="Widen the filters, or open a unit to record what it needs."
+                  action={<Button variant="soft" accent="cyan" onClick={clearFilters}>Clear filters</Button>} />
+              ) : (
+                <>
+                  <div className={DENSITY.rowGap}>
+                    {impactRows.map(({ asset }) => (
+                      <ImpactRow key={asset.id} asset={asset} index={index} models={models}
+                        organizations={organizations}
+                        onOpen={() => navigate('assets', 'hardware', asset.id)} />
+                    ))}
+                  </div>
+                  <p className={cx('text-xs', t.textMuted)}>
+                    {rows.length - impactRows.length} of these units record no dependency in either direction.
+                  </p>
+                </>
+              )}
+            </div>
           ) : (
             <>
               {rows.length === 0 ? (
@@ -623,6 +904,9 @@ function HardwareTab({ assets, models, locations, contracts, directory, currentU
                         <div className="flex items-center gap-2 mb-1.5">
                           <GroupLabel>{g.label}</GroupLabel>
                           <span className={cx('text-[11px] tabular-nums', t.textMuted)}>{g.items.length}</span>
+                          {/* Grouping by company puts the boundary on the group
+                              header, where the rows it governs start. */}
+                          {g.orgId && <RungChip orgId={g.orgId} organizations={organizations} selfId={selfId} />}
                           <Divider className="flex-1" />
                         </div>
                       )}
@@ -630,6 +914,7 @@ function HardwareTab({ assets, models, locations, contracts, directory, currentU
                         {g.items.map(asset => (
                           <HardwareRow key={asset.id} asset={asset} models={models}
                             locations={locations} directory={directory}
+                            org={companyOf(organizations, asset.orgId)}
                             onOpen={() => navigate('assets', 'hardware', asset.id)} />
                         ))}
                       </div>
@@ -644,7 +929,8 @@ function HardwareTab({ assets, models, locations, contracts, directory, currentU
 
       {open && (
         <AssetDetail asset={open} models={models} locations={locations} contracts={contracts}
-          directory={directory} currentUser={currentUser}
+          directory={directory} currentUser={currentUser} organizations={organizations}
+          selfId={selfId} index={index}
           onClose={() => navigate('assets', 'hardware')} />
       )}
     </>
@@ -659,26 +945,31 @@ function statusLabel(key) {
   return map[key] || key;
 }
 
-function groupHardware(rows, group, { models, locations }) {
+function groupHardware(rows, group, { models, locations, organizations }) {
   if (group === 'none') return [{ key: 'all', label: 'All', items: rows }];
   const buckets = new Map();
   for (const asset of rows) {
     const model = byId(models, asset.modelId);
-    const key = group === 'status' ? asset.status
+    const key = group === 'company' ? (asset.orgId || 'none')
+      : group === 'status' ? asset.status
       : group === 'location' ? (asset.locationId || 'none')
       : group === 'category' ? (model?.category || 'other')
       : asset.modelId;
-    const label = group === 'status' ? statusLabel(asset.status)
+    const label = group === 'company' ? (companyOf(organizations, asset.orgId)?.name || 'No company on record')
+      : group === 'status' ? statusLabel(asset.status)
       : group === 'location' ? locationName(locations, asset.locationId)
       : group === 'category' ? categoryMeta(model?.category).plural
       : modelLabel(model);
-    if (!buckets.has(key)) buckets.set(key, { key, label, items: [] });
+    /* `orgId` rides on the bucket only when the grouping IS the company, so the
+     * header can print that company's rung without every other grouping having
+     * to carry a field it would never read. */
+    if (!buckets.has(key)) buckets.set(key, { key, label, items: [], orgId: group === 'company' ? asset.orgId : null });
     buckets.get(key).items.push(asset);
   }
   return [...buckets.values()].sort((a, b) => b.items.length - a.items.length);
 }
 
-function HardwareRow({ asset, models, locations, directory, onOpen }) {
+function HardwareRow({ asset, models, locations, directory, org, onOpen }) {
   const model = byId(models, asset.modelId);
   const meta = categoryMeta(model?.category);
   const warranty = warrantyState(asset);
@@ -703,6 +994,10 @@ function HardwareRow({ asset, models, locations, directory, onOpen }) {
               {warranty.key === 'expired' ? 'Out of warranty' : `${warranty.days}d cover`}
             </Chip>
           )}
+          {/* Whose it is, on every row and not only the client ones: a list that
+              marks the exceptions teaches the reader that unmarked means ours,
+              and that is the assumption a leak is made of. */}
+          <CompanyChip org={org} compact />
           <span className="hidden sm:flex items-center">
             <AssignedTo asset={asset} directory={directory} locations={locations} />
           </span>
@@ -750,7 +1045,23 @@ function ModelsGrid({ models, assets, directory, onPick }) {
  * Asset detail + check-in / check-out
  * ------------------------------------------------------------------ */
 
-function AssetDetail({ asset, models, locations, contracts, directory, currentUser, onClose }) {
+/**
+ * THE UNIT, AS ONE CARD.
+ *
+ * List → pop-up card → scroll as needed, and the same card serves the agent
+ * moving the machine and the person who asked about it. It is boiled down on
+ * purpose: what the thing IS, then what is true of it, then what it carries,
+ * then what has been said and done about it, and one decision in the footer.
+ *
+ * What was cut, and why. The two-column Assigned/Managed panel drew two large
+ * avatars to say what two lines of the fact grid already say — a fact that
+ * merely describes does not get a column of its own. The Unassigned banner was
+ * a fact, not an alert, so it is a fact now; the lost banner stays, because
+ * that one is a state somebody has to act on. The chain of custody opens at
+ * three events rather than all eleven: a card that scrolls is fine, a card you
+ * have to scroll past to reach the next block is not.
+ */
+function AssetDetail({ asset, models, locations, contracts, directory, currentUser, organizations, selfId, index, onClose }) {
   const { t } = useTheme();
   const [moving, setMoving] = useState(null);
   const [linking, setLinking] = useState(false);
@@ -760,6 +1071,9 @@ function AssetDetail({ asset, models, locations, contracts, directory, currentUs
   const owner = responsibleFor(asset, model);
   const contract = byId(contracts, asset.contractId);
   const site = byId(locations, asset.locationId);
+  const org = companyOf(organizations, asset.orgId);
+  const rung = rungOf(estateRung(org, selfId));
+  const external = !!org && org.id !== selfId;
   const movable = asset.status !== 'retired';
   const locked = !!moving || linking;
 
@@ -772,7 +1086,7 @@ function AssetDetail({ asset, models, locations, contracts, directory, currentUs
         size="modalLg"
         icon={meta.icon}
         title={`${asset.assetTag} — ${modelLabel(model)}`}
-        subtitle={`Serial ${asset.serial} · ${meta.label}`}
+        subtitle={`Serial ${asset.serial} · ${meta.label}${org ? ` · ${org.name}` : ''}`}
         footer={
           <>
             <span className={cx('text-xs', t.textMuted)}>
@@ -799,6 +1113,7 @@ function AssetDetail({ asset, models, locations, contracts, directory, currentUs
           <div className="flex items-center gap-2 flex-wrap">
             <EntityTag kind="hardware" />
             <StatusPill status={asset.status} />
+            <CompanyChip org={org} />
             {warranty && <Chip accent={warranty.hue} icon={ShieldCheck}>{warranty.label}</Chip>}
             {contract && <Chip accent="lime" icon={FileSignature}>{contract.name}</Chip>}
           </div>
@@ -809,97 +1124,44 @@ function AssetDetail({ asset, models, locations, contracts, directory, currentUs
             </Banner>
           )}
 
-          {!asset.assignmentType && (
-            <Banner accent="blue" icon={PackageOpen} title="Unassigned">
-              In stock at <strong className={t.text}>{site ? site.name : 'no recorded location'}</strong>.
-            </Banner>
-          )}
-
           <Card className={DENSITY.cardPad}>
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div>
-                <GroupLabel>Assigned to</GroupLabel>
-                <div className="mt-1.5">
-                  {asset.assignmentType === 'person' && asset.assignedToId ? (
-                    <div className="flex items-center gap-2.5">
-                      <Avatar name={personName(directory, asset.assignedToId)} size="lg" />
-                      <div className="min-w-0">
-                        <p className={cx('text-sm font-medium truncate', t.text)}>
-                          {personName(directory, asset.assignedToId)}
-                        </p>
-                        <p className={cx('text-xs truncate', t.textMuted)}>
-                          {byId(directory, asset.assignedToId)?.title || 'Employee'}
-                          {site ? ` · ${site.name}` : ''}
-                        </p>
-                      </div>
-                    </div>
-                  ) : asset.assignmentType === 'location' ? (
-                    <div className="flex items-center gap-2.5">
-                      <IconTile icon={locationTypeMeta(site?.type).icon} accent="emerald" />
-                      <div className="min-w-0">
-                        <p className={cx('text-sm font-medium truncate', t.text)}>{site ? site.name : 'Unknown site'}</p>
-                        <p className={cx('text-xs', t.textMuted)}>Shared device</p>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-2.5">
-                      <IconTile icon={PackageOpen} accent="gray" />
-                      <div className="min-w-0">
-                        <p className={cx('text-sm font-medium', t.text)}>Nobody</p>
-                        <p className={cx('text-xs', t.textMuted)}>In stock at {site ? site.name : 'unknown'}</p>
-                      </div>
-                    </div>
-                  )}
-                </div>
+            <Facts columns={3} items={[
+              { label: 'Held by', value: <AssignedTo asset={asset} directory={directory} locations={locations} />,
+                hint: asset.assignmentType === 'person' ? (byId(directory, asset.assignedToId)?.title || 'Employee')
+                  : asset.assignmentType === 'location' ? 'Shared device' : 'In stock' },
+              { label: 'Managed by', value: owner.id
+                ? <span className="flex items-center gap-1.5"><Avatar name={personName(directory, owner.id)} size="sm" />{personName(directory, owner.id)}</span>
+                : <span className={t.textMuted}>Nobody</span>,
+                hint: owner.id ? (owner.inherited ? 'Inherited from the model default' : 'Set on this unit') : null },
+              { label: 'Company', value: <CompanyChip org={org} />,
+                hint: external ? `Their access: ${rung.label}` : 'Our own unit' },
+              { label: 'Asset tag', value: <span className="font-mono">{asset.assetTag}</span> },
+              { label: 'Serial', value: <span className="font-mono">{asset.serial}</span> },
+              { label: 'Model', value: modelLabel(model), hint: model ? `${categoryMeta(model.category).label} · EOL ${fmtDate(model.eol)}` : null },
+              { label: 'Location', value: site ? <Chip accent="emerald" icon={MapPin}>{site.name}</Chip> : '—', hint: site?.address },
+              { label: 'Purchased', value: fmtDate(asset.purchaseDate), hint: asset.poNumber },
+              { label: 'Cost', value: fmtMoney(asset.cost), hint: asset.vendor },
+              { label: 'Warranty', value: fmtDate(asset.warrantyExpires), hint: warranty?.label },
+              { label: 'Contract', value: contract ? <Chip accent="lime" icon={FileSignature}>{contract.name}</Chip> : <span className={t.textMuted}>None on file</span>, hint: contract ? `Ends ${fmtDate(contract.endDate)}` : null },
+              { label: 'Catalog', value: <CatalogLinks ids={asset.catalogItemIds} onEdit={() => setLinking(true)} /> },
+            ]} />
+            {asset.notes && (
+              <p className={cx('text-sm mt-4 pt-3 border-t leading-relaxed', t.borderLight, t.textSecondary)}>
+                {asset.notes}
+              </p>
+            )}
+            {external && (
+              <div className={cx('mt-4 pt-3 border-t', t.borderLight)}>
+                <GrantLine org={org} selfId={selfId} />
               </div>
-              <div>
-                <GroupLabel>Managed by</GroupLabel>
-                <div className="mt-1.5">
-                  {owner.id ? (
-                    <div className="flex items-center gap-2.5">
-                      <Avatar name={personName(directory, owner.id)} size="lg" />
-                      <div className="min-w-0">
-                        <p className={cx('text-sm font-medium truncate', t.text)}>{personName(directory, owner.id)}</p>
-                        <p className={cx('text-xs truncate', t.textMuted)}>
-                          {byId(directory, owner.id)?.title || 'Owner'}
-                          {owner.inherited ? ' · inherited from the model default' : ' · set on this asset'}
-                        </p>
-                      </div>
-                    </div>
-                  ) : (
-                    <p className={cx('text-sm', t.textMuted)}>No owner recorded</p>
-                  )}
-                </div>
-              </div>
-            </div>
+            )}
           </Card>
 
-          <Section title="Record">
-            <Card className={DENSITY.cardPad}>
-              <Facts columns={3} items={[
-                { label: 'Asset tag', value: <span className="font-mono">{asset.assetTag}</span> },
-                { label: 'Serial', value: <span className="font-mono">{asset.serial}</span> },
-                { label: 'Model', value: modelLabel(model), hint: model ? `${categoryMeta(model.category).label} · EOL ${fmtDate(model.eol)}` : null },
-                { label: 'Purchased', value: fmtDate(asset.purchaseDate), hint: asset.poNumber },
-                { label: 'Cost', value: fmtMoney(asset.cost), hint: asset.vendor },
-                { label: 'Warranty', value: fmtDate(asset.warrantyExpires), hint: warranty?.label },
-                { label: 'Location', value: site ? <Chip accent="emerald" icon={MapPin}>{site.name}</Chip> : '—', hint: site?.address },
-                { label: 'Contract', value: contract ? <Chip accent="lime" icon={FileSignature}>{contract.name}</Chip> : <span className={t.textMuted}>None on file</span>, hint: contract ? `Ends ${fmtDate(contract.endDate)}` : null },
-                { label: 'Catalog', value: <CatalogLinks ids={asset.catalogItemIds} onEdit={() => setLinking(true)} /> },
-              ]} />
-              {asset.notes && (
-                <p className={cx('text-sm mt-4 pt-3 border-t leading-relaxed', t.borderLight, t.textSecondary)}>
-                  {asset.notes}
-                </p>
-              )}
-            </Card>
-          </Section>
+          <DependencyBlock asset={asset} index={index} organizations={organizations} models={models} />
 
           <WorkAboutAsset assetId={asset.id} />
 
-          <Section title="Chain of custody">
-            <HistoryTrail asset={asset} directory={directory} locations={locations} />
-          </Section>
+          <HistoryTrail asset={asset} directory={directory} locations={locations} />
         </div>
       </Modal>
 
@@ -1117,16 +1379,38 @@ function WorkAboutAsset({ assetId }) {
   );
 }
 
-function HistoryTrail({ asset, directory, locations }) {
+/**
+ * The chain of custody, newest first, opening at three.
+ *
+ * A unit with eleven movements pushed everything below it — the work about the
+ * record, the dependency block — off the bottom of the card. The recent
+ * movements are what somebody opening the record needs; the rest is history in
+ * the ordinary sense and stays one click away.
+ */
+function HistoryTrail({ asset, directory, locations, initial = 3 }) {
   const { t, a } = useTheme();
+  const [all, setAll] = useState(false);
   const events = [...(asset.history || [])].reverse();
   if (!events.length) {
     return <EmptyState icon={History} title="No movements recorded" />;
   }
+  const shown = all ? events : events.slice(0, initial);
   return (
     <Card>
+      <div className={cx('flex items-center gap-2 px-4 pt-3 pb-1')}>
+        <GroupLabel>Chain of custody</GroupLabel>
+        <span className={cx('text-[11px] tabular-nums', t.textMuted)}>
+          {events.length} {events.length === 1 ? 'movement' : 'movements'}
+        </span>
+        <span className="flex-1" />
+        {events.length > initial && (
+          <Button variant="ghost" size="xs" onClick={() => setAll(x => !x)}>
+            {all ? 'Show recent' : `Show all ${events.length}`}
+          </Button>
+        )}
+      </div>
       <div className={cx('divide-y', t.divideSoft)}>
-        {events.map(event => {
+        {shown.map(event => {
           const meta = ACTION[event.action] || { label: event.action, icon: History, hue: 'gray' };
           const c = a(meta.hue);
           const to = event.toType === 'person' ? personName(directory, event.toId)
@@ -1324,7 +1608,7 @@ function MoveModal({ asset, mode, locations, directory, currentUser, onClose }) 
  * SOFTWARE
  * ------------------------------------------------------------------ */
 
-function SoftwareTab({ licenses, locations, contracts, directory, openId, tabs }) {
+function SoftwareTab({ licenses, locations, contracts, directory, organizations, selfId, openId, tabs }) {
   const [filters, setFilters] = useState({});
   const [q, setQ] = useState('');
   const open = openId ? byId(licenses, openId) : null;
@@ -1448,7 +1732,7 @@ function SoftwareTab({ licenses, locations, contracts, directory, openId, tabs }
 
       {open && (
         <LicenseDetail license={open} position={licensePosition(open)} locations={locations}
-          contracts={contracts} directory={directory}
+          contracts={contracts} directory={directory} organizations={organizations} selfId={selfId}
           onClose={() => navigate('assets', 'software')} />
       )}
     </>
@@ -1487,7 +1771,15 @@ function LicenseRow({ license, position, contracts, onOpen }) {
   );
 }
 
-function LicenseDetail({ license, position, locations, contracts, directory, onClose }) {
+/**
+ * THE LICENCE, AS ONE CARD.
+ *
+ * Boiled down where it was saying the same thing twice: the position was a chip
+ * in the header row, a fact in the grid and a banner above both. One statement
+ * per fact — the chip names it, the banner is kept only when there is money at
+ * stake and an action to take about it, and the grid drops the duplicate.
+ */
+function LicenseDetail({ license, position, locations, contracts, directory, organizations, selfId, onClose }) {
   const { t } = useTheme();
   const meta = POSITION[position.key];
   const contract = byId(contracts, license.contractId);
@@ -1499,6 +1791,7 @@ function LicenseDetail({ license, position, locations, contracts, directory, onC
    * has to stop dismissing itself while one is open. */
   const [releasing, setReleasing] = useState(null);
   const locked = buying || linking || !!releasing;
+  const org = companyOf(organizations, license.orgId);
 
   return (
     <>
@@ -1536,6 +1829,7 @@ function LicenseDetail({ license, position, locations, contracts, directory, onC
           <div className="flex items-center gap-2 flex-wrap">
             <EntityTag kind="software" />
             <PositionChip position={position} />
+            <CompanyChip org={org} />
             <Chip accent="violet">{LICENSE_MODEL[license.licenseModel]?.label}</Chip>
             <Chip accent="blue">{licenseTerm(license.contractType)}</Chip>
             {renewal != null && <DaysChip days={renewal} label={`Renews ${fmtDate(license.renewalDate)}`} />}
@@ -1557,8 +1851,8 @@ function LicenseDetail({ license, position, locations, contracts, directory, onC
           <Card className={DENSITY.cardPad}>
             <Facts columns={3} items={[
               { label: 'Seats owned', value: license.seatsOwned == null ? 'Unlimited' : license.seatsOwned },
-              { label: 'Seats assigned', value: position.assigned },
-              { label: 'Position', value: <PositionChip position={position} /> },
+              { label: 'Seats assigned', value: position.assigned,
+                hint: position.key === 'site' ? 'Recorded for visibility — a site licence has no seat limit' : null },
               { label: 'Cost per seat', value: fmtMoney(license.costPerSeat), hint: 'Annual' },
               { label: 'Annual spend', value: fmtMoney(annualSpend(license)), hint: license.seatsOwned == null ? 'Flat site fee' : 'Seats × cost' },
               { label: 'Renews', value: fmtDate(license.renewalDate), hint: renewal != null ? `${renewal} days away` : null },
@@ -1765,7 +2059,10 @@ function SeatPurchaseModal({ license, position, onClose }) {
       isExternal: false,
       requesterId: st.currentUser?.id || null,
       contactId: null,
-      orgId: null,
+      /* EVERY RECORD LANDS IN EXACTLY ONE COMPANY. A staff request is not a
+       * ticket with no company — it is one of the operator's own, and writing
+       * null here is the old `isExternal` flag coming back as an absence. */
+      orgId: selfOrgId(),
       /* Typed by the person holding the estate, not submitted through the
        * portal — the record must not claim to be a portal submission. */
       source: 'agent',
@@ -1846,7 +2143,7 @@ function SeatPurchaseModal({ license, position, onClose }) {
  * LOCATIONS
  * ------------------------------------------------------------------ */
 
-function LocationsTab({ locations, assets, models, directory, openId, tabs }) {
+function LocationsTab({ locations, assets, models, directory, organizations, openId, tabs }) {
   const [collapsed, setCollapsed] = useState({});
   const [q, setQ] = useState('');
   const open = openId ? byId(locations, openId) : null;
@@ -1937,7 +2234,8 @@ function LocationsTab({ locations, assets, models, directory, openId, tabs }) {
 
       {open && (
         <LocationDetail location={open} locations={locations} assets={assets} models={models}
-          directory={directory} counts={counts} onClose={() => navigate('assets', 'locations')} />
+          directory={directory} organizations={organizations} counts={counts}
+          onClose={() => navigate('assets', 'locations')} />
       )}
     </>
   );
@@ -1992,7 +2290,20 @@ function LocationBranch({ node, locations, counts, depth, collapsed, visible, on
   );
 }
 
-function LocationDetail({ location, locations, assets, models, directory, counts, onClose }) {
+/**
+ * THE SITE, AS ONE CARD.
+ *
+ * Boiled down from three stacked lists — shared, held by people, in stock — to
+ * one list of what is here, in that order, with the split stated once above it.
+ * Three headings for one collection was the vertical three-pane page in
+ * disguise: the reader had to hold three lists in their head to answer "what is
+ * at this site", which is the only question the card is open to answer.
+ *
+ * The cage is now the clearest example of why the company chip is on every row:
+ * Elk Grove holds Northwind's own hosts and eight units belonging to three
+ * clients, in the same cabinets.
+ */
+function LocationDetail({ location, locations, assets, models, directory, organizations, counts, onClose }) {
   const { t } = useTheme();
   const meta = locationTypeMeta(location.type);
   const scope = withDescendants(locations, location.id);
@@ -2003,6 +2314,14 @@ function LocationDetail({ location, locations, assets, models, directory, counts
   const stock = here.filter(a => !a.assignmentType);
   const kids = childrenOf(locations, location.id);
   const rolled = counts.rolled.get(location.id) || { total: 0, value: 0 };
+
+  /* Shared, then held, then stock — the same order the three headings used to
+   * impose, kept as an ordering rather than as three lists. */
+  const ordered = [...shared, ...personal, ...stock];
+
+  const companiesHere = [...new Set(here.map(a => a.orgId).filter(Boolean))]
+    .map(id => companyOf(organizations, id))
+    .filter(Boolean);
 
   return (
     <Modal
@@ -2033,6 +2352,14 @@ function LocationDetail({ location, locations, assets, models, directory, counts
             { label: 'Timezone', value: location.timezone || '—' },
             { label: 'Desks', value: location.seats == null ? '—' : location.seats },
             { label: 'Sites below', value: kids.length ? <ChipGroup items={kids.map(k => k.name)} accent="emerald" icon={MapPin} max={3} /> : <span className={t.textMuted}>None</span> },
+            /* Which companies have kit at this site. On every Northwind office
+             * it reads as one chip and costs nothing; on the cage it is the
+             * whole point. */
+            { label: 'Companies here',
+              value: companiesHere.length
+                ? <span className="flex items-center gap-1.5 flex-wrap">{companiesHere.map(org => <CompanyChip key={org.id} org={org} compact />)}</span>
+                : <span className={t.textMuted}>None</span>,
+              hint: companiesHere.length > 1 ? `${here.length} units across ${companiesHere.length} companies` : null },
           ]} />
           {location.notes && (
             <p className={cx('text-sm mt-4 pt-3 border-t leading-relaxed', t.borderLight, t.textSecondary)}>
@@ -2041,46 +2368,37 @@ function LocationDetail({ location, locations, assets, models, directory, counts
           )}
         </Card>
 
-        {shared.length > 0 && (
-          <Section title="Shared — assigned to this place">
-            <div className={DENSITY.rowGap}>
-              {shared.map(asset => (
-                <MiniAssetRow key={asset.id} asset={asset} models={models} directory={directory} />
-              ))}
-            </div>
-          </Section>
-        )}
-
-        {personal.length > 0 && (
-          <Section title="Held by people based here">
-            <div className={DENSITY.rowGap}>
-              {personal.map(asset => (
-                <MiniAssetRow key={asset.id} asset={asset} models={models} directory={directory} />
-              ))}
-            </div>
-          </Section>
-        )}
-
-        {stock.length > 0 && (
-          <Section title="Unassigned stock at this site">
-            <div className={DENSITY.rowGap}>
-              {stock.map(asset => (
-                <MiniAssetRow key={asset.id} asset={asset} models={models} directory={directory} />
-              ))}
-            </div>
-          </Section>
-        )}
-
-        {here.length === 0 && (
+        {here.length === 0 ? (
           <EmptyState icon={Boxes} title="Nothing parked here"
             hint={kids.length ? 'The assets sit at the sites beneath it.' : null} />
+        ) : (
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <GroupLabel>What sits here</GroupLabel>
+              <span className={cx('text-[11px]', t.textMuted)}>
+                {shared.length} shared · {personal.length} held by people · {stock.length} in stock
+              </span>
+            </div>
+            <div className={DENSITY.rowGap}>
+              {ordered.map(asset => (
+                <MiniAssetRow key={asset.id} asset={asset} models={models} directory={directory}
+                  org={companyOf(organizations, asset.orgId)} />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {below.length > 0 && (
+          <p className={cx('text-xs', t.textMuted)}>
+            {below.length} more {below.length === 1 ? 'unit sits' : 'units sit'} at the sites beneath this one.
+          </p>
         )}
       </div>
     </Modal>
   );
 }
 
-function MiniAssetRow({ asset, models, directory }) {
+function MiniAssetRow({ asset, models, directory, org }) {
   const model = byId(models, asset.modelId);
   const meta = categoryMeta(model?.category);
   return (
@@ -2091,7 +2409,12 @@ function MiniAssetRow({ asset, models, directory }) {
       subtitle={asset.assignmentType === 'person'
         ? `Held by ${personName(directory, asset.assignedToId)}`
         : asset.assignmentType === 'location' ? (asset.notes || 'Shared device') : 'In stock'}
-      meta={<StatusPill status={asset.status} />}
+      meta={
+        <>
+          <CompanyChip org={org} compact />
+          <StatusPill status={asset.status} />
+        </>
+      }
       onClick={() => navigate('assets', 'hardware', asset.id)}
     />
   );
@@ -2101,7 +2424,7 @@ function MiniAssetRow({ asset, models, directory }) {
  * CONTRACTS
  * ------------------------------------------------------------------ */
 
-function ContractsTab({ contracts, assets, models, directory, openId, tabs }) {
+function ContractsTab({ contracts, assets, models, directory, organizations, selfId, openId, tabs }) {
   const [q, setQ] = useState('');
   const open = openId ? byId(contracts, openId) : null;
 
@@ -2123,6 +2446,11 @@ function ContractsTab({ contracts, assets, models, directory, openId, tabs }) {
   const dueSoon = decorated.filter(d => d.days >= 0 && d.days <= 90);
   const exposure = dueSoon.reduce((n, d) => n + (d.contract.value || 0), 0);
 
+  /* Sold and bought, derived from the company on the row — a support agreement
+   * with a client and a support agreement with a vendor are the same shape of
+   * paper pointing in opposite directions, and the list has to say which. */
+  const soldCount = contracts.filter(c => c.orgId && c.orgId !== selfId).length;
+
   return (
     <>
       <ModuleHeader
@@ -2131,7 +2459,7 @@ function ContractsTab({ contracts, assets, models, directory, openId, tabs }) {
         accent="lime"
         title="Assets"
         subtitle={subsetLabel(renewals.length + visible.length, contracts.length,
-          `${contracts.length} agreements · ${dueSoon.length} renewing in 90 days · ${fmtMoney(exposure)} at renewal`)}
+          `${contracts.length} agreements · ${contracts.length - soldCount} bought · ${soldCount} sold to clients · ${dueSoon.length} renewing in 90 days · ${fmtMoney(exposure)} at renewal`)}
         nav={tabs}
         filterBar={
           <FilterBar
@@ -2168,9 +2496,12 @@ function ContractsTab({ contracts, assets, models, directory, openId, tabs }) {
                   icon={FileSignature}
                   onClick={() => navigate('assets', 'contracts', contract.id)}
                   title={contract.name}
-                  subtitle={`${contract.vendor} · ${CONTRACT_TYPE[contract.type] || contract.type} · ${fmtDate(contract.startDate)} → ${fmtDate(contract.endDate)}`}
+                  subtitle={`${contract.orgId && contract.orgId !== selfId ? 'Sold to' : 'Bought from'} ${contract.vendor} · ${CONTRACT_TYPE[contract.type] || contract.type} · ${fmtDate(contract.startDate)} → ${fmtDate(contract.endDate)}`}
                   meta={
                     <>
+                      {contract.orgId && contract.orgId !== selfId && (
+                        <CompanyChip org={companyOf(organizations, contract.orgId)} compact />
+                      )}
                       <Chip accent="lime" icon={CircleDollarSign}>{fmtMoney(contract.value)}</Chip>
                       {contract.autoRenew
                         ? <Chip accent="violet">Auto-renews</Chip>
@@ -2188,6 +2519,7 @@ function ContractsTab({ contracts, assets, models, directory, openId, tabs }) {
 
       {open && (
         <ContractDetail contract={open} assets={assets} models={models} directory={directory}
+          organizations={organizations} selfId={selfId}
           onClose={() => navigate('assets', 'contracts')} />
       )}
     </>
@@ -2228,13 +2560,28 @@ function RenewalCard({ contract, days, noticeBy, noticeDays, directory, onOpen }
   );
 }
 
-function ContractDetail({ contract, assets, models, directory, onClose }) {
+/**
+ * THE AGREEMENT, AS ONE CARD.
+ *
+ * Two lists became one. "Licences covered" and "Assets covered" were two
+ * headings over the same question — what is this paper responsible for — and a
+ * reader counting the exposure had to add two numbers up themselves. One list,
+ * one count, and the row's own accent still says which kind it is.
+ *
+ * The card also states which SIDE of the agreement this is. There is no
+ * `direction` field and there does not need to be one: an agreement whose
+ * company is a client is one we sold, an agreement whose company is our own is
+ * one we bought. The counterparty is the other party either way.
+ */
+function ContractDetail({ contract, assets, models, directory, organizations, selfId, onClose }) {
   const { t } = useTheme();
   const days = daysUntil(contract.endDate);
   const noticeBy = addDays(contract.endDate, -(contract.noticeDays || 0));
   const noticeDays = daysUntil(noticeBy);
   const covered = (contract.assetIds || []).map(id => byId(assets, id)).filter(Boolean);
   const licenses = (contract.licenseIds || []).map(id => byId(assets, id)).filter(Boolean);
+  const org = companyOf(organizations, contract.orgId);
+  const sold = !!org && org.id !== selfId;
 
   return (
     <Modal
@@ -2244,11 +2591,11 @@ function ContractDetail({ contract, assets, models, directory, onClose }) {
       size="modalLg"
       icon={FileSignature}
       title={contract.name}
-      subtitle={`${contract.vendor} · ${CONTRACT_TYPE[contract.type] || contract.type}`}
+      subtitle={`${sold ? 'Sold to' : 'Bought from'} ${contract.vendor} · ${CONTRACT_TYPE[contract.type] || contract.type}`}
       footer={
         <>
           <span className={cx('text-xs', t.textMuted)}>
-            {covered.length} assets and {licenses.length} licences covered
+            {covered.length + licenses.length} {covered.length + licenses.length === 1 ? 'record' : 'records'} covered
           </span>
           <Button variant="soft" accent="lime" onClick={onClose}>Done</Button>
         </>
@@ -2258,6 +2605,7 @@ function ContractDetail({ contract, assets, models, directory, onClose }) {
         <div className="flex items-center gap-2 flex-wrap">
           <EntityTag kind="contract" />
           <StatusPill status={contract.status === 'active' ? 'published' : 'archived'} />
+          {sold && <CompanyChip org={org} />}
           <DaysChip days={days} label={`Ends ${fmtDate(contract.endDate)}`} />
           {contract.autoRenew ? <Chip accent="violet">Auto-renews</Chip> : <Chip accent="gray">Manual renewal</Chip>}
         </div>
@@ -2273,12 +2621,16 @@ function ContractDetail({ contract, assets, models, directory, onClose }) {
 
         <Card className={DENSITY.cardPad}>
           <Facts columns={3} items={[
-            { label: 'Vendor', value: contract.vendor },
+            { label: sold ? 'Client' : 'Vendor', value: contract.vendor,
+              hint: sold ? 'We sold this agreement' : 'We bought this agreement' },
             { label: 'Type', value: CONTRACT_TYPE[contract.type] || contract.type },
             { label: 'Owner', value: <span className="flex items-center gap-1.5"><Avatar name={personName(directory, contract.ownerId)} size="sm" />{personName(directory, contract.ownerId)}</span> },
             { label: 'Term', value: `${fmtDate(contract.startDate)} → ${fmtDate(contract.endDate)}` },
             { label: 'Value', value: fmtMoney(contract.value) },
             { label: 'Notice period', value: `${contract.noticeDays} days`, hint: `Decide by ${fmtDate(noticeBy)}` },
+            contract.includedHoursPerMonth
+              ? { label: 'Time included', value: `${contract.includedHoursPerMonth}h a month`, hint: 'Work beyond it is billable' }
+              : null,
           ]} />
           {contract.notes && (
             <p className={cx('text-sm mt-4 pt-3 border-t leading-relaxed', t.borderLight, t.textSecondary)}>
@@ -2287,8 +2639,17 @@ function ContractDetail({ contract, assets, models, directory, onClose }) {
           )}
         </Card>
 
-        {licenses.length > 0 && (
-          <Section title="Licences covered">
+        {covered.length + licenses.length === 0 ? (
+          <EmptyState icon={Link2} title="Nothing linked to this agreement"
+            hint="Link the assets or licences it covers." />
+        ) : (
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <GroupLabel>What it covers</GroupLabel>
+              <span className={cx('text-[11px]', t.textMuted)}>
+                {covered.length} {covered.length === 1 ? 'unit' : 'units'} · {licenses.length} {licenses.length === 1 ? 'licence' : 'licences'}
+              </span>
+            </div>
             <div className={DENSITY.rowGap}>
               {licenses.map(lic => {
                 const pos = licensePosition(lic);
@@ -2300,23 +2661,12 @@ function ContractDetail({ contract, assets, models, directory, onClose }) {
                     onClick={() => navigate('assets', 'software', lic.id)} />
                 );
               })}
-            </div>
-          </Section>
-        )}
-
-        {covered.length > 0 && (
-          <Section title="Assets covered">
-            <div className={DENSITY.rowGap}>
               {covered.map(asset => (
-                <MiniAssetRow key={asset.id} asset={asset} models={models} directory={directory} />
+                <MiniAssetRow key={asset.id} asset={asset} models={models} directory={directory}
+                  org={companyOf(organizations, asset.orgId)} />
               ))}
             </div>
-          </Section>
-        )}
-
-        {covered.length === 0 && licenses.length === 0 && (
-          <EmptyState icon={Link2} title="Nothing linked to this agreement"
-            hint="Link the assets or licences it covers." />
+          </div>
         )}
       </div>
     </Modal>

@@ -295,6 +295,80 @@ const ITEMS = {
   ['cat-i-storefront-not-listed']: { id: 'cat-i-storefront-not-listed', type: 'item', name: 'Not listed', description: 'Describe the problem in your own words — a person reads it and routes it by hand.', subformIds: [SF.STOREFRONT_BUG], audience: 'external' },
 };
 
+/* ==================================================================== *
+ * NORTHWIND STOREFRONT — THE RELEASE LOG
+ *
+ * A product root carries a `version`. Every field change made after a version
+ * was published is recorded on the node it changed, as a `revisions` entry with
+ * the value it moved FROM and the value it moved TO.
+ *
+ * WHY A LOG AND NOT A SNAPSHOT. A child company reads this branch through
+ * inheritance: it stores only the fields it overrode and every other field is
+ * read from Northwind live (Rule 0's shape, applied to placements). The moment
+ * a child can be BEHIND a version, "read live" has to mean "read the value as
+ * of the version this child holds" — otherwise `Behind by 1` is decoration and
+ * the push writes nothing. The log makes that a rewind: start from the current
+ * value and walk back every revision newer than the version the child holds.
+ * Nothing is copied, nothing is stored twice, and the release preview is a
+ * derivation rather than a diff of two snapshots.
+ *
+ * v3 → v4 is 7 field changes across 6 nodes plus 1 new item, published
+ * 15 Aug 2026 16:20 by Lisa Park. The `from` values below are v3's — the values
+ * the seed carried before this block ran.
+ * ==================================================================== */
+
+const V4_AT = '2026-08-15T16:20:00';
+const V4_BY = 'usr-lisa';
+
+/** One field change, applied to the item and recorded on it. */
+function revise(itemId, field, to, note) {
+  const item = ITEMS[itemId];
+  if (!item) throw new Error(`catalog seed: v4 revises unknown item "${itemId}"`);
+  const from = item[field] === undefined ? null : item[field];
+  item[field] = to;
+  item.revisions = [...(item.revisions || []), { version: 4, field, from, to, at: V4_AT, byId: V4_BY, note: note || null }];
+}
+
+/* 1 · the failure mode customers actually hit was missing from the wording */
+revise('cat-i-import-catalog', 'description',
+  'Rows rejected on validation, variants collapsed into one, images that never attached, or an import that stalls above 20,000 rows.');
+/* 2 · the setup guide stopped being the right answer to a failed import */
+revise('cat-i-import-catalog', 'knowledgeIds', [KB.IMPORT_CATALOG]);
+/* 3 · a broken import is a bug report, not an integration question */
+revise(CAT.I_STOREFRONT_SETUP, 'subformIds', [SF.INTEGRATION_HELP, SF.STOREFRONT_BUG]);
+/* 4 · duty was the third thing people meant by "tax" */
+revise('cat-i-tax-shipping', 'name', 'Tax, duty or shipping rates wrong at checkout');
+/* 5 · the last node in this branch that was shown to staff as well */
+revise('cat-i-status-incidents', 'audience', 'external');
+/* 6 · webhooks were the cause behind a third of these */
+revise('cat-i-api-errors', 'knowledgeIds', [KB.API_KEYS, KB.SLA_EXPLAINED, KB.WEBHOOK_SETUP]);
+/* 7 · it ran second in the portal all summer and was not marked */
+revise('cat-i-store-slow', 'popular', true);
+
+/* + · the one new item. `sinceVersion` is what gates it: a company still
+ *     holding v3 does not see this row, and takes it when it takes v4. */
+ITEMS[CAT.I_IMPORT_STALLS] = {
+  id: CAT.I_IMPORT_STALLS,
+  type: 'item',
+  name: 'Import stalls above 20,000 rows',
+  description: 'The import reaches about 40% on files above 20,000 rows and stops without an error.',
+  knowledgeIds: [KB.IMPORT_CATALOG],
+  subformIds: [SF.STOREFRONT_BUG],
+  audience: 'external',
+  sinceVersion: 4,
+};
+
+/**
+ * The release, named so the push-down screen can print what it is sending
+ * without recomputing it from the tree.
+ */
+export const STOREFRONT_RELEASE = {
+  productId: CAT.P_STOREFRONT,
+  version: 4,
+  publishedAt: V4_AT,
+  publishedById: V4_BY,
+};
+
 /**
  * A subcategory holds REFERENCES, so one item can appear under several.
  *
@@ -398,8 +472,15 @@ export const CATALOG = [
     name: 'Northwind Storefront',
     description: 'The commerce platform Northwind sells. This branch is what customers see in the help centre and the portal.',
     audience: 'external',
+    /* The only versioned product, because it is the only one a client company
+     * has ever been given. A version is what a push sends and what a child
+     * holds; the six subcategory and item revisions above are what moved
+     * between v3 and v4. */
+    version: 4,
+    publishedAt: V4_AT,
+    publishedById: V4_BY,
     children: [
-      sub('cat-s-getting-started', 'Getting started', 'The first two weeks of a new customer. Deflection here is worth more than anywhere else in the catalog.', 'external', [CAT.I_STOREFRONT_SETUP, 'cat-i-import-catalog', 'cat-i-domain', 'cat-i-invite-team', 'cat-i-theme', 'cat-i-tax-shipping', 'cat-i-getting-started-not-listed']),
+      sub('cat-s-getting-started', 'Getting started', 'The first two weeks of a new customer. Deflection here is worth more than anywhere else in the catalog.', 'external', [CAT.I_STOREFRONT_SETUP, 'cat-i-import-catalog', CAT.I_IMPORT_STALLS, 'cat-i-domain', 'cat-i-invite-team', 'cat-i-theme', 'cat-i-tax-shipping', 'cat-i-getting-started-not-listed']),
       sub('cat-s-payments-billing', 'Payments & billing', 'Money in from shoppers, and money out to Northwind. Two different things customers routinely conflate.', 'external', [CAT.I_PAYMENTS, 'cat-i-payout-missing', 'cat-i-refund-dispute', CAT.I_BILLING, 'cat-i-plans-seats', 'cat-i-billing-contact', 'cat-i-payments-not-listed']),
       sub('cat-s-integrations', 'Integrations & API', 'Where customer developers land. Deep-linked from the API docs.', 'external', ['cat-i-storefront-api-keys', 'cat-i-api-errors', 'cat-i-webhooks', 'cat-i-orders-not-syncing', 'cat-i-inventory-sync', 'cat-i-data-export', 'cat-i-integrations-not-listed']),
       sub('cat-s-problems-feedback', 'Problems & feedback', 'The intake side of external support — bugs, outages and the feature pipeline.', 'external', ['cat-i-report-bug', 'cat-i-checkout-failing', 'cat-i-store-slow', 'cat-i-status-incidents', 'cat-i-sla-credit', 'cat-i-feature-request', 'cat-i-problems-not-listed']),

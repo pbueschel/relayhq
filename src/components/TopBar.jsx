@@ -15,6 +15,9 @@ const SECTION_LABEL = {
   workspace: ['Work', 'My Workspace'], projects: ['Work', 'Projects'],
   approvals: ['Service', 'Approvals'], changes: ['Service', 'Changes'],
   problems: ['Service', 'Problems'],
+  /* The breadcrumb is the ADDRESS. Without these two the Clients group told
+   * the reader they were standing in the workspace. */
+  companies: ['Clients', 'Companies'], proposals: ['Clients', 'Proposals'],
   catalog: ['Content', 'Products & Services'], servicecatalog: ['Content', 'Service Catalog'],
   knowledge: ['Content', 'Knowledge'], learning: ['Content', 'Learning'],
   forms: ['Content', 'Forms'],

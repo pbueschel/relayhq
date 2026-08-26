@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback, useLayoutEffect } from 'react';
 import {
   LayoutGrid, Inbox, CheckSquare, Stamp, GraduationCap, Layers, Plus, Filter,
   AlertTriangle, AlertCircle, Clock, ChevronDown, ChevronUp, MessageSquare, Lock, Globe,
@@ -7,24 +7,27 @@ import {
   Tag, Play, Crown, MapPin, ShieldCheck, Check, CornerDownRight, Briefcase,
   MonitorSmartphone, Star, Pause, Trash2, X, Hash, Target, ShoppingCart,
   BookOpen, Monitor, Key,
+  Eye, EyeOff, Ban, Coins, FileSignature,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON, DENSITY, PRIORITY, STATUS,
   SLA_STATE, statusMeta, priorityMeta, entityHue,
   Button, IconButton, Chip, ChipGroup, StatusPill, PriorityFlag,
   EntityTag, Avatar, EmptyState, Card, Panel, Section, GroupLabel,
+  Monogram, CompanyCell,
   ListRow, Stat, Banner, Divider,
   Field, Input, Textarea, Select, Checkbox, TileGroup, SearchInput,
   Modal, Menu, MenuItem, MenuLabel, FilterPill,
   LensBar, SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
-  CONTROL_H, CONTROL_R,
+  CONTROL_H, CONTROL_R, useDismiss,
 } from '@/ds';
-import { useStore, patchIn, addTo, uid, NOW } from '@/store/store.js';
+import { useStore, patchIn, addTo, selfOrgId, uid, nowISO, NOW } from '@/store/store.js';
 import { navigate } from '@/lib/router.js';
 import { canDecide, decide, progress, startApproval, matchingPolicies } from '@/lib/approvals.js';
 import { raiseServiceRequest, nextTicketKey } from '@/lib/servicerequest.js';
 import { resolveSlaPolicy } from '@/lib/sla.js';
+import { RUNG, TYPE_LABEL, canSee, grantCellOf } from '@/lib/grants.js';
 import { readsBy, creditOf } from '@/lib/reads.js';
 import { LOC } from '@/store/seed/ids.js';
 
@@ -86,6 +89,11 @@ const LENSES = [
   { value: 'tasks', scopeNoun: 'tasks',     label: 'Tasks',      icon: CheckSquare,   accent: 'teal',   kinds: ['task', 'projectTask'] },
   { value: 'approvals', scopeNoun: 'approvals', label: 'Approvals',  icon: Stamp,         accent: 'amber',  kinds: ['approval'] },
   { value: 'learning', scopeNoun: 'lessons',  label: 'Learning',   icon: GraduationCap, accent: 'indigo', kinds: ['learning'] },
+  /* TIME IS A LENS AND IT IS NOT A GRANT ROW. The four grant rows say what a
+   * company may see of its own records; time is the operator's labour on them,
+   * and it counts entries rather than work items — which is why `kinds` is
+   * empty and the desk beneath it is a different list. */
+  { value: 'time', scopeNoun: 'entries',      label: 'Time',       icon: Timer,         accent: 'lime',   kinds: [] },
 ];
 
 
@@ -150,6 +158,231 @@ const PAUSED_STATUSES = ['pending', 'on_hold'];
 const TICKET_SUBS = ['ticket', 'tickets'];
 const TASK_SUBS = ['task', 'tasks'];
 
+/* A lens is also an address. `#/workspace/time` opens the Time lens, which is
+ * what makes the roll-up linkable from anywhere that has a reason to send
+ * somebody to it — and what lets a gate assert it renders. */
+const LENS_SUBS = ['all', 'tickets', 'tasks', 'approvals', 'learning', 'time'];
+
+/* ==================================================================== *
+ * THE COMPANY DIMENSION
+ *
+ * The desk shows work across companies, so every row has to say whose work it
+ * is and what this desk is allowed to do with it. A company is an
+ * `organizations` row with a nullable `parentId`; the operator is the one row
+ * with no parent and `settings.selfOrgId` points at it.
+ *
+ * THE GRANT READS BOTH WAYS. It lives on the child's own row, which makes it
+ * the child's consent rather than a permission asserted from nowhere — and a
+ * consent bounds what the operator may DO on the client's records exactly as it
+ * bounds what the client may SEE of the operator's. A company at `read` is a
+ * company whose tickets can be opened and not worked; a company at `count` is
+ * one that contributes a number and no rows.
+ * ==================================================================== */
+
+/**
+ * The four rungs as the UI says them. The lowercase code form never renders.
+ *
+ * BOTH MAPS ARE DERIVED FROM `src/lib/grants.js`'s `RUNG` rather than spelled a
+ * second time. They were typed out here first, which is how this desk came to
+ * call the third rung "Catalog" while the company card called it
+ * "Catalog & config" and coloured `count` gray where two other screens
+ * coloured it slate. A boundary re-spelled per screen is a boundary that
+ * disagrees with itself on the screen nobody checked.
+ */
+const GRANT_LABEL = Object.fromEntries(Object.entries(RUNG).map(([k, v]) => [k, v.label]));
+const GRANT_RANK = Object.fromEntries(Object.entries(RUNG).map(([k, v]) => [k, v.rank]));
+
+/**
+ * Which grant row governs a record type on this desk.
+ *
+ * Training is deliberately absent: an enrolment is not a grant row — a learner
+ * at a client company is enrolled by name, not by a permission — so a learning
+ * row is never redacted and never marked read-only.
+ */
+const GRANT_TYPE_FOR_KIND = { ticket: 'tickets', task: 'projects', projectTask: 'projects' };
+
+/** The three access states the desk draws, and the words for them. */
+const ACCESS_META = {
+  /* `ours` is not a rung — it is the absence of one — so it keeps its own hue.
+   * The three that ARE rungs take their word and their colour from `RUNG`. */
+  ours:  { value: 'ours',  label: 'Ours',            icon: Building2, hue: 'slate' },
+  work:  { value: 'work',  label: RUNG.work.label,   icon: Check,     hue: RUNG.work.accent },
+  read:  { value: 'read',  label: RUNG.read.label,   icon: Eye,       hue: RUNG.read.accent },
+  count: { value: 'count', label: RUNG.count.label,  icon: Hash,      hue: RUNG.count.accent },
+};
+
+function companyOf(data, orgId) {
+  return (data.organizations || []).find(o => o.id === orgId) || null;
+}
+
+/**
+ * What this desk may do with one record, and who agreed to it.
+ * The operator's own work always answers `work` and carries no grant, because
+ * Northwind does not grant itself access to its own records.
+ */
+function accessFor(data, orgId, kind) {
+  const org = companyOf(data, orgId);
+  const self = !!orgId && orgId === data.settings?.selfOrgId;
+  const type = GRANT_TYPE_FOR_KIND[kind] || null;
+  if (self || !org) return { org, self: true, level: 'work', type, by: null, at: null };
+  if (!type) return { org, self: false, level: 'work', type: null, by: null, at: null };
+  /* The rung comes from the shared selector, never from a second read of
+   * `org.grants` — one question, one answer, on every screen that asks it. */
+  const cell = grantCellOf(data, orgId, type);
+  return { org, self: false, level: canSee(data, orgId, type), type, by: cell?.by || null, at: cell?.at || null };
+}
+
+/** The filter value an access state answers to. */
+function accessBucket(access) {
+  if (!access) return null;
+  if (access.self) return 'ours';
+  return access.level === 'none' ? null : access.level;
+}
+
+/** The sentence that says who agreed to this, and when. */
+function grantStamp(data, access) {
+  if (!access || access.self || !access.org) return null;
+  const who = (data.contacts || []).find(c => c.id === access.by);
+  const label = GRANT_LABEL[access.level] || GRANT_LABEL.none;
+  if (!who) return `${access.org.name} shares tickets at ${label}.`;
+  return `${access.org.name} shares tickets at ${label}. Granted by ${who.name}${access.at ? `, ${fmtDate(access.at)}` : ''}.`;
+}
+
+/* ==================================================================== *
+ * Minutes — the one place a duration is spelled
+ * ==================================================================== */
+
+/** 95 → "1h 35m". A zero is "0h 00m" so a column of times stays a column. */
+function fmtMins(mins) {
+  const n = Math.max(0, Math.round(Number(mins) || 0));
+  const h = Math.floor(n / 60);
+  const m = n % 60;
+  if (!h) return `${m}m`;
+  return m ? `${h}h ${String(m).padStart(2, '0')}m` : `${h}h`;
+}
+
+/**
+ * What a person types into the duration box: `45m`, `0:45`, `.75h`, `90`.
+ * Returns whole minutes, or null when the string does not resolve — an inert
+ * button on an unparseable duration beats a silent zero-minute entry.
+ */
+function parseDuration(text) {
+  const raw = String(text || '').trim().toLowerCase();
+  if (!raw) return null;
+  const clock = raw.match(/^(\d+):([0-5]?\d)$/);
+  if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
+  const hm = raw.match(/^(?:(\d+(?:\.\d+)?)\s*h)?\s*(?:(\d+(?:\.\d+)?)\s*m)?$/);
+  if (hm && (hm[1] || hm[2])) return Math.round((Number(hm[1] || 0)) * 60 + Number(hm[2] || 0));
+  const dotted = raw.match(/^(\.\d+|\d+(?:\.\d+)?)\s*h$/);
+  if (dotted) return Math.round(Number(dotted[1]) * 60);
+  const bare = raw.match(/^\d+$/);
+  if (bare) return Number(bare[0]);
+  return null;
+}
+
+/* ==================================================================== *
+ * BILLABLE TIME
+ *
+ * `timeEntries` extends the work model, it does not fork it. `tasks` keep
+ * `estimateHours` and `timeSpentHours` — project effort planned against a plan
+ * — and an entry answers the question those two scalars cannot: WHO spent the
+ * time, ON WHAT DAY, and WAS IT CHARGEABLE. An entry reaches its company
+ * through `ticketId → ticket.orgId`, so the hours a client is shown and the
+ * ticket they were booked against can never disagree.
+ *
+ * `billable` is stored on the entry and the person who did the work owns it.
+ * COVERAGE — how much of the month's time falls inside the retainer — is
+ * arithmetic over the period and is never stored, because stamping it on an
+ * entry makes every other entry's stamp wrong the moment one is deleted.
+ * ==================================================================== */
+
+/** Every entry booked against one ticket, oldest first. */
+function entriesFor(data, ticketId) {
+  return (data.timeEntries || [])
+    .filter(e => e.ticketId === ticketId)
+    .sort((a, b) => (parseDate(a.at)?.getTime() || 0) - (parseDate(b.at)?.getTime() || 0));
+}
+
+/**
+ * The agreement in force for a CLIENT on one day, or null.
+ *
+ * There is no `direction` field: a contract whose company is a child is one
+ * Northwind sold, and one whose company is Northwind's own is one it bought.
+ * Without the first test, the operator's own row resolved to a vendor licence
+ * — a contract that says nothing about anybody's support time.
+ */
+function contractInForce(data, orgId, at) {
+  if (!orgId || orgId === data.settings?.selfOrgId) return null;
+  const day = parseDate(at) || NOW;
+  return (data.contracts || []).find((c) => {
+    if (c.orgId !== orgId) return false;
+    if (c.status && c.status !== 'active') return false;
+    const from = parseDate(c.startDate);
+    const to = parseDate(c.endDate);
+    if (from && day.getTime() < from.getTime()) return false;
+    if (to && day.getTime() > to.getTime()) return false;
+    return true;
+  }) || null;
+}
+
+/**
+ * Whether a new entry starts chargeable, and the sentence that says why.
+ *
+ * Four rows decide it and only one of them is stored on the entry: the contract
+ * supplies the default, the company supplies nothing on purpose, the ticket may
+ * override, and the person who logs it always wins. This is the default — the
+ * first row — printed so nobody has to guess where it came from.
+ */
+function billableDefault(data, ticket, at) {
+  const self = ticket?.orgId === data.settings?.selfOrgId;
+  const org = companyOf(data, ticket?.orgId);
+  if (self) return { billable: false, why: 'our own work is not chargeable to anyone', contract: null };
+  const contract = contractInForce(data, ticket?.orgId, at);
+  if (!contract) {
+    return {
+      billable: false,
+      why: org ? `no agreement with ${org.name} covered this day` : 'no agreement covered this day',
+      contract: null,
+    };
+  }
+  const included = Number(contract.includedHoursPerMonth) || 0;
+  return {
+    billable: true,
+    contract,
+    why: included ? `${contract.name} · ${included}h a month included` : contract.name,
+  };
+}
+
+/** Totals over a set of entries: what was logged and what is chargeable. */
+function timeTotals(entries) {
+  const logged = entries.reduce((n, e) => n + (Number(e.minutes) || 0), 0);
+  const chargeable = entries.filter(e => e.billable).reduce((n, e) => n + (Number(e.minutes) || 0), 0);
+  return { count: entries.length, logged, chargeable, free: logged - chargeable };
+}
+
+/** The month an entry falls in, as a sortable key. */
+function monthKey(at) {
+  const d = parseDate(at);
+  return d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` : '';
+}
+
+/**
+ * Coverage for one company this month — derived every time it is read.
+ * `null` when no agreement includes any hours, because "unlimited" and "none"
+ * are different claims and neither is an allowance.
+ */
+function coverageFor(data, orgId, now) {
+  const contract = contractInForce(data, orgId, now);
+  const included = Number(contract?.includedHoursPerMonth) || 0;
+  if (!contract || !included) return { contract, included: 0, used: 0, left: 0, unlimited: false };
+  const key = monthKey(now);
+  const tickets = new Set((data.tickets || []).filter(t => t.orgId === orgId).map(t => t.id));
+  const used = (data.timeEntries || [])
+    .filter(e => tickets.has(e.ticketId) && e.billable && monthKey(e.at) === key)
+    .reduce((n, e) => n + (Number(e.minutes) || 0), 0);
+  return { contract, included: included * 60, used, left: Math.max(0, included * 60 - used), unlimited: false };
+}
+
 /* ==================================================================== *
  * Time helpers — every timestamp in the app is 12-hour AM/PM.
  * ==================================================================== */
@@ -188,6 +421,27 @@ function fmtTime(value) {
   const d = parseDate(value);
   if (!d) return '';
   return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+}
+
+/**
+ * A calendar date with no clock.
+ *
+ * `new Date('2024-09-02')` is parsed as UTC MIDNIGHT and then rendered in the
+ * reader's zone, so west of Greenwich every date-only field in the store —
+ * a grant's date, a contract's start, `org.since` — printed the day before.
+ * A date with no time of day is a calendar date and is read as a local one.
+ */
+function calendarDate(value) {
+  const raw = String(value || '');
+  const ymd = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (ymd) return new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
+  return parseDate(value);
+}
+
+function fmtDate(value) {
+  const d = calendarDate(value);
+  if (!d) return '';
+  return d.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function fmtStamp(value, now) {
@@ -320,7 +574,12 @@ function slaBasisNote(sla) {
   if (!sla) return '';
   if (sla.basis === 'plan' && sla.org) return `from ${sla.org.name}'s ${sla.org.plan} plan`;
   if (sla.basis === 'internal') return 'internal staff policy';
-  if (sla.org) return `stamped on the ticket · ${sla.org.name} is on ${sla.org.plan}`;
+  /* Every record carries a company now, INCLUDING the operator's own — and the
+   * operator has no plan, because a plan is what a customer buys. Printing
+   * `sla.org` unconditionally read "Northwind Systems is on null" on all twelve
+   * internal tickets the moment `orgId` was backfilled. Only a customer's plan
+   * is named; the operator falls through to the shorter, true sentence. */
+  if (sla.org?.plan) return `stamped on the ticket · ${sla.org.name} is on ${sla.org.plan}`;
   return 'stamped on the ticket';
 }
 
@@ -368,6 +627,28 @@ function findPerson(data, id) {
 
 function personName(data, id) {
   return findPerson(data, id)?.name || null;
+}
+
+/**
+ * Who a picker may offer.
+ *
+ * `agents` is the support roster and it is not the whole directory: Priya Raman
+ * carries TKT-4804 and logs time against it without being on it, so a picker
+ * built from the roster alone reported the ticket UNASSIGNED next to her own
+ * avatar. Anybody already named on the record is included, so a picker can
+ * never fail to show the person it is currently displaying.
+ */
+function pickablePeople(data, extraIds = []) {
+  const out = [...(data.agents || [])];
+  const seen = new Set(out.map(p => p.id));
+  for (const id of extraIds) {
+    if (!id || seen.has(id)) continue;
+    const person = findPerson(data, id);
+    if (!person) continue;
+    seen.add(id);
+    out.push(person);
+  }
+  return out;
 }
 
 /** The requester profile, in whichever of the two shapes applies. */
@@ -434,15 +715,23 @@ function ticketItem(ticket, data, now) {
     id: ticket.id,
     title: ticket.title,
     keyLabel: ticket.key || ticket.id,
+    /* WHOSE WORK THIS IS. Every record carries exactly one company, the
+     * operator's own included, so the desk can name it on every row instead of
+     * leaving `us` implied — and a list where `us` is implied is a list where
+     * the reader stops checking. */
+    orgId: ticket.orgId || null,
     /* The SUBFORM says what it raises. Inferring it from `serviceItemId` meant
      * the same intake was an Incident through Get Help and a Service Request
      * through the catalog — sf-request-access is reachable from 20 catalog
      * items AND from svc-app-access, so one form had two identities. */
     typeLabel: raisesOf(data, ticket) === 'service_request' ? 'Service Request' : 'Incident',
     queueName: queue?.name || null,
+    /* The company is on the row already — the monogram leads the title and the
+     * name follows the type chip — so naming it a third time here was noise. */
     subtitle: joinDots([
       requester?.name,
-      requester?.external ? requester.org?.name : requester?.department,
+      requester?.external ? requester.org?.plan : requester?.department,
+      requester?.vip ? 'VIP' : null,
     ]),
     status: ticket.status,
     statusInfo: statusInfoFor(ticket.status, null),
@@ -480,6 +769,7 @@ function taskItem(task, data, now) {
     kind,
     id: task.id,
     title: task.title || task.name || 'Untitled task',
+    orgId: task.orgId || null,
     keyLabel: task.key || (kind === 'projectTask' ? 'Project task' : 'Task'),
     typeLabel: kind === 'projectTask' ? 'Project Task' : 'Personal Task',
     queueName: project ? (project.name || project.title) : null,
@@ -518,6 +808,7 @@ function approvalItem(request, data, now) {
     kind: 'approval',
     id: request.id,
     title: request.subject || request.policyName || 'Approval request',
+    orgId: request.orgId || null,
     keyLabel: request.policyName || 'Approval',
     typeLabel: 'Approval',
     queueName: stage?.name || null,
@@ -573,6 +864,7 @@ function learningItem(enrollment, data, now, reads) {
     kind: 'learning',
     id: enrollment.id,
     title: course?.title || course?.name || enrollment.title || 'Assigned course',
+    orgId: enrollment.orgId || null,
     keyLabel: curriculum ? (curriculum.title || curriculum.name || 'Curriculum') : 'Course',
     typeLabel: 'Training',
     queueName: curriculum ? (curriculum.title || curriculum.name) : null,
@@ -667,8 +959,11 @@ const BUCKET_ORDER = ['overdue', 'today', 'week', 'later', 'nodate'];
  * implied by which lens you happen to be on.
  */
 const GROUP_MODES = [
-  { value: 'due',  label: 'Due date', icon: Clock },
-  { value: 'kind', label: 'Type',     icon: Layers },
+  { value: 'due',     label: 'Due date', icon: Clock },
+  { value: 'kind',    label: 'Type',     icon: Layers },
+  /* A cross-company desk needs to be readable one company at a time without
+   * becoming a mode: grouping does it, and the rows never leave the list. */
+  { value: 'company', label: 'Company',  icon: Building2 },
 ];
 
 function GroupByToggle({ value, onChange, accent = 'teal' }) {
@@ -706,6 +1001,541 @@ function sortItems(a, b) {
  * The view
  * ==================================================================== */
 
+/* ==================================================================== *
+ * THE READINESS STRIP — five derived counts, one basis, each a switch
+ * ==================================================================== */
+
+/** The work-item basis: what is late, silent, urgent, stalled or untouchable. */
+const FOCUS_TESTS = {
+  breached:   (i) => i.kind === 'ticket' && i.slaState === 'breached',
+  unanswered: (i) => i.kind === 'ticket' && !i.record?.firstResponseAt && !i.done,
+  urgent:     (i) => i.kind === 'ticket' && i.priority === 'urgent' && !i.done,
+  waiting:    (i) => i.kind === 'ticket' && i.status === 'pending',
+  readonly:   (i) => i.kind === 'ticket' && i.accessLevel === 'read',
+};
+
+function ticketStripTiles(desk, now) {
+  const tickets = desk.filter(i => i.kind === 'ticket');
+  const n = (id) => tickets.filter(i => FOCUS_TESTS[id](i, now)).length;
+  return [
+    { id: 'breached',   label: 'Breached',              value: n('breached'),   accent: 'red',     icon: AlertTriangle },
+    { id: 'unanswered', label: 'Never answered',        value: n('unanswered'), accent: 'rose',    icon: MessageSquare },
+    { id: 'urgent',     label: 'Urgent',                value: n('urgent'),     accent: 'amber',   icon: AlertCircle },
+    { id: 'waiting',    label: 'Waiting on the customer', value: n('waiting'),  accent: 'slate',   icon: Pause },
+    { id: 'readonly',   label: 'Read-only',             value: n('readonly'),   accent: 'gray',    icon: Lock },
+  ];
+}
+
+/** The entry basis: what an hour is missing before anybody could bill it. */
+const ENTRY_FOCUS_TESTS = {
+  no_note:        (e) => !String(e.note || '').trim(),
+  no_contract:    (e) => !e.contractId,
+  not_chargeable: (e) => !e.billable,
+  our_own:        (e, ticket, ctx) => ticket?.orgId === ctx?.selfId,
+  on_breach:      (e, ticket, ctx) => !!ctx?.breached?.has(ticket?.id),
+};
+
+function timeStripTiles(data, desk, deskEntries, now) {
+  const ctx = {
+    selfId: data.settings?.selfOrgId || null,
+    breached: new Set(desk.filter(i => i.slaState === 'breached').map(i => i.id)),
+  };
+  const n = (id) => deskEntries.filter(r => ENTRY_FOCUS_TESTS[id](r.entry, r.ticket, ctx)).length;
+  return [
+    { id: 'on_breach',      label: 'On a breaching ticket',  value: n('on_breach'),      accent: 'red',     icon: AlertTriangle },
+    { id: 'no_contract',    label: 'No agreement to bill',   value: n('no_contract'),    accent: 'amber',   icon: FileSignature },
+    { id: 'not_chargeable', label: 'Not chargeable',         value: n('not_chargeable'), accent: 'slate',   icon: Ban },
+    { id: 'our_own',        label: 'Our own work',           value: n('our_own'),        accent: 'gray',    icon: Building2 },
+    { id: 'no_note',        label: 'Missing a note',         value: n('no_note'),        accent: 'emerald', icon: MessageSquare },
+  ];
+}
+
+/** '2026-08' → 'August 2026'. */
+function monthLabel(key) {
+  const [y, m] = String(key || '').split('-');
+  if (!y || !m) return 'Undated';
+  const d = new Date(Number(y), Number(m) - 1, 1);
+  return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+}
+
+/* ==================================================================== *
+ * Company chrome — the monogram, the chip, the scope control
+ * ==================================================================== */
+
+/**
+ * A company's identity is a FIELD, not a hash. `abbr` and `hue` are stored on
+ * the row, hand-assigned and unique across siblings, because the shared avatar
+ * gradient collides two of these five companies on one colour and gets three
+ * monograms wrong. A company with no hue renders in gray with its monogram —
+ * an absent colour beats a colliding one.
+ */
+/* Monogram and CompanyCell now come from `@/ds` — they were written here and
+ * in src/views/Projects.jsx byte for byte, which is two spellings of the one
+ * company column. */
+
+/** What this desk may do with the row, said as a word rather than a colour. */
+function AccessChip({ access }) {
+  if (!access || access.self) return null;
+  const meta = ACCESS_META[access.level];
+  if (!meta || access.level === 'work') return null;
+  return <Chip accent={meta.hue} icon={access.level === 'read' ? Lock : EyeOff}>{`${meta.label} only`}</Chip>;
+}
+
+/**
+ * The scope control. BAND 1 LEFT, because band 1 centre is the view control and
+ * a scope that moves into the centre stops being an address.
+ *
+ * It reads and writes the SAME `company` filter the band-2 pill does, so the
+ * two can never disagree about what is on screen — one state, two affordances.
+ * Its panel is `fixed` rather than `absolute`: the header's title block carries
+ * `truncate`, which is `overflow: hidden`, and an absolute panel inside it is
+ * sliced off at the first line of text.
+ */
+function ScopeChip({ companies, selfId, value = [], counts, onChange }) {
+  const { t } = useTheme();
+  const [open, setOpen] = useState(false);
+  const ref = useDismiss(open, () => setOpen(false));
+  const anchor = useRef(null);
+  const [pos, setPos] = useState(null);
+
+  const place = useCallback(() => {
+    const el = anchor.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const W = 320;
+    setPos({
+      left: Math.round(Math.min(Math.max(8, r.left), Math.max(8, window.innerWidth - W - 8))),
+      top: Math.round(r.bottom + 8),
+    });
+  }, []);
+
+  useLayoutEffect(() => { if (open) place(); }, [open, place]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const on = () => place();
+    window.addEventListener('resize', on);
+    window.addEventListener('scroll', on, true);
+    return () => { window.removeEventListener('resize', on); window.removeEventListener('scroll', on, true); };
+  }, [open, place]);
+
+  const chosen = companies.filter(o => value.includes(o.id));
+  const one = chosen.length === 1 ? chosen[0] : null;
+  const label = chosen.length === 0
+    ? 'All companies'
+    : (one ? one.name : `${chosen.length} companies`);
+
+  const pick = (ids) => { onChange(ids); setOpen(false); };
+
+  return (
+    /* `flex-shrink-0`: the header's title block carries `truncate`, so at 1024
+     * the module name is the half that gives way — never the scope control,
+     * which is the one thing on this desk that says which boundary you are in. */
+    <span className="relative inline-flex flex-shrink-0" ref={ref}>
+      <span
+        ref={anchor}
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        onClick={() => setOpen(o => !o)}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(o => !o); } }}
+        className={cx('inline-flex items-center gap-1.5 rounded-lg border px-1.5 py-0.5 cursor-pointer max-w-[15rem]',
+          t.bgInput, t.borderLight, t.bgHover)}
+      >
+        {one ? <Monogram org={one} size={18} /> : <Building2 size={ICON.base} className={t.textMuted} />}
+        <span className={cx('text-[15px] font-semibold leading-tight truncate', t.text)}>{label}</span>
+        <ChevronDown size={ICON.sm} className={cx('flex-shrink-0', t.textMuted, open && 'rotate-180')} />
+      </span>
+
+      {open && pos && (
+        <div
+          style={{ left: pos.left, top: pos.top }}
+          className={cx('fixed w-80 rounded-xl border shadow-2xl overflow-hidden z-50', t.modal, t.borderLight)}
+        >
+          <div className={cx('px-3 py-2 border-b', t.borderLight)}>
+            <span className={cx('text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>Scope</span>
+          </div>
+          <div className="max-h-80 overflow-auto py-0.5">
+            <button
+              onClick={() => pick([])}
+              className={cx('w-full flex items-center gap-2.5 px-3 py-2 text-left', t.bgHover)}
+            >
+              <Building2 size={ICON.md} className={t.textMuted} />
+              <span className={cx('text-xs flex-1', t.text)}>All companies</span>
+              <span className={cx('text-[10px] tabular-nums', t.textMuted)}>{companies.length}</span>
+              {value.length === 0 && <Check size={ICON.sm} className={t.text} />}
+            </button>
+            {companies.map((org) => {
+              const on = value.length === 1 && value[0] === org.id;
+              const rungs = org.id === selfId
+                ? 'Your own desk. Not a client.'
+                : GRANT_TYPES_ORDER
+                  .map(k => `${TYPE_LABEL[k]} ${GRANT_LABEL[org.grants?.[k]?.level || 'none']}`)
+                  .join(' · ');
+              return (
+                <button
+                  key={org.id}
+                  onClick={() => pick([org.id])}
+                  className={cx('w-full flex items-start gap-2.5 px-3 py-2 text-left', t.bgHover)}
+                >
+                  <Monogram org={org} size={20} />
+                  <span className="flex-1 min-w-0">
+                    <span className={cx('text-xs block truncate', t.text)}>{org.name}</span>
+                    <span className={cx('text-[10px] block truncate', t.textMuted)}>
+                      {joinDots([
+                        org.id === selfId ? 'us' : org.plan,
+                        org.seats ? `${org.seats.toLocaleString('en-US')} seats` : null,
+                        `${counts[org.id] || 0} on this desk`,
+                      ])}
+                    </span>
+                    <span className={cx('text-[10px] block truncate', t.textMuted)}>{rungs}</span>
+                  </span>
+                  {on && <Check size={ICON.sm} className={t.text} />}
+                </button>
+              );
+            })}
+          </div>
+          <div className={cx('px-3 py-2 border-t text-[11px]', t.borderLight, t.textMuted)}>
+            Northwind Systems is one of the five. Picking one shows only that company's work.
+          </div>
+        </div>
+      )}
+    </span>
+  );
+}
+
+/** The four grant rows, in the order every screen draws them. */
+const GRANT_TYPES_ORDER = ['tickets', 'projects', 'estate', 'catalog'];
+/**
+ * The readiness strip — EXACTLY five derived completeness counts over one
+ * stated basis, each one a filter switch. Magnitudes and ratios live in
+ * footers, never here.
+ */
+function ReadinessStrip({ tiles, value, onChange }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {tiles.map(tile => (
+        <Stat
+          key={tile.id}
+          label={tile.label}
+          value={tile.value}
+          accent={tile.accent}
+          icon={tile.icon}
+          active={value === tile.id}
+          onClick={() => onChange(value === tile.id ? null : tile.id)}
+        />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The mark that says a block is the agent's half of the card.
+ *
+ * ONE CARD SERVES THE ISSUER AND THE AGENT. What an agent sees extra does not
+ * get a different layout — it gets the same card with the extra blocks marked,
+ * so the two readers are looking at one record and not at two products.
+ */
+function StaffOnly({ children }) {
+  const { t } = useTheme();
+  return (
+    <span className={cx('inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>
+      <Lock size={ICON.xs} />
+      {children || 'Agent only'}
+    </span>
+  );
+}
+
+/* ==================================================================== *
+ * THE TIME DESK — the same list, switched to its Time lens
+ *
+ * Not a reports module. 178 hours were already tracked in this product and
+ * reported nowhere; this is the reader, and it is one row per company with the
+ * operator's own row among them and a real em-dash where the model forbids a
+ * number. A blank is how a reader comes to believe there is nothing there.
+ * ==================================================================== */
+
+/** One logged stretch of work. The same row on the desk and inside the card. */
+function TimeEntryRow({ entry, data, onOpen, action }) {
+  const { t } = useTheme();
+  const person = findPerson(data, entry.personId);
+  return (
+    <ListRow
+      accent={entry.billable ? 'emerald' : 'slate'}
+      icon={entry.billable ? Coins : Ban}
+      title={entry.note || 'No note was written'}
+      subtitle={joinDots([person?.name || 'Unknown', fmtDate(entry.at), fmtTime(entry.at)])}
+      alert={!String(entry.note || '').trim()}
+      onClick={onOpen}
+      meta={
+        <>
+          <span className={cx('text-sm font-semibold tabular-nums', t.text)}>{fmtMins(entry.minutes)}</span>
+          <Chip accent={entry.billable ? 'emerald' : 'slate'} icon={entry.billable ? Coins : Ban}>
+            {entry.billable ? 'Chargeable' : 'Not chargeable'}
+          </Chip>
+        </>
+      }
+      actions={action}
+    />
+  );
+}
+
+/** One company's line in the roll-up, including the operator's own. */
+function TimeCompanyRow({ row, t }) {
+  /* A number where there is one, an em-dash where the model forbids one, never
+   * a blank. The dash belongs to a company that CANNOT log time and has none
+   * logged; a company that cannot log any more still shows what it already did,
+   * because hiding real hours behind a dash is how a firm donates labour
+   * without noticing. */
+  const dashed = !row.canLog && row.totals.count === 0;
+  const cols = dashed
+    ? ['—', '—']
+    : [fmtMins(row.totals.logged), fmtMins(row.totals.chargeable)];
+  return (
+    <div className="flex items-center gap-3 px-4 py-2.5">
+      <Monogram org={row.org} size={22} />
+      <div className="flex-1 min-w-0">
+        <p className={cx('text-sm font-medium truncate', t.text)}>{row.org.name}</p>
+        <p className={cx('text-xs truncate', t.textMuted)}>
+          {joinDots([
+            row.self ? 'us' : row.org.plan,
+            row.org.seats ? `${row.org.seats.toLocaleString('en-US')} seats` : null,
+            row.org.healthScore === 'at_risk' ? 'at risk' : null,
+            `${row.tickets.length} tickets`,
+            row.canLog
+              ? `${row.entries.length} ${row.entries.length === 1 ? 'entry' : 'entries'}`
+              : `${row.entries.length} already logged · Tickets shared at ${GRANT_LABEL[row.access.level]}, so no more can be`,
+          ])}
+        </p>
+      </div>
+      <div className="text-right flex-shrink-0 w-20">
+        <p className={cx('text-sm font-semibold tabular-nums', t.text)}>{cols[0]}</p>
+        <p className={cx('text-[10px] uppercase tracking-wider', t.textMuted)}>logged</p>
+      </div>
+      <div className="text-right flex-shrink-0 w-20">
+        <p className={cx('text-sm font-semibold tabular-nums', t.text)}>{cols[1]}</p>
+        <p className={cx('text-[10px] uppercase tracking-wider', t.textMuted)}>chargeable</p>
+      </div>
+      <div className="text-right flex-shrink-0 w-56 min-w-0">
+        <p className={cx('text-xs truncate', t.textSecondary)}>
+          {row.self ? 'own work' : (row.cov.contract?.name || 'no agreement')}
+        </p>
+        <p className={cx('text-[11px] truncate', t.textMuted)}>
+          {row.self
+            ? 'billed to nobody'
+            : row.cov.included
+              ? `${fmtMins(row.cov.left)} of ${fmtMins(row.cov.included)} left this month`
+              /* A company with chargeable hours and no agreement is the one
+               * case a "nothing to bill" line would get exactly backwards. */
+              : row.totals.chargeable > 0
+                ? `${fmtMins(row.totals.chargeable)} chargeable against no agreement`
+                : (row.canLog ? 'nothing included' : 'nothing to bill')}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function TimeDesk({ rows, data, companies, now }) {
+  const { t } = useTheme();
+  const selfId = data.settings?.selfOrgId || null;
+  const all = data.timeEntries || [];
+
+  const table = useMemo(() => companies.map((org) => {
+    const tickets = (data.tickets || []).filter(x => x.orgId === org.id);
+    const ids = new Set(tickets.map(x => x.id));
+    const entries = all.filter(e => ids.has(e.ticketId));
+    const access = accessFor(data, org.id, 'ticket');
+    return {
+      org, tickets, entries, access,
+      self: org.id === selfId,
+      canLog: GRANT_RANK[access.level] >= GRANT_RANK.work,
+      totals: timeTotals(entries),
+      cov: coverageFor(data, org.id, now),
+    };
+  }), [companies, data, all, selfId, now]);
+
+  /* THE GATE. A roll-up that only totals what was captured cannot tell
+   * under-logging from a grant that forbids logging, so this prints the reason
+   * in the row rather than leaving a zero to be misread as diligence. */
+  const gate = useMemo(() => {
+    const out = [];
+    const logged = new Set(all.map(e => e.ticketId));
+    for (const ticket of data.tickets || []) {
+      if (logged.has(ticket.id)) continue;
+      const sla = slaFor(ticket, data.slaPolicies, data.organizations, now);
+      if (!sla?.breached) continue;
+      out.push({ ticket, sla, org: companyOf(data, ticket.orgId) });
+    }
+    return out.sort((a, b) => (a.sla.resolution.deltaMs || 0) - (b.sla.resolution.deltaMs || 0));
+  }, [data, all, now]);
+
+  const blockedCompanies = table.filter(r => !r.self && !r.canLog);
+
+  const byTicket = useMemo(() => {
+    const map = new Map();
+    for (const row of rows) {
+      const bucket = map.get(row.ticket.id) || { ticket: row.ticket, item: row.item, entries: [] };
+      bucket.entries.push(row.entry);
+      map.set(row.ticket.id, bucket);
+    }
+    return [...map.values()].map(b => ({ ...b, totals: timeTotals(b.entries) }))
+      .sort((a, b) => b.totals.logged - a.totals.logged);
+  }, [rows]);
+
+  const projects = useMemo(() => {
+    const map = new Map();
+    for (const task of data.tasks || []) {
+      const project = (data.projects || []).find(p => p.id === task.projectId) || null;
+      const key = project?.id || 'personal';
+      const bucket = map.get(key) || { name: project?.name || 'Personal tasks', tasks: 0, estimate: 0, tracked: 0, unattributed: 0 };
+      bucket.tasks += 1;
+      bucket.estimate += Number(task.estimateHours) || 0;
+      bucket.tracked += Number(task.timeSpentHours) || 0;
+      if (Number(task.timeSpentHours) > 0) bucket.unattributed += 1;
+      map.set(key, bucket);
+    }
+    return [...map.values()].sort((a, b) => b.tracked - a.tracked);
+  }, [data.tasks, data.projects]);
+
+  const projectTotals = projects.reduce(
+    (acc, p) => ({ tracked: acc.tracked + p.tracked, tasks: acc.tasks + p.tasks, unattributed: acc.unattributed + p.unattributed }),
+    { tracked: 0, tasks: 0, unattributed: 0 },
+  );
+  const grand = timeTotals(all);
+
+  return (
+    <div className="space-y-5">
+      {(gate.length > 0 || blockedCompanies.length > 0) && (
+        <Panel
+          icon={AlertTriangle}
+          accent="red"
+          title="What is not being captured"
+          subtitle={joinDots([
+            gate.length ? `${gate.length} breaching ${gate.length === 1 ? 'ticket' : 'tickets'} with nothing logged` : null,
+            blockedCompanies.length ? `${blockedCompanies.length} ${blockedCompanies.length === 1 ? 'company' : 'companies'} cannot log time at all` : null,
+          ])}
+        >
+          <div className={cx('divide-y', t.divideSoft)}>
+            {gate.map(({ ticket, sla, org }) => (
+              <div key={ticket.id} className="flex items-center gap-3 px-4 py-2.5">
+                <Monogram org={org} size={20} />
+                <div className="flex-1 min-w-0">
+                  <p className={cx('text-sm truncate', t.text)}>
+                    <span className="font-mono text-xs mr-1.5">{ticket.key}</span>{ticket.title}
+                  </p>
+                  <p className={cx('text-xs truncate', t.textMuted)}>
+                    {`Breached ${fmtDur(sla.resolution.deltaMs)} ago and nothing has been logged against it.`}
+                  </p>
+                </div>
+                <Button variant="ghost" size="xs" onClick={() => navigate('workspace', 'ticket', ticket.id)}>
+                  Open
+                </Button>
+              </div>
+            ))}
+            {blockedCompanies.map((row) => {
+              const who = (data.contacts || []).find(c => c.id === row.access.by);
+              return (
+                <div key={row.org.id} className="flex items-center gap-3 px-4 py-2.5">
+                  <Monogram org={row.org} size={20} />
+                  <div className="flex-1 min-w-0">
+                    <p className={cx('text-sm truncate', t.text)}>
+                      {`${row.org.name} shares tickets at ${GRANT_LABEL[row.access.level]}, so no time can be recorded.`}
+                    </p>
+                    <p className={cx('text-xs truncate', t.textMuted)}>
+                      {who
+                        ? `Ask ${who.name} to raise Tickets to Work.`
+                        : 'Ask the company to raise Tickets to Work.'}
+                    </p>
+                  </div>
+                  <Chip accent="amber" icon={Eye}>{`${row.tickets.length} tickets`}</Chip>
+                </div>
+              );
+            })}
+          </div>
+        </Panel>
+      )}
+
+      <Panel
+        icon={Building2}
+        accent="lime"
+        title="By company"
+        subtitle={joinDots([
+          `${companies.length} companies`,
+          `${grand.count} entries`,
+          `${fmtMins(grand.logged)} logged`,
+          `${fmtMins(grand.chargeable)} chargeable`,
+          'no rate is applied',
+        ])}
+      >
+        <div className={cx('divide-y', t.divideSoft)}>
+          {table.map(row => <TimeCompanyRow key={row.org.id} row={row} t={t} />)}
+        </div>
+      </Panel>
+
+      <Section title="Entries" hint={`${rows.length} of ${all.length} · newest first`}>
+        {byTicket.length === 0 ? (
+          <EmptyState icon={Timer} title="No entries match the current filters" />
+        ) : (
+          <div className="space-y-3">
+            {byTicket.map(({ ticket, entries, totals }) => (
+              <div key={ticket.id}>
+                <div className="flex items-center gap-2 mb-1.5 px-0.5">
+                  <Monogram org={companyOf(data, ticket.orgId)} size={18} />
+                  <GroupLabel>{ticket.key}</GroupLabel>
+                  <span className={cx('text-xs truncate max-w-[26rem]', t.textSecondary)}>{ticket.title}</span>
+                  <span className={cx('text-[11px] tabular-nums', t.textMuted)}>
+                    {`${fmtMins(totals.logged)} · ${fmtMins(totals.chargeable)} chargeable`}
+                  </span>
+                  <Divider className="flex-1" />
+                </div>
+                <div className={DENSITY.rowGap}>
+                  {entries.map(entry => (
+                    <TimeEntryRow
+                      key={entry.id}
+                      entry={entry}
+                      data={data}
+                      onOpen={() => navigate('workspace', 'ticket', ticket.id)}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Section>
+
+      <Panel
+        icon={Briefcase}
+        accent="violet"
+        title="Project time"
+        subtitle={`${projectTotals.tracked}h tracked across ${projectTotals.tasks} tasks · none of it attributed to a person or a day`}
+      >
+        <div className={cx('divide-y', t.divideSoft)}>
+          {projects.map(p => (
+            <div key={p.name} className="flex items-center gap-3 px-4 py-2.5">
+              <div className="flex-1 min-w-0">
+                <p className={cx('text-sm truncate', t.text)}>{p.name}</p>
+                <p className={cx('text-xs truncate', t.textMuted)}>
+                  {`${p.tasks} tasks · ${p.estimate}h estimated`}
+                </p>
+              </div>
+              <span className={cx('text-sm font-semibold tabular-nums flex-shrink-0', t.text)}>{`${p.tracked}h`}</span>
+              <span className={cx('text-[11px] flex-shrink-0 w-28 text-right', t.textMuted)}>
+                {p.unattributed ? `${p.unattributed} tasks unattributed` : 'nothing tracked'}
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className={cx('px-4 py-3 border-t text-xs', t.borderLight, t.textMuted)}>
+          A task carries an hours figure and nothing else — no date, no person, no chargeable flag — so those
+          hours cannot be billed or defended. An entry carries all three, which is why service time lives here
+          and project effort still lives on the task.
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
 export default function Workspace({ route }) {
   const { t } = useTheme();
   const data = useStore(s => ({
@@ -738,12 +1568,24 @@ export default function Workspace({ route }) {
      * to "what do we already know about this?" is one id-hop away on the record. */
     catalog: s.catalog,
     knowledge: s.knowledge,
+    /* SERVICE TIME. 955 minutes across 17 entries were in the store and read by
+     * nothing; the Time lens and the ticket card's time band are the readers. */
+    timeEntries: s.timeEntries,
+    /* The agreement an entry bills against, and the hours it includes. */
+    contracts: s.contracts,
+    /* WHICH COMPANY THIS INSTANCE IS. The shared service-request builder is
+     * pure — it reads the store it is handed and never reaches for one — so a
+     * ticket it raises can only carry a company if the slice supplies it. */
+    settings: s.settings,
   }));
 
   const meId = data.currentUser?.id || null;
   const now = NOW;
+  const selfId = data.settings?.selfOrgId || null;
 
-  const [lens, setLens] = useState('all');
+  const routeSub = route?.sub || null;
+  const [lens, setLens] = useState(() => (LENS_SUBS.includes(routeSub) ? routeSub : 'all'));
+  useEffect(() => { if (LENS_SUBS.includes(routeSub)) setLens(routeSub); }, [routeSub]);
   const [creating, setCreating] = useState(null);
 
   /* One header state: the multi-select values and the in-page query. There is no
@@ -752,6 +1594,15 @@ export default function Workspace({ route }) {
   const [filters, setFilters] = useState({ assignment: ['mine'] });
   const [search, setSearch] = useState('');
   const [groupBy, setGroupBy] = useState('due');
+  /* The readiness strip's switch. It is a filter, so it clears with the rest. */
+  const [focus, setFocus] = useState(null);
+
+  /* Every company, the operator's own included and never special-cased: it
+   * sorts with everybody else and appears in the same pill. */
+  const companies = useMemo(
+    () => [...(data.organizations || [])].sort((a, b) => (a.name || '').localeCompare(b.name || '')),
+    [data.organizations],
+  );
 
   const items = useMemo(() => {
     const out = [];
@@ -762,25 +1613,78 @@ export default function Workspace({ route }) {
      * over every read in the store and there are 37 training rows. */
     const reads = readsBy(data.lessonRecords);
     for (const enr of data.enrollments || []) out.push(learningItem(enr, data, now, reads));
-    return out;
+    /* The company and what the grant lets this desk do with the row are
+     * resolved once, here, rather than in four builders that would drift. */
+    return out.map((item) => {
+      const access = accessFor(data, item.orgId, item.kind);
+      return { ...item, access, org: access.org, accessLevel: accessBucket(access) };
+    });
   }, [data, now]);
+
+  /* THE BOUNDARY, drawn rather than assumed. A record at `read` stays on the
+   * desk and cannot be worked; a record at `count` contributes its number and
+   * no rows; a record at `none` is not here at all. */
+  const readable = useMemo(() => items.filter(i => GRANT_RANK[i.access.level] >= GRANT_RANK.read), [items]);
+  const counted = useMemo(() => items.filter(i => i.access.level === 'count'), [items]);
+
+  /* The desk: everything the company scope admits, before any other filter.
+     The strip counts over this, so a tile does not move when you press it. */
+  const desk = useMemo(
+    () => readable.filter(i => passes(filters.company, i.orgId)),
+    [readable, filters.company],
+  );
 
   /* Everything except the lens — so the lens counts reflect the other filters. */
   const preLens = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    return items.filter(item => {
+    return desk.filter(item => {
+      if (!passes(filters.access, item.accessLevel)) return false;
       if (!matchesAssignment(item, filters.assignment, meId)) return false;
       if (!passes(filters.queue, item.queueId)) return false;
       if (!passes(filters.status, item.status)) return false;
       if (!passes(filters.priority, item.priority)) return false;
       if (!passes(filters.due, dueBucket(item, now))) return false;
       if (!passes(filters.sla, item.slaState)) return false;
+      if (focus && !FOCUS_TESTS[focus]?.(item, now)) return false;
       // Search layers ON TOP of the filters rather than replacing them.
       if (needle && !item.searchText.includes(needle)) return false;
       return true;
     });
-  }, [items, filters, meId, search, now]);
+  }, [desk, filters, meId, search, now, focus]);
 
+  /* ---- The time desk. An entry reaches its company through its ticket. ---- */
+  const ticketById = useMemo(() => new Map((data.tickets || []).map(x => [x.id, x])), [data.tickets]);
+  const deskEntries = useMemo(() => {
+    const scoped = new Map(desk.filter(i => i.kind === 'ticket').map(i => [i.id, i]));
+    return (data.timeEntries || [])
+      .map(e => ({ entry: e, item: scoped.get(e.ticketId) || null, ticket: ticketById.get(e.ticketId) || null }))
+      .filter(r => r.item && r.ticket)
+      .sort((a, b) => (parseDate(b.entry.at)?.getTime() || 0) - (parseDate(a.entry.at)?.getTime() || 0));
+  }, [data.timeEntries, desk, ticketById]);
+
+  /* What an entry-level switch needs that an entry does not carry: whose work
+   * it is, and whether the ticket under it is breaching right now. */
+  const timeCtx = useMemo(() => ({
+    selfId,
+    breached: new Set(desk.filter(i => i.slaState === 'breached').map(i => i.id)),
+  }), [desk, selfId]);
+
+  const entryRows = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    return deskEntries.filter(({ entry, ticket }) => {
+      if (!passes(filters.person, entry.personId)) return false;
+      if (!passes(filters.chargeable, entry.billable ? 'yes' : 'no')) return false;
+      if (!passes(filters.period, monthKey(entry.at))) return false;
+      if (focus && !ENTRY_FOCUS_TESTS[focus]?.(entry, ticket, timeCtx)) return false;
+      if (needle) {
+        const hay = [entry.note, ticket.key, ticket.title, personName(data, entry.personId)].join(' ').toLowerCase();
+        if (!hay.includes(needle)) return false;
+      }
+      return true;
+    });
+  }, [deskEntries, filters, search, focus, data, timeCtx]);
+
+  const onTime = lens === 'time';
   const activeLens = LENSES.find(l => l.value === lens) || LENSES[0];
   const visible = useMemo(
     () => preLens.filter(item => activeLens.kinds.includes(item.kind)).sort(sortItems),
@@ -789,27 +1693,25 @@ export default function Workspace({ route }) {
 
   const lensItems = LENSES.map(l => ({
     ...l,
-    count: preLens.filter(item => l.kinds.includes(item.kind)).length,
+    count: l.value === 'time' ? deskEntries.length : preLens.filter(item => l.kinds.includes(item.kind)).length,
   }));
 
-  /* Stats are computed over the whole desk, not the filtered view — a counter
-   * that moves when you filter is a counter you cannot trust. */
-  const stats = useMemo(() => {
-    const mine = items.filter(item => matchesAssignment(item, ['mine'], meId));
-    return {
-      open: mine.filter(i => i.kind === 'ticket' && i.statusInfo.group === 'open').length,
-      in_progress: mine.filter(i => isWorkKind(i) && i.statusInfo.group === 'active' && !i.done).length,
-      my_approval: (data.approvals || []).filter(r => isDecidable(r, meId)).length,
-      open_tasks: mine.filter(i => (i.kind === 'task' || i.kind === 'projectTask') && !i.done).length,
-      overdue: mine.filter(i => i.overdue).length,
-      total: mine.length,
-    };
-  }, [items, data.approvals, meId]);
+  /* THE READINESS STRIP — five derived completeness counts over one stated
+   * basis, each a switch. Magnitudes and ratios live in the footer beneath. */
+  const stripTiles = useMemo(
+    () => (onTime ? timeStripTiles(data, desk, deskEntries, now) : ticketStripTiles(desk, now)),
+    [onTime, data, desk, deskEntries, now],
+  );
 
   /* Sectioning follows the group-by control, never the lens. `sortItems` has
    * always ordered overdue-first then by due date, so the rows inside a section
    * were already right — only the section boundaries were wrong. */
   const groups = useMemo(() => {
+    if (groupBy === 'company') {
+      return companies
+        .map(org => ({ id: org.id, label: org.name, rows: visible.filter(i => i.orgId === org.id) }))
+        .filter(g => g.rows.length);
+    }
     if (groupBy === 'kind') {
       return KIND_ORDER
         .map(kind => ({ id: kind, label: KIND_META[kind].plural, rows: visible.filter(i => i.kind === kind) }))
@@ -818,10 +1720,10 @@ export default function Workspace({ route }) {
     return BUCKET_ORDER
       .map(bucket => ({ id: bucket, label: BUCKET_LABEL[bucket], rows: visible.filter(i => dueBucket(i, now) === bucket) }))
       .filter(g => g.rows.length);
-  }, [visible, groupBy, now]);
+  }, [visible, groupBy, now, companies]);
 
-  const openSub = route?.sub || null;
-  const namedSub = TICKET_SUBS.includes(openSub) || TASK_SUBS.includes(openSub);
+  const openSub = routeSub;
+  const namedSub = TICKET_SUBS.includes(openSub) || TASK_SUBS.includes(openSub) || LENS_SUBS.includes(openSub);
   const openId = route?.id || (namedSub ? null : openSub) || null;
   const ticketMatch = openId
     ? (data.tickets || []).find(x => x.id === openId || x.key === openId) || null
@@ -840,7 +1742,7 @@ export default function Workspace({ route }) {
     navigate('learning', 'my');
   };
 
-  const clearFilters = () => { setFilters({}); setSearch(''); };
+  const clearFilters = () => { setFilters({}); setSearch(''); setFocus(null); };
 
   /* Built from the records on screen, so a project's own columns appear here
    * under their real labels rather than as raw ids. */
@@ -852,24 +1754,70 @@ export default function Workspace({ route }) {
 
   /* Counts are computed over the WHOLE desk, not the filtered view, so an option
    * tells you how many records exist rather than how many survive the filters you
-   * have already set — the latter reads as options vanishing as you work. */
+   * have already set — the latter reads as options vanishing as you work.
+   *
+   * BAND 2 IS EIGHT PILLS IN ONE ORDER: Company · Access · Queue · Status ·
+   * Priority · SLA · Assignment · Due. Company is first and never collapses,
+   * because on a cross-company desk it is the one filter that says which
+   * boundary you are inside. */
   const FILTER_DEFS = useMemo(() => {
-    const byQueue = optionCounts(items, i => i.queueId);
-    const byStatus = optionCounts(items, i => i.status);
-    const byPriority = optionCounts(items, i => i.priority);
-    const byDue = optionCounts(items, i => dueBucket(i, now));
-    const bySla = optionCounts(items, i => i.slaState);
-    const count = (pred) => items.filter(pred).length;
+    if (onTime) {
+      const byPerson = optionCounts(deskEntries, r => r.entry.personId);
+      const byMonth = optionCounts(deskEntries, r => monthKey(r.entry.at));
+      return [
+        {
+          id: 'company', label: 'Company', icon: Building2,
+          options: companies.map(o => ({
+            value: o.id,
+            label: o.name,
+            count: (data.timeEntries || []).filter(e => ticketById.get(e.ticketId)?.orgId === o.id).length,
+          })),
+        },
+        {
+          id: 'person', label: 'Person', icon: User,
+          options: [...byPerson.entries()]
+            .map(([id, count]) => ({ value: id, label: personName(data, id) || 'Unknown', count }))
+            .sort((a, b) => b.count - a.count),
+        },
+        {
+          id: 'chargeable', label: 'Chargeable', icon: Coins,
+          options: [
+            { value: 'yes', label: 'Yes', count: deskEntries.filter(r => r.entry.billable).length },
+            { value: 'no',  label: 'No',  count: deskEntries.filter(r => !r.entry.billable).length },
+          ],
+        },
+        {
+          id: 'period', label: 'Period', icon: Clock,
+          options: [...byMonth.entries()]
+            .sort((a, b) => String(b[0]).localeCompare(String(a[0])))
+            .map(([key, count]) => ({ value: key, label: monthLabel(key), count })),
+        },
+      ];
+    }
+
+    const byQueue = optionCounts(desk, i => i.queueId);
+    const byStatus = optionCounts(desk, i => i.status);
+    const byPriority = optionCounts(desk, i => i.priority);
+    const byDue = optionCounts(desk, i => dueBucket(i, now));
+    const bySla = optionCounts(desk, i => i.slaState);
+    const byAccess = optionCounts(readable, i => i.accessLevel);
+    const count = (pred) => desk.filter(pred).length;
 
     return [
       {
-        id: 'assignment', label: 'Assignment', icon: User,
-        options: [
-          { value: 'unassigned', label: 'Unassigned',        count: count(i => !i.assigneeId) },
-          { value: 'mine',       label: 'Assigned to me',    count: count(i => matchesAssignment(i, ['mine'], meId)) },
-          { value: 'others',     label: 'Assigned to others',count: count(i => !!i.assigneeId && i.assigneeId !== meId) },
-          { value: 'created',    label: 'Raised by me',      count: count(i => i.ownerId === meId) },
-        ],
+        id: 'company', label: 'Company', icon: Building2,
+        options: companies.map(o => ({
+          value: o.id,
+          label: o.name,
+          count: readable.filter(i => i.orgId === o.id).length,
+        })),
+      },
+      {
+        id: 'access', label: 'Access', icon: ShieldCheck,
+        options: ['ours', 'work', 'read', 'count']
+          .filter(v => (byAccess.get(v) || 0) > 0)
+          .map(v => ({ value: v, label: ACCESS_META[v].label, count: byAccess.get(v) || 0 })),
+        footer: 'What the grant on each company lets this desk do.',
       },
       {
         id: 'queue', label: 'Queue', icon: Inbox,
@@ -883,10 +1831,6 @@ export default function Workspace({ route }) {
         id: 'priority', label: 'Priority', icon: Filter,
         options: Object.keys(PRIORITY).map(pr => ({ value: pr, label: PRIORITY[pr].label, count: byPriority.get(pr) || 0 })),
       },
-      {
-        id: 'due', label: 'Due', icon: AlertTriangle,
-        options: BUCKET_ORDER.map(b => ({ value: b, label: BUCKET_LABEL[b], count: byDue.get(b) || 0 })),
-      },
       /* The triage bench. "Due" buckets by calendar date and mixes clocks with
        * tasks; this buckets by the promise, so the breaching work can be pulled
        * together in one click instead of being read off six separate rows. */
@@ -894,26 +1838,84 @@ export default function Workspace({ route }) {
         id: 'sla', label: 'SLA', icon: Timer,
         options: SLA_BUCKETS.map(b => ({ ...b, count: bySla.get(b.value) || 0 })),
       },
+      {
+        id: 'assignment', label: 'Assignment', icon: User,
+        options: [
+          { value: 'unassigned', label: 'Unassigned',        count: count(i => !i.assigneeId) },
+          { value: 'mine',       label: 'Assigned to me',    count: count(i => matchesAssignment(i, ['mine'], meId)) },
+          { value: 'others',     label: 'Assigned to others',count: count(i => !!i.assigneeId && i.assigneeId !== meId) },
+          { value: 'created',    label: 'Raised by me',      count: count(i => i.ownerId === meId) },
+        ],
+      },
+      {
+        id: 'due', label: 'Due', icon: AlertTriangle,
+        options: BUCKET_ORDER.map(b => ({ value: b, label: BUCKET_LABEL[b], count: byDue.get(b) || 0 })),
+      },
     ];
-  }, [items, data.queues, statusOptions, meId, now]);
+  }, [onTime, desk, readable, deskEntries, companies, data, ticketById, statusOptions, meId, now]);
+
+  /* The one `count`-level redaction line: a real number, no rows, and the
+   * company named. A blank where the model forbids a row is how a reader comes
+   * to believe there is nothing there. */
+  const redactions = useMemo(() => {
+    const out = new Map();
+    for (const item of counted) {
+      if (!passes(filters.company, item.orgId)) continue;
+      const key = `${item.orgId}:${item.kind}`;
+      const row = out.get(key) || { org: item.org, kind: item.kind, n: 0 };
+      row.n += 1;
+      out.set(key, row);
+    }
+    return [...out.values()];
+  }, [counted, filters.company]);
+
+  const openCount = desk.filter(i => i.kind === 'ticket' && !i.done).length;
+  const breachedCount = desk.filter(i => i.slaState === 'breached').length;
+  const scopeNames = (filters.company || []).map(id => companyOf(data, id)?.name).filter(Boolean);
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       <ModuleHeader
         icon={LayoutGrid}
         module={MODULE}
-        title="My Workspace"
+        /* BAND 1 LEFT — identity, then the scope control. The view control owns
+         * the centre, so a scope that drifted there would stop being an address. */
+        /* THE TITLE IS THE ADDRESS. The module's own name is on the rail and in
+         * the breadcrumb two inches away; what band 1 has to answer here is
+         * WHICH COMPANIES am I looking at, which is also the control that
+         * changes it. Printing both left the name truncated to "My …". */
+        title={
+          <ScopeChip
+            companies={companies}
+            selfId={selfId}
+            value={filters.company || []}
+            counts={Object.fromEntries(companies.map(o => [o.id, readable.filter(i => i.orgId === o.id).length]))}
+            onChange={(ids) => setFilters(f => ({ ...f, company: ids }))}
+          />
+        }
         /* The subtitle always tells the truth about what is on screen: the
          * resting label when nothing narrows the list, "9 of 20 shown" when
          * something does. One place, so a subset is never read as the whole. */
         subtitle={subsetLabel(
-          visible.length,
-          items.length,
-          joinDots([data.currentUser?.name, data.currentUser?.title, `${stats.total} assigned to you`]),
+          onTime ? entryRows.length : visible.length,
+          onTime ? deskEntries.length : desk.length,
+          joinDots([
+            scopeNames.length === 1 ? scopeNames[0] : `${companies.length} companies`,
+            `${openCount} open`,
+            `${breachedCount} breached`,
+            data.currentUser?.name,
+          ]),
         )}
         /* The lens is centred in row 1, between the module identity and the
          * primary action, so it holds still while either of them changes width. */
-        nav={<LensBar items={lensItems} value={lens} onChange={setLens} inline />}
+        nav={
+          <LensBar
+            items={lensItems}
+            value={lens}
+            onChange={(v) => { setLens(v); navigate('workspace', v === 'all' ? null : v); }}
+            inline
+          />
+        }
         primary={<NewMenu onCreate={setCreating} />}
         filterBar={
           <FilterBar
@@ -934,54 +1936,86 @@ export default function Workspace({ route }) {
               />
             }
           >
-            <GroupByToggle value={groupBy} onChange={setGroupBy} accent="teal" />
+            {!onTime && <GroupByToggle value={groupBy} onChange={setGroupBy} accent="teal" />}
           </FilterBar>
         }
       />
 
       <PageBody>
         <div className="space-y-3">
-          {lens === 'approvals' && visible.length === 0 && (
-            <Banner accent="amber" icon={Stamp} title="Nothing is waiting on your signature" />
-          )}
+          <ReadinessStrip tiles={stripTiles} value={focus} onChange={setFocus} />
+          <p className={cx('text-xs', t.textMuted)}>
+            {onTime
+              ? joinDots([
+                `${deskEntries.length} entries`,
+                fmtMins(timeTotals(deskEntries.map(r => r.entry)).logged) + ' logged',
+                fmtMins(timeTotals(deskEntries.map(r => r.entry)).chargeable) + ' chargeable',
+                'no rate is applied',
+              ])
+              : joinDots([
+                `over ${desk.filter(i => i.kind === 'ticket').length} tickets`,
+                `${companies.length} companies`,
+                `${openCount} open`,
+                `${desk.length} records on the desk`,
+              ])}
+          </p>
 
-          {groups.length === 0 ? (
-            <EmptyState
-              icon={activeLens.icon}
-              title={search.trim() ? 'Nothing matches that search' : 'Nothing here right now'}
-              hint={search.trim() ? null : `No ${activeLens.label.toLowerCase()} match the current filters.`}
-              action={<Button variant="soft" accent="teal" icon={Filter} onClick={clearFilters}>Clear filters</Button>}
-            />
+          {redactions.map(r => (
+            <p key={`${r.org?.id}-${r.kind}`} className={cx('text-xs', t.textMuted)}>
+              {`${r.org?.name} · ${KIND_META[r.kind]?.plural || 'Records'} · ${r.n} records · content not shared.`}
+            </p>
+          ))}
+
+          {onTime ? (
+            <TimeDesk rows={entryRows} data={data} companies={companies} now={now} />
           ) : (
-            groups.map(group => (
-              <div key={group.id}>
-                <div className="flex items-center gap-2 mb-1.5 px-0.5">
-                  <GroupLabel>{group.label}</GroupLabel>
-                  <span className={cx('text-[11px] tabular-nums px-1.5 rounded-full', t.bgSubtle, t.textMuted)}>
-                    {group.rows.length}
-                  </span>
-                  <Divider className="flex-1" />
-                </div>
-                <div className={DENSITY.rowGap}>
-                  {group.rows.map(item => (
-                    <WorkRow
-                      key={`${item.kind}:${item.id}`}
-                      item={item}
-                      data={data}
-                      meId={meId}
-                      now={now}
-                      onOpen={() => openRecord(item)}
-                    />
-                  ))}
-                </div>
-              </div>
-            ))
+            <>
+              {lens === 'approvals' && visible.length === 0 && (
+                <Banner accent="amber" icon={Stamp} title="Nothing is waiting on your signature" />
+              )}
+
+              {groups.length === 0 ? (
+                <EmptyState
+                  icon={activeLens.icon}
+                  title={search.trim() ? 'Nothing matches that search' : 'Nothing here right now'}
+                  hint={search.trim() ? null : `No ${activeLens.label.toLowerCase()} match the current filters.`}
+                  action={<Button variant="soft" accent="teal" icon={Filter} onClick={clearFilters}>Clear filters</Button>}
+                />
+              ) : (
+                groups.map(group => (
+                  <div key={group.id}>
+                    <div className="flex items-center gap-2 mb-1.5 px-0.5">
+                      <GroupLabel>{group.label}</GroupLabel>
+                      <span className={cx('text-[11px] tabular-nums px-1.5 rounded-full', t.bgSubtle, t.textMuted)}>
+                        {group.rows.length}
+                      </span>
+                      <Divider className="flex-1" />
+                    </div>
+                    <div className={DENSITY.rowGap}>
+                      {group.rows.map(item => (
+                        <WorkRow
+                          key={`${item.kind}:${item.id}`}
+                          item={item}
+                          data={data}
+                          meId={meId}
+                          now={now}
+                          onOpen={() => openRecord(item)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ))
+              )}
+            </>
           )}
         </div>
       </PageBody>
 
-      {openTicket && <TicketModal ticket={openTicket} data={data} meId={meId} now={now} onClose={() => navigate('workspace')} />}
-      {openTask && <TaskModal task={openTask} data={data} meId={meId} now={now} onClose={() => navigate('workspace')} />}
+      {/* Closing a card returns to the lens it was opened from. Sending the
+          reader back to Everything every time made the Tickets lens feel like
+          somewhere you could not stay. */}
+      {openTicket && <TicketModal ticket={openTicket} data={data} meId={meId} now={now} onClose={() => navigate('workspace', lens === 'all' ? null : lens)} />}
+      {openTask && <TaskModal task={openTask} data={data} meId={meId} now={now} onClose={() => navigate('workspace', lens === 'all' ? null : lens)} />}
       {creating === 'servicerequest' && (
         <NewServiceRequestModal
           data={data}
@@ -1053,12 +2087,27 @@ function WorkRow({ item, data, meId, now, onOpen }) {
   const due = relativeDay(item.due, now);
   const assignee = personName(data, item.assigneeId);
   const decidable = item.kind === 'approval' && isDecidable(item.record, meId);
+  /* Read-only means the row opens and cannot be acted on. Its actions are
+   * ghosted rather than absent, because a control that vanishes reads as a
+   * product that has no such feature. */
+  const readOnly = item.accessLevel === 'read';
+  const hasKey = !!item.record?.key;
 
   return (
     <ListRow
       accent={meta.accent}
       icon={meta.icon}
-      title={item.title}
+      /* THE COMPANY COLUMN. Monogram, then the record's own key, then the
+       * title — so whose work this is is read before what it says. */
+      title={
+        <span className="flex items-center gap-2 min-w-0">
+          <Monogram org={item.org} size={18} />
+          {hasKey && (
+            <span className={cx('font-mono text-[11px] flex-shrink-0', t.textSecondary)}>{item.record.key}</span>
+          )}
+          <span className="truncate">{item.title}</span>
+        </span>
+      }
       /* The secondary line is built here rather than passed as a string,
          because the service type and the queue are the two facts worth
          calling out and a joined sentence buries both. */
@@ -1080,6 +2129,7 @@ function WorkRow({ item, data, meId, now, onOpen }) {
               {due}
             </span>
           )}
+          {readOnly && <Chip accent="gray" icon={Lock}>Read only</Chip>}
           <StatusBadge info={item.statusInfo} />
           {item.kind !== 'approval' && item.kind !== 'learning' && (
             <PriorityFlag priority={item.priority} withLabel={false} />
@@ -1087,7 +2137,7 @@ function WorkRow({ item, data, meId, now, onOpen }) {
           {assignee ? <Avatar name={assignee} size="sm" /> : <Chip accent="gray">Unassigned</Chip>}
         </>
       }
-      actions={decidable ? (
+      actions={decidable && !readOnly ? (
         <>
           <IconButton
             icon={Check}
@@ -1117,6 +2167,7 @@ function WorkRow({ item, data, meId, now, onOpen }) {
           c.soft, c.fgOnSoft)}>
           {item.typeLabel || meta.type}
         </span>
+        <CompanyCell org={item.org} self={item.access?.self} mark={false} className="flex-shrink-0 max-w-[12rem]" />
         {item.queueName && (
           <span className={cx('inline-flex items-center gap-1 flex-shrink-0', t.textSecondary)}>
             <Tag size={ICON.xs} className="flex-shrink-0" />
@@ -1168,222 +2219,433 @@ function Fact({ icon: Icon, label, children, accent }) {
   );
 }
 
+/* ==================================================================== *
+ * THE RECORD IS A POP-UP CARD
+ *
+ * List → pop-up card → scroll as needed, and the SAME card serves the issuer
+ * and the agent. Never a three-panel page: three columns split the reader's
+ * attention and only ever work at one window width. What an agent sees extra —
+ * the routing controls, internal notes, how the ticket arrived, the time
+ * ledger — appears in this card, MARKED, rather than in a different layout.
+ *
+ * The blocks are ordered by the question each answers, and every block had to
+ * earn its place against one test: does the person opening this need it to
+ * decide what to do next? Facts that merely describe do not get a column of
+ * their own — they compress into one Facts block.
+ *
+ *   1. WHAT IT IS      key, title, state, whose it is, what we may do with it
+ *   2. WHO IT IS FROM  one line, both profiles, no expander
+ *   3. WHAT WAS SAID   the description as the opening message, then the thread
+ *   4. THE FACTS       everything that merely describes, in one grid
+ *   5. TIME            the ledger and the composer, agent only
+ *   footer             the one decision
+ * ==================================================================== */
+
+/** The sentence a clock is in, in the words the chip already uses. */
+function clockDetail(clock) {
+  if (!clock) return '';
+  if (clock.unmeasured) return 'closed without a measurement';
+  if (clock.met) {
+    return clock.deltaMs >= 0
+      ? `met with ${fmtDur(clock.deltaMs)} to spare`
+      : `missed by ${fmtDur(clock.deltaMs)}`;
+  }
+  if (clock.state === 'breached') return `breached ${fmtDur(clock.deltaMs)} ago`;
+  if (clock.state === 'paused') return 'paused — waiting on someone else';
+  return `${fmtDur(clock.deltaMs)} left`;
+}
+
+/** Both clocks and the policy they came from, boiled to one readable line. */
+function slaSentence(sla) {
+  if (!sla) return 'No policy is timing this ticket.';
+  return joinDots([
+    sla.policy.name,
+    `first response ${clockDetail(sla.first)}`,
+    `resolution ${clockDetail(sla.resolution)}`,
+  ]);
+}
+
 /**
- * The requester row. One component, two profiles: an internal employee resolves
- * against the corporate directory (department, manager, location); an external
- * contact resolves against the account (organization, plan, seats, CSM, VIP).
- * An external deployment has no directory, so this is not one shape with holes
- * in it — they are genuinely different records.
+ * WHO IT IS FROM — one component, two profiles, and no expander.
+ *
+ * An internal employee resolves against the corporate directory; an external
+ * contact resolves against the account. They are genuinely different records,
+ * not one shape with holes in it. The eight-cell grid this replaced was a pane
+ * pretending to be a row: everything in it that decides what to do next is on
+ * the line now, and everything else moved into Facts.
  */
-function PartyRow({ requester, ticket, now }) {
-  const { t, a } = useTheme();
-  const [open, setOpen] = useState(false);
+function RequesterBlock({ requester }) {
+  const { t } = useTheme();
   const hue = requester.external ? 'green' : 'blue';
-  const c = a(hue);
+  const line = requester.external
+    ? joinDots([
+      requester.title,
+      requester.org?.name,
+      requester.org?.plan ? `${requester.org.plan} plan` : null,
+      requester.org?.seats ? `${requester.org.seats.toLocaleString('en-US')} seats` : null,
+      requester.csm ? `${requester.csm.name} is the customer success lead` : 'no customer success lead',
+      requester.timezone,
+    ])
+    : joinDots([
+      requester.title,
+      requester.department,
+      requester.manager ? `reports to ${requester.manager.name}` : null,
+      requester.location,
+    ]);
 
   return (
-    <div className={cx('px-5 py-3 border-b', t.border)}>
-      <div className="flex items-center gap-3">
-        <Avatar name={requester.name} size="xl" />
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <p className={cx('font-medium truncate', t.text)}>{requester.name}</p>
-            <Chip accent={hue} icon={requester.external ? Building2 : User}>
-              {requester.external ? 'Customer' : 'Employee'}
-            </Chip>
-            {requester.vip && <Chip accent="amber" icon={Crown}>VIP</Chip>}
-          </div>
-          <p className={cx('text-xs truncate', t.textMuted)}>
-            {joinDots([
-              requester.title,
-              requester.external ? requester.org?.name : requester.department,
-              requester.email,
-            ])}
-          </p>
-        </div>
-        <Button
-          variant="ghost"
-          size="xs"
-          iconRight={open ? ChevronUp : ChevronDown}
-          onClick={() => setOpen(o => !o)}
-          aria-expanded={open}
-          className="flex-shrink-0"
-        >
-          Details
-        </Button>
-      </div>
-
-      {open && (
-        <div className={cx('mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 rounded-xl border', c.soft, c.border)}>
-          {requester.external ? (
-            <>
-              <Fact icon={Building2} label="Organization">{requester.org?.name || 'No account'}</Fact>
-              <Fact icon={Star} label="Plan">{requester.org?.plan || 'None'}</Fact>
-              <Fact icon={Users} label="Seats">{requester.org?.seats != null ? String(requester.org.seats) : 'Unknown'}</Fact>
-              <Fact icon={ShieldCheck} label="Customer success">{requester.csm?.name || 'Unassigned'}</Fact>
-              <Fact icon={Crown} label="VIP">{requester.vip ? 'Yes' : 'No'}</Fact>
-              <Fact icon={Clock} label="Timezone">{requester.timezone || 'Unknown'}</Fact>
-              <Fact icon={Phone} label="Phone">{requester.phone || 'Not on file'}</Fact>
-              <Fact icon={Mail} label="Customer since">
-                {requester.org?.since ? relativeDay(requester.org.since, now) || requester.org.since : 'Unknown'}
-              </Fact>
-            </>
-          ) : (
-            <>
-              <Fact icon={Briefcase} label="Department">{requester.department || 'Unassigned'}</Fact>
-              <Fact icon={User} label="Manager">{requester.manager?.name || 'No manager on file'}</Fact>
-              <Fact icon={MapPin} label="Location">{requester.location || 'Unknown'}</Fact>
-              <Fact icon={Mail} label="Email">{requester.email || 'Not on file'}</Fact>
-            </>
+    <div className={cx('px-5 py-3 border-b flex items-center gap-3', t.border)}>
+      <Avatar name={requester.name} size="xl" />
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2 flex-wrap">
+          <p className={cx('font-medium truncate', t.text)}>{requester.name}</p>
+          <Chip accent={hue} icon={requester.external ? Building2 : User}>
+            {requester.external ? 'Customer' : 'Employee'}
+          </Chip>
+          {requester.vip && <Chip accent="amber" icon={Crown}>VIP</Chip>}
+          {requester.external && requester.org?.healthScore === 'at_risk' && (
+            <Chip accent="amber" icon={AlertTriangle}>Account at risk</Chip>
           )}
         </div>
-      )}
-      {requester.external && requester.org?.healthScore === 'at_risk' && (
-        <div className="mt-3">
-          <Banner accent="amber" icon={AlertTriangle}>
-            <strong className={t.text}>{requester.org.name}</strong> is flagged at risk in the account health review.
-          </Banner>
-        </div>
-      )}
+        <p className={cx('text-xs truncate', t.textMuted)}>{line}</p>
+      </div>
+      <div className="text-right flex-shrink-0 hidden sm:block max-w-[13rem]">
+        <p className={cx('text-xs truncate', t.textSecondary)}>{requester.email || 'No address on file'}</p>
+        {requester.external && requester.org?.since && (
+          <p className={cx('text-[11px] truncate', t.textMuted)}>{`Customer since ${fmtDate(requester.org.since)}`}</p>
+        )}
+      </div>
     </div>
   );
 }
 
-/** The chip-based tabbed info bar. Chips carry VALUES, never counts. */
-function MetaTabs({ ticket, data, requester, sla, now }) {
+/**
+ * THE FACTS — one block for everything that merely describes.
+ *
+ * Three chip tabs used to hold these and cost a click each to read; a fact you
+ * have to go looking for is a fact nobody checks.
+ */
+function FactsBlock({ ticket, data, sla, now }) {
   const { t } = useTheme();
-  const [tab, setTab] = useState('properties');
-  const queue = (data.queues || []).find(q => q.id === ticket.queueId) || null;
-  const subform = (data.subforms || []).find(s => s.id === ticket.subformId) || null;
   const source = SOURCE_META[ticket.source] || { label: ticket.source || 'Unknown', icon: MonitorSmartphone };
+  const subform = (data.subforms || []).find(s => s.id === ticket.subformId) || null;
+  const queue = (data.queues || []).find(q => q.id === ticket.queueId) || null;
+  const item = findCatalogNode(data.catalog, ticket.catalogItemId);
   const ccNames = (ticket.cc || []).map(id => personName(data, id)).filter(Boolean);
-  const assignee = personName(data, ticket.assigneeId);
+  const slaHue = SLA_STATE[slaOverall(sla)].hue;
 
   return (
-    <div className={cx('px-5 py-2.5 border-b', t.border)}>
-      <SubTabs
-        value={tab}
-        onChange={setTab}
-        items={[
-          { value: 'properties', label: 'Properties', icon: Hash, accent: 'rose' },
-          { value: 'people', label: 'People', icon: Users, accent: 'blue' },
-          { value: 'intake', label: 'Intake', icon: Globe, accent: 'purple' },
-        ]}
-      />
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        {tab === 'properties' && (
-          <>
-            <Chip accent="gray" icon={Inbox}>{queue?.name || 'General'}</Chip>
-            <Chip accent={statusMeta(ticket.status).hue}>{statusMeta(ticket.status).label}</Chip>
-            <Chip accent={priorityMeta(ticket.priority).hue}>{priorityMeta(ticket.priority).label} priority</Chip>
-            {sla && <Chip accent={SLA_STATE[slaOverall(sla)].hue} icon={Timer}>{sla.policy.name}</Chip>}
-            {(ticket.labels || []).length > 0
-              ? <ChipGroup items={ticket.labels} accent="rose" icon={Tag} max={4} />
-              : <span className={cx('text-xs', t.textMuted)}>No labels</span>}
-          </>
-        )}
-        {tab === 'people' && (
-          <>
-            <Chip accent="rose" icon={User}>{assignee || 'Unassigned'}</Chip>
-            <Chip accent={requester.external ? 'green' : 'blue'} icon={requester.external ? Building2 : User}>
-              {requester.name}
-            </Chip>
-            {requester.external && requester.csm && <Chip accent="slate" icon={ShieldCheck}>{requester.csm.name}</Chip>}
-            {!requester.external && requester.manager && <Chip accent="slate" icon={User}>{requester.manager.name}</Chip>}
-            <span className={cx('text-xs', t.textMuted)}>CC</span>
-            <ChipGroup
-              items={ccNames}
-              accent="purple"
-              icon={Mail}
-              max={3}
-              empty={<span className={cx('text-xs', t.textMuted)}>Nobody</span>}
-            />
-          </>
-        )}
-        {tab === 'intake' && (
-          <>
-            <Chip accent="purple" icon={source.icon}>{source.label}</Chip>
-            <Chip accent="purple" icon={ListChecks}>{subform?.name || 'No request form'}</Chip>
-            <Chip accent="gray" icon={Clock}>Opened {fmtStamp(ticket.createdAt, now)}</Chip>
-            <Chip accent={ticket.firstResponseAt ? 'emerald' : 'amber'} icon={MessageSquare}>
-              {ticket.firstResponseAt ? `First reply ${fmtStamp(ticket.firstResponseAt, now)}` : 'No first reply yet'}
-            </Chip>
-            <Chip accent="gray" icon={Clock}>Updated {fmtStamp(ticket.updatedAt, now)}</Chip>
-          </>
-        )}
+    <div className={cx('px-5 py-4 border-b space-y-3', t.border)}>
+      <div className="flex items-center gap-2">
+        <GroupLabel>Facts</GroupLabel>
+        <Divider className="flex-1" />
       </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3">
+        <Fact icon={source.icon} label="Arrived by">{source.label}</Fact>
+        <Fact icon={Clock} label="Opened">{fmtStamp(ticket.createdAt, now) || 'Unknown'}</Fact>
+        <Fact icon={MessageSquare} label="First reply" accent={ticket.firstResponseAt ? null : 'rose'}>
+          {ticket.firstResponseAt ? fmtStamp(ticket.firstResponseAt, now) : 'Never answered'}
+        </Fact>
+        <Fact icon={Clock} label="Last touched">{fmtStamp(ticket.updatedAt, now) || 'Never'}</Fact>
+        <Fact icon={Inbox} label="Queue">{queue?.name || 'General'}</Fact>
+        <Fact icon={ListChecks} label="Request form">{subform?.name || 'None'}</Fact>
+        <Fact icon={ShoppingCart} label="Raised against">{item?.name || 'Nothing in the catalog'}</Fact>
+        <Fact icon={Mail} label="Copied in">{ccNames.length ? ccNames.join(', ') : 'Nobody'}</Fact>
+      </div>
+
+      <div className={cx('flex items-start gap-2 text-xs', t.textSecondary)}>
+        <Timer size={ICON.base} className="flex-shrink-0 mt-0.5" />
+        <span className="min-w-0">
+          <Chip accent={slaHue} icon={Timer}>{SLA_STATE[slaOverall(sla)].label}</Chip>
+          <span className="ml-2">{slaSentence(sla)}</span>
+          {sla && <span className={cx('block', t.textMuted)}>{slaBasisNote(sla)}</span>}
+        </span>
+      </div>
+
+      {(ticket.labels || []).length > 0 && (
+        <ChipGroup items={ticket.labels} accent="rose" icon={Tag} max={6} />
+      )}
+
+      <CatalogAnswers ticket={ticket} data={data} />
+
+      <LinkedItems links={ticket.links} data={data} onOpenTicket={(id) => navigate('workspace', 'ticket', id)} />
     </div>
   );
 }
 
-function SlaRow({ title, hours, clock, now }) {
-  const { t, a } = useTheme();
-  const meta = SLA_STATE[clock.state] || SLA_STATE.ok;
-  const c = a(meta.hue);
-  let detail;
-  if (clock.unmeasured) detail = 'Closed without a measurement';
-  else if (clock.met) {
-    detail = clock.deltaMs >= 0
-      ? `Met with ${fmtDur(clock.deltaMs)} to spare`
-      : `Missed by ${fmtDur(clock.deltaMs)}`;
-  } else if (clock.state === 'breached') detail = `Breached ${fmtDur(clock.deltaMs)} ago`;
-  else if (clock.state === 'paused') detail = 'Clock paused — waiting on someone else';
-  else detail = `${fmtDur(clock.deltaMs)} left`;
-
-  return (
-    <div className={cx('flex items-center gap-3 px-4 py-2.5')}>
-      <span className={cx('w-1 self-stretch min-h-8 rounded-full flex-shrink-0', c.rail)} />
-      <div className="flex-1 min-w-0">
-        <p className={cx('text-sm font-medium', t.text)}>{title}</p>
-        <p className={cx('text-xs truncate', t.textMuted)}>
-          {joinDots([
-            Number.isFinite(Number(hours)) ? `${hours}h target` : null,
-            clock.dueAt ? `due ${fmtStamp(clock.dueAt, now)}` : null,
-          ])}
-        </p>
-      </div>
-      <div className="text-right flex-shrink-0">
-        <Chip accent={meta.hue} icon={clock.state === 'paused' ? Pause : Timer}>{meta.label}</Chip>
-        <p className={cx('text-[11px] mt-0.5', c.fg)}>{detail}</p>
-      </div>
-    </div>
-  );
-}
-
-function SlaPanel({ sla, status, now }) {
+/**
+ * THE TIME BAND — billable time, in the card.
+ *
+ * The composer is one row and the number comes from a PERSON, not a clock: a
+ * timer produces the right figure only while somebody is watching it, and every
+ * product that ships one ends up building the "are you sure about 71 hours"
+ * repair — which is a human confirmation, which is this.
+ *
+ * Four rows decide whether an entry is chargeable and only one of them is
+ * stored on it: the CONTRACT supplies the default, the COMPANY supplies nothing
+ * on purpose (a second place to say the same thing is how two numbers come to
+ * disagree), the TICKET may override, and the ENTRY — the judgment of the
+ * person who did the work — always wins. Coverage against the retainer is
+ * arithmetic over the month and is never stamped on an entry.
+ */
+function TimeBlock({ ticket, data, meId, now, canWrite, access }) {
   const { t } = useTheme();
-  if (!sla) {
-    return (
-      <Banner accent="amber" icon={AlertCircle} title="No SLA policy resolved">
-        No plan policy and no internal policy matched, so nothing is timing this ticket.
-      </Banner>
-    );
-  }
+  const entries = entriesFor(data, ticket.id);
+  const totals = timeTotals(entries);
+  const cov = coverageFor(data, ticket.orgId, now);
+  const org = companyOf(data, ticket.orgId);
+
+  const [dur, setDur] = useState('');
+  const [note, setNote] = useState('');
+  const [who, setWho] = useState(meId);
+  const [when, setWhen] = useState(() => localStamp(new Date(nowISO())));
+  const [billable, setBillable] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [reason, setReason] = useState('');
+
+  const mins = parseDuration(dur);
+  const at = `${when}:00`;
+  const def = billableDefault(data, ticket, at);
+  const charge = billable === null ? def.billable : billable;
+
+  const reset = () => { setDur(''); setNote(''); setBillable(null); };
+
+  const log = () => {
+    if (!mins || !note.trim()) return;
+    addTo('timeEntries', {
+      id: uid('tme'),
+      ticketId: ticket.id,
+      personId: who || meId,
+      minutes: mins,
+      at,
+      note: note.trim(),
+      billable: charge,
+      /* The agreement in force ON THE DAY THE WORK WAS DONE, which is not
+       * always the one in force today — Fernbrook's contract starts after the
+       * pre-sales help it does not cover. */
+      contractId: def.contract?.id || null,
+    });
+    addTo('activity', {
+      id: uid('act'),
+      at: nowISO(),
+      actorId: meId,
+      verb: 'logged',
+      targetType: 'ticket',
+      targetId: ticket.id,
+      targetLabel: joinDots([ticket.key, ticket.title]),
+      detail: `${fmtMins(mins)} · ${charge ? 'chargeable' : 'not chargeable'} · ${note.trim()}`,
+    });
+    reset();
+  };
+
+  /* A reason is required when the person changing it did not write it, or when
+   * the entry is old enough that nobody remembers the day it covers. */
+  const needsReason = (entry) => {
+    if (entry.personId !== meId) return true;
+    const d = parseDate(entry.at);
+    return !!d && (now.getTime() - d.getTime()) > 7 * 86400000;
+  };
+
+  const flip = (entry) => {
+    const next = !entry.billable;
+    if (needsReason(entry) && !reason.trim()) return;
+    patchIn('timeEntries', entry.id, {
+      billable: next,
+      billableReason: reason.trim() || null,
+    });
+    addTo('activity', {
+      id: uid('act'),
+      at: nowISO(),
+      actorId: meId,
+      verb: 'updated',
+      targetType: 'ticket',
+      targetId: ticket.id,
+      targetLabel: joinDots([ticket.key, ticket.title]),
+      detail: `${personName(data, meId) || 'Someone'} marked ${fmtMins(entry.minutes)} ${next ? 'chargeable' : 'not chargeable'}${reason.trim() ? ` · reason: ${reason.trim()}` : ''}`,
+    });
+    setEditing(null);
+    setReason('');
+  };
+
+  const granter = (data.contacts || []).find(c => c.id === access?.by);
+
   return (
-    <Panel
-      icon={Timer}
-      accent={SLA_STATE[slaOverall(sla)].hue}
-      title={sla.policy.name}
-      subtitle={joinDots([slaBasisNote(sla), sla.policy.clock === 'calendar' ? '24×7 calendar clock' : 'business-hours clock'])}
-    >
-      <div className={cx('divide-y', t.divideSoft)}>
-        <SlaRow title="First response" hours={sla.target.first} clock={sla.first} now={now} />
-        <SlaRow title="Resolution" hours={sla.target.resolve} clock={sla.resolution} now={now} />
+    <div className="px-5 py-4 space-y-3">
+      <div className="flex items-center gap-2 flex-wrap">
+        <GroupLabel>Time</GroupLabel>
+        <StaffOnly />
+        <span className={cx('text-xs', t.textSecondary)}>
+          {joinDots([
+            `${totals.count} ${totals.count === 1 ? 'entry' : 'entries'}`,
+            fmtMins(totals.logged),
+            `${fmtMins(totals.chargeable)} chargeable`,
+            def.contract?.name || (org && org.id !== data.settings?.selfOrgId ? 'no agreement in force' : 'our own work'),
+          ])}
+        </span>
+        <Divider className="flex-1" />
       </div>
-      {sla.breached && (
-        <div className="p-3">
-          <Banner accent="red" icon={AlertTriangle} title="Target breached" />
+
+      {entries.length === 0 ? (
+        <p className={cx('text-xs', t.textMuted)}>
+          Nothing has been logged against this ticket yet.
+        </p>
+      ) : (
+        <div className={DENSITY.rowGap}>
+          {entries.map(entry => (
+            <div key={entry.id}>
+              <TimeEntryRow
+                entry={entry}
+                data={data}
+                action={canWrite ? (
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => { setEditing(editing === entry.id ? null : entry.id); setReason(''); }}
+                  >
+                    Change chargeable
+                  </Button>
+                ) : null}
+              />
+              {editing === entry.id && (
+                <div className={cx('mt-1.5 ml-4 p-3 rounded-xl border space-y-2', t.bgSubtle, t.borderLight)}>
+                  <p className={cx('text-xs', t.text)}>
+                    {`Mark this ${fmtMins(entry.minutes)} ${entry.billable ? 'not chargeable' : 'chargeable'}.`}
+                  </p>
+                  {needsReason(entry) && (
+                    <Field
+                      label="Reason"
+                      required
+                      hint={entry.personId !== meId
+                        ? `${personName(data, entry.personId) || 'Someone else'} logged this, so the change needs a reason.`
+                        : 'This entry is more than seven days old, so the change needs a reason.'}
+                    >
+                      <Input
+                        accent="rose"
+                        value={reason}
+                        onChange={(e) => setReason(e.target.value)}
+                        placeholder="Why is this changing?"
+                      />
+                    </Field>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="solid"
+                      accent="rose"
+                      size="sm"
+                      disabled={needsReason(entry) && !reason.trim()}
+                      onClick={() => flip(entry)}
+                    >
+                      {entry.billable ? 'Mark not chargeable' : 'Mark chargeable'}
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => { setEditing(null); setReason(''); }}>Cancel</Button>
+                  </div>
+                  {entry.billableReason && (
+                    <p className={cx('text-[11px]', t.textMuted)}>{`Last reason given: ${entry.billableReason}`}</p>
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
         </div>
       )}
-      {sla.paused && (
-        <div className="p-3">
-          <Banner accent="slate" icon={Pause} title="Clock paused">
-            The ticket is <strong className={t.text}>{statusMeta(status).label}</strong>.
-          </Banner>
-        </div>
+
+      {!canWrite ? (
+        <Banner accent="amber" icon={Lock} title="Time cannot be logged against this company">
+          {org?.name} shares tickets at <strong className={t.text}>{GRANT_LABEL[access?.level || 'none']}</strong>,
+          so this ticket can be read and not worked. {granter
+            ? `Ask ${granter.name} to raise Tickets to Work.`
+            : 'Ask the company to raise Tickets to Work.'}
+        </Banner>
+      ) : (
+        <Card className={cx(DENSITY.cardPad, 'space-y-2')}>
+          <div className="flex flex-wrap items-end gap-2">
+            <Field label="Duration" className="w-24">
+              <Input
+                accent="rose"
+                value={dur}
+                onChange={(e) => setDur(e.target.value)}
+                placeholder="45m"
+                className="font-mono"
+              />
+            </Field>
+            <Field label="When" className="w-52">
+              <Input accent="rose" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+            </Field>
+            <Field label="Who did it" className="w-48">
+              <PeoplePicker
+                label="Who did it"
+                /* A lead logging an agent's Saturday night is the normal case in
+                 * a support team, so the actor is a field and not the signed-in
+                 * user — and the list has to include whoever already worked it. */
+                people={pickablePeople(data, [ticket.assigneeId, meId, ...entries.map(e => e.personId)])}
+                value={who}
+                onChange={setWho}
+                allowNone={false}
+              />
+            </Field>
+            <Field label="Note" className="flex-1 min-w-[12rem]" required>
+              <Input
+                accent="rose"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Say what this time was for"
+              />
+            </Field>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={cx('text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>Chargeable</span>
+            <Button
+              variant={charge ? 'solid' : 'outline'}
+              accent={charge ? 'emerald' : 'gray'}
+              size="xs"
+              icon={Coins}
+              onClick={() => setBillable(true)}
+            >
+              Yes
+            </Button>
+            <Button
+              variant={!charge ? 'solid' : 'outline'}
+              accent={!charge ? 'slate' : 'gray'}
+              size="xs"
+              icon={Ban}
+              onClick={() => setBillable(false)}
+            >
+              No
+            </Button>
+            <span className={cx('text-[11px] min-w-0 truncate', t.textMuted)}>
+              {billable === null ? `default · ${def.why}` : `you chose this · the default was ${def.billable ? 'Yes' : 'No'}, ${def.why}`}
+            </span>
+            <span className="flex-1" />
+            <Button
+              variant="grad"
+              module={MODULE}
+              icon={Timer}
+              disabled={!mins || !note.trim()}
+              onClick={log}
+            >
+              {!mins
+                ? 'Log time — how long did it take?'
+                : (!note.trim() ? `Log ${fmtMins(mins)} — a note is required` : `Log ${fmtMins(mins)}`)}
+            </Button>
+          </div>
+
+          <p className={cx('text-[11px]', t.textMuted)}>
+            {cov.included
+              ? `This month · ${fmtMins(cov.used)} of ${fmtMins(cov.included)} included · ${fmtMins(cov.left)} left · coverage is recomputed every time it is read, never stored on an entry.`
+              : 'No monthly allowance applies, so every chargeable minute here is chargeable in full.'}
+          </p>
+        </Card>
       )}
-    </Panel>
+    </div>
   );
+}
+
+/** A datetime-local value on the demo clock, in local time. */
+function localStamp(d) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 /**
@@ -1501,7 +2763,7 @@ function CatalogAnswers({ ticket, data }) {
     id => ({ id, atom: (data.knowledge || []).find(k => k.id === id) || null }),
   );
   return (
-    <Section title="Knowledge" hint={`Raised against ${item.name}`}>
+    <Section title="What we already know">
       {atoms.length === 0 ? (
         <Banner accent="amber" icon={AlertCircle} title="No atom answers this item" />
       ) : (
@@ -1652,10 +2914,16 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
   const requester = resolveRequester(data, ticket);
   const sla = slaFor(ticket, data.slaPolicies, data.organizations, now);
   const queue = (data.queues || []).find(q => q.id === ticket.queueId) || null;
-  const source = SOURCE_META[ticket.source] || { label: ticket.source || 'Unknown', icon: MonitorSmartphone };
+  const org = companyOf(data, ticket.orgId);
+  const access = accessFor(data, ticket.orgId, 'ticket');
+  /* The grant is the client's consent and it reads both ways: a company that
+   * shares its tickets at Read is a company whose tickets we open and do not
+   * work. Every write on this card goes through it. */
+  const canWork = GRANT_RANK[access.level] >= GRANT_RANK.work;
   const comments = [...(ticket.comments || [])].sort(
     (a, b) => (parseDate(a.at)?.getTime() || 0) - (parseDate(b.at)?.getTime() || 0),
   );
+  const granter = (data.contacts || []).find(c => c.id === access.by);
 
   const patch = (fields) => patchIn('tickets', ticket.id, { ...fields, updatedAt: now.toISOString() });
 
@@ -1689,6 +2957,9 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
       id,
       projectId: null,
       parentId: null,
+      /* The labour is the operator's even when the engagement is the client's,
+       * so a task raised off a client ticket lands on our own books. */
+      orgId: data.settings?.selfOrgId || null,
       title: `Follow-up for ${ticket.key || ticket.id}: ${ticket.title}`,
       description: `> Raised from ${ticket.key || ticket.id}\n\n[ ] Reproduce the reported behaviour\n[ ] Agree the fix with the requester`,
       status: 'todo',
@@ -1713,6 +2984,8 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
     navigate('workspace', 'task', id);
   };
 
+  const done = DONE_GROUPS.includes(statusMeta(ticket.status).group);
+
   return (
     <Modal
       open
@@ -1721,7 +2994,7 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
       size="modalXl"
       icon={Inbox}
       title={ticket.title}
-      subtitle={joinDots([ticket.key, queue?.name || 'General queue', `opened ${fmtStamp(ticket.createdAt, now)}`])}
+      subtitle={joinDots([ticket.key, org?.name, queue?.name || 'General queue', `opened ${fmtStamp(ticket.createdAt, now)}`])}
       bodyClassName="p-0"
       footer={
         <>
@@ -1735,7 +3008,15 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
           </div>
           <div className="flex gap-2">
             <Button variant="outline" onClick={onClose}>Close</Button>
-            {!DONE_GROUPS.includes(statusMeta(ticket.status).group) && (
+            {/* ONE DECISION IN THE FOOTER. Everything else on this card is a
+                property, a message or a fact. */}
+            {!canWork ? (
+              <Chip accent="gray" icon={Lock}>Read only</Chip>
+            ) : done ? (
+              <Button variant="outline" accent="rose" icon={Play} onClick={() => setStatus('open')}>
+                Reopen ticket
+              </Button>
+            ) : (
               <Button variant="grad" module={MODULE} icon={Check} onClick={() => setStatus('resolved')}>
                 Resolve ticket
               </Button>
@@ -1744,106 +3025,144 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
         </>
       }
     >
-      <MiniHeader kind="ticket" keyLabel={ticket.key || ticket.id}>
-        <StatusPill status={ticket.status} />
-        <PriorityFlag priority={ticket.priority} />
-        <Chip accent="gray" icon={source.icon}>{source.label}</Chip>
-        <Chip accent="gray" icon={Inbox}>{queue?.name || 'General'}</Chip>
-        <span className="ml-auto flex items-center gap-1.5">
-          <span className={cx('text-xs', t.textMuted)}>Assigned</span>
-          {ticket.assigneeId
-            ? <Avatar name={personName(data, ticket.assigneeId) || 'Unknown'} size="md" />
-            : <Chip accent="amber">Unassigned</Chip>}
-        </span>
-      </MiniHeader>
+      {/* ---------- 1 · WHAT IT IS ---------- */}
+      <div className={cx('px-5 py-2.5 border-b space-y-2', t.border, t.bgSubtle)}>
+        <div className="flex items-center gap-2 flex-wrap">
+          <EntityTag kind="ticket" />
+          <span className={cx('text-xs font-mono font-semibold', t.textSecondary)}>{ticket.key || ticket.id}</span>
+          <Divider vertical className="h-4" />
+          <StatusPill status={ticket.status} />
+          <PriorityFlag priority={ticket.priority} />
+          <Chip accent={org?.hue || 'gray'} icon={Building2}>{org?.name || 'No company'}</Chip>
+          <Chip accent={access.self ? 'slate' : 'green'} icon={access.self ? Building2 : Globe}>
+            {access.self ? 'Our own' : 'Client'}
+          </Chip>
+          <AccessChip access={access} />
+          <span className="ml-auto flex items-center gap-1.5">
+            <span className={cx('text-xs', t.textMuted)}>Assigned</span>
+            {ticket.assigneeId
+              ? <Avatar name={personName(data, ticket.assigneeId) || 'Unknown'} size="md" />
+              : <Chip accent="amber">Unassigned</Chip>}
+          </span>
+        </div>
 
-      <PartyRow requester={requester} ticket={ticket} now={now} />
+        {/* The agent's half of the same card, marked rather than moved. */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <StaffOnly />
+          {canWork ? (
+            <>
+              <TilePicker
+                label="Status"
+                icon={Target}
+                value={ticket.status}
+                onChange={setStatus}
+                columns={3}
+                accent="rose"
+                options={['open', 'in_progress', 'pending', 'on_hold', 'resolved', 'closed'].map(s => ({
+                  value: s, label: statusMeta(s).label, accent: statusMeta(s).hue, icon: Target,
+                }))}
+              />
+              <TilePicker
+                label="Priority"
+                icon={Filter}
+                value={ticket.priority}
+                onChange={(v) => patch({ priority: v })}
+                columns={4}
+                accent="rose"
+                width="w-80"
+                options={Object.keys(PRIORITY).map(p => ({
+                  value: p, label: PRIORITY[p].label, accent: PRIORITY[p].hue, icon: PRIORITY[p].icon,
+                }))}
+              />
+              <TilePicker
+                label="Queue"
+                icon={Inbox}
+                value={ticket.queueId}
+                onChange={(v) => patch({ queueId: v })}
+                columns={2}
+                accent="rose"
+                width="w-80"
+                options={(data.queues || []).map(q => ({ value: q.id, label: q.name, accent: q.hue || 'gray', icon: Inbox }))}
+              />
+              <PeoplePicker
+                label="Assign to"
+                people={pickablePeople(data, [ticket.assigneeId])}
+                value={ticket.assigneeId}
+                onChange={(v) => patch({ assigneeId: v })}
+              />
+            </>
+          ) : (
+            <span className={cx('text-xs', t.textSecondary)}>
+              {grantStamp(data, access) || 'This company has not shared its tickets for work.'}
+              {granter ? ` Ask ${granter.name} to raise Tickets to Work.` : ''}
+            </span>
+          )}
+        </div>
+      </div>
 
-      <MetaTabs ticket={ticket} data={data} requester={requester} sla={sla} now={now} />
+      {/* ---------- 2 · WHO IT IS FROM ---------- */}
+      <RequesterBlock requester={requester} />
 
-      <div className={cx(DENSITY.modalBodyPad, 'space-y-5')}>
-        {!ticket.queueId && (
+      {!ticket.queueId && (
+        <div className="px-5 pt-3">
           <Banner accent="amber" icon={AlertCircle} title="This ticket arrived without routing">
             No request form set a queue, so it fell to <strong className={t.text}>General</strong> for triage.
           </Banner>
-        )}
+        </div>
+      )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          <TilePicker
-            label="Status"
-            icon={Target}
-            value={ticket.status}
-            onChange={setStatus}
-            columns={3}
-            accent="rose"
-            options={['open', 'in_progress', 'pending', 'on_hold', 'resolved', 'closed'].map(s => ({
-              value: s, label: statusMeta(s).label, accent: statusMeta(s).hue, icon: Target,
-            }))}
-          />
-          <TilePicker
-            label="Priority"
-            icon={Filter}
-            value={ticket.priority}
-            onChange={(v) => patch({ priority: v })}
-            columns={4}
-            accent="rose"
-            width="w-80"
-            options={Object.keys(PRIORITY).map(p => ({
-              value: p, label: PRIORITY[p].label, accent: PRIORITY[p].hue, icon: PRIORITY[p].icon,
-            }))}
-          />
-          <TilePicker
-            label="Queue"
-            icon={Inbox}
-            value={ticket.queueId}
-            onChange={(v) => patch({ queueId: v })}
-            columns={2}
-            accent="rose"
-            width="w-80"
-            options={(data.queues || []).map(q => ({ value: q.id, label: q.name, accent: q.hue || 'gray', icon: Inbox }))}
-          />
-          <PeoplePicker
-            label="Assign to"
-            people={data.agents || []}
-            value={ticket.assigneeId}
-            onChange={(v) => patch({ assigneeId: v })}
-          />
+      {/* ---------- 3 · WHAT WAS SAID ---------- */}
+      <div className={cx('px-5 py-4 border-b space-y-3', t.border)}>
+        <div className="flex items-center gap-2">
+          <GroupLabel>Conversation</GroupLabel>
+          <span className={cx('text-xs', t.textMuted)}>
+            {`${comments.length + 1} ${comments.length === 0 ? 'message' : 'messages'}`}
+          </span>
+          <Divider className="flex-1" />
         </div>
 
-        <Section title="Description">
-          <Card className={cx(DENSITY.cardPad)}>
-            <p className={cx('text-sm leading-relaxed whitespace-pre-wrap', t.text)}>
-              {ticket.description || 'No description was given.'}
-            </p>
-          </Card>
-        </Section>
+        {/* The description IS the first message. Giving it a section of its own
+            put the opening line of the conversation somewhere the conversation
+            was not. */}
+        <div className={cx('rounded-xl border p-3', t.bgCard, t.borderLight)}>
+          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+            <Avatar name={requester.name} size="md" />
+            <span className={cx('text-sm font-medium', t.text)}>{requester.name}</span>
+            {requester.external && <Chip accent="green" icon={Building2}>Customer</Chip>}
+            <Chip accent="rose" icon={Inbox}>Opened the ticket</Chip>
+            <span className={cx('text-xs ml-auto', t.textMuted)}>{fmtStamp(ticket.createdAt, now)}</span>
+          </div>
+          <p className={cx('text-sm leading-relaxed whitespace-pre-wrap', t.text)}>
+            {ticket.description || 'No description was given.'}
+          </p>
+        </div>
 
-        <CatalogAnswers ticket={ticket} data={data} />
+        {comments.map(comment => (
+          <CommentBubble key={comment.id} comment={comment} data={data} now={now} />
+        ))}
 
-        <SlaPanel sla={sla} status={ticket.status} now={now} />
+        {canWork ? (
+          <Composer accent="rose" onSend={addComment} />
+        ) : (
+          <Banner accent="gray" icon={Lock} title="This conversation is read-only here">
+            {grantStamp(data, access) || 'This company has not shared its tickets for work.'}
+          </Banner>
+        )}
+      </div>
 
-        <LinkedItems links={ticket.links} data={data} onOpenTicket={(id) => navigate('workspace', 'ticket', id)} />
+      {/* ---------- 4 · THE FACTS ---------- */}
+      <FactsBlock ticket={ticket} data={data} sla={sla} now={now} />
 
-        <div className="flex">
+      {/* ---------- 5 · TIME ---------- */}
+      <TimeBlock ticket={ticket} data={data} meId={meId} now={now} canWrite={canWork} access={access} />
+
+      {canWork && (
+        <div className="px-5 pb-4 flex">
           <Button variant="soft" accent="teal" size="sm" icon={Plus} onClick={createLinkedTask}>
             Create a linked task
           </Button>
         </div>
-
-        <Section title="Conversation" hint={`${comments.length} ${comments.length === 1 ? 'message' : 'messages'}`}>
-          <div className="space-y-2">
-            {comments.length === 0 && (
-              <EmptyState icon={MessageSquare} title="No messages yet" />
-            )}
-            {comments.map(comment => (
-              <CommentBubble key={comment.id} comment={comment} data={data} now={now} />
-            ))}
-          </div>
-          <div className="mt-3">
-            <Composer accent="rose" onSend={addComment} />
-          </div>
-        </Section>
-      </div>
+      )}
     </Modal>
   );
 }
@@ -2074,6 +3393,9 @@ function SubtaskList({ task, project, data, accent, meId, now }) {
                 id: uid('tsk'),
                 parentId: task.id,
                 projectId: task.projectId || null,
+                /* The labour is the operator's. A task written with no company
+                 * falls out of every company-scoped count on the desk. */
+                orgId: task.orgId || data.settings?.selfOrgId || null,
                 title: draft.trim(),
                 description: '',
                 status: openStatus,
@@ -2502,7 +3824,10 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated }) {
         assigneeId: null,
         isExternal: false,
         requesterId: meId,
-        orgId: null,
+      /* EVERY RECORD LANDS IN EXACTLY ONE COMPANY. A staff request is not a
+       * ticket with no company — it is one of the operator's own, and writing
+       * null here is the old `isExternal` flag coming back as an absence. */
+        orgId: selfOrgId(),
         source: 'portal',
         subformId: null,
         catalogItemId: null,
@@ -2526,6 +3851,7 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated }) {
       id,
       projectId: null,
       parentId: null,
+      orgId: data.settings?.selfOrgId || null,
       title: title.trim(),
       description: body,
       status: 'todo',

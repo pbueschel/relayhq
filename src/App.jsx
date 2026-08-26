@@ -2,7 +2,7 @@ import React, { Suspense, lazy } from 'react';
 import {
   LayoutGrid, Briefcase, Package, ShoppingBag, FileText, Filter, Server, BookOpen,
   GraduationCap, Workflow, Globe, Palette, GitBranch, AlertOctagon, Stamp,
-  Moon, Sun, ChevronRight,
+  Building2, Receipt, Moon, Sun, ChevronRight,
 } from 'lucide-react';
 import { useTheme, cx, ICON, GRADIENT, tint } from '@/ds';
 import { useRoute, navigate } from '@/lib/router.js';
@@ -24,6 +24,8 @@ const Forms         = lazy(() => import('@/views/Forms.jsx'));
 const BusinessRules = lazy(() => import('@/views/BusinessRules.jsx'));
 const Automations   = lazy(() => import('@/views/Automations.jsx'));
 const Assets        = lazy(() => import('@/views/Assets.jsx'));
+const Companies     = lazy(() => import('@/views/Companies.jsx'));
+const Proposals     = lazy(() => import('@/views/Proposals.jsx'));
 const Portal        = lazy(() => import('@/views/Portal.jsx'));
 const DesignSystem  = lazy(() => import('@/views/DesignSystem.jsx'));
 const Landing       = lazy(() => import('@/views/Landing.jsx'));
@@ -43,6 +45,8 @@ const VIEWS = {
   rules: BusinessRules,
   automations: Automations,
   assets: Assets,
+  companies: Companies,
+  proposals: Proposals,
   portal: Portal,
   design: DesignSystem,
 };
@@ -62,6 +66,17 @@ export const NAV_GROUPS = [
       { id: 'approvals', label: 'Approvals', icon: Stamp,         accent: 'amber', tint: 'rules' },
       { id: 'changes',   label: 'Changes',   icon: GitBranch,     accent: 'orange', tint: 'rules' },
       { id: 'problems',  label: 'Problems',  icon: AlertOctagon,  accent: 'fuchsia', tint: 'rules' },
+    ],
+  },
+  /* The client space. A company is an `organizations` row with a nullable
+   * `parentId`, so these two modules read the same collection everything else
+   * does — there is no separate tenant store behind them. Above Content
+   * because a proposal is answered before a catalog is published. */
+  {
+    label: 'Clients',
+    items: [
+      { id: 'companies', label: 'Companies', icon: Building2, accent: 'emerald', tint: 'workspace' },
+      { id: 'proposals', label: 'Proposals', icon: Receipt,   accent: 'green',   tint: 'workspace' },
     ],
   },
   {

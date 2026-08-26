@@ -174,6 +174,56 @@ export function findIn(key, id) {
 }
 
 /* ------------------------------------------------------------------ *
+ * Companies
+ *
+ * A company is an `organizations` row with a nullable `parentId`. There is no
+ * `tenants` collection and no partition key — `locations` already ships this
+ * pattern as a working tree, and a second hierarchy mechanism would be a second
+ * thing to get wrong.
+ *
+ * `settings.selfOrgId` names the company this instance IS: Northwind Systems,
+ * the one row with `parentId: null`. Every record carries exactly one `orgId`,
+ * so what used to be a stored `isExternal` flag is now a comparison. The flag
+ * is still present on the 11 seeded customer tickets because four call sites
+ * read it; NEW CODE SHOULD DERIVE, so the two can never disagree.
+ * ------------------------------------------------------------------ */
+
+/** The company this instance is. */
+export function selfOrgId() {
+  return state.settings?.selfOrgId || null;
+}
+
+/** True when the company is a client rather than the operator's own. */
+export function isExternalOrg(orgId) {
+  const self = selfOrgId();
+  return !!self && !!orgId && orgId !== self;
+}
+
+/** True when a record belongs to a client. The replacement for `isExternal`. */
+export function isExternalRecord(record) {
+  return isExternalOrg(record?.orgId);
+}
+
+/**
+ * The direct children of a company — by default, the operator's clients.
+ * Depth is one: a child never has a child, and test/smoke.js asserts it.
+ */
+export function childOrgs(parentId = selfOrgId()) {
+  return (state.organizations || []).filter(o => o.parentId === parentId);
+}
+
+/**
+ * What a client is allowed to see of one record type.
+ * Returns one of 'none' | 'count' | 'read' | 'work'. The operator sees
+ * everything of its own, so its own row answers 'work' without carrying grants.
+ */
+export function grantLevel(orgId, recordType) {
+  if (!orgId || orgId === selfOrgId()) return 'work';
+  const org = (state.organizations || []).find(o => o.id === orgId);
+  return org?.grants?.[recordType]?.level || 'none';
+}
+
+/* ------------------------------------------------------------------ *
  * Ids and clock
  *
  * Ids are prefixed so a raw id in a log line tells you what it points at.
