@@ -1999,7 +1999,7 @@ function CabPanel({ change: c, approval, policy, onSubmit }) {
                 </div>
               )}
 
-              <div className={cx('divide-y', t.borderLight)}>
+              <div className={cx('divide-y', t.divideSoft)}>
                 {stage.approverIds.map(id => {
                   const d = stage.decisions.find(x => x.approverId === id);
                   const isMe = id === currentUser?.id;
@@ -2149,7 +2149,7 @@ function EmergencyPanel({ change: c, approval, policy, onSubmit }) {
               <span className={cx('text-sm font-medium flex-1', t.text)}>{stage.name}</span>
               <Chip accent="red">any one authorises</Chip>
             </div>
-            <div className={cx('divide-y', t.borderLight)}>
+            <div className={cx('divide-y', t.divideSoft)}>
               {stage.approverIds.map(id => {
                 const d = stage.decisions.find(x => x.approverId === id);
                 return (
@@ -2638,7 +2638,7 @@ function AddLinkModal({ open, change: c, onClose }) {
         <Field label="Record">
           <SearchInput value={q} onChange={setQ} placeholder="Search problems and tickets…" accent={HUE} />
         </Field>
-        <div className={cx('rounded-lg border divide-y max-h-72 overflow-auto', t.borderLight)}>
+        <div className={cx('rounded-lg border divide-y max-h-72 overflow-auto', t.divideSoft)}>
           {candidates.map(r => (
             <button key={r.id} onClick={() => add(r.id)}
               className={cx('w-full flex items-center gap-2 px-3 py-2 text-left', t.bgHover)}>

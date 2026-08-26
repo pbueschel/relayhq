@@ -1182,6 +1182,31 @@ for (const f of files) {
 }
 
 /* ------------------------------------------------------------------ *
+ * `divide-y` must carry a divide-* colour, never a border-* one.
+ *
+ * The same bug as the interpolated colour class, wearing a third hat.
+ * Tailwind v4's preflight is `border: 0 solid` — width and style, NO colour —
+ * and `.divide-y > :not(:last-child)` sets border width and style only. So a
+ * `border-stone-200` class on the PARENT does not colour the children's
+ * dividers (border-color does not inherit); the divider falls back to
+ * `currentColor` and renders in the TEXT colour, near-black.
+ *
+ * 22 call sites across 8 views shipped that way and the lines read as heavy
+ * rules instead of hairlines. Phil spotted it by eye on the live site.
+ * ------------------------------------------------------------------ */
+
+for (const f of files) {
+  if (!f.rel.startsWith('src/views/') && !f.rel.startsWith('src/ds/')) continue;
+  const bad = [];
+  for (const line of stripComments(f.text).split('\n')) {
+    if (!/\bdivide-[xy]\b/.test(line)) continue;
+    if (/t\.divide(Soft)?\b|\bdivide-(stone|gray|slate|neutral|transparent|current)/.test(line)) continue;
+    bad.push(line.trim().slice(0, 110));
+  }
+  ok(`divide-y carries a divide colour in ${f.rel}`, bad.length === 0, bad.join(' ⏎ ').slice(0, 220));
+}
+
+/* ------------------------------------------------------------------ *
  * Report
  * ------------------------------------------------------------------ */
 

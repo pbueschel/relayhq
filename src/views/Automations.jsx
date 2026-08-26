@@ -934,7 +934,7 @@ function AutomationList({ automations, runs, lookup }) {
             hint={scoped ? 'Runs from the workflows matching this filter.' : undefined}
           >
             <Card>
-              <div className={cx('divide-y', t.borderLight)}>
+              <div className={cx('divide-y', t.divideSoft)}>
                 {recent.map(r => (
                   <RunLine key={r.id} run={r} automations={automations} />
                 ))}
@@ -2641,7 +2641,7 @@ function RunBreakdown({ run, onSelectNode }) {
   return (
     <>
       <div className="flex-1 min-w-0 overflow-auto">
-        <div className={cx('divide-y', t.borderLight)}>
+        <div className={cx('divide-y', t.divideSoft)}>
           {shown.map(s => (
             <button
               key={s.nodeId}
@@ -2698,7 +2698,7 @@ function PastRunSteps({ run, onSelectNode }) {
           <Banner accent="red" icon={AlertCircle}>{run.error}</Banner>
         </div>
       )}
-      <div className={cx('divide-y', t.borderLight)}>
+      <div className={cx('divide-y', t.divideSoft)}>
         {(run.steps || []).map(s => (
           <button
             key={s.nodeId}

@@ -1125,7 +1125,7 @@ function HistoryTrail({ asset, directory, locations }) {
   }
   return (
     <Card>
-      <div className={cx('divide-y', t.borderLight)}>
+      <div className={cx('divide-y', t.divideSoft)}>
         {events.map(event => {
           const meta = ACTION[event.action] || { label: event.action, icon: History, hue: 'gray' };
           const c = a(meta.hue);
@@ -1644,7 +1644,7 @@ function AllocationEditor({ license, position, locations, directory, releasing, 
       hint={`${allocations.length} allocations · ${position.assigned} seats`}
     >
       <Card>
-        <div className={cx('divide-y', t.borderLight)}>
+        <div className={cx('divide-y', t.divideSoft)}>
           {allocations.length === 0 && (
             <div className="px-4 py-6">
               <EmptyState icon={Users} title="No seats allocated" />
@@ -2454,7 +2454,7 @@ function ComplianceTab({ licenses, hardware, models, contracts, locations, tabs 
             <div className="grid sm:grid-cols-2 gap-2">
               <Panel icon={ShieldAlert} accent="red" title="Out of warranty"
                 subtitle={`${outOfWarranty.length} units still in service`}>
-                <div className={cx('divide-y', t.borderLight)}>
+                <div className={cx('divide-y', t.divideSoft)}>
                   {outOfWarranty.slice(0, 6).map(asset => (
                     <button key={asset.id} onClick={() => navigate('assets', 'hardware', asset.id)}
                       className={cx('w-full flex items-center gap-3 px-4 py-2 text-left', t.bgHover)}>
@@ -2478,7 +2478,7 @@ function ComplianceTab({ licenses, hardware, models, contracts, locations, tabs 
 
               <Panel icon={FileSignature} accent="amber" title="No maintenance contract"
                 subtitle={`${uncovered.length} units with no agreement linked`}>
-                <div className={cx('divide-y', t.borderLight)}>
+                <div className={cx('divide-y', t.divideSoft)}>
                   {uncovered.slice(0, 6).map(asset => (
                     <button key={asset.id} onClick={() => navigate('assets', 'hardware', asset.id)}
                       className={cx('w-full flex items-center gap-3 px-4 py-2 text-left', t.bgHover)}>

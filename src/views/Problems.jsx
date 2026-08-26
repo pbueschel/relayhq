@@ -1083,7 +1083,7 @@ function IncidentsSection({ problem, impact, people, onLink }) {
         : 'Every linked incident is closed'}
       action={<Button variant="soft" accent={TICKET_HUE} size="sm" icon={Link2} onClick={onLink}>Link incident</Button>}
     >
-      <div className={cx('divide-y', t.borderLight)}>
+      <div className={cx('divide-y', t.divideSoft)}>
         {impact.tickets.map(ticket => (
           <IncidentRow key={ticket.id} ticket={ticket} people={people} onUnlink={() => unlink(ticket.id)} />
         ))}
@@ -1233,7 +1233,7 @@ function KnowledgeSection({ problem, onLink }) {
       title="Workaround in the agent's hands"
       action={<Button variant="soft" accent={KB_HUE} size="sm" icon={Link2} onClick={onLink}>Attach atom</Button>}
     >
-      <div className={cx('divide-y', t.borderLight)}>
+      <div className={cx('divide-y', t.divideSoft)}>
         {atoms.map(({ id, atom }) => (
           <div key={id} className={cx('group flex items-center gap-3', DENSITY.rowPad)}>
             <AtomGlyph atom={atom} />
@@ -1618,7 +1618,7 @@ function NewProblemModal({ open, onClose, problems }) {
           </div>
           <SearchInput value={q} onChange={setQ} accent={TICKET_HUE} placeholder="Search incidents…" className="mb-2" />
           <Card className="max-h-56 overflow-auto">
-            <div className={cx('divide-y', t.borderLight)}>
+            <div className={cx('divide-y', t.divideSoft)}>
               {candidates.map(ticket => (
                 <div key={ticket.id} className={cx('flex items-center gap-3', DENSITY.rowPad)}>
                   <Checkbox

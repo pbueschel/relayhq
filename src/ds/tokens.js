@@ -38,6 +38,14 @@ const LIGHT = {
   border: 'border-stone-200',
   borderLight: 'border-stone-300',
   divide: 'divide-stone-200',
+  /* Row separators sit SOFTER than the container that holds them: the card keeps
+   * its edge, the rows inside it barely whisper. Always pair `divide-y` with one
+   * of the divide-* tokens and NEVER with a border-* one — Tailwind v4's preflight
+   * is `border: 0 solid` with no colour, and `divide-y` sets width and style only,
+   * so a border-* class on the parent leaves the divider at `currentColor` and it
+   * renders in the TEXT colour. 22 call sites shipped that way until 2026-08-25.
+   * `test/smoke.js` now fails the build if it happens again. */
+  divideSoft: 'divide-stone-200/60',
   rule: 'bg-stone-300',            // a drawn divider line
   ringOnBg: 'border-white',       // avatar/badge ring that matches the page behind it
 
@@ -78,6 +86,7 @@ const DARK = {
   border: 'border-stone-800/50',
   borderLight: 'border-stone-700/50',
   divide: 'divide-stone-800/50',
+  divideSoft: 'divide-stone-800/40',
   rule: 'bg-stone-700',
   ringOnBg: 'border-stone-950',
 

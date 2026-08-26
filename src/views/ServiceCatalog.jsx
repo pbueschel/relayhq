@@ -1793,7 +1793,7 @@ function EditorKnowledge({ draft, onPatch, knowledge, onCreateAtom }) {
         {attached.length === 0 ? (
           <p className={cx('text-xs', t.textMuted)}>Nothing attached.</p>
         ) : (
-          <div className={cx('rounded-xl border divide-y', t.borderLight, t.divide)}>
+          <div className={cx('rounded-xl border divide-y', t.borderLight, t.divideSoft)}>
             {attached.map(({ id, record }) => (
               <KnowledgeRow key={id} id={id} record={record} onDetach={() => detach(id)} />
             ))}

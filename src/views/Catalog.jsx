@@ -1048,7 +1048,7 @@ function BranchDetail({
               className="py-8"
             />
           ) : (
-            <div className={cx('divide-y px-4', t.border)}>
+            <div className={cx('divide-y px-4', t.divideSoft)}>
               {node.children.map(child => (
                 <ChildRow key={child.id} node={child} knowledge={knowledge} subforms={subforms} onSelect={onSelect} />
               ))}
@@ -1179,7 +1179,7 @@ function ItemDetail({
               className="py-8"
             />
           ) : (
-            <div className={cx('divide-y px-4', t.border)}>
+            <div className={cx('divide-y px-4', t.divideSoft)}>
               {atoms.map(({ id, record }) => (
                 <KnowledgeRow key={id} id={id} record={record} courses={courses} onDetach={() => detach('knowledge', id)} />
               ))}
@@ -1215,7 +1215,7 @@ function ItemDetail({
                 className="py-8"
               />
             ) : (
-              <div className={cx('divide-y px-4', t.border)}>
+              <div className={cx('divide-y px-4', t.divideSoft)}>
                 {forms.map(({ id, record }) => (
                   <SubformRow key={id} id={id} record={record} queues={queues} onDetach={() => detach('subform', id)} />
                 ))}
@@ -1238,7 +1238,7 @@ function ItemDetail({
               </p>
             </div>
           ) : (
-            <div className={cx('divide-y px-4', t.border)}>
+            <div className={cx('divide-y px-4', t.divideSoft)}>
               {linkedAssets.map(asset => <AssetRow key={asset.id} asset={asset} models={assetModels} />)}
             </div>
           )}

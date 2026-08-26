@@ -747,7 +747,7 @@ function Patterns() {
       <Section title="Panel" hint="Card with a standard header: icon tile, title, subtitle, trailing action, optional body.">
         <Panel icon={FileQuestion} accent="purple" title="Request forms" subtitle="2 forms on this item"
           action={<IconButton icon={Plus} label="Add form" accent="purple" />}>
-          <div className={cx('divide-y', t.borderLight)}>
+          <div className={cx('divide-y', t.divideSoft)}>
             {['Report a problem', 'Request access'].map(n => (
               <div key={n} className="flex items-center gap-3 px-4 py-2.5">
                 <span className="w-1 h-8 rounded bg-purple-400" />

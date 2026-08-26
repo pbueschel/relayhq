@@ -1366,7 +1366,7 @@ function SlaPanel({ sla, status, now }) {
       title={sla.policy.name}
       subtitle={joinDots([slaBasisNote(sla), sla.policy.clock === 'calendar' ? '24×7 calendar clock' : 'business-hours clock'])}
     >
-      <div className={cx('divide-y', t.borderLight)}>
+      <div className={cx('divide-y', t.divideSoft)}>
         <SlaRow title="First response" hours={sla.target.first} clock={sla.first} now={now} />
         <SlaRow title="Resolution" hours={sla.target.resolve} clock={sla.resolution} now={now} />
       </div>
@@ -2027,7 +2027,7 @@ function SubtaskList({ task, project, data, accent, meId, now }) {
       title="Subtasks"
       subtitle={children.length ? `${done} of ${children.length} done` : null}
     >
-      <div className={cx('divide-y', t.borderLight)}>
+      <div className={cx('divide-y', t.divideSoft)}>
         {children.map(child => {
           const childInfo = info(child);
           const isDone = DONE_GROUPS.includes(childInfo.group);
@@ -2123,7 +2123,7 @@ function Checklist({ task, list, accent, now }) {
         </span>
       )}
     >
-      <div className={cx('divide-y', t.borderLight)}>
+      <div className={cx('divide-y', t.divideSoft)}>
         {items.map(item => (
           <div key={item.id} className="flex items-center gap-2 px-4 py-1.5">
             <Checkbox
