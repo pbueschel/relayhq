@@ -349,7 +349,11 @@ function billableDefault(data, ticket, at) {
   return {
     billable: true,
     contract,
-    why: included ? `${contract.name} · ${included}h a month included` : contract.name,
+    /* The contract, and NOT its monthly allowance. How many hours a company has
+     * left this month is true of the company across every ticket it has, which
+     * is the reading Phil objected to on a ticket card. It lives on the Time
+     * desk, where the row is a company rather than a ticket. */
+    why: contract.name,
   };
 }
 
@@ -570,17 +574,25 @@ const SLA_BUCKETS = [
   { value: 'stopped',  label: 'Clock stopped' },
 ];
 
+/**
+ * WHERE THE POLICY CAME FROM, and nothing else.
+ *
+ * This used to name the company and its plan — "stamped on the ticket ·
+ * Halcyon Clinical is on Enterprise" — which is the third printing of a company
+ * already in the modal subtitle and a plan already on the requester line. What
+ * the reader cannot get anywhere else is which of the three routes chose the
+ * policy, so that is all this says now.
+ */
 function slaBasisNote(sla) {
   if (!sla) return '';
-  if (sla.basis === 'plan' && sla.org) return `from ${sla.org.name}'s ${sla.org.plan} plan`;
+  /* 'record' says NOTHING, because it is now every ticket. W13.5 made intake
+   * derive a policy and stamp it, so all 23 seeded tickets carry `slaPolicyId`
+   * and the basis is 'record' on every one — a line printed on every card that
+   * cannot vary is not a fact, it is furniture. The two fallbacks still speak:
+   * they mean the stamp was missing and something else had to choose. */
+  if (sla.basis === 'plan') return 'set by the plan';
   if (sla.basis === 'internal') return 'internal staff policy';
-  /* Every record carries a company now, INCLUDING the operator's own — and the
-   * operator has no plan, because a plan is what a customer buys. Printing
-   * `sla.org` unconditionally read "Northwind Systems is on null" on all twelve
-   * internal tickets the moment `orgId` was backfilled. Only a customer's plan
-   * is named; the operator falls through to the shorter, true sentence. */
-  if (sla.org?.plan) return `stamped on the ticket · ${sla.org.name} is on ${sla.org.plan}`;
-  return 'stamped on the ticket';
+  return '';
 }
 
 /* ==================================================================== *
@@ -2200,20 +2212,6 @@ function MiniHeader({ kind, keyLabel, children }) {
   );
 }
 
-function Fact({ icon: Icon, label, children, accent }) {
-  const { t, a } = useTheme();
-  const c = accent ? a(accent) : null;
-  return (
-    <div className="min-w-0">
-      <p className={cx('text-[10px] font-semibold uppercase tracking-wider flex items-center gap-1', t.textMuted)}>
-        {Icon && <Icon size={ICON.xs} />}
-        {label}
-      </p>
-      <div className={cx('text-sm truncate', c ? c.fg : t.text)}>{children}</div>
-    </div>
-  );
-}
-
 /* ==================================================================== *
  * THE RECORD IS A POP-UP CARD
  *
@@ -2226,14 +2224,34 @@ function Fact({ icon: Icon, label, children, accent }) {
  * The blocks are ordered by the question each answers, and every block had to
  * earn its place against one test: does the person opening this need it to
  * decide what to do next? Facts that merely describe do not get a column of
- * their own — they compress into one Facts block.
+ * their own.
  *
- *   1. WHAT IT IS      key, title, state, whose it is, what we may do with it
- *   2. WHO IT IS FROM  one line, both profiles, no expander
- *   3. WHAT WAS SAID   the description as the opening message, then the thread
- *   4. THE FACTS       everything that merely describes, in one grid
- *   5. TIME            the ledger and the composer, agent only
- *   footer             the one decision
+ * ONE FACT, ONE PLACE. The card carried two identity surfaces — the modal
+ * subtitle and a strip four pixels below it — and then a "Facts" grid that said
+ * queue and opened-at a third time in the same words. Identity now lives in the
+ * modal header, which is `flex-shrink-0` and therefore still on screen when the
+ * reader is deep in a long thread; nothing below it may reprint any part of it.
+ *
+ *   header             key · company · queue · how it arrived · when it opened
+ *   1. WHERE IT STANDS state, permission, labels, the assignee, the controls
+ *                      that change them, and the one clock sentence
+ *   2. WHO IT IS FROM  one line, both profiles, who else is copied in
+ *   3. WHAT WAS SAID   the opening message — description AND the first comment,
+ *                      which are one utterance — then the thread and the reply
+ *   4. LINKED ITEMS    what else this ticket is tied to, and its own action
+ *   5. TIME            this ticket's ledger and the composer, agent only
+ *   footer             the clock chip, when it was last touched, one decision
+ *
+ * The only thing between blocks 2 and 3 is a banner for a ticket that arrived
+ * with no queue — 0 of the 23 seeded tickets, a real portal outcome, and never
+ * a reserved row.
+ *
+ * CUT FROM THIS CARD, and why: the FACTS grid, whose eight cells were each a
+ * second or third printing; the "What we already know" section, which answered
+ * the catalog item the requester clicked on the way IN rather than the problem
+ * they then described (its atoms survive as a closed control beside the
+ * composer — see `IntakeAnswers`); and the TIME block's monthly coverage
+ * sentence, which was the company's other tickets.
  * ==================================================================== */
 
 /** The sentence a clock is in, in the words the chip already uses. */
@@ -2257,6 +2275,7 @@ function slaSentence(sla) {
     sla.policy.name,
     `first response ${clockDetail(sla.first)}`,
     `resolution ${clockDetail(sla.resolution)}`,
+    slaBasisNote(sla),
   ]);
 }
 
@@ -2267,15 +2286,20 @@ function slaSentence(sla) {
  * contact resolves against the account. They are genuinely different records,
  * not one shape with holes in it. The eight-cell grid this replaced was a pane
  * pretending to be a row: everything in it that decides what to do next is on
- * the line now, and everything else moved into Facts.
+ * the line now.
+ *
+ * The company name is NOT on this line. It is in the modal subtitle, which is
+ * always on screen; saying it again here was the second of four printings. The
+ * cc list is here instead, because this is the block about people and because
+ * who else receives the reply changes how the reply is written. 20 of the 23
+ * seeded tickets carry one.
  */
-function RequesterBlock({ requester }) {
+function RequesterBlock({ requester, ccNames = [] }) {
   const { t } = useTheme();
   const hue = requester.external ? 'green' : 'blue';
   const line = requester.external
     ? joinDots([
       requester.title,
-      requester.org?.name,
       requester.org?.plan ? `${requester.org.plan} plan` : null,
       requester.org?.seats ? `${requester.org.seats.toLocaleString('en-US')} seats` : null,
       requester.csm ? `${requester.csm.name} is the customer success lead` : 'no customer success lead',
@@ -2301,6 +2325,13 @@ function RequesterBlock({ requester }) {
           {requester.external && requester.org?.healthScore === 'at_risk' && (
             <Chip accent="amber" icon={AlertTriangle}>Account at risk</Chip>
           )}
+          {ccNames.length > 0 && (
+            <Chip accent="gray" icon={Mail} title={ccNames.join(', ')}>
+              {ccNames.length === 1
+                ? `${ccNames[0]} is copied in`
+                : `${ccNames.slice(0, -1).join(', ')} and ${ccNames[ccNames.length - 1]} are copied in`}
+            </Chip>
+          )}
         </div>
         <p className={cx('text-xs truncate', t.textMuted)}>{line}</p>
       </div>
@@ -2310,61 +2341,6 @@ function RequesterBlock({ requester }) {
           <p className={cx('text-[11px] truncate', t.textMuted)}>{`Customer since ${fmtDate(requester.org.since)}`}</p>
         )}
       </div>
-    </div>
-  );
-}
-
-/**
- * THE FACTS — one block for everything that merely describes.
- *
- * Three chip tabs used to hold these and cost a click each to read; a fact you
- * have to go looking for is a fact nobody checks.
- */
-function FactsBlock({ ticket, data, sla, now }) {
-  const { t } = useTheme();
-  const source = SOURCE_META[ticket.source] || { label: ticket.source || 'Unknown', icon: MonitorSmartphone };
-  const subform = (data.subforms || []).find(s => s.id === ticket.subformId) || null;
-  const queue = (data.queues || []).find(q => q.id === ticket.queueId) || null;
-  const item = findCatalogNode(data.catalog, ticket.catalogItemId);
-  const ccNames = (ticket.cc || []).map(id => personName(data, id)).filter(Boolean);
-  const slaHue = SLA_STATE[slaOverall(sla)].hue;
-
-  return (
-    <div className={cx('px-5 py-4 border-b space-y-3', t.border)}>
-      <div className="flex items-center gap-2">
-        <GroupLabel>Facts</GroupLabel>
-        <Divider className="flex-1" />
-      </div>
-
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3">
-        <Fact icon={source.icon} label="Arrived by">{source.label}</Fact>
-        <Fact icon={Clock} label="Opened">{fmtStamp(ticket.createdAt, now) || 'Unknown'}</Fact>
-        <Fact icon={MessageSquare} label="First reply" accent={ticket.firstResponseAt ? null : 'rose'}>
-          {ticket.firstResponseAt ? fmtStamp(ticket.firstResponseAt, now) : 'Never answered'}
-        </Fact>
-        <Fact icon={Clock} label="Last touched">{fmtStamp(ticket.updatedAt, now) || 'Never'}</Fact>
-        <Fact icon={Inbox} label="Queue">{queue?.name || 'General'}</Fact>
-        <Fact icon={ListChecks} label="Request form">{subform?.name || 'None'}</Fact>
-        <Fact icon={ShoppingCart} label="Raised against">{item?.name || 'Nothing in the catalog'}</Fact>
-        <Fact icon={Mail} label="Copied in">{ccNames.length ? ccNames.join(', ') : 'Nobody'}</Fact>
-      </div>
-
-      <div className={cx('flex items-start gap-2 text-xs', t.textSecondary)}>
-        <Timer size={ICON.base} className="flex-shrink-0 mt-0.5" />
-        <span className="min-w-0">
-          <Chip accent={slaHue} icon={Timer}>{SLA_STATE[slaOverall(sla)].label}</Chip>
-          <span className="ml-2">{slaSentence(sla)}</span>
-          {sla && <span className={cx('block', t.textMuted)}>{slaBasisNote(sla)}</span>}
-        </span>
-      </div>
-
-      {(ticket.labels || []).length > 0 && (
-        <ChipGroup items={ticket.labels} accent="rose" icon={Tag} max={6} />
-      )}
-
-      <CatalogAnswers ticket={ticket} data={data} />
-
-      <LinkedItems links={ticket.links} data={data} onOpenTicket={(id) => navigate('workspace', 'ticket', id)} />
     </div>
   );
 }
@@ -2381,14 +2357,20 @@ function FactsBlock({ ticket, data, sla, now }) {
  * stored on it: the CONTRACT supplies the default, the COMPANY supplies nothing
  * on purpose (a second place to say the same thing is how two numbers come to
  * disagree), the TICKET may override, and the ENTRY — the judgment of the
- * person who did the work — always wins. Coverage against the retainer is
- * arithmetic over the month and is never stamped on an entry.
+ * person who did the work — always wins.
+ *
+ * EVERY NUMBER IN THIS BLOCK IS THIS TICKET'S. The monthly retainer sentence
+ * that used to close it — "4h 10m of 10h included · 5h 50m left" — was the
+ * COMPANY across all of its tickets: `coverageFor` filters `t.orgId === orgId`,
+ * so on TKT-4809 it reported 250 chargeable minutes of which only 145 were this
+ * ticket's and 105 were logged on TKT-4804 and TKT-4805. A ticket card is not
+ * where you read a company's month. The Time desk row already says it per
+ * company, and the contract record says the allowance.
  */
-function TimeBlock({ ticket, data, meId, now, canWrite, access }) {
+function TimeBlock({ ticket, data, meId, now, canWrite }) {
   const { t } = useTheme();
   const entries = entriesFor(data, ticket.id);
   const totals = timeTotals(entries);
-  const cov = coverageFor(data, ticket.orgId, now);
   const org = companyOf(data, ticket.orgId);
 
   const [dur, setDur] = useState('');
@@ -2463,19 +2445,22 @@ function TimeBlock({ ticket, data, meId, now, canWrite, access }) {
     setReason('');
   };
 
-  const granter = (data.contacts || []).find(c => c.id === access?.by);
-
   return (
     <div className="px-5 py-4 space-y-3">
       <div className="flex items-center gap-2 flex-wrap">
         <GroupLabel>Time</GroupLabel>
-        <StaffOnly />
+        {/* No second StaffOnly here — the controls row above already marks where
+            the agent-only half of this card begins, and repeating the badge on
+            every section makes the mark meaningless. */}
         <span className={cx('text-xs', t.textSecondary)}>
           {joinDots([
             `${totals.count} ${totals.count === 1 ? 'entry' : 'entries'}`,
             fmtMins(totals.logged),
             `${fmtMins(totals.chargeable)} chargeable`,
-            def.contract?.name || (org && org.id !== data.settings?.selfOrgId ? 'no agreement in force' : 'our own work'),
+            /* The agreement is NAMED once, in the composer's default note
+             * below. What belongs up here is only the case the note cannot
+             * cover: no agreement at all. */
+            def.contract ? null : (org && org.id !== data.settings?.selfOrgId ? 'no agreement in force' : 'our own work'),
           ])}
         </span>
         <Divider className="flex-1" />
@@ -2546,12 +2531,13 @@ function TimeBlock({ ticket, data, meId, now, canWrite, access }) {
       )}
 
       {!canWrite ? (
-        <Banner accent="amber" icon={Lock} title="Time cannot be logged against this company">
-          {org?.name} shares tickets at <strong className={t.text}>{GRANT_LABEL[access?.level || 'none']}</strong>,
-          so this ticket can be read and not worked. {granter
-            ? `Ask ${granter.name} to raise Tickets to Work.`
-            : 'Ask the company to raise Tickets to Work.'}
-        </Banner>
+        /* The refusal is this block's to state; the GRANT BEHIND IT — the rung,
+         * and who to ask to raise it — is stated once at the top of the card,
+         * next to the AccessChip that shows it. This banner used to repeat that
+         * whole sentence and the conversation banner repeated it a third time,
+         * so one read-only ticket said the same thing three times.
+         * `test/render-check.js` asserts this title on tkt-4808. */
+        <Banner accent="amber" icon={Lock} title="Time cannot be logged against this company" />
       ) : (
         <Card className={cx(DENSITY.cardPad, 'space-y-2')}>
           <div className="flex flex-wrap items-end gap-2">
@@ -2625,12 +2611,6 @@ function TimeBlock({ ticket, data, meId, now, canWrite, access }) {
                 : (!note.trim() ? `Log ${fmtMins(mins)} — a note is required` : `Log ${fmtMins(mins)}`)}
             </Button>
           </div>
-
-          <p className={cx('text-[11px]', t.textMuted)}>
-            {cov.included
-              ? `This month · ${fmtMins(cov.used)} of ${fmtMins(cov.included)} included · ${fmtMins(cov.left)} left · coverage is recomputed every time it is read, never stored on an entry.`
-              : 'No monthly allowance applies, so every chargeable minute here is chargeable in full.'}
-          </p>
         </Card>
       )}
     </div>
@@ -2666,8 +2646,16 @@ function assetView(asset, models) {
   };
 }
 
-function LinkedItems({ links, data, onOpenTicket }) {
-  if (!links || !links.length) return null;
+/**
+ * WHAT ELSE THIS RECORD IS TIED TO.
+ *
+ * `bare` drops the `Section` heading so the ticket card can head this block the
+ * way it heads Conversation and Time — a GroupLabel and a rule. The task card,
+ * whose body is a column of full Sections, leaves it off and gets the heading.
+ */
+function LinkedItems({ links, data, onOpenTicket, bare = false }) {
+  const list = links || [];
+  if (!list.length) return null;
 
   const resolve = (link) => {
     if (link.type === 'problem') return (data.problems || []).find(p => p.id === link.id);
@@ -2679,56 +2667,60 @@ function LinkedItems({ links, data, onOpenTicket }) {
     return null;
   };
 
-  return (
-    <Section title="Linked items">
-      <div className={DENSITY.rowGap}>
-        {links.map((link, i) => {
-          const meta = LINK_META[link.type] || null;
-          const record = meta ? resolve(link) : null;
+  const rows = (
+    <div className={DENSITY.rowGap}>
+      {list.map((link, i) => {
+        const meta = LINK_META[link.type] || null;
+        const record = meta ? resolve(link) : null;
 
-          /* A link this view cannot open used to be drawn with the ticket icon,
-           * the "Ticket" label and the rose accent, and then navigated to a
-           * route that resolved nothing — a dead row wearing a live record's
-           * clothes. It now says which half is missing and does not click. */
-          if (!meta || !record) {
-            return (
-              <ListRow
-                key={`${link.type}-${link.id}-${i}`}
-                accent="red"
-                icon={AlertTriangle}
-                alert
-                title={link.id}
-                subtitle={meta
-                  ? `${meta.label} is not in this workspace`
-                  : `Link type "${link.type}" has no reader here`}
-              />
-            );
-          }
-
-          const view = link.type === 'asset' ? assetView(record, data.assetModels) : null;
-          const typeLabel = view?.label || meta.label;
-          const label = view?.title || record.title || record.subject || link.id;
-          const keyLabel = record.key || record.assetTag || null;
+        /* A link this view cannot open used to be drawn with the ticket icon,
+         * the "Ticket" label and the rose accent, and then navigated to a
+         * route that resolved nothing — a dead row wearing a live record's
+         * clothes. It now says which half is missing and does not click. */
+        if (!meta || !record) {
           return (
             <ListRow
               key={`${link.type}-${link.id}-${i}`}
-              accent={view?.accent || meta.accent}
-              icon={view?.icon || meta.icon}
-              title={label}
-              subtitle={joinDots([typeLabel, keyLabel, record.status ? statusMeta(record.status).label : null])}
-              onClick={() => {
-                if (link.type === 'ticket') { onOpenTicket(link.id); return; }
-                if (link.type === 'task') { navigate('workspace', 'task', link.id); return; }
-                if (link.type === 'asset') { navigate(meta.section, view.tab, link.id); return; }
-                navigate(meta.section, link.type === 'approval' ? 'request' : 'detail', link.id);
-              }}
-              meta={record.status ? <StatusPill status={record.status} /> : <Chip accent={view?.accent || meta.accent}>{typeLabel}</Chip>}
+              accent="red"
+              icon={AlertTriangle}
+              alert
+              title={link.id}
+              subtitle={meta
+                ? `${meta.label} is not in this workspace`
+                : `Link type "${link.type}" has no reader here`}
             />
           );
-        })}
-      </div>
-    </Section>
+        }
+
+        const view = link.type === 'asset' ? assetView(record, data.assetModels) : null;
+        const typeLabel = view?.label || meta.label;
+        const label = view?.title || record.title || record.subject || link.id;
+        const keyLabel = record.key || record.assetTag || null;
+        return (
+          <ListRow
+            key={`${link.type}-${link.id}-${i}`}
+            accent={view?.accent || meta.accent}
+            icon={view?.icon || meta.icon}
+            title={label}
+            /* No status in the subtitle: `meta` already draws it as a pill, and
+             * "Problem · PRB-204 · Resolved" beside a Resolved pill is the word
+             * twice on one row. The subtitle says WHAT it is; the pill says HOW
+             * IT IS DOING. */
+            subtitle={joinDots([typeLabel, keyLabel])}
+            onClick={() => {
+              if (link.type === 'ticket') { onOpenTicket(link.id); return; }
+              if (link.type === 'task') { navigate('workspace', 'task', link.id); return; }
+              if (link.type === 'asset') { navigate(meta.section, view.tab, link.id); return; }
+              navigate(meta.section, link.type === 'approval' ? 'request' : 'detail', link.id);
+            }}
+            meta={record.status ? <StatusPill status={record.status} /> : <Chip accent={view?.accent || meta.accent}>{typeLabel}</Chip>}
+          />
+        );
+      })}
+    </div>
   );
+
+  return bare ? rows : <Section title="Linked items">{rows}</Section>;
 }
 
 /** The catalog is a tree; a ticket names one node inside it by id. */
@@ -2743,41 +2735,63 @@ function findCatalogNode(nodes, id) {
 }
 
 /**
- * The atoms that answer this ticket, reached through its CATALOG ADDRESS.
+ * THE ATOMS FILED UNDER THIS TICKET'S CATALOG ADDRESS — on demand, never asserted.
  *
  * `ticket.catalogItemId` is the item the requester picked on the way in, and
  * that item's `knowledgeIds` are the same atoms the help centre deflects with
  * and the course teaches from. They are referenced by id and never copied onto
- * the ticket — one atom, one id, three readers. 18 of the 23 seeded tickets
- * carry an address reaching 7 items, and the agent side opened none of them.
+ * the ticket — one atom, one id, three readers.
+ *
+ * THIS WAS AN ALWAYS-OPEN "What we already know" SECTION AND IT WAS WRONG TWICE.
+ * A catalog address records how the request got IN; it is a routing fact, and a
+ * routing fact is not an answer. TKT-4809 is "Quarterly access review export is
+ * missing deactivated users" and is addressed to `cat-i-storefront-setup`, so
+ * the section asserted "Launch your first Northwind storefront" at an agent
+ * working a compliance export defect. The address is not even malformed — that
+ * item does declare `sf-storefront-bug` — so no amount of seed hygiene repairs
+ * it: 18 tickets share only 7 items, and "Set up your storefront" alone carries
+ * six unrelated ones. Second, the portal already offered these exact atoms to
+ * the requester at intake and they filed anyway, so the section re-showed the
+ * agent a deflection that had already failed.
+ *
+ * What survives is the one moment the atoms are worth having: you are writing
+ * a reply and want to send someone a link. So it is a control beside the
+ * composer, closed until asked, and it says whose question it is answering.
  */
-function CatalogAnswers({ ticket, data }) {
+function IntakeAnswers({ ticket, data }) {
+  const { t } = useTheme();
+  const [open, setOpen] = useState(false);
   const item = findCatalogNode(data.catalog, ticket.catalogItemId);
-  if (!item) return null;
-  const atoms = (item.knowledgeIds || []).map(
-    id => ({ id, atom: (data.knowledge || []).find(k => k.id === id) || null }),
-  );
+  const atoms = (item?.knowledgeIds || [])
+    .map(id => ({ id, atom: (data.knowledge || []).find(k => k.id === id) || null }))
+    .filter(x => x.atom);
+  if (!item || !atoms.length) return null;
+
   return (
-    <Section title="What we already know">
-      {atoms.length === 0 ? (
-        <Banner accent="amber" icon={AlertCircle} title="No atom answers this item" />
-      ) : (
-        <div className={DENSITY.rowGap}>
-          {atoms.map(({ id, atom }) => (
-            <ListRow
-              key={id}
-              accent={entityHue(atom?.format === 'guide' ? 'guide' : 'article')}
-              icon={atom?.format === 'guide' ? LayoutGrid : BookOpen}
-              alert={!atom}
-              title={atom?.title || id}
-              subtitle={atom?.summary || 'Knowledge atom is not in this workspace'}
-              onClick={atom ? () => navigate('knowledge', null, id) : undefined}
-              meta={atom?.status ? <StatusPill status={atom.status} /> : null}
-            />
-          ))}
+    <div className="relative flex">
+      <FilterPill
+        icon={BookOpen}
+        label={`${atoms.length} ${atoms.length === 1 ? 'answer' : 'answers'} filed under ${item.name}`}
+        open={open}
+        onClick={() => setOpen(o => !o)}
+      />
+      <Menu open={open} onClose={() => setOpen(false)} width="w-96">
+        <MenuLabel>Filed under the item the requester picked on the way in</MenuLabel>
+        {atoms.map(({ id, atom }) => (
+          <MenuItem
+            key={id}
+            icon={atom.format === 'guide' ? LayoutGrid : BookOpen}
+            label={atom.title}
+            hint={atom.summary}
+            onClick={() => { setOpen(false); navigate('knowledge', null, id); }}
+          />
+        ))}
+        <div className={cx('px-3 pb-2 pt-1 text-[11px] leading-relaxed', t.textMuted)}>
+          These answer the catalog item, not the problem described below — and the
+          requester was already shown them at intake.
         </div>
-      )}
-    </Section>
+      </Menu>
+    </div>
   );
 }
 
@@ -2840,15 +2854,23 @@ function Composer({ onSend, accent = 'rose' }) {
   );
 }
 
-/** A dropdown whose options are a compact tile grid rather than a native select. */
-function TilePicker({ label, icon, value, options, onChange, columns = 3, accent = 'purple', width = 'w-72' }) {
+/**
+ * A dropdown whose options are a compact tile grid rather than a native select.
+ *
+ * `pillLabel` makes the closed pill name the ACTION instead of the current
+ * value. The ticket card shows status and priority as coloured pills one row
+ * above these controls, and a picker that also printed "Open" made three facts
+ * into six renderings inside one 60-pixel band. Left unset — as the task card
+ * leaves it — the pill still reads its own value.
+ */
+function TilePicker({ label, icon, value, options, onChange, columns = 3, accent = 'purple', width = 'w-72', pillLabel }) {
   const [open, setOpen] = useState(false);
   const current = options.find(o => o.value === value);
   return (
     <div className="relative">
       <FilterPill
         icon={icon}
-        label={current?.label || label}
+        label={pillLabel || current?.label || label}
         active={!!current}
         open={open}
         onClick={() => setOpen(o => !o)}
@@ -2869,14 +2891,14 @@ function TilePicker({ label, icon, value, options, onChange, columns = 3, accent
   );
 }
 
-function PeoplePicker({ label, people, value, onChange, allowNone = true }) {
+function PeoplePicker({ label, people, value, onChange, allowNone = true, pillLabel }) {
   const [open, setOpen] = useState(false);
   const current = people.find(p => p.id === value);
   return (
     <div className="relative">
       <FilterPill
         icon={User}
-        label={current?.name || 'Unassigned'}
+        label={pillLabel || current?.name || 'Unassigned'}
         active={!!current}
         open={open}
         onClick={() => setOpen(o => !o)}
@@ -2919,6 +2941,36 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
     (a, b) => (parseDate(a.at)?.getTime() || 0) - (parseDate(b.at)?.getTime() || 0),
   );
   const granter = (data.contacts || []).find(c => c.id === access.by);
+
+  const source = SOURCE_META[ticket.source] || { label: ticket.source || 'Unknown', icon: MonitorSmartphone };
+  const subform = (data.subforms || []).find(s => s.id === ticket.subformId) || null;
+  const item = findCatalogNode(data.catalog, ticket.catalogItemId);
+  const ccNames = (ticket.cc || []).map(id => personName(data, id)).filter(Boolean);
+  const links = ticket.links || [];
+  /* The requester already wears the VIP crown one block down; the literal
+   * label `vip` on the same card is the same word twice. */
+  const labels = (ticket.labels || []).filter(l => !(requester.vip && String(l).toLowerCase() === 'vip'));
+  /* HOW THIS ONE MESSAGE ARRIVED — the request form it came in on and the
+   * catalog item it was raised against. Both are stated nowhere else on the
+   * card and neither is worth a cell of its own; together they are the one
+   * sentence that says how the ticket got its shape. */
+  const intake = subform && item
+    ? `Came in on ${subform.name}, raised against ${item.name}.`
+    : subform ? `Came in on ${subform.name}.`
+      : item ? `Raised against ${item.name}.` : null;
+
+  /* THE DESCRIPTION AND THE FIRST COMMENT ARE ONE UTTERANCE. On all 23 seeded
+   * tickets the first comment carries the requester's own id and the ticket's
+   * exact `createdAt`, so the thread opened with the same avatar, the same
+   * name, the same Customer chip and the same 8:55 AM twice, back to back —
+   * two bubbles, one speaker, one instant. The bodies differ on 22 of the 23,
+   * so neither half can be dropped; they are drawn under one byline. */
+  const opener = comments[0]
+    && comments[0].authorId === requester.id
+    && comments[0].at === ticket.createdAt
+    ? comments[0]
+    : null;
+  const thread = opener ? comments.slice(1) : comments;
 
   const patch = (fields) => patchIn('tickets', ticket.id, { ...fields, updatedAt: now.toISOString() });
 
@@ -2989,7 +3041,17 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
       size="modalXl"
       icon={Inbox}
       title={ticket.title}
-      subtitle={joinDots([ticket.key, org?.name, queue?.name || 'General queue', `opened ${fmtStamp(ticket.createdAt, now)}`])}
+      /* THE CONDENSED TOP. Key, company, queue, how it arrived, when it
+         opened — everything that merely identifies the ticket, in one line
+         that lives in the `flex-shrink-0` header and so is still on screen at
+         the bottom of a long thread. Nothing below may say any of it again. */
+      subtitle={joinDots([
+        ticket.key,
+        org?.name,
+        queue?.name || 'General queue',
+        `via ${source.label.toLowerCase()}`,
+        `opened ${fmtStamp(ticket.createdAt, now)}`,
+      ])}
       bodyClassName="p-0"
       footer={
         <>
@@ -3020,19 +3082,20 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
         </>
       }
     >
-      {/* ---------- 1 · WHAT IT IS ---------- */}
+      {/* ---------- 1 · WHERE IT STANDS ----------
+          State and permission only. The record type is the rose Inbox tile in
+          the header, the key and the company are in the subtitle three pixels
+          above, and the queue is in the subtitle too — this row used to print
+          all four a second time. */}
       <div className={cx('px-5 py-2.5 border-b space-y-2', t.border, t.bgSubtle)}>
         <div className="flex items-center gap-2 flex-wrap">
-          <EntityTag kind="ticket" />
-          <span className={cx('text-xs font-mono font-semibold', t.textSecondary)}>{ticket.key || ticket.id}</span>
-          <Divider vertical className="h-4" />
           <StatusPill status={ticket.status} />
           <PriorityFlag priority={ticket.priority} />
-          <Chip accent={org?.hue || 'gray'} icon={Building2}>{org?.name || 'No company'}</Chip>
           <Chip accent={access.self ? 'slate' : 'green'} icon={access.self ? Building2 : Globe}>
             {access.self ? 'Our own' : 'Client'}
           </Chip>
           <AccessChip access={access} />
+          {labels.length > 0 && <ChipGroup items={labels} accent="rose" icon={Tag} max={4} />}
           <span className="ml-auto flex items-center gap-1.5">
             <span className={cx('text-xs', t.textMuted)}>Assigned</span>
             {ticket.assigneeId
@@ -3043,11 +3106,18 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
 
         {/* The agent's half of the same card, marked rather than moved. */}
         <div className="flex items-center gap-2 flex-wrap">
+          {/* The ONE agent-only mark on the card. It sits here, at the first
+              agent-only thing the reader meets; the Time block used to repeat it
+              and a badge on every section marks nothing. */}
           <StaffOnly />
           {canWork ? (
             <>
+              {/* Each pill names what it CHANGES. The value it would otherwise
+                  print is already on the row above, in colour, or in the
+                  subtitle above that. */}
               <TilePicker
                 label="Status"
+                pillLabel="Change status"
                 icon={Target}
                 value={ticket.status}
                 onChange={setStatus}
@@ -3059,6 +3129,7 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
               />
               <TilePicker
                 label="Priority"
+                pillLabel="Change priority"
                 icon={Filter}
                 value={ticket.priority}
                 onChange={(v) => patch({ priority: v })}
@@ -3071,6 +3142,7 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
               />
               <TilePicker
                 label="Queue"
+                pillLabel="Move queue"
                 icon={Inbox}
                 value={ticket.queueId}
                 onChange={(v) => patch({ queueId: v })}
@@ -3081,22 +3153,33 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
               />
               <PeoplePicker
                 label="Assign to"
+                pillLabel={ticket.assigneeId ? 'Reassign' : 'Assign'}
                 people={pickablePeople(data, [ticket.assigneeId])}
                 value={ticket.assigneeId}
                 onChange={(v) => patch({ assigneeId: v })}
               />
             </>
           ) : (
+            /* The ONE statement of the grant on this card. The time block and
+               the conversation used to repeat the whole sentence, so a
+               read-only ticket said the same thing three times. */
             <span className={cx('text-xs', t.textSecondary)}>
               {grantStamp(data, access) || 'This company has not shared its tickets for work.'}
               {granter ? ` Ask ${granter.name} to raise Tickets to Work.` : ''}
             </span>
           )}
         </div>
+
+        {/* THE CLOCK, in one sentence. The chip form of it is in the footer,
+            which is also always on screen, so it is not drawn twice. */}
+        <div className={cx('flex items-start gap-1.5 text-xs', t.textSecondary)}>
+          <Timer size={ICON.base} className="flex-shrink-0 mt-0.5" />
+          <span className="min-w-0">{slaSentence(sla)}</span>
+        </div>
       </div>
 
       {/* ---------- 2 · WHO IT IS FROM ---------- */}
-      <RequesterBlock requester={requester} />
+      <RequesterBlock requester={requester} ccNames={ccNames} />
 
       {!ticket.queueId && (
         <div className="px-5 pt-3">
@@ -3111,14 +3194,15 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
         <div className="flex items-center gap-2">
           <GroupLabel>Conversation</GroupLabel>
           <span className={cx('text-xs', t.textMuted)}>
-            {`${comments.length + 1} ${comments.length === 0 ? 'message' : 'messages'}`}
+            {`${thread.length + 1} ${thread.length === 0 ? 'message' : 'messages'}`}
           </span>
           <Divider className="flex-1" />
         </div>
 
-        {/* The description IS the first message. Giving it a section of its own
-            put the opening line of the conversation somewhere the conversation
-            was not. */}
+        {/* THE OPENING MESSAGE. The description IS the first message — giving it
+            a section of its own put the opening line of the conversation
+            somewhere the conversation was not — and so is the first comment,
+            which the requester posted in the same minute. One byline. */}
         <div className={cx('rounded-xl border p-3', t.bgCard, t.borderLight)}>
           <div className="flex items-center gap-2 mb-1.5 flex-wrap">
             <Avatar name={requester.name} size="md" />
@@ -3130,34 +3214,56 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
           <p className={cx('text-sm leading-relaxed whitespace-pre-wrap', t.text)}>
             {ticket.description || 'No description was given.'}
           </p>
+          {opener && (
+            <p className={cx('text-sm leading-relaxed whitespace-pre-wrap mt-2', t.text)}>
+              {opener.body}
+            </p>
+          )}
+          {intake && <p className={cx('text-[11px] mt-2', t.textMuted)}>{intake}</p>}
         </div>
 
-        {comments.map(comment => (
+        {thread.map(comment => (
           <CommentBubble key={comment.id} comment={comment} data={data} now={now} />
         ))}
 
         {canWork ? (
-          <Composer accent="rose" onSend={addComment} />
+          <>
+            <Composer accent="rose" onSend={addComment} />
+            <IntakeAnswers ticket={ticket} data={data} />
+          </>
         ) : (
-          <Banner accent="gray" icon={Lock} title="This conversation is read-only here">
-            {grantStamp(data, access) || 'This company has not shared its tickets for work.'}
-          </Banner>
+          <Banner accent="gray" icon={Lock} title="This conversation is read-only here" />
         )}
       </div>
 
-      {/* ---------- 4 · THE FACTS ---------- */}
-      <FactsBlock ticket={ticket} data={data} sla={sla} now={now} />
-
-      {/* ---------- 5 · TIME ---------- */}
-      <TimeBlock ticket={ticket} data={data} meId={meId} now={now} canWrite={canWork} access={access} />
-
-      {canWork && (
-        <div className="px-5 pb-4 flex">
-          <Button variant="soft" accent="teal" size="sm" icon={Plus} onClick={createLinkedTask}>
-            Create a linked task
-          </Button>
+      {/* ---------- 4 · LINKED ITEMS ----------
+          "Create a linked task" used to float at the very foot of the card,
+          below the time ledger, with nothing around it saying what it linked
+          to. It is this block's action, so it sits in this block's header —
+          which is why the block also renders with nothing linked yet: a reader
+          who can act needs the action, and "nothing linked" is a real state. */}
+      {(links.length > 0 || canWork) && (
+        <div className={cx('px-5 py-4 border-b space-y-3', t.border)}>
+          <div className="flex items-center gap-2">
+            <GroupLabel>Linked items</GroupLabel>
+            <span className={cx('text-xs', t.textMuted)}>
+              {links.length
+                ? `${links.length} ${links.length === 1 ? 'item' : 'items'}`
+                : 'Nothing is linked to this ticket yet'}
+            </span>
+            <Divider className="flex-1" />
+            {canWork && (
+              <Button variant="soft" accent="teal" size="sm" icon={Plus} onClick={createLinkedTask}>
+                Create a linked task
+              </Button>
+            )}
+          </div>
+          <LinkedItems bare links={ticket.links} data={data} onOpenTicket={(id) => navigate('workspace', 'ticket', id)} />
         </div>
       )}
+
+      {/* ---------- 5 · TIME ---------- */}
+      <TimeBlock ticket={ticket} data={data} meId={meId} now={now} canWrite={canWork} />
     </Modal>
   );
 }
