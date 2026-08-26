@@ -1,0 +1,43 @@
+# v2 — the multi-company build, published under /relayhq/v2/.
+#
+# Deliberately a SEPARATE workflow and a separate artifact path so v1 stays up.
+# Phil demos v2; anyone still looking at the old URL is unaffected.
+name: Deploy v2 to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-v2
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - name: Verification gates
+        run: bun test/smoke.js && bun test/engines.js
+      - name: Build v2
+        run: BASE=/relayhq/v2/ bun run build
+      - name: Render check (headless)
+        run: bun test/render-check.js
+      # Never alongside render-check: two headless Chromes on one profile hang.
+      - name: Header shape check (headless)
+        run: bun test/width-check.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v2-dist
+          path: dist

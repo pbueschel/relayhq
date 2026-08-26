@@ -59,5 +59,5 @@ the blue "No request form attached" banner is rendered verbatim on the dead-end 
 wrong because they are wrong.
 
 One genuine seed conflict surfaced and is **not** fixed here: JB4 step 6 places Beatriz Salas
-(Parkway) on TKT-4805, but that ticket carries `contactId: con-5` — Mei Tanaka, Vireo — and its
-comment names Owen, who is also Vireo. Drawn as seeded; the journey text is what needs correcting.
+(Parkway) on TKT-4805, but that ticket carries `contactId: con-5` — Mei Tanaka, Halcyon — and its
+comment names Owen, who is also Halcyon. Drawn as seeded; the journey text is what needs correcting.

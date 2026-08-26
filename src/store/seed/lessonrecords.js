@@ -140,7 +140,7 @@ const DEFLECTION_READS = [
   rec(KB.ONBOARDING_CHECKLIST, USR.PATTI, 'deflection', null, '2026-08-11T09:22:00'),
   /* Bea at Parkway, the day before the duplicate charge. */
   rec(KB.INVOICE_QUESTIONS, CON.BEA, 'deflection', null, '2026-08-12T15:48:00'),
-  /* Mei at Vireo, working through the admin console. */
+  /* Mei at Halcyon, working through the admin console. */
   rec(KB.ACCOUNT_LOCKED, CON.MEI, 'deflection', null, '2026-08-12T09:30:00'),
   rec(KB.MFA_SETUP, CON.MEI, 'deflection', null, '2026-08-12T09:44:00'),
   /* Tom reads the flicker article after Emma's reply names it. */
@@ -153,7 +153,7 @@ const DEFLECTION_READS = [
   rec(KB.CHANGE_PROCESS, USR.PRIYA, 'deflection', null, '2026-08-10T07:58:00'),
   /* Dana at Lumen, during the Saturday checkout outage. */
   rec(KB.SLA_EXPLAINED, CON.DANA, 'deflection', null, '2026-08-15T22:26:00'),
-  /* Owen at Vireo, the night his team rotated the production keys. */
+  /* Owen at Halcyon, the night his team rotated the production keys. */
   rec(KB.API_KEYS, CON.OWEN, 'deflection', null, '2026-08-15T23:11:00'),
   rec(KB.SLA_EXPLAINED, CON.OWEN, 'deflection', null, '2026-08-16T07:14:00'),
   /* Ravi, reading the same key article from the store-systems side. */

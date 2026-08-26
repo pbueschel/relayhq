@@ -56,7 +56,7 @@ filesystem boundary. Under (b) it is the product.
 **all 10 knowledge atoms an external learner can reach through an enrolment are reachable by learners at
 two or more of the four seeded organizations, and 9 of those 10 have actually been read by contacts of
 2+ orgs** (`kb-storefront-setup` and `kb-invoice-questions` by contacts of all four; `kb-webhook-setup`
-is the single-org exception, Vireo only). One curriculum — `cur-customer-admin`, *Storefront
+is the single-org exception, Halcyon only). One curriculum — `cur-customer-admin`, *Storefront
 Administrator (Academy)* — serves **6 distinct external learners across all four organizations from two
 courses, with zero per-org copies**. That is a fact about what content must be allowed to do under any
 reading, and it is the reason the company dimension goes on the transaction and not on the atom.
@@ -134,7 +134,7 @@ CRM has started eating the product.
    *customer* derived — Phil's words in `docs/decisions.md` are *"Customers is derived by adding payment
    to an item, specifically a course"* and *"someone who has bought something."* The Projects spec
    applies the same rule to client-ness in its own annotation: *"Customer stays derived. Nothing on this
-   screen sets a customer flag: Vireo Health reads as the client because it holds the brief this project
+   screen sets a customer flag: Halcyon Clinical reads as the client because it holds the brief this project
    was created from."* So: **an organization is a client because it holds a charter.** The one fact that
    genuinely is not derivable is *which org is us*, and that is `settings.selfOrgId` — one pointer, not
    a type on every row.
@@ -155,7 +155,7 @@ CRM has started eating the product.
    is the thing to watch if enquiries start arriving with three names on them.
 
    **Two costs, both one condition each.** (i) `resolveSlaPolicy` falls back to `org.plan` when a record
-   carries no stamped policy, so an enquiry from Vireo would silently start an `sla-enterprise` clock
+   carries no stamped policy, so an enquiry from Halcyon would silently start an `sla-enterprise` clock
    nobody promised — **an engagement must never resolve a plan-based policy.** (ii) *"Lost"* has no word:
    `resolved`/`closed` reads wrong for a declined pursuit. The missing field is `ticket.outcome`, a
    resolution code, and it is missing for support tickets too — nothing distinguishes *fixed*,
@@ -179,21 +179,21 @@ delivery journeys still say 33; they are stale and this brief is not the place t
 ownerId, startDate, status, statuses`. **Zero of the four reference an organization**, and none contains
 the substring `org-`. All four are internal Northwind work: CRM Migration, Mobile App Release 4.2,
 Chicago Office Move, Northwind Academy Launch. `prj-mobile-release` is `audience: 'external'` and is
-*about* Vireo Health in prose only.
+*about* Halcyon Clinical in prose only.
 
 **3. The Projects spec is already designed against that missing field, and says so.**
 `docs/design/specs/2026-08-23-projects.md` §2, *"The client's brief, read-only"*, specifies a project
-subtitle reading *"Client engagement · Vireo Health · owner Jennifer Lopez · ships 11 Sep · brief v2
-imported 14 Aug"*; a header chip *"Vireo Health · Enterprise · 1,200 seats"*; a read-only versioned
+subtitle reading *"Client engagement · Halcyon Clinical · owner Jennifer Lopez · ships 11 Sep · brief v2
+imported 14 Aug"*; a header chip *"Halcyon Clinical · Enterprise · 1,200 seats"*; a read-only versioned
 document owned by the client with byline *Owen Fitzgerald · VP Technology* and cc *Mei Tanaka · Clinical
 Systems*; a delta panel between v1 (28 Jul) and v2 (14 Aug) with a version segmented control; **nine**
 numbered brief lines each resolving to traced / untraced / out-of-scope with a destination record (lines
-7 and 8 land on TKT-4809 and TKT-4805, both real seeded Vireo tickets); **four** epics named in the
+7 and 8 land on TKT-4809 and TKT-4805, both real seeded Halcyon tickets); **four** epics named in the
 trace pane and searched in the attach drawer; and a primary action *Accept brief v2*. Its own annotation
 states the gap: *"exactly zero of the four seeded projects reference an organization — so the
-client-engagement shape cannot be expressed even though org-vireo exists."*
+client-engagement shape cannot be expressed even though org-halcyon exists."*
 
-Every record it names is real. `org-vireo` exists with `plan: 'Enterprise'`, `seats: 1200`,
+Every record it names is real. `org-halcyon` exists with `plan: 'Enterprise'`, `seats: 1200`,
 `csm: 'usr-lisa'`. `con-4` Owen Fitzgerald exists, VIP, VP Technology. `con-5` Mei Tanaka exists.
 **The project cannot name any of them.** This is the strongest anchor in the commission: the screen does
 not need designing, it needs a client to belong to — and an `epics` collection, which does not exist
@@ -208,7 +208,7 @@ The product has claimed a mode switch since 2026-08-16 and has never had one.
 **5. The company dimension already exists on the external ticket path and stops dead there.** `tickets`
 carries `orgId` + `contactId` + `isExternal`, and the three sets are **exactly congruent — 11/11/11**,
 with zero external tickets missing an org and zero internal tickets carrying one
-(`{org-lumen: 4, org-parkway: 2, org-vireo: 3, org-fernbrook: 2, none: 12}`). `contacts` carries `orgId`
+(`{org-lumen: 4, org-parkway: 2, org-halcyon: 3, org-fernbrook: 2, none: 12}`). `contacts` carries `orgId`
 on 6 of 6. `slaPolicies` derive per-company behaviour **with no company field at all** — `appliesTo` is
 `{kind:'plan', plan:'Enterprise'|'Business'|'Starter'}` ×3 plus one `{kind:'internal'}`. And the portal
 already resolves the reader's company and scopes a read by it: `org` is derived from `requester.orgId`,
@@ -281,7 +281,7 @@ is exactly what the seed comment promised. And the firm becomes row 5, pointed a
 certified. Contacts are already learners and already named signers in two written specs. The gap is not
 the record, it is `src/lib/approvals.js`: **a seventh approver kind, `client_contact`, resolving out of
 `contacts`** rather than `ctx.directory`. That is what makes spec §6's three-signer close queue — with
-*Owen Fitzgerald · Vireo Health* as external countersigner — expressible. It is a seventh case in an
+*Owen Fitzgerald · Halcyon Clinical* as external countersigner — expressible. It is a seventh case in an
 existing switch, not a new model.
 
 **Request — a ticket with `raises: 'engagement'`.** Same derived priority, same routing, same rules,
@@ -389,7 +389,7 @@ tell which is current."*
 | **Referenced** | The project and the charter are created **atomically, in one write**, because they point at each other: `project.orgId`, `project.clientContactId`, `project.sourceTicketId`, `project.charterId` and `charter.projectId` are five references written together or not at all, and referential integrity has to be asserted in **both** directions or the pair can disagree. `charter.projectId` is nullable only for the earlier state — a charter that exists because an enquiry was accepted, before anyone made a board. `charter.orgId` is never null. |
 | **Cited, not duplicated** | A charter line whose prose is already a ticket answer carries `source: {ticketId, fieldId}` and renders the answer at its own address. |
 | **Traced** | `line.trace.epicIds[]` → `epics`, many-to-many, three states, out-of-scope carrying a destination record. |
-| **Derived, never stored** | That Vireo is a client (it holds a charter — one hop, via `charter.orgId`) · read-only-ness (`charter.orgId !== settings.selfOrgId`) · completeness (traced lines / total) · effort roll-up (474h estimated / 178h tracked across 53 tasks, derivable today, summed nowhere). |
+| **Derived, never stored** | That Halcyon is a client (it holds a charter — one hop, via `charter.orgId`) · read-only-ness (`charter.orgId !== settings.selfOrgId`) · completeness (traced lines / total) · effort roll-up (474h estimated / 178h tracked across 53 tasks, derivable today, summed nowhere). |
 | **Versioned** | The charter. v2 carries `supersedesId` → v1, which is what the specced delta panel and the v1 \| v2 segmented control diff against; the trace survives per line id. |
 
 ### The company dimension, in one table
@@ -508,7 +508,7 @@ will be authored. The atom gains a **grant**, never an owner.
 Do not type the atom. An enum of `firm-ip | client-private | client-visible` repeats the mistake
 `audience` only gets away with because there are exactly two audiences — `both` is not a third kind, it
 is a grant to two audiences collapsed into a value. With N clients you would be enumerating 2^N. Model
-**one fact**: `orgIds`, a publish grant. `null` = every company (the firm's IP); `['org-vireo']` = one
+**one fact**: `orgIds`, a publish grant. `null` = every company (the firm's IP); `['org-halcyon']` = one
 client. The three named kinds fall out as configurations, and so does the fourth a three-way enum
 silently forbids — client-owned, firm-visible.
 
@@ -670,7 +670,7 @@ one on 14 atoms.
 **One firm curriculum serves every client's people. Do not give each client their own copy.** This is a
 description of what ships, not a proposal: `cur-customer-admin` is one curriculum over two courses
 (`crs-customer-onboarding`, `crs-customer-admin`, the product's only two external courses), carrying all
-8 contact enrolments, 6 distinct learners, spread Lumen 2 / Vireo 3 / Parkway 1 / Fernbrook 1 by learner
+8 contact enrolments, 6 distinct learners, spread Lumen 2 / Halcyon 3 / Parkway 1 / Fernbrook 1 by learner
 across all four orgs. There is not one per-org course, module or atom. The company axis lives entirely
 on the learner (`contact.orgId` + `learnerKind: 'contact'`) and the content knows nothing about it.
 
@@ -877,7 +877,7 @@ never calls `searchAll`. See guard 6 — the previous draft pointed the guard at
 local, capacity is global.** Four of the six existing kinds become company-scoped (`manager` 5 seeded
 uses, `manager_of_manager` 1, `department_head` 0, `role` 1) and two stay firm-scoped (`queue` 6, named
 `user` 7) — the firm approving on the client's behalf is correct and intended. `manager_of_manager` runs
-out at a client (Vireo's VP Technology has no manager in our data) and must escalate to a firm queue
+out at a client (Halcyon's VP Technology has no manager in our data) and must escalate to a firm queue
 rather than silently skip; there are 11 `escalateTo` specs to route through.
 
 ### The guards
@@ -961,7 +961,7 @@ Six steps, no rewrite, and **nothing moves**.
 
 | Stage | What | Size |
 |---|---|---|
-| **0a — the records** | `project.type` + `orgId` + `clientContactId` + `charterId` + `sourceTicketId`; the `charters` and `epics` collections; a seeded Vireo charter with nine lines and four epics; one seeded ticket carrying `answers` so the promote path has an example; ~5 guards including both-direction referential integrity on `project.charterId` ⇄ `charter.projectId`. Touches `Projects.jsx` (10 reads) and the seed | **Small.** Days. **Start here** |
+| **0a — the records** | `project.type` + `orgId` + `clientContactId` + `charterId` + `sourceTicketId`; the `charters` and `epics` collections; a seeded Halcyon charter with nine lines and four epics; one seeded ticket carrying `answers` so the promote path has an example; ~5 guards including both-direction referential integrity on `project.charterId` ⇄ `charter.projectId`. Touches `Projects.jsx` (10 reads) and the seed | **Small.** Days. **Start here** |
 | **0b — the specced screen** | `2026-08-23-projects.md` §2 and §1's client-engagement type control | **Gated on W12.7.** `ReadinessStrip`, `AttachDrawer`, `DeltaPanel`, `SelectionBar` and `TraceRail` return **zero hits** across `src/`, and `NodeCard` exists only as a local component inside `Portal.jsx`, not in `src/ds/`. The 2026-08-23 decision *"Shared DS components land before any area is built"* exists because both prior critics found six specs "reusing" exactly these. **Do not price this as days** |
 | **1 — the ingestion** | `raises: 'engagement'` (a guarded-enum edit), `ticket.outcome`, the SLA guard, the seventh approver kind, `enrollment.projectId`, the paste-and-split ingest, the *Start an engagement* action, screens 1–4 | **Medium.** Independent of stage 2 |
 | **2 — the dimension** | `settings.selfOrgId`, the operator row, `orgId` across the 13 record collections, the `SCHEMA_VERSION` bump, scope in the store and the stamp in `addTo`, 6 `getState()` conversions, 8 guards, a two-company fixture, 6 views with real work, the Portal's `STORE_SLICE` and audience gate | **The real cost.** Comparable to the W13 portal work, and **it must not start until the remediation wave settles** — `Changes.jsx` (28) and `Problems.jsx` (20) are the most scattered readers in the codebase and a store-level filter landing mid-wave will collide |

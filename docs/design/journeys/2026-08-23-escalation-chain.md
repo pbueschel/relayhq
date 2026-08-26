@@ -72,7 +72,7 @@ STEP 3
   MODULE   Problems
   SCREEN   docs/design/specs/2026-08-23-itil.md#1. Recurrence
   DOES     "Which of my three actually share a signature — and what else is out there that I have not looked at?"
-  SYSTEM   Would group the 23 tickets on the fields they already carry — `catalogItemId`, `subformId`, `orgId`, `createdAt` — and rank the groups by incident count. Measured with a `bun -e` group-by over `TICKETS`: 4 clusters of size ≥2, **12 of 23 tickets clustered, 11 in no cluster**. Largest is `cat-i-storefront-setup` + `sf-storefront-bug` at 5 (TKT-4801, 4802, 4805, 4809, 4811 — 3 Lumen, 2 Vireo, 1 Aug → 16 Aug, 3 already attributed, 2 not). Emma's own is `cat-i-mfa` + `sf-request-access` at **2**: TKT-4822 and TKT-4823.
+  SYSTEM   Would group the 23 tickets on the fields they already carry — `catalogItemId`, `subformId`, `orgId`, `createdAt` — and rank the groups by incident count. Measured with a `bun -e` group-by over `TICKETS`: 4 clusters of size ≥2, **12 of 23 tickets clustered, 11 in no cluster**. Largest is `cat-i-storefront-setup` + `sf-storefront-bug` at 5 (TKT-4801, 4802, 4805, 4809, 4811 — 3 Lumen, 2 Halcyon, 1 Aug → 16 Aug, 3 already attributed, 2 not). Emma's own is `cat-i-mfa` + `sf-request-access` at **2**: TKT-4822 and TKT-4823.
   SEES     Her cluster card reads "2 incidents · 3 teams · 1 day · 0 attributed · 2 unexplained", and TKT-4812 sits in the "Nearby, not included" panel.
   BREAKS   The signature cannot be re-derived from the address, so the cluster card's trace rail cannot assert what the spec says it asserts. **9 of the 18 tickets carrying both a `catalogItemId` and a `subformId` name an intake their own catalog item does not declare** (measured: `bun -e` walk of `CATALOG` against `TICKETS`; 9 match, 9 mismatch). TKT-4822 and TKT-4823 are `sf-request-access` while `cat-i-mfa` declares only `["sf-mfa-reset"]`; all five of the storefront cluster are `sf-storefront-bug` while `cat-i-storefront-setup` declares only `["sf-integration-help"]` (`src/store/seed/catalog.js`). A rail reading "catalogItemId is X ✓ AND subformId is Y ✓" asserts a pair the catalog cannot produce.
   BREAKS   The spec's own card 2 overcounts. `docs/design/specs/2026-08-23-itil.md:31` draws "Multi-factor code not arriving · IT Support" as three incidents — TKT-4812, TKT-4822, TKT-4823 — and its readiness strip reads "3 incidents". On the `catalogItemId` axis that is right; on the `catalogItemId + subformId` axis the card asserts, it is **2**, because TKT-4812 is `sf-mfa-reset` and the other two are `sf-request-access`. Emma is shown a third incident the stated rule does not admit.
@@ -239,11 +239,11 @@ STEP 3
 STEP 4
   MODULE   Changes
   SCREEN   docs/design/specs/2026-08-23-itil.md#5. The board and the window
-  DOES     "Book a window that does not sit inside Vireo's go-live."
+  DOES     "Book a window that does not sit inside Halcyon's go-live."
   SYSTEM   `freezeClashes()` (`src/views/Changes.jsx:698-703`) matches the planned window against `FREEZE_WINDOWS`; `blockersFor()` consults the result **only** when the next transition is `implement` (`src/views/Changes.jsx:797-806`).
-  SEES     Four freeze bands, of which `frz-vireo-golive` runs 2026-08-22 → 2026-08-31, scope "All customer-facing services", reason "Vireo Health cutover and hypercare." (`src/views/Changes.jsx:321`), and two published maintenance windows, "Tue & Thu 22:00–02:00 CT" and "Sat 20:00–04:00 CT" (`src/views/Changes.jsx:503-506`).
-  BREAKS   The freeze gate fires one transition too late. A change at `authorize` has `scheduled` as its next state (`src/views/Changes.jsx:101-106`, `LIFECYCLE` at `:56-64`), so "Book the window" (`src/views/Changes.jsx:113`) carries **no freeze blocker** even when `freezeClashes()` has already matched. Measured: CHG-1045 sits at `authorize` with a 22 Aug 22:00 → 23 Aug 04:00 window inside `frz-vireo-golive` and can be booked straight into it; CHG-1047, already past authorisation at `scheduled`, is correctly blocked. The demo sentence "the calendar stops you booking into a freeze" is true only for changes that are already past the gate that matters.
-  BREAKS   The freeze is a customer commitment with no owner and no audience. `FREEZE_WINDOWS` is a literal inside a component file — `src/views/Changes.jsx:319-340` — whose keys are exactly `id, name, start, end, hue, scope, reason`. No `ownerId`, no `audience`, no seed entry, and no other module, test or person can read it. Lisa Park is Vireo Health's CSM (`src/store/seed/people.js:102`) and the freeze she would own does not know her name.
+  SEES     Four freeze bands, of which `frz-halcyon-golive` runs 2026-08-22 → 2026-08-31, scope "All customer-facing services", reason "Halcyon Clinical cutover and hypercare." (`src/views/Changes.jsx:321`), and two published maintenance windows, "Tue & Thu 22:00–02:00 CT" and "Sat 20:00–04:00 CT" (`src/views/Changes.jsx:503-506`).
+  BREAKS   The freeze gate fires one transition too late. A change at `authorize` has `scheduled` as its next state (`src/views/Changes.jsx:101-106`, `LIFECYCLE` at `:56-64`), so "Book the window" (`src/views/Changes.jsx:113`) carries **no freeze blocker** even when `freezeClashes()` has already matched. Measured: CHG-1045 sits at `authorize` with a 22 Aug 22:00 → 23 Aug 04:00 window inside `frz-halcyon-golive` and can be booked straight into it; CHG-1047, already past authorisation at `scheduled`, is correctly blocked. The demo sentence "the calendar stops you booking into a freeze" is true only for changes that are already past the gate that matters.
+  BREAKS   The freeze is a customer commitment with no owner and no audience. `FREEZE_WINDOWS` is a literal inside a component file — `src/views/Changes.jsx:319-340` — whose keys are exactly `id, name, start, end, hue, scope, reason`. No `ownerId`, no `audience`, no seed entry, and no other module, test or person can read it. Lisa Park is Halcyon Clinical's CSM (`src/store/seed/people.js:102`) and the freeze she would own does not know her name.
   BREAKS   The one real conflict pair is detected and the risk band that would explain it is not reconciled. `conflictsFor()` finds CHG-1045 ↔ CHG-1047 (overlapping 22–23 Aug windows sharing `cat-i-storefront-setup` and the service "Northwind Storefront — Checkout API"). Meanwhile `effectiveRisk()` (`src/views/Changes.jsx:686-692`) prefers the derived band whenever `assessRisk()` is complete — which it is for all 9 changes — so CHG-1045, seeded `risk: 'high', riskScore: 18`, is labelled **Moderate**. The view does raise a banner naming the disagreement (`src/views/Changes.jsx:1714-1718`) and offers no way to settle it, and `grep -rn riskScore src/` returns **only the 9 seed lines**: written nine times, read zero.
 
 HAND-OFF  Changes → Assets, carried by `change.affectedAssetIds[]` — editor at `src/views/Changes.jsx:2527`, renderer at `:2424`, conflict-detection reader at `:719`.
@@ -261,8 +261,8 @@ STEP 5
 STEP 6
   MODULE   Changes
   SCREEN   NONE — the customer notice, drafted from the change
-  DOES     "Draft the maintenance notice for Parkway and Vireo, with the same window as the change."
-  SYSTEM   Would derive the recipients rather than take them typed: Parkway Logistics (`org-parkway`, Business, 85 seats, healthScore `at_risk`, CSM Devon Okafor) from `tkt-4808.orgId` and Vireo Health (`org-vireo`, Enterprise, 1200 seats, CSM Lisa Park) from `tkt-4804.orgId` (`src/store/seed/people.js:101-102`).
+  DOES     "Draft the maintenance notice for Parkway and Halcyon, with the same window as the change."
+  SYSTEM   Would derive the recipients rather than take them typed: Parkway Logistics (`org-parkway`, Business, 85 seats, healthScore `at_risk`, CSM Devon Okafor) from `tkt-4808.orgId` and Halcyon Clinical (`org-halcyon`, Enterprise, 1200 seats, CSM Lisa Park) from `tkt-4804.orgId` (`src/store/seed/people.js:101-102`).
   SEES     Nothing. There is no such surface.
   BREAKS   There is no customer notice record anywhere in the product. `grep -rniE '\bnotice\b|announcement|maintenance window|status page' src/views/` outside `Changes.jsx` returns only Assets' **contract**-notice strings (`src/views/Assets.jsx:1790-1791`, `:1837`, `:2120`), a local `useState` in Forms (`src/views/Forms.jsx:863`) and an aria-live comment in Portal (`src/views/Portal.jsx:2996`). A change can say which services, sites and catalog items it touches and cannot say a word to anyone outside the building.
 
@@ -285,7 +285,7 @@ ENDS      CHG-1050 exists as a normal change at `authorize` with a CAB it cannot
 
 ```
 JOURNEY: Find out whether the import failure is a known fault, from outside the company
-PERSONA: Mei Tanaka `con-5` · Clinical Systems · Vireo Health `org-vireo` · Enterprise plan, 1200 seats, CSM Lisa Park, EST, not VIP (`src/store/seed/people.js:111`, org at `:102`)
+PERSONA: Mei Tanaka `con-5` · Clinical Systems · Halcyon Clinical `org-halcyon` · Enterprise plan, 1200 seats, CSM Lisa Park, EST, not VIP (`src/store/seed/people.js:111`, org at `:102`)
 TRIGGER: TKT-4805 was raised 2026-08-16T08:40 and has `firstResponseAt: null` at the app clock of 09:00, against an Enterprise medium target of 4h first response / 24h resolution. Her colleague Owen Fitzgerald has an open webhook incident on the same account and she wants to know whether hers is the same fault.
 
 STEP 1
@@ -347,7 +347,7 @@ STEP 7
   SCREEN   docs/design/specs/2026-08-23-workspace.md#4. The Work Record
   DOES     Sam Whitfield `usr-sam` (Support Agent (new), the seeded new hire): "What is on this one?"
   SYSTEM   Resolves the contact, the org, the SLA policy and the links.
-  SEES     TKT-4805 · Vireo Health · Mei Tanaka · Enterprise · medium · no first response yet · `links: []`.
+  SEES     TKT-4805 · Halcyon Clinical · Mei Tanaka · Enterprise · medium · no first response yet · `links: []`.
   BREAKS   Nothing carries the containment across. Mei's comment lands on Sam's ticket with no problem attached, no workaround, no atom and no status entry — the same absence JB2 step 7 hit from the agent's side. The reply surface Sam would answer her on is drawn nowhere in the 42 specs; cluster H owns that screen.
   BREAKS   No spec covers the customer's half of this journey at all. Of the 42 named screen specs (`grep -h '^## ' docs/design/specs/*.md | wc -l` → 42), none is a portal screen. The external leg of the escalation chain has no drawn surface and no spec — it exists only as the `publishedToPortal` flag nothing reads.
 
@@ -423,7 +423,7 @@ STEP 7
   MODULE   Library
   SCREEN   docs/design/specs/2026-08-23-library.md#3. Promote a version, read the delta
   DOES     INTERNAL Mike asks Priya Raman to publish it. | EXTERNAL — | LEARNER —
-  SYSTEM   IDENTICAL: one publish act moves one record. VARIES: what each leg gains — three catalog items light up for a stranger, one status entry would reach Parkway and Vireo (if the record existed), and the two course placements change not at all, because they never applied the gate.
+  SYSTEM   IDENTICAL: one publish act moves one record. VARIES: what each leg gains — three catalog items light up for a stranger, one status entry would reach Parkway and Halcyon (if the record existed), and the two course placements change not at all, because they never applied the gate.
   SEES     INTERNAL a single Publish button at `src/views/Knowledge.jsx:592-594`. No count, no preview, no per-leg state.
   BREAKS   Publishing cannot be previewed, staged or read as a delta on any leg. There is no version, no per-placement state, and no `DeltaPanel` — one of the six W12.7 components with 0 implementations in `src/ds`. The act that would light three catalog items, two courses and (if they existed) one status entry and two incident rails is an unexplained switch.
   BREAKS   Reading is not recorded on any leg. `onArticleYes` at `src/views/Portal.jsx:865` changes the frame and writes nothing — no `views`, no `helpfulYes`, no record — and `grep -rn "LessonRecord" src/ test/` → **0 matches**, so `plan.md:144` (W9.3)'s `LessonRecord{ source: 'deflection' }` has no upstream event to build on. The 8,489 "found this helpful" across the library is a frozen seed constant.
@@ -603,7 +603,7 @@ Every BREAKS line above, deduplicated. Format is uniform so the map can merge ac
 - **approval policy chosen by hardcoded id** — `policyFor()` maps `changeType` straight to a policy id and never calls `matchingPolicies`, and the ctx it builds is flat, so the policy's own condition over `change.changeType` / `change.risk` / `change.affectsProduction` is dead. Nothing can answer "why this board". `src/views/Changes.jsx:394-401`, `:1467-1474`. Hit by: JB3.
 - **requester can approve their own request** — `canDecide()` checks stage membership and prior decision only; Mike Chen can authorise his own emergency change alone under rule `any`. `src/lib/approvals.js:202-208`. Hit by: JB3.
 - **no rule ever fires on a real record** — `rule-emergency-change` is enabled and `on_create` with `start_approval` and `notify`, and `runRules()` has exactly one caller, the tester. `src/store/seed/rules.js:298-322`, `src/views/BusinessRules.jsx:1879`. Hit by: JB3.
-- **freeze gate fires one transition too late** — freezes are consulted only when the next state is `implement`, so a change at `authorize` can be booked straight into the Vireo go-live freeze. `src/views/Changes.jsx:797-806`. Hit by: JB3.
+- **freeze gate fires one transition too late** — freezes are consulted only when the next state is `implement`, so a change at `authorize` can be booked straight into the Halcyon go-live freeze. `src/views/Changes.jsx:797-806`. Hit by: JB3.
 - **freeze windows have no owner and no audience** — a customer commitment hardcoded in a component file with keys `id, name, start, end, hue, scope, reason`, readable by no other module, test or person. `src/views/Changes.jsx:319-340`. Hit by: JB3.
 - **riskScore written nine times and read zero** — the derived band always wins, the record's stored band is contradicted on screen with no way to settle it, and the score itself is read nowhere in `src/`. `src/views/Changes.jsx:686-692`, `:1714-1718`. Hit by: JB3.
 - **change cannot name an asset** — a full picker, renderer and conflict reader over `affectedAssetIds`, and 0 of 9 changes carry the key. `src/views/Changes.jsx:2527`, `:2424`, `:719`. Hit by: JB3, JB6.

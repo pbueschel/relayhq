@@ -130,7 +130,7 @@ export const PROJECTS = [
     id: PRJ.MOBILE_RELEASE,
     name: 'Mobile App Release 4.2',
     key: 'MOB',
-    description: 'Offline mode, the accessibility pass and the cold-start crash fix — the release that unblocks the Vireo Health rollout.',
+    description: 'Offline mode, the accessibility pass and the cold-start crash fix — the release that unblocks the Halcyon Clinical rollout.',
     status: 'in_progress',
     audience: 'external',
     ownerId: USR.JEN,
@@ -414,7 +414,7 @@ export const TASKS = [
   {
     id: 'tsk-crm-10', projectId: PRJ.CRM_MIGRATION, parentId: null,
     title: 'Security review of the new CRM integration surface',
-    description: 'Scoped OAuth apps, IP allowlist, and what the marketing connector can actually read. Vireo Health will ask for this in their next audit.',
+    description: 'Scoped OAuth apps, IP allowlist, and what the marketing connector can actually read. Halcyon Clinical will ask for this in their next audit.',
     status: 'discovery', priority: 'high', assigneeId: USR.EMMA,
     watcherIds: [USR.ADMIN], tags: ['security'],
     startDate: '2026-08-12', dueDate: '2026-08-28', completedAt: null,
@@ -479,8 +479,8 @@ export const TASKS = [
   },
   {
     id: 'tsk-mob-03', projectId: PRJ.MOBILE_RELEASE, parentId: null,
-    title: 'Beta build to TestFlight for the Vireo pilot group',
-    description: 'Twenty clinical systems users at Vireo Health get the beta first. They found the last two release blockers.',
+    title: 'Beta build to TestFlight for the Halcyon pilot group',
+    description: 'Twenty clinical systems users at Halcyon Clinical get the beta first. They found the last two release blockers.',
     status: 'in_progress', priority: 'high', assigneeId: USR.MIKE,
     watcherIds: [USR.JEN, USR.LISA],
     tags: ['release'],
@@ -804,7 +804,7 @@ export const TASKS = [
   {
     id: 'tsk-aca-03', projectId: PRJ.ACADEMY_LAUNCH, parentId: null,
     title: 'Outline the Customer Onboarding track',
-    description: 'What a new Lumen or Vireo admin has to be able to do in week one: storefront setup, catalog import, payments, API keys.',
+    description: 'What a new Lumen or Halcyon admin has to be able to do in week one: storefront setup, catalog import, payments, API keys.',
     status: 'outline', priority: 'high', assigneeId: USR.NADIA,
     watcherIds: [USR.LISA, USR.ADMIN],
     tags: ['course', 'external'], courseId: CRS.CUSTOMER_ONBOARDING,

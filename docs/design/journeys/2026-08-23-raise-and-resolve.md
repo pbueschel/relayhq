@@ -80,7 +80,7 @@ Product**, `kind: 'employee'`, **directory-only and absent from `AGENTS`** (`:77
 `queue-engineering.memberIds` names her (`src/store/seed/rules.js:110`) and TKT-4804 is assigned to
 her. A person who is not an agent holds a queue seat and a ticket. **The cluster brief itself is
 wrong on one point**: it asks for "Devon Okafor works it" on Mei Tanaka's incident; the seed assigns
-TKT-4805 to **Sam Whitfield** (`src/store/seed/service.js:178`), Vireo's CSM is **Lisa Park**
+TKT-4805 to **Sam Whitfield** (`src/store/seed/service.js:178`), Halcyon's CSM is **Lisa Park**
 (`src/store/seed/people.js:102`), and Devon is CSM for `org-parkway` (`:101`). The seed wins; Devon
 gets the bench in JA3, where he is a real `queue-support` member (`src/store/seed/rules.js:60`).
 
@@ -126,7 +126,7 @@ under `bun -e`, plus one tally of `TICKETS`:
    (`src/store/seed/service.js:183-184`), which no portal drill can produce.
 4. The planner's seed-line cites for the personas are off: Priya's DIRECTORY row is
    `src/store/seed/people.js:77` (not `:74`), `MANAGERS['usr-priya']` is `:53` (not `:47`),
-   `LOCATION_OF` is `:64` (not `:62`); `con-5` is `:111`, `con-6` is `:112`, `org-vireo` is `:102`,
+   `LOCATION_OF` is `:64` (not `:62`); `con-5` is `:111`, `con-6` is `:112`, `org-halcyon` is `:102`,
    `org-fernbrook` is `:103`.
 5. The organization record's keys are `csm` and `since`, not `csmId`/`customerSince`
    (`src/store/seed/people.js:100-103`).
@@ -338,7 +338,7 @@ ENDS      Priya can sign in, and the ticket reads Resolved on her own list. She 
 
 ```
 JOURNEY: Report a catalog import that has failed three times this month, and get a written answer
-PERSONA: Mei Tanaka `con-5` · Clinical Systems · Vireo Health `org-vireo` · Enterprise · 1,200 seats
+PERSONA: Mei Tanaka `con-5` · Clinical Systems · Halcyon Clinical `org-halcyon` · Enterprise · 1,200 seats
          · CSM Lisa Park · EST · not VIP · customer since 20 Jan 2022
          (src/store/seed/people.js:111, :102)
 TRIGGER: The third failed 31,000-SKU catalog import this month. Sunday 16 August, 08:40 EST.
@@ -419,7 +419,7 @@ STEP 5
            requests" and "Open it in the agent workspace".
   BREAKS   Her clock is an accident of whose record she was filed under. Because the requester is
            hardcoded to Dana Whitmore, `orgId` names Lumen Retail Group, and `slaFor` reads
-           `org.plan` at render time to choose the policy — Vireo and Lumen are both Enterprise so
+           `org.plan` at render time to choose the policy — Halcyon and Lumen are both Enterprise so
            the answer is right here by luck, and wrong for any customer on a different plan
            (`src/views/Portal.jsx:590`, `:902-903`; derived at `src/views/Workspace.jsx:235-237`).
            The second button hands an unauthenticated visitor one click into the internal agent
@@ -442,7 +442,7 @@ STEP 6
   SEES     TKT-4805 · Open · Medium · Customer Support · Sam Whitfield · first response due 12:40 ·
            labels import, enterprise · cc Lisa Park.
   BREAKS   The two rules that govern an Enterprise arrival are never consulted, and neither would
-           have fired: `rule-vip-escalation` needs `requester.vip` and Vireo's VIP is Owen
+           have fired: `rule-vip-escalation` needs `requester.vip` and Halcyon's VIP is Owen
            Fitzgerald, not Mei; `rule-enterprise-senior-queue` matches the plan and the external
            flag and fails on `priority in [urgent, high]` and `source is phone`
            (src/store/seed/rules.js:129-134, :150-163). A triager cannot tell a rule that declined
@@ -502,7 +502,7 @@ STEP 1
   DOES     "What came in overnight, and what still needs a decision from me?"
   SYSTEM   The list builds tickets, tasks, approvals and enrolments into one item set and offers
            five filters — assignment, queue, status, priority, due bucket (:800-830).
-  SEES     Four arrivals: TKT-4805 Mei Tanaka · Vireo Health · Enterprise · portal · 20m; TKT-4810
+  SEES     Four arrivals: TKT-4805 Mei Tanaka · Halcyon Clinical · Enterprise · portal · 20m; TKT-4810
            Cole Brennan · Fernbrook Studios · Starter · email · 1h 50m; TKT-4823 Devon Okafor ·
            portal · 5m; TKT-4818 Second monitor for the Austin support pod · portal · 14h 30m ·
            no assignee.
@@ -779,7 +779,7 @@ ENDS      Cole has a ticket, a charge he still does not understand, and a course
 JOURNEY: Understand what the clock on my request is actually measuring
 PERSONA: Three, one per product — Devon Okafor `usr-devon` · Support Agent · Support, Northwind
          Systems · `support-agent` (src/store/seed/people.js:32) | Mei Tanaka `con-5` · Clinical
-         Systems · Vireo Health · Enterprise (src/store/seed/people.js:111, :102) | Dana Whitmore
+         Systems · Halcyon Clinical · Enterprise (src/store/seed/people.js:111, :102) | Dana Whitmore
          `con-1` · IT Director · Lumen Retail Group · Enterprise · VIP
          (src/store/seed/people.js:107, :100). Each leg's address, clock and audience below.
 TRIPLE: One question — "when will somebody get back to me?" — asked from three addresses, against
@@ -792,7 +792,7 @@ TRIPLE: One question — "when will somebody get back to me?" — asked from thr
             knowledgeIds [`kb-escalation-paths`, `kb-sla-explained`], **subformIds none**) on
             `form-employee-help` · clock `sla-internal`, medium 8h first / 40h resolve — which can
             never start, because the address has no intake · audience internal
-  EXTERNAL  Mei Tanaka `con-5` · Vireo Health · Enterprise · address Northwind Storefront ›
+  EXTERNAL  Mei Tanaka `con-5` · Halcyon Clinical · Enterprise · address Northwind Storefront ›
             Problems & feedback › "An incident breached your SLA" (`cat-i-sla-credit`, audience
             external, knowledgeIds [`kb-sla-explained`, `kb-invoice-questions`], subformIds
             [`sf-billing-question`]) on `form-storefront-support` · clock `sla-enterprise`, medium
@@ -966,7 +966,7 @@ STEP 2
   MODULE   Workspace
   SCREEN   docs/design/specs/2026-08-23-workspace.md#4. The Work Record
   DOES     Opens TKT-4805 and reads Lisa's note.
-  SYSTEM   `slaFor` resolves Enterprise — 24×7 from Vireo's plan and names the basis on screen
+  SYSTEM   `slaFor` resolves Enterprise — 24×7 from Halcyon's plan and names the basis on screen
            (:233-241, :286); medium is 4h first response, so the target is 12:40 on the app clock.
            The record opens as `<Modal size="modalXl">` (:1541).
   SEES     TKT-4805 · Open · Medium · Customer Support · first response due 12:40 · Mei Tanaka's

@@ -99,7 +99,7 @@ export function managerOf(id) {
 export const ORGANIZATIONS = [
   { id: 'org-lumen',   name: 'Lumen Retail Group', domain: 'lumenretail.example', plan: 'Enterprise', seats: 420, csm: 'usr-lisa',  since: '2023-04-11', healthScore: 'good' },
   { id: 'org-parkway', name: 'Parkway Logistics',  domain: 'parkwaylog.example',  plan: 'Business',   seats: 85,  csm: 'usr-devon', since: '2024-09-02', healthScore: 'at_risk' },
-  { id: 'org-vireo',   name: 'Vireo Health',       domain: 'vireohealth.example', plan: 'Enterprise', seats: 1200,csm: 'usr-lisa',  since: '2022-01-20', healthScore: 'good' },
+  { id: 'org-halcyon',   name: 'Halcyon Clinical',       domain: 'halcyonclinical.example', plan: 'Enterprise', seats: 1200,csm: 'usr-lisa',  since: '2022-01-20', healthScore: 'good' },
   { id: 'org-fernbrook',name:'Fernbrook Studios',  domain: 'fernbrook.example',   plan: 'Starter',    seats: 12,  csm: null,        since: '2026-02-14', healthScore: 'new' },
 ];
 
@@ -107,8 +107,8 @@ export const CONTACTS = [
   { id: 'con-1', name: 'Dana Whitmore',  email: 'dana.w@lumenretail.example',   orgId: 'org-lumen',    title: 'IT Director',        phone: '+1 (312) 555-0148', vip: true,  timezone: 'CST' },
   { id: 'con-2', name: 'Ravi Menon',     email: 'ravi.m@lumenretail.example',   orgId: 'org-lumen',    title: 'Store Systems Lead', phone: '+1 (312) 555-0192', vip: false, timezone: 'CST' },
   { id: 'con-3', name: 'Beatriz Salas',  email: 'bea.s@parkwaylog.example',     orgId: 'org-parkway',  title: 'Operations Manager', phone: '+1 (214) 555-0110', vip: false, timezone: 'CST' },
-  { id: 'con-4', name: 'Owen Fitzgerald',email: 'owen.f@vireohealth.example',   orgId: 'org-vireo',    title: 'VP Technology',      phone: '+1 (617) 555-0177', vip: true,  timezone: 'EST' },
-  { id: 'con-5', name: 'Mei Tanaka',     email: 'mei.t@vireohealth.example',    orgId: 'org-vireo',    title: 'Clinical Systems',   phone: '+1 (617) 555-0133', vip: false, timezone: 'EST' },
+  { id: 'con-4', name: 'Owen Fitzgerald',email: 'owen.f@halcyonclinical.example',   orgId: 'org-halcyon',    title: 'VP Technology',      phone: '+1 (617) 555-0177', vip: true,  timezone: 'EST' },
+  { id: 'con-5', name: 'Mei Tanaka',     email: 'mei.t@halcyonclinical.example',    orgId: 'org-halcyon',    title: 'Clinical Systems',   phone: '+1 (617) 555-0133', vip: false, timezone: 'EST' },
   { id: 'con-6', name: 'Cole Brennan',   email: 'cole@fernbrook.example',       orgId: 'org-fernbrook',title: 'Founder',            phone: '+1 (503) 555-0125', vip: false, timezone: 'PST' },
 ];
 

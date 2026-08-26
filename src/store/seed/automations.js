@@ -557,8 +557,8 @@ const BREACH_ESCALATE = {
   sample: {
     __now: '2026-08-16T09:00:00',
     ticket: { key: 'TIC-4802', title: 'Bulk catalog import stalls at 40%', status: 'in_progress', priority: 'high', queueId: Q.SUPPORT, labels: ['import', 'enterprise'] },
-    requester: { name: 'Owen Fitzgerald', email: 'owen.f@vireo.example', vip: false, isExternal: true },
-    org: { id: ORG.VIREO, name: 'Vireo Health', plan: 'Enterprise', slaId: SLA.ENTERPRISE },
+    requester: { name: 'Owen Fitzgerald', email: 'owen.f@halcyon.example', vip: false, isExternal: true },
+    org: { id: ORG.HALCYON, name: 'Halcyon Clinical', plan: 'Enterprise', slaId: SLA.ENTERPRISE },
     sla: { policyId: SLA.ENTERPRISE, target: 'Resolution', minutesToBreach: 18, state: 'at_risk' },
   },
   nodes: [
@@ -759,7 +759,7 @@ export const AUTOMATION_RUNS = [
     automationId: AUTO.CSAT_FOLLOWUP,
     status: 'error',
     mode: 'trigger',
-    trigger: 'TIC-4751 resolved — Vireo Health',
+    trigger: 'TIC-4751 resolved — Halcyon Clinical',
     startedAt: '2026-08-14T16:38:20',
     durationMs: 812,
     items: 1,

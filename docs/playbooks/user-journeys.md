@@ -82,10 +82,10 @@ a lifecycle stage wearing a persona.
 > | **Alex Rivera** `usr-admin` | Service Operations Lead · Operations · `admin`. Also `CURRENT_USER`. |
 > | **Emma Williams** `usr-emma` | IT Manager · IT · `agent` / `it-support` |
 > | **Sam Whitfield** `usr-sam` | **Support Agent (new)** — *not* a Support Team Lead and not the Studio creator. He is the seeded **new hire**, so he is the right persona for every day-one journey and there is no need to invent one. |
-> | **Lisa Park** `usr-lisa` | **Support Team Lead** — *not* an employee requester. CSM for `org-lumen` and `org-vireo`. |
+> | **Lisa Park** `usr-lisa` | **Support Team Lead** — *not* an employee requester. CSM for `org-lumen` and `org-halcyon`. |
 > | **Priya Raman** `usr-priya` | **Engineer** · Product · directory-only, **not in `AGENTS`** — *not* an approver. That is exactly what makes her the right internal *requester*: her manager approves. |
 > | **Devon Okafor** `usr-devon` | Support Agent · reports to Lisa Park · CSM for `org-parkway` |
-> | **Mei Tanaka** `con-5` | Clinical Systems · Vireo Health · Enterprise · 1,200 seats |
+> | **Mei Tanaka** `con-5` | Clinical Systems · Halcyon Clinical · Enterprise · 1,200 seats |
 > | **Cole Brennan** `con-6` | Founder · Fernbrook Studios · **Starter** · 12 seats · no CSM |
 > | **Dana Whitmore** `con-1` | IT Director · Lumen Retail Group · Enterprise · 420 seats · VIP |
 >

@@ -535,7 +535,7 @@ ENDS      One intake now routes where its rule always did, and the derived confl
 JOURNEY: Find out what eleven enabled rules have never done, and publish one of them properly
 PERSONA: Lisa Park · Support Team Lead · Support, Northwind Systems · employee, role `agent` ·
          jobFunction `support-agent` · loc-aus · manager Alex Rivera (src/store/seed/people.js —
-         the playbook's "employee requester" is wrong). CSM for org-lumen and org-vireo; `ownerId`
+         the playbook's "employee requester" is wrong). CSM for org-lumen and org-halcyon; `ownerId`
          of auto-triage and auto-csat-followup.
 TRIGGER: TKT-4807 "Feature request: scheduled export of order data to our S3 bucket"
          (src/store/seed/service.js:228) was raised by Dana Whitmore — con-1, Lumen Retail Group,
@@ -938,7 +938,7 @@ TRIPLE: Make a change to how work is classified, safely.
             clock sla-internal, `clock: 'business'`, urgent 1h first / 8h resolve
             (src/store/seed/rules.js:754-756) · audience internal
   EXTERNAL  Lisa Park · Support Team Lead · Support · `agent` · `support-agent` · loc-aus · CSM for
-            org-lumen and org-vireo ·
+            org-lumen and org-halcyon ·
             address `Configuration › Records › SLA policies › Enterprise — 24×7`
             (sla-enterprise, src/store/seed/rules.js:703, `clock: 'calendar'`, urgent 0.25h/4h)
             against `Starter — next business day` (sla-starter, `:733`, `clock: 'business'`,

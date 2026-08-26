@@ -292,7 +292,7 @@ export const USR = {
 export const ORG = {
   LUMEN:     'org-lumen',
   PARKWAY:   'org-parkway',
-  VIREO:     'org-vireo',
+  HALCYON:     'org-halcyon',
   FERNBROOK: 'org-fernbrook',
 };
 

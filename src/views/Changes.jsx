@@ -318,9 +318,9 @@ function linkMeta(type) {
 
 const FREEZE_WINDOWS = [
   {
-    id: 'frz-vireo-golive', name: 'Vireo Health go-live freeze', start: '2026-08-22', end: '2026-08-31', hue: 'red',
+    id: 'frz-halcyon-golive', name: 'Halcyon Clinical go-live freeze', start: '2026-08-22', end: '2026-08-31', hue: 'red',
     scope: 'All customer-facing services',
-    reason: 'Vireo Health cutover and hypercare.',
+    reason: 'Halcyon Clinical cutover and hypercare.',
   },
   {
     id: 'frz-storefront-4', name: 'Storefront 4.0 stabilisation', start: '2026-09-14', end: '2026-09-21', hue: 'amber',
@@ -455,7 +455,7 @@ const STANDARD_TEMPLATES = [
     implementationPlan: '1. Drain one node at a time from the pool.\n2. Apply the monthly baseline already validated in staging.\n3. Reboot, wait for health checks, return to the pool.\n4. Repeat across the remaining nodes.',
     backoutPlan: 'Restore the pre-patch snapshot taken at drain time. Snapshots are kept for 7 days; restore is 12 minutes per node.',
     testPlan: 'Node health endpoint, pool member count, and a synthetic transaction after each node returns.',
-    justification: 'Monthly security baseline. Skipping a cycle puts the platform outside the agreed patch SLA with Vireo Health.',
+    justification: 'Monthly security baseline. Skipping a cycle puts the platform outside the agreed patch SLA with Halcyon Clinical.',
     riskAnswers: {
       affectsProduction: true, hasBackout: true, customerFacing: false, testedInStaging: true,
       previouslyExecuted: true, requiresDowntime: true, securityImpact: true, peopleAffected: 'some',

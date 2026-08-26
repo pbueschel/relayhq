@@ -15,11 +15,11 @@ BAND 2 (44px, permanent FilterBar, shrinks by scrolling). ScopedSearch first at 
 
 PageBody, left-aligned, width-capped, three panes.
 
-PANE 1 — ARRIVALS, 300px fixed, scrolls. GroupLabel "Arrivals · 4". Dense ListRows with the coloured entity rail — rose for an incident, amber for a request. Row 1 (selected, emerald-lit): rose rail, "TKT-4805 · Bulk catalog import stalls at 40% for files over 20,000 rows", second line "Mei Tanaka · Vireo Health · Enterprise", meta "Portal · 20m ago", trailing amber dot "1 line unconfirmed". Row 2: rose rail, "TKT-4810 · Trial ended but I was charged for 12 seats", "Cole Brennan · Fernbrook Studios · Starter", "Email · 1h 50m ago". Row 3: amber rail, "TKT-4823 · Access to the campaign analytics console to answer customer questions", "Devon Okafor · IT Support", "Portal · 5m ago". Row 4: amber rail, "TKT-4818 · Second monitor for the Austin support pod", "Devon Okafor · Procurement", "Portal · 14h 30m ago", trailing red dot "Unassigned queue member". Beneath the list, pinned, the attach-drawer's permanent create row: "+ Raise a record for someone" with three long-pill children — "Employee", "Contact at a customer org", "Learner" — which is the intake path that does not exist today. A selection bar appears above the list when more than one row is ticked: "2 selected · Accept proposed lines · Reroute · Merge".
+PANE 1 — ARRIVALS, 300px fixed, scrolls. GroupLabel "Arrivals · 4". Dense ListRows with the coloured entity rail — rose for an incident, amber for a request. Row 1 (selected, emerald-lit): rose rail, "TKT-4805 · Bulk catalog import stalls at 40% for files over 20,000 rows", second line "Mei Tanaka · Halcyon Clinical · Enterprise", meta "Portal · 20m ago", trailing amber dot "1 line unconfirmed". Row 2: rose rail, "TKT-4810 · Trial ended but I was charged for 12 seats", "Cole Brennan · Fernbrook Studios · Starter", "Email · 1h 50m ago". Row 3: amber rail, "TKT-4823 · Access to the campaign analytics console to answer customer questions", "Devon Okafor · IT Support", "Portal · 5m ago". Row 4: amber rail, "TKT-4818 · Second monitor for the Austin support pod", "Devon Okafor · Procurement", "Portal · 14h 30m ago", trailing red dot "Unassigned queue member". Beneath the list, pinned, the attach-drawer's permanent create row: "+ Raise a record for someone" with three long-pill children — "Employee", "Contact at a customer org", "Learner" — which is the intake path that does not exist today. A selection bar appears above the list when more than one row is ticked: "2 selected · Accept proposed lines · Reroute · Merge".
 
 PANE 2 — THE RECORD, flex, scrolls. One node card, the same card the catalog draws, rendered at a runtime address.
 Breadcrumb row: Commercial › Northwind Storefront › Getting started › Set up your storefront, with a back crumb "← 4 arrivals" at its left. Under it, muted: "proposed from the drill Mei Tanaka took".
-Identity row: rose glyph tile, title "Bulk catalog import stalls at 40% for files over 20,000 rows" with a pencil, type tag "Incident", three-way audience control INTERNAL / EXTERNAL / BOTH with EXTERNAL lit and locked, muted caption "from the requester — Mei Tanaka is a contact at Vireo Health". Owner pill "Customer Support", muted because it is inherited from the queue, not a person. Chips: enterprise, import.
+Identity row: rose glyph tile, title "Bulk catalog import stalls at 40% for files over 20,000 rows" with a pencil, type tag "Incident", three-way audience control INTERNAL / EXTERNAL / BOTH with EXTERNAL lit and locked, muted caption "from the requester — Mei Tanaka is a contact at Halcyon Clinical". Owner pill "Customer Support", muted because it is inherited from the queue, not a person. Chips: enterprise, import.
 Description block, the submitted text verbatim.
 INTAKE band: "Report a Storefront bug · Portal · 16 Aug 08:40" then the answers as long-pill option rows, label left, value right — Where in Storefront? · Product catalog | What happened? · "Our clinical supplies catalog is 31,000 SKUs. The import gets to about 40% and then sits there…" | Customers cannot complete a purchase · No | Browser or app · Chrome | First seen · 4 Aug | Screenshot · attached. A muted line closes the band: "Stored on the record. The requester can see these."
 THE DERIVED STRIP — five rows, the runtime twin of the readiness strip, each row a switch that loads the trace rail and each carrying Accept / Override:
@@ -45,7 +45,7 @@ Closing line: "No rule overrode the form. Nothing fell to General." Then the ove
 - `Bulk catalog import stalls at 40% for files over 20,000 rows`
 - `Mei Tanaka`
 - `Clinical Systems`
-- `Vireo Health`
+- `Halcyon Clinical`
 - `Enterprise`
 - `1,200 seats`
 - `Report a Storefront bug`
@@ -102,7 +102,7 @@ Needs a block · 6 — "Submit Q3 expense report · 1h · 6 days over" (teal, re
 Starts after 20 Sep · 3 — "Wire course completion into the agent scorecard" (violet, Northwind Academy Launch); "Update every asset location record to the new Chicago HQ" (violet, Chicago Office Move); "Cutover weekend complete" (violet, CRM Migration).
 
 PANE 2 — THE DAY CANVAS, flex, scrolls vertically. A NEW component: two day columns over a 07:00–19:00 gutter at 30-minute rules, RelayHQ blocks drawn solid in the entity hue, Google/Outlook busy drawn hatched neutral and labelled "read-only". Column heads: "Sun 16 Aug · today · on-call" and "Mon 17 Aug".
-Sun 16 Aug — 09:00–09:30 hatched "Google · Lumen bridge — 24h clean check". 09:30–10:15 rose "TKT-4801 · Checkout returns 502 during Saturday peak traffic", second line "Lumen Retail Group · Enterprise — 24×7 · resolution breached 02:18". 11:00–11:30 rose (selected, ring) "TKT-4810 · Trial ended but I was charged for 12 seats", second line "Fernbrook Studios · Starter — next business day · first response due 15:10". 12:00–13:00 hatched "Google · Busy". 14:30–14:45 amber "apr-2 · Finance review", second line "TKT-4814 · Figma Enterprise — 8 seats, $6,400 annual · Internal staff requests · stage closes 18:00". 15:00–16:00 teal "Prep for the 30-day check-in with Sam Whitfield". 16:00–17:30 rose "TKT-4809 · Quarterly access review export is missing deactivated users · Vireo Health · Enterprise — 24×7 · resolution breached 14 Aug 08:55". Column footer: "4h booked · 1h 30m held · 6h 30m free".
+Sun 16 Aug — 09:00–09:30 hatched "Google · Lumen bridge — 24h clean check". 09:30–10:15 rose "TKT-4801 · Checkout returns 502 during Saturday peak traffic", second line "Lumen Retail Group · Enterprise — 24×7 · resolution breached 02:18". 11:00–11:30 rose (selected, ring) "TKT-4810 · Trial ended but I was charged for 12 seats", second line "Fernbrook Studios · Starter — next business day · first response due 15:10". 12:00–13:00 hatched "Google · Busy". 14:30–14:45 amber "apr-2 · Finance review", second line "TKT-4814 · Figma Enterprise — 8 seats, $6,400 annual · Internal staff requests · stage closes 18:00". 15:00–16:00 teal "Prep for the 30-day check-in with Sam Whitfield". 16:00–17:30 rose "TKT-4809 · Quarterly access review export is missing deactivated users · Halcyon Clinical · Enterprise — 24×7 · resolution breached 14 Aug 08:55". Column footer: "4h booked · 1h 30m held · 6h 30m free".
 Mon 17 Aug — 09:00–09:45 hatched "Google · Service desk stand-up". 10:00–10:30 amber "apr-1 · Change Advisory Board · CHG-1045 · Northwind Storefront 3.5 release to production · quorum 2 of 3 in · stage closes 16:00". 11:00–12:00 hatched "Google · 1:1 Lisa Park". 13:00–13:10 indigo "Lesson · Handling an angry customer · 10 min", second line "Writing to customers · course due 1 Sep". 14:00–17:00 teal "Review Q3 service desk metrics before the ops review · 3h · due Tue 18". Column footer: "3h 40m booked · 1h 45m held · 6h 35m free".
 
 PANE 3 — WHY HERE, 336px fixed. The explain() trace rail, headed by the selected block. "TKT-4810 · Sun 16 Aug 11:00–11:30". Four trace rows, each with its source:
@@ -123,7 +123,7 @@ Then "Move" and "Unbook", and beneath them the two alternatives the placer rejec
 - `Fernbrook Studios`
 - `Starter — next business day`
 - `TKT-4809 · Quarterly access review export is missing deactivated users`
-- `Vireo Health`
+- `Halcyon Clinical`
 - `TKT-4807 · Feature request: scheduled export of order data to our S3 bucket`
 - `TKT-4814 · Figma Enterprise — 8 seats, $6,400 annual`
 - `Finance review`
@@ -254,8 +254,8 @@ PageBody, left-aligned, width-capped, three panes.
 PANE 1 — THE RECORD, 300px fixed, scrolls.
 Back crumb "← 5 on your desk". Breadcrumb: Commercial › Northwind Storefront › Getting started › Product import failed or dropped rows, with a muted line "reclassified by Alex Rivera 16 Aug 08:57 · from Set up your storefront".
 Identity: rose rail, EntityTag "Incident", "TKT-4805", StatusPill Open, PriorityFlag Medium, Chip "Portal". Title "Bulk catalog import stalls at 40% for files over 20,000 rows".
-PARTY block: "Mei Tanaka · Clinical Systems", "Vireo Health · Enterprise · 1,200 seats · customer since 20 Jan 2022", "CSM Lisa Park · EST · +1 (617) 555-0133".
-CLOCKS block (the existing SlaPanel): First response — due 12:40, 1h 40m left, amber at 75%. Resolution — due Mon 17 Aug 08:40, 21h 40m left, emerald. Basis line: "Enterprise — 24×7 · from Vireo Health's plan · medium: 4h first, 24h resolve".
+PARTY block: "Mei Tanaka · Clinical Systems", "Halcyon Clinical · Enterprise · 1,200 seats · customer since 20 Jan 2022", "CSM Lisa Park · EST · +1 (617) 555-0133".
+CLOCKS block (the existing SlaPanel): First response — due 12:40, 1h 40m left, amber at 75%. Resolution — due Mon 17 Aug 08:40, 21h 40m left, emerald. Basis line: "Enterprise — 24×7 · from Halcyon Clinical's plan · medium: 4h first, 24h resolve".
 INTAKE block, long-pill option rows, from Report a Storefront bug: Where in Storefront? · Product catalog | What happened? · the submitted paragraph | Customers cannot complete a purchase · No | Browser · Chrome | First seen · 4 Aug | Screenshot · attached.
 LINKS block: "Nothing linked to this record. 2 open problems on this branch."
 
@@ -270,7 +270,7 @@ PANE 3 — CONVERSATION AND CLOSE, 360px fixed, scrolls.
 A two-value segmented control at the top — "Customer-visible" / "Internal note" — over ONE thread; visibility is a rail on each message, not a second thread.
 Messages, oldest first: Mei Tanaka · 08:40 · customer-visible · "Third time this month. Happy to jump on a call if it helps to see it live." Lisa Park · 08:52 · internal (slate rail) · "Sam, this is a good first enterprise ticket for you — the import guide (Import your catalog) covers the row-count ceiling and Mei has already done the workaround. Read it before you reply."
 Composer, defaulted to Customer-visible, with the citation chip already carried across from pane 2: "Cites · Import your product catalog". Under the send button one line of state: "First response stamps once. Target 12:40."
-WAITING-ON control beneath the composer, three long-pill options: "No one" (selected) · "Vireo Health — Mei Tanaka" · "Engineering Escalations". Caption: "The clock pauses only while this names somebody."
+WAITING-ON control beneath the composer, three long-pill options: "No one" (selected) · "Halcyon Clinical — Mei Tanaka" · "Engineering Escalations". Caption: "The clock pauses only while this names somebody."
 RESOLUTION STRIP at the foot of the pane — the readiness strip with verbs attached, five rows, each a filter switch back into the desk, each blocker addressed to a named owner:
 1 · First response — not sent · due 12:40 · Sam Whitfield (red)
 2 · Answer cited — 0 atoms cited · Sam Whitfield (red)
@@ -288,7 +288,7 @@ Footer bar of the pane: "2 of 5 clear" left, primary "Resolve" right, inert unti
 - `Commercial › Northwind Storefront › Getting started › Product import failed or dropped rows`
 - `Mei Tanaka`
 - `Clinical Systems`
-- `Vireo Health`
+- `Halcyon Clinical`
 - `Enterprise — 24×7`
 - `Lisa Park`
 - `Import your product catalog`
@@ -363,7 +363,7 @@ SATISFACTION CONSEQUENCE band at the foot: "CSAT 3 or lower opens a coaching rev
 - `TKT-4805`
 - `Sam Whitfield`
 - `Mei Tanaka`
-- `Vireo Health`
+- `Halcyon Clinical`
 - `Import your product catalog`
 - `Nadia Haddad`
 - `Commercial › Northwind Storefront › Getting started › Product import failed or dropped rows`
@@ -414,7 +414,7 @@ READINESS STRIP — five Stat tiles across all three lanes, each a filter switch
 
 PANE 1 — STAGE RAIL, 148px fixed. Seven right-aligned GroupLabels down the left edge of the grid, one per stage, each with its own accent dot: Intake · Triage · Commitment · Clearance · Work · Resolution · Verdict. Each label is itself a switch that selects the whole row across all three lanes.
 
-PANE 2 — THE BOARD, flex, three equal columns, 7 rows of cells. Column heads carry the lane's identity and its clock basis, which is the only thing that differs between them: "Customer Support · queue · 8 records · Enterprise, Business, Starter and internal clocks"; "Enterprise plan · Lumen Retail Group + Vireo Health · 7 records · Enterprise — 24×7"; "Support Agent · curriculum · 20 enrolments · 4 learners · course due dates". Every cell is a Stat tile: a count, the stage's noun, and — where the count is a problem — one blockage line tinted red or amber and addressed by name.
+PANE 2 — THE BOARD, flex, three equal columns, 7 rows of cells. Column heads carry the lane's identity and its clock basis, which is the only thing that differs between them: "Customer Support · queue · 8 records · Enterprise, Business, Starter and internal clocks"; "Enterprise plan · Lumen Retail Group + Halcyon Clinical · 7 records · Enterprise — 24×7"; "Support Agent · curriculum · 20 enrolments · 4 learners · course due dates". Every cell is a Stat tile: a count, the stage's noun, and — where the count is a problem — one blockage line tinted red or amber and addressed by name.
 Intake — 0 without an address | 0 without an address | 20 assigned
 Triage — 0 unaccepted | 0 unaccepted | 20 have a due date
 Commitment — 8 assigned, 0 booked · Lisa Park (red) | 7 assigned, 0 booked · Lisa Park (red) | 7 unfinished, 0 booked · Lisa Park (red)
@@ -424,7 +424,7 @@ Resolution — 2 resolved, 0 confirmed (amber) | 1 resolved, 0 confirmed (amber)
 Verdict — 0 rated · nobody can rate (red) | 0 rated · nobody can rate (red) | 3 certificates issued
 The selected cell is drawn in its accent's strong tint; selecting one filters pane 3 and lights the matching pills in band 2.
 
-PANE 3 — THE LIST, full width beneath the board, 220px tall, scrolls, with a selection bar when rows are ticked. It shows whatever cell is selected; the default selection is the entire Commitment row, so the screen opens on "17 records assigned with no block". Dense ListRows with the entity rail: "TKT-4802 · Store 214 register cannot sync inventory after the 3.4 upgrade · Devon Okafor · Lumen Retail Group · resolution breached 14 Aug 17:40"; "TKT-4805 · Bulk catalog import stalls at 40% for files over 20,000 rows · Sam Whitfield · Vireo Health · first response due 12:40"; "TKT-4810 · Trial ended but I was charged for 12 seats · Alex Rivera · Fernbrook Studios · first response due 15:10"; "enr-devon-escalation · Escalation, change and the money questions · Devon Okafor · due 7 Aug · 9 days over"; "enr-sam-academy · Northwind Storefront: launch in a week · Sam Whitfield · current lesson Import your product catalog · due 11 Sep". Each row carries one ghost action, "Book it", which drops the record onto the owner's day and returns the placement trace.
+PANE 3 — THE LIST, full width beneath the board, 220px tall, scrolls, with a selection bar when rows are ticked. It shows whatever cell is selected; the default selection is the entire Commitment row, so the screen opens on "17 records assigned with no block". Dense ListRows with the entity rail: "TKT-4802 · Store 214 register cannot sync inventory after the 3.4 upgrade · Devon Okafor · Lumen Retail Group · resolution breached 14 Aug 17:40"; "TKT-4805 · Bulk catalog import stalls at 40% for files over 20,000 rows · Sam Whitfield · Halcyon Clinical · first response due 12:40"; "TKT-4810 · Trial ended but I was charged for 12 seats · Alex Rivera · Fernbrook Studios · first response due 15:10"; "enr-devon-escalation · Escalation, change and the money questions · Devon Okafor · due 7 Aug · 9 days over"; "enr-sam-academy · Northwind Storefront: launch in a week · Sam Whitfield · current lesson Import your product catalog · due 11 Sep". Each row carries one ghost action, "Book it", which drops the record onto the owner's day and returns the placement trace.
 A single footer line under the list, tied to the selected cell: "17 records have an owner and no hour."
 
 ### Seed content to use
@@ -432,7 +432,7 @@ A single footer line under the list, tied to the selected cell: "17 records have
 - `Customer Support`
 - `Enterprise plan`
 - `Lumen Retail Group`
-- `Vireo Health`
+- `Halcyon Clinical`
 - `Support Agent`
 - `Enterprise — 24×7`
 - `TKT-4802 · Store 214 register cannot sync inventory after the 3.4 upgrade`
@@ -456,7 +456,7 @@ A single footer line under the list, tied to the selected cell: "17 records have
 
 The three lanes are the three products and the ladder is identical in all three — only the clock basis changes, which is exactly what the column heads say. The Commitment row is the same failure three times over: 8 queue records, 7 Enterprise-plan records and 7 unfinished enrolments all have an owner and none has an hour. That single row is why the product needs the Day canvas at all.
 
-The counts are the seed, not a mock-up. Customer Support holds 8 tickets; the Enterprise plan (Lumen Retail Group + Vireo Health) holds 7; the Support Agent curriculum holds 20 enrolments across Sam Whitfield, Devon Okafor, Nadia Haddad and Lisa Park, split 13 passed, 4 in a lesson, 3 enrolled, with exactly one overdue — enr-devon-escalation, due 7 Aug.
+The counts are the seed, not a mock-up. Customer Support holds 8 tickets; the Enterprise plan (Lumen Retail Group + Halcyon Clinical) holds 7; the Support Agent curriculum holds 20 enrolments across Sam Whitfield, Devon Okafor, Nadia Haddad and Lisa Park, split 13 passed, 4 in a lesson, 3 enrolled, with exactly one overdue — enr-devon-escalation, due 7 Aug.
 
 Training is not a separate lane of work, it competes for the same hours as the customer clock. Devon Okafor is 9 days late on Escalation, change and the money questions while holding TKT-4802, whose Enterprise resolution target passed on 14 Aug; Sam Whitfield's current lesson is Import your product catalog, the atom Lisa Park cited on TKT-4805 at 08:52 the same morning. Neither is a scheduling coincidence anyone chose — nothing in the system can book either one.
 

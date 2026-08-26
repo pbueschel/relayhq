@@ -360,7 +360,7 @@ JOURNEY: Teach key rotation to customers using the same article the help center 
 PERSONA: Nadia Haddad · Support Agent · Support · Northwind Systems (internal) · role `agent` ·
          jobFunction `support-agent` · loc-remote · manager Lisa Park
          (src/store/seed/people.js:33, :48, :61). Seeded owner of `crs-customer-admin`.
-TRIGGER: cmt-4804-3 on TKT-4804 — Owen Fitzgerald, Vireo Health, VIP, "API keys rotated — webhook
+TRIGGER: cmt-4804-3 on TKT-4804 — Owen Fitzgerald, Halcyon Clinical, VIP, "API keys rotated — webhook
          deliveries now failing with 401" — written by Priya Raman: "The 60-minute cache is
          documented nowhere. Raising it on PRB-203 so the rotation guide gets updated rather than us
          hand-flushing for every enterprise rotation." (src/store/seed/service.js:157). Nadia owns
@@ -578,7 +578,7 @@ STEP 4
   SEES     Nothing. There is no second framing to compare, and no surface names the other reader.
   BREAKS   The same atom is `currentLessonId` for two people at this moment — `enr-sam-tooling`
            (usr-sam, internal agent, `src/store/seed/learning.js:893`) and `enr-mei-admin` (con-5
-           Mei Tanaka, Vireo Health, Enterprise customer, `src/store/seed/learning.js:1141`) — and
+           Mei Tanaka, Halcyon Clinical, Enterprise customer, `src/store/seed/learning.js:1141`) — and
            neither placement can hold a word of framing, because the placement is a string.
            `kb-account-locked` carries 6 recorded completions split 4 employees and 2 contacts, and
            every one of them was shown the identical page.
@@ -660,7 +660,7 @@ TRIPLE: Learn how to set up multi-factor authentication — one atom, kb-mfa-set
             · clock    enr-sam-tooling, assigned 2026-08-04 by Lisa Park under cur-support-agent
                        (targetDays 30), due 2026-08-21 (src/store/seed/learning.js:893)
             · audience internal (the course) · both (the atom)
-  EXTERNAL  Mei Tanaka `con-5` · Clinical Systems · Vireo Health `org-vireo` · Enterprise ·
+  EXTERNAL  Mei Tanaka `con-5` · Clinical Systems · Halcyon Clinical `org-halcyon` · Enterprise ·
             1200 seats · CSM Lisa Park · EST · not VIP
             (src/store/seed/people.js:111; org at :102)
             · address  crs-customer-admin › mod-ca-team › kb-mfa-setup
@@ -681,7 +681,7 @@ TRIPLE: Learn how to set up multi-factor authentication — one atom, kb-mfa-set
             · audience external, no entitlement
 
 The derivation of *customer* (constraint §4): read from `org-fernbrook.plan === 'Starter'` and
-`since: '2026-02-14'` at `src/store/seed/people.js:103`, and from `org-vireo.plan === 'Enterprise'`,
+`since: '2026-02-14'` at `src/store/seed/people.js:103`, and from `org-halcyon.plan === 'Enterprise'`,
 1200 seats, at `:102`. Never stored on the person; the contact record carries name, email, orgId,
 title, phone, vip and timezone and nothing commercial (`src/store/seed/people.js:111-112`).
 

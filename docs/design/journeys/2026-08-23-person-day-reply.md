@@ -351,10 +351,10 @@ STEP 7
             for it."
   SYSTEM   `slaFor` resolves `sla-enterprise` from `ticket.slaPolicyId`, basis `record`, and reads
            `targets.medium = { first: 4, resolve: 24 }`. `resolveRequester`'s external branch
-           (`src/views/Workspace.jsx:344-354`) assembles Mei, Vireo Health, the plan, the seats and the
+           (`src/views/Workspace.jsx:344-354`) assembles Mei, Halcyon Clinical, the plan, the seats and the
            CSM. `MetaTabs` (`:1189`) offers Properties / People / Intake.
   SEES     "TKT-4805 · Open · Medium · Portal · Customer Support." "Mei Tanaka · Customer · Clinical
-            Systems · Vireo Health · mei.t@vireohealth.example." Details: "Vireo Health · Enterprise ·
+            Systems · Halcyon Clinical · mei.t@halcyonclinical.example." Details: "Halcyon Clinical · Enterprise ·
             1,200 seats · Lisa Park · not VIP · EST · +1 (617) 555-0133 · customer since 20 Jan 2022."
            "First response — 4h target · due 12:40 · 3h 40m left" (app clock). Intake tab: "Portal ·
             Report a Storefront bug · Opened 20 minutes ago · No first reply yet."
@@ -1074,7 +1074,7 @@ TRIPLE: See everything that is waiting on me
               `task.dueDate` 2026-08-12 on `tsk-aca-02` · `enrollment.dueAt` 2026-08-07 on
               `enr-devon-escalation`
             · audience internal · rows returned: 9 across four collections
-  EXTERNAL  Mei Tanaka `con-5` · Clinical Systems · Vireo Health `org-vireo` · Enterprise · 1,200 seats
+  EXTERNAL  Mei Tanaka `con-5` · Clinical Systems · Halcyon Clinical `org-halcyon` · Enterprise · 1,200 seats
             · CSM Lisa Park · EST · not VIP  [`src/store/seed/people.js:111`, `:102`]
             · address: `form-storefront-support` (`audience: external`, `published: true`,
               `productIds: ['cat-p-storefront']`) → the `requests` tab
@@ -1210,17 +1210,17 @@ STEP 3
 STEP 4
   MODULE   Portal
   SCREEN   NONE — "My requests, and my account's"
-  DOES     EXTERNAL "Is anybody else at Vireo already asking about this."
+  DOES     EXTERNAL "Is anybody else at Halcyon already asking about this."
   SYSTEM   `orgTickets` (`src/views/Portal.jsx:785-788`) filters `tk.orgId === org.id && tk.contactId
            !== requester?.id`, and renders it as a second section under the requester's own list.
-  SEES     "Also open at Vireo Health — Colleagues on the same account."
+  SEES     "Also open at Halcyon Clinical — Colleagues on the same account."
            (`src/views/Portal.jsx:3567-3568`) Would list TKT-4804 and TKT-4809, both raised by Owen
            Fitzgerald `con-4`.
   BREAKS   **This works and is worth crediting**: a contact sees their organization's other requests,
            joined by `ticket.orgId`, on 4 organizations and 6 contacts. It is the only place in the
            product where an external identity is treated as a member of something.
   BREAKS   And Mei cannot reach it, because the identity is Dana Whitmore
-           (`src/views/Portal.jsx:590`). What renders is Lumen's list, not Vireo's.
+           (`src/views/Portal.jsx:590`). What renders is Lumen's list, not Halcyon's.
 
 STEP 5
   MODULE   Library
