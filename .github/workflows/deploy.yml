@@ -25,13 +25,34 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Verification gates
         run: bun test/smoke.js && bun test/engines.js
-      - run: bun run build
+
+      # ONE Pages artifact per repo, so v1 and v2 ship in one tree rather than
+      # two workflows racing each other for the same deployment.
+      #
+      # v2 is built FIRST into its own directory, because building v1 into
+      # dist/ afterwards empties dist/ — vite cleans its outDir — and would
+      # take v2 with it. v1 then builds, and v2 is copied in underneath.
+      - name: Build v2 (/relayhq/v2/)
+        run: BASE=/relayhq/v2/ bunx vite build --outDir dist-v2
+      - name: Build v1 (/relayhq/)
+        run: bun run build
+      - name: Assemble one tree
+        run: |
+          mkdir -p dist/v2
+          cp -r dist-v2/. dist/v2/
+          test -f dist/index.html
+          test -f dist/v2/index.html
+          grep -q '"/relayhq/assets/'    dist/index.html
+          grep -q '"/relayhq/v2/assets/' dist/v2/index.html
+
+      # Gates drive headless Chrome against the v1 build in dist/.
       - name: Render check (headless)
         run: bun test/render-check.js
       # Runs after render-check, never alongside it: two headless Chromes
       # against the same profile hang each other.
       - name: Header shape check (headless)
         run: bun test/width-check.js
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
