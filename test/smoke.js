@@ -1152,6 +1152,36 @@ for (const [where, str] of portalStrings()) {
 }
 
 /* ------------------------------------------------------------------ *
+ * The portal does not speak the model's vocabulary to a requester.
+ *
+ * W11.4 removed 629 explainer strings on the principle that a rendered string
+ * reports a state or names the next action. The other half of that principle
+ * is WHOSE words it uses. A person raising a request has no idea what an
+ * "intake", a "subform", an "atom" or a "catalog node" is — those are authoring
+ * words, and Portal.jsx:3066 shipped "Pick the intake that fits" to a requester
+ * for months because nothing looked.
+ *
+ * Scoped to titles and labels in the portal, because that is the surface a
+ * non-employee reads. Prop names, variables, comments and internal collections
+ * are untouched — this asserts over rendered copy only.
+ * ------------------------------------------------------------------ */
+
+const MODEL_WORDS = /\b(intake|subform|atom|catalog node|knowledge id|audience|deflect(?:ion)?|placement|dead end|entity|slug|seed)\b/i;
+
+for (const f of files) {
+  if (f.rel !== 'src/views/Portal.jsx') continue;
+  const bad = [];
+  const re = /\b(?:title|label|hint|placeholder|heading|subtitle)=(?:"([^"]{2,})"|'([^']{2,})')/g;
+  let m;
+  const body = stripComments(f.text);
+  while ((m = re.exec(body))) {
+    const str = m[1] || m[2];
+    if (MODEL_WORDS.test(str)) bad.push(str);
+  }
+  ok('the portal speaks no model vocabulary to a requester', bad.length === 0, bad.join(' | ').slice(0, 200));
+}
+
+/* ------------------------------------------------------------------ *
  * Report
  * ------------------------------------------------------------------ */
 

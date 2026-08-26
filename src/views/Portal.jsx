@@ -2587,8 +2587,8 @@ function LeafHelpBrowse({ level, node, nodes, stats, onPick }) {
           hint={nodes.length ? copy.hint : undefined}
         />
         {nodes.length === 0 ? (
-          <EmptyState icon={Folder} title="Nothing published here"
-            hint="This branch of the catalog has no published children for your audience." />
+          <EmptyState icon={Folder} title="Nothing here yet"
+            hint="Try another section, or go back and search." />
         ) : (
           <div className={OPTION_STACK}>
             {nodes.map(n => <NodeOptionRow key={n.id} node={n} stats={stats} onPick={onPick} />)}
@@ -2685,8 +2685,8 @@ function LeafServiceCategories({ categories, items, onPick }) {
     <div>
       <LeafSectionHead title={categories.length ? 'Choose one' : 'Nothing here yet'} />
       {categories.length === 0 ? (
-        <EmptyState icon={ShoppingCart} title="No services published yet"
-          hint="The service catalog is empty for your audience." />
+        <EmptyState icon={ShoppingCart} title="Nothing to order yet"
+          hint="Nothing has been made available to you here." />
       ) : (
         <div className={OPTION_STACK}>
           {categories.map(cat => (
@@ -2742,8 +2742,8 @@ function ServiceCategoriesScreen({ categories, items, onPick }) {
         hint={DOOR.services.browseHint}
       />
       {categories.length === 0 ? (
-        <EmptyState icon={ShoppingCart} title="No services published yet"
-          hint="The service catalog is empty for your audience." />
+        <EmptyState icon={ShoppingCart} title="Nothing to order yet"
+          hint="Nothing has been made available to you here." />
       ) : (
         <div className="flex flex-wrap gap-4 items-stretch">
           {categories.map(cat => (
@@ -3063,7 +3063,7 @@ function LeafHelpItem({ item, trailText, atoms, forms, queues, policies, emphasi
             title={forms.length > 1 ? 'Tell us what you need' : 'Raise a request'}
           />
           {emphasise && (
-            <Banner accent={entityHue('ticket')} icon={MessageSquare} title="Pick the intake that fits" className="mb-3" />
+            <Banner accent={entityHue('ticket')} icon={MessageSquare} title="Pick the one that fits" className="mb-3" />
           )}
           <div className={OPTION_STACK}>
             {forms.map(f => (
