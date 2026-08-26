@@ -1800,25 +1800,20 @@ export default function Workspace({ route }) {
     const byPriority = optionCounts(desk, i => i.priority);
     const byDue = optionCounts(desk, i => dueBucket(i, now));
     const bySla = optionCounts(desk, i => i.slaState);
-    const byAccess = optionCounts(readable, i => i.accessLevel);
     const count = (pred) => desk.filter(pred).length;
 
+    /* NO `company` PILL AND NO `access` PILL, deliberately (Phil, 2026-08-26).
+     *
+     * Company is already the scope control in band 1 LEFT — the same word twice
+     * on one header is the clutter, not the information. One control owns scope.
+     *
+     * Access was a filter with one honest answer: a row is on this desk BECAUSE
+     * a grant let it be, so filtering by the grant that admitted it tells nobody
+     * anything. The rung still renders on the row that is redacted, where it is
+     * a fact about that row rather than a question put to the reader.
+     *
+     * test/smoke.js asserts both absences by name. */
     return [
-      {
-        id: 'company', label: 'Company', icon: Building2,
-        options: companies.map(o => ({
-          value: o.id,
-          label: o.name,
-          count: readable.filter(i => i.orgId === o.id).length,
-        })),
-      },
-      {
-        id: 'access', label: 'Access', icon: ShieldCheck,
-        options: ['ours', 'work', 'read', 'count']
-          .filter(v => (byAccess.get(v) || 0) > 0)
-          .map(v => ({ value: v, label: ACCESS_META[v].label, count: byAccess.get(v) || 0 })),
-        footer: 'What the grant on each company lets this desk do.',
-      },
       {
         id: 'queue', label: 'Queue', icon: Inbox,
         options: (data.queues || []).map(q => ({ value: q.id, label: q.name, count: byQueue.get(q.id) || 0 })),

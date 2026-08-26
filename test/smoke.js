@@ -1386,15 +1386,31 @@ for (const fn of ['ticketStripTiles', 'timeStripTiles']) {
   ok(`${fn}() returns exactly five tiles`, tiles === 5, `${tiles} tiles`);
 }
 
-/* BAND 2 IS EIGHT PILLS IN ONE ORDER, and Company is first because on a
- * cross-company desk it is the filter that says which boundary you are in. */
+/* BAND 2 IS SIX PILLS IN ONE ORDER — and the two that are NOT here are the
+ * point of the guard (Phil, 2026-08-26).
+ *
+ * `company` is gone because company is already the scope control in band 1 LEFT.
+ * The same word twice on one header is clutter, not information; one control
+ * owns scope.
+ *
+ * `access` is gone because it was a filter with one honest answer. A row is on
+ * this desk BECAUSE a grant admitted it, so filtering by the grant that admitted
+ * it tells the reader nothing. The rung still renders on a redacted row, where
+ * it is a fact about that row rather than a question put to the reader.
+ *
+ * If either name reappears in this list, the header has drifted back toward the
+ * version Phil rejected, and this guard is how we find out. */
 const defsStart = wsCode.indexOf('const FILTER_DEFS = useMemo(');
 const defsBody = wsCode.slice(defsStart, wsCode.indexOf('  }, [onTime', defsStart));
 const workPills = defsBody.slice(defsBody.indexOf('const byQueue'));
 const pillOrder = [...workPills.matchAll(/id: '(\w+)', label:/g)].map(m => m[1]);
-ok('the ticket desk carries the eight pills in priority order',
-  pillOrder.join(' ') === 'company access queue status priority sla assignment due',
+ok('the ticket desk carries the six pills in priority order',
+  pillOrder.join(' ') === 'queue status priority sla assignment due',
   pillOrder.join(' '));
+ok('band 2 does not duplicate the band 1 scope control',
+  !pillOrder.includes('company'), pillOrder.join(' '));
+ok('band 2 asks no question whose only answer is the grant',
+  !pillOrder.includes('access'), pillOrder.join(' '));
 
 /* THE RECORD IS A POP-UP CARD. The ticket card is a Modal and the stacked
  * panes it replaced do not come back under new names. */

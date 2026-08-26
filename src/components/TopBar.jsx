@@ -6,8 +6,12 @@ import { searchAll, groupResults } from '@/lib/search.js';
 import { navigate, useRoute } from '@/lib/router.js';
 
 /**
- * Persistent top bar: centred global search with a live results dropdown, and
- * the account block pinned right. v1 removed the sidebar's separate search
+ * Persistent top bar. THREE EQUAL TRACKS — breadcrumb left, search CENTRED on
+ * the screen, account right — because a lone flex spacer only pushed the search
+ * right of the breadcrumb and it read as off-centre (Phil, 2026-08-26). The
+ * centre track is a fixed measure so it does not drift as the crumb changes
+ * length; equal minmax(0,1fr) side tracks are what actually centre it.
+ * v1 removed the sidebar's separate search
  * trigger and user block when this landed — they are deliberately not here.
  */
 /** Module labels for the context breadcrumb, keyed by route section. */
@@ -57,19 +61,21 @@ export function TopBar({ onOpenPalette }) {
   const open = focused && query.trim() !== '';
 
   return (
-    <header className={cx('flex items-center gap-3 px-4 h-12 border-b flex-shrink-0 relative z-30',
-      t.border, t.bgSidebar)}>
+    <header className={cx('grid items-center gap-3 px-4 h-12 border-b flex-shrink-0 relative z-30',
+      'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]', t.border, t.bgSidebar)}>
       {/* The left third used to be empty. It carries the context breadcrumb now,
         * so the bar says where you are instead of only what you can search. */}
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0 flex-shrink">
+      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0">
         <span className={cx('text-xs truncate', t.textMuted)}>{crumb[0]}</span>
         <span className={cx('text-xs', t.textMuted)}>›</span>
         <span className={cx('text-xs font-semibold truncate', t.text)}>{crumb[1]}</span>
       </nav>
 
-      <div className="flex-1 min-w-[8px]" />
-
-      <div className="relative w-full max-w-md flex-shrink">
+      {/* Pulled left by half the rail so the centre is the SCREEN's, not this
+        * column's. Dropped below 1024px, where the rail is a bigger share of the
+        * width and the offset would run the search into the breadcrumb. */}
+      <div className="relative w-[min(28rem,42vw)] justify-self-center
+        lg:[transform:translateX(calc(var(--rail,0px)/-2))]">
         <div className={cx('flex items-center gap-2.5 rounded-xl px-3 py-2 border transition-colors',
           t.bgInput, focused ? a('purple').borderStrong : t.borderLight)}>
           <Search size={ICON.md} className={t.textMuted} />
@@ -118,7 +124,7 @@ export function TopBar({ onOpenPalette }) {
         )}
       </div>
 
-      <div className="flex items-center justify-end flex-shrink-0">
+      <div className="flex items-center justify-end min-w-0">
         <div className="relative">
           <button
             onClick={() => setMenuOpen(o => !o)}

@@ -149,7 +149,13 @@ export default function App() {
   }
 
   return (
-    <div className={cx('h-screen flex overflow-hidden', t.bg, t.text)}>
+    /* `--rail` is the sidebar's live width. The top bar renders INSIDE the main
+       column, so centring its search on that column leaves it half a rail right
+       of the screen's centre — 120px at w-60. The bar reads the variable and
+       pulls the search back, and because the value follows `collapsed` the
+       search stays centred when the rail folds to w-16. */
+    <div className={cx('h-screen flex overflow-hidden', t.bg, t.text)}
+      style={{ '--rail': collapsed ? '4rem' : '15rem' }}>
       <Sidebar collapsed={collapsed} setCollapsed={setCollapsed} route={route} dark={dark} toggle={toggle} />
 
       <div className="flex-1 flex flex-col overflow-hidden min-w-0">

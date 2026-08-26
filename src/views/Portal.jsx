@@ -25,7 +25,7 @@ import {
 import { useStore, getState, addTo, patchIn, uid, nowISO, NOW } from '@/store/store.js';
 import { evaluate } from '@/lib/conditions.js';
 import { serviceRequestContext, annualCost, nextTicketKey } from '@/lib/servicerequest.js';
-import { startApproval, matchingPolicies, progress, canDecide } from '@/lib/approvals.js';
+import { startApproval, matchingPolicies, progress, canDecide, decide, stageOutcome } from '@/lib/approvals.js';
 import { runRules, ticketPatchFrom, ruleTrace } from '@/lib/rules.js';
 import { resolveSlaPolicy } from '@/lib/sla.js';
 import { useRoute, navigate } from '@/lib/router.js';
@@ -639,6 +639,10 @@ export default function Portal({ route }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [personOpen, setPersonOpen] = useState(false);
   const [detailId, setDetailId] = useState(null);
+  /* Named openApprovalId, not approvalId: submit() already declares a local
+     `approvalId` for the request it starts, and a shadowed name in a 4,000-line
+     view is a bug waiting for whoever edits it next. */
+  const [openApprovalId, setOpenApprovalId] = useState(null);
 
   const scroller = useRef(null);
 
@@ -1612,7 +1616,7 @@ export default function Portal({ route }) {
               queues={byQueue}
               clocks={clocks}
               onTicket={(id) => setDetailId(id)}
-              onApproval={() => navigate('approvals')}
+              onApproval={(id) => setOpenApprovalId(id)}
             />
           </>
         )}
@@ -1840,6 +1844,15 @@ export default function Portal({ route }) {
           nameOf={nameOf}
           now={NOW}
           onClose={() => setDetailId(null)}
+        />
+      )}
+
+      {openApprovalId && (
+        <ApprovalDecisionCard
+          approvalId={openApprovalId}
+          meId={requester?.id || null}
+          nameOf={nameOf}
+          onClose={() => setOpenApprovalId(null)}
         />
       )}
     </div>
@@ -2070,7 +2083,7 @@ function MyWork({ tickets, approvals, blocked, queues, clocks, onTicket, onAppro
           <SectionHead eyebrow="Waiting on you" title={plural(approvals.length, 'approval', 'approvals')} />
           <div className={DENSITY.rowGap}>
             {approvals.map(ap => (
-              <ApprovalRow key={ap.id} approval={ap} onOpen={onApproval} />
+              <ApprovalRow key={ap.id} approval={ap} onOpen={() => onApproval(ap.id)} />
             ))}
           </div>
         </div>
@@ -2100,6 +2113,121 @@ function MyWork({ tickets, approvals, blocked, queues, clocks, onTicket, onAppro
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * THE APPROVAL, AS THE PERSON BEING ASKED SEES IT.
+ *
+ * Clicking an approval in the portal used to call `navigate('approvals')`,
+ * which threw a requester — possibly an unauthenticated customer — into the
+ * internal Approvals module. It answered "here is the record" when the question
+ * was "what do you need from me". (Phil, 2026-08-26.)
+ *
+ * So: a pop-up card over the list, like every other record. It says what is
+ * being asked, what it costs, who asked, where the request has got to, and it
+ * carries the two buttons that are the entire point. The engine is the one that
+ * already runs — `canDecide` and `decide` from src/lib/approvals.js — so a
+ * decision made here is the same decision made anywhere else.
+ */
+function ApprovalDecisionCard({ approvalId, meId, nameOf, onClose }) {
+  const { t, a } = useTheme();
+  const approval = useStore((st) => (st.approvals || []).find(x => x.id === approvalId) || null);
+  const [note, setNote] = useState('');
+  const hue = entityHue('approval');
+  const c = a(hue);
+
+  if (!approval) return null;
+
+  const stage = approval.stages?.[approval.currentStage] || null;
+  const mine = meId ? canDecide(approval, meId) : false;
+  const already = stage?.decisions?.find(d => d.approverId === meId) || null;
+  const prog = progress(approval);
+  const ctx = approval.context || {};
+  const askedBy = nameOf ? nameOf(approval.requesterId) : null;
+
+  /* The money, when there is money — it is the fact a person decides on. */
+  const amount = typeof ctx.amount === 'number' ? ctx.amount
+    : typeof ctx.annualAmount === 'number' ? ctx.annualAmount : null;
+
+  const settle = (verdict) => {
+    patchIn('approvals', approval.id,
+      decide(approval, { approverId: meId, verdict, comment: note.trim() || null, now: nowISO() }));
+    onClose();
+  };
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      accent={hue}
+      size="modalMd"
+      icon={Stamp}
+      title={approval.subject || 'A decision is waiting on you'}
+      subtitle={askedBy ? `${askedBy} asked for this` : null}
+      footer={
+        mine ? (
+          <>
+            <Button variant="outline" onClick={onClose}>Not now</Button>
+            <span className="flex items-center gap-2">
+              <Button variant="outline" accent="red" icon={ThumbsDown} onClick={() => settle('rejected')}>
+                Decline
+              </Button>
+              <Button variant="grad" accent="emerald" icon={ThumbsUp} onClick={() => settle('approved')}>
+                Approve
+              </Button>
+            </span>
+          </>
+        ) : (
+          <>
+            <span className={cx('text-xs', t.textMuted)}>
+              {already
+                ? `You ${already.verdict === 'approved' ? 'approved' : 'declined'} this already.`
+                : 'This one is not waiting on you.'}
+            </span>
+            <Button variant="outline" onClick={onClose}>Close</Button>
+          </>
+        )
+      }
+    >
+      <div className={DENSITY.rowGap}>
+        {/* What is actually being asked, said in one line before anything else. */}
+        <Banner accent={hue} icon={Stamp}
+          title={mine ? 'You are being asked to approve this' : 'Waiting on somebody else'} />
+
+        {amount != null && (
+          <Panel className={DENSITY.cardPad}>
+            <p className={cx('text-xs', t.textMuted)}>What it costs</p>
+            <p className={cx('text-2xl font-semibold tabular-nums mt-0.5', t.text)}>
+              {'$' + amount.toLocaleString()}
+            </p>
+          </Panel>
+        )}
+
+        <Panel className={DENSITY.cardPad}>
+          <p className={cx('text-xs mb-2', t.textMuted)}>What you are deciding on</p>
+          <p className={cx('text-sm font-medium', t.text)}>{approval.subject}</p>
+          {approval.policyName && (
+            <p className={cx('text-xs mt-1', t.textMuted)}>{approval.policyName}</p>
+          )}
+        </Panel>
+
+        {/* Where it has got to — one line, not a ladder. The person needs to know
+            whether theirs is the last signature, not the shape of the policy. */}
+        <p className={cx('text-xs', t.textMuted)}>
+          {stage ? `${stage.name} · ` : ''}
+          {prog ? `${prog.approvals} of ${prog.need} approved` : 'Awaiting a decision'}
+          {approval.stages?.length > 1 ? ` · step ${approval.currentStage + 1} of ${approval.stages.length}` : ''}
+        </p>
+
+        {mine && (
+          <Field label="Anything to add?" hint="Optional. Whoever raised this will see it.">
+            <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)}
+              placeholder="A reason, a condition, or nothing at all" />
+          </Field>
+        )}
+      </div>
+    </Modal>
   );
 }
 
@@ -4395,22 +4523,20 @@ function TicketModal({ ticket, queue, subform, requester, sla, businessHours, na
           {queue && <Chip accent="gray" icon={Users}>{queue.name}</Chip>}
         </div>
 
+        {/* ONE LINE, and it is a state rather than a policy (Phil, 2026-08-26).
+          * This carried four lines: the state, how long the reply actually took
+          * against the promise, the plan's reply window with the hours it is
+          * counted in, and the repair window. Three of those four explain how the
+          * clock works to somebody who only wants to know whether anyone has
+          * answered them — the exact category W11.4 removed 629 instances of.
+          * The headline stays because it is the one thing a waiting person opened
+          * the card for, and it carries its own colour when we are late. */}
         {clock && (
-          <div className={cx('rounded-xl border p-4', clockAccent.soft, clockAccent.border)}>
-            <p className={cx('flex items-start gap-2 text-sm font-semibold', clockAccent.fgOnSoft)}>
-              <Clock size={ICON.md} className="mt-0.5 flex-shrink-0" />
-              <span>{clock.headline}</span>
-            </p>
-            {clock.detail && (
-              <p className={cx('text-sm mt-1.5 leading-relaxed', t.textSecondary)}>{clock.detail}</p>
-            )}
-            <p className={cx('text-xs mt-3 leading-relaxed', t.textMuted)}>
-              {clock.planLine} {clock.cover}
-            </p>
-            {clock.repair && (
-              <p className={cx('text-xs mt-1 leading-relaxed', t.textMuted)}>{clock.repair}</p>
-            )}
-          </div>
+          <p className={cx('flex items-start gap-2 rounded-xl border p-3 text-sm font-semibold',
+            clockAccent.soft, clockAccent.border, clockAccent.fgOnSoft)}>
+            <Clock size={ICON.md} className="mt-0.5 flex-shrink-0" />
+            <span>{clock.headline}</span>
+          </p>
         )}
 
         {narrative && (
