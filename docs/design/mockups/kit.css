@@ -1,0 +1,320 @@
+/* ============================================================
+   RelayHQ mockup kit — a faithful, compact rendering of src/ds.
+   Neutrals are STONE (docs/decisions.md 2026-08-17), not gray.
+   Entity hues are the real 91-entry map from src/ds/tokens.js.
+   Every screen mockup in the slideshow composes from this file.
+   ============================================================ */
+.rq{
+  --bg:#fafaf9; --sidebar:#ffffff; --card:#ffffff; --subtle:#f5f5f4; --active:#f5f5f4;
+  --text:#1c1917; --text2:#57534e; --muted:#78716c; --inverse:#ffffff;
+  --line:#e7e5e4; --line2:#d6d3d1; --rule:#d6d3d1;
+  /* Row dividers are SOFTER than container borders — the card keeps its edge,
+     the rows inside it barely whisper. Phil's note, 2026-08-25. */
+  --soft:#f1efee;
+  --font:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,monospace;
+  background:var(--bg); color:var(--text); font-family:var(--font);
+  font-size:13px; line-height:1.45; border-radius:6px; overflow:hidden;
+  border:1px solid var(--line); display:flex; flex-direction:column;
+  container-type:inline-size;
+}
+:root[data-theme="dark"] .rq, .rq.dark{
+  --bg:#1c1917; --sidebar:#1c191780; --card:#292524cc; --subtle:#29252499; --active:#292524;
+  --text:#fafaf9; --text2:#d6d3d1; --muted:#a8a29e; --inverse:#1c1917;
+  --line:#44403c80; --line2:#57534e; --rule:#57534e; --soft:#2e2a2799;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .rq:not(.light){
+  --bg:#1c1917; --sidebar:#1c191780; --card:#292524cc; --subtle:#29252499; --active:#292524;
+  --text:#fafaf9; --text2:#d6d3d1; --muted:#a8a29e; --inverse:#1c1917;
+  --line:#44403c80; --line2:#57534e; --rule:#57534e; --soft:#2e2a2799;
+}}
+.rq *{box-sizing:border-box; min-width:0}
+
+/* ---- entity hues: the real map, as CSS custom props ---- */
+.rq{
+  --rose:#e11d48; --fuchsia:#c026d3; --orange:#ea580c; --slate:#475569; --amber:#d97706;
+  --green:#16a34a; --teal:#0d9488; --violet:#7c3aed; --purple:#9333ea; --emerald:#059669;
+  --blue:#2563eb; --indigo:#4f46e5; --cyan:#0891b2; --pink:#db2777; --lime:#65a30d;
+  --gray:#6b7280; --sky:#0284c7; --red:#dc2626;
+}
+:root[data-theme="dark"] .rq, .rq.dark,
+:root:not([data-theme="light"]) .rq:not(.light){
+  --rose:#fb7185; --fuchsia:#e879f9; --orange:#fb923c; --slate:#94a3b8; --amber:#fbbf24;
+  --green:#4ade80; --teal:#2dd4bf; --violet:#a78bfa; --purple:#c084fc; --emerald:#34d399;
+  --blue:#60a5fa; --indigo:#818cf8; --cyan:#22d3ee; --pink:#f472b6; --lime:#a3e635;
+  --gray:#9ca3af; --sky:#38bdf8; --red:#f87171;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .rq:not(.light){
+  --rose:#fb7185; --fuchsia:#e879f9; --orange:#fb923c; --slate:#94a3b8; --amber:#fbbf24;
+  --green:#4ade80; --teal:#2dd4bf; --violet:#a78bfa; --purple:#c084fc; --emerald:#34d399;
+  --blue:#60a5fa; --indigo:#818cf8; --cyan:#22d3ee; --pink:#f472b6; --lime:#a3e635;
+  --gray:#9ca3af; --sky:#38bdf8; --red:#f87171;
+}}
+.rq [data-hue]{--h:var(--gray)}
+.rq [data-hue="rose"]{--h:var(--rose)}      .rq [data-hue="fuchsia"]{--h:var(--fuchsia)}
+.rq [data-hue="orange"]{--h:var(--orange)}  .rq [data-hue="slate"]{--h:var(--slate)}
+.rq [data-hue="amber"]{--h:var(--amber)}    .rq [data-hue="green"]{--h:var(--green)}
+.rq [data-hue="teal"]{--h:var(--teal)}      .rq [data-hue="violet"]{--h:var(--violet)}
+.rq [data-hue="purple"]{--h:var(--purple)}  .rq [data-hue="emerald"]{--h:var(--emerald)}
+.rq [data-hue="blue"]{--h:var(--blue)}      .rq [data-hue="indigo"]{--h:var(--indigo)}
+.rq [data-hue="cyan"]{--h:var(--cyan)}      .rq [data-hue="pink"]{--h:var(--pink)}
+.rq [data-hue="lime"]{--h:var(--lime)}      .rq [data-hue="gray"]{--h:var(--gray)}
+.rq [data-hue="sky"]{--h:var(--sky)}        .rq [data-hue="red"]{--h:var(--red)}
+
+/* ---- shell: 240px sidebar + module column ---- */
+.rq-shell{display:flex; flex:1; min-height:0}
+.rq-side{width:150px; flex:none; background:var(--sidebar); border-right:1px solid var(--line);
+  padding:8px 0; display:flex; flex-direction:column; gap:1px; overflow:hidden}
+.rq-brand{display:flex; align-items:center; gap:7px; padding:4px 10px 10px; margin-bottom:4px;
+  border-bottom:1px solid var(--line)}
+.rq-brand b{font-size:12px; letter-spacing:-.01em}
+.rq-logo{width:18px;height:18px;border-radius:4px;background:linear-gradient(135deg,var(--teal),var(--cyan));flex:none}
+.rq-navgrp{font-family:var(--mono); font-size:8.5px; letter-spacing:.11em; text-transform:uppercase;
+  color:var(--muted); padding:9px 10px 3px}
+.rq-nav{display:flex; align-items:center; gap:7px; padding:4px 10px; font-size:11.5px;
+  color:var(--text2); border-left:2px solid transparent; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.rq-nav .dotm{width:6px;height:6px;border-radius:2px;background:var(--h,var(--gray));flex:none}
+.rq-nav.on{background:var(--active); color:var(--text); font-weight:600; border-left-color:var(--h,var(--teal))}
+.rq-main{flex:1; display:flex; flex-direction:column; min-width:0; background:var(--bg)}
+
+/* ---- band 1 (52px) : identity | view control | primary ---- */
+.rq-b1{height:44px; flex:none; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  align-items:center; gap:10px; padding:0 12px; border-bottom:1px solid var(--line); background:var(--bg)}
+.rq-ident{display:flex; align-items:center; gap:8px; min-width:0}
+.rq-tile{width:26px;height:26px;border-radius:6px;flex:none;
+  background:linear-gradient(135deg,var(--h,var(--teal)),color-mix(in srgb,var(--h,var(--teal)) 55%,transparent));
+  display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700}
+.rq-ttl{font-size:13px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rq-sub{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rq-view{display:flex;gap:2px;background:var(--subtle);border-radius:5px;padding:2px}
+.rq-view span{font-size:10.5px;padding:3px 8px;border-radius:4px;color:var(--muted);white-space:nowrap}
+.rq-view span.on{background:var(--card);color:var(--text);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.rq-right{display:flex;justify-content:flex-end;align-items:center;gap:6px}
+
+/* ---- band 2 (44px) : scoped search first, clear all pinned ---- */
+.rq-b2{height:34px;flex:none;display:flex;align-items:center;gap:6px;padding:0 12px;
+  border-bottom:1px solid var(--line);background:var(--bg);overflow:hidden}
+.rq-search{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line2);
+  border-radius:5px;padding:3px 8px;font-size:10.5px;color:var(--muted);width:150px;flex:none}
+.rq-pill{font-size:10.5px;padding:3px 8px;border:1px solid var(--line2);border-radius:5px;
+  color:var(--text2);background:var(--card);white-space:nowrap;display:flex;gap:5px;align-items:center}
+.rq-pill b{font-family:var(--mono);font-size:9.5px;color:var(--muted);font-weight:500}
+.rq-pill.on{border-color:var(--h,var(--teal));color:var(--h,var(--teal));background:color-mix(in srgb,var(--h,var(--teal)) 9%,transparent)}
+.rq-clear{margin-left:auto;font-size:10.5px;color:var(--muted);white-space:nowrap;flex:none}
+
+/* ---- body + panes ---- */
+.rq-body{flex:1;display:flex;min-height:0;overflow:hidden}
+.rq-pane{border-right:1px solid var(--line);display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.rq-pane:last-child{border-right:0}
+.rq-pane.nav{width:170px;flex:none}
+.rq-pane.rec{width:190px;flex:none}
+.rq-pane.dec{width:230px;flex:none}
+.rq-pane.flex{flex:1}
+.rq-pad{padding:10px 12px}
+.rq-scroll{overflow:hidden;flex:1}
+
+/* ---- group label ---- */
+.rq-grp{font-family:var(--mono);font-size:9px;letter-spacing:.11em;text-transform:uppercase;
+  color:var(--muted);padding:9px 12px 5px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+
+/* ---- list rows with entity rail ---- */
+.rq-row{display:flex;gap:8px;padding:7px 12px;border-bottom:1px solid var(--soft);
+  border-left:2px solid var(--h,transparent);align-items:flex-start}
+.rq-row.sel{background:var(--active)}
+.rq-row .t{font-size:11.5px;font-weight:600;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rq-row .s{font-size:10.5px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rq-row .m{font-family:var(--mono);font-size:9.5px;color:var(--muted);margin-top:3px}
+.rq-row .grow{flex:1;min-width:0}
+.rq-row .tr{flex:none;display:flex;gap:5px;align-items:center}
+
+/* ---- chips / pills / tags ---- */
+.rq-chip{display:inline-flex;align-items:center;gap:4px;font-size:9.5px;padding:2px 6px;border-radius:4px;
+  background:color-mix(in srgb,var(--h,var(--gray)) 13%,transparent);color:var(--h,var(--gray));
+  font-weight:600;white-space:nowrap;border:1px solid color-mix(in srgb,var(--h,var(--gray)) 22%,transparent)}
+.rq-tag{display:inline-flex;font-family:var(--mono);font-size:8.5px;letter-spacing:.07em;text-transform:uppercase;
+  padding:2px 5px;border-radius:3px;background:var(--subtle);color:var(--muted);white-space:nowrap}
+.rq-dot{width:7px;height:7px;border-radius:50%;background:var(--h,var(--gray));flex:none;display:inline-block}
+
+/* ---- buttons ---- */
+.rq-btn{font-size:11px;padding:4px 10px;border-radius:5px;border:1px solid var(--line2);
+  background:var(--card);color:var(--text2);white-space:nowrap;font-weight:500}
+.rq-btn.grad{border:0;color:#fff;font-weight:600;
+  background:linear-gradient(135deg,var(--h,var(--teal)),color-mix(in srgb,var(--h,var(--teal)) 62%,transparent))}
+.rq-btn.ghost{border-color:transparent;background:transparent}
+.rq-btn.off{opacity:.45}
+
+/* ---- cards ---- */
+.rq-card{background:var(--card);border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.rq-card + .rq-card{margin-top:8px}
+.rq-cardh{padding:9px 11px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
+.rq-cardb{padding:10px 11px}
+
+/* ---- breadcrumb: the ADDRESS ---- */
+.rq-crumb{font-size:10px;color:var(--muted);display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.rq-crumb i{font-style:normal;color:var(--line2)}
+.rq-crumb b{color:var(--text2);font-weight:600}
+
+/* ---- readiness strip: exactly five derived counts ---- */
+.rq-strip{display:flex;gap:6px;flex-wrap:wrap}
+.rq-stat{border:1px solid var(--line);border-radius:6px;padding:5px 9px;background:var(--card);min-width:64px}
+.rq-stat .n{font-family:var(--mono);font-size:15px;font-weight:600;line-height:1;color:var(--h,var(--text));
+  font-variant-numeric:tabular-nums}
+.rq-stat .l{font-size:9px;color:var(--muted);margin-top:3px;line-height:1.25}
+.rq-stat.on{border-color:var(--h,var(--teal));background:color-mix(in srgb,var(--h,var(--teal)) 8%,transparent)}
+
+/* ---- facts / definition rows ---- */
+.rq-facts{display:flex;flex-direction:column;gap:0}
+.rq-fact{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid var(--soft);font-size:11px}
+.rq-fact:last-child{border-bottom:0}
+.rq-fact .k{width:88px;flex:none;color:var(--muted);font-size:10.5px}
+.rq-fact .v{flex:1;color:var(--text2)}
+
+/* ---- long-pill option row (the portal's own control) ---- */
+.rq-opt{display:flex;align-items:center;gap:9px;padding:9px 11px;border:1px solid var(--line);
+  border-radius:8px;background:var(--card);margin-bottom:6px}
+.rq-opt .g{width:26px;height:26px;border-radius:7px;flex:none;
+  background:color-mix(in srgb,var(--h,var(--gray)) 15%,transparent);
+  display:flex;align-items:center;justify-content:center;color:var(--h,var(--gray));font-size:12px}
+.rq-opt .t{font-size:12px;font-weight:600}
+.rq-opt .s{font-size:10.5px;color:var(--muted);margin-top:1px}
+.rq-opt .chev{color:var(--line2);flex:none;font-size:13px}
+
+/* ---- banner / empty ---- */
+.rq-banner{display:flex;gap:8px;align-items:flex-start;padding:9px 11px;border-radius:7px;
+  border:1px solid color-mix(in srgb,var(--h,var(--gray)) 28%,transparent);
+  background:color-mix(in srgb,var(--h,var(--gray)) 9%,transparent);font-size:11px;color:var(--text2)}
+.rq-banner b{color:var(--h,var(--text));display:block;font-size:11.5px;margin-bottom:2px}
+.rq-empty{padding:22px 14px;text-align:center;color:var(--muted)}
+.rq-empty b{display:block;font-size:12px;color:var(--text2);margin-bottom:3px}
+
+/* ---- table ---- */
+.rq-tbl{width:100%;border-collapse:collapse;font-size:11px}
+.rq-tbl th{text-align:left;font-family:var(--mono);font-size:8.5px;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--muted);padding:6px 10px;border-bottom:1px solid var(--line2);background:var(--subtle);font-weight:500}
+.rq-tbl td{padding:6px 10px;border-bottom:1px solid var(--soft);color:var(--text2);vertical-align:top}
+.rq-tbl tr:last-child td{border-bottom:0}
+.rq-tbl .num{font-family:var(--mono);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* ---- portal: the contained card (W8.4) ---- */
+.rq-portal{flex:1;display:flex;flex-direction:column;align-items:center;padding:14px;overflow:hidden;background:var(--bg)}
+.rq-pcard{width:100%;max-width:520px;background:var(--card);border:1px solid var(--line);
+  border-radius:10px;overflow:hidden;box-shadow:0 8px 28px -18px rgba(0,0,0,.3);display:flex;flex-direction:column;min-height:0}
+.rq-pcardh{padding:11px 14px;border-bottom:1px solid var(--line)}
+.rq-pcardb{padding:12px 14px;overflow:hidden;flex:1}
+.rq-pcardf{padding:9px 14px;border-top:1px solid var(--line);display:flex;justify-content:space-between;
+  align-items:center;gap:8px;background:var(--subtle)}
+.rq-door{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rq-doorc{border:1px solid var(--line2);border-radius:9px;padding:13px;background:var(--card)}
+.rq-doorc .g{width:30px;height:30px;border-radius:8px;margin-bottom:8px;
+  background:color-mix(in srgb,var(--h,var(--gray)) 15%,transparent);
+  display:flex;align-items:center;justify-content:center;color:var(--h,var(--gray));font-size:14px}
+.rq-doorc .t{font-size:13px;font-weight:700;letter-spacing:-.01em}
+.rq-doorc .s{font-size:10.5px;color:var(--muted);margin-top:3px;line-height:1.4}
+
+/* ---- misc ---- */
+.rq-avatar{width:20px;height:20px;border-radius:50%;background:var(--subtle);border:1px solid var(--line2);
+  display:flex;align-items:center;justify-content:center;font-size:8.5px;font-weight:700;color:var(--muted);flex:none}
+.rq-mono{font-family:var(--mono);font-size:10px}
+.rq-muted{color:var(--muted)}
+.rq-hr{height:1px;background:var(--soft);margin:9px 0}
+.rq-flex{display:flex;gap:8px;align-items:center}
+.rq-col{display:flex;flex-direction:column;gap:8px}
+.rq-wrap{display:flex;gap:6px;flex-wrap:wrap}
+.rq-bar{height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.rq-bar i{display:block;height:100%;background:var(--h,var(--teal));border-radius:2px}
+
+/* ============================================================
+   FIDELITY PASS — the four things that make RelayHQ look like
+   RelayHQ, restored. W8.1 made gradients first-class token roles;
+   the first cut of this kit dropped them and read as a wireframe.
+   ============================================================ */
+
+/* ---- 1. the real two-colour module gradients (src/ds/tokens.js GRADIENT) ---- */
+.rq{
+  --g1:var(--purple); --g2:var(--amber);              /* brand default */
+}
+.rq [data-hue="teal"],    .rq [data-hue="cyan"]     {--g1:#14b8a6;--g2:#06b6d4}  /* workspace */
+.rq [data-hue="violet"]                             {--g1:#8b5cf6;--g2:#a855f7}  /* projects  */
+.rq [data-hue="purple"],  .rq [data-hue="amber"]    {--g1:#a855f7;--g2:#f59e0b}  /* brand     */
+.rq [data-hue="rose"],    .rq [data-hue="orange"]   {--g1:#f43f5e;--g2:#f97316}  /* rules     */
+.rq [data-hue="indigo"]                             {--g1:#6366f1;--g2:#8b5cf6}  /* learning  */
+.rq [data-hue="sky"],     .rq [data-hue="blue"]     {--g1:#06b6d4;--g2:#3b82f6}  /* hardware  */
+.rq [data-hue="pink"]                               {--g1:#a855f7;--g2:#ec4899}  /* software  */
+.rq [data-hue="fuchsia"]                            {--g1:#f43f5e;--g2:#f97316}
+.rq [data-hue="emerald"], .rq [data-hue="green"]    {--g1:#10b981;--g2:#14b8a6}
+.rq [data-hue="lime"]                               {--g1:#84cc16;--g2:#10b981}
+.rq [data-hue="slate"],   .rq [data-hue="gray"]     {--g1:#64748b;--g2:#94a3b8}
+.rq [data-hue="red"]                                {--g1:#ef4444;--g2:#f97316}
+
+/* tiles use the br ramp, bars the r ramp — exactly as MODULE_GRADIENT splits them */
+.rq .rq-tile{background:linear-gradient(135deg,var(--g1),var(--g2)) !important}
+.rq-logo{background:linear-gradient(135deg,#a855f7,#f59e0b) !important}
+.rq .rq-btn.grad{background:linear-gradient(90deg,var(--g1),var(--g2)) !important}
+.rq-opt .g{background:linear-gradient(135deg,
+   color-mix(in srgb,var(--g1) 16%,transparent),
+   color-mix(in srgb,var(--g2) 16%,transparent)) !important;
+   color:var(--g1)}
+.rq-doorc .g{background:linear-gradient(135deg,
+   color-mix(in srgb,var(--g1) 18%,transparent),
+   color-mix(in srgb,var(--g2) 18%,transparent)) !important;
+   color:var(--g1)}
+
+/* ---- 2. headWash — band 1 carries a soft wash, never a flat fill ---- */
+.rq-b1{background:linear-gradient(180deg,
+   color-mix(in srgb,var(--g1) 5%,var(--bg)), var(--bg)) !important}
+.rq-b2{background:color-mix(in srgb,var(--g1) 2%,var(--bg)) !important}
+
+/* ---- 3. TINT — the active row is a gradient with a matching border ---- */
+.rq-nav.on{
+  background:linear-gradient(90deg,
+    color-mix(in srgb,var(--g1) 17%,transparent),
+    color-mix(in srgb,var(--g2) 17%,transparent)) !important;
+  border-left-color:var(--g1) !important;
+}
+.rq-row.sel{
+  background:linear-gradient(90deg,
+    color-mix(in srgb,var(--g1) 11%,transparent),
+    transparent) !important;
+}
+.rq-stat.on{
+  background:linear-gradient(135deg,
+    color-mix(in srgb,var(--g1) 11%,transparent),
+    color-mix(in srgb,var(--g2) 8%,transparent)) !important;
+}
+.rq-view span.on{box-shadow:0 1px 3px rgba(0,0,0,.10)}
+
+/* ---- 4. icons — lucide glyphs as CSS masks, so they take currentColor ---- */
+.rq-ico,.rq-nav .dotm,.rq-tile[data-i],.rq-opt .g[data-i],.rq-doorc .g[data-i]{
+  --i:none;
+}
+.rq-nav .dotm{
+  width:13px;height:13px;border-radius:0;background:currentColor;
+  -webkit-mask:var(--i) center/contain no-repeat; mask:var(--i) center/contain no-repeat;
+  opacity:.85;
+}
+.rq-nav.on .dotm{color:var(--g1);opacity:1}
+.rq-tile[data-i]::after,.rq-opt .g[data-i]::after,.rq-doorc .g[data-i]::after{
+  content:"";width:58%;height:58%;background:currentColor;
+  -webkit-mask:var(--i) center/contain no-repeat; mask:var(--i) center/contain no-repeat;
+}
+.rq-tile[data-i]{color:#fff}
+
+/* glyph definitions */
+.rq [data-i="inbox"]{--i:url("data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M22 12h-6l-2 3h-4l-2-3H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z%22/%3E%3C/svg%3E")}
+.rq [data-i="folder"]{--i:url("data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2z%22/%3E%3C/svg%3E")}
+.rq [data-i="check"]{--i:url("data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4 12 14.01l-3-3%22/%3E%3C/svg%3E")}
+.rq [data-i="refresh"]{--i:url("data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5%22/%3E%3C/svg%3E")}
+.rq [data-i="alert"]{--i:url("data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01%22/%3E%3C/svg%3E")}
+.rq [data-i="package"]{--i:url("data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22m7.5 4.27 9 5.15M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.3 7 12 12l8.7-5M12 22V12%22/%3E%3C/svg%3E")}
+.rq [data-i="cart"]{--i:url("data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M8 21a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM19 21a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM2 2h3l2.7 12.4a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 2-1.6L23 6H6%22/%3E%3C/svg%3E")}
+.rq [data-i="book"]{--i:url("data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z%22/%3E%3C/svg%3E")}
+.rq [data-i="pen"]{--i:url("data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 19l7-7 3 3-7 7-3-3zM18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5zM2 2l7.586 7.586M11 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4z%22/%3E%3C/svg%3E")}
+.rq [data-i="file"]{--i:url("data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v6h6M16 13H8M16 17H8M10 9H8%22/%3E%3C/svg%3E")}
+.rq [data-i="filter"]{--i:url("data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M22 3H2l8 9.46V19l4 2v-8.54z%22/%3E%3C/svg%3E")}
+.rq [data-i="zap"]{--i:url("data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M13 2 3 14h9l-1 8 10-12h-9z%22/%3E%3C/svg%3E")}
+.rq [data-i="server"]{--i:url("data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M20 4H4a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM20 14H4a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2zM6 8h.01M6 18h.01%22/%3E%3C/svg%3E")}
+.rq [data-i="life"]{--i:url("data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM4.93 4.93l4.24 4.24M14.83 14.83l4.24 4.24M14.83 9.17l4.24-4.24M4.93 19.07l4.24-4.24%22/%3E%3C/svg%3E")}
+.rq [data-i="users"]{--i:url("data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75%22/%3E%3C/svg%3E")}
+.rq [data-i="clock"]{--i:url("data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2%22/%3E%3C/svg%3E")}
+.rq [data-i="key"]{--i:url("data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22m21 2-2 2m-3.5 3.5L19 4M7.5 21a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM10.7 13.3 19 5l2 2-8.3 8.3%22/%3E%3C/svg%3E")}
+.rq [data-i="grad"]{--i:url("data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M22 10 12 5 2 10l10 5 10-5zM6 12v5c3 3 9 3 12 0v-5%22/%3E%3C/svg%3E")}
