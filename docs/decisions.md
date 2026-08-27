@@ -705,3 +705,54 @@ regenerate, not a hand-edit — `accents.js` is generated.
 - **Rejected:** keeping three panes for the agent and the card for the customer. Phil named both
   audiences explicitly — the card is how the record is delivered to whoever opens it, and a second
   layout for agents would reintroduce the convention the rule exists to kill.
+
+## 2026-08-26 — v2 ships alongside v1 from one Pages artifact, not from a second workflow
+
+- **Why:** GitHub Pages serves **one artifact per repo**. The first attempt was a separate
+  `deploy-v2.yml` running `upload-artifact` — a build artifact, not a Pages one — so nothing would
+  ever have appeared at `/relayhq/v2/`; and had it used `upload-pages-artifact`, the two workflows
+  would have raced for the same deployment and one would have clobbered the other. One workflow now
+  builds v2 FIRST into `dist-v2` (vite empties its `outDir`, so building v1 into `dist/` afterwards
+  would delete it), then v1, then copies v2 underneath. The assemble step asserts both `index.html`
+  files exist and each carries its own base, so a silent base regression fails the build.
+- **Consequence worth knowing:** v1 and v2 are now **the same code** at two URLs. The pre-v2 product
+  only exists in git history (`900537f`). Phil compared v2 against a remembered v1 on 2026-08-26 and
+  the comparison could not be made live. W14.7 carries the decision to pin v1 or retire the URL.
+- **Rejected:** two workflows (they race); replacing v1 (the URL is already in circulation).
+
+## 2026-08-26 — The monthly contract allowance is a company fact, not a ticket fact
+
+- **Why:** Phil, on the ticket card: *"Why are we showing... Time spent on other tickets for this
+  user. This is irrelevant information to this ticket."* He was right and the arithmetic proves it:
+  `coverageFor` filters `t.orgId === orgId`, so the card's "4h 10m of 10h included" summed **250
+  minutes across three Halcyon tickets when this ticket held 145** — it was showing 105 minutes of
+  work done elsewhere. The reading is true and useful; its home is the Time desk, where a row IS a
+  company. The ticket card now carries only this ticket's entries.
+- **Rejected:** keeping it as context for whether to mark an entry chargeable. The default already
+  names the contract, which is the fact that decides it; the allowance is a different question.
+
+## 2026-08-26 — A line that cannot vary is furniture, not a fact
+
+- **Why:** `slaBasisNote` printed "stamped on the ticket" on every card. That was a **consequence of
+  our own W13.5 fix**: making intake derive and stamp a policy means all 23 tickets carry
+  `slaPolicyId`, so the basis is `'record'` universally and the line carries zero information. It
+  now returns nothing for `'record'`; the two fallbacks still speak, because they mean the stamp was
+  missing and something else had to choose.
+- **The general rule, worth keeping:** when a fix makes a value universal, every surface that
+  reported that value as a distinction becomes noise. Check the readers when you change a writer.
+- **Rejected:** deleting the note outright — the fallbacks are real signal on a ticket that missed
+  the stamp.
+
+## 2026-08-27 — Numbers in the design record go stale, and must be re-measured before they are cited
+
+- **Why:** "9 of 18 tickets name an intake their own catalog item does not declare" was quoted from
+  `docs/design/journeys/2026-08-23-escalation-chain.md` and repeated to Phil as justification for
+  cutting a block. Re-measured on 2026-08-26 it is **4 of 18** — TKT-4807, TKT-4817, TKT-4822,
+  TKT-4823. The seed moved under the doc during the remediation wave; the doc is append-only and
+  correct as of the day it was written.
+- **What this means in practice:** the journey layer's counts were the most valuable thing that pass
+  produced, and they have a shelf life. **Any figure taken from `docs/design/` and used to justify a
+  change must be re-run first**, with the command shown. The playbook already says "measure, do not
+  estimate"; this extends it to "re-measure what a document measured for you".
+- **Rejected:** correcting the journey doc in place. It is append-only and it was true when written;
+  the correction belongs here and in `plan.md` W14.2, where the work item lives.

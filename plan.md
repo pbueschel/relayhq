@@ -147,18 +147,20 @@ whole thing is live on GitHub Pages with verification gates in CI.
 - [ ] W9.2 — `PRODUCT_ICON` entry for `cat-p-applications` in `src/views/Portal.jsx` — **AC:** the Application &
   Software product renders its own glyph, not the generic Folder. Blocked behind W9.0; the glyph cannot render
   while the product is unreachable.
-- [ ] W9.3 — `LessonRecord` keyed by `knowledgeId` with `source: 'course' | 'deflection' | 'agent_context'` — **AC:** reading an article for deflection counts toward training; the Learning rollup shows where completion came from
+- [x] W9.3 — `LessonRecord` keyed by `knowledgeId` with `source: 'course' | 'deflection' | 'agent_context'` — **AC:** reading an article for deflection counts toward training; the Learning rollup shows where completion came from
+  **DONE 2026-08-26 — `lessonRecords` is a collection; 169 seeded records, the 123 course reads DERIVED from `ENROLLMENTS.completedLessonIds`. Reading in the portal writes `source: deflection` and is never announced.**
 - [ ] W9.4 — Catalog-derived coverage matrix and "generate starter curriculum" — **AC:** shows which catalog items have no atom, and can seed a course from the gaps
 - [ ] W9.5 — Move `prerequisiteIds` off the knowledge atom onto the lesson placement — **AC:** the same atom can be a prerequisite in one course and not another
 - [ ] W9.7 — Smoke guard: every root product is reachable from at least one published form — **AC:** the
   guard exists in `test/smoke.js` and fails when a product is dropped from every form's `productIds`.
   This is the unwritten half of W9.0's acceptance criteria.
-- [ ] W9.8 — **A missing `audience` reads as visible to everyone.** 37 of 226 catalog items carry no
+- [x] W9.8 — **A missing `audience` reads as visible to everyone.** 37 of 226 catalog items carry no
   `audience` key. `Catalog.jsx:869` renders the control as `node.audience || 'internal'` so the editor
   says Internal; `Portal.jsx:178` returns `true` for a missing value so the runtime shows the item to
   every audience including external. `test/smoke.js` has zero audience assertions. **AC:** every seeded
   item carries an explicit audience, `audienceMatch` stops defaulting to visible, and smoke fails on a
   missing value. Default the failure toward hidden, not leaked.
+  **DONE 2026-08-25 — 267 of 267 catalog nodes declare an audience; `audienceMatch` fails toward hidden; `audience` is a required argument of the seed's `sub()` helper and throws without it. The drill now filters children at every level.**
 - [ ] W9.9 — **Every "Preview in portal" button is dead.** `Forms.jsx:527` navigates to
   `#/portal?form=<id>` and `:927` to `#/portal?subform=<id>`; `Portal.jsx` never reads `r.params`
   (grep: zero hits), so it always falls through to the first published form. A draft form cannot be
@@ -166,7 +168,7 @@ whole thing is live on GitHub Pages with verification gates in CI.
 - [ ] W9.10 — **The subform Builder has no draft.** `Forms.jsx:871` patches the store on every
   keystroke, so adding a required field to `sf-storefront-bug` takes effect for the next real
   submission. **AC:** subforms gain the draft/version model knowledge and courses already have.
-- [ ] W9.11 — **Business rules never run on a real record.** The only executor is the rule tester in
+- [x] W9.11 — **Business rules never run on a real record.** The only executor is the rule tester in
   `BusinessRules.jsx` — `runRules` (`:204`) has exactly one caller, a `useMemo` at `:1879` over a
   hand-built sample. `Portal.submit()` sets a queue from the subform and stops. **AC:** portal
   submissions run the rule pass, and the record carries the `explain()` trace that produced its queue.
@@ -178,6 +180,7 @@ whole thing is live on GitHub Pages with verification gates in CI.
   tickets, the 9 enabled `on_create` rules would change **9 of them**: 2 queue, 3 priority, 3 labels,
   plus 1 approval, 2 tasks and 1 automation run that do not exist. Note also that 3 of the 5
   `start_approval` actions key on `answers.*` paths, and **0 of 23 tickets carry an `answers` key**.
+  **DONE 2026-08-26 — the executor lifted to `src/lib/rules.js` with one spelling; portal submissions run the pass and carry the trace. Scoped to NEW records: the 23 seeded tickets are deliberately not reclassified.**
 - [ ] W9.12 — **`asset.catalogItemIds` has no editor.** It is authored only in
   `src/store/seed/assets.js`; `Assets.jsx:855` renders it read-only and the Catalog panel tells the
   user links are edited "on the asset record, in the Assets module", which is a screen that does not
@@ -240,26 +243,31 @@ drawn screens and none of the 42 screen specs**.
   **AC:** each has a spec in `docs/design/specs/` and a drawn screen; the busiest surface in the
   product stops being the only one with no design. (J=4 as a named finding; it is the *cause* of 95
   `SCREEN NONE` steps.) Extends W12.9, which counted 36 remaining specs and did not include these.
-- [ ] W13.2 — **`LessonRecord{ knowledgeId, source, at }`, written on every read** — **AC:** reading
+- [x] W13.2 — **`LessonRecord{ knowledgeId, source, at }`, written on every read** — **AC:** reading
   an atom in the portal records `source: 'deflection'` and is **not announced to the reader**; the
   Learning rollup shows where completion came from. **This is W9.3**, and the journeys raise it from
   a nice-to-have to the single most-hit item in the set. (J=9, 5 clusters.)
+  **DONE 2026-08-26 — see W9.3.**
 - [ ] W13.3 — **The portal store slice carries problems, changes, enrolments and SLA** — **AC:** a
   customer in an outage can be shown that a fix is scheduled, and a learner sees their own progress;
   `grep -n "enrollment" src/views/Portal.jsx` stops returning 0. `src/views/Portal.jsx:455-462`. (J=9.)
-- [ ] W13.4 — **The answer badge counts what will actually open** — **AC:** the count above a leaf
+- [x] W13.4 — **The answer badge counts what will actually open** — **AC:** the count above a leaf
   applies the same `publishedAtom()` + `audienceMatch()` gates as the list below it. Measured today:
   **10 nodes overstate and 3 promise answers and deliver none on `/support`; 22 and 7 on `/help`.**
   `src/views/Portal.jsx:170` vs `:672`. (J=8, 6 clusters — the widest-found defect in the set.)
-- [ ] W13.5 — **An SLA is derived at intake** — **AC:** `Portal.submit()` stops writing
+  **DONE 2026-08-25 — `nodeStats` takes the same gate context the list uses, so a badge can no longer promise an answer the drill filters out.**
+- [x] W13.5 — **An SLA is derived at intake** — **AC:** `Portal.submit()` stops writing
   `slaPolicyId: null` (`src/views/Portal.jsx:917`); the clock a plan promises actually starts.
   Pairs with W9.11, which names only the queue. (J=8.)
-- [ ] W13.6 — **Unfreeze the clock** — **AC:** `NOW` stops being pinned to `2026-08-16`
+  **DONE 2026-08-26 — `Portal.submit()` derives the policy through the shared `resolveSlaPolicy` in `src/lib/sla.js` and stamps it. NOTE: all 23 tickets now carry `slaPolicyId`, which made `slaBasisNote` a constant — fixed in 10e6b92.**
+- [x] W13.6 — **Unfreeze the clock** — **AC:** `NOW` stops being pinned to `2026-08-16`
   (`src/store/store.js:189`), or every surface that prints a day-count says which clock it used.
   Every warranty, renewal and notice figure in Assets is currently 7 days stale. (J=8.)
-- [ ] W13.7 — **Assets can write** — **AC:** the module gains create/delete; a renewal decision
+  **DONE 2026-08-25 — the pin stays (the seed is authored against it) and the REAL bug is fixed: the store shipped two clocks, so `nowISO()` is now anchored to `NOW` and advances with elapsed time.**
+- [x] W13.7 — **Assets can write** — **AC:** the module gains create/delete; a renewal decision
   produces a work item and a seat can be added or released. `src/views/Assets.jsx:984` — 0
   `addTo`/`removeFrom` calls today. (J=7.)
+  **DONE 2026-08-26 — Assets gained create/delete: a seat can be added and an allocation released.**
 - [ ] W13.8 — **`ticket.assetId` and `change.assetIds[]`** — **AC:** TKT-4813 "MacBook Pro screen
   flickers when docked" reaches the MacBook, its warranty and its AppleCare contract; a change can
   name the units it touches. `LINK_META` (`src/views/Workspace.jsx:107-113`) gains an `asset` entry.
@@ -269,21 +277,25 @@ drawn screens and none of the 42 screen specs**.
   not the sidebar. Today `src/views/Assets.jsx` has 18 `navigate(` calls and every one targets
   `'assets'`; `src/views/Projects.jsx` has 7, all `'projects'`; Business Rules' only exit is inside
   an EmptyState (`:800`) and its only inbound edge is the marketing page. (J=7+6+5.)
-- [ ] W13.10 — **The portal has an identity** — **AC:** the requester stops being hardcoded
+- [x] W13.10 — **The portal has an identity** — **AC:** the requester stops being hardcoded
   (`src/views/Portal.jsx:590` — Sarah Johnson internally, Dana Whitmore externally), so a Starter
   founder's ticket is no longer filed against an Enterprise org and given an Enterprise clock.
   Without this, no plan-derived behaviour can be demonstrated at all. (J=5.)
-- [ ] W13.11 — **A requester cannot approve their own request** — **AC:** `canDecide()`
+  **DONE 2026-08-26 — the portal resolves a real requester instead of hardcoding Sarah Johnson / Dana Whitmore, so plan-derived behaviour can be demonstrated.**
+- [x] W13.11 — **A requester cannot approve their own request** — **AC:** `canDecide()`
   (`src/lib/approvals.js:202`) excludes the requester; `bun test/engines.js` covers it. Today Mike
   Chen can authorise his own emergency change alone under rule `any`. (J=3, and it is a correctness
   hole in **the one engine that runs on real records**.)
-- [ ] W13.12 — **The Academy stops rendering what the help centre hides** — **AC:** the lesson path
+  **DONE 2026-08-26 — `canDecide()` runs through `eligibleApprovers(stage, requesterId)`, and the fix also lands at RESOLUTION time: `startApproval` filters the requester out before freezing `approverIds`, and timeout escalation no longer escalates to them. Covered in `test/engines.js`.**
+- [x] W13.12 — **The Academy stops rendering what the help centre hides** — **AC:** the lesson path
   applies `publishedAtom()` and `audienceMatch()` (`src/views/Portal.jsx:3804-3807`), so the customer
   being *trained* on a fix and the customer *reporting* that fault see consistent content. One of
   `crs-customer-admin`'s 7 placements points at a draft atom while the course is published. (J=3.)
-- [ ] W13.13 — **Close the resolution record** — **AC:** resolving writes `resolvedAt` and the
+  **DONE 2026-08-26 — the Academy lesson path applies `publishedAtom()` and `audienceMatch()`; a course certifies on its checks rather than on lessons alone and no longer invents a score of 100.**
+- [x] W13.13 — **Close the resolution record** — **AC:** resolving writes `resolvedAt` and the
   resolution, not `status` alone (`src/views/Workspace.jsx:253`, `:1563`); `slaFor` stops
   substituting `updatedAt`, so a later comment cannot flip a historical SLA verdict. (J=4.)
+  **DONE 2026-08-25 — resolving writes `resolvedAt`; `slaFor` stops the clock on it instead of substituting `updatedAt`, so a later comment cannot flip a historical verdict.**
 - [ ] W13.14 — **The agent reads the ticket's address** — **AC:** the work record renders the atoms
   its `catalogItemId` points at. `src/views/Workspace.jsx` has **zero** references to `knowledgeIds`
   today, so the address that is the reason the agent knows anything is never opened. (J=4.)
@@ -304,6 +316,45 @@ hatches, not 8); W9.11's premise (`plan.md:163` said all 12 rules are `on_create
 `on_create`, 2 `scheduled`, 1 `on_status_change`** — and `setInterval` appears **0 times** in
 `src/`, so no scheduled rule can ever fire); and W12.9's remaining-spec count (said 24, measured
 **36** — 42 written, 6 drawn).
+
+### E14 — v2, and what the demo left open (2026-08-26/27)
+
+v2 is **live at https://pbueschel.github.io/relayhq/v2/**, built from `main` alongside v1 in one
+Pages artifact. Multi-company mode, the pop-up card record, billable time and proposals all ship.
+These are what the build and Phil's live review left open.
+
+- [ ] W14.1 — **Close out W13.14, or the block comes back.** Its acceptance criterion still reads
+  "the work record renders the atoms its `catalogItemId` points at" — the block Phil had cut on
+  2026-08-26. `test/smoke.js:1083` also asserts Workspace reads `knowledgeIds`, so the read could
+  not be deleted; it survives behind a closed pill by the composer. **AC:** either the guard is
+  re-pointed and the read deleted, or W13.14 is re-spined to say what the pill should show. Leaving
+  both as they are means the next session re-adds "What we already know".
+- [ ] W14.2 — **The ticket address is wrong on 4 of 18 tickets** — TKT-4807, TKT-4817, TKT-4822,
+  TKT-4823 name an intake their own catalog item does not declare. **AC:** each ticket's
+  `catalogItemId` names an item that declares its `subformId`, and smoke guards it. *(Measured
+  2026-08-26. The escalation-chain journey doc says 9 of 18; that figure is stale — the seed moved
+  under it during the remediation wave. Re-measure before citing.)*
+- [ ] W14.3 — **Two authoring surfaces are still full pages**: `Knowledge`'s `AtomDetail` and the
+  `Automations` canvas. Read as authoring rather than records, since Phil's rule names "a ticket, a
+  task, a request". **AC:** Phil confirms the reading, or they become cards. This is an
+  interpretation of the rule, not a measurement.
+- [ ] W14.4 — **Inside the change card, Affected / Linked / People are three stacked panels.** Each
+  carries its own write path, so compressing them means rewriting three editors — not a demo-eve
+  change. **AC:** one compressed block, or a stated reason they stay three.
+- [ ] W14.5 — **Ten smaller duplications survive the card pass**, listed by the verifier: the
+  catalog item name twice in block 3 on all 18 addressed tickets; TKT-4806's opening sentence
+  verbatim twice; "Read only" twice on read-only tickets; the granter named twice in one sentence.
+  **AC:** each either cut or given a reason it is two statements rather than one repeated.
+- [ ] W14.6 — **The push-down override model is the thinnest part of v2.** A child stores only
+  overridden fields and lineage, but the three-way delta Phil chose (D3) is not built. **AC:** the
+  parent updating a node a child customised resolves field by field, per artboard 14.
+- [ ] W14.7 — **v1 and v2 are the same code.** Both build from `main`, so the "v1" URL is not the
+  pre-v2 product and cannot be compared against. **AC:** either v1 is pinned to a commit and built
+  from it, or the URL is retired and the comparison lives in git history. Phil compared against a
+  remembered v1 on 2026-08-26; the pre-v2 ticket card is at `900537f`.
+- [ ] W14.8 — **The multi-company canvas was never drawn.** 26 artboards are fully specified in the
+  scratchpad and verified ready to draw; the demo took priority. **AC:** the artboards are drawn, or
+  the spec is moved into `docs/design/specs/` so it survives the scratchpad.
 
 ## Held — awaiting Phil's go-ahead
 
@@ -332,6 +383,10 @@ hatches, not 8); W9.11's premise (`plan.md:163` said all 12 rules are `on_create
   already `release` + `organization`, so every hue in the 18-hue map is now doubled at least once.
   And "Library" is the applied name for the merged Knowledge + Learning module; the runners-up were
   Courses, Learn and Knowledge, with the reasoning recorded in the artifact's closing panel.
+
+- **v2 IS LIVE AND WAS DEMOED.** `https://pbueschel.github.io/relayhq/v2/` — Phil asked for it and
+  pushed it himself, so the deployment is authorised. v1 stays at `/relayhq/` from the same build.
+  **The v2 URL is not held.** What remains held is the *pitch* on the empty hash route, unchanged.
 
 - **The landing page** (`https://pbueschel.github.io/relayhq/`) is built, live and passing gates,
   but **not cleared for sharing**. Phil's framing was "before we share this out to anyone" — he has

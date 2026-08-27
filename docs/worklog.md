@@ -527,3 +527,50 @@ walked the demo in headless Chrome.
   activity rows now that something renders them; `Monogram` is still spelled three more ways
   (`Companies.jsx`, `Catalog.jsx`'s `CompanyMark`, `Assets.jsx`'s `CompanyChip`) — those are genuinely
   different designs of one idea and want a decision, not a merge; `plan.md` was not updated this round.
+
+---
+
+## 2026-08-25/27 — v2: multi-company mode shipped, and the record became a card
+
+**The session that turned the journey layer into a product.** It began with 48 journeys and ended
+with a live v2 Phil demoed, by way of a design rule he set partway through that invalidated a lot
+of what had already been built.
+
+- **Changed:**
+  - **v2 is live** — `https://pbueschel.github.io/relayhq/v2/`, built alongside v1 from one Pages
+    artifact. Multi-company (`organizations` as a 5-row tree with `parentId`, `settings.selfOrgId`,
+    `orgId` required across nine collections, a 4×4 grant grid on the child's own row), the pop-up
+    card record, billable time (`timeEntries`), and `proposals`.
+  - **166 screen mockups** in `docs/design/mockups/`, all composing from one `kit.css`.
+  - **Eight Portal screen specs** (`docs/design/specs/2026-08-25-portal.md`), and the CRM /
+    multi-company brief in `docs/research/`.
+  - **Twelve E13 items closed** (W9.3, W9.8, W9.11, W13.2, W13.4–W13.7, W13.10–W13.13).
+  - **Vireo Health → Halcyon Clinical**, 519 replacements, renamed not deleted so referential
+    integrity held.
+  - Gates: **smoke 842 → 2037**, engines 99 → 136, render-check 15 → 30 routes, width-check 4 → 12.
+
+- **The rule that reshaped the session.** Phil, on seeing three-panel record screens: *"Never NEVER
+  agree to build a three panel page like these to display ticket/task information again."* The
+  record is **list → pop-up card → scroll**, and the same card serves the issuer and the agent. It
+  is in `CLAUDE.md`, not in a spec, **because a spec is what got it wrong** — the 2026-08-23 screen
+  specs read E12's "records are pages, not modals" as a rejection of modals and built three panes,
+  and 166 mockups rendered them faithfully. 44 mockups were rebuilt; the app's one real violation
+  (`Changes.jsx`, a literal `@3xl:grid-cols-3`) is now a card.
+
+- **Bugs found by looking rather than by testing.** Phil's eye caught two the gates could not:
+  row dividers rendering in the TEXT colour (Tailwind v4's preflight is `border: 0 solid`, so
+  `divide-y` with a `border-*` class falls through to `currentColor` — 22 call sites), and a
+  cluttered header saying "Company" twice. Both now have guards.
+
+- **Next:** Close **W14.1**. `plan.md` W13.14's acceptance criterion still describes the "What we
+  already know" block Phil had cut, and `test/smoke.js:1083` still asserts Workspace reads
+  `knowledgeIds` — so the next session will re-add the block believing it is required. Either
+  re-point the guard and delete the read, or re-spine W13.14 to describe the closed pill that
+  replaced it. Read `docs/decisions.md` 2026-08-26 first.
+
+- **Held/blocked:** Nothing blocked. **v2 is authorised and live** — Phil pushed it. The landing
+  pitch on the empty hash route stays held, unchanged. Four artifacts (Journey Map, Forty-Eight
+  Journeys, E13 Work Items, CRM brief, Journey Walkthroughs) are private to Phil with URLs in
+  plan.md's Held section. The multi-company canvas is specified and undrawn (W14.8); its 26
+  artboards live in the session scratchpad and **will not survive it** unless moved into
+  `docs/design/specs/`.
