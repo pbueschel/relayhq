@@ -371,7 +371,9 @@ the card before code.
 - [ ] W15.2 — **Knowledge: the atom opens as a card.** Today a row replaces the list with a page of
   three panels (Deflection / Training / Published externally) and stacked editors. **AC:** card-check
   passes for `knowledge` with it removed from `KNOWN_VIOLATIONS`; reuse, slides/body and properties
-  are inside the card; Phil approved the mockup first.
+  are inside the card; Phil approved the mockup first. **Mockup (private, awaiting Phil):**
+  https://claude.ai/artifact/QgzZQRVZrp8WEjDQeK2x29 — drawn with the app's compiled CSS and the
+  ticket card's anatomy, real seed content for `kb-reset-password`.
 - [ ] W15.3 — **Learning: curriculum → course → lesson as cards**, three clicks at most. Today three
   full pages, the course one a two-pane outline + settings layout. **AC:** `learning` and
   `learning:course` pass card-check.
