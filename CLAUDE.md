@@ -63,6 +63,13 @@ attention across three columns and without a layout that only works at 1440px.
 This supersedes the earlier "records are pages, not modals" line in the E12 mockup direction, which
 was written against the same convention this rule rejects.
 
+**Restated 2026-10-26, and now executable.** Every module: items in a **list**, an item opens as the
+**pop-up card** the agent workspace established, everything reachable in **three clicks**. The 08-27
+build broke it in Knowledge, Learning and Forms because it lived only here. `test/record-rule.js` is
+now the rule: every sidebar module is either held to it (with a click path `card-check` drives in
+Chrome) or a named exception Phil granted — today **Products & Services** (a tree editor) and
+**Automations** (a canvas). Never add an exception or a `KNOWN_VIOLATIONS` entry without Phil.
+
 ## Verification gates
 
 All of these must pass before any work is called done, and CI runs all of them:
@@ -73,6 +80,7 @@ bun test/engines.js        # condition + approval engine behaviour
 bun run build              # must be clean
 bun test/render-check.js   # headless Chrome over all routes — RUN THIS ALONE
 bun test/width-check.js    # header shape across four widths — RUN THIS ALONE
+bun test/card-check.js     # every record opens as a pop-up card in ≤3 clicks — RUN THIS ALONE
 ```
 
 `engines.js` was missing from this list for a long time while CI ran it
@@ -111,6 +119,7 @@ read it before extending anything. The standing rules are listed on its **Rules*
 - `plan.md` — epics, work items, acceptance criteria, **Held** deliverables. Read before working.
 - `docs/worklog.md` — session journal, append-only. Entry at the end of every session.
 - `docs/decisions.md` — decision log, append-only.
+- Both journals run **oldest-first (newest last)** — a deliberate exception to the global newest-first rule; never mix orders.
 - `docs/research/` — dated, fact-checked syntheses. Don't re-run research that has a current one.
 - `docs/playbooks/` — read the relevant playbook before a repeatable task.
 

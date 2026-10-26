@@ -52,6 +52,9 @@ jobs:
       # against the same profile hang each other.
       - name: Header shape check (headless)
         run: bun test/width-check.js
+      # Every record opens as a pop-up card within three clicks (test/record-rule.js).
+      - name: Record-rule check (headless)
+        run: bun test/card-check.js
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

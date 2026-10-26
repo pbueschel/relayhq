@@ -14,6 +14,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { RECORD_MODULES, EXTRA_PROBES, EXCEPTIONS, KNOWN_VIOLATIONS, MAX_CLICKS } from './record-rule.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SRC = join(ROOT, 'src');
@@ -1444,6 +1445,36 @@ ok('Changes.jsx no longer builds a three-column record body',
 ok('the change register renders behind its card',
   !/if \(selectedId\) \{\s*\n\s*return selected/.test(changesSrc),
   'an early return on selectedId replaces the list instead of opening a card over it');
+
+/* EVERY MODULE IS ON ONE SIDE OF THE RECORD RULE.
+ *
+ * The 08-27 build let Knowledge, Learning and Forms ship as full pages because
+ * the rule was prose. test/record-rule.js names every sidebar module as either
+ * held to list → card (and card-check drives Chrome down its click path) or an
+ * exception Phil granted. A module named in neither has had no decision. */
+const appSrc = readFileSync(join(ROOT, 'src/App.jsx'), 'utf8');
+const navGroups = appSrc.slice(appSrc.indexOf('export const NAV_GROUPS'));
+const navIds = [...navGroups.slice(0, navGroups.indexOf('\n];')).matchAll(/\{ id: '(\w+)'/g)].map(m => m[1]);
+ok('the sidebar modules were found for the record rule', navIds.length >= 15, navIds.join(' '));
+for (const id of navIds) {
+  const held = id in RECORD_MODULES, exempt = id in EXCEPTIONS;
+  ok(`${id} is on exactly one side of the record rule`, held !== exempt,
+    held && exempt ? 'both held and exempt' : 'neither held nor exempt — decide, and ask Phil before exempting');
+}
+for (const id of [...Object.keys(RECORD_MODULES), ...Object.keys(EXCEPTIONS)]) {
+  ok(`record rule names a real module: ${id}`, navIds.includes(id));
+}
+for (const [id, e] of Object.entries(EXCEPTIONS)) {
+  ok(`the ${id} exception records when and why it was granted`,
+    /^\d{4}-\d{2}-\d{2}$/.test(e.granted || '') && (e.why || '').length > 20);
+}
+for (const [name, spec] of Object.entries({ ...RECORD_MODULES, ...EXTRA_PROBES })) {
+  ok(`${name} reaches its card within ${MAX_CLICKS} clicks`, spec.path.length >= 1 && spec.path.length <= MAX_CLICKS,
+    `${spec.path.length} clicks`);
+}
+for (const [name, item] of Object.entries(KNOWN_VIOLATIONS)) {
+  ok(`known violation ${name} is tied to a work item`, /^W\d+\.\d+$/.test(item), item);
+}
 
 /* ASSETS LEAVES ITS OWN MODULE.
  *

@@ -1,0 +1,82 @@
+/**
+ * The record rule, as data.  Read by test/smoke.js and test/card-check.js.
+ *
+ * Phil's standing rule (2026-08-25, restated 2026-10-26): every module shows its
+ * items as a LIST, and an item opens as a POP-UP CARD over that list — the card
+ * the agent workspace established for tickets. Everything about a record is
+ * reachable in three clicks or fewer from the module's list.
+ *
+ * The 08-27 build broke this in Knowledge, Learning and Forms because the rule
+ * lived only in prose. It lives here now, and two gates read it:
+ *   - smoke asserts every sidebar module is named below, exactly once, so a new
+ *     module cannot ship without someone deciding which side of the rule it is on;
+ *   - card-check drives Chrome down each CLICK PATH and fails unless a card
+ *     (`[role=dialog]`) opens within three clicks with the list still behind it.
+ *
+ * To add an exception, Phil grants it — record the date and his reason. An
+ * exception is a module whose primary job is not "look at one record".
+ */
+
+export const MAX_CLICKS = 3;
+
+/**
+ * Modules held to the rule. `path` is the click path from the list to a card:
+ * each entry is the leading text of the element to click. The card must be open
+ * after the LAST click, and the hash's first segment must not change — leaving
+ * the module means a page replaced the list.
+ */
+export const RECORD_MODULES = {
+  workspace:      { list: '#/workspace',      path: ['Quarterly access review export'] },
+  projects:       { list: '#/projects',       path: ['Retire legacy API keys'] },
+  approvals:      { list: '#/approvals',      path: ['TKT-4814'] },
+  changes:        { list: '#/changes',        path: ['CHG-1046'] },
+  problems:       { list: '#/problems',       path: ['PRB-202'] },
+  companies:      { list: '#/companies',      path: ['Halcyon Clinical'] },
+  proposals:      { list: '#/proposals',      path: ['PRO-1001'] },
+  servicecatalog: { list: '#/servicecatalog', path: ['New laptop'] },
+  knowledge:      { list: '#/knowledge',      path: ['Reset your Northwind password'] },
+  learning:       { list: '#/learning',       path: ['Support Agent'] },
+  forms:          { list: '#/forms',          path: ['Employee Help Centre'] },
+  rules:          { list: '#/rules',          path: ['IT Support'] },
+  assets:         { list: '#/assets',         path: ['NW-LT-0142'] },
+  portal:         { list: '#/portal',         path: ['TKT-4823'] },
+};
+
+/**
+ * Extra probes inside a module — a second tab, a nested record — held to the
+ * same rule. Keyed `module:what`.
+ */
+export const EXTRA_PROBES = {
+  'forms:request-form': { list: '#/forms', path: ['Request forms', 'Report a sign-in problem'] },
+  'learning:course':    { list: '#/learning', path: ['Courses', 'Support Foundations'] },
+};
+
+/** Granted by Phil. Never add one without his say-so. */
+export const EXCEPTIONS = {
+  catalog: {
+    granted: '2026-10-26',
+    why: 'Products & Services is a tree editor: the hierarchy beside the node is the feature.',
+  },
+  automations: {
+    granted: '2026-10-26',
+    why: 'A workflow is a canvas; it cannot be read or edited inside a card.',
+  },
+  design: {
+    granted: '2026-10-26',
+    why: 'The living styleguide has no records.',
+  },
+};
+
+/**
+ * Probes that break the rule TODAY, each tied to the work item that fixes it.
+ * card-check expects these to FAIL; when one starts passing, the gate fails
+ * until it is removed from this list — so a fix cannot land without the ratchet
+ * tightening. Never add to this list to get a new screen past the gate.
+ */
+export const KNOWN_VIOLATIONS = {
+  knowledge:            'W15.2',
+  learning:             'W15.3',
+  'learning:course':    'W15.3',
+  forms:                'W15.4',
+  'forms:request-form': 'W15.4',
+};

@@ -756,3 +756,25 @@ regenerate, not a hand-edit — `accents.js` is generated.
   estimate"; this extends it to "re-measure what a document measured for you".
 - **Rejected:** correcting the journey doc in place. It is append-only and it was true when written;
   the correction belongs here and in `plan.md` W14.2, where the work item lives.
+
+---
+
+## 2026-10-26 — The record rule is data, with two granted exceptions
+
+**Context.** The 08-25 rule (list → pop-up card, never a three-panel page) lived only in CLAUDE.md
+and two per-module smoke guards. The 08-27 build shipped Knowledge, Learning and Forms as full
+pages anyway; Phil reviewed it as unsuccessful for exactly that reason.
+
+**Decision.** `test/record-rule.js` names every sidebar module as held to the rule or as an
+exception. Smoke fails on a module named in neither. A new headless gate, `test/card-check.js`,
+clicks each held module's path and fails unless a `[role=dialog]` opens within three clicks without
+leaving the module. Current violations are listed against work items (W15.2–W15.4) and the gate
+fails when one is fixed but still listed, so the list only shrinks.
+
+**Exceptions, granted by Phil 2026-10-26:** Products & Services (the tree beside the node is the
+feature) and Automations (a workflow is a canvas). The styleguide is exempt because it has no
+records. This settles W14.3: Knowledge's atom page is a record and becomes a card.
+
+**Why a browser gate, not another source grep.** The old guards asserted spellings (`size="modalXl"`,
+no `ChangeDetail`). A page can be built under any name; what Phil sees is whether clicking a row
+opens a card, so that is what is asserted.

@@ -334,7 +334,7 @@ These are what the build and Phil's live review left open.
   `catalogItemId` names an item that declares its `subformId`, and smoke guards it. *(Measured
   2026-08-26. The escalation-chain journey doc says 9 of 18; that figure is stale — the seed moved
   under it during the remediation wave. Re-measure before citing.)*
-- [ ] W14.3 — **Two authoring surfaces are still full pages**: `Knowledge`'s `AtomDetail` and the
+- [x] W14.3 — **Ruled 2026-10-26:** Automations is an exception (a canvas); Knowledge is not, and becomes a card under W15.2. ~~Two authoring surfaces are still full pages~~: `Knowledge`'s `AtomDetail` and the
   `Automations` canvas. Read as authoring rather than records, since Phil's rule names "a ticket, a
   task, a request". **AC:** Phil confirms the reading, or they become cards. This is an
   interpretation of the rule, not a measurement.
@@ -355,6 +355,36 @@ These are what the build and Phil's live review left open.
 - [ ] W14.8 — **The multi-company canvas was never drawn.** 26 artboards are fully specified in the
   scratchpad and verified ready to draw; the demo took priority. **AC:** the artboards are drawn, or
   the spec is moved into `docs/design/specs/` so it survives the scratchpad.
+
+### E15 — The record rule, module by module (2026-10-26)
+
+Phil's review: the 08-27 build did not hold to the agent workspace's design — items in a list,
+opened as the pop-up card, everything in three clicks ("the iPhone philosophy"). Audited by clicking
+every module in headless Chrome; the rule is now data (`test/record-rule.js`) checked by smoke and
+by a new browser gate (`test/card-check.js`). Work goes one module at a time: Phil sees a mockup of
+the card before code.
+
+- [x] W15.1 — **The rule is executable** — **AC:** every sidebar module is held or a dated exception
+  (smoke fails otherwise); card-check opens a card on every held module within 3 clicks; known
+  violations are tied to a work item and fail the gate the moment they are fixed but still listed.
+  Negative-tested both ways.
+- [ ] W15.2 — **Knowledge: the atom opens as a card.** Today a row replaces the list with a page of
+  three panels (Deflection / Training / Published externally) and stacked editors. **AC:** card-check
+  passes for `knowledge` with it removed from `KNOWN_VIOLATIONS`; reuse, slides/body and properties
+  are inside the card; Phil approved the mockup first.
+- [ ] W15.3 — **Learning: curriculum → course → lesson as cards**, three clicks at most. Today three
+  full pages, the course one a two-pane outline + settings layout. **AC:** `learning` and
+  `learning:course` pass card-check.
+- [ ] W15.4 — **Forms: the row opens the card, and the request-form builder is a card.** Portal-form
+  rows only open from the pencil; the builder takes the whole screen with a preview pane beside it.
+  **AC:** `forms` and `forms:request-form` pass card-check.
+- [ ] W15.5 — **One card anatomy.** The cards that pass vary: Changes and Problems open into editable
+  fields and boxed sub-panels; Projects, Business Rules and Service Catalog open as edit forms.
+  **AC:** a shared `RecordCard` in `src/ds/` with the ticket card's anatomy (tinted header · pill +
+  action strip · read-first body · footer with one primary action), every record card built on it,
+  and a smoke guard that a record Modal goes through it.
+- [ ] W15.6 — **Probe the portal's own records** (My requests → request card, Academy → course)
+  in card-check; only the approval card is probed today.
 
 ## Held — awaiting Phil's go-ahead
 
