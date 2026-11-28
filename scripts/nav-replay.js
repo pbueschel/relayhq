@@ -421,9 +421,10 @@ async function replay(p) {
   if (p.expect_dialogs != null && st.dialogs !== p.expect_dialogs) { res.verdict = 'wrong-dialog-count'; res.why = `${st.dialogs} dialogs open, expected ${p.expect_dialogs}`; }
   /* `expect_card_text` must be INSIDE the dialog on top — `expect_text` is satisfied by the page
    * beneath, so on its own it cannot tell a card that opened from the frame saying it has no card
-   * for that kind. Every path that presses a person's name asserts the person card this way. */
+   * for that kind. Every path that presses a person's name asserts the person card this way.
+   * Compared without regard to case: innerText follows CSS, and a section label is upper-cased. */
   if (p.expect_card_text) {
-    const probe = `(() => { const d = [...document.querySelectorAll('[role=dialog]')].pop(); return !!d && (d.innerText || '').includes(${JSON.stringify(p.expect_card_text)}); })()`;
+    const probe = `(() => { const d = [...document.querySelectorAll('[role=dialog]')].pop(); return !!d && (d.innerText || '').toLowerCase().includes(${JSON.stringify(String(p.expect_card_text).toLowerCase())}); })()`;
     await waitFor(probe, 1500);
     if (!(await evaluate(probe))) { res.verdict = 'card-text-absent'; res.why = `the card on top does not say "${p.expect_card_text}"`; }
   }
