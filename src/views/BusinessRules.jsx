@@ -30,6 +30,7 @@ import { resolveSlaPolicy } from '@/lib/sla.js';
 import { useMultiCompany } from '@/lib/tenancy.js';
 import { navigate, openCard, closeCard } from '@/lib/router.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
+import { PersonLink } from '@/components/PersonLink.jsx';
 import { Q, USR, SF, CAT } from '@/store/seed/ids.js';
 
 /**
@@ -61,6 +62,14 @@ import { Q, USR, SF, CAT } from '@/store/seed/ids.js';
  *     test — with no second row of tabs, and it edits in place.
  * The four cards are named exports (QueueCard, RuleCard, PolicyCard, SlaCard),
  * mounted by src/cards/CardHost.jsx. This file mounts no record modal itself.
+ *
+ * ROUND TWO (2026-11-28). A person is a record with a card now, so wherever this
+ * module prints a person whose id it holds — a queue's members, the person a
+ * rule assigns or notifies, a named approver on a policy stage, who a policy
+ * resolves to — the name is the shared PersonLink. A name inside a control (a
+ * select's option, a checkbox's label) is that control's own text and stays one.
+ * Nothing here is a note: a rule's, queue's, policy's or SLA's description is a
+ * property of the record and still writes as it is typed.
  */
 
 /* ==================================================================== *
@@ -147,6 +156,8 @@ const ordinal = (n) => {
   if (tail >= 11 && tail <= 13) return `${n}th`;
   return `${n}${['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
 };
+/** A person's name from the directory, or the bare id when the directory does not hold it. */
+const personName = (directory, id) => (directory || []).find((p) => p.id === id)?.name || String(id);
 /** A ticket that is resolved or closed is no longer waiting on anybody. */
 const isDone = (status) => ['done', 'closed'].includes(statusMeta(status).group);
 
@@ -385,6 +396,9 @@ export default function BusinessRules({ route }) {
 /** `?card=rule:new` — a record that does not exist until "Create" is pressed. */
 const NEW_ID = 'new';
 
+/** For a control inside a clickable row: its own press, or Enter on it, must not also open the row. */
+const stopBubble = (e) => e.stopPropagation();
+
 /**
  * The design system's Toggle draws its thumb with no `left`, so the thumb rests
  * wherever text-align puts an empty line — and a <button> centres its text. The
@@ -475,6 +489,71 @@ function ConditionLinks({ group, options }) {
         );
       })}
     </LinkGroup>
+  );
+}
+
+/**
+ * A person named in this module: the shared PersonLink, in a chip. It opens the
+ * person's card over the page, and inside a clickable row it does not open the
+ * row. An id the directory does not hold is printed as it is, and is not a link.
+ * `lead` is the words before the name — "Assign → ", "Notify ".
+ */
+function PersonChip({ id, directory, accent = 'violet', icon = User, lead, title }) {
+  if (!id) return null;
+  return (
+    <Chip accent={accent} icon={icon} title={title}>
+      {lead}<PersonLink id={id} name={personName(directory, id)} />
+    </Chip>
+  );
+}
+
+/** The "+N" that ends a run of chips, exactly as ChipGroup draws it, naming the rest on hover. */
+function MoreBadge({ names }) {
+  const { t } = useTheme();
+  if (!names.length) return null;
+  return (
+    <span className={cx('text-[10px] px-1.5 py-0.5 rounded-full font-medium flex-shrink-0', t.bgSubtle, t.textMuted)}
+      title={names.join(', ')}>
+      +{names.length}
+    </span>
+  );
+}
+
+/**
+ * People as chips, each name a link. ChipGroup takes strings — and uses the
+ * same string as the tooltip — so it cannot carry a link; this is that group
+ * for ids. Keys do not bubble: Enter on a name inside a clickable row must open
+ * the person, not the row as well.
+ */
+function PeopleChips({ ids, directory, max = 3, accent = 'violet', empty = null }) {
+  if (!ids.length) return empty;
+  return (
+    <span className="inline-flex items-center gap-1 min-w-0 flex-wrap" onKeyDown={stopBubble}>
+      {ids.slice(0, max).map((id) => <PersonChip key={id} id={id} directory={directory} accent={accent} />)}
+      <MoreBadge names={ids.slice(max).map((id) => personName(directory, id))} />
+    </span>
+  );
+}
+
+/**
+ * One approver spec as a chip. A NAMED person is a link to that person. A lookup
+ * ("Requester's manager"), a role or a department head is not a person until a
+ * request resolves it, so it stays a description.
+ */
+function ApproverChip({ spec, ctx, accent = 'violet' }) {
+  if (spec?.kind === 'user' && spec.userId) {
+    return <PersonChip id={spec.userId} directory={ctx.directory} accent={accent} />;
+  }
+  return <Chip accent={accent} icon={User}>{describeApprover(spec, ctx)}</Chip>;
+}
+
+function ApproverChips({ specs, ctx, max = 2 }) {
+  if (!specs.length) return null;
+  return (
+    <span className="inline-flex items-center gap-1 min-w-0 flex-wrap" onKeyDown={stopBubble}>
+      {specs.slice(0, max).map((spec, i) => <ApproverChip key={i} spec={spec} ctx={ctx} />)}
+      <MoreBadge names={specs.slice(max).map((spec) => describeApprover(spec, ctx))} />
+    </span>
   );
 }
 
@@ -714,7 +793,7 @@ function QueuesMenu({ data, routing, menu }) {
                     }
                   >
                     <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
-                      <ChipGroup items={members} max={3} accent={q.hue || ENTITIES.queue.hue} icon={User}
+                      <PeopleChips ids={q.memberIds || []} directory={directory} max={3} accent={q.hue || ENTITIES.queue.hue}
                         empty={<span className={cx('text-xs', t.textMuted)}>No members</span>} />
                       <ChipGroup items={formsForQueue(subforms, q.id, defaultId).map((sf) => sf.name)} max={2}
                         accent={ENTITIES.subform.hue} icon={Route} />
@@ -977,10 +1056,15 @@ export function QueueCard({ id, onClose }) {
         action={<SearchInput value={memberSearch} onChange={setMemberSearch} placeholder="Find people…" width="w-44" accent={hue} />}
         last
       >
-        {members.length === 0 && (
+        {members.length === 0 ? (
           <Banner accent="amber" icon={AlertTriangle}>
             No members. Work routed here will have no owner.
           </Banner>
+        ) : (
+          /* WHO IS IN IT, read first, and each name opens that person. The grid
+             below is the control that changes the list: there a name is the
+             checkbox's own label, and pressing it ticks the box. */
+          <PeopleChips ids={members} directory={directory} max={members.length} accent={hue} />
         )}
         <div className="grid sm:grid-cols-2 gap-1.5">
           {people.map((p) => (
@@ -1196,8 +1280,6 @@ function RoutingRow({ row, queue, policyOptions }) {
 /* ==================================================================== *
  * RULES
  * ==================================================================== */
-
-const stopBubble = (e) => e.stopPropagation();
 
 function RulesMenu({ data, menu }) {
   const { t } = useTheme();
@@ -1872,6 +1954,19 @@ function ActionChip({ action, data, link }) {
   if (!meta) return null;
   const text = describeAction(action, data);
   const accent = actionAccent(action, data);
+  /* A person is a link wherever the chip is drawn — on a list row as much as in
+   * a card. The chip still reads "Assign → Lisa Park"; the name is what opens. */
+  const personId = action.type === 'assign_user' ? action.userId
+    : action.type === 'notify' && action.target?.kind === 'user' ? action.target.userId
+      : null;
+  if (personId && data.directory.some((p) => p.id === personId)) {
+    return (
+      <span onKeyDown={stopBubble} className="inline-flex max-w-full">
+        <PersonChip id={personId} directory={data.directory} accent={accent} icon={meta.icon} title={text}
+          lead={action.type === 'assign_user' ? 'Assign → ' : 'Notify '} />
+      </span>
+    );
+  }
   if (link) {
     const queueId = action.type === 'assign_queue' ? action.queueId
       : action.type === 'notify' && action.target?.kind === 'queue' ? action.target.queueId
@@ -1983,7 +2078,12 @@ function ActionConfig({ action, onChange, data }) {
               onChange={(e) => onChange({ userId: e.target.value })}
               options={withCurrent(options.people, action.userId)} />
           </div>
-          {action.userId && <Avatar name={directory.find((p) => p.id === action.userId)?.name || action.userId} size="md" />}
+          {action.userId && (
+            <>
+              <Avatar name={personName(directory, action.userId)} size="md" />
+              <PersonChip id={action.userId} directory={directory} accent="violet" />
+            </>
+          )}
         </div>
       );
 
@@ -2016,11 +2116,14 @@ function ActionConfig({ action, onChange, data }) {
               </>
             )}
             {action.target?.kind === 'user' && (
-              <div className="min-w-[12rem] flex-1">
-                <Select accent="amber" aria-label="Person to notify" value={action.target.userId || ''} placeholder="Choose a person…"
-                  onChange={(e) => onChange({ target: { kind: 'user', userId: e.target.value } })}
-                  options={withCurrent(options.people, action.target.userId)} />
-              </div>
+              <>
+                <div className="min-w-[12rem] flex-1">
+                  <Select accent="amber" aria-label="Person to notify" value={action.target.userId || ''} placeholder="Choose a person…"
+                    onChange={(e) => onChange({ target: { kind: 'user', userId: e.target.value } })}
+                    options={withCurrent(options.people, action.target.userId)} />
+                </div>
+                <PersonChip id={action.target.userId} directory={directory} accent="amber" />
+              </>
             )}
           </div>
           <Input accent="amber" aria-label="Notification message" value={action.message || ''} placeholder="What the notification says"
@@ -2047,12 +2150,17 @@ function ActionConfig({ action, onChange, data }) {
 
     case 'create_task':
       return (
-        <div className="grid sm:grid-cols-2 gap-2">
-          <Input accent="teal" aria-label="Task title" value={action.title || ''} placeholder="Task title"
-            onChange={(e) => onChange({ title: e.target.value })} />
-          <Select accent="teal" aria-label="Task assignee" value={action.assigneeId || ''} placeholder="Unassigned"
-            onChange={(e) => onChange({ assigneeId: e.target.value })}
-            options={withCurrent(options.people, action.assigneeId)} />
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="min-w-[14rem] flex-1">
+            <Input accent="teal" aria-label="Task title" value={action.title || ''} placeholder="Task title"
+              onChange={(e) => onChange({ title: e.target.value })} />
+          </div>
+          <div className="min-w-[12rem] flex-1">
+            <Select accent="teal" aria-label="Task assignee" value={action.assigneeId || ''} placeholder="Unassigned"
+              onChange={(e) => onChange({ assigneeId: e.target.value })}
+              options={withCurrent(options.people, action.assigneeId)} />
+          </div>
+          <PersonChip id={action.assigneeId} directory={directory} accent="teal" />
         </div>
       );
 
@@ -2575,10 +2683,8 @@ function OutcomePanel({ outcome, data, fired, rules, linkRules }) {
         <OutcomeCell label="Assignee" by={outcome.assigneeId.by || 'nobody yet'} ruleId={ruleIdOf(outcome.assigneeId.by)}>
           {outcome.assigneeId.value
             ? <div className="flex items-center gap-1.5">
-                <Avatar name={directory.find((p) => p.id === outcome.assigneeId.value)?.name || outcome.assigneeId.value} size="sm" />
-                <span className={cx('text-xs', t.text)}>
-                  {directory.find((p) => p.id === outcome.assigneeId.value)?.name || outcome.assigneeId.value}
-                </span>
+                <Avatar name={personName(directory, outcome.assigneeId.value)} size="sm" />
+                <PersonLink id={outcome.assigneeId.value} name={personName(directory, outcome.assigneeId.value)} className="text-xs" />
               </div>
             : <span className={cx('text-xs', t.textMuted)}>Unassigned — picked up from the queue</span>}
         </OutcomeCell>
@@ -2597,14 +2703,18 @@ function OutcomePanel({ outcome, data, fired, rules, linkRules }) {
           empty="No approval policy was started." />
         <OutcomeList label="Tasks created" icon={ListChecks} accent="teal"
           items={outcome.tasks.map((task) => ({
-            text: task.assigneeId
-              ? `${task.title} → ${directory.find((p) => p.id === task.assigneeId)?.name || task.assigneeId}`
-              : task.title,
+            text: task.assigneeId ? `${task.title} → ${personName(directory, task.assigneeId)}` : task.title,
+            node: task.assigneeId
+              ? <>{task.title} → <PersonLink id={task.assigneeId} name={personName(directory, task.assigneeId)} /></>
+              : null,
             by: task.by,
           }))} empty="No tasks created." />
         <OutcomeList label="Notifications" icon={Bell} accent="amber"
           items={outcome.notifications.map((n) => ({
             text: describeNotifyTarget(n.target, data),
+            node: n.target?.kind === 'user' && n.target.userId
+              ? <PersonLink id={n.target.userId} name={personName(directory, n.target.userId)} />
+              : null,
             by: n.by,
             kind: n.target?.kind === 'queue' && hasQueue(n.target.queueId) ? 'queue' : null,
             id: n.target?.queueId,
@@ -2648,7 +2758,7 @@ function OutcomeList({ label, icon: Icon, accent, items, empty }) {
         : <span className="flex items-center gap-1.5 flex-wrap min-w-0">
             {items.map((it, i) => (it.kind
               ? <OpenLink key={i} kind={it.kind} id={it.id} accent={accent} title={`set by ${it.by}`}>{it.text}</OpenLink>
-              : <Chip key={i} accent={accent} title={`set by ${it.by}`}>{it.text}</Chip>))}
+              : <Chip key={i} accent={accent} title={`set by ${it.by}`}>{it.node || it.text}</Chip>))}
           </span>}
     </div>
   );
@@ -2736,12 +2846,7 @@ function PoliciesMenu({ data, menu }) {
                           <span className={cx('rounded-lg border px-2 py-1', t.bgCard, t.borderLight)}>
                             <span className={cx('text-xs font-medium block', t.text)}>{stage.name}</span>
                             <span className="flex items-center gap-1 mt-0.5 flex-wrap">
-                              <ChipGroup
-                                max={2}
-                                accent="violet"
-                                icon={User}
-                                items={(stage.approvers || []).map((spec) => describeApprover(spec, ctx))}
-                              />
+                              <ApproverChips specs={stage.approvers || []} ctx={ctx} max={2} />
                               <Chip accent="gray" icon={ruleIcon(stage.rule)}>{stageRuleLabel(stage)}</Chip>
                               <Chip accent="sky" icon={Hourglass}>{stage.dueInHours}h</Chip>
                             </span>
@@ -3160,14 +3265,13 @@ function ApproverSpecEditor({ spec, data, onChange, onRemove }) {
         </div>
       )}
 
-      {/* A stage that asks a queue names that queue — so it opens it. Every
-          other approver is a person or a lookup, and people stay text. */}
+      {/* A stage that asks a queue names that queue — so it opens it. A stage
+          that names a person names a record too, so that opens the person. A
+          lookup or a role is not anybody until a request resolves it. */}
       {spec?.kind === 'queue' && queues.some((q) => q.id === spec.queueId) ? (
         <QueueLink queues={queues} id={spec.queueId}>{describeApprover(spec, ctx)}</QueueLink>
       ) : (
-        <Chip accent={resolved.length || isDynamic(spec) ? 'violet' : 'amber'} icon={User}>
-          {describeApprover(spec, ctx)}
-        </Chip>
+        <ApproverChip spec={spec} ctx={ctx} accent={resolved.length || isDynamic(spec) ? 'violet' : 'amber'} />
       )}
 
       {onRemove && <IconButton icon={X} label="Remove approver" accent="red" size={ICON.sm} onClick={onRemove} />}
@@ -3212,10 +3316,14 @@ function PolicyPreview({ policy, data }) {
         <div className={cx('rounded-lg border p-2.5 flex items-center gap-2.5', t.bgCard, t.borderLight)}>
           {requester && <Avatar name={requester.name} size="lg" />}
           <div className="min-w-0">
-            <p className={cx('text-sm font-medium truncate', t.text)}>{requester?.name || 'Unknown'}</p>
+            <p className={cx('text-sm font-medium truncate', t.text)}>
+              <PersonLink id={requesterId} name={requester?.name || 'Unknown'} />
+            </p>
             <p className={cx('text-xs truncate', t.textMuted)}>
               {requester?.title} · {requester?.department} · manager:{' '}
-              {requester?.managerId ? nameOf(requester.managerId) : 'none on record'}
+              {requester?.managerId
+                ? <PersonLink id={requester.managerId} name={nameOf(requester.managerId)} className="text-xs" />
+                : 'none on record'}
             </p>
           </div>
         </div>
@@ -3243,7 +3351,7 @@ function PolicyPreview({ policy, data }) {
             <div className="flex items-center gap-2 flex-wrap">
               <span className={cx('text-[11px] font-semibold uppercase tracking-wider', t.textMuted)}>Asks</span>
               {(stage.approvers || []).map((spec, k) => (
-                <Chip key={k} accent="violet" icon={User}>{describeApprover(spec, { directory, queues })}</Chip>
+                <ApproverChip key={k} spec={spec} ctx={{ directory, queues }} />
               ))}
               <ArrowRight size={ICON.sm} className={t.textMuted} />
               {stage.unresolved ? (
@@ -3251,7 +3359,8 @@ function PolicyPreview({ policy, data }) {
               ) : (
                 <>
                   <AvatarStack names={stage.approverIds.map(nameOf)} max={5} size="sm" />
-                  <ChipGroup accent="emerald" icon={User} max={3} items={stage.approverIds.map(nameOf)} />
+                  {/* Who it would actually ask, by name — and each of them opens. */}
+                  <PeopleChips ids={stage.approverIds} directory={directory} max={3} accent="emerald" />
                 </>
               )}
             </div>
@@ -3259,7 +3368,10 @@ function PolicyPreview({ policy, data }) {
             {stage.onTimeout === 'escalate' && stage.escalateTo && (
               <p className={cx('text-xs flex items-center gap-1.5', t.textSecondary)}>
                 <CornerDownRight size={ICON.sm} className={t.textMuted} />
-                After {stage.dueInHours}h, adds {describeApprover(stage.escalateTo, { directory, queues })}
+                After {stage.dueInHours}h, adds{' '}
+                {stage.escalateTo.kind === 'user' && stage.escalateTo.userId
+                  ? <PersonLink id={stage.escalateTo.userId} name={nameOf(stage.escalateTo.userId)} className="text-xs" />
+                  : describeApprover(stage.escalateTo, { directory, queues })}
                 {resolveApprovers(stage.escalateTo, ctx).length === 0 && (
                   <span className={cx('font-medium', t.text)}> — which also resolves to nobody</span>
                 )}
