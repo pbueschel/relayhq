@@ -164,7 +164,7 @@
      "probe": true,
      "evidence": "src/views/BusinessRules.jsx",
      "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
-     "notes": "Was a dead end: 201 rows opened nothing. Now openCard('form', subformId) — the request-form card is built by the Library agent, so on this branch alone the host shows its \"cannot be opened here yet\" frame; the address and the dialog are what this probe proves. expect_text is the form name, which is also on the row behind the card."
+     "notes": "Was a dead end: 201 rows opened nothing. Now openCard('form', subformId) — the request form whose routing field the row is, as a card over the Routing list."
     },
     {
      "id": "rules.record.route-unattached",
@@ -553,12 +553,12 @@
      ],
      "clicks": 3,
      "lands_in": "card",
-     "expect_text": "",
+     "expect_text": "New hire onboarding",
      "requires": [],
      "probe": true,
      "evidence": "src/views/BusinessRules.jsx",
      "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
-     "notes": "A condition value lives in a select, which cannot be a link, so the When block lists the records its conditions name beneath the builder. No expect_text: the request-form card is the Library agent's; the address and the one dialog (eval) are the proof. Three things on this card are called \"New hire onboarding\" — the form, the policy and the automation; the form is first on the card."
+     "notes": "A condition value lives in a select, which cannot be a link, so the When block lists the records its conditions name beneath the builder. Three things on this card are called \"New hire onboarding\" — the form, the policy and the automation; the form is first on the card, and the address (eval) says which one opened."
     },
     {
      "id": "rules.action.rule-toggle",
@@ -839,7 +839,7 @@
      "probe": true,
      "evidence": "src/views/BusinessRules.jsx",
      "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
-     "notes": "Was a chip that linked nowhere. The form card is the Library agent's; this proves the address and the dialog."
+     "notes": "Was a chip that linked nowhere."
     },
     {
      "id": "rules.link.queue-rule",
@@ -888,14 +888,14 @@
      ],
      "clicks": 2,
      "lands_in": "card",
-     "expect_text": "",
+     "expect_text": "Cannot sign in to the reporting console after MFA reset",
      "requires": [
       "scroll"
      ],
      "probe": true,
      "evidence": "src/views/BusinessRules.jsx",
      "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
-     "notes": "The ticket card is the Workspace agent's; this proves the address and the dialog. The path stays #/rules. No expect_text: on this branch alone the host shows its \"cannot be opened here yet\" frame for another agent's card, so the address and the one dialog (eval) are the proof. Tighten to the record's title after the merge."
+     "notes": "The ticket's own card, over the Queues list. The path stays #/rules."
     },
     {
      "id": "rules.create.queue",
@@ -1110,14 +1110,14 @@
      ],
      "clicks": 3,
      "lands_in": "card",
-     "expect_text": "",
+     "expect_text": "Expense pre-approval",
      "requires": [
       "scroll"
      ],
      "probe": true,
      "evidence": "src/views/BusinessRules.jsx",
      "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
-     "notes": "No expect_text: the request-form card is the Library agent's, so on this branch alone the host shows its \"cannot be opened here yet\" frame; the address and the one dialog (eval) are the proof. Tighten to the form's name after the merge."
+     "notes": "The request form's own card, over the policies list."
     },
     {
      "id": "rules.link.policy-queue",
@@ -1152,14 +1152,14 @@
      ],
      "clicks": 3,
      "lands_in": "card",
-     "expect_text": "",
+     "expect_text": "TKT-4814 · Figma Enterprise",
      "requires": [
       "scroll"
      ],
      "probe": true,
      "evidence": "src/views/BusinessRules.jsx",
      "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
-     "notes": "The approval card is the Workspace agent's; this proves the address and the dialog. No expect_text: on this branch alone the host shows its \"cannot be opened here yet\" frame for another agent's card, so the address and the one dialog (eval) are the proof. Tighten to the record's title after the merge."
+     "notes": "The approval's own card, over the policies list."
     },
     {
      "id": "rules.edit.sla-clock",
@@ -1214,14 +1214,14 @@
      ],
      "clicks": 3,
      "lands_in": "card",
-     "expect_text": "",
+     "expect_text": "Checkout returns 502 during Saturday peak traffic",
      "requires": [
       "scroll"
      ],
      "probe": true,
      "evidence": "src/views/BusinessRules.jsx",
      "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
-     "notes": "The ticket card is the Workspace agent's; this proves the address and the dialog. No expect_text: on this branch alone the host shows its \"cannot be opened here yet\" frame for another agent's card, so the address and the one dialog (eval) are the proof. Tighten to the record's title after the merge."
+     "notes": "The ticket's own card, over the SLA list."
     },
     {
      "id": "rules.create.sla",
@@ -1258,8 +1258,167 @@
      "probe": true,
      "evidence": "src/views/BusinessRules.jsx",
      "notes": "Do not complete."
+    },
+    {
+     "id": "rules.person.queue-row-member",
+     "name": "A queue member, from the Queues list",
+     "kind": "link",
+     "start": "#/rules",
+     "path": [
+      "Emma Williams"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "forms routed",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
+     "notes": "On a list row the name opens the PERSON, not the row: the address is card=person, not card=queue. Was a chip that opened nothing."
+    },
+    {
+     "id": "rules.person.queue-member",
+     "name": "A queue member, from the queue card",
+     "kind": "link",
+     "start": "#/rules",
+     "path": [
+      "IT Support",
+      "Emma Williams"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "forms routed",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
+     "notes": "The members are listed above the picker as links. In the picker below, a name is the checkbox's own label and ticks the box (rules.edit.queue-member)."
+    },
+    {
+     "id": "rules.person.rule-row-assignee",
+     "name": "The person a rule assigns, from the Rules list",
+     "kind": "link",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Lisa Park"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "12 rules · 11 enabled · 1 off",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
+     "notes": "The chip still reads \"Assign → Lisa Park\"; the name is what opens."
+    },
+    {
+     "id": "rules.person.rule-assignee",
+     "name": "The person a rule assigns, from the rule card",
+     "kind": "link",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Escalate VIP customers on arrival",
+      "Lisa Park"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "12 rules · 11 enabled · 1 off",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
+     "notes": "Beside the \"Assign person\" select, whose options cannot be links."
+    },
+    {
+     "id": "rules.person.policy-row-approver",
+     "name": "A named approver on a stage, from the policies list",
+     "kind": "link",
+     "start": "#/rules",
+     "path": [
+      "Approval policies",
+      "Emma Williams"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "7 policies · 13 stages · 3 multi-stage",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
+     "notes": "Only a NAMED approver is a person. \"Requester's manager\", a role or a department head is a lookup and stays a description."
+    },
+    {
+     "id": "rules.person.policy-approver",
+     "name": "A named approver on a stage, from the policy card",
+     "kind": "link",
+     "start": "#/rules",
+     "path": [
+      "Approval policies",
+      "Privileged access grant",
+      "Emma Williams"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "7 policies · 13 stages · 3 multi-stage",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
+     "notes": "Beside the stage's approver select."
+    },
+    {
+     "id": "rules.person.policy-requester",
+     "name": "The requester a policy is previewed as",
+     "kind": "link",
+     "start": "#/rules",
+     "path": [
+      "Approval policies",
+      "Spend over $500",
+      "Sarah Johnson"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "7 policies · 13 stages · 3 multi-stage",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
+     "notes": "The card's Test block: the requester, their manager, and everyone the policy resolves to are links."
+    },
+    {
+     "id": "rules.person.tester-assignee",
+     "name": "Who the rules assigned, from the tester's outcome",
+     "kind": "link",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Test rules",
+      "Run test",
+      "Lisa Park"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "12 rules · 11 enabled · 1 off",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
+     "notes": "Four from the landing, like the rest of the whole-run tester."
     }
-   ]
+   ],
+   "round_two": "Phil, 2026-11-28. A person is a record: every person this module prints with an id is the shared PersonLink (rules.person.*). Each path asserts the address ?card=person:<id> with ONE dialog (eval) and, as expect_text, a line of the page beneath — the path does not move and the list is still there. This module has no note field: the description of a rule, queue, policy or SLA is a property and still writes as it is typed, so there are no note paths."
   }
  ]
 }
