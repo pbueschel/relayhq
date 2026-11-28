@@ -654,7 +654,16 @@ for (const f of files) {
 
 /* Every module opens with the same component. plan.md has declared this an
  * acceptance criterion since W8.2 and nothing has ever checked it. */
-const VIEW_EXCEPTIONS = new Set(['src/views/Landing.jsx', 'src/views/Portal.jsx']);
+/* Library.jsx is only a menu: it mounts one panel, and the panel draws the page.
+ * So the header rule is held where the header is — every file it takes a panel
+ * from is a view file, and is checked by this same loop. */
+const VIEW_EXCEPTIONS = new Set(['src/views/Landing.jsx', 'src/views/Portal.jsx', 'src/views/Library.jsx']);
+{
+  const lib = files.find(f => f.rel === 'src/views/Library.jsx');
+  const sources = [...lib.text.matchAll(/import\('@\/views\/(\w+)\.jsx'\)/g)].map(m => `src/views/${m[1]}.jsx`);
+  ok('Library.jsx takes its panels from view files', sources.length >= 3 && sources.every(r => files.some(f => f.rel === r)), sources.join(' '));
+  ok('Library.jsx draws no page of its own', !/<(PageBody|ModuleHeader|PageHeader)\b/.test(lib.text));
+}
 for (const f of files) {
   if (!f.rel.startsWith('src/views/')) continue;
   if (VIEW_EXCEPTIONS.has(f.rel)) continue;
