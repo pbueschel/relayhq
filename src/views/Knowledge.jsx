@@ -18,6 +18,7 @@ import {
 import { useStore, patchIn, addTo, removeFrom, uid, nowISO } from '@/store/store.js';
 import { openCard } from '@/lib/router.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
+import { PersonLink } from '@/components/PersonLink.jsx';
 import {
   CardStrip, CardBlock, LinkChip, LinkChipList, Facts, TilePicker, ListPicker, joinDots, shortDate,
 } from '@/components/AtomCardParts.jsx';
@@ -742,7 +743,8 @@ export function KnowledgeCard({ id, onClose }) {
             <span className="ml-auto flex items-center gap-1.5">
               <span className={cx('text-xs', t.textMuted)}>Owner</span>
               {owner
-                ? <><Avatar name={owner.name} size="md" /><span className={cx('text-xs', t.textSecondary)}>{owner.name}</span></>
+                /* A person is a record: the name opens their card (round two, 2026-11-28). */
+                ? <><Avatar name={owner.name} size="md" /><PersonLink id={owner.id} className="text-xs" /></>
                 : <Chip accent="amber">Unassigned</Chip>}
             </span>
           </div>
