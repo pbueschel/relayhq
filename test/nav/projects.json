@@ -398,6 +398,58 @@
    "name": "A task opened from a board card",
    "start": "#/projects",
    "path": [
+    "Board",
+    "Fix crash on cold start"
+   ],
+   "clicks": 2,
+   "expect_text": "Work item · Mobile App Release 4.2 · Halcyon Clinical",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "notes": "Board cards are <button>s. Was probe:false — a <div> with pointer handlers that no keyboard and no element-level click could reach."
+  },
+  {
+   "id": "projects.child.task-from-calendar",
+   "module": "projects",
+   "kind": "record",
+   "name": "A task opened from a calendar chip",
+   "start": "#/projects",
+   "path": [
+    "Calendar",
+    "Fix crash on cold start"
+   ],
+   "clicks": 2,
+   "expect_text": "Work item · Mobile App Release 4.2 · Halcyon Clinical",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+  },
+  {
+   "id": "projects.child.task-from-timeline",
+   "module": "projects",
+   "kind": "record",
+   "name": "A task opened from the timeline",
+   "start": "#/projects",
+   "path": [
+    "Timeline",
+    "Fix crash on cold start"
+   ],
+   "clicks": 2,
+   "expect_text": "Work item · Mobile App Release 4.2 · Halcyon Clinical",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "requires": [
+    "scroll"
+   ],
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+  },
+  {
+   "id": "projects.child.task-from-board-in-project",
+   "module": "projects",
+   "kind": "child",
+   "name": "The same, with one project on screen (board)",
+   "start": "#/projects",
+   "path": [
     "Mobile App Release 4.2",
     "Board",
     "Fix crash on cold start"
@@ -406,14 +458,14 @@
    "expect_text": "Work item · Mobile App Release 4.2 · Halcyon Clinical",
    "lands_in": "card",
    "hold_ms": 120,
-   "eval": "({ tag: 'see screenshot', hash: location.hash })",
-   "notes": "Board cards are <button>s. Was probe:false — a <div> with pointer handlers."
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "notes": "Three clicks only because the drawing was changed on the way; the drawing is kept across the menu."
   },
   {
-   "id": "projects.child.task-from-calendar",
+   "id": "projects.child.task-from-calendar-in-project",
    "module": "projects",
-   "kind": "record",
-   "name": "A task opened from a calendar chip",
+   "kind": "child",
+   "name": "The same, with one project on screen (calendar)",
    "start": "#/projects",
    "path": [
     "Mobile App Release 4.2",
@@ -427,10 +479,10 @@
    "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
   },
   {
-   "id": "projects.child.task-from-timeline",
+   "id": "projects.child.task-from-timeline-in-project",
    "module": "projects",
-   "kind": "record",
-   "name": "A task opened from the timeline",
+   "kind": "child",
+   "name": "The same, with one project on screen (timeline)",
    "start": "#/projects",
    "path": [
     "Mobile App Release 4.2",
