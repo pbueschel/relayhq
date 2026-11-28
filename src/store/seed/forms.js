@@ -595,6 +595,58 @@ export const SUBFORMS = [
       { id: 'int-logs', type: 'file', label: 'Logs or HAR file', required: false },
     ],
   },
+
+  /* ---------------- The general request ---------------- *
+   *
+   * ONE FORM FOR EVERYTHING THAT HAS NO FORM OF ITS OWN (plan.md W9.1).
+   *
+   * 55 of the 197 items an employee can reach carried no request form, and 47 of
+   * those carried no answer either: the drill ended on a card whose only control
+   * was Back. No existing form fits them — the nearest candidates book a physical
+   * repair or raise a purchase order for what is a software fault — so this is
+   * the form for "none of that is it".
+   *
+   * It is attached to NO catalog item. A portal form names it
+   * (`fallbackSubformId`, below) and the portal offers it on any item in that
+   * form's scope that has no request form of its own. Authored once, referenced
+   * by every portal: Rule 0, for a form.
+   *
+   * `audience: 'both'` because nothing it asks is about being staff or being a
+   * customer, and the portal still applies its audience gate to it like any
+   * other form.
+   *
+   * `routing.byItem` is what makes it land somewhere useful. A general form
+   * cannot name one queue — a Photoshop crash and a checkout fault do not
+   * belong to the same desk — so it goes to the queue the fault reports filed
+   * beside that item already go to (its sub-category first, then its product).
+   * `queueId` is only where it lands when the neighbours name nothing, and the
+   * receipt says so out loud.
+   *
+   * Two required questions, both typed. The other 38 forms need at least three
+   * clicks between the form and Submit; the form of last resort should not. */
+  {
+    id: SF.NOT_LISTED,
+    raises: 'incident',
+    name: 'Tell us what is happening',
+    description: 'Not covered above, or still not working. Describe it in your own words and a person picks it up.',
+    audience: 'both',
+    routing: { queueId: Q.GENERAL, byItem: true },
+    submitLabel: 'Send it to the team',
+    confirmation: 'A person reads this and routes it by hand. You will hear back on the request itself.',
+    ownerId: USR.ADMIN,
+    updatedAt: '2026-11-27T21:00:00',
+    submissions30d: 0,
+    enabled: true,
+    fields: [
+      { id: 'nl-summary', type: 'text', label: 'One-line summary', required: true,
+        placeholder: 'What is wrong, in a sentence' },
+      { id: 'nl-detail', type: 'textarea', label: 'What is happening?', required: true,
+        placeholder: 'What you were doing, what you expected, and what you got instead.' },
+      { id: 'nl-impact', type: 'select', label: 'How much is it getting in the way?', required: false, options: URGENCY },
+      { id: 'nl-started', type: 'date', label: 'When did it start?', required: false },
+      { id: 'nl-shot', type: 'file', label: 'Screenshot', required: false },
+    ],
+  },
 ];
 
 /* ==================================================================== *
@@ -606,6 +658,9 @@ export const SUBFORMS = [
  * ==================================================================== */
 
 export const FORMS = [
+  /* `fallbackSubformId` — the request this portal offers on any item in its scope
+   * that has no request form of its own. Every form names one, so no item a
+   * person can reach ends on a card with nothing to do. */
   {
     id: 'form-employee-help',
     name: 'Employee Help Centre',
@@ -616,6 +671,7 @@ export const FORMS = [
     productIds: [CAT.P_DEVICES, CAT.P_APPLICATIONS, CAT.P_M365, CAT.P_NETSEC, CAT.P_WORKPLACE],
     published: true,
     slug: 'help',
+    fallbackSubformId: SF.NOT_LISTED,
     requireSignIn: true,
     showKnowledge: true,
     ownerId: USR.EMMA,
@@ -634,6 +690,7 @@ export const FORMS = [
     productIds: [CAT.P_DEVICES, CAT.P_APPLICATIONS, CAT.P_M365, CAT.P_NETSEC],
     published: true,
     slug: 'technology',
+    fallbackSubformId: SF.NOT_LISTED,
     requireSignIn: true,
     showKnowledge: true,
     ownerId: USR.EMMA,
@@ -650,6 +707,7 @@ export const FORMS = [
     productIds: [CAT.P_STOREFRONT],
     published: true,
     slug: 'support',
+    fallbackSubformId: SF.NOT_LISTED,
     requireSignIn: false,
     showKnowledge: true,
     ownerId: USR.LISA,
@@ -666,6 +724,7 @@ export const FORMS = [
     productIds: [CAT.P_WORKPLACE, CAT.P_DEVICES, CAT.P_NETSEC],
     published: true,
     slug: 'onboarding',
+    fallbackSubformId: SF.NOT_LISTED,
     requireSignIn: true,
     showKnowledge: true,
     ownerId: USR.PATTI,
@@ -682,6 +741,7 @@ export const FORMS = [
     productIds: [CAT.P_STOREFRONT],
     published: false,
     slug: 'partners',
+    fallbackSubformId: SF.NOT_LISTED,
     requireSignIn: true,
     showKnowledge: false,
     ownerId: USR.ADMIN,

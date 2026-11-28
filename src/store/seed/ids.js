@@ -125,6 +125,10 @@ export const SF = {
   BILLING_QUESTION:   'sf-billing-question',
   FEATURE_REQUEST:    'sf-feature-request',
   INTEGRATION_HELP:   'sf-integration-help',
+  /* The general request. No catalog item lists it: a portal form names it as
+   * the request to offer on any item that has no form of its own, so it is
+   * referenced from FORMS (`fallbackSubformId`) and read by the portal. */
+  NOT_LISTED:         'sf-not-listed',
 };
 
 /* ------------------------------------------------------------------ *

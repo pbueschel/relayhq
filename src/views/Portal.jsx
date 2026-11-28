@@ -4,7 +4,7 @@ import {
   ArrowLeft, ArrowRight, ChevronDown, ChevronLeft, ChevronRight, BookOpen, Layers,
   Folder, Circle, Inbox, FileQuestion, CircleCheck, CircleAlert, AlignLeft,
   Sparkles, GraduationCap, BookMarked, Clock, Stamp, Send, ThumbsUp, ThumbsDown, Info,
-  Moon, Sun, LogOut, Building2, Users, User, Route, Award, Paperclip,
+  Moon, Sun, Building2, Users, User, Route, Award, Paperclip,
   LayoutGrid, MessageSquare, ShieldCheck, Video, Search, X,
   KeyRound, Mail, Laptop, AppWindow, Store, LifeBuoy,
   DollarSign, Truck, ShoppingCart, CalendarClock, Monitor, Headphones, Smartphone,
@@ -12,6 +12,7 @@ import {
   BadgeCheck, Briefcase, Server, Cloud, Printer, Keyboard, Armchair, MapPin, Ticket,
   HardDrive, Database, Globe, Wifi, Phone,
   PackageOpen, Palette, PenTool, ShieldAlert, UserCog, Presentation, FlaskConical,
+  Eye, ListChecks, Check, RotateCcw,
 } from 'lucide-react';
 import {
   useTheme, cx, useDismiss, ICON, DENSITY, LAYOUT, GRADIENT, entityHue, moduleGradient,
@@ -19,8 +20,8 @@ import {
   Button, IconButton, IconTile, Chip, ChipGroup, StatusPill, PriorityFlag, EntityTag,
   Avatar, EmptyState, Panel, GroupLabel, Banner,
   Field, Input, Textarea, Select, Checkbox,
-  Modal, Menu, MenuItem, MenuLabel,
-  SubTabs, Breadcrumbs,
+  Menu, MenuItem, MenuLabel,
+  SubTabs,
 } from '@/ds';
 import { useStore, getState, addTo, patchIn, uid, nowISO, NOW } from '@/store/store.js';
 import { evaluate } from '@/lib/conditions.js';
@@ -28,15 +29,20 @@ import { serviceRequestContext, annualCost, nextTicketKey } from '@/lib/servicer
 import { startApproval, matchingPolicies, progress, canDecide, decide, stageOutcome } from '@/lib/approvals.js';
 import { runRules, ticketPatchFrom, ruleTrace } from '@/lib/rules.js';
 import { resolveSlaPolicy } from '@/lib/sla.js';
-import { useRoute, navigate } from '@/lib/router.js';
+import { creditOf, readsBy } from '@/lib/reads.js';
+import { useRoute, navigate, buildHref } from '@/lib/router.js';
 import { Q, USR, CON, CAT } from '@/store/seed/ids.js';
 
 /**
  * The customer portal — the end-user surface, and the screen that has to argue
  * for RelayHQ's model rather than merely implement it.
  *
+ * It is the only surface an employee, a customer or a learner ever opens, so it
+ * renders with no admin shell around it — and therefore without the admin
+ * card host. Everything here opens in the portal's own contained card.
+ *
  * ============================================================================
- * ONE HOME PAGE, TWO FRONT DOORS, AND ONE CARD THAT HOLDS THE WHOLE DRILL
+ * ONE HOME PAGE, TWO FRONT DOORS, AND ONE CARD THAT HOLDS EVERYTHING
  * ============================================================================
  * The portal's primary switch is two doors that answer different questions, and
  * the page says which is which BEFORE anybody has to guess at a tab:
@@ -52,22 +58,27 @@ import { Q, USR, CON, CAT } from '@/store/seed/ids.js';
  *
  * They are TWO LARGE ENTRY CARDS under the hero search — each with its own
  * entity accent, its own glyph, its own plain-words statement of what it is FOR,
- * and a live fact counted off the seed rather than typed in. The tab strip in
- * the bar stays for people who already know where they are going; the cards are
- * the front door. Neither of them is a page: BOTH OPEN THE CARD.
+ * a live fact counted off the seed rather than typed in, and (since phase 3) ITS
+ * OWN FIRST TIER listed on it. The first click on this page therefore already
+ * narrows: Category › Sub-category › Item is three clicks, where it was four.
  *
  * THE PAGE NEVER MOVES. Home is one stable screen — hero, search, the two doors,
- * the requester's open work, browse grid — and every level of every drill happens inside
- * a contained card over it:
+ * the requester's own work — and every level of every journey happens inside a
+ * contained card over it:
  *
- *     door → product → subcategory → item → article / guide → request → receipt
- *     door → category → service item → request → receipt
+ *     product → subcategory → item → article / guide → request → receipt
+ *     category → service item → request → receipt
+ *     a request   ·   an approval   ·   a course → lesson → knowledge check
  *
- * Back moves up ONE level inside the card, the breadcrumbs in the card header
- * jump to any level above, and Close dismisses to a page that never re-rendered
- * and never lost its scroll position. That is v1's behaviour restored: the
- * shadow box opens on the FIRST selection rather than the last, so comparing
- * three services never costs a full-page repaint between each one.
+ * Back moves up ONE level inside the card, every crumb in the card header steps
+ * to a level above, and Close dismisses to a page that never re-rendered and
+ * never lost its scroll position.
+ *
+ * EVERY STEP HAS AN ADDRESS. The tab, the level of the drill and whatever
+ * record is open are read off the hash — `#/portal/<brand>/<tab>?…` — and held
+ * nowhere else, so the browser's Back steps up a level instead of leaving the
+ * portal, a reload keeps the place, and anything on screen can be sent as a
+ * link. See THE ADDRESS, below.
  *
  * THE CARD IS A REAL DIALOG. Escape closes it, focus is trapped inside it,
  * background scroll is locked, and focus returns to whatever opened it. It
@@ -76,25 +87,29 @@ import { Q, USR, CON, CAT } from '@/store/seed/ids.js';
  * the frame itself stays perfectly still — all of it suppressed under
  * prefers-reduced-motion. It is composed here rather than taken from <Modal>
  * only because the header is the v1 shape (close left, title optically centred,
- * breadcrumbs beneath) and the guide viewer wants more width than the standard
+ * the trail beneath) and the guide viewer wants more width than the standard
  * body — the accessibility contract is the DS shell's.
  *
  * THE THINGS IT PROVES
  *  1. DRILL-DOWN — Product › Subcategory › Item, not a flat list of every form.
- *  2. KB BEFORE FORM — at an item, help is always rendered above the intakes.
- *     Ordering is the deflection mechanic and is not configurable here. The
- *     service catalog obeys the same rule with "before you order" knowledge.
- *  3. THE SUBMISSION REALLY LANDS — a request creates a ticket in the store,
- *     routed by the service item's fulfilment queue (or the subform's, falling
+ *  2. KB BEFORE FORM — at an item, help is always rendered above the request
+ *     forms. Ordering is the deflection mechanic and is not configurable here.
+ *     The service catalog obeys the same rule with "before you order" knowledge.
+ *  3. NO ITEM IS A DEAD END — an item with no request form of its own offers the
+ *     portal's general one, routed to the queue its neighbours use.
+ *  4. THE SUBMISSION REALLY LANDS — a request creates a ticket in the store,
+ *     routed by the service item's fulfilment queue (or the form's, falling
  *     back to General, said out loud), and starts a real approval. A service
  *     order builds that approval's context with serviceRequestContext() from
  *     '@/lib/servicerequest.js' — the same function test/smoke.js uses — so the
  *     portal and the gate can never disagree about what an order costs. The
  *     receipt names the ticket key and, when an approval started, who it waits on.
+ *  5. ONE ATOM, THREE USES — the answer a customer reads in the help drill is
+ *     the lesson a learner plays in the Academy, by reference, and a read on
+ *     either side is one LessonRecord.
  *
- * Everything the "Why this works" panel claims is computed from state. There are
- * no invented industry statistics anywhere in this file — only facts about the
- * data on screen.
+ * Everything on screen is computed from state. There are no invented industry
+ * statistics anywhere in this file — only facts about the data on screen.
  */
 
 /* ==================================================================== *
@@ -173,20 +188,24 @@ function walkCatalog(nodes, trail = [], out = []) {
  * function is trusted to remember.
  *
  * `children` and `items` need no gate here because the tree they walk is already
- * pruned to this audience — see visibleTree().
+ * pruned to this audience — see visibleTree(). `fallback` is the portal's general
+ * request, already gated by the caller.
  */
-function nodeStats(node, { byKb, bySf, audience }) {
+function nodeStats(node, { byKb, bySf, audience, fallback }) {
   const kids = node.children || [];
   const deep = walkCatalog(kids);
+  const own = (node.subformIds || [])
+    .map(id => bySf?.get(id))
+    .filter(f => !!f && f.enabled !== false && audienceMatch(f.audience, audience)).length;
   return {
     children: kids.length,
     items: deep.filter(x => x.node.type === 'item').length,
     help: (node.knowledgeIds || [])
       .map(id => byKb?.get(id))
       .filter(k => readableAtom(k, audience)).length,
-    intakes: (node.subformIds || [])
-      .map(id => bySf?.get(id))
-      .filter(f => !!f && f.enabled !== false && audienceMatch(f.audience, audience)).length,
+    /* An item with no form of its own opens on the portal's general one, so the
+     * row counts it — the count is of what the row will actually open. */
+    intakes: own || (node.type === 'item' && fallback ? 1 : 0),
   };
 }
 
@@ -245,6 +264,9 @@ function publishedAtom(k) {
 function readableAtom(k, audience) {
   return publishedAtom(k) && audienceMatch(k.audience, audience);
 }
+/* A course and a curriculum carry the same two fields an atom does — `status`
+ * and `audience` — so the Academy's own lists run through this predicate too.
+ * One gate for an answer, a lesson and the course that sequences it. */
 
 function lessonIdsOf(course) {
   const out = [];
@@ -524,8 +546,8 @@ function useDialogShell(open, onClose, levelKey, fallbackRef) {
  * The slice carried no problems, no changes, no enrolments and no SLA, so the
  * product could not tell a customer in an outage that a fix is scheduled, and a
  * learner four lessons in saw the same page as one who had never started. The
- * records are selected below (`myProblems`, `myChanges`, `myLearning`, `mySla`);
- * the SCREENS that read them are Wave 2 and are not drawn yet. */
+ * records are selected below; the enrolments and the reads are now drawn (the
+ * Academy shows where a learner is), the problems and changes are still Wave 2. */
 const STORE_SLICE = (s) => ({
   catalog: s.catalog, knowledge: s.knowledge, subforms: s.subforms, forms: s.forms,
   serviceCategories: s.serviceCategories, serviceItems: s.serviceItems,
@@ -537,11 +559,375 @@ const STORE_SLICE = (s) => ({
   currentUser: s.currentUser, settings: s.settings,
 });
 
-const LEVEL_COPY = [
-  { label: 'Step 1 of 3', hint: 'Pick the product or service area.' },
-  { label: 'Step 2 of 3', hint: 'Narrow it down.' },
-  { label: 'Step 3 of 3', hint: 'Choose the thing you need.' },
-];
+/* ==================================================================== *
+ * THE ADDRESS
+ *
+ *   #/portal/<brand>/<tab>?<what is open>
+ *
+ * Only `#/portal/<brand>` used to be read; the tab, every level of the drill,
+ * the open answer, the request form, a request, an approval, a course and a
+ * lesson were all component state. So the browser's Back from five levels into
+ * a card left the portal, a reload returned to the front door, and nothing
+ * below the brand could be sent to anybody as a link (audit 2026-11-27, §4.8).
+ *
+ * Now the address IS the state. Nothing below is stored twice:
+ *
+ *   segment 2   the brand — a published form's slug. It stays the brand.
+ *   segment 3   the tab, absent on Get Help.
+ *   node        the catalog node the card stands on; its trail is derived
+ *   cat · svc   a service category · a service item
+ *   answer      the open article or guide          (+ sorted once it resolved)
+ *   subform     the open request form
+ *   receipt     the request that was just raised
+ *   request     one of my requests
+ *   approval    a decision waiting on me
+ *   course      a course · lesson, a lesson in it · check, a knowledge check
+ *   as          who the portal is being read as, when it is not the default
+ *   form        a portal named by id — the only way an unpublished draft shows
+ *
+ * `?form=` and `?subform=` are what the admin side's "Preview in portal" sends
+ * (plan.md W9.9). `?subform=` alone opens that request form on the item that
+ * carries it, in a portal that offers it.
+ *
+ * Every step is a real history entry, so Back steps up one level and Forward
+ * steps back down. The one exception is the receipt, which REPLACES the form
+ * it came from: Back from "We have it" must not land on an empty copy of the
+ * form that was just submitted.
+ * ==================================================================== */
+
+const TABS = ['help', 'services', 'requests', 'approvals', 'academy'];
+
+/* What a card can stand on. Closing the card drops all of these and nothing else. */
+const CARD_KEYS = ['node', 'cat', 'svc', 'answer', 'sorted', 'subform', 'receipt',
+  'request', 'approval', 'course', 'lesson', 'check'];
+
+const NO_DRAFT = { key: null, answers: {}, touched: false };
+
+/** A request form this audience may be offered: switched on, and theirs. */
+function usableForm(f, audience) {
+  return !!f && f.enabled !== false && audienceMatch(f.audience, audience);
+}
+
+/** Does this portal offer that request form anywhere — on an item, or as an order? */
+function hostsRequestForm(form, subformId, catalog, serviceItems) {
+  const roots = (form.productIds || []).length
+    ? (catalog || []).filter(n => form.productIds.includes(n.id))
+    : catalog || [];
+  const onAnItem = walkCatalog(visibleTree(roots, form.audience))
+    .some(x => x.node.type === 'item' && (x.node.subformIds || []).includes(subformId));
+  return onAnItem || (serviceItems || []).some(i => i.subformId === subformId
+    && i.status !== 'draft' && audienceMatch(i.audience, form.audience));
+}
+
+/**
+ * WHICH PORTAL THE ADDRESS IS ASKING FOR.
+ *
+ * In order: a portal named by id (`?form=`, the admin preview — the ONLY route
+ * that shows an unpublished draft, and it says so on screen); the brand in the
+ * path, published portals only; for a bare `?subform=`, a published portal that
+ * offers that request form; and otherwise the first published one.
+ *
+ * A slug never opens a draft. A draft is shown to somebody who asked for it by
+ * name from the admin side, not to anybody who guesses a path.
+ */
+function resolvePortal({ forms, slug, formParam, subformParam, catalog, serviceItems, subforms }) {
+  const all = forms || [];
+  const published = all.filter(f => f.published !== false);
+  const named = formParam ? all.find(f => f.id === formParam || f.slug === formParam) : null;
+  if (named) return { form: named, published, preview: named.published === false };
+  const bySlug = slug ? published.find(f => f.slug === slug || f.id === slug) : null;
+  if (bySlug) return { form: bySlug, published, preview: false };
+  if (subformParam) {
+    const sf = (subforms || []).find(x => x.id === subformParam) || null;
+    const host = published.find(f => hostsRequestForm(f, subformParam, catalog, serviceItems))
+      || (sf ? published.find(f => audienceMatch(sf.audience, f.audience)) : null);
+    if (host) return { form: host, published, preview: false };
+  }
+  return { form: published[0] || null, published, preview: false };
+}
+
+/* Opening AT a node opens the whole path DOWN TO it, so the trail and Back
+ * behave identically whether you drilled there yourself, arrived from a search
+ * suggestion or pasted a link. `skipId` is the tier the home page already
+ * spent: where a portal has one product, its sub-categories ARE the first tier
+ * and the product is never a level of its own. */
+function helpTrail(byNode, id, skipId) {
+  const entry = byNode.get(id);
+  if (!entry) return [{ type: 'node', id }];
+  return [...entry.trail, entry.node]
+    .filter(n => n.id !== skipId)
+    .map(n => ({ type: 'node', id: n.id }));
+}
+
+function serviceTrail(svcItems, id, skipCategoryId) {
+  const item = svcItems.find(i => i.id === id);
+  return item?.categoryId && item.categoryId !== skipCategoryId
+    ? [{ type: 'category', id: item.categoryId }, { type: 'service', id }]
+    : [{ type: 'service', id }];
+}
+
+/**
+ * THE CARD, READ OFF THE ADDRESS.
+ *
+ * `stack` is the entire journey, and an empty stack is the page with no card
+ * over it. Every level is a frame:
+ *
+ *   { type: 'node',     id }   a catalog product, sub-category or item
+ *   { type: 'category', id }   a service category
+ *   { type: 'service',  id }   an orderable service item
+ *   { type: 'atom',     id }   an article or a guide   | { type: 'resolved', id }
+ *   { type: 'form',     id }   a request form          | { type: 'receipt',  id }
+ *   { type: 'request',  id }   one of my requests
+ *   { type: 'approval', id }   a decision waiting on me
+ *   { type: 'course',   id }   a course, then { type: 'lesson' | 'check', id }
+ *
+ * NOTHING about the page underneath is in here, and the page holds nothing
+ * about the card. That separation is why the home page cannot re-render itself
+ * away while somebody is three levels into a card.
+ */
+function stackFromAddress(q, x) {
+  if (q.request) return [{ type: 'request', id: q.request }];
+  if (q.approval) return [{ type: 'approval', id: q.approval }];
+  if (q.course) {
+    const out = [{ type: 'course', id: q.course }];
+    if (q.lesson) out.push({ type: 'lesson', id: q.lesson });
+    else if (q.check) out.push({ type: 'check', id: q.check });
+    return out;
+  }
+
+  let base = [];
+  if (q.node) base = helpTrail(x.byNode, q.node, x.soleProductId);
+  else if (q.svc) base = serviceTrail(x.svcItems, q.svc, x.soleCategoryId);
+  else if (q.cat) base = q.cat === x.soleCategoryId ? [] : [{ type: 'category', id: q.cat }];
+  /* A link that names only the thing — an answer, a request form, a receipt —
+   * still opens with its path assembled, on the item that carries it. */
+  else if (q.subform) base = x.hostOf('subform', q.subform);
+  else if (q.answer) base = x.hostOf('answer', q.answer);
+  else if (q.receipt) base = x.hostOf('receipt', q.receipt);
+
+  const out = [...base];
+  if (q.receipt) out.push({ type: 'receipt', id: q.receipt });
+  else if (q.subform) out.push({ type: 'form', id: q.subform });
+  else if (q.answer) out.push({ type: q.sorted ? 'resolved' : 'atom', id: q.answer });
+  return out;
+}
+
+/** The inverse: the address a stack of frames is written as. */
+function addressOfStack(stack) {
+  const p = {};
+  for (const f of stack) {
+    if (f.type === 'node') p.node = f.id;
+    else if (f.type === 'category') p.cat = f.id;
+    else if (f.type === 'service') { delete p.cat; p.svc = f.id; }
+    else if (f.type === 'atom') p.answer = f.id;
+    else if (f.type === 'resolved') { p.answer = f.id; p.sorted = '1'; }
+    else if (f.type === 'form') p.subform = f.id;
+    else if (f.type === 'receipt') p.receipt = f.id;
+    else if (f.type === 'request') p.request = f.id;
+    else if (f.type === 'approval') p.approval = f.id;
+    else if (f.type === 'course') p.course = f.id;
+    else if (f.type === 'lesson') p.lesson = f.id;
+    else if (f.type === 'check') p.check = f.id;
+  }
+  return p;
+}
+
+/**
+ * THE QUEUE AN ITEM'S NEIGHBOURS ALREADY USE.
+ *
+ * The general request (`routing.byItem`) is offered on items that have no form
+ * of their own, so it has no queue of its own to go to either — and a catalog
+ * node does not carry one. What the catalog DOES know is where the fault
+ * reports filed beside this item go: routing has one source of truth, a request
+ * form's `routing.queueId`, and Business Rules derives its Routing table from
+ * exactly that. This reads the same source, nearest first:
+ *
+ *   fault reports on the item's sub-category → on its product →
+ *   any request form on the sub-category     → on its product
+ *
+ * A tie is settled by which queue leads across the whole product. Measured over
+ * the seed, every one of the 55 form-less items on the employee portal resolves:
+ * the application and Microsoft 365 faults to IT Support, the workplace ones to
+ * Facilities, and anything under Storefront to Customer Support.
+ *
+ * `entry.trail` comes from the tree already pruned to this audience, so a
+ * customer's request can never be routed by an internal form's queue.
+ */
+function neighbourQueueId(entry, bySf, audience) {
+  if (!entry) return null;
+  const product = entry.trail[0] || null;
+  const subcategory = entry.trail[entry.trail.length - 1] || null;
+  const tally = (scope, faultsOnly) => {
+    const counts = new Map();
+    for (const x of walkCatalog(scope ? [scope] : [])) {
+      if (x.node.type !== 'item') continue;
+      for (const id of x.node.subformIds || []) {
+        const sf = bySf.get(id);
+        if (!usableForm(sf, audience)) continue;
+        if (faultsOnly && sf.raises !== 'incident') continue;
+        const queueId = sf.routing?.queueId;
+        if (queueId) counts.set(queueId, (counts.get(queueId) || 0) + 1);
+      }
+    }
+    return counts;
+  };
+  for (const faultsOnly of [true, false]) {
+    const wide = tally(product, faultsOnly);
+    for (const scope of [subcategory, product]) {
+      const near = scope === product ? wide : tally(scope, faultsOnly);
+      const best = [...near.entries()].sort((x, y) =>
+        (y[1] - x[1]) || ((wide.get(y[0]) || 0) - (wide.get(x[0]) || 0)))[0];
+      if (best) return best[0];
+    }
+  }
+  return null;
+}
+
+/**
+ * WHERE THE READER WAS BEFORE THEY ENTERED THE PORTAL.
+ *
+ * The way out always went to My Workspace, whichever module the demo came
+ * from. The browser already knows the answer: its session history lists every
+ * address this tab has been on, so the nearest one that is not a portal address
+ * is where "back" means. Read once, when the portal opens. Where the browser
+ * does not expose its history the way out is the workspace, as it was.
+ */
+function cameFrom() {
+  try {
+    const nav = window.navigation;
+    if (!nav || !nav.currentEntry || typeof nav.entries !== 'function') return null;
+    const list = nav.entries();
+    for (let i = nav.currentEntry.index - 1; i >= 0; i--) {
+      /* An entry from another site has no address we are allowed to read. */
+      if (!list[i]?.url) continue;
+      const hash = new URL(list[i].url).hash || '';
+      const section = hash.replace(/^#\/?/, '').split(/[/?]/)[0];
+      /* The empty hash is the pitch page, not the app. Keep looking. */
+      if (section && section !== 'portal') return hash;
+    }
+  } catch { /* an opaque history is not an error */ }
+  return null;
+}
+
+/* ==================================================================== *
+ * The learner
+ *
+ * A course is an ORDERING of atoms somebody already wrote, and a learner's
+ * place in it is counted in one place: '@/lib/reads.js', the same derivation
+ * Learning and the desk use. Nothing here re-derives credit.
+ * ==================================================================== */
+
+/** The run a learner steps through: each module's lessons, then its check. */
+function courseSteps(course) {
+  const out = [];
+  for (const m of course?.modules || []) {
+    for (const id of m.lessonIds || []) out.push({ kind: 'lesson', id, moduleId: m.id });
+    if (m.quiz) out.push({ kind: 'check', id: m.quiz.id, moduleId: m.id });
+  }
+  return out;
+}
+
+/**
+ * Where this person stands in this course, as the portal can show it.
+ *
+ * `lessons` counts only what this portal can actually open — a lesson that is
+ * gated out stays on the card as an inert row, and promising it in a total
+ * would be the count disagreeing with the list again. `closed` is the stricter
+ * question the enrolment asks: every lesson the course carries, readable here
+ * or not, and every check.
+ */
+function courseStanding(course, enrollment, personId, reads, byKb, audience) {
+  const all = lessonIdsOf(course);
+  const open = all.filter(id => readableAtom(byKb.get(id), audience));
+  const credit = creditOf(enrollment || { learnerId: personId }, course, reads);
+  const checks = (course?.modules || []).filter(m => m.quiz).map(m => m.quiz.id);
+  const passed = checks.filter(id => (enrollment?.passedQuizIds || []).includes(id));
+  const read = open.filter(id => credit.credited.has(id));
+  const total = open.length + checks.length;
+  const done = read.length + passed.length;
+  const steps = courseSteps(course);
+  const next = steps.find(st => st.kind === 'lesson'
+    ? open.includes(st.id) && !credit.credited.has(st.id)
+    : !passed.includes(st.id)) || null;
+  return {
+    credited: credit.credited,
+    lessons: open.length, read: read.length,
+    checks: checks.length, passed: passed.length, passedIds: new Set(passed),
+    total, done, pct: total ? Math.round((done / total) * 100) : 0,
+    started: done > 0 || !!enrollment?.startedAt,
+    finished: total > 0 && done === total,
+    withheld: all.length - open.length,
+    next,
+  };
+}
+
+/** Mark a set of answers. A question is right only when the picks match exactly. */
+function gradeCheck(questions, answers, bar) {
+  let correct = 0;
+  for (const question of questions || []) {
+    const picked = (answers[question.id] || []).slice().sort().join(',');
+    const right = (question.options || []).filter(o => o.correct).map(o => o.id).sort().join(',');
+    if (picked === right) correct += 1;
+  }
+  const total = (questions || []).length;
+  const score = total ? Math.round((correct / total) * 100) : 100;
+  return { correct, total, score, bar, passed: score >= bar };
+}
+
+/**
+ * WHAT AN ENROLMENT BECOMES ONCE THE LEARNER HAS DONE ONE MORE THING.
+ *
+ * The customer academy can only ever be finished HERE — a customer has no
+ * other surface — so the portal has to be able to close an enrolment, and it
+ * closes on the rule Learning closes on: every lesson the course carries is
+ * read (on any surface) and every check is passed. The score is the mean of
+ * the checks actually taken, never a default, and a certificate is issued only
+ * at or above the course's pass mark.
+ *
+ * A PASSED ENROLMENT IS NEVER REOPENED. Re-reading a lesson of a course already
+ * closed must not move its completion date or its score, so only the fields
+ * this event could have earned are returned.
+ *
+ * Pure: returns a patch.
+ */
+function enrolmentAfter(enrollment, course, credited, pass, today) {
+  const passedQuizIds = pass
+    ? Array.from(new Set([...(enrollment.passedQuizIds || []), pass.quizId]))
+    : (enrollment.passedQuizIds || []);
+  const quizScores = pass
+    ? { ...(enrollment.quizScores || {}), [pass.quizId]: pass.score }
+    : (enrollment.quizScores || {});
+  if (enrollment.status === 'passed') return pass ? { passedQuizIds, quizScores } : {};
+
+  const marked = new Set(enrollment.completedLessonIds || []);
+  const remaining = lessonIdsOf(course).filter(id => !marked.has(id) && !credited.has(id));
+  const checks = (course.modules || []).filter(m => m.quiz).map(m => m.quiz.id);
+  const measured = checks.map(id => quizScores[id]).filter(n => typeof n === 'number');
+  const earned = measured.length
+    ? Math.round(measured.reduce((n, v) => n + v, 0) / measured.length)
+    : null;
+  const finished = remaining.length === 0 && checks.every(id => passedQuizIds.includes(id));
+  const certifies = finished && !!course.certificate
+    && (earned == null || earned >= (course.passingScore ?? 0));
+  return {
+    passedQuizIds,
+    quizScores,
+    currentLessonId: remaining[0] || null,
+    status: finished ? 'passed' : 'in_lesson',
+    startedAt: enrollment.startedAt || today,
+    completedAt: finished ? today : null,
+    score: finished ? (earned ?? enrollment.score ?? null) : enrollment.score ?? null,
+    certified: finished ? certifies : !!enrollment.certified,
+    certificateId: certifies ? (enrollment.certificateId || uid('cert')) : enrollment.certificateId || null,
+  };
+}
+
+/* The step copy for a browse level inside the card. The home page is step one —
+ * it shows each door's first tier — so the card never has a step one of its own. */
+const TIER_HINT = {
+  subcategory: 'Narrow it down.',
+  item: 'Choose the thing you need.',
+};
 
 /* The two front doors, and the vocabulary each one uses.
  *
@@ -549,7 +935,8 @@ const LEVEL_COPY = [
  * Help is fronted by knowledge, the service catalog by orderable items. `question`
  * is the thing the whole redesign turns on — it is the sentence a person arrives
  * holding, said back to them, so choosing a door is recognition rather than a
- * guess between two similarly-sized pills. */
+ * guess between two similarly-sized pills. `tierTitle` heads the door's first
+ * tier, which the door now shows on the home page. */
 const DOOR = {
   help: {
     kind: 'help',
@@ -561,7 +948,7 @@ const DOOR = {
     headline: 'How can we help?',
     search: 'Search help articles and problems…',
     scope: 'help',
-    browseTitle: 'Where do you need help?',
+    tierTitle: 'Where do you need help?',
     pageTitle: 'Every area we support',
     browseHint: 'Pick the area your question belongs to.',
   },
@@ -575,7 +962,7 @@ const DOOR = {
     headline: 'What do you need?',
     search: 'Search services you can order…',
     scope: 'the service catalog',
-    browseTitle: 'What kind of thing do you need?',
+    tierTitle: 'What kind of thing do you need?',
     pageTitle: 'Everything you can order',
     browseHint: 'Pick the kind of thing you need.',
   },
@@ -589,76 +976,63 @@ const DOOR = {
  * other way (mount hidden, reveal on a frame) fails catastrophically when the
  * frame does not arrive: an open, focused, scroll-locked, invisible card. The
  * exit has to be held in JS because the card must finish leaving before the
- * state that renders it is torn down, and `exitMs` is what that costs.
+ * address that renders it is rewritten, and `exitMs` is what that costs.
  *
  * Under prefers-reduced-motion both are skipped outright — not shortened. */
 const MOTION = { exitMs: 160 };
+
+/* THE PREVIEW STRIP'S HEIGHT, AND WHERE A CARD THEREFORE STARTS.
+ *
+ * Two literal classes that have to agree: the strip is `h-10`, and the card's
+ * overlay begins at `top-10` so it covers the portal and never the strip. That
+ * is what keeps the way back to the app reachable while a card is open. */
+const STRIP = { height: 'h-10', below: 'top-10' };
 
 export default function Portal({ route }) {
   const { t, dark, toggle } = useTheme();
   const liveRoute = useRoute();
   const r = route || liveRoute;
   const s = useStore(STORE_SLICE);
+  const q = r.params || {};
 
-  const published = useMemo(() => (s.forms || []).filter(f => f.published !== false), [s.forms]);
-  const [formId, setFormId] = useState(null);
-  const form = published.find(f => f.id === formId) || published[0] || null;
+  /* WHICH PORTAL, AND WHICH TAB OF IT — both read off the address, neither
+   * stored. A portal reached by id that is not published is a PREVIEW, and the
+   * strip above the bar says so. */
+  const { form, published, preview } = useMemo(
+    () => resolvePortal({
+      forms: s.forms, slug: r.sub, formParam: q.form, subformParam: q.subform,
+      catalog: s.catalog, serviceItems: s.serviceItems, subforms: s.subforms,
+    }),
+    [s.forms, r.sub, q.form, q.subform, s.catalog, s.serviceItems, s.subforms]);
 
-  /* Deep link: #/portal/<slug> selects a published form, so a demo is shareable. */
-  useEffect(() => {
-    if (!r.sub || !published.length) return;
-    const found = published.find(f => f.slug === r.sub || f.id === r.sub);
-    if (found && found.id !== form?.id) setFormId(found.id);
-  }, [r.sub, published, form]);
+  const tab = TABS.includes(r.id) ? r.id : 'help';
 
-  const [tab, setTab] = useState('help');
   const [query, setQuery] = useState('');
-  /* THE CARD, AND THE ONLY PLACE THE DRILL LIVES.
-   *
-   * `stack` is the entire journey: an empty stack is the home page with no card
-   * over it, and every level — door, product, subcategory, item, article, request
-   * form, receipt — is a frame pushed onto it:
-   *
-   *   { type: 'root',     kind }   the door itself: all products / all categories
-   *   { type: 'node',     id }     a catalog product, subcategory or item
-   *   { type: 'category', id }     a service category
-   *   { type: 'service',  id }     an orderable service item
-   *   { type: 'atom',     id }     an article or a guide
-   *   { type: 'form',     id }     a request form
-   *   { type: 'receipt',  receipt } | { type: 'resolved', id }
-   *
-   * NOTHING about the page underneath is stored here, and the page stores nothing
-   * about the drill. That separation is the whole fix: the home page cannot
-   * re-render itself away while somebody is three levels into a card. */
-  const [stack, setStack] = useState([]);
-  const [answers, setAnswers] = useState({});
-  const [touched, setTouched] = useState(false);
-  const [emphasise, setEmphasise] = useState(false);
-  const [courseId, setCourseId] = useState(null);
-  const [lessonId, setLessonId] = useState(null);  // academy reading, still a page
+  /* The half-filled request form. Keyed by the item and the form it belongs to,
+   * so stepping Back to re-read the answer and returning does not empty it — it
+   * is dropped when a DIFFERENT form is started, and when this one is sent. */
+  const [draft, setDraft] = useState(NO_DRAFT);
+  /* Which item "No, I need help" was pressed on, so its request forms are
+   * called out when the reader lands back on it. */
+  const [stuckOn, setStuckOn] = useState(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [personOpen, setPersonOpen] = useState(false);
-  const [detailId, setDetailId] = useState(null);
-  /* Named openApprovalId, not approvalId: submit() already declares a local
-     `approvalId` for the request it starts, and a shadowed name in a 4,000-line
-     view is a bug waiting for whoever edits it next. */
-  const [openApprovalId, setOpenApprovalId] = useState(null);
 
   const scroller = useRef(null);
+  const origin = useMemo(() => cameFrom(), []);
 
   const external = form?.audience === 'external';
 
   /* Lookups */
   const byKb = useMemo(() => new Map((s.knowledge || []).map(k => [k.id, k])), [s.knowledge]);
   const bySf = useMemo(() => new Map((s.subforms || []).map(f => [f.id, f])), [s.subforms]);
-  const byQueue = useMemo(() => new Map((s.queues || []).map(q => [q.id, q])), [s.queues]);
-  const byCourse = useMemo(() => new Map((s.courses || []).map(c => [c.id, c])), [s.courses]);
+  const byQueue = useMemo(() => new Map((s.queues || []).map(x => [x.id, x])), [s.queues]);
   /* Every service category, not only the ones the browse grid shows: a frame in
    * the card has to resolve its own title even when its category was filtered
    * out of the grid, or the header renders an empty string. */
   const byCat = useMemo(() => new Map((s.serviceCategories || []).map(c => [c.id, c])), [s.serviceCategories]);
   const defaultQueue = useMemo(
-    () => (s.queues || []).find(q => q.isDefault) || (s.queues || []).find(q => q.id === Q.GENERAL) || null,
+    () => (s.queues || []).find(x => x.isDefault) || (s.queues || []).find(x => x.id === Q.GENERAL) || null,
     [s.queues]);
 
   /* WHO IS LOOKING, AND IT IS NOT A CONSTANT ANY MORE.
@@ -667,28 +1041,32 @@ export default function Portal({ route }) {
    * internally — so a Starter founder's ticket was filed against an Enterprise
    * org and got an Enterprise clock, and no plan-derived behaviour could be
    * demonstrated at all. There is no auth in this prototype and none is wanted;
-   * `personId` is simply who the portal is being read AS, and everything
-   * downstream — org, plan, VIP, SLA, my requests, my approvals, the reads
-   * recorded against a person — follows from it.
+   * the person is simply who the portal is being read AS, and everything
+   * downstream — org, plan, VIP, SLA, my requests, my approvals, my courses,
+   * the reads recorded against a person — follows from it.
    *
-   * Internal forms resolve against the corporate directory, external forms
-   * against the contact roster — the two people models RelayHQ keeps side by
-   * side. An id that does not resolve in the current portal's roster falls back
-   * to the seeded default, which is what makes switching brands safe without a
-   * reset. */
+   * The address carries it (`?as=`) whenever it is not the default, so a link
+   * to an approval opens as the person it is waiting on; `personId` holds the
+   * choice for an address that does not say. Internal forms resolve against
+   * the corporate directory, external forms against the contact roster — the
+   * two people models RelayHQ keeps side by side. An id that does not resolve
+   * in the current portal's roster falls back to the seeded default, which is
+   * what makes switching brands safe without a reset. */
   const [personId, setPersonId] = useState(null);
 
   const people = useMemo(
     () => (external ? s.contacts || [] : s.directory || []),
     [external, s.contacts, s.directory]);
 
-  const requester = useMemo(() => {
-    const chosen = people.find(p => p.id === personId);
-    if (chosen) return chosen;
+  const defaultPerson = useMemo(() => {
     if (external) return people.find(c => c.id === CON.DANA) || people[0] || null;
     return people.find(p => p.id === USR.SARAH) || people.find(p => p.id === s.currentUser?.id)
       || s.currentUser || people[0] || null;
-  }, [external, people, personId, s.currentUser]);
+  }, [external, people, s.currentUser]);
+
+  const requester = useMemo(
+    () => people.find(p => p.id === q.as) || people.find(p => p.id === personId) || defaultPerson,
+    [people, q.as, personId, defaultPerson]);
 
   const org = external && requester?.orgId
     ? (s.organizations || []).find(o => o.id === requester.orgId) || null
@@ -709,23 +1087,36 @@ export default function Portal({ route }) {
     ? requester?.orgId || null
     : s.settings?.selfOrgId || null;
   const intakeAssets = useMemo(
-    () => (s.assets || []).filter(a => a.orgId === requesterOrgId),
+    () => (s.assets || []).filter(x => x.orgId === requesterOrgId),
     [s.assets, requesterOrgId],
   );
 
-  /* Who the portal can be read as. Everyone in the roster who has raised a
-   * request here, which is the same "whoever has history" preference the
-   * default already used — a person with no history lands on an empty My
-   * requests and proves nothing. The current requester is always in the list
-   * even when they have raised nothing. */
+  /* WHO THE PORTAL CAN BE READ AS: EVERYONE WHO HAS SOMETHING HERE.
+   *
+   * It listed only people who had raised a request, on the reasoning that a
+   * person with no history proves nothing. But a decision waiting on somebody
+   * IS history, and three of the six people with an approval to decide had
+   * never raised anything — including the admin app's own signed-in user — so
+   * two of the five waiting approvals could not be shown in the portal at all
+   * (audit 2026-11-27). The list is now anyone with a request, a decision
+   * waiting on them, or a course they are enrolled on. How many decisions are
+   * waiting rides along, so the switcher can say who to pick. */
   const personChoices = useMemo(() => {
-    const seen = new Set((s.tickets || [])
-      .filter(tk => !!tk.isExternal === external)
-      .map(tk => (external ? tk.contactId : tk.requesterId))
-      .filter(Boolean));
+    const seen = new Set();
+    for (const tk of s.tickets || []) {
+      if (!!tk.isExternal !== external) continue;
+      const id = external ? tk.contactId : tk.requesterId;
+      if (id) seen.add(id);
+    }
+    for (const e of s.enrollments || []) if (e.learnerId) seen.add(e.learnerId);
+    const waiting = new Map();
+    for (const p of people) {
+      const n = (s.approvals || []).filter(ap => canDecide(ap, p.id)).length;
+      if (n) { waiting.set(p.id, n); seen.add(p.id); }
+    }
     if (requester?.id) seen.add(requester.id);
-    return people.filter(p => seen.has(p.id));
-  }, [s.tickets, external, people, requester]);
+    return people.filter(p => seen.has(p.id)).map(p => ({ person: p, waiting: waiting.get(p.id) || 0 }));
+  }, [s.tickets, s.enrollments, s.approvals, external, people, requester]);
 
   /* ---------------- Get Help: the help tree ---------------- */
 
@@ -741,17 +1132,35 @@ export default function Portal({ route }) {
     return visibleTree(scoped, form?.audience);
   }, [s.catalog, form]);
 
+  /* The request this portal offers on any item with no form of its own. Run
+   * through the same gate as every other form, so it fails toward hidden. */
+  const fallbackForm = useMemo(() => {
+    const f = form?.fallbackSubformId ? bySf.get(form.fallbackSubformId) || null : null;
+    return usableForm(f, form?.audience) ? f : null;
+  }, [form, bySf]);
+
   /* The gates a count has to run to agree with the list under it, bound once and
    * handed to every row that prints a number. */
   const statsFor = useMemo(
-    () => (node) => nodeStats(node, { byKb, bySf, audience: form?.audience }),
-    [byKb, bySf, form]);
+    () => (node) => nodeStats(node, { byKb, bySf, audience: form?.audience, fallback: fallbackForm }),
+    [byKb, bySf, form, fallbackForm]);
 
   /* The whole tree walked once. `byNode` answers "what is this id, and what sits
-   * above it" in one lookup, which is what lets a search suggestion open the card
-   * with its full breadcrumb trail already assembled. */
+   * above it" in one lookup, which is what lets a link or a search suggestion
+   * open the card with its full trail already assembled. */
   const flatHelp = useMemo(() => walkCatalog(products), [products]);
   const byNode = useMemo(() => new Map(flatHelp.map(x => [x.node.id, x])), [flatHelp]);
+  const helpItems = useMemo(() => flatHelp.filter(x => x.node.type === 'item'), [flatHelp]);
+
+  /* THE FIRST TIER, WHICH THE DOOR NOW SHOWS (R9, approved 2026-11-27).
+   *
+   * An item was four clicks from this page: the door was a click spent before
+   * the first tier, and on the customer portal the first tier then had a single
+   * option. So each door lists its own first tier on the home page — its
+   * products; where a portal has only one, that one's sub-categories — and the
+   * first click already narrows. Category › Sub-category › Item is three. */
+  const soleProduct = products.length === 1 ? products[0] : null;
+  const helpTier = soleProduct ? (soleProduct.children || []) : products;
 
   /* ---------------- Service catalog: orderable things ---------------- */
 
@@ -766,18 +1175,77 @@ export default function Portal({ route }) {
     .sort((x, y) => (x.order ?? 99) - (y.order ?? 99)),
   [s.serviceCategories, svcItems, form]);
 
+  /* The same rule on the other door: one category means its items are the tier. */
+  const soleCategory = svcCategories.length === 1 ? svcCategories[0] : null;
+
+  /* Where an answer lives, so a search hit or a bare link can open it on the
+   * item that carries it — preferring an item that also has a way to raise it. */
+  const helpHost = useMemo(() => {
+    const m = new Map();
+    for (const entry of helpItems) {
+      for (const id of entry.node.knowledgeIds || []) {
+        const prev = m.get(id);
+        const better = !prev
+          || (!(prev.node.subformIds || []).length && (entry.node.subformIds || []).length);
+        if (better) m.set(id, entry);
+      }
+    }
+    return m;
+  }, [helpItems]);
+
+  const svcHost = useMemo(() => {
+    const m = new Map();
+    for (const it of svcItems) {
+      for (const id of it.knowledgeIds || []) if (!m.has(id)) m.set(id, it);
+    }
+    return m;
+  }, [svcItems]);
+
   /* ---------------- where the card is standing ---------------- */
 
-  const helpItems = useMemo(() => flatHelp.filter(x => x.node.type === 'item'), [flatHelp]);
+  const cardKey = CARD_KEYS.map(k => q[k] || '').join('|');
+  const stack = useMemo(() => {
+    const skipProduct = soleProduct?.id || null;
+    const skipCategory = soleCategory?.id || null;
+    return stackFromAddress(q, {
+      byNode, svcItems, soleProductId: skipProduct, soleCategoryId: skipCategory,
+      hostOf: (kind, id) => {
+        let nodeId = null;
+        let serviceId = null;
+        if (kind === 'answer') {
+          nodeId = helpHost.get(id)?.node.id || null;
+          serviceId = svcHost.get(id)?.id || null;
+        } else if (kind === 'subform') {
+          nodeId = helpItems.find(x => (x.node.subformIds || []).includes(id))?.node.id || null;
+          serviceId = svcItems.find(i => i.subformId === id)?.id || null;
+        } else {
+          const tk = (s.tickets || []).find(x => x.id === id) || null;
+          nodeId = tk?.catalogItemId || null;
+          serviceId = tk?.serviceItemId || null;
+        }
+        if (serviceId && kind === 'receipt') return serviceTrail(svcItems, serviceId, skipCategory);
+        if (nodeId && byNode.has(nodeId)) return helpTrail(byNode, nodeId, skipProduct);
+        if (serviceId) return serviceTrail(svcItems, serviceId, skipCategory);
+        return [];
+      },
+    });
+    /* `q` is a fresh object on every hash change; `cardKey` is the part of it
+     * this depends on. */
+  }, [cardKey, byNode, svcItems, soleProduct, soleCategory, helpHost, svcHost, helpItems, s.tickets]);
 
   const frame = stack[stack.length - 1] || null;
   const frameKind = frame?.type || null;
-  /* Which door this card belongs to, read off its first frame rather than stored
-   * twice. A card opened from a search suggestion knows its door for free. */
-  const cardKind = !stack.length ? null
-    : stack[0].type === 'root' ? stack[0].kind
-    : stack[0].type === 'node' ? 'help'
-    : 'service';
+  /* Which kind of card this is, read off its first frame rather than stored
+   * twice. A card opened from a link knows what it is for free. */
+  const first = stack[0] || null;
+  const cardKind = !first ? null
+    : first.type === 'request' || first.type === 'approval' ? first.type
+    : first.type === 'course' ? 'academy'
+    : first.type === 'node' ? 'help'
+    : first.type === 'category' || first.type === 'service' ? 'service'
+    /* A form, an answer or a receipt with nothing beneath it. */
+    : tab === 'services' ? 'service' : 'help';
+  const drilling = cardKind === 'help' || cardKind === 'service';
 
   /* The ITEM the card is standing on — the deepest frame that is a catalog item
    * or a service item. Articles, request forms and receipts all hang off it, and
@@ -801,8 +1269,10 @@ export default function Portal({ route }) {
   const frameCategory = frameKind === 'category' ? byCat.get(frame.id) || null : null;
 
   const leafName = leafHelp?.node.name || leafService?.name || '';
+  /* The path above the item, in the item's own words — less the tier this
+   * portal never shows as a level, so it reads the way the card's trail does. */
   const leafTrail = leafHelp
-    ? leafHelp.trail.map(n => n.name).join(' › ')
+    ? leafHelp.trail.filter(n => n.id !== soleProduct?.id).map(n => n.name).join(' › ')
     : leafService
       ? (byCat.get(leafService.categoryId)?.name || 'Service catalog')
       : '';
@@ -813,22 +1283,45 @@ export default function Portal({ route }) {
       .filter(k => readableAtom(k, form?.audience));
   }, [leafHelp, leafService, byKb, form]);
 
-  const leafForms = useMemo(() => {
+  const ownForms = useMemo(() => {
     const ids = leafHelp
       ? (leafHelp.node.subformIds || [])
       : leafService?.subformId ? [leafService.subformId] : [];
-    return ids.map(id => bySf.get(id))
-      .filter(f => !!f && f.enabled !== false && audienceMatch(f.audience, form?.audience));
+    return ids.map(id => bySf.get(id)).filter(f => usableForm(f, form?.audience));
   }, [leafHelp, leafService, bySf, form]);
 
-  const frameAtom = frameKind === 'atom' ? byKb.get(frame.id) || null : null;
-  const frameIntake = frameKind === 'form' ? bySf.get(frame.id) || null : null;
-  const frameResolved = frameKind === 'resolved' ? byKb.get(frame.id) || null : null;
+  /* NO ITEM IS A DEAD END (plan.md W9.1). An item with no request form of its
+   * own offers the portal's general one, so "No, I need help" always has
+   * somewhere to go — and it goes to the queue the item's neighbours use. */
+  const leafGeneral = !!leafHelp && !ownForms.length && !!fallbackForm;
+  const leafForms = leafGeneral ? [fallbackForm] : ownForms;
+
+  /* Where a help request form lands when it is raised from THIS item. */
+  const queueOfHelpForm = (sf) => {
+    const id = (sf?.routing?.byItem ? neighbourQueueId(leafHelp, bySf, form?.audience) : null)
+      || sf?.routing?.queueId || null;
+    return id ? byQueue.get(id) || null : null;
+  };
+
+  /* An answer or a form named in an address goes through the same gates the
+   * lists that normally lead to it run — an address is not a way round them. */
+  const frameAtom = frameKind === 'atom' && readableAtom(byKb.get(frame.id), form?.audience)
+    ? byKb.get(frame.id) : null;
+  const frameResolved = frameKind === 'resolved' && readableAtom(byKb.get(frame.id), form?.audience)
+    ? byKb.get(frame.id) : null;
+  const frameIntake = frameKind === 'form' && usableForm(bySf.get(frame.id), form?.audience)
+    && (!itemFrame || leafForms.some(f => f.id === frame.id))
+    ? bySf.get(frame.id) : null;
 
   const svcPolicy = leafService
     ? (s.approvalPolicies || []).find(p => p.id === leafService.approvalPolicyId) || null
     : null;
   const svcQueue = leafService?.fulfilmentQueueId ? byQueue.get(leafService.fulfilmentQueueId) || null : null;
+
+  const intakeKey = frameIntake ? `${itemFrame?.id || ''}:${frameIntake.id}` : null;
+  const answers = draft.key === intakeKey && intakeKey ? draft.answers : NO_DRAFT.answers;
+  const touched = draft.key === intakeKey && intakeKey ? draft.touched : false;
+  const emphasise = !!leafHelp && stuckOn === leafHelp.node.id;
 
   /* Where an atom ALSO shows up — which courses teach it — is deliberately not
    * computed here any more. It is a true and useful fact about the atom, and it
@@ -838,31 +1331,10 @@ export default function Portal({ route }) {
 
   /* ---------------- search, scoped to the active tab ---------------- */
 
-  const helpHost = useMemo(() => {
-    const m = new Map();
-    for (const entry of helpItems) {
-      for (const id of entry.node.knowledgeIds || []) {
-        const prev = m.get(id);
-        const better = !prev
-          || (!(prev.node.subformIds || []).length && (entry.node.subformIds || []).length);
-        if (better) m.set(id, entry);
-      }
-    }
-    return m;
-  }, [helpItems]);
-
-  const svcHost = useMemo(() => {
-    const m = new Map();
-    for (const it of svcItems) {
-      for (const id of it.knowledgeIds || []) if (!m.has(id)) m.set(id, it);
-    }
-    return m;
-  }, [svcItems]);
-
   const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (q.length < 2) return null;
-    const hit = (...vals) => vals.some(v => String(v ?? '').toLowerCase().includes(q));
+    const needle = query.trim().toLowerCase();
+    if (needle.length < 2) return null;
+    const hit = (...vals) => vals.some(v => String(v ?? '').toLowerCase().includes(needle));
     const readable = (k) => readableAtom(k, form?.audience);
 
     if (tab === 'services') {
@@ -887,7 +1359,7 @@ export default function Portal({ route }) {
       .slice(0, 5)
       .map(x => ({
         id: x.node.id, kind: 'help', name: x.node.name,
-        path: x.trail.map(n => n.name).join(' › '), icon: Circle,
+        path: x.trail.filter(n => n.id !== soleProduct?.id).map(n => n.name).join(' › '), icon: Circle,
       }));
     const atoms = [...helpHost.entries()]
       .map(([id, host]) => ({ k: byKb.get(id), host }))
@@ -895,9 +1367,9 @@ export default function Portal({ route }) {
       .slice(0, 6)
       .map(x => ({ ...x.k, leaf: { kind: 'help', id: x.host.node.id } }));
     return { atoms, things, thingLabel: 'Where to report it' };
-  }, [query, tab, svcItems, svcCategories, svcHost, helpItems, helpHost, byKb, form]);
+  }, [query, tab, svcItems, svcCategories, svcHost, helpItems, helpHost, byKb, form, soleProduct]);
 
-  /* ---------------- my requests + academy ---------------- */
+  /* ---------------- my requests ---------------- */
 
   const myTickets = useMemo(() => {
     const mine = (s.tickets || []).filter(tk => external
@@ -910,7 +1382,16 @@ export default function Portal({ route }) {
      can never disagree with the agent view about whose turn it is. */
   const myApprovals = useMemo(
     () => !requester?.id ? []
-      : (s.approvals || []).filter(r => canDecide(r, requester.id)),
+      : (s.approvals || []).filter(ap => canDecide(ap, requester.id)),
+    [s.approvals, requester]);
+
+  /* ...and what this person has ALREADY decided. Approving used to close the
+     card and remove the row, with nothing anywhere to say what had been
+     decided; a decision is a thing you did, and it stays findable. */
+  const myDecided = useMemo(
+    () => !requester?.id ? []
+      : (s.approvals || []).filter(ap => (ap.stages || [])
+        .some(stg => (stg.decisions || []).some(d => d.approverId === requester.id))),
     [s.approvals, requester]);
 
   /* The OTHER sense of "my approvals": not one waiting on me, but one holding
@@ -919,8 +1400,8 @@ export default function Portal({ route }) {
      type is it stuck in". */
   const blockedTickets = useMemo(() => new Set(
     (s.approvals || [])
-      .filter(r => r.state === 'awaiting' && r.targetType === 'ticket' && r.targetId)
-      .map(r => r.targetId)),
+      .filter(ap => ap.state === 'awaiting' && ap.targetType === 'ticket' && ap.targetId)
+      .map(ap => ap.targetId)),
   [s.approvals]);
 
   const orgTickets = useMemo(() => {
@@ -928,30 +1409,19 @@ export default function Portal({ route }) {
     return (s.tickets || []).filter(tk => tk.orgId === org.id && tk.contactId !== requester?.id);
   }, [s.tickets, external, org, requester]);
 
-  /* ---------------- W13.3 · what the product knows and could not say ----------------
-   *
-   * The portal's slice carried no problems, no changes, no enrolments and no
-   * SLA, so a customer in an outage could not be told that a fix is scheduled,
-   * and a learner four lessons in saw the same page as one who had never
-   * started. The RECORDS are selected here; the SCREENS that render them are
-   * Wave 2 and are not drawn yet, so nothing below is on screen. Selecting them
-   * is the half that can be got right before anything is designed — a screen
-   * built on a slice that does not carry the record is a redesign later.
-   */
-
   /* The clock each of my requests is on, resolved by the same order the desk
-   * resolves by. Portal submissions now stamp `slaPolicyId`, so for anything
+   * resolves by. Portal submissions stamp `slaPolicyId`, so for anything
    * raised here this reads the record rather than re-deriving it. */
   const mySla = useMemo(() => {
     const m = new Map();
     for (const tk of [...myTickets, ...orgTickets]) {
-      const r = resolveSlaPolicy(tk, s.slaPolicies || [], s.organizations || []);
-      if (r?.policy) m.set(tk.id, r);
+      const resolved = resolveSlaPolicy(tk, s.slaPolicies || [], s.organizations || []);
+      if (resolved?.policy) m.set(tk.id, resolved);
     }
     return m;
   }, [myTickets, orgTickets, s.slaPolicies, s.organizations]);
 
-  /* ...and it is now SAID. The clock was selected here and rendered nowhere,
+  /* ...and it is SAID. The clock was selected here and rendered nowhere,
      so a list of open requests answered "when did I raise this" — a question
      nobody has — and never "when will somebody get back to me", which is the
      only one they came with. One line per row, in the same words the card
@@ -977,21 +1447,28 @@ export default function Portal({ route }) {
     return (id) => m.get(id) || null;
   }, [s.directory, s.contacts]);
 
-  /* The record the card is open on. Resolved here rather than inline so the
-     card is mounted only when its ticket exists, which is what lets it hold
-     the reply draft in its own state. `mySla` covers my requests; a colleague's
-     request opened from the shared list needs the same resolution order, so the
-     card asks for it directly. */
-  const detailTicket = useMemo(
-    () => (s.tickets || []).find(tk => tk.id === detailId) || null,
-    [s.tickets, detailId]);
+  /* THE RECORD A CARD IS OPEN ON, AND ONLY IF IT IS THIS PERSON'S TO OPEN.
+     An address can name any request or approval; the card shows one only when
+     it is in the lists this person is already shown — their own requests and
+     their colleagues' on the same account, the approvals waiting on them and
+     the ones they decided. Anything else is "not here", never a peek. */
+  const openTicket = frameKind === 'request'
+    ? [...myTickets, ...orgTickets].find(tk => tk.id === frame.id || tk.key === frame.id) || null
+    : null;
+  const receiptTicket = frameKind === 'receipt'
+    ? myTickets.find(tk => tk.id === frame.id) || null
+    : null;
+  const openApproval = frameKind === 'approval'
+    ? [...myApprovals, ...myDecided].find(ap => ap.id === frame.id) || null
+    : null;
 
-  const detailSla = useMemo(
-    () => (detailTicket ? resolveSlaPolicy(detailTicket, s.slaPolicies || [], s.organizations || []) : null),
-    [detailTicket, s.slaPolicies, s.organizations]);
+  const openSla = useMemo(
+    () => (openTicket ? resolveSlaPolicy(openTicket, s.slaPolicies || [], s.organizations || []) : null),
+    [openTicket, s.slaPolicies, s.organizations]);
 
   /* The known fault behind my request. A problem is the honest answer to "is
-   * anyone actually looking at this" when six tickets share one cause. */
+   * anyone actually looking at this" when six tickets share one cause. Selected
+   * here; the screen that says it is Wave 2 and is not drawn yet. */
   const myProblems = useMemo(() => {
     const mine = new Set([...myTickets, ...orgTickets].map(tk => tk.id));
     if (!mine.size) return [];
@@ -1011,83 +1488,99 @@ export default function Portal({ route }) {
         || (ch.affectedCatalogItemIds || []).some(id => itemIds.has(id))));
   }, [s.changes, myProblems, myTickets, orgTickets]);
 
-  /* A COURSE THIS PORTAL CANNOT OPEN A SINGLE LESSON OF IS NOT OFFERED.
+  /* ---------------- the Academy ---------------- */
+
+  /* THE ACADEMY LISTS THE COURSES OF WHOEVER IS SIGNED IN.
    *
-   * The Academy is authored for customers and the help drill's gates now apply
-   * to its lessons too, so on an internal portal `crs-customer-onboarding` drew
-   * four consecutive inert rows reading "Not available in this portal" — a card
-   * promising four lessons and delivering none, which is the same lie a help
+   * It listed courses whose audience was `external`, on every portal — so an
+   * employee was offered one customer course with three of its seven lessons
+   * greyed out, and seven of the nine published courses could not be reached
+   * from the one surface a learner ever sees (audit 2026-11-27, §4.8). A course
+   * now runs the SAME two gates everything else in the portal runs: published,
+   * and for this audience. An employee is offered the staff courses, a customer
+   * the customer ones, and an undeclared audience is offered to nobody.
+   *
+   * A COURSE THIS PORTAL CANNOT OPEN A SINGLE LESSON OF IS STILL NOT OFFERED.
+   * A card promising four lessons and delivering none is the same lie a help
    * node telling its reader it has answers it cannot show was telling one level
-   * down. A course with SOME readable lessons is still offered whole, gated rows
-   * included: there the count and the list agree, and dropping the rows silently
-   * would leave the reader unable to tell a short course from an authoring gap.
-   *
-   * Measured over the seed: /help, /technology and /onboarding drop
-   * crs-customer-onboarding and keep crs-customer-admin; /support and /partners,
-   * the portals the Academy is actually for, are unchanged. */
+   * down. A course with SOME readable lessons is offered whole, gated rows
+   * included: there the count and the list agree, and dropping the rows
+   * silently would leave the reader unable to tell a short course from an
+   * authoring gap. */
   const academyCourses = useMemo(
     () => (s.courses || [])
-      .filter(c => c.audience === 'external' && c.status !== 'draft')
+      .filter(c => readableAtom(c, form?.audience))
       .filter(c => lessonIdsOf(c).some(id => readableAtom(byKb.get(id), form?.audience))),
     [s.courses, byKb, form]);
   const academyCurricula = useMemo(
-    () => (s.curricula || []).filter(c => c.audience === 'external' && c.status !== 'draft'),
-    [s.curricula]);
+    () => (s.curricula || []).filter(c => readableAtom(c, form?.audience)),
+    [s.curricula, form]);
 
-  /* Where this reader is in the courses open to them — the enrolment they were
-   * given, and the reads that have actually happened against it. Both halves
-   * are needed: an enrolment says what was asked of them, a LessonRecord says
-   * what they did, and a customer who read four atoms in the help centre has
+  /* WHERE THIS READER IS IN THE COURSES OPEN TO THEM — the enrolment they were
+   * given, and the reads that have actually happened against it. It was
+   * computed here and drawn nowhere; the Academy now shows it. Both halves are
+   * needed: an enrolment says what was asked of them, a LessonRecord says what
+   * they did, and a customer who read four atoms in the help centre has
    * genuinely done four lessons of the course those atoms belong to. */
+  const reads = useMemo(() => readsBy(s.lessonRecords), [s.lessonRecords]);
   const myLearning = useMemo(() => {
-    if (!requester?.id) return [];
-    const reads = (s.lessonRecords || []).filter(r => r.personId === requester.id);
-    const readIds = new Set(reads.map(r => r.knowledgeId));
-    return academyCourses.map(c => {
-      const lessons = lessonIdsOf(c).filter(id => readableAtom(byKb.get(id), form?.audience));
-      return {
-        course: c,
-        enrollment: (s.enrollments || []).find(e => e.learnerId === requester.id && e.courseId === c.id) || null,
-        lessons: lessons.length,
-        read: lessons.filter(id => readIds.has(id)).length,
-      };
-    });
-  }, [requester, s.lessonRecords, s.enrollments, academyCourses, byKb, form]);
+    const m = new Map();
+    if (!requester?.id) return m;
+    for (const c of academyCourses) {
+      const enrollment = (s.enrollments || [])
+        .find(e => e.learnerId === requester.id && e.courseId === c.id) || null;
+      m.set(c.id, {
+        enrollment,
+        standing: courseStanding(c, enrollment, requester.id, reads, byKb, form?.audience),
+      });
+    }
+    return m;
+  }, [requester, s.enrollments, academyCourses, reads, byKb, form]);
 
-  const course = courseId ? byCourse.get(courseId) || null : null;
-  const lesson = lessonId ? byKb.get(lessonId) || null : null;
+  const openCourse = cardKind === 'academy'
+    ? academyCourses.find(c => c.id === first.id) || null
+    : null;
 
   /* ---------------- navigation ---------------- */
 
-  const closeCard = () => {
-    setStack([]); setAnswers({}); setTouched(false); setEmphasise(false);
-  };
-  const openCard = (frames) => {
-    setStack(frames); setAnswers({}); setTouched(false); setEmphasise(false); setQuery('');
+  /* THE ONE WRITER OF THE PORTAL'S ADDRESS.
+   *
+   * Everything that moves — a tab, a level of the drill, a card opening or
+   * closing, a change of person or of portal — goes through here and nowhere
+   * else, so the address can never fall out of step with the screen. Whatever
+   * is not named in `next` is kept: the tab, and who the portal is read as. */
+  const go = (next = {}, how) => {
+    const target = next.portal || form;
+    if (!target) return;
+    const params = {};
+    /* A draft is only ever shown to someone who asked for it by name. */
+    if (target.published === false) params.form = target.id;
+    const who = 'as' in next ? next.as
+      : requester && requester.id !== defaultPerson?.id ? requester.id : null;
+    if (who) params.as = who;
+    Object.assign(params, next.card || {});
+    const tabNext = next.tab || tab;
+    const href = buildHref('portal', target.slug || target.id, tabNext === 'help' ? null : tabNext, params);
+    if (how === 'replace') window.location.replace(href);
+    else if (window.location.hash !== href) window.location.hash = href;
   };
 
-  /* Opening AT a leaf opens the whole path DOWN TO it, so the breadcrumbs and the
-   * Back button behave identically whether you drilled there yourself or landed
-   * on it from a search suggestion. Nobody arrives inside a card with no idea
-   * where they are. */
-  const helpFrames = (id) => {
-    const entry = byNode.get(id);
-    if (!entry) return [{ type: 'node', id }];
-    return [...entry.trail.map(n => ({ type: 'node', id: n.id })), { type: 'node', id }];
-  };
-  const serviceFrames = (id) => {
-    const item = svcItems.find(i => i.id === id);
-    return item?.categoryId
-      ? [{ type: 'category', id: item.categoryId }, { type: 'service', id }]
-      : [{ type: 'service', id }];
-  };
+  const openFrames = (frames, how) => go({ card: addressOfStack(frames) }, how);
+  const closeCard = () => go({ card: {} });
+  const pushFrame = (next) => openFrames([...stack, next]);
 
-  const openDoor = (kind) => openCard([{ type: 'root', kind }]);
-  const openHelpNode = (id) => openCard(helpFrames(id));
-  const openCategory = (id) => openCard([{ type: 'category', id }]);
-  const openService = (id) => openCard(serviceFrames(id));
-
-  const pushFrame = (next) => setStack(st => [...st, next]);
+  const openHelpNode = (id) => {
+    setQuery('');
+    openFrames(helpTrail(byNode, id, soleProduct?.id));
+  };
+  const openCategory = (id) => { setQuery(''); openFrames([{ type: 'category', id }]); };
+  const openService = (id) => {
+    setQuery('');
+    openFrames(serviceTrail(svcItems, id, soleCategory?.id));
+  };
+  const openRequest = (id) => go({ card: { request: id } });
+  const openApprovalCard = (id) => go({ card: { approval: id } });
+  const goTab = (value) => { setQuery(''); go({ tab: value, card: {} }); };
 
   /* READING IS RECORDED. IT IS NOT ANNOUNCED.
    *
@@ -1097,11 +1590,12 @@ export default function Portal({ route }) {
    * somewhere; it lands as a LessonRecord carrying the atom's ID, never a copy
    * of it, which is Rule 0 holding at runtime.
    *
-   * WHAT THIS DELIBERATELY DOES NOT DO is tell the reader. docs/decisions.md
-   * settled it on 2026-08-23: the reader arrived holding a problem, so the
-   * portal drops the view count, the objective and the "also a lesson in"
-   * banner. There is no string on any reader-facing surface about lessons or
-   * progress, and adding one breaks the decision.
+   * WHAT THIS DELIBERATELY DOES NOT DO is tell the reader of an ANSWER.
+   * docs/decisions.md settled it on 2026-08-23: the reader arrived holding a
+   * problem, so the help drill drops the view count, the objective and the
+   * banner naming the courses an answer is also taught in. The Academy is the
+   * other case — somebody there chose to be taught, and where they have got to
+   * is the thing they came to see.
    *
    * It is called where the atom is OPENED rather than in an effect, so a
    * re-render is not a second read. */
@@ -1113,47 +1607,108 @@ export default function Portal({ route }) {
       personId: requester.id,
       source,
       /* Only a course read carries a course. Attributing a deflection read to
-       * one would credit progress against a course the reader never opened. */
+       * one would credit a course the reader never opened. */
       courseId: source === 'course' ? courseId || null : null,
       at: nowISO(),
     });
   };
 
   const openAtomFrame = (id) => { recordRead(id, 'deflection'); pushFrame({ type: 'atom', id }); };
-  const openIntakeFrame = (id) => {
-    setAnswers({}); setTouched(false);
-    pushFrame({ type: 'form', id });
-  };
+  const openIntakeFrame = (id) => pushFrame({ type: 'form', id });
 
   /* Back moves up ONE level inside the card. At the base level there is nothing
    * above it but the page, so it dismisses — which is the same gesture, one step
-   * further out. The breadcrumb jumps straight to any level above. */
-  const cardBack = () => {
-    if (stack.length > 1) { setStack(st => st.slice(0, -1)); setEmphasise(false); return; }
-    closeCard();
-  };
-  const goToLevel = (i) => { setStack(st => st.slice(0, i + 1)); setEmphasise(false); };
+   * further out. A crumb in the trail jumps straight to any level above. */
+  const cardBack = () => openFrames(stack.slice(0, -1));
+  const goToLevel = (i) => openFrames(stack.slice(0, i + 1));
 
-  /* Reset the journey when the brand changes — a customer never sees two at once. */
-  useEffect(() => {
-    setStack([]); setCourseId(null); setLessonId(null); setQuery(''); setEmphasise(false);
-  }, [form?.id]);
+  /* A different portal is a different catalog and a different search. */
+  useEffect(() => { setQuery(''); setStuckOn(null); }, [form?.id]);
+
+  /* The call-out belongs to one visit to one item. */
+  useEffect(() => { if (!stack.length) setStuckOn(null); }, [stack.length]);
 
   /* A page navigation starts at the top of the page, the way a real one would.
    * The CARD is deliberately absent from this list — opening it, drilling inside
    * it and closing it must all leave the page's scroll position exactly alone. */
   useEffect(() => {
     if (scroller.current) scroller.current.scrollTop = 0;
-  }, [tab, courseId, lessonId]);
+  }, [tab, form?.id]);
 
   /* "No, I need help" promises to land you on the request forms for this thing.
-   * Inside the card that is a jump back down to its item, with the intakes
+   * Inside the card that is a jump back down to its item, with the forms
    * called out — never a dismissal, which would throw away the drill. */
   const onArticleNo = () => {
-    if (itemIndex >= 0) setStack(st => st.slice(0, itemIndex + 1));
-    setEmphasise(true);
+    if (leafHelp) setStuckOn(leafHelp.node.id);
+    if (itemIndex >= 0) openFrames(stack.slice(0, itemIndex + 1));
+    else cardBack();
   };
-  const onArticleYes = (id) => setStack(st => [...st.slice(0, -1), { type: 'resolved', id }]);
+  const onArticleYes = (id) => openFrames([...stack.slice(0, -1), { type: 'resolved', id }]);
+
+  /* ---------------- the learner's moves ---------------- */
+
+  const enrolmentOf = (courseId) => (getState().enrollments || [])
+    .find(e => e.learnerId === requester?.id && e.courseId === courseId) || null;
+
+  /* STARTING A COURSE IS OPENING SOMETHING IN IT.
+   *
+   * The Academy offers every course open to this audience, not only the ones
+   * somebody assigned — so a learner can begin one nobody put them on. When
+   * they do, the enrolment is written here, by them: without it the checks
+   * they pass would have nowhere to be kept and the Learners list would not
+   * know they had started. Nobody assigned it, so `assignedById` says nobody. */
+  const ensureEnrolment = (course) => {
+    const have = enrolmentOf(course.id);
+    if (have || !requester?.id) return have;
+    const today = nowISO().slice(0, 10);
+    return addTo('enrollments', {
+      id: uid('enr'),
+      learnerId: requester.id,
+      learnerKind: external ? 'contact' : 'employee',
+      courseId: course.id,
+      curriculumId: null,
+      assignedById: null,
+      status: 'in_lesson',
+      assignedAt: today,
+      startedAt: today,
+      dueAt: null,
+      completedAt: null,
+      completedLessonIds: [],
+      passedQuizIds: [],
+      currentLessonId: null,
+      score: null,
+      attempts: 0,
+      certified: false,
+      certificateId: null,
+      orgId: (external ? requester.orgId : null) || s.settings?.selfOrgId || null,
+    });
+  };
+
+  /* One more thing done on a course: close the enrolment if that was the last. */
+  const settleEnrolment = (course, justRead, pass) => {
+    const enrollment = ensureEnrolment(course);
+    if (!enrollment) return;
+    const credit = creditOf(enrollment, course, readsBy(getState().lessonRecords));
+    const credited = new Set(credit.credited);
+    if (justRead) credited.add(justRead);
+    patchIn('enrollments', enrollment.id,
+      enrolmentAfter(enrollment, course, credited, pass, nowISO().slice(0, 10)));
+  };
+
+  const openCourseCard = (id) => go({ card: { course: id } });
+  const openLesson = (course, id) => {
+    recordRead(id, 'course', course.id);
+    settleEnrolment(course, id, null);
+    go({ card: { course: course.id, lesson: id } });
+  };
+  const openCheck = (course, quizId) => go({ card: { course: course.id, check: quizId } });
+  /* An attempt is counted whether it passed or not: "1 attempt" on a record
+   * that took three is the same kind of lie as a score nobody earned. */
+  const onCheckMarked = (course, quizId, result) => {
+    const enrollment = ensureEnrolment(course);
+    if (enrollment) patchIn('enrollments', enrollment.id, (cur) => ({ attempts: (cur.attempts || 0) + 1 }));
+    if (result.passed) settleEnrolment(course, null, { quizId, score: result.score });
+  };
 
   /* ---------------- submission ---------------- */
 
@@ -1162,22 +1717,24 @@ export default function Portal({ route }) {
     if (!intake || !form) return;
     const shown = visibleFields(intake, answers);
     const missing = shown.filter(f => f.required && isEmptyAnswer(answers[f.id]));
-    if (missing.length) { setTouched(true); return; }
+    if (missing.length) { setDraft({ key: intakeKey, answers, touched: true }); return; }
 
     const st = getState();
     const svc = leafService;
     const helpNode = leafHelp?.node || null;
 
-    /* A service item owns its fulfilment queue; a help intake owns its routing.
-     * Either way an unrouted request falls to the catch-all and the receipt says
-     * so out loud rather than letting it disappear into a default. */
-    const wantedQueueId = svc?.fulfilmentQueueId || intake.routing?.queueId || null;
-    const routed = wantedQueueId ? (st.queues || []).find(q => q.id === wantedQueueId) || null : null;
+    /* A service item owns its fulfilment queue; a help request form owns its
+     * routing; the general form goes where the item's neighbours go. Whichever
+     * it is, an unrouted request falls to the catch-all and the receipt says so
+     * out loud rather than letting it disappear into a default. */
+    const itemQueueId = intake.routing?.byItem ? neighbourQueueId(leafHelp, bySf, form.audience) : null;
+    const wantedQueueId = svc?.fulfilmentQueueId || itemQueueId || intake.routing?.queueId || null;
+    const routed = wantedQueueId ? (st.queues || []).find(x => x.id === wantedQueueId) || null : null;
     const queue = routed || defaultQueue;
 
-    /* The DEMO's clock, not the wall clock. A record stamped with `new Date()`
-     * landed nine days after the clock every surface measures against, so a
-     * ticket raised in the portal rendered as created "in 9 days" with an SLA
+    /* The DEMO's clock, not the wall clock. A record stamped with the wall
+     * clock landed nine days after the clock every surface measures against, so
+     * a ticket raised in the portal rendered as created "in 9 days" with an SLA
      * that had not started. nowISO() is anchored to NOW. */
     const now = nowISO();
     const key = nextTicketKey(st.tickets);
@@ -1186,7 +1743,7 @@ export default function Portal({ route }) {
     /* The record as the requester submitted it, before any rule has touched it.
      * The rule pass needs something to evaluate and the trace needs a BEFORE, so
      * the draft is built first and the ticket is assembled from it. */
-    const draft = {
+    const record = {
       title: deriveTitle(intake, svc || helpNode, answers),
       description: composeDescription(intake, answers),
       status: 'open',
@@ -1233,13 +1790,13 @@ export default function Portal({ route }) {
        * hard-coded form id, and whether ordering this grants somebody access.
        * They describe the request, not the ticket, so they stay in the context
        * the way serviceRequestContext() supplies them to a policy. */
-      ticket: { ...draft, serviceCategoryId: svc?.categoryId || null, grantsAccess: !!svc?.grantsAccess },
+      ticket: { ...record, serviceCategoryId: svc?.categoryId || null, grantsAccess: !!svc?.grantsAccess },
       requester: { department: who.department, isExternal: who.isExternal, vip: who.vip },
       org: who.org,
       __now: now,
     };
     const rulePass = runRules(st.rules || [], ruleCtx, 'on_create');
-    const rulePatch = ticketPatchFrom(rulePass.outcome, draft);
+    const rulePatch = ticketPatchFrom(rulePass.outcome, record);
 
     /* Which clock this request is on, resolved before the record is built. */
     const slaPolicy = resolveSlaPolicy(
@@ -1250,7 +1807,7 @@ export default function Portal({ route }) {
     const ticket = {
       id: uid('tkt'),
       key,
-      ...draft,
+      ...record,
       /* Whatever the rules changed, and only that — a pass that fired nothing
        * leaves the requester's own record exactly as they submitted it. */
       ...rulePatch,
@@ -1290,16 +1847,13 @@ export default function Portal({ route }) {
 
     /* Approval — run it for real so it turns up in the Approvals module.
      *
-     * The two catalogs differ here on purpose. A subform ATTACHES a policy whose
-     * conditions decide whether it applies, so the help path asks the engine
-     * first. A service item DECLARES that it needs sign-off — that is what the
-     * named-policy chip on the card promised — so naming a policy is the
-     * condition, and it starts. */
+     * The two catalogs differ here on purpose. A request form ATTACHES a policy
+     * whose conditions decide whether it applies, so the help path asks the
+     * engine first. A service item DECLARES that it needs sign-off — that is
+     * what the named-policy chip on the card promised — so naming a policy is
+     * the condition, and it starts. */
     const policyId = svc?.approvalPolicyId || intake.approvalPolicyId || null;
     const policy = policyId ? (st.approvalPolicies || []).find(p => p.id === policyId) || null : null;
-    let approvalId = null;
-    let policyRan = false;
-    let unresolved = false;
 
     if (policy) {
       /* A SERVICE ORDER BUILDS ITS CONTEXT WITH THE SHARED FUNCTION.
@@ -1345,48 +1899,68 @@ export default function Portal({ route }) {
         };
       const declared = !!svc?.approvalPolicyId;
       if (declared || matchingPolicies([policy], ctx).length) {
-        const request = startApproval(policy, ctx, {
+        addTo('approvals', startApproval(policy, ctx, {
           id: uid('apr'),
           subject: `${ticket.key} · ${ticket.title}`,
           targetType: 'ticket',
           targetId: ticket.id,
           now,
-        });
-        addTo('approvals', request);
-        approvalId = request.id;
-        policyRan = true;
-        unresolved = (request.stages || []).some(stg => stg.unresolved);
+        }));
       }
     }
 
-    /* The receipt REPLACES the form it came from rather than resetting the stack:
-     * the levels above it are still the path you took, so the breadcrumb still
-     * reads Product › Item › Submitted and Done still closes to the same page. */
-    setStack(st => [...st.slice(0, -1), {
-      type: 'receipt',
-      receipt: {
-        ticketId: ticket.id,
-        key: ticket.key,
-        title: ticket.title,
-        /* Where it ACTUALLY landed — a rule may have moved it out of the queue
-         * the form asked for, and the receipt cannot name a queue the ticket is
-         * not in. "No routing on that form" is only true when nothing routed
-         * it: not the form, and not a rule either. */
-        queueId: ticket.queueId,
-        fellBack: !routed && !rulePatch.queueId,
-        approvalId,
-        policyName: policy?.name || null,
-        policyRan,
-        unresolved,
-        confirmation: intake.confirmation || null,
-        serviceName: svc?.name || null,
-        delivery: svc ? fmtDelivery(svc.deliveryDays) : null,
-        /* The same annualised figure the approval was tested against, so the
-         * receipt cannot quote a number the sign-off never saw. */
-        price: svc ? fmtMoney(annualCost(svc, answerCtx.quantity)) : null,
-      },
-    }]);
+    /* The receipt REPLACES the form it came from, in the card and in the
+     * browser's history: the levels above it are still the path you took, so
+     * the trail still reads Product › Item › Submitted, Done still closes to the
+     * same page, and Back does not return to a blank copy of the form. It is
+     * named by the request it is for, so it can be reloaded or sent on. */
+    setStuckOn(null);
+    openFrames([...stack.slice(0, -1), { type: 'receipt', id: ticket.id }], 'replace');
   };
+
+  /* The form is emptied once its receipt is on screen, not before — clearing it
+   * in the same breath as the submit would flash an empty form under the card. */
+  useEffect(() => { if (frameKind === 'receipt') setDraft(NO_DRAFT); }, [frameKind]);
+
+  /* WHAT THE RECEIPT SAYS, READ OFF THE RECORD IT IS FOR.
+   *
+   * Everything here was held in component state, so the receipt existed only
+   * until the card closed. Every fact it states is on the ticket, the approval
+   * that ticket started and the form it came from — which is also what makes it
+   * true after a reload, when there is no state left to disagree with. */
+  const receipt = useMemo(() => {
+    const tk = receiptTicket;
+    if (!tk) return null;
+    const intake = bySf.get(tk.subformId) || null;
+    const svc = tk.serviceItemId ? (s.serviceItems || []).find(i => i.id === tk.serviceItemId) || null : null;
+    const entry = tk.catalogItemId ? byNode.get(tk.catalogItemId) || null : null;
+    const wanted = svc?.fulfilmentQueueId
+      || (intake?.routing?.byItem ? neighbourQueueId(entry, bySf, form?.audience) : null)
+      || intake?.routing?.queueId || null;
+    const approval = (s.approvals || [])
+      .find(ap => ap.targetType === 'ticket' && ap.targetId === tk.id) || null;
+    const policyId = svc?.approvalPolicyId || intake?.approvalPolicyId || null;
+    const policy = policyId ? (s.approvalPolicies || []).find(p => p.id === policyId) || null : null;
+    return {
+      ticketId: tk.id,
+      key: tk.key,
+      title: tk.title,
+      /* Where it ACTUALLY landed — a rule may have moved it out of the queue
+       * the form asked for, and the receipt cannot name a queue the ticket is
+       * not in. "No routing on that form" is only true when nothing routed
+       * it: not the form, not its neighbours, and not a rule either. */
+      queueId: tk.queueId,
+      fellBack: !(wanted && byQueue.has(wanted)) && !tk.ruleRun?.queueBy,
+      approval,
+      policyName: policy?.name || null,
+      confirmation: intake?.confirmation || null,
+      serviceName: svc?.name || null,
+      delivery: svc ? fmtDelivery(svc.deliveryDays) : null,
+      /* The same annualised figure the approval was tested against, so the
+       * receipt cannot quote a number the sign-off never saw. */
+      price: svc ? fmtMoney(annualCost(svc, answerContext(intake, tk.answers || {}).quantity)) : null,
+    };
+  }, [receiptTicket, bySf, byNode, byQueue, s.serviceItems, s.approvals, s.approvalPolicies, form]);
 
   /* ---------------- facts for the argument ---------------- */
 
@@ -1405,7 +1979,7 @@ export default function Portal({ route }) {
       ? `${plural(topics, 'topic', 'topics')} · ${answered === topics
         ? 'answers attached to every one'
         : `${answered} with answers attached`}`
-      : 'Nothing published for your audience yet';
+      : 'Nothing published for you here yet';
 
     const days = svcItems.map(i => Number(i.deliveryDays)).filter(Number.isFinite).sort((x, y) => x - y);
     const median = days.length ? days[Math.floor(days.length / 2)] : null;
@@ -1417,14 +1991,23 @@ export default function Portal({ route }) {
       ? `${plural(svcItems.length, 'thing', 'things')} you can order${speed
         ? ` · ${quick} of them arrive in ${speed}`
         : ''}`
-      : 'Nothing published for your audience yet';
+      : 'Nothing published for you here yet';
 
     return { help, services };
   }, [helpItems, svcItems, statsFor]);
 
+  /* The way back to the app, and the one cross-over a demo needs: the request
+   * on screen, as the agent who will work it sees it. */
+  const exit = () => {
+    if (origin) window.location.hash = origin;
+    else navigate('workspace');
+  };
+  const deskTicket = openTicket || receiptTicket;
+
   if (!form) {
     return (
       <div className={cx('h-screen flex flex-col overflow-hidden', t.bg, t.text)}>
+        <PreviewStrip onExit={exit} />
         <div className="flex-1 overflow-auto">
           <section className="relative">
             <HeroBackdrop />
@@ -1433,10 +2016,10 @@ export default function Portal({ route }) {
                 Nothing published yet
               </h1>
               <p className={cx('mt-4 text-base sm:text-lg max-w-xl mx-auto leading-relaxed', t.textSecondary)}>
-                Publish a form in the Forms module and the help centre appears here.
+                Publish a form in the Library and the help centre appears here.
               </p>
               <div className="mt-8 flex justify-center">
-                <Button variant="grad" module="portal" size="lg" icon={ArrowRight} onClick={() => navigate('forms')}>
+                <Button variant="grad" module="portal" size="lg" icon={ArrowRight} onClick={() => navigate('library', 'forms')}>
                   Open Forms
                 </Button>
               </div>
@@ -1456,21 +2039,62 @@ export default function Portal({ route }) {
     { value: 'services', label: DOOR.services.label, icon: DOOR.services.icon, accent: DOOR.services.hue },
     { value: 'requests', label: 'My requests', icon: Inbox, accent: entityHue('ticket'), count: myTickets.length },
   ];
-  if (academyCourses.length) {
+  /* APPROVALS HAVE A PLACE. "Waiting on you" was a block on the Get Help home
+   * only, at the fold of a 900px screen and counted nowhere. It is a tab now,
+   * with its count in the bar on every screen — shown to anyone with a decision
+   * to make or one already made, and to nobody else. */
+  if (myApprovals.length || myDecided.length || tab === 'approvals') {
+    tabs.push({
+      value: 'approvals', label: 'Approvals', icon: Stamp,
+      accent: entityHue('approval'), count: myApprovals.length,
+    });
+  }
+  if (academyCourses.length || tab === 'academy') {
     tabs.push({
       value: 'academy', label: 'Academy', icon: GraduationCap,
       accent: entityHue('curriculum'), count: academyCourses.length,
     });
   }
 
-  /* ---------------- what the card is showing ---------------- */
+  /* ---------------- the doors' first tier ---------------- */
+
+  const helpDoor = {
+    title: soleProduct ? soleProduct.name : DOOR.help.tierTitle,
+    rows: helpTier.map(n => ({
+      id: n.id, name: n.name, icon: nodeIcon(n), hue: entityHue(n.type),
+      note: plural(statsFor(n).items, 'topic', 'topics'),
+      onOpen: () => openHelpNode(n.id),
+    })),
+  };
+  const servicesDoor = soleCategory
+    ? {
+      title: soleCategory.name,
+      rows: svcItems.filter(i => i.categoryId === soleCategory.id).map(i => ({
+        id: i.id, name: i.name, icon: serviceGlyph(i.icon), hue: entityHue('item'),
+        note: fmtMoney(i.price) || 'No charge',
+        onOpen: () => openService(i.id),
+      })),
+    }
+    : {
+      title: DOOR.services.tierTitle,
+      rows: svcCategories.map(c => ({
+        id: c.id, name: c.name, icon: serviceGlyph(c.icon, Boxes), hue: entityHue('product'),
+        note: plural(svcItems.filter(i => i.categoryId === c.id).length, 'service', 'services'),
+        onOpen: () => openCategory(c.id),
+      })),
+    };
+
+  /* ---------------- what the drill card is showing ---------------- */
 
   const cardDoor = cardKind === 'service' ? DOOR.services : DOOR.help;
-  /* How many catalog levels deep the drill is, which is what LEVEL_COPY counts:
-   * 0 at the door, 1 standing on a product, 2 on a subcategory. */
-  const helpLevel = stack.filter(f => f.type === 'node').length;
-  const browsing = frameKind === 'root' || frameKind === 'category'
+  const browsing = frameKind === 'category'
     || (frameKind === 'node' && frameNode?.node.type !== 'item');
+  /* How many tiers the browse runs to in this portal, and which one this level
+   * is. The home page is step one, so a card never opens on it. */
+  const tierCount = cardKind === 'service' || soleProduct ? 2 : 3;
+  const tierStep = frameKind === 'category' ? 2
+    : frameNode ? frameNode.trail.length + (soleProduct ? 1 : 2)
+    : null;
 
   /* The card's frame decides its own accent, eyebrow and title, so the border
    * tells you what you are standing on without a second label. */
@@ -1479,7 +2103,6 @@ export default function Portal({ route }) {
     : frameKind === 'form' ? entityHue('subform')
     : frameKind === 'receipt' ? entityHue('ticket')
     : frameKind === 'resolved' ? statusMeta('resolved').hue
-    : frameKind === 'root' ? cardDoor.hue
     : frameKind === 'category' ? entityHue('product')
     : frameKind === 'node' ? entityHue(frameNode?.node.type || 'product')
     : entityHue('item');
@@ -1487,93 +2110,95 @@ export default function Portal({ route }) {
     : frameKind === 'form' ? 'Request'
     : frameKind === 'receipt' ? 'Submitted'
     : frameKind === 'resolved' ? 'Sorted'
-    : frameKind === 'root' ? cardDoor.label
-    /* The service catalog is two levels, not three, and it says so out loud —
-     * the same "how far in am I" signal the help drill gives. */
-    : frameKind === 'category' ? 'Step 2 of 2'
-    : frameKind === 'node' && frameNode?.node.type !== 'item' ? LEVEL_COPY[Math.min(helpLevel, 2)].label
+    : browsing && tierStep ? `Step ${tierStep} of ${tierCount}`
     : cardKind === 'service' ? 'Service' : 'Help';
   const cardTitle = frameKind === 'atom' ? (frameAtom?.title || 'Article')
     : frameKind === 'form' ? (frameIntake?.name || 'Request')
     : frameKind === 'receipt' ? 'Request received'
     : frameKind === 'resolved' ? 'Glad that sorted it'
-    : frameKind === 'root' ? cardDoor.browseTitle
     : frameKind === 'category' ? (frameCategory?.name || 'Service catalog')
     : frameKind === 'node' ? (frameNode?.node.name || 'Browse')
-    : leafName;
-  /* The door's own words, quoted back — so the card you just opened is visibly
-   * the card that door promised. */
-  /* Only the door screen gets a subtitle, and only because its question appears
-   * nowhere else. Everywhere else the subtitle was the parent level — which is
-   * already the second-to-last crumb — so the card header printed the same two
-   * facts three times: eyebrow, title, subtitle, trail. */
-  const cardSubtitle = frameKind === 'root' ? `“${cardDoor.question}”` : null;
+    : leafName || cardDoor.label;
 
-  /* Crumbs ARE the stack — there is no second copy of where you are to fall out
-   * of step with it. The last one is the level you are on, which <Breadcrumbs>
-   * renders as plain text rather than a link. */
-  const crumbs = stack.map((f, i) => ({
-    id: i,
-    name: f.type === 'root' ? (f.kind === 'service' ? DOOR.services.label : DOOR.help.label)
-      : f.type === 'node' ? (byNode.get(f.id)?.node.name || 'Topic')
-      : f.type === 'category' ? (byCat.get(f.id)?.name || 'Category')
-      : f.type === 'service' ? (svcItems.find(x => x.id === f.id)?.name || 'Service')
-      : f.type === 'atom' ? (byKb.get(f.id)?.title || 'Article')
-      : f.type === 'form' ? (bySf.get(f.id)?.name || 'Request')
-      : f.type === 'receipt' ? 'Submitted'
-      : 'Sorted',
-  }));
+  /* THE TRAIL IS THE STACK, WITH THE DOOR IN FRONT OF IT — there is no second
+   * copy of where you are to fall out of step with it. The door is a real step:
+   * it is the level above the first one in the card, and it lives on the page,
+   * so taking it closes the card onto that door. The card prints every crumb
+   * but the last, which is the level you are on and is already the title. */
+  const crumbs = [
+    { name: cardDoor.label, go: closeCard },
+    ...stack.map((f, i) => ({
+      name: f.type === 'node' ? (byNode.get(f.id)?.node.name || 'Topic')
+        : f.type === 'category' ? (byCat.get(f.id)?.name || 'Category')
+        : f.type === 'service' ? (svcItems.find(x => x.id === f.id)?.name || 'Service')
+        : f.type === 'atom' ? (byKb.get(f.id)?.title || 'Article')
+        : f.type === 'form' ? (bySf.get(f.id)?.name || 'Request')
+        : f.type === 'receipt' ? 'Submitted'
+        : 'Sorted',
+      go: () => goToLevel(i),
+    })),
+  ];
 
   /* One primary action per screen, and only where there is genuinely one thing
    * to do next. A browse level has none — it says what to do instead. */
-  const cardPrimary = frameKind === 'form'
-    ? { label: frameIntake?.submitLabel || 'Submit request', icon: Send, onClick: submit }
-    : frameKind === 'service' && leafForms[0]
-      ? { label: 'Request this', icon: ShoppingCart, onClick: () => openIntakeFrame(leafForms[0].id) }
+  const ordering = cardKind === 'service' && !!leafService;
+  const cardPrimary = frameKind === 'form' && frameIntake
+    ? { label: frameIntake.submitLabel || 'Submit request', icon: Send, onClick: submit }
+    /* On the ordering side the next step after the item — and after reading
+     * what it says to read first — is the order itself, raised from the item. */
+    : ordering && (frameKind === 'service' || frameKind === 'atom') && leafForms[0]
+      ? {
+        label: 'Request this', icon: ShoppingCart,
+        onClick: () => openFrames([...stack.slice(0, itemIndex + 1), { type: 'form', id: leafForms[0].id }]),
+      }
     : frameKind === 'node' && !browsing && leafForms.length === 1
       ? { label: leafForms[0].submitLabel || 'Raise a request', icon: ArrowRight, onClick: () => openIntakeFrame(leafForms[0].id) }
     : null;
 
   return (
     <div className={cx('h-screen flex flex-col overflow-hidden', t.bg, t.text)}>
+      <PreviewStrip
+        form={form}
+        forms={preview ? [...published, form] : published}
+        draft={preview}
+        external={external}
+        requester={requester}
+        people={personChoices}
+        orgs={s.organizations || []}
+        pickerOpen={pickerOpen}
+        onPickerOpen={() => setPickerOpen(v => !v)}
+        onPickerClose={() => setPickerOpen(false)}
+        /* Switching portal switches audience, catalog scope and roster, so it
+         * lands on the new portal's front door as that portal's default reader. */
+        onPick={(f) => { setPickerOpen(false); go({ portal: f, tab: 'help', as: null, card: {} }); }}
+        personOpen={personOpen}
+        onPersonOpen={() => setPersonOpen(v => !v)}
+        onPersonClose={() => setPersonOpen(false)}
+        /* Reading the portal as somebody else changes whose requests, approvals
+         * and courses these are, so it closes whatever card the last person had
+         * open and stays on the tab. */
+        onPerson={(id) => {
+          setPersonOpen(false);
+          setPersonId(id);
+          go({ as: id === defaultPerson?.id ? null : id, card: {} });
+        }}
+        deskKey={deskTicket?.key || null}
+        onDesk={() => deskTicket
+          && navigate('workspace', 'tickets', null, { card: `ticket:${deskTicket.id}` })}
+        onExit={exit}
+      />
+
       <PortalBar
         form={form}
-        forms={published}
         brandIcon={brandIcon}
         orgName={orgName}
         tabs={tabs}
         tab={tab}
         requester={requester}
         org={org}
-        people={personChoices}
-        orgs={s.organizations || []}
-        personOpen={personOpen}
-        onPersonOpen={() => setPersonOpen(v => !v)}
-        onPersonClose={() => setPersonOpen(false)}
-        /* Reading the portal as somebody else changes the audience-independent
-         * half of the journey — org, plan, VIP, my requests — so it returns to
-         * the front door rather than leaving a card open on the last person's
-         * drill. */
-        onPerson={(id) => { setPersonOpen(false); setPersonId(id); closeCard(); }}
         dark={dark}
-        pickerOpen={pickerOpen}
-        onHome={() => { setTab('help'); setQuery(''); closeCard(); }}
-        /* The tab strip is the shortcut for people who already know where they
-         * are going. It dismisses whatever card is open — otherwise it is a dead
-         * click for anyone standing inside an article. */
-        onTab={(v) => {
-          setTab(v); setCourseId(null); setLessonId(null); setQuery(''); closeCard();
-        }}
-        onPickerOpen={() => setPickerOpen(v => !v)}
-        onPickerClose={() => setPickerOpen(false)}
-        /* Switching portal switches audience, catalog scope and requester, so it
-         * lands on the new portal's front door. */
-        onPick={(f) => {
-          setPickerOpen(false);
-          setFormId(f.id);
-          setTab('help');
-          navigate('portal', f.slug || f.id);
-        }}
+        onHome={() => goTab('help')}
+        onTab={goTab}
         onToggleTheme={toggle}
       />
 
@@ -1584,9 +2209,9 @@ export default function Portal({ route }) {
           container, so the next Tab resumes in the page rather than at the very
           top of the document. */}
       <div ref={scroller} tabIndex={-1} className="flex-1 overflow-auto outline-none">
-        {/* THE HOME PAGE. One screen per door, and each one is STABLE: nothing
+        {/* THE HOME PAGE. One screen per tab, and each one is STABLE: nothing
             below re-renders when the card opens, drills or closes, which is why
-            closing puts you back on the same grid at the same scroll offset. */}
+            closing puts you back on the same page at the same scroll offset. */}
         {tab === 'help' && (
           <>
             <PortalHero
@@ -1599,24 +2224,24 @@ export default function Portal({ route }) {
               results={results}
               onAtom={(hit) => {
                 recordRead(hit.id, 'deflection');
-                openCard([...helpFrames(hit.leaf.id), { type: 'atom', id: hit.id }]);
+                setQuery('');
+                openFrames([...helpTrail(byNode, hit.leaf.id, soleProduct?.id), { type: 'atom', id: hit.id }]);
               }}
               onThing={(hit) => openHelpNode(hit.id)}
-              doors={<DoorCards facts={doorFacts} onOpen={openDoor} />}
+              doors={<DoorCards facts={doorFacts} help={helpDoor} services={servicesDoor} />}
             />
 
-            {/* The space under the doors belongs to the person, not the catalog.
-                A grid of products was a THIRD route into a drill both doors
-                already open, and it pushed the one thing a returning requester
-                came for — where is my thing — off the screen. */}
+            {/* The space under the doors belongs to the person, not the catalog
+                (docs/decisions.md, 2026-08-17) — and it still does. The doors
+                grew their own first tier; nothing was added here. */}
             <MyWork
               tickets={myTickets}
               approvals={myApprovals}
               blocked={blockedTickets}
               queues={byQueue}
               clocks={clocks}
-              onTicket={(id) => setDetailId(id)}
-              onApproval={(id) => setOpenApprovalId(id)}
+              onTicket={openRequest}
+              onApproval={openApprovalCard}
             />
           </>
         )}
@@ -1633,15 +2258,18 @@ export default function Portal({ route }) {
               results={results}
               onAtom={(hit) => {
                 recordRead(hit.id, 'deflection');
-                openCard([...serviceFrames(hit.leaf.id), { type: 'atom', id: hit.id }]);
+                setQuery('');
+                openFrames([...serviceTrail(svcItems, hit.leaf.id, soleCategory?.id), { type: 'atom', id: hit.id }]);
               }}
               onThing={(hit) => openService(hit.id)}
-              doors={<DoorCards facts={doorFacts} onOpen={openDoor} />}
             />
             <ServiceCategoriesScreen
               categories={svcCategories}
               items={svcItems}
+              sole={soleCategory}
+              policies={s.approvalPolicies || []}
               onPick={openCategory}
+              onItem={openService}
             />
           </>
         )}
@@ -1653,49 +2281,35 @@ export default function Portal({ route }) {
             org={org}
             queues={byQueue}
             clocks={clocks}
+            blocked={blockedTickets}
             requester={requester}
-            onOpen={setDetailId}
-            onBrowse={() => { setTab('help'); setQuery(''); }}
+            onOpen={openRequest}
+            onBrowse={() => goTab('help')}
+          />
+        )}
+
+        {tab === 'approvals' && (
+          <ApprovalsScreen
+            waiting={myApprovals}
+            decided={myDecided.filter(ap => !myApprovals.includes(ap))}
+            meId={requester?.id || null}
+            requester={requester}
+            nameOf={nameOf}
+            onOpen={openApprovalCard}
           />
         )}
 
         {tab === 'academy' && (
-          lesson ? (
-            <>
-              <TrailBar
-                crumbs={[{ id: 'a', name: 'Academy' }, { id: 'c', name: course?.title || 'Course' }, { id: 'l', name: lesson.title }]}
-                onNavigate={(crumb, i) => { setLessonId(null); if (i === 0) setCourseId(null); }}
-                onBack={() => setLessonId(null)}
-              />
-              <ReadingScreen
-                atom={lesson}
-                fromCourse={course}
-                onCourseBack={() => setLessonId(null)}
-              />
-            </>
-          ) : course ? (
-            <>
-              <TrailBar
-                crumbs={[{ id: 'a', name: 'Academy' }, { id: 'c', name: course.title }]}
-                onNavigate={() => setCourseId(null)}
-                onBack={() => setCourseId(null)}
-              />
-              <CourseScreen
-                course={course}
-                byKb={byKb}
-                audience={form.audience}
-                onLesson={(id) => { recordRead(id, 'course', course.id); setLessonId(id); }}
-              />
-            </>
-          ) : (
-            <AcademyScreen
-              orgName={orgName}
-              curricula={academyCurricula}
-              courses={academyCourses}
-              byKb={byKb}
-              onCourse={setCourseId}
-            />
-          )
+          <AcademyScreen
+            orgName={orgName}
+            external={external}
+            requester={requester}
+            curricula={academyCurricula}
+            courses={academyCourses}
+            learning={myLearning}
+            byKb={byKb}
+            onCourse={openCourseCard}
+          />
         )}
 
         <PortalFooter
@@ -1703,25 +2317,21 @@ export default function Portal({ route }) {
           orgName={orgName}
           external={external}
           requester={requester}
-          hasAcademy={academyCourses.length > 0}
-          onHelp={() => { setTab('help'); closeCard(); }}
-          onServices={() => { setTab('services'); closeCard(); }}
-          onRequests={() => { setTab('requests'); closeCard(); }}
-          onAcademy={() => { setTab('academy'); closeCard(); }}
+          hasApprovals={tabs.some(x => x.value === 'approvals')}
+          hasAcademy={tabs.some(x => x.value === 'academy')}
+          onTab={goTab}
         />
       </div>
 
       {/* THE CONTAINED CARD. Every level of the drill happens in here, over a
-          home page that never moved — the door, the browse levels, the item, the
-          reading, the request and the receipt. */}
-      {stack.length > 0 && (
+          page that never moved — the browse levels, the item, the reading, the
+          request and the receipt. */}
+      {drilling && (
         <LeafCard
           accent={cardAccent}
           eyebrow={cardEyebrow}
           title={cardTitle}
-          subtitle={cardSubtitle}
           crumbs={crumbs}
-          onCrumb={goToLevel}
           /* Browse levels and the guide player both want the wider measure; prose
              stays near 70 characters where it belongs. */
           wide={browsing || (frameKind === 'atom' && frameAtom?.format === 'guide')}
@@ -1735,12 +2345,15 @@ export default function Portal({ route }) {
               onClose={closeCard}
               backLabel={stack.length > 1 ? 'Back' : 'Back to browse'}
               primary={cardPrimary}
-              resolve={frameAtom ? {
+              /* "Did this resolve your issue?" is the help drill's question.
+                 Under a thing somebody is about to ORDER it asked whether a
+                 buying guide had fixed a fault, and "Yes" ended on "Glad that
+                 sorted it" with the order left behind. */
+              resolve={frameAtom && !ordering ? {
                 onYes: () => onArticleYes(frameAtom.id),
                 onNo: onArticleNo,
               } : null}
-              onRequests={() => { closeCard(); setTab('requests'); }}
-              ticketId={frame?.receipt?.ticketId}
+              onRequests={() => goTab('requests')}
             />
           }
         >
@@ -1751,39 +2364,30 @@ export default function Portal({ route }) {
               subform={frameIntake}
               answers={answers}
               touched={touched}
-              queue={svcQueue || (frameIntake.routing?.queueId ? byQueue.get(frameIntake.routing.queueId) : null)}
+              queue={svcQueue || queueOfHelpForm(frameIntake)}
               defaultQueue={defaultQueue}
               policy={svcPolicy || (s.approvalPolicies || []).find(p => p.id === frameIntake.approvalPolicyId) || null}
               declaredApproval={!!svcPolicy}
               people={people}
               assets={intakeAssets}
               requesterId={requester?.id}
-              onChange={(id, v) => setAnswers(a => ({ ...a, [id]: v }))}
+              onChange={(id, v) => setDraft(d => ({
+                key: intakeKey,
+                answers: { ...(d.key === intakeKey ? d.answers : {}), [id]: v },
+                touched: d.key === intakeKey ? d.touched : false,
+              }))}
             />
-          ) : frameKind === 'receipt' ? (
+          ) : frameKind === 'receipt' && receipt ? (
             <LeafReceipt
-              receipt={frame.receipt}
-              queue={frame.receipt.queueId ? byQueue.get(frame.receipt.queueId) : null}
-              approval={(s.approvals || []).find(a => a.id === frame.receipt.approvalId) || null}
+              receipt={receipt}
+              queue={receipt.queueId ? byQueue.get(receipt.queueId) : null}
+              approval={receipt.approval}
               directory={s.directory || []}
+              onOpen={() => openRequest(receipt.ticketId)}
             />
           ) : frameKind === 'resolved' && frameResolved ? (
             <LeafResolved atom={frameResolved} />
-          ) : frameKind === 'root' && cardKind === 'service' ? (
-            <LeafServiceCategories
-              categories={svcCategories}
-              items={svcItems}
-              onPick={(id) => pushFrame({ type: 'category', id })}
-            />
-          ) : frameKind === 'root' ? (
-            <LeafHelpBrowse
-              level={0}
-              node={null}
-              nodes={products}
-              stats={statsFor}
-              onPick={(n) => pushFrame({ type: 'node', id: n.id })}
-            />
-          ) : frameKind === 'category' ? (
+          ) : frameKind === 'category' && frameCategory ? (
             <LeafServiceItems
               category={frameCategory}
               items={svcItems.filter(i => i.categoryId === frame.id)}
@@ -1799,62 +2403,171 @@ export default function Portal({ route }) {
               queue={svcQueue}
               policy={svcPolicy}
               onAtom={openAtomFrame}
+              onIntake={openIntakeFrame}
             />
-          ) : frameKind === 'node' && frameNode?.node.type !== 'item' ? (
+          ) : frameKind === 'node' && frameNode && frameNode.node.type !== 'item' ? (
             <LeafHelpBrowse
-              level={helpLevel}
-              node={frameNode?.node || null}
-              nodes={frameNode?.node.children || []}
+              node={frameNode.node}
+              nodes={frameNode.node.children || []}
               stats={statsFor}
               onPick={(n) => pushFrame({ type: 'node', id: n.id })}
             />
-          ) : leafHelp ? (
+          ) : frameKind === 'node' && leafHelp ? (
             <LeafHelpItem
               item={leafHelp.node}
               trailText={leafTrail}
               atoms={leafAtoms}
               forms={leafForms}
-              queues={byQueue}
+              general={leafGeneral}
+              queueOf={queueOfHelpForm}
               policies={s.approvalPolicies || []}
               emphasise={emphasise}
               onAtom={openAtomFrame}
               onIntake={openIntakeFrame}
             />
           ) : (
-            /* A frame whose record has gone — an id that no longer resolves after
-               a portal switch. Say so rather than rendering an empty card. */
-            <EmptyState icon={FileQuestion} title="That is no longer published"
-              hint="The thing this card was showing is not in the current portal's scope. Close this and pick again." />
+            /* A frame whose record is not here — an address from another portal,
+               something unpublished since, or a thing this reader may not see.
+               Say so rather than rendering an empty card. */
+            <EmptyState icon={FileQuestion} title="That is not available here"
+              hint="It is not published in this portal, or the link is for a different one. Close this and pick again." />
           )}
         </LeafCard>
       )}
 
-      {/* THE RECORD IS A POP-UP CARD, and it is the SAME card the agent opens.
-          Keyed on the ticket so the reply box empties when a different request
-          is opened rather than carrying half a sentence across records. */}
-      {detailTicket && (
-        <TicketModal
-          key={detailTicket.id}
-          ticket={detailTicket}
-          queue={byQueue.get(detailTicket.queueId) || null}
-          subform={bySf.get(detailTicket.subformId) || null}
+      {/* THE RECORD IS A POP-UP CARD — the same contained card the drill uses,
+          so a request, an approval and a course open the way everything else in
+          the portal does. Keyed on the record so a reply box or a note empties
+          when a different one is opened rather than carrying half a sentence
+          across records. */}
+      {cardKind === 'request' && (openTicket ? (
+        <RequestCard
+          key={openTicket.id}
+          ticket={openTicket}
+          queue={byQueue.get(openTicket.queueId) || null}
+          subform={bySf.get(openTicket.subformId) || null}
           requester={requester}
-          sla={detailSla}
+          blocked={blockedTickets.has(openTicket.id)}
+          sla={openSla}
           businessHours={s.settings?.businessHours || null}
           nameOf={nameOf}
           now={NOW}
-          onClose={() => setDetailId(null)}
+          onList={() => goTab('requests')}
+          onClose={closeCard}
+          returnFocusTo={scroller}
         />
-      )}
+      ) : (
+        <MissingCard accent={entityHue('ticket')} title="That request is not here"
+          hint={`It is not one of ${requester?.name || 'your'}’s requests. It may belong to somebody else, or the link is wrong.`}
+          onClose={closeCard} returnFocusTo={scroller} />
+      ))}
 
-      {openApprovalId && (
-        <ApprovalDecisionCard
-          approvalId={openApprovalId}
+      {cardKind === 'approval' && (openApproval ? (
+        <ApprovalCard
+          key={openApproval.id}
+          approval={openApproval}
           meId={requester?.id || null}
           nameOf={nameOf}
-          onClose={() => setOpenApprovalId(null)}
+          onList={() => goTab('approvals')}
+          onClose={closeCard}
+          returnFocusTo={scroller}
         />
-      )}
+      ) : (
+        <MissingCard accent={entityHue('approval')} title="That decision is not waiting on you"
+          hint={`Nothing by that name is waiting on ${requester?.name || 'you'}, and it is not one they decided.`}
+          onClose={closeCard} returnFocusTo={scroller} />
+      ))}
+
+      {cardKind === 'academy' && (openCourse ? (
+        <AcademyCard
+          course={openCourse}
+          lessonId={stack[1]?.type === 'lesson' ? stack[1].id : null}
+          checkId={stack[1]?.type === 'check' ? stack[1].id : null}
+          byKb={byKb}
+          audience={form.audience}
+          enrollment={myLearning.get(openCourse.id)?.enrollment || null}
+          standing={myLearning.get(openCourse.id)?.standing || null}
+          onList={() => goTab('academy')}
+          onCourse={() => openCourseCard(openCourse.id)}
+          onLesson={(id) => openLesson(openCourse, id)}
+          onCheck={(quizId) => openCheck(openCourse, quizId)}
+          onMarked={(quizId, result) => onCheckMarked(openCourse, quizId, result)}
+          onClose={closeCard}
+          returnFocusTo={scroller}
+        />
+      ) : (
+        <MissingCard accent={entityHue('course')} title="That course is not offered here"
+          hint="It is not published for this portal. Close this and choose from the Academy."
+          onClose={closeCard} returnFocusTo={scroller} />
+      ))}
+    </div>
+  );
+}
+
+/* ==================================================================== *
+ * THE PREVIEW STRIP — everything on screen that a customer would NOT see.
+ *
+ * The portal is the only surface an end user ever opens, and it is shown here
+ * with no admin shell so that it reads as theirs. But three controls on it are
+ * for whoever is demonstrating the product, not for the person it is built
+ * for: which portal is being shown, who it is being read as, and the way back
+ * to the app. They sat in the customer's own bar — two unlabelled dropdowns and
+ * a log-out glyph — with nothing to mark them as scaffolding, and the way back
+ * was covered whenever a card was open (audit 2026-11-27).
+ *
+ * They live here now: one slim strip above the bar, named for what it is, with
+ * every control labelled in words. A card's overlay starts BELOW it (STRIP), so
+ * the way back is never covered — and when a request is on screen the strip
+ * offers the one cross-over a demo needs, that same request on the agent's
+ * desk. That link used to be a button on the customer's own receipt.
+ *
+ * Nothing here is part of the product a requester is given. In a deployment
+ * the strip is not rendered at all.
+ * ==================================================================== */
+
+function PreviewStrip({
+  form, forms, draft, external, requester, people, orgs,
+  pickerOpen, onPickerOpen, onPickerClose, onPick,
+  personOpen, onPersonOpen, onPersonClose, onPerson,
+  deskKey, onDesk, onExit,
+}) {
+  const { t } = useTheme();
+  return (
+    <div className={cx('flex-shrink-0 border-b relative', STRIP.height, LAYOUT.zNestedModal, t.border, t.bgSubtle)}>
+      <div className="w-full h-full px-5 flex items-center gap-2">
+        <span className={cx('flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] flex-shrink-0', t.textMuted)}>
+          <Eye size={ICON.sm} />
+          <span className="hidden md:inline">Portal preview</span>
+        </span>
+
+        {form && (forms || []).length > 1 && (
+          <BrandPicker forms={forms} form={form} open={pickerOpen}
+            onOpen={onPickerOpen} onClose={onPickerClose} onPick={onPick} />
+        )}
+        {requester && (
+          <PersonPicker
+            requester={requester} people={people} orgs={orgs}
+            open={personOpen} onOpen={onPersonOpen} onClose={onPersonClose} onPick={onPerson}
+          />
+        )}
+        {draft && <Chip accent="amber" icon={CircleAlert}>Draft — not published</Chip>}
+        {form && (
+          <span className={cx('hidden xl:block text-[11px] truncate min-w-0', t.textMuted)}>
+            {external ? 'This is what a customer sees.' : 'This is what an employee sees.'}
+          </span>
+        )}
+
+        <span className="flex-1" />
+
+        {deskKey && (
+          <Button variant="ghost" size="xs" iconRight={ArrowRight} onClick={onDesk} className="flex-shrink-0">
+            {deskKey} on the agent’s desk
+          </Button>
+        )}
+        <Button variant="outline" size="xs" icon={ArrowLeft} onClick={onExit} className="flex-shrink-0">
+          Back to RelayHQ
+        </Button>
+      </div>
     </div>
   );
 }
@@ -1864,9 +2577,8 @@ export default function Portal({ route }) {
  * ==================================================================== */
 
 function PortalBar({
-  form, forms, brandIcon, orgName, tabs, tab, requester, org, dark, pickerOpen,
-  people, orgs, personOpen, onPersonOpen, onPersonClose, onPerson,
-  onHome, onTab, onPickerOpen, onPickerClose, onPick, onToggleTheme,
+  form, brandIcon, orgName, tabs, tab, requester, org, dark,
+  onHome, onTab, onToggleTheme,
 }) {
   const { t } = useTheme();
   const Brand = brandIcon;
@@ -1895,22 +2607,25 @@ function PortalBar({
           </span>
         </button>
 
+        {/* THE ONE MENU ROW. This strip is the only thing that changes which
+            page is showing; the doors on the home page open a card and never
+            move it. */}
         <div className="flex-1 flex justify-center min-w-0 overflow-x-auto">
           <SubTabs items={tabs} value={tab} onChange={onTab} className="flex-shrink-0" />
         </div>
 
         <div className="flex items-center gap-2 flex-shrink-0">
-          {forms.length > 1 && (
-            <BrandPicker forms={forms} form={form} open={pickerOpen}
-              onOpen={onPickerOpen} onClose={onPickerClose} onPick={onPick} />
-          )}
           <IconButton icon={dark ? Moon : Sun} label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={onToggleTheme} />
-          <IconButton icon={LogOut} label="Back to the RelayHQ workspace" onClick={() => navigate('workspace')} />
+          {/* Who is signed in, as the customer's own chrome would say it — a
+              label. Changing who that is belongs to the preview strip. */}
           {requester && (
-            <PersonPicker
-              requester={requester} org={org} people={people} orgs={orgs}
-              open={personOpen} onOpen={onPersonOpen} onClose={onPersonClose} onPick={onPerson}
-            />
+            <span className="hidden lg:flex items-center gap-2 pl-1 min-w-0 max-w-[14rem]">
+              <Avatar name={requester.name} size="lg" />
+              <span className="min-w-0 text-left">
+                <span className={cx('block text-xs font-medium leading-tight truncate', t.text)}>{requester.name}</span>
+                {org && <span className={cx('block text-[11px] leading-tight truncate', t.textMuted)}>{org.name}</span>}
+              </span>
+            </span>
           )}
         </div>
       </div>
@@ -1919,9 +2634,30 @@ function PortalBar({
 }
 
 /**
+ * A MENU'S TRIGGER, PRESSED WHILE THE MENU IS OPEN, CLOSES IT.
+ *
+ * The menu dismisses on a press outside itself, and its own trigger is outside
+ * it — so pressing the trigger of an open menu closed it on mousedown and the
+ * click that followed toggled it straight back open. The press remembers
+ * whether the menu was open when it began; if it was, the dismissal has
+ * already done the closing and the click does nothing. A keyboard press has no
+ * mousedown, so it simply toggles.
+ */
+function useMenuTrigger(open, onToggle) {
+  const wasOpen = useRef(false);
+  return {
+    onMouseDown: () => { wasOpen.current = open; },
+    onClick: () => {
+      const skip = wasOpen.current;
+      wasOpen.current = false;
+      if (!skip) onToggle();
+    },
+  };
+}
+
+/**
  * WHO THE PORTAL IS BEING READ AS.
  *
- * The account block in the bar was a label; it is the same block, and it opens.
  * That is the whole mechanism W13.10 needs — the requester stops being a
  * constant, so a Starter founder's ticket is filed against Fernbrook and gets
  * the Starter clock, and the SLA derived at intake has something to derive
@@ -1929,56 +2665,59 @@ function PortalBar({
  * and none is wanted.
  *
  * The hint line carries the fact the switch exists to demonstrate — the plan a
- * customer's clock comes from, the department an internal policy routes on.
+ * customer's clock comes from, the role an internal policy routes on, and, when
+ * somebody has a decision waiting, that they do: an approver who cannot be
+ * found in this list cannot be shown approving anything.
  */
-function PersonPicker({ requester, org, people, orgs, open, onOpen, onClose, onPick }) {
+function PersonPicker({ requester, people, orgs, open, onOpen, onClose, onPick }) {
   const { t } = useTheme();
+  const trigger = useMenuTrigger(open, onOpen);
   const list = people || [];
   const byOrg = new Map((orgs || []).map(o => [o.id, o]));
 
-  const hintFor = (p) => {
-    const home = p.orgId ? byOrg.get(p.orgId) : null;
-    if (home) return joinParts([home.name, home.plan, p.vip ? 'VIP' : null]);
-    return joinParts([p.title, p.department]);
+  const hintFor = ({ person, waiting }) => {
+    const home = person.orgId ? byOrg.get(person.orgId) : null;
+    if (home) return joinParts([home.name, home.plan, person.vip ? 'VIP' : null]);
+    return joinParts([
+      waiting ? `${plural(waiting, 'approval', 'approvals')} waiting` : null,
+      person.title,
+      waiting ? null : person.department,
+    ]);
   };
-
-  const trigger = (
-    <>
-      <Avatar name={requester.name} size="lg" />
-      <span className="min-w-0 text-left">
-        <span className={cx('block text-xs font-medium leading-tight truncate', t.text)}>{requester.name}</span>
-        {org && <span className={cx('block text-[11px] leading-tight truncate', t.textMuted)}>{org.name}</span>}
-      </span>
-    </>
-  );
 
   /* One person in the roster is not a choice, so it stays a label. */
   if (list.length < 2) {
-    return <span className="hidden xl:flex items-center gap-2 pl-2 min-w-0">{trigger}</span>;
+    return (
+      <span className={cx('text-xs truncate min-w-0', t.textSecondary)}>
+        Reading as <strong className={t.text}>{requester.name}</strong>
+      </span>
+    );
   }
 
   return (
-    <div className="relative hidden xl:block">
+    <div className="relative min-w-0">
       <button
-        onClick={onOpen}
+        {...trigger}
         aria-expanded={open}
         aria-label={`Reading as ${requester.name}. Change who is reading this portal.`}
-        className={cx('flex items-center gap-2 pl-2 pr-1 py-1 rounded-lg min-w-0 transition-colors', t.bgHover)}
+        className={cx('flex items-center gap-1.5 pl-2 pr-1.5 h-7 rounded-lg border text-xs min-w-0 max-w-[16rem] transition-colors',
+          t.bgCard, t.borderLight, t.bgHover)}
       >
-        {trigger}
-        <ChevronDown size={ICON.base}
+        <span className={cx('flex-shrink-0', t.textMuted)}>Reading as</span>
+        <span className={cx('font-medium truncate', t.text)}>{requester.name}</span>
+        <ChevronDown size={ICON.sm}
           className={cx('flex-shrink-0 transition-transform', t.textMuted, open && 'rotate-180')} />
       </button>
-      <Menu open={open} onClose={onClose} align="right" width="w-72">
-        <MenuLabel>Reading as</MenuLabel>
-        {list.map(p => (
+      <Menu open={open} onClose={onClose} align="left" width="w-80" className="max-h-[70vh] overflow-y-auto">
+        <MenuLabel>Read the portal as</MenuLabel>
+        {list.map(row => (
           <MenuItem
-            key={p.id}
-            icon={p.orgId ? Building2 : User}
-            label={p.name}
-            hint={hintFor(p)}
-            selected={p.id === requester.id}
-            onClick={() => onPick(p.id)}
+            key={row.person.id}
+            icon={row.waiting ? Stamp : row.person.orgId ? Building2 : User}
+            label={row.person.name}
+            hint={hintFor(row)}
+            selected={row.person.id === requester.id}
+            onClick={() => onPick(row.person.id)}
           />
         ))}
       </Menu>
@@ -1986,23 +2725,41 @@ function PersonPicker({ requester, org, people, orgs, open, onOpen, onClose, onP
   );
 }
 
+/**
+ * WHICH PORTAL IS BEING SHOWN.
+ *
+ * The trigger used to print only the current portal's name — identical to the
+ * brand block beside the logo — so two different controls read the same and
+ * neither said what it did. It names itself now.
+ */
 function BrandPicker({ forms, form, open, onOpen, onClose, onPick }) {
   const { t } = useTheme();
+  const trigger = useMenuTrigger(open, onOpen);
   return (
-    <div className="relative hidden lg:block">
-      <Button variant="outline" size="sm" onClick={onOpen} aria-expanded={open} className="max-w-[13rem]">
-        <span className="truncate">{form.name}</span>
-        <ChevronDown size={ICON.base}
+    <div className="relative min-w-0">
+      <button
+        {...trigger}
+        aria-expanded={open}
+        aria-label={`Portal: ${form.name}. Show a different portal.`}
+        className={cx('flex items-center gap-1.5 pl-2 pr-1.5 h-7 rounded-lg border text-xs min-w-0 max-w-[18rem] transition-colors',
+          t.bgCard, t.borderLight, t.bgHover)}
+      >
+        <span className={cx('flex-shrink-0', t.textMuted)}>Portal</span>
+        <span className={cx('font-medium truncate', t.text)}>{form.name}</span>
+        <ChevronDown size={ICON.sm}
           className={cx('flex-shrink-0 transition-transform', t.textMuted, open && 'rotate-180')} />
-      </Button>
-      <Menu open={open} onClose={onClose} align="right" width="w-72">
-        <MenuLabel>Published portals</MenuLabel>
+      </button>
+      <Menu open={open} onClose={onClose} align="left" width="w-72">
+        <MenuLabel>Show the portal for</MenuLabel>
         {forms.map(f => (
           <MenuItem
             key={f.id}
             icon={f.audience === 'external' ? Building2 : Users}
             label={f.name}
-            hint={f.audience === 'external' ? 'Customer-facing' : 'Employees only'}
+            hint={joinParts([
+              f.audience === 'external' ? 'Customer-facing' : 'Employees only',
+              f.published === false ? 'draft' : null,
+            ])}
             selected={f.id === form.id}
             onClick={() => onPick(f)}
           />
@@ -2124,93 +2881,114 @@ function MyWork({ tickets, approvals, blocked, queues, clocks, onTicket, onAppro
  * internal Approvals module. It answered "here is the record" when the question
  * was "what do you need from me". (Phil, 2026-08-26.)
  *
- * So: a pop-up card over the list, like every other record. It says what is
- * being asked, what it costs, who asked, where the request has got to, and it
- * carries the two buttons that are the entire point. The engine is the one that
- * already runs — `canDecide` and `decide` from src/lib/approvals.js — so a
+ * So: the contained card, like every other record in the portal. It says what
+ * is being asked, what it costs, who asked, where the request has got to, and
+ * it carries the two buttons that are the entire point. The engine is the one
+ * that already runs — `canDecide` and `decide` from src/lib/approvals.js — so a
  * decision made here is the same decision made anywhere else.
+ *
+ * DECIDING IS ANSWERED. Approve and Decline used to close the card and remove
+ * the row, with no confirmation and no record anywhere of what had been
+ * decided. The card now stays on the decision it just took and says what
+ * happens next, and the Approvals tab keeps it under "Decided by you".
  */
-function ApprovalDecisionCard({ approvalId, meId, nameOf, onClose }) {
-  const { t, a } = useTheme();
-  const approval = useStore((st) => (st.approvals || []).find(x => x.id === approvalId) || null);
+function ApprovalCard({ approval, meId, nameOf, onList, onClose, returnFocusTo }) {
+  const { t } = useTheme();
   const [note, setNote] = useState('');
   const hue = entityHue('approval');
-  const c = a(hue);
-
-  if (!approval) return null;
 
   const stage = approval.stages?.[approval.currentStage] || null;
   const mine = meId ? canDecide(approval, meId) : false;
-  const already = stage?.decisions?.find(d => d.approverId === meId) || null;
+  const verdict = myVerdict(approval, meId);
   const prog = progress(approval);
   const ctx = approval.context || {};
   const askedBy = nameOf ? nameOf(approval.requesterId) : null;
+  const waitingOn = (stage?.approverIds || [])
+    .filter(id => id !== approval.requesterId && !(stage.decisions || []).some(d => d.approverId === id))
+    .map(id => nameOf(id))
+    .filter(Boolean);
 
-  /* The money, when there is money — it is the fact a person decides on. */
-  const amount = typeof ctx.amount === 'number' ? ctx.amount
-    : typeof ctx.annualAmount === 'number' ? ctx.annualAmount : null;
+  /* The money, when there is money — it is the fact a person decides on. It
+     lives where the policy that asked for sign-off read it: among the answers,
+     annualised. This looked for it one level up, so the figure a spend approval
+     exists to decide on was never shown. */
+  const figures = [ctx.answers?.annualAmount, ctx.answers?.amount, ctx.annualAmount, ctx.amount];
+  const amount = figures.find(n => typeof n === 'number' && n > 0) ?? null;
 
-  const settle = (verdict) => {
+  const settle = (answer) => {
     patchIn('approvals', approval.id,
-      decide(approval, { approverId: meId, verdict, comment: note.trim() || null, now: nowISO() }));
-    onClose();
+      decide(approval, { approverId: meId, verdict: answer, comment: note.trim() || null, now: nowISO() }));
   };
 
+  /* Where the whole request stands now, in the words of somebody waiting on it. */
+  const outcome = approval.state === 'approved' ? 'Approved — the request goes ahead.'
+    : approval.state === 'rejected' ? 'Declined — the request stops here.'
+    : approval.state === 'cancelled' ? 'Withdrawn before it was decided.'
+    : waitingOn.length ? `Still waiting on ${waitingOn.join(', ')}.`
+    : 'Still being decided.';
+
   return (
-    <Modal
-      open
-      onClose={onClose}
+    <LeafCard
       accent={hue}
-      size="modalMd"
-      icon={Stamp}
+      eyebrow="Approval"
       title={approval.subject || 'A decision is waiting on you'}
       subtitle={askedBy ? `${askedBy} asked for this` : null}
-      footer={
-        mine ? (
-          <>
-            <Button variant="outline" onClick={onClose}>Not now</Button>
-            <span className="flex items-center gap-2">
-              <Button variant="outline" accent="red" icon={ThumbsDown} onClick={() => settle('rejected')}>
-                Decline
-              </Button>
-              <Button variant="grad" accent="emerald" icon={ThumbsUp} onClick={() => settle('approved')}>
-                Approve
-              </Button>
-            </span>
-          </>
-        ) : (
-          <>
-            <span className={cx('text-xs', t.textMuted)}>
-              {already
-                ? `You ${already.verdict === 'approved' ? 'approved' : 'declined'} this already.`
-                : 'This one is not waiting on you.'}
-            </span>
-            <Button variant="outline" onClick={onClose}>Close</Button>
-          </>
-        )
-      }
+      crumbs={[{ name: 'Approvals', go: onList }, { name: approval.subject || 'Approval' }]}
+      levelKey={`approval:${approval.id}:${mine ? 'open' : 'decided'}`}
+      onClose={onClose}
+      returnFocusTo={returnFocusTo}
+      footer={mine ? (
+        <>
+          <Button variant="outline" onClick={onClose}>Not now</Button>
+          <span className="flex items-center gap-2">
+            <Button variant="outline" accent="red" icon={ThumbsDown} onClick={() => settle('rejected')}>
+              Decline
+            </Button>
+            <Button variant="grad" module="portal" icon={ThumbsUp} onClick={() => settle('approved')}>
+              Approve
+            </Button>
+          </span>
+        </>
+      ) : (
+        <>
+          <Button variant="ghost" icon={Stamp} onClick={onList}>See my approvals</Button>
+          <Button variant="grad" module="portal" onClick={onClose}>Done</Button>
+        </>
+      )}
     >
       <div className={DENSITY.rowGap}>
-        {/* What is actually being asked, said in one line before anything else. */}
-        <Banner accent={hue} icon={Stamp}
-          title={mine ? 'You are being asked to approve this' : 'Waiting on somebody else'} />
+        {/* What is actually being asked — or what was answered — said in one
+            line before anything else. */}
+        {mine ? (
+          <Banner accent={hue} icon={Stamp} title="You are being asked to approve this" />
+        ) : verdict ? (
+          <Banner
+            accent={verdict.verdict === 'approved' ? statusMeta('resolved').hue : 'red'}
+            icon={verdict.verdict === 'approved' ? ThumbsUp : ThumbsDown}
+            title={verdict.verdict === 'approved' ? 'You approved this' : 'You declined this'}
+          >
+            {outcome}
+          </Banner>
+        ) : (
+          <Banner accent={hue} icon={Stamp} title="Waiting on somebody else">{outcome}</Banner>
+        )}
 
         {amount != null && (
-          <Panel className={DENSITY.cardPad}>
+          <div className={cx('rounded-xl border', DENSITY.cardPad, t.bgCard, t.border)}>
             <p className={cx('text-xs', t.textMuted)}>What it costs</p>
             <p className={cx('text-2xl font-semibold tabular-nums mt-0.5', t.text)}>
               {'$' + amount.toLocaleString()}
             </p>
-          </Panel>
+          </div>
         )}
 
-        <Panel className={DENSITY.cardPad}>
-          <p className={cx('text-xs mb-2', t.textMuted)}>What you are deciding on</p>
+        <div className={cx('rounded-xl border', DENSITY.cardPad, t.bgCard, t.border)}>
+          <p className={cx('text-xs mb-2', t.textMuted)}>{mine ? 'What you are deciding on' : 'What was decided on'}</p>
           <p className={cx('text-sm font-medium', t.text)}>{approval.subject}</p>
           {approval.policyName && (
             <p className={cx('text-xs mt-1', t.textMuted)}>{approval.policyName}</p>
           )}
-        </Panel>
+        </div>
 
         {/* Where it has got to — one line, not a ladder. The person needs to know
             whether theirs is the last signature, not the shape of the policy. */}
@@ -2220,6 +2998,13 @@ function ApprovalDecisionCard({ approvalId, meId, nameOf, onClose }) {
           {approval.stages?.length > 1 ? ` · step ${approval.currentStage + 1} of ${approval.stages.length}` : ''}
         </p>
 
+        {verdict?.comment && (
+          <div className={cx('rounded-xl border', DENSITY.cardPad, t.bgCard, t.border)}>
+            <p className={cx('text-xs mb-1', t.textMuted)}>What you added</p>
+            <p className={cx('text-sm whitespace-pre-line', t.textSecondary)}>{verdict.comment}</p>
+          </div>
+        )}
+
         {mine && (
           <Field label="Anything to add?" hint="Optional. Whoever raised this will see it.">
             <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)}
@@ -2227,11 +3012,21 @@ function ApprovalDecisionCard({ approvalId, meId, nameOf, onClose }) {
           </Field>
         )}
       </div>
-    </Modal>
+    </LeafCard>
   );
 }
 
-function ApprovalRow({ approval, onOpen }) {
+/** What this person answered on a request, at whichever stage they answered it. */
+function myVerdict(approval, meId) {
+  if (!meId) return null;
+  for (const stg of approval.stages || []) {
+    const mine = (stg.decisions || []).find(d => d.approverId === meId);
+    if (mine) return mine;
+  }
+  return null;
+}
+
+function ApprovalRow({ approval, verdict, onOpen }) {
   const { t, a } = useTheme();
   const hue = entityHue('approval');
   const c = a(hue);
@@ -2241,16 +3036,68 @@ function ApprovalRow({ approval, onOpen }) {
       className={cx('group w-full text-left rounded-xl border flex items-center gap-3 shadow-sm transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-lg',
         DENSITY.rowPad, t.portalCard)}
     >
-      <IconTile icon={Stamp} accent={hue} size="sm" />
+      <IconTile icon={Stamp} accent={verdict ? 'slate' : hue} size="sm" />
       <span className="min-w-0 flex-1">
         <span className={cx('block text-sm font-medium truncate', t.text)}>{approval.subject || 'Approval request'}</span>
-        <span className={cx('block text-xs truncate', t.textMuted)}>Waiting on your decision</span>
+        <span className={cx('block text-xs truncate', t.textMuted)}>
+          {verdict
+            ? joinParts([verdict.verdict === 'approved' ? 'You approved this' : 'You declined this', fmtWhen(verdict.at)])
+            : 'Waiting on your decision'}
+        </span>
       </span>
       <span className="flex items-center gap-2.5 flex-shrink-0">
-        <Chip accent={hue}>Needs you</Chip>
+        {verdict
+          ? <StatusPill status={approval.state} />
+          : <Chip accent={hue}>Needs you</Chip>}
         <ChevronRight size={ICON.md} className={cx('opacity-0 group-hover:opacity-100 transition-opacity', c.fg)} />
       </span>
     </button>
+  );
+}
+
+/* ==================================================================== *
+ * Approvals — the place a decision waits, and stays once it is made.
+ * ==================================================================== */
+
+function ApprovalsScreen({ waiting, decided, meId, requester, onOpen }) {
+  return (
+    <>
+      <PageBand
+        icon={Stamp}
+        hue={entityHue('approval')}
+        eyebrow="Approvals"
+        title={waiting.length
+          ? `${plural(waiting.length, 'approval', 'approvals')} waiting on you`
+          : 'Nothing is waiting on you'}
+        sub={requester ? `Decisions other people need from ${requester.name}.` : null}
+      />
+
+      <div className={cx(WIDE, 'pb-16 space-y-10')}>
+        <section>
+          {waiting.length === 0 ? (
+            <EmptyState icon={Stamp} title="Nothing to decide"
+              hint="When something needs your sign-off it appears here, and on the home page." />
+          ) : (
+            <div className={DENSITY.rowGap}>
+              {waiting.map(ap => (
+                <ApprovalRow key={ap.id} approval={ap} onOpen={() => onOpen(ap.id)} />
+              ))}
+            </div>
+          )}
+        </section>
+
+        {decided.length > 0 && (
+          <section>
+            <SectionHead eyebrow="Decided by you" title={plural(decided.length, 'decision', 'decisions')} />
+            <div className={DENSITY.rowGap}>
+              {decided.map(ap => (
+                <ApprovalRow key={ap.id} approval={ap} verdict={myVerdict(ap, meId)} onOpen={() => onOpen(ap.id)} />
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -2266,6 +3113,11 @@ function ApprovalRow({ approval, onOpen }) {
  * It carries no list of its own any more. A summary of the requester's open
  * work used to hang below the doors, but the full list now owns the space under
  * the hero — a four-row teaser above a complete list is the same rows twice.
+ *
+ * It is a little shorter than it was. The doors beneath it grew their first
+ * tier, and the air came out of the hero rather than out of the requester's
+ * own work underneath: this band is the one place on the page with room to
+ * give.
  */
 function PortalHero({
   door, form, external, orgName, query, onQuery, results,
@@ -2283,24 +3135,24 @@ function PortalHero({
   return (
     <section className="relative">
       <HeroBackdrop />
-      <div className={cx('relative text-center', WIDE, 'pt-16 pb-12 sm:pt-20 sm:pb-14')}>
+      <div className={cx('relative text-center', WIDE, 'pt-10 pb-10 sm:pt-12 sm:pb-12')}>
         <span className={cx('inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] font-semibold uppercase tracking-[0.14em]',
           tint('catalog', dark), t.text)}>
           <Brand size={ICON.sm} />
           {eyebrow}
         </span>
 
-        <h1 className={cx('mt-6 text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight text-balance', t.text)}>
+        <h1 className={cx('mt-4 text-4xl sm:text-5xl font-semibold tracking-tight text-balance', t.text)}>
           {headline}
         </h1>
 
         {sub && (
-          <p className={cx('mt-5 text-base sm:text-lg leading-relaxed max-w-2xl mx-auto text-pretty', t.textSecondary)}>
+          <p className={cx('mt-3 text-base leading-relaxed max-w-3xl mx-auto text-pretty', t.textSecondary)}>
             {sub}
           </p>
         )}
 
-        <div className="mt-9 max-w-2xl mx-auto">
+        <div className="mt-6 max-w-2xl mx-auto">
           <PortalSearch
             size="lg"
             value={query}
@@ -2329,15 +3181,30 @@ function PortalHero({
  *     "I want something"                           → Service Catalog
  *
  * — and then proves it is worth clicking with a fact counted off the seed rather
- * than a promise. They are not tabs and they are not links: both OPEN THE CARD,
- * so the choice costs no page.
+ * than a promise.
+ *
+ * EACH DOOR NOW SHOWS ITS OWN FIRST TIER (R9, approved 2026-11-27). The door
+ * used to be a button that opened a card listing these same rows, which made it
+ * a click spent before the catalog had narrowed at all: an item was four clicks
+ * from this page and a submitted request ten. The rows are on the door, so the
+ * first click is already a choice — Category › Sub-category › Item is three.
+ * Where a portal has a single product or a single category, the door shows that
+ * one's children instead, because a list of one is not a choice either.
+ *
+ * This touches the ruling of 2026-08-17, which took first-tier names off this
+ * page as a THIRD route into a drill both doors already opened. They are not a
+ * third route here: they are the two doors themselves, and the requester's own
+ * work keeps the whole space under them.
+ *
+ * A door is therefore no longer a control. It is a heading with a list under
+ * it, and every row in the list opens the card on that row.
  * ==================================================================== */
 
-function DoorCards({ facts, onOpen }) {
+function DoorCards({ facts, help, services }) {
   return (
-    <div className="mt-10 max-w-4xl mx-auto grid gap-4 sm:grid-cols-2 text-left">
-      <DoorCard door={DOOR.help} fact={facts.help} onOpen={() => onOpen(DOOR.help.kind)} />
-      <DoorCard door={DOOR.services} fact={facts.services} onOpen={() => onOpen(DOOR.services.kind)} />
+    <div className="mt-7 max-w-4xl mx-auto grid gap-4 sm:grid-cols-2 text-left items-start">
+      <DoorCard door={DOOR.help} fact={facts.help} tier={help} />
+      <DoorCard door={DOOR.services} fact={facts.services} tier={services} />
     </div>
   );
 }
@@ -2348,37 +3215,78 @@ function DoorCards({ facts, onOpen }) {
  * which world you are entering before you read the words. The rail is present at
  * rest, not on hover: at rest is when the distinction has to be legible.
  */
-function DoorCard({ door, fact, onOpen }) {
+function DoorCard({ door, fact, tier }) {
   const { t, a } = useTheme();
   const c = a(door.hue);
   const Glyph = door.icon;
   const FactGlyph = door.factIcon;
 
   return (
-    <button
-      onClick={onOpen}
-      className={cx('group relative rounded-3xl border overflow-hidden text-left flex flex-col p-6 sm:p-7 shadow-sm',
-        'transition-transform duration-200 hover:-translate-y-1 hover:shadow-2xl', t.portalCard)}
+    <section
+      aria-label={door.label}
+      className={cx('relative rounded-3xl border overflow-hidden text-left flex flex-col p-5 shadow-sm', t.bgCard, t.border)}
     >
       <span aria-hidden className={cx('absolute inset-x-0 top-0 h-1.5', c.rail)} />
-      <span aria-hidden className={cx('absolute inset-0 rounded-3xl border-2 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity', c.borderStrong)} />
 
-      <span className="flex items-start justify-between gap-3">
-        <span className={cx('w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0', c.softStrong)}>
-          <Glyph size={28} className={c.fg} />
+      <div className="flex items-center gap-3.5">
+        <span className={cx('w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0', c.softStrong)}>
+          <Glyph size={ICON.tile} className={c.fg} />
         </span>
-        <ChevronRight size={ICON.xl}
-          className={cx('mt-3 flex-shrink-0 -translate-x-1 opacity-0 group-hover:opacity-100 group-hover:translate-x-0 transition-all', c.fg)} />
-      </span>
+        <div className="min-w-0">
+          <h2 className={cx('text-lg font-semibold tracking-tight leading-tight', t.text)}>{door.label}</h2>
+          <p className={cx('text-sm font-medium leading-snug', c.fg)}>“{door.question}”</p>
+        </div>
+      </div>
 
-      <span className={cx('mt-5 block text-xl sm:text-2xl font-semibold tracking-tight', t.text)}>
-        {door.label}
-      </span>
-      <span className={cx('mt-1.5 block text-sm font-medium', c.fg)}>“{door.question}”</span>
+      <p className={cx('mt-4 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em]', t.textMuted)}>
+        {tier.title}
+      </p>
+      {tier.rows.length === 0 ? (
+        <p className={cx('text-sm py-2', t.textMuted)}>Nothing has been made available to you here yet.</p>
+      ) : (
+        <ul className="space-y-1">
+          {tier.rows.map(row => (
+            <li key={row.id}><DoorTierRow row={row} /></li>
+          ))}
+        </ul>
+      )}
 
-      <span className={cx('mt-auto pt-5 flex items-center gap-2 text-xs border-t', t.textMuted, t.border)}>
+      <p className={cx('mt-4 pt-3 flex items-center gap-2 text-xs border-t', t.textMuted, t.border)}>
         <FactGlyph size={ICON.xs} className="flex-shrink-0" />
         {fact}
+      </p>
+    </section>
+  );
+}
+
+/**
+ * ONE FIRST-TIER OPTION ON A DOOR.
+ *
+ * A compact cousin of the long pill the card uses: same anatomy — tinted glyph,
+ * name, one quiet fact, a chevron — at a height that lets a door carry five of
+ * them without pushing the requester's own work off the page. The chevron is
+ * drawn twice and cross-faded, for the reason OptionRow gives: an accent class
+ * cannot be put behind `group-hover:` without interpolating it.
+ */
+function DoorTierRow({ row }) {
+  const { t, a } = useTheme();
+  const c = a(row.hue);
+  const Glyph = row.icon;
+  return (
+    <button
+      onClick={row.onOpen}
+      className={cx('group w-full flex items-center gap-3 rounded-xl border px-2.5 py-2 text-left transition-colors', t.portalCard)}
+    >
+      <span className={cx('p-1.5 rounded-lg flex-shrink-0', c.softStrong)}>
+        <Glyph size={ICON.md} className={c.fg} />
+      </span>
+      <span className={cx('flex-1 min-w-0 text-sm font-medium truncate', t.text)}>{row.name}</span>
+      {row.note && <span className={cx('text-[11px] flex-shrink-0 tabular-nums', t.textMuted)}>{row.note}</span>}
+      <span aria-hidden className="relative flex-shrink-0 w-4 h-4">
+        <ChevronRight size={ICON.md}
+          className={cx('absolute inset-0 transition-opacity group-hover:opacity-0', t.textMuted)} />
+        <ChevronRight size={ICON.md}
+          className={cx('absolute inset-0 opacity-0 transition-opacity group-hover:opacity-100', c.fg)} />
       </span>
     </button>
   );
@@ -2641,96 +3549,6 @@ function OptionFact({ icon: Glyph, children, className }) {
   );
 }
 
-/* ==================================================================== *
- * The trail — back and breadcrumbs, for the one journey that is still a PAGE.
- *
- * The academy is a course, not a leaf: a lesson is read at page width with the
- * course sequence around it, so it keeps its own trail bar. Everything the help
- * and service doors used this for now lives in the card header instead.
- * ==================================================================== */
-
-function TrailBar({ crumbs, onNavigate, onBack }) {
-  const { t } = useTheme();
-  return (
-    <div className={cx('sticky top-0 z-20 border-b backdrop-blur-xl', t.border, t.bgSidebar)}>
-      <div className={cx(WIDE, 'py-2.5 flex items-center gap-3')}>
-        <Button variant="outline" size="sm" icon={ArrowLeft} onClick={onBack} className="flex-shrink-0">Back</Button>
-        <div className="min-w-0 flex-1">
-          <Breadcrumbs items={crumbs} onNavigate={onNavigate} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function NodeCard({ node, stats: statsFor, onPick }) {
-  const { t, a } = useTheme();
-  const hue = entityHue(node.type);
-  const c = a(hue);
-  const Glyph = nodeIcon(node);
-  const stats = statsFor(node);
-
-  return (
-    <button
-      onClick={() => onPick(node)}
-      className={cx('group relative text-left rounded-2xl border overflow-hidden p-5 flex flex-col',
-        'flex-1 basis-[18rem] min-w-[16rem] shadow-sm',
-        'transition-transform duration-200 hover:-translate-y-1 hover:shadow-xl', t.portalCard)}
-    >
-      {/* Colour lives in the tile and in a hairline that only appears on hover —
-          never a heavy rail down the side of every card. */}
-      <span aria-hidden className={cx('absolute inset-x-0 top-0 h-1 opacity-0 group-hover:opacity-100 transition-opacity', c.rail)} />
-      <span aria-hidden className={cx('absolute inset-0 rounded-2xl border-2 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity', c.borderStrong)} />
-
-      <span className="flex items-start justify-between gap-3">
-        <IconTile icon={Glyph} accent={hue} size="lg" />
-        <ChevronRight size={ICON.lg}
-          className={cx('mt-2 flex-shrink-0 -translate-x-1 opacity-0 group-hover:opacity-100 group-hover:translate-x-0 transition-all', c.fg)} />
-      </span>
-
-      <span className={cx('mt-4 flex items-center gap-2 flex-wrap')}>
-        <span className={cx('block text-base font-semibold leading-snug text-balance', t.text)}>{node.name}</span>
-        {node.popular && <Chip accent="amber">Popular</Chip>}
-      </span>
-
-      <span className={cx('mt-2 block text-sm leading-relaxed line-clamp-2 min-h-[2.75rem]', t.textSecondary)}>
-        {node.description}
-      </span>
-
-      <span className={cx('mt-auto pt-4 flex items-center gap-x-4 gap-y-1 flex-wrap text-xs border-t', t.textMuted, t.border)}>
-        {node.type === 'product' && stats.children > 0 && (
-          <span className="flex items-center gap-1.5">
-            <Layers size={ICON.xs} />{plural(stats.children, 'category', 'categories')}
-          </span>
-        )}
-        {node.type === 'product' && stats.items > 0 && (
-          <span className="flex items-center gap-1.5">
-            <Circle size={ICON.xs} />{plural(stats.items, 'service', 'services')}
-          </span>
-        )}
-        {node.type === 'subcategory' && stats.children > 0 && (
-          <span className="flex items-center gap-1.5">
-            <Circle size={ICON.xs} />{plural(stats.children, 'service', 'services')}
-          </span>
-        )}
-        {stats.help > 0 && (
-          <span className="flex items-center gap-1.5">
-            <BookOpen size={ICON.xs} />{plural(stats.help, 'answer', 'answers')}
-          </span>
-        )}
-        {stats.intakes > 0 && (
-          <span className="flex items-center gap-1.5">
-            <FileQuestion size={ICON.xs} />{plural(stats.intakes, 'form', 'forms')}
-          </span>
-        )}
-        {node.fulfillment && (
-          <span className="flex items-center gap-1.5"><Clock size={ICON.xs} />{node.fulfillment}</span>
-        )}
-      </span>
-    </button>
-  );
-}
-
 /**
  * ONE CATALOG NODE AS A ROW — product, subcategory or item.
  *
@@ -2771,14 +3589,13 @@ function NodeOptionRow({ node, stats: statsFor, onPick }) {
  * A HELP BROWSE LEVEL, INSIDE THE CARD.
  *
  * A LIST OF CHOICES, SO IT IS A LIST — full-width rows stacked one per line,
- * not a two-up grid of boxes. The home page keeps its browse grid because that
- * is a landing overview of everything; this is "pick one", and it reads top to
- * bottom in a single pass. The step label lives in the card header, so the body
- * only has to say what to do.
+ * not a two-up grid of boxes: this is "pick one", and it reads top to bottom in
+ * a single pass. The step label lives in the card header, so the body only has
+ * to say what to do — and what it says depends on what it is listing.
  */
-function LeafHelpBrowse({ level, node, nodes, stats, onPick }) {
+function LeafHelpBrowse({ node, nodes, stats, onPick }) {
   const { t } = useTheme();
-  const copy = LEVEL_COPY[Math.min(level, 2)];
+  const hint = TIER_HINT[nodes[0]?.type] || TIER_HINT.item;
   return (
     <div className="space-y-5">
       {node?.description && (
@@ -2787,7 +3604,7 @@ function LeafHelpBrowse({ level, node, nodes, stats, onPick }) {
       <div>
         <LeafSectionHead
           title={nodes.length ? 'Choose one' : 'Nothing here yet'}
-          hint={nodes.length ? copy.hint : undefined}
+          hint={nodes.length ? hint : undefined}
         />
         {nodes.length === 0 ? (
           <EmptyState icon={Folder} title="Nothing here yet"
@@ -2882,30 +3699,6 @@ function ServiceItemOptionRow({ item, policy, onPick }) {
   );
 }
 
-/** The service door's first level, inside the card. */
-function LeafServiceCategories({ categories, items, onPick }) {
-  return (
-    <div>
-      <LeafSectionHead title={categories.length ? 'Choose one' : 'Nothing here yet'} />
-      {categories.length === 0 ? (
-        <EmptyState icon={ShoppingCart} title="Nothing to order yet"
-          hint="Nothing has been made available to you here." />
-      ) : (
-        <div className={OPTION_STACK}>
-          {categories.map(cat => (
-            <ServiceCategoryOptionRow
-              key={cat.id}
-              category={cat}
-              items={items.filter(i => i.categoryId === cat.id)}
-              onPick={onPick}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 /** The things in one category, inside the card. */
 function LeafServiceItems({ category, items, policies, onPick }) {
   const { t } = useTheme();
@@ -2935,18 +3728,34 @@ function LeafServiceItems({ category, items, policies, onPick }) {
   );
 }
 
-/** The service categories as the home page's browse grid. */
-function ServiceCategoriesScreen({ categories, items, onPick }) {
+/**
+ * THE SERVICE CATALOG TAB — everything that can be ordered, by category.
+ *
+ * Where a portal offers a single category its items ARE the first tier, here as
+ * on the door: a grid of one card is a click that narrows nothing.
+ */
+function ServiceCategoriesScreen({ categories, items, sole, policies, onPick, onItem }) {
   return (
     <section className={cx(WIDE, 'pb-16')}>
       <SectionHead
-        eyebrow="Browse"
+        eyebrow={sole ? sole.name : 'Browse'}
         title={DOOR.services.pageTitle}
-        hint={DOOR.services.browseHint}
+        hint={sole ? sole.description : DOOR.services.browseHint}
       />
       {categories.length === 0 ? (
         <EmptyState icon={ShoppingCart} title="Nothing to order yet"
           hint="Nothing has been made available to you here." />
+      ) : sole ? (
+        <div className={cx(OPTION_COL, OPTION_STACK)}>
+          {items.filter(i => i.categoryId === sole.id).map(item => (
+            <ServiceItemOptionRow
+              key={item.id}
+              item={item}
+              policy={(policies || []).find(p => p.id === item.approvalPolicyId) || null}
+              onPick={onItem}
+            />
+          ))}
+        </div>
       ) : (
         <div className="flex flex-wrap gap-4 items-stretch">
           {categories.map(cat => (
@@ -3012,17 +3821,26 @@ function ServiceCategoryCard({ category, items, onPick }) {
 /* ==================================================================== *
  * THE CONTAINED CARD
  *
- * v1's shape, in the new language: a fixed, blurred overlay; a centred card with
- * a pinned header (close left, title optically centred, spacer right, and the
- * breadcrumb trail beneath), a scrolling body whose reading column stays near 70
+ * v1's shape, in the new language: a blurred overlay; a centred card with a
+ * pinned header (close left, title optically centred, spacer right, and the
+ * trail beneath), a scrolling body whose reading column stays near 70
  * characters inside the wider card, and a pinned footer carrying Back and the
  * one primary action.
  *
- * IT HOLDS THE WHOLE DRILL, not just the leaf, so the frame must stay perfectly
+ * IT HOLDS A WHOLE DRILL, not just a leaf, so the frame must stay perfectly
  * still while its CONTENT changes. The card is therefore mounted for the life of
  * the journey and only <LeafLevel> is keyed — one continuous surface rather than
  * a stack of dialogs. Motion is per MOTION above: declared entry, held exit,
  * nothing at all under prefers-reduced-motion.
+ *
+ * EVERY RECORD IN THE PORTAL OPENS IN THIS CARD — a request, an approval, a
+ * course and its lessons as well as the drill. They used to open three other
+ * ways (a second kind of dialog with its close on the other side, and a page
+ * with its own Back bar), which was four ways of moving in one module.
+ *
+ * IT STARTS BELOW THE PREVIEW STRIP (STRIP.below). The strip is not part of the
+ * portal, and the way back to the app that lives on it has to stay reachable
+ * while a card is open.
  *
  * It composes rather than reuses <Modal> for two reasons — the header is the v1
  * arrangement rather than the admin one, and the guide viewer wants the full
@@ -3031,7 +3849,7 @@ function ServiceCategoryCard({ category, items, onPick }) {
  * scroll is locked, focus returns to the opener.
  * ==================================================================== */
 
-function LeafCard({ accent, eyebrow, title, subtitle, crumbs, onCrumb, wide, levelKey, onClose, returnFocusTo, footer, children }) {
+function LeafCard({ accent, eyebrow, title, subtitle, crumbs, wide, levelKey, onClose, returnFocusTo, footer, children }) {
   const { t, a } = useTheme();
   const c = a(accent);
   const trail = (crumbs || []).slice(0, -1);
@@ -3041,9 +3859,10 @@ function LeafCard({ accent, eyebrow, title, subtitle, crumbs, onCrumb, wide, lev
 
   useEffect(() => () => { if (exitTimer.current) clearTimeout(exitTimer.current); }, []);
 
-  /* Exit is the entry gesture reversed, and it has to FINISH before the state
-   * that renders this card is torn down — hence the timer. It is cleared on
-   * unmount so a card closed some other way never calls into a dead component. */
+  /* Exit is the entry gesture reversed, and it has to FINISH before the address
+   * that renders this card is rewritten — hence the timer. It is cleared on
+   * unmount so a card closed some other way (the browser's Back, a link) never
+   * calls into a dead component. */
   const requestClose = () => {
     /* Reduced motion means NO motion: close immediately rather than running the
      * same animation faster. */
@@ -3062,12 +3881,11 @@ function LeafCard({ accent, eyebrow, title, subtitle, crumbs, onCrumb, wide, lev
          Fading the overlay fades the blur with it, which is what makes the page
          behind appear to soften rather than to snap out of focus. */
       onMouseDown={(e) => { if (e.target === e.currentTarget) requestClose(); }}
-      className={cx('fixed inset-0 flex items-center justify-center p-4 backdrop-blur-sm overscroll-contain',
-        t.overlay, LAYOUT.zModal,
+      className={cx('fixed inset-x-0 bottom-0 flex items-center justify-center p-4 backdrop-blur-sm overscroll-contain',
+        STRIP.below, t.overlay, LAYOUT.zModal,
         /* A card that is on its way out must not still take clicks. Without
-           this the 160ms exit is a window in which Back, a breadcrumb or the
-           footer action can still fire into a stack that is about to be
-           thrown away. */
+           this the 160ms exit is a window in which Back, a crumb or the footer
+           action can still fire into a card that is about to be thrown away. */
         !reduced && cx('transition-opacity duration-200 ease-out',
           leaving ? 'opacity-0 pointer-events-none' : 'opacity-100 starting:opacity-0'))}
     >
@@ -3084,8 +3902,8 @@ function LeafCard({ accent, eyebrow, title, subtitle, crumbs, onCrumb, wide, lev
       >
         {/* PINNED HEADER. The close control sits left and a spacer of equal width
             sits right, so the title is optically centred rather than merely
-            centred in whatever space is left over. The breadcrumb sits under it
-            — this card holds a whole drill, so where you are has to be legible
+            centred in whatever space is left over. The trail sits under it —
+            this card holds a whole drill, so where you are has to be legible
             without leaving it. */}
         <header className={cx(DENSITY.modalHeaderPad, 'flex-shrink-0 border-b', t.border, c.soft)}>
           <div className="flex items-center gap-3">
@@ -3103,12 +3921,9 @@ function LeafCard({ accent, eyebrow, title, subtitle, crumbs, onCrumb, wide, lev
             </span>
             <span aria-hidden className="w-20 flex-shrink-0" />
           </div>
-          {/* The trail stops one short of where you are. The last crumb is always
-              the level you are on, which the <h2> above already says — printing
-              both put the same words twice in the same header. */}
           {trail.length > 0 && (
             <div className="mt-2.5 flex justify-center">
-              <Breadcrumbs items={trail} onNavigate={(crumb) => onCrumb(crumb.id)} />
+              <CardTrail crumbs={trail} />
             </div>
           )}
         </header>
@@ -3129,6 +3944,52 @@ function LeafCard({ accent, eyebrow, title, subtitle, crumbs, onCrumb, wide, lev
       </div>
     </div>,
     document.body,
+  );
+}
+
+/**
+ * THE CARD'S TRAIL — EVERY CRUMB IS A WAY UP.
+ *
+ * The trail stops one short of where you are: the last crumb is always the level
+ * you are on, which the <h2> above already says, and printing both put the same
+ * words twice in the same header.
+ *
+ * It used to be handed to the shared <Breadcrumbs>, which treats the LAST crumb
+ * it is given as the current page — plain text, aria-current, click ignored. So
+ * the one level the trail could not reach was the one directly above, and at the
+ * first level of a drill its only crumb was dead (audit 2026-11-27). Every crumb
+ * here is above the current level, so every one of them is a control.
+ */
+function CardTrail({ crumbs }) {
+  const { t, a } = useTheme();
+  const c = a('purple');
+  return (
+    <nav className="flex items-center justify-center gap-1.5 flex-wrap text-sm" aria-label="Breadcrumb">
+      {crumbs.map((crumb, i) => (
+        <span key={i} className="flex items-center gap-1.5 min-w-0">
+          {i > 0 && <ChevronRight size={ICON.xs} aria-hidden className={cx('flex-shrink-0', t.textMuted)} />}
+          <button onClick={crumb.go} className={cx('truncate max-w-[16rem] hover:underline', c.fg)}>
+            {crumb.name}
+          </button>
+        </span>
+      ))}
+    </nav>
+  );
+}
+
+/** A card whose record is not this reader's to open, or is not there at all. */
+function MissingCard({ accent, title, hint, onClose, returnFocusTo }) {
+  return (
+    <LeafCard
+      accent={accent}
+      title={title}
+      levelKey="missing"
+      onClose={onClose}
+      returnFocusTo={returnFocusTo}
+      footer={<><span /><Button variant="grad" module="portal" onClick={onClose}>Close</Button></>}
+    >
+      <EmptyState icon={FileQuestion} title={title} hint={hint} />
+    </LeafCard>
   );
 }
 
@@ -3161,7 +4022,7 @@ function LeafLevel({ reduced, children }) {
  * left, the ONE primary action on the right. The gradient lives on that primary
  * action and nowhere else inside the card.
  */
-function LeafFooter({ frame, onBack, onClose, backLabel, primary, resolve, onRequests, ticketId }) {
+function LeafFooter({ frame, onBack, onClose, backLabel, primary, resolve, onRequests }) {
   const { t } = useTheme();
 
   /* Reading an atom: the resolve question rides the footer bar rather than
@@ -3184,17 +4045,15 @@ function LeafFooter({ frame, onBack, onClose, backLabel, primary, resolve, onReq
     );
   }
 
+  /* The receipt's footer is the requester's own: where their requests live,
+   * and Done. The button that opened the internal desk from here — on a
+   * customer's receipt as well as an employee's — is on the preview strip now,
+   * where a demo control belongs. */
   if (frame?.type === 'receipt') {
     return (
       <>
         <Button variant="ghost" icon={Inbox} onClick={onRequests}>See my requests</Button>
-        <div className="flex items-center gap-2">
-          <Button variant="soft" accent="teal" icon={ArrowRight}
-            onClick={() => navigate('workspace', 'tickets', ticketId)}>
-            Open it in the agent workspace
-          </Button>
-          <Button variant="grad" module="portal" onClick={onClose}>Done</Button>
-        </div>
+        <Button variant="grad" module="portal" onClick={onClose}>Done</Button>
       </>
     );
   }
@@ -3224,7 +4083,7 @@ function LeafFooter({ frame, onBack, onClose, backLabel, primary, resolve, onReq
  * Level 1 — the item, help above forms
  * ==================================================================== */
 
-function LeafHelpItem({ item, trailText, atoms, forms, queues, policies, emphasise, onAtom, onIntake }) {
+function LeafHelpItem({ item, trailText, atoms, forms, general, queueOf, policies, emphasise, onAtom, onIntake }) {
   const { t } = useTheme();
 
   return (
@@ -3245,8 +4104,8 @@ function LeafHelpItem({ item, trailText, atoms, forms, queues, policies, emphasi
       </div>
 
       {/* HELP FIRST. This ordering is the deflection mechanic: the answers are
-          rendered above the intakes on every item, every time, and nothing in
-          the portal can reorder it. Do not move the forms block above this. */}
+          rendered above the request forms on every item, every time, and nothing
+          in the portal can reorder it. Do not move the forms block above this. */}
       {atoms.length > 0 && (
         <section>
           <LeafSectionHead
@@ -3259,21 +4118,28 @@ function LeafHelpItem({ item, trailText, atoms, forms, queues, policies, emphasi
         </section>
       )}
 
+      {/* AN ITEM ALWAYS HAS A NEXT STEP. 47 of the 197 items an employee could
+          reach ended here on a blue banner and a Back button (plan.md W9.1).
+          Where an item has no request form of its own, `forms` is the portal's
+          general one, and it says so in the heading rather than pretending to
+          be a form written for this fault. */}
       {forms.length > 0 ? (
         <section>
           <LeafSectionHead
-            eyebrow="Still stuck?"
-            title={forms.length > 1 ? 'Tell us what you need' : 'Raise a request'}
+            eyebrow={general && !atoms.length ? 'Nothing written up for this yet' : 'Still stuck?'}
+            title={general ? 'Tell us in your own words'
+              : forms.length > 1 ? 'Tell us what you need' : 'Raise a request'}
           />
           {emphasise && (
-            <Banner accent={entityHue('ticket')} icon={MessageSquare} title="Pick the one that fits" className="mb-3" />
+            <Banner accent={entityHue('ticket')} icon={MessageSquare}
+              title={forms.length > 1 ? 'Pick the one that fits' : 'This is the way to raise it'} className="mb-3" />
           )}
           <div className={OPTION_STACK}>
             {forms.map(f => (
               <LeafIntakeRow
                 key={f.id}
                 subform={f}
-                queue={f.routing?.queueId ? queues.get(f.routing.queueId) : null}
+                queue={queueOf(f)}
                 policy={policies.find(p => p.id === f.approvalPolicyId) || null}
                 emphasise={emphasise}
                 onStart={() => onIntake(f.id)}
@@ -3360,7 +4226,7 @@ function LeafIntakeRow({ subform, queue, policy, emphasise, onStart }) {
  * catalog's version of putting the answer above the intake.
  * ==================================================================== */
 
-function LeafServiceItem({ item, categoryName, atoms, subform, queue, policy, onAtom }) {
+function LeafServiceItem({ item, categoryName, atoms, subform, queue, policy, onAtom, onIntake }) {
   const { t } = useTheme();
   const price = fmtMoney(item.price) || 'No charge';
   const recurring = fmtRecurring(item);
@@ -3422,13 +4288,17 @@ function LeafServiceItem({ item, categoryName, atoms, subform, queue, policy, on
             title={subform.name}
             hint={subform.description}
           />
-          <div className={cx('rounded-xl border flex items-center gap-3', DENSITY.rowPad, t.portalCard)}>
+          {/* It looked like a row and was not one: the form opened only from the
+              footer. A thing drawn as a control is a control. */}
+          <button onClick={() => onIntake(subform.id)}
+            className={cx('group w-full text-left rounded-xl border flex items-center gap-3', DENSITY.rowPad, t.portalCard)}>
             <IconTile icon={FileQuestion} accent={entityHue('subform')} size="sm" />
-            <p className={cx('text-xs flex-1 min-w-0', t.textSecondary)}>
+            <span className={cx('text-xs flex-1 min-w-0', t.textSecondary)}>
               {plural(fields, 'question', 'questions')}
               {conditional ? ` · ${conditional} conditional` : ''}
-            </p>
-          </div>
+            </span>
+            <ChevronRight size={ICON.md} className={cx('flex-shrink-0', t.textMuted)} />
+          </button>
         </section>
       ) : (
         <Banner accent="amber" icon={CircleAlert} title="No request form attached — nothing to submit yet" />
@@ -3495,57 +4365,6 @@ function LeafReading({ atom }) {
 
       {guide ? <GuideBody atom={atom} /> : <ArticleBody atom={atom} />}
     </div>
-  );
-}
-
-/**
- * The academy still reads a lesson as a page — it is a course, not a leaf.
- *
- * Same rule as the card reader: this is still the portal, so the view count,
- * the objective panel and the "also a lesson in" banner are not here either.
- * The reader already knows they are in a course — the trail bar says so and the
- * footer below links back to it — and the lesson's objective is what the course
- * page prints under every lesson in the module list, which is where somebody
- * chooses what to read next.
- */
-function ReadingScreen({ atom, fromCourse, onCourseBack }) {
-  const { t } = useTheme();
-  const guide = atom.format === 'guide';
-
-  return (
-    <>
-      <PageBand
-        icon={guide ? LayoutGrid : BookOpen}
-        hue={entityHue(guide ? 'guide' : 'article')}
-        eyebrow={guide ? 'Guide' : 'Article'}
-        title={atom.title}
-        sub={atom.summary}
-        meta={<>
-          {atom.minutes ? <Chip accent="slate" icon={Clock}>{atom.minutes} min read</Chip> : null}
-          {atom.helpfulYes ? (
-            <Chip accent={statusMeta('resolved').hue} icon={ThumbsUp}>
-              {atom.helpfulYes.toLocaleString()} found this helpful
-            </Chip>
-          ) : null}
-          {atom.updatedAt && <span className={cx('text-xs', t.textMuted)}>Updated {fmtWhen(atom.updatedAt)}</span>}
-        </>}
-      />
-
-      <div className={cx(guide ? WIDE : READ, 'pb-16 space-y-6')}>
-        {guide ? <GuideBody atom={atom} /> : <ArticleBody atom={atom} />}
-
-        {fromCourse && (
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <span className={cx('text-sm', t.textMuted)}>
-              Lesson from <strong className={t.text}>{fromCourse.title}</strong>
-            </span>
-            <Button variant="soft" accent={entityHue('course')} icon={ArrowLeft} onClick={onCourseBack}>
-              Back to the course
-            </Button>
-          </div>
-        )}
-      </div>
-    </>
   );
 }
 
@@ -4037,7 +4856,7 @@ function MultiOption({ label, selected, onToggle }) {
  * that makes an order different from a help request — who it now waits on.
  * ==================================================================== */
 
-function LeafReceipt({ receipt, queue, approval, directory }) {
+function LeafReceipt({ receipt, queue, approval, directory, onOpen }) {
   const { t, a } = useTheme();
   const c = a(statusMeta('resolved').hue);
   const prog = approval ? progress(approval) : null;
@@ -4065,8 +4884,18 @@ function LeafReceipt({ receipt, queue, approval, directory }) {
               ? `Your order for ${receipt.serviceName} has been logged and is on its way to the team that fulfils it.`
               : 'Your request has been logged and is on its way to the right team.')}
         </p>
-        <p className={cx('mt-6 text-4xl font-semibold tracking-tight tabular-nums', t.text)}>{receipt.key}</p>
+        {/* The reference IS the request, so it opens it. It was a number to
+            copy down and go looking for. */}
+        <button onClick={onOpen} aria-label={`Open request ${receipt.key}`}
+          className={cx('mt-6 text-4xl font-semibold tracking-tight tabular-nums hover:underline', t.text)}>
+          {receipt.key}
+        </button>
         <p className={cx('text-sm mt-1.5', t.textMuted)}>{receipt.title}</p>
+        <p className="mt-3">
+          <Button variant="soft" accent={entityHue('ticket')} size="sm" icon={Inbox} onClick={onOpen}>
+            Open this request
+          </Button>
+        </p>
       </div>
 
       {receipt.fellBack ? (
@@ -4119,8 +4948,15 @@ function LeafReceipt({ receipt, queue, approval, directory }) {
  * My requests
  * ==================================================================== */
 
-function RequestsScreen({ tickets, orgTickets, org, queues, clocks, requester, onOpen, onBrowse }) {
-  const { t } = useTheme();
+function RequestsScreen({ tickets, orgTickets, org, queues, clocks, blocked, requester, onOpen, onBrowse }) {
+  /* THE SAME COUNT AND THE SAME SPLIT AS THE HOME PAGE. This tab said "2
+     requests on the go" where the home page said "1" for the same person,
+     because it counted closed ones and listed them mixed in; and its rows never
+     said a request was waiting on an approval, where the home page's did. One
+     person, one answer, on both screens. */
+  const done = ['resolved', 'closed', 'cancelled'];
+  const open = tickets.filter(tk => !done.includes(tk.status));
+  const closed = tickets.filter(tk => done.includes(tk.status));
 
   return (
     <>
@@ -4128,7 +4964,7 @@ function RequestsScreen({ tickets, orgTickets, org, queues, clocks, requester, o
         icon={Inbox}
         hue={entityHue('ticket')}
         eyebrow="My requests"
-        title={tickets.length ? `${plural(tickets.length, 'request', 'requests')} on the go` : 'Nothing open'}
+        title={open.length ? `${plural(open.length, 'request', 'requests')} on the go` : 'Nothing on the go'}
         sub={requester
           ? `Everything ${requester.name} has raised through this portal.`
           : 'Everything you have raised through this portal.'}
@@ -4137,17 +4973,32 @@ function RequestsScreen({ tickets, orgTickets, org, queues, clocks, requester, o
       <div className={cx(WIDE, 'pb-16 space-y-10')}>
         <section>
           {tickets.length === 0 ? (
-            <EmptyState icon={Inbox} title="Nothing open"
+            <EmptyState icon={Inbox} title="Nothing raised yet"
               action={<Button variant="grad" module="portal" onClick={onBrowse}>Browse the help centre</Button>} />
+          ) : open.length === 0 ? (
+            <EmptyState icon={Inbox} title="Nothing on the go"
+              hint="Everything you raised has been closed. It is listed below." />
           ) : (
             <div className={DENSITY.rowGap}>
-              {tickets.map(tk => (
+              {open.map(tk => (
                 <RequestRow key={tk.id} ticket={tk} queue={queues.get(tk.queueId)}
-                  clock={clocks?.get(tk.id)} onOpen={() => onOpen(tk.id)} />
+                  clock={clocks?.get(tk.id)} blocked={blocked?.has(tk.id)} onOpen={() => onOpen(tk.id)} />
               ))}
             </div>
           )}
         </section>
+
+        {closed.length > 0 && (
+          <section>
+            <SectionHead eyebrow="Closed" title={plural(closed.length, 'request', 'requests')} />
+            <div className={DENSITY.rowGap}>
+              {closed.map(tk => (
+                <RequestRow key={tk.id} ticket={tk} queue={queues.get(tk.queueId)} muted
+                  onOpen={() => onOpen(tk.id)} />
+              ))}
+            </div>
+          </section>
+        )}
 
         {orgTickets.length > 0 && (
           <section>
@@ -4430,7 +5281,22 @@ function clockNote(ticket, resolved, now) {
   return { hue: c.hue, text: c.headline };
 }
 
-function TicketModal({ ticket, queue, subform, requester, sla, businessHours, nameOf, now, onClose }) {
+/**
+ * ONE OF MY REQUESTS, IN THE CONTAINED CARD.
+ *
+ * It opened in the admin app's dialog — close on the other side, a different
+ * footer, a second way of moving in a portal that already had a card. It is the
+ * portal's own card now, like the drill it was raised from.
+ *
+ * THE REPLY BOX IS THE FOOTER. Writing back is the one thing a person does on
+ * this card, and it sat at the very bottom of a scroll, under the facts and
+ * every message: the action was the last thing on the page. Pinned, it is there
+ * on arrival however long the conversation has become.
+ */
+function RequestCard({
+  ticket, queue, subform, requester, blocked, sla, businessHours, nameOf, now,
+  onList, onClose, returnFocusTo,
+}) {
   const { t, a } = useTheme();
   const [reply, setReply] = useState('');
 
@@ -4443,9 +5309,9 @@ function TicketModal({ ticket, queue, subform, requester, sla, businessHours, na
     : [];
 
   /* PUBLIC ONLY, AND THAT IS THE WHOLE DIFFERENCE BETWEEN THE TWO CARDS.
-     The agent's card and this one are the same card; an internal note is the
-     one thing this audience does not get. Everything else on screen —
-     the clock, the facts, the conversation, the reply — is identical. */
+     The agent's card and this one show the same record; an internal note is the
+     one thing this reader does not get. Everything else on screen — the
+     clock, the facts, the conversation, the reply — is identical. */
   const messages = (ticket.comments || [])
     .filter(c => !c.internal)
     .slice()
@@ -4496,31 +5362,42 @@ function TicketModal({ ticket, queue, subform, requester, sla, businessHours, na
   ].filter(Boolean);
 
   return (
-    <Modal
-      open
-      onClose={onClose}
+    <LeafCard
       accent={entityHue('ticket')}
-      size="modalMd"
-      icon={Inbox}
+      eyebrow={ticket.key || 'Request'}
       title={ticket.title}
-      subtitle={joinParts([ticket.key, `raised ${fmtWhen(ticket.createdAt)}`])}
-      footer={<>
-        <span className={cx('text-xs truncate', t.textMuted)}>
-          {joinParts([statusMeta(ticket.status).label, ticket.updatedAt ? `updated ${fmtWhen(ticket.updatedAt)}` : null])}
-        </span>
-        <div className="flex items-center gap-2 flex-shrink-0">
-          <Button variant="outline" onClick={onClose}>Close</Button>
-          <Button variant="grad" module="portal" icon={Send} disabled={!reply.trim()} onClick={send}>
+      subtitle={joinParts([
+        `raised ${fmtWhen(ticket.createdAt)}`,
+        ticket.updatedAt ? `updated ${fmtWhen(ticket.updatedAt)}` : null,
+      ])}
+      crumbs={[{ name: 'My requests', go: onList }, { name: ticket.key || 'Request' }]}
+      levelKey={`request:${ticket.id}`}
+      onClose={onClose}
+      returnFocusTo={returnFocusTo}
+      footer={
+        <div className="w-full flex items-end gap-3">
+          <Textarea
+            accent={entityHue('ticket')}
+            rows={2}
+            className="flex-1 min-w-0"
+            value={reply}
+            onChange={(e) => setReply(e.target.value)}
+            aria-label="Reply"
+            placeholder="Anything that helps — what changed, what you have already tried."
+          />
+          <Button variant="grad" module="portal" icon={Send} disabled={!reply.trim()} onClick={send}
+            className="flex-shrink-0">
             {finished ? 'Reply and reopen' : 'Send reply'}
           </Button>
         </div>
-      </>}
+      }
     >
       <div className="space-y-5">
         <div className="flex items-center gap-2 flex-wrap">
           <StatusPill status={ticket.status} />
           <PriorityFlag priority={ticket.priority} />
           {queue && <Chip accent="gray" icon={Users}>{queue.name}</Chip>}
+          {blocked && <Chip accent={entityHue('approval')} icon={Stamp}>Waiting on an approval</Chip>}
         </div>
 
         {/* ONE LINE, and it is a state rather than a policy (Phil, 2026-08-26).
@@ -4580,26 +5457,14 @@ function TicketModal({ ticket, queue, subform, requester, sla, businessHours, na
               ))}
             </div>
           )}
-        </div>
-
-        <div>
-          <GroupLabel>Reply</GroupLabel>
-          <Textarea
-            accent={entityHue('ticket')}
-            rows={3}
-            className="mt-1.5"
-            value={reply}
-            onChange={(e) => setReply(e.target.value)}
-            placeholder="Anything that helps — what changed, what you have already tried."
-          />
           {finished && (
-            <p className={cx('text-xs mt-1.5', t.textMuted)}>
-              Sending this opens the request again and puts it back in front of the team.
+            <p className={cx('text-xs mt-3', t.textMuted)}>
+              This request is closed. Replying opens it again and puts it back in front of the team.
             </p>
           )}
         </div>
       </div>
-    </Modal>
+    </LeafCard>
   );
 }
 
@@ -4618,11 +5483,32 @@ function MessageBubble({ message, who, mine }) {
 }
 
 /* ==================================================================== *
- * Academy — the same atoms, sequenced for customers
+ * Academy — the same atoms, sequenced, for whoever is signed in
+ *
+ * A course is a list, and a course opens as the contained card: it lists its
+ * lessons, a lesson plays in the same card with the next one a press away, and
+ * a knowledge check is taken there too. It used to be the one part of the
+ * portal that replaced the page — a course page, then a lesson page, each with
+ * its own Back bar and no way from one lesson to the next but back and down
+ * again (plan.md W15.6).
+ *
+ * WHERE A LEARNER HAS GOT TO IS SHOWN. That is not the announcement the help
+ * drill deliberately leaves out (docs/decisions.md, 2026-08-23): there the
+ * reader arrived holding a problem and is not told an answer is taught
+ * somewhere. Here they came to be taught, and how far they are is the first
+ * thing they are looking for. It was computed and drawn nowhere.
  * ==================================================================== */
 
-function AcademyScreen({ orgName, curricula, courses, byKb, onCourse }) {
+function AcademyScreen({ orgName, external, requester, curricula, courses, learning, byKb, onCourse }) {
   const { t } = useTheme();
+  /* What is on this person's plate — a course somebody assigned them or one
+     they have begun, which is to say one they are enrolled on — ahead of
+     everything else that is merely open to them. A course in the second list
+     can still show lessons read: an answer read in the help centre IS the
+     lesson, and the learner is owed the credit for it wherever they see the
+     course. */
+  const mine = courses.filter(c => !!learning.get(c.id)?.enrollment);
+  const rest = courses.filter(c => !mine.includes(c));
 
   return (
     <>
@@ -4631,58 +5517,121 @@ function AcademyScreen({ orgName, curricula, courses, byKb, onCourse }) {
         hue={entityHue('curriculum')}
         eyebrow="Academy"
         title={`${orgName} Academy`}
+        sub={requester ? `The courses open to ${requester.name}.` : null}
       />
 
       <div className={cx(WIDE, 'pb-16 space-y-10')}>
-        {curricula.length > 0 && (
-          <section className="space-y-4">
-            {curricula.map(cur => (
-              <Panel
-                key={cur.id}
-                icon={Award}
-                accent={entityHue('curriculum')}
-                title={cur.name}
-                subtitle={cur.certificateName ? `Certificate: ${cur.certificateName}` : undefined}
-                action={cur.targetDays ? <Chip accent={entityHue('curriculum')} icon={Clock}>{cur.targetDays} days</Chip> : null}
-              >
-                <div className="p-5 space-y-3">
-                  <p className={cx('text-sm leading-relaxed', t.textSecondary)}>{cur.summary}</p>
-                  <ChipGroup
-                    accent={entityHue('course')}
-                    icon={BookMarked}
-                    max={4}
-                    /* The courses this portal actually offers, not every course
-                     * the curriculum names — a chip for a card that is not below
-                     * it is the same broken promise the card itself would be. */
-                    items={(cur.courseIds || []).map(id => courses.find(c => c.id === id)).filter(Boolean)}
-                    render={(c) => c.title}
-                  />
-                </div>
-              </Panel>
-            ))}
+        {courses.length === 0 && (
+          <EmptyState icon={GraduationCap} title="No courses here yet"
+            hint="Nothing has been published for you in this portal." />
+        )}
+
+        {mine.length > 0 && (
+          <section>
+            <SectionHead
+              eyebrow="Your courses"
+              title={plural(mine.length, 'course', 'courses')}
+              hint="Assigned to you, or begun by you."
+            />
+            <div className="flex flex-wrap gap-4 items-stretch">
+              {mine.map(c => (
+                <CourseTile key={c.id} course={c} byKb={byKb} row={learning.get(c.id)} onOpen={() => onCourse(c.id)} />
+              ))}
+            </div>
           </section>
         )}
 
-        <section>
-          <SectionHead
-            eyebrow="Courses"
-            title="Learn it end to end"
-            hint={`${plural(courses.length, 'course is', 'courses are')} open to customers.`}
-          />
-          <div className="flex flex-wrap gap-4 items-stretch">
-            {courses.map(c => <CourseCard key={c.id} course={c} byKb={byKb} onOpen={() => onCourse(c.id)} />)}
-          </div>
-        </section>
+        {rest.length > 0 && (
+          <section>
+            <SectionHead
+              eyebrow={mine.length ? 'Also open to you' : 'Courses'}
+              title="Learn it end to end"
+              hint={`${plural(rest.length, 'course is', 'courses are')} open to ${external ? 'customers' : 'you'}.`}
+            />
+            <div className="flex flex-wrap gap-4 items-stretch">
+              {rest.map(c => (
+                <CourseTile key={c.id} course={c} byKb={byKb} row={learning.get(c.id)} onOpen={() => onCourse(c.id)} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {curricula.length > 0 && courses.length > 0 && (
+          <section className="space-y-4">
+            <SectionHead eyebrow="Learning paths" title="Courses that belong together" className="mb-0" />
+            {curricula.map(cur => {
+              /* The courses this portal actually offers, not every course the
+                 curriculum names — a link to a card that cannot open is the same
+                 broken promise the card itself would be. */
+              const offered = (cur.courseIds || []).map(id => courses.find(c => c.id === id)).filter(Boolean);
+              if (!offered.length) return null;
+              return (
+                <Panel
+                  key={cur.id}
+                  icon={Award}
+                  accent={entityHue('curriculum')}
+                  title={cur.name}
+                  subtitle={cur.certificateName ? `Certificate: ${cur.certificateName}` : undefined}
+                  action={cur.targetDays ? <Chip accent={entityHue('curriculum')} icon={Clock}>{cur.targetDays} days</Chip> : null}
+                >
+                  <div className="p-5 space-y-3">
+                    <p className={cx('text-sm leading-relaxed', t.textSecondary)}>{cur.summary}</p>
+                    {/* They were chips that could not be pressed, naming cards
+                        that could. A course named here opens here. */}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {offered.map(c => (
+                        <Button key={c.id} variant="soft" accent={entityHue('course')} size="xs" icon={BookMarked}
+                          onClick={() => onCourse(c.id)}>
+                          {c.title}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                </Panel>
+              );
+            })}
+          </section>
+        )}
       </div>
     </>
   );
 }
 
-function CourseCard({ course, byKb, onOpen }) {
+/** How far through a course somebody is — a bar, and the count it stands for. */
+function CourseProgress({ standing, enrollment, className }) {
+  const { t, a } = useTheme();
+  const done = a(statusMeta('resolved').hue);
+  const live = a(entityHue('course'));
+  if (!standing) return null;
+  const closed = enrollment?.status === 'passed';
+  const line = closed ? 'Complete'
+    : !standing.done ? (enrollment ? 'Not started' : 'Open to you')
+    : joinParts([
+      `${standing.read} of ${plural(standing.lessons, 'lesson', 'lessons')} read`,
+      standing.checks ? `${standing.passed} of ${plural(standing.checks, 'check', 'checks')} passed` : null,
+    ]);
+  const pct = closed ? 100 : standing.pct;
+  return (
+    <span className={cx('block', className)}>
+      <span className={cx('block h-1.5 rounded-full overflow-hidden', t.trackOff)}
+        role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Course completion">
+        <span className={cx('block h-full rounded-full', closed ? done.solid : live.solid)}
+          style={{ width: `${pct}%` }} />
+      </span>
+      <span className={cx('mt-1.5 flex items-center justify-between gap-2 text-xs', t.textMuted)}>
+        <span className="truncate">{line}</span>
+        <span className="tabular-nums flex-shrink-0">{pct}%</span>
+      </span>
+    </span>
+  );
+}
+
+function CourseTile({ course, byKb, row, onOpen }) {
   const { t, a } = useTheme();
   const c = a(entityHue('course'));
   const lessons = lessonIdsOf(course);
   const minutes = courseMinutes(course, byKb);
+  const enrollment = row?.enrollment || null;
 
   return (
     <button
@@ -4696,13 +5645,21 @@ function CourseCard({ course, byKb, onOpen }) {
 
       <span className="flex items-start justify-between gap-3">
         <IconTile icon={BookMarked} accent={entityHue('course')} size="lg" />
-        {course.certificate && <Chip accent={entityHue('certificate')} icon={Award}>Certificate</Chip>}
+        <span className="flex items-center gap-1.5 flex-wrap justify-end">
+          {enrollment?.certified && <Chip accent={entityHue('certificate')} icon={Award}>Certificate earned</Chip>}
+          {!enrollment?.certified && course.certificate && <Chip accent={entityHue('certificate')} icon={Award}>Certificate</Chip>}
+          {enrollment && enrollment.status !== 'passed' && enrollment.dueAt && (
+            <Chip accent="slate" icon={CalendarClock}>Due {fmtDay(enrollment.dueAt)}</Chip>
+          )}
+        </span>
       </span>
 
       <span className={cx('mt-4 block text-base font-semibold leading-snug text-balance', t.text)}>{course.title}</span>
       <span className={cx('mt-2 block text-sm leading-relaxed line-clamp-2 min-h-[2.75rem]', t.textSecondary)}>
         {course.summary}
       </span>
+
+      <CourseProgress standing={row?.standing} enrollment={enrollment} className="mt-4 mb-4" />
 
       <span className={cx('mt-auto pt-4 flex items-center gap-x-4 gap-y-1 flex-wrap text-xs border-t', t.textMuted, t.border)}>
         <span className="flex items-center gap-1.5"><BookOpen size={ICON.xs} />{plural(lessons.length, 'lesson', 'lessons')}</span>
@@ -4714,82 +5671,241 @@ function CourseCard({ course, byKb, onOpen }) {
 }
 
 /**
- * A COURSE, WITH THE SAME TWO GATES THE HELP CENTRE APPLIES.
+ * A COURSE, ITS LESSONS AND ITS CHECKS — ONE CARD, THREE LEVELS.
  *
- * This path ran `byKb.get(id)` straight through — neither publishedAtom() nor
- * audienceMatch() — so a customer being TRAINED on a fix read a draft atom in
- * full while the customer REPORTING that fault got a blank card. One of
- * crs-customer-admin's seven placements is exactly that.
+ *   the course   its modules, every lesson and check in them, and how far in
+ *   a lesson     the atom, read exactly as the help centre shows it, with the
+ *                next step a press away
+ *   a check      the module's knowledge check, marked on the spot
  *
- * WHAT A GATED-OUT LESSON DOES: it stays on the page as an inert row that says
- * so. Dropping it silently is its own lie — the module would claim four lessons
- * and list three, and the reader would have no way to tell an authoring gap from
- * a course that is simply short. The row names a state, not an explanation, and
- * it says nothing about WHY (draft or wrong audience is editorial state, and a
- * customer is not the audience for it).
+ * The frame is mounted once for all three, so moving from lesson to lesson
+ * changes the content and never the card.
+ *
+ * THE SAME TWO GATES THE HELP CENTRE APPLIES. A lesson this portal may not show
+ * stays on the course as an inert row that says so: dropping it silently is its
+ * own lie — the module would claim four lessons and list three, and the reader
+ * could not tell an authoring gap from a short course. The row names a state,
+ * not an explanation, and it says nothing about WHY (draft or wrong reader is
+ * editorial state, and a learner is not who that is for).
  */
-function CourseScreen({ course, byKb, audience, onLesson }) {
+function AcademyCard({
+  course, lessonId, checkId, byKb, audience, enrollment, standing,
+  onList, onCourse, onLesson, onCheck, onMarked, onClose, returnFocusTo,
+}) {
   const { t } = useTheme();
+  /* The check being taken. Held here because the footer marks it; treated as
+     empty the moment it belongs to a different check. */
+  const [sitting, setSitting] = useState({ id: null, answers: {}, result: null });
+  const taken = sitting.id === checkId ? sitting : { id: checkId, answers: {}, result: null };
+
+  const steps = courseSteps(course);
+  const openLessons = lessonIdsOf(course).filter(id => readableAtom(byKb.get(id), audience));
+  const lesson = lessonId && openLessons.includes(lessonId) ? byKb.get(lessonId) : null;
+  const quiz = checkId ? (course.modules || []).find(m => m.quiz?.id === checkId)?.quiz || null : null;
+  const level = lessonId ? 'lesson' : checkId ? 'check' : 'course';
+  const guide = lesson?.format === 'guide';
+
+  /* What comes after the level on screen: the next thing in the course's own
+     order that this portal can actually open. */
+  const here = steps.findIndex(st => (level === 'lesson' ? st.kind === 'lesson' && st.id === lessonId
+    : st.kind === 'check' && st.id === checkId));
+  const after = here < 0 ? null
+    : steps.slice(here + 1).find(st => st.kind === 'check' || openLessons.includes(st.id)) || null;
+  const take = (st) => (st.kind === 'lesson' ? onLesson(st.id) : onCheck(st.id));
+  const afterLabel = !after ? null : after.kind === 'lesson' ? 'Next lesson' : 'Knowledge check';
+  const afterName = !after ? null
+    : after.kind === 'lesson' ? byKb.get(after.id)?.title
+    : (course.modules || []).find(m => m.quiz?.id === after.id)?.quiz?.title || 'Knowledge check';
+
+  const bar = quiz?.passingScore ?? course.passingScore ?? 80;
+  const questions = quiz?.questions || [];
+  const mark = () => {
+    const result = gradeCheck(questions, taken.answers, bar);
+    setSitting({ id: checkId, answers: taken.answers, result });
+    onMarked(checkId, result);
+  };
+
+  const crumbs = level === 'course'
+    ? [{ name: 'Academy', go: onList }, { name: course.title }]
+    : [{ name: 'Academy', go: onList }, { name: course.title, go: onCourse }, { name: lesson?.title || quiz?.title || 'Lesson' }];
+
   const minutes = courseMinutes(course, byKb);
+  /* "Carry on" is for a course somebody is on. A course nobody has opened can
+     still show lessons read — answers read in the help centre — and it is
+     still theirs to START. */
+  const begun = !!enrollment && !!standing?.started;
+
+  const footer = level === 'course' ? (
+    <>
+      <Button variant="outline" icon={ArrowLeft} onClick={onList}>Back to the Academy</Button>
+      {standing?.next ? (
+        <Button variant="grad" module="portal" size="lg" iconRight={ArrowRight} onClick={() => take(standing.next)}>
+          {begun ? 'Carry on' : 'Start the course'}
+        </Button>
+      ) : (
+        <Button variant="grad" module="portal" onClick={onClose}>Done</Button>
+      )}
+    </>
+  ) : level === 'lesson' ? (
+    <>
+      <Button variant="outline" icon={ArrowLeft} onClick={onCourse}>Back to the course</Button>
+      <span className="flex items-center gap-3 min-w-0">
+        {afterName && <span className={cx('hidden sm:block text-xs truncate max-w-[18rem]', t.textMuted)}>Up next: {afterName}</span>}
+        {after ? (
+          <Button variant="grad" module="portal" size="lg" iconRight={ArrowRight} onClick={() => take(after)}
+            className="flex-shrink-0">
+            {afterLabel}
+          </Button>
+        ) : (
+          <Button variant="grad" module="portal" size="lg" icon={Check} onClick={onCourse} className="flex-shrink-0">
+            Finish
+          </Button>
+        )}
+      </span>
+    </>
+  ) : (
+    <>
+      <Button variant="outline" icon={ArrowLeft} onClick={onCourse}>Back to the course</Button>
+      {!taken.result ? (
+        <Button variant="grad" module="portal" size="lg" icon={ListChecks}
+          disabled={!questions.length || questions.some(question => !(taken.answers[question.id] || []).length)}
+          onClick={mark}>
+          Check my answers
+        </Button>
+      ) : !taken.result.passed ? (
+        <Button variant="solid" accent={entityHue('quiz')} size="lg" icon={RotateCcw}
+          onClick={() => setSitting({ id: checkId, answers: {}, result: null })}>
+          Try again
+        </Button>
+      ) : after ? (
+        <Button variant="grad" module="portal" size="lg" iconRight={ArrowRight} onClick={() => take(after)}>
+          {afterLabel}
+        </Button>
+      ) : (
+        <Button variant="grad" module="portal" size="lg" icon={Check} onClick={onCourse}>Finish</Button>
+      )}
+    </>
+  );
 
   return (
-    <>
-      <PageBand
-        icon={BookMarked}
-        hue={entityHue('course')}
-        eyebrow="Course"
-        title={course.title}
-        sub={course.summary}
-        meta={<>
-          {course.certificate && <Chip accent={entityHue('certificate')} icon={Award}>{course.certificateName || 'Certificate'}</Chip>}
-          <Chip accent="slate" icon={Clock}>{fmtMinutes(minutes) || 'Self-paced'}</Chip>
-          {/* No "N lessons" chip: a chip carries a value, and every lesson is
-              named in the module list directly below. The count belongs to the
-              module headings, not to a pill pretending to be one. */}
-        </>}
-      />
-
-      <div className={cx(MID, 'pb-16 space-y-8')}>
-        {(course.modules || []).map((m, mi) => (
-          <section key={m.id}>
-            <SectionHead eyebrow={`Module ${mi + 1}`} title={m.title} hint={m.summary} />
-            <div className={DENSITY.rowGap}>
-              {(m.lessonIds || []).map(id => {
-                const k = byKb.get(id);
-                if (!k) return null;
-                return (
-                  <LessonRow
-                    key={id}
-                    atom={k}
-                    readable={readableAtom(k, audience)}
-                    onOpen={() => onLesson(id)}
-                  />
-                );
-              })}
-              {m.quiz && (
-                <div className={cx('rounded-xl border flex items-center gap-3', DENSITY.rowPad, t.portalCard)}>
-                  <IconTile icon={ShieldCheck} accent={entityHue('quiz')} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <p className={cx('text-sm font-medium truncate', t.text)}>{m.quiz.title || 'Knowledge check'}</p>
-                    <p className={cx('text-xs', t.textMuted)}>
-                      {plural((m.quiz.questions || []).length, 'question', 'questions')} · pass at {m.quiz.passingScore || course.passingScore || 80}%
-                    </p>
-                  </div>
-                  <EntityTag kind="quiz" />
-                </div>
+    <LeafCard
+      accent={level === 'check' ? entityHue('quiz') : level === 'lesson' ? entityHue(guide ? 'guide' : 'lesson') : entityHue('course')}
+      eyebrow={level === 'course' ? 'Course'
+        : level === 'check' ? 'Knowledge check'
+        : lesson ? `Lesson ${openLessons.indexOf(lessonId) + 1} of ${openLessons.length}` : 'Lesson'}
+      title={level === 'course' ? course.title : level === 'check' ? (quiz?.title || 'Knowledge check') : (lesson?.title || 'Lesson')}
+      crumbs={crumbs}
+      wide={guide}
+      levelKey={`academy:${course.id}:${level}:${lessonId || checkId || ''}`}
+      onClose={onClose}
+      returnFocusTo={returnFocusTo}
+      footer={footer}
+    >
+      {level === 'lesson' ? (
+        lesson ? (
+          <div className="space-y-7">
+            <LeafReading atom={lesson} />
+            {(lesson.check || []).length > 0 && <SelfCheck key={lesson.id} questions={lesson.check} />}
+          </div>
+        ) : (
+          <EmptyState icon={FileQuestion} title="That lesson is not available here"
+            hint="It is not published in this portal. Go back to the course and pick another." />
+        )
+      ) : level === 'check' ? (
+        quiz ? (
+          <div className="space-y-5">
+            {!taken.result ? (
+              <Banner accent={entityHue('quiz')} icon={ListChecks}
+                title={`${plural(questions.length, 'question', 'questions')} · pass at ${bar}%`} />
+            ) : taken.result.passed ? (
+              <Banner accent={statusMeta('resolved').hue} icon={CircleCheck}
+                title={`Passed — ${taken.result.correct} of ${taken.result.total} right`}>
+                {enrollment || begun ? 'Kept against your course.' : null}
+              </Banner>
+            ) : (
+              <Banner accent="amber" icon={CircleAlert}
+                title={`${taken.result.correct} of ${taken.result.total} right — ${bar}% is the pass mark`}>
+                Read what was missed below, then have another go.
+              </Banner>
+            )}
+            <CheckQuestions
+              questions={questions}
+              answers={taken.answers}
+              marked={!!taken.result}
+              onAnswer={(id, picks) => setSitting({ id: checkId, answers: { ...taken.answers, [id]: picks }, result: null })}
+            />
+          </div>
+        ) : (
+          <EmptyState icon={FileQuestion} title="That check is not part of this course" />
+        )
+      ) : (
+        <div className="space-y-7">
+          <div>
+            <p className={cx('text-[15px] leading-relaxed', t.textSecondary)}>{course.summary}</p>
+            <div className="mt-3 flex items-center gap-2 flex-wrap">
+              {course.certificate && (
+                <Chip accent={entityHue('certificate')} icon={Award}>
+                  {enrollment?.certified ? 'Certificate earned' : course.certificateName || 'Certificate'}
+                </Chip>
+              )}
+              <Chip accent="slate" icon={Clock}>{fmtMinutes(minutes) || 'Self-paced'}</Chip>
+              {enrollment && enrollment.status !== 'passed' && enrollment.dueAt && (
+                <Chip accent="slate" icon={CalendarClock}>Due {fmtDay(enrollment.dueAt)}</Chip>
               )}
             </div>
-          </section>
-        ))}
-      </div>
-    </>
+            <CourseProgress standing={standing} enrollment={enrollment} className="mt-4" />
+            {/* A COURSE CLOSES ON EVERY LESSON IT CARRIES, the rule Learning
+                closes on — including one this portal cannot show yet. So a
+                learner can do everything on this card and still not be done,
+                and that has to be said: 100% with no certificate and no
+                reason is the count disagreeing with the outcome. */}
+            {standing?.finished && enrollment?.status !== 'passed' && standing.withheld > 0 && (
+              <Banner accent="amber" icon={Info} title="Everything you can open here is done" className="mt-4">
+                {plural(standing.withheld, 'lesson has', 'lessons have')} not been published here yet.
+                The course is marked complete once {standing.withheld === 1 ? 'it is' : 'they are'} and you have read {standing.withheld === 1 ? 'it' : 'them'}.
+              </Banner>
+            )}
+          </div>
+
+          {(course.modules || []).map((m, mi) => (
+            <section key={m.id}>
+              <LeafSectionHead eyebrow={`Module ${mi + 1}`} title={m.title} hint={m.summary} />
+              <div className={DENSITY.rowGap}>
+                {(m.lessonIds || []).map(id => {
+                  const k = byKb.get(id);
+                  if (!k) return null;
+                  return (
+                    <LessonRow
+                      key={id}
+                      atom={k}
+                      readable={readableAtom(k, audience)}
+                      read={!!standing?.credited.has(id)}
+                      onOpen={() => onLesson(id)}
+                    />
+                  );
+                })}
+                {m.quiz && (
+                  <CheckRow
+                    quiz={m.quiz}
+                    bar={m.quiz.passingScore || course.passingScore || 80}
+                    passed={!!standing?.passedIds.has(m.quiz.id)}
+                    onOpen={() => onCheck(m.quiz.id)}
+                  />
+                )}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+    </LeafCard>
   );
 }
 
-function LessonRow({ atom, readable, onOpen }) {
+function LessonRow({ atom, readable, read, onOpen }) {
   const { t, a } = useTheme();
   const guide = atom.format === 'guide';
   const c = a(entityHue('lesson'));
+  const done = a(statusMeta('resolved').hue);
   const Glyph = guide ? LayoutGrid : BookOpen;
 
   const body = (
@@ -4822,11 +5938,172 @@ function LessonRow({ atom, readable, onOpen }) {
     >
       {body}
       <span className="flex items-center gap-2.5 flex-shrink-0">
+        {read && (
+          <span className={cx('flex items-center gap-1 text-xs font-medium', done.fg)}>
+            <CircleCheck size={ICON.base} />Read
+          </span>
+        )}
         <EntityTag kind={guide ? 'guide' : 'article'} />
         {atom.minutes ? <span className={cx('text-xs tabular-nums', t.textMuted)}>{atom.minutes} min</span> : null}
         <ChevronRight size={ICON.md} className={cx('opacity-0 group-hover:opacity-100 transition-opacity', c.fg)} />
       </span>
     </button>
+  );
+}
+
+/** A module's knowledge check, as a row. It was drawn as one and could not be pressed. */
+function CheckRow({ quiz, bar, passed, onOpen }) {
+  const { t, a } = useTheme();
+  const c = a(entityHue('quiz'));
+  const done = a(statusMeta('resolved').hue);
+  return (
+    <button
+      onClick={onOpen}
+      className={cx('group w-full text-left rounded-xl border flex items-center gap-3 shadow-sm transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-lg',
+        DENSITY.rowPad, t.portalCard)}
+    >
+      <IconTile icon={ShieldCheck} accent={entityHue('quiz')} size="sm" />
+      <span className="min-w-0 flex-1">
+        <span className={cx('block text-sm font-medium truncate', t.text)}>{quiz.title || 'Knowledge check'}</span>
+        <span className={cx('block text-xs', t.textMuted)}>
+          {plural((quiz.questions || []).length, 'question', 'questions')} · pass at {bar}%
+        </span>
+      </span>
+      <span className="flex items-center gap-2.5 flex-shrink-0">
+        {passed && (
+          <span className={cx('flex items-center gap-1 text-xs font-medium', done.fg)}>
+            <CircleCheck size={ICON.base} />Passed
+          </span>
+        )}
+        <EntityTag kind="quiz" />
+        <ChevronRight size={ICON.md} className={cx('opacity-0 group-hover:opacity-100 transition-opacity', c.fg)} />
+      </span>
+    </button>
+  );
+}
+
+/* ==================================================================== *
+ * Knowledge checks
+ *
+ * Two of them, and they are different things. A LESSON carries its own — the
+ * atom's built-in questions, there so a reader can tell whether it landed; it
+ * is for them, and nothing is kept. A MODULE carries the course's assessment,
+ * which is marked against a pass mark and kept on the enrolment.
+ * ==================================================================== */
+
+function CheckQuestions({ questions, answers, marked, onAnswer }) {
+  return (
+    <ol className="space-y-5">
+      {questions.map((question, i) => (
+        <li key={question.id}>
+          <CheckQuestion
+            index={i}
+            question={question}
+            picked={answers[question.id] || []}
+            marked={marked}
+            onPick={(picks) => onAnswer(question.id, picks)}
+          />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function CheckQuestion({ index, question, picked, marked, onPick }) {
+  const { t, a } = useTheme();
+  const chosen = a(entityHue('quiz'));
+  const good = a(statusMeta('resolved').hue);
+  const bad = a('red');
+  const multi = question.type === 'multi';
+  const rightIds = (question.options || []).filter(o => o.correct).map(o => o.id);
+  const right = picked.slice().sort().join(',') === rightIds.slice().sort().join(',');
+
+  const toggle = (id) => {
+    if (marked) return;
+    onPick(multi ? (picked.includes(id) ? picked.filter(x => x !== id) : [...picked, id]) : [id]);
+  };
+
+  return (
+    <div>
+      <p className={cx('text-sm font-medium leading-snug', t.text)}>
+        <span className={cx('tabular-nums mr-1.5', t.textMuted)}>{index + 1}.</span>{question.prompt}
+      </p>
+      {multi && <p className={cx('text-xs mt-0.5', t.textMuted)}>Choose every one that applies.</p>}
+      <div className="mt-2 space-y-1.5">
+        {(question.options || []).map(o => {
+          const on = picked.includes(o.id);
+          const tone = marked
+            ? o.correct ? cx(good.soft, good.borderStrong, good.fgOnSoft)
+              : on ? cx(bad.soft, bad.borderStrong, bad.fgOnSoft)
+              : cx(t.bgCard, t.border, t.textMuted)
+            : on ? cx(chosen.soft, chosen.borderStrong, chosen.fgOnSoft)
+              : cx(t.portalCard, t.textSecondary);
+          return (
+            <button
+              key={o.id}
+              onClick={() => toggle(o.id)}
+              aria-pressed={on}
+              disabled={marked}
+              className={cx('w-full text-left rounded-xl border px-3 py-2 text-sm flex items-center gap-2.5 transition-colors', tone)}
+            >
+              <span className={cx('w-4 h-4 flex-shrink-0 border flex items-center justify-center',
+                multi ? 'rounded' : 'rounded-full', on || (marked && o.correct) ? 'border-current' : t.borderLight)}>
+                {(on || (marked && o.correct)) && <Check size={ICON.xs} />}
+              </span>
+              <span className="min-w-0 flex-1">{o.label}</span>
+            </button>
+          );
+        })}
+      </div>
+      {marked && question.explanation && (
+        <p className={cx('mt-2 text-xs leading-relaxed', right ? good.fg : t.textSecondary)}>
+          <strong className="font-semibold">{right ? 'Right. ' : 'Not quite. '}</strong>{question.explanation}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * THE LESSON'S OWN CHECK, UNDER THE LESSON.
+ *
+ * It sits BELOW the reading, never through it: the guide carousel is settled
+ * (docs/decisions.md, 2026-08-23) and anything new goes underneath. It is the
+ * reader's own check — answered, marked, and not kept anywhere, which the
+ * heading says.
+ */
+function SelfCheck({ questions }) {
+  const [answers, setAnswers] = useState({});
+  const [marked, setMarked] = useState(false);
+  const ready = questions.every(question => (answers[question.id] || []).length);
+
+  return (
+    <section>
+      <LeafSectionHead
+        eyebrow="Check yourself"
+        title={questions.length > 1 ? 'A few quick questions' : 'One quick question'}
+        hint="For you — nothing here is marked against your course."
+      />
+      <CheckQuestions
+        questions={questions}
+        answers={answers}
+        marked={marked}
+        onAnswer={(id, picks) => setAnswers(prev => ({ ...prev, [id]: picks }))}
+      />
+      <div className="mt-4">
+        {marked ? (
+          <Button variant="soft" accent={entityHue('quiz')} size="sm" icon={RotateCcw}
+            onClick={() => { setAnswers({}); setMarked(false); }}>
+            Clear my answers
+          </Button>
+        ) : (
+          <Button variant="soft" accent={entityHue('quiz')} size="sm" icon={ListChecks}
+            disabled={!ready} onClick={() => setMarked(true)}>
+            Show me how I did
+          </Button>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -4836,8 +6113,7 @@ function LessonRow({ atom, readable, onOpen }) {
  * ==================================================================== */
 
 function PortalFooter({
-  form, orgName, external, requester, hasAcademy,
-  onHelp, onServices, onRequests, onAcademy,
+  form, orgName, external, requester, hasApprovals, hasAcademy, onTab,
 }) {
   const { t } = useTheme();
   return (
@@ -4856,18 +6132,26 @@ function PortalFooter({
         <nav aria-label="Portal">
           <p className={cx('text-[11px] font-semibold uppercase tracking-[0.14em] mb-3', t.textMuted)}>This portal</p>
           <ul className="space-y-2.5">
+            {/* The same places the bar names, in the same order, going to the
+                same addresses. Worded as destinations — "Help centre", not a
+                second control called Get Help. */}
             <li>
-              <button onClick={onHelp} className={cx('text-sm hover:underline', t.textSecondary)}>Get help</button>
+              <button onClick={() => onTab('help')} className={cx('text-sm hover:underline', t.textSecondary)}>Help centre home</button>
             </li>
             <li>
-              <button onClick={onServices} className={cx('text-sm hover:underline', t.textSecondary)}>Service catalog</button>
+              <button onClick={() => onTab('services')} className={cx('text-sm hover:underline', t.textSecondary)}>Everything you can order</button>
             </li>
             <li>
-              <button onClick={onRequests} className={cx('text-sm hover:underline', t.textSecondary)}>My requests</button>
+              <button onClick={() => onTab('requests')} className={cx('text-sm hover:underline', t.textSecondary)}>Requests you have raised</button>
             </li>
+            {hasApprovals && (
+              <li>
+                <button onClick={() => onTab('approvals')} className={cx('text-sm hover:underline', t.textSecondary)}>Decisions waiting on you</button>
+              </li>
+            )}
             {hasAcademy && (
               <li>
-                <button onClick={onAcademy} className={cx('text-sm hover:underline', t.textSecondary)}>Academy</button>
+                <button onClick={() => onTab('academy')} className={cx('text-sm hover:underline', t.textSecondary)}>Courses</button>
               </li>
             )}
           </ul>
