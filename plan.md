@@ -77,6 +77,11 @@ whole thing is live on GitHub Pages with verification gates in CI.
 - [x] W7.1 — CLAUDE.md, plan.md, worklog, decisions
 - [x] W7.2 — Design system playbook
 - [x] W7.3 — README with the product story and local dev instructions
+- [ ] W7.4 — **Roll the journals** — **AC:** `docs/worklog.md` (870+ lines), `docs/decisions.md`
+  (1,130+) and this file (690+) are each past the ~500-line mark of the global rule; the older half
+  of each journal moves to `docs/archive/<name>-<period>.md` with a pointer left behind, order
+  unchanged (oldest first), and this file keeps open and recently closed work only. Noticed
+  2026-11-28; not done in that session because a push would have cancelled a replay being read.
 
 ### E8 — Design refinement, from Phil's review of the live site (2026-08-17)
 - [x] W8.1 — Restore v1's gradient treatment as first-class token roles — **AC:** `moduleGradient()`, `tint()`, `headWash()` in `tokens.js`; no module paints its own gradient
@@ -474,6 +479,8 @@ at Phil's request (same entry).
   (`docs/decisions.md`, last entry of 2026-11-28). **Next:** read the next push's `nav-replay` job;
   two clean runs with the new replayer before the job stops being advisory. Whether a miss should
   also stop the deploy is asked of Phil (H2).
+  **2026-11-28 15:28, `eddeedd`: green on the runner with the new replayer — 1,068 of 1,068.** One
+  clean run of the two.
 - [x] W16.2 (R2) — **One card frame** — **AC:** every record kind registers one card; a row, chip,
   link or search result opens it over the current page; a card opened from a card swaps in with a
   one-step back link; no replayed path ends in another module and none stacks a dialog on a dialog.

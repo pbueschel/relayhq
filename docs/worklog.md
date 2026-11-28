@@ -849,3 +849,18 @@ date) and said to publish once everything was merged and green.
   answers to the round-two questions (ArtifactData, collection `responses`), then W16.18.
 
 - **Held/blocked:** as the entry above. Added: W16.1 stays open with this miss listed against it.
+
+## 2026-11-28 — The replay with the new replayer is green on GitHub (one clean run of two)
+
+- **Changed:** nothing in the product. `eddeedd` (the replayer waits for the page's own content;
+  the publish record) was pushed at 14:52; GitHub's runner passed the six gates, deployed, and its
+  `nav-replay` job reached **1,068 of 1,068** replayable paths across 13 maps (run 46188523136,
+  finished 15:28) — including `catalog.company.card.person`, the path it missed on the push before.
+  That is one clean run with the new replayer; it does not establish what caused the earlier miss.
+- **Next:** read the `nav-replay` job of the push that carries THIS entry (`gh run list --limit 1`,
+  then `gh run view <id> --job <job> --log | grep -A4 -E "nav-check|FAIL"`). If it is also 1,068 of
+  1,068, W16.1's two clean runs are met: apply Phil's answer to H2 (round-two artifact) — by default
+  remove `continue-on-error` so a miss turns the run red, and leave `deploy` needing only `build`.
+  Then his other answers, then W16.18.
+- **Held/blocked:** unchanged — the round-two questions artifact (17 questions), the landing pitch
+  not cleared for sharing, the worktrees in `~/Developer/relayhq-wt/` awaiting H1.
