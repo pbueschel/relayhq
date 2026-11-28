@@ -31,7 +31,7 @@
    "notes": "Click two. The header's centred control is the menu; the address becomes #/projects/prj-mobile-release and the page does not change identity. Was projects.record.project, which swapped to a separate page."
   },
   {
-   "id": "projects.menu.personal-list",
+   "id": "projects.record.personal-list",
    "module": "projects",
    "kind": "view",
    "name": "Menu: the personal list (My Tasks)",
@@ -43,10 +43,10 @@
    "expect_text": "Personal list · owner Alex Rivera",
    "lands_in": "list",
    "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
-   "notes": "Synthetic project id personal-tasks. No Project settings control, no custom fields. Was projects.record.personal-list."
+   "notes": "Synthetic project id personal-tasks. No Project settings control, no custom fields. The id is the audit's; it is a menu choice, not a record, so its kind is view."
   },
   {
-   "id": "projects.menu.back-to-all",
+   "id": "projects.view.back-to-list",
    "module": "projects",
    "kind": "view",
    "name": "Menu: back from a project to All",
@@ -59,7 +59,7 @@
    "expect_text": "4 projects and your personal list",
    "lands_in": "list",
    "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
-   "notes": "Was projects.view.back-to-list, whose control was hidden below 1400px. The menu is always on screen."
+   "notes": "The control used to be hidden below 1400px. The menu is always on screen."
   },
   {
    "id": "projects.view.board",
@@ -1251,7 +1251,7 @@
    "notes": "render-check asserts the same string with ?mc=1."
   },
   {
-   "id": "projects.tenancy.multi-drawing",
+   "id": "projects.view.by-company",
    "module": "projects",
    "kind": "view",
    "name": "Multi-company on: By company is a fifth drawing under All",
