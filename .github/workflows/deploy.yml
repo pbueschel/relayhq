@@ -55,13 +55,6 @@ jobs:
       # Every record opens as a pop-up card within three clicks (test/record-rule.js).
       - name: Record-rule check (headless)
         run: bun test/card-check.js
-      # Every click path in test/nav/, replayed with real mouse presses (audit 2026-11-27, R1).
-      # ADVISORY until one run has proven it on this runner: it was written and proven on
-      # macOS Chrome, and a deploy must not be lost to a font-metric difference. Remove
-      # continue-on-error once a run here is green (plan.md W16.1).
-      - name: Navigation replay (headless, advisory)
-        continue-on-error: true
-        run: bun test/nav-check.js
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
@@ -77,3 +70,21 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Every click path in test/nav/, replayed with real mouse presses (audit 2026-11-27, R1;
+  # plan.md W16.1). Its OWN job, so its ~40 minutes never delay a deploy, and ADVISORY until
+  # one run here has proven it on this runner: it was written and proven on macOS Chrome, and
+  # a deploy must not be lost to a font-metric difference. Once a run is green, drop
+  # continue-on-error and add `needs: nav-replay` to the deploy job.
+  nav-replay:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - name: Navigation replay (headless, advisory)
+        run: bun test/nav-check.js
