@@ -1,0 +1,1255 @@
+{
+ "cluster": "projects",
+ "note": "Phase 3 map for Projects.jsx — the page, the task card and the project card as built on p3/projects. Replaces the projects module of docs/design/nav-audit/maps/clients.json, which stays as the 2026-11-27 record.",
+ "destinations": [
+  {
+   "id": "projects.view.list",
+   "module": "projects",
+   "kind": "view",
+   "name": "Landing: All — every project's tasks, grouped by project",
+   "start": "#/projects",
+   "path": [],
+   "clicks": 0,
+   "expect_text": "4 projects and your personal list",
+   "lands_in": "list",
+   "eval": "({ junk: [...new Set((document.documentElement.outerHTML.replace(/<script[\\s\\S]*?<\\/script>/g, '').match(/undefined|NaN|\\[object Object\\]|\\$\\{/g)) || [])], hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "notes": "The sidebar opens #/projects, which is All. Subtitle: \"4 projects and your personal list · 44 tasks open · 6 overdue\". Six groups, all open; every task is one click from here."
+  },
+  {
+   "id": "projects.menu.project",
+   "module": "projects",
+   "kind": "view",
+   "name": "Menu: a project (Mobile App Release 4.2)",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2"
+   ],
+   "clicks": 1,
+   "expect_text": "Client engagement · Halcyon Clinical · owner Jennifer Lopez",
+   "lands_in": "list",
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "notes": "Click two. The header's centred control is the menu; the address becomes #/projects/prj-mobile-release and the page does not change identity. Was projects.record.project, which swapped to a separate page."
+  },
+  {
+   "id": "projects.menu.personal-list",
+   "module": "projects",
+   "kind": "view",
+   "name": "Menu: the personal list (My Tasks)",
+   "start": "#/projects",
+   "path": [
+    "My Tasks"
+   ],
+   "clicks": 1,
+   "expect_text": "Personal list · owner Alex Rivera",
+   "lands_in": "list",
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "notes": "Synthetic project id personal-tasks. No Project settings control, no custom fields. Was projects.record.personal-list."
+  },
+  {
+   "id": "projects.menu.back-to-all",
+   "module": "projects",
+   "kind": "view",
+   "name": "Menu: back from a project to All",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "All"
+   ],
+   "clicks": 2,
+   "expect_text": "4 projects and your personal list",
+   "lands_in": "list",
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "notes": "Was projects.view.back-to-list, whose control was hidden below 1400px. The menu is always on screen."
+  },
+  {
+   "id": "projects.view.board",
+   "module": "projects",
+   "kind": "view",
+   "name": "A project drawn as a board",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "Board"
+   ],
+   "clicks": 2,
+   "expect_text": "Nothing here",
+   "lands_in": "list",
+   "notes": "A view control in the filter row; not in the address. \"Nothing here\" is the empty Closed column."
+  },
+  {
+   "id": "projects.view.calendar",
+   "module": "projects",
+   "kind": "view",
+   "name": "A project drawn as a month calendar",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "Calendar"
+   ],
+   "clicks": 2,
+   "expect_text": "August 2026",
+   "lands_in": "list"
+  },
+  {
+   "id": "projects.view.timeline",
+   "module": "projects",
+   "kind": "view",
+   "name": "A project drawn as a timeline with dependency arrows",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "Timeline"
+   ],
+   "clicks": 2,
+   "expect_text": "S 2 M 3 T 4 W 5",
+   "lands_in": "list"
+  },
+  {
+   "id": "projects.view.group-by",
+   "module": "projects",
+   "kind": "view",
+   "name": "Regroup a project's tasks (by Assignee)",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "Group · Status",
+    "Assignee"
+   ],
+   "clicks": 3,
+   "expect_text": "Priya Raman",
+   "lands_in": "list",
+   "eval": "({ groups: [...document.querySelectorAll('main button[aria-label^=\"Collapse \"]')].map(b => b.getAttribute('aria-label').slice(9)) })",
+   "notes": "The full name is printed only as a group heading; rows print first names."
+  },
+  {
+   "id": "projects.view.all-group-by",
+   "module": "projects",
+   "kind": "view",
+   "name": "Regroup All (by Status: the four stages every workflow files under)",
+   "start": "#/projects",
+   "path": [
+    "Group · Project",
+    "Status"
+   ],
+   "clicks": 2,
+   "expect_text": "Not started",
+   "lands_in": "list",
+   "notes": "Under All the default grouping is Project. By Status the groups are Not started / Active / Done / Closed, and a Project column appears."
+  },
+  {
+   "id": "projects.view.all-board",
+   "module": "projects",
+   "kind": "view",
+   "name": "All drawn as a board",
+   "start": "#/projects",
+   "path": [
+    "Board"
+   ],
+   "clicks": 1,
+   "expect_text": "Blocked by an unfinished task",
+   "lands_in": "list",
+   "eval": "({ columns: [...document.querySelectorAll('main .w-72')].length, cardsAreButtons: [...document.querySelectorAll('main .w-72 button[type=button]')].length })",
+   "notes": "One column per project; cards cannot be dragged between projects. The expected text is printed only on a board card."
+  },
+  {
+   "id": "projects.view.all-calendar",
+   "module": "projects",
+   "kind": "view",
+   "name": "All drawn as a month calendar",
+   "start": "#/projects",
+   "path": [
+    "Calendar"
+   ],
+   "clicks": 1,
+   "expect_text": "August 2026",
+   "lands_in": "list"
+  },
+  {
+   "id": "projects.view.calendar-more",
+   "module": "projects",
+   "kind": "view",
+   "name": "Open a day that holds more than three tasks",
+   "start": "#/projects",
+   "path": [
+    "Calendar",
+    "aria:Show 1 more on Aug 21"
+   ],
+   "clicks": 2,
+   "expect_text": "Less",
+   "lands_in": "list",
+   "notes": "The overflow used to be the text \"+1\" and the fourth task could not be opened from the calendar."
+  },
+  {
+   "id": "projects.view.all-timeline",
+   "module": "projects",
+   "kind": "view",
+   "name": "All drawn as a timeline",
+   "start": "#/projects",
+   "path": [
+    "Timeline"
+   ],
+   "clicks": 1,
+   "expect_text": "S 2 M 3 T 4 W 5",
+   "lands_in": "list"
+  },
+  {
+   "id": "projects.view.filter",
+   "module": "projects",
+   "kind": "view",
+   "name": "Narrow the list (Due = Overdue)",
+   "start": "#/projects",
+   "path": [
+    "Due",
+    "Overdue"
+   ],
+   "clicks": 2,
+   "expect_text": "6 of 53 shown",
+   "lands_in": "list",
+   "eval": "({ rows: [...document.querySelectorAll('main button[aria-label=\"Mark complete\"]')].length })",
+   "notes": "The option reads Overdue 6, the subtitle reads 6 of 53 shown, and six rows are listed — the same count three ways. Was Delivery = Client engagement on a list of projects."
+  },
+  {
+   "id": "projects.view.filter-assignee",
+   "module": "projects",
+   "kind": "view",
+   "name": "Narrow the list (Assigned to)",
+   "start": "#/projects",
+   "path": [
+    "Assigned to",
+    "Priya Raman"
+   ],
+   "clicks": 2,
+   "expect_text": "10 of 53 shown",
+   "lands_in": "list"
+  },
+  {
+   "id": "projects.view.search",
+   "module": "projects",
+   "kind": "view",
+   "name": "Search the tasks on screen",
+   "start": "#/projects",
+   "path": [
+    "aria:Search 53 tasks",
+    "type:cutover"
+   ],
+   "clicks": 1,
+   "expect_text": "of 53 shown",
+   "lands_in": "list",
+   "requires": [
+    "typing"
+   ]
+  },
+  {
+   "id": "projects.config.columns",
+   "module": "projects",
+   "kind": "config",
+   "name": "Choose List columns (core + custom fields + Show subtasks)",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "Columns"
+   ],
+   "clicks": 2,
+   "expect_text": "Show subtasks",
+   "lands_in": "menu"
+  },
+  {
+   "id": "projects.view.collapse-group",
+   "module": "projects",
+   "kind": "view",
+   "name": "Collapse a project's group under All",
+   "start": "#/projects",
+   "path": [
+    "aria:Collapse CRM Migration"
+   ],
+   "clicks": 1,
+   "expect_text": "4 projects and your personal list",
+   "lands_in": "list",
+   "eval": "({ crmRowStillListed: /Retire legacy API keys/.test(document.querySelector('main').innerText) })"
+  },
+  {
+   "id": "projects.child.task-on-landing",
+   "module": "projects",
+   "kind": "record",
+   "name": "A task, from the landing (the record-rule probe)",
+   "start": "#/projects",
+   "path": [
+    "Retire legacy API keys"
+   ],
+   "clicks": 1,
+   "expect_text": "Work item · CRM Migration",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "notes": "tsk-crm-05. Its card has an address now: #/projects?card=task:tsk-crm-05."
+  },
+  {
+   "id": "projects.child.task-in-project",
+   "module": "projects",
+   "kind": "record",
+   "name": "A task, from its project's list",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "Fix crash on cold start"
+   ],
+   "clicks": 2,
+   "expect_text": "Work item · Mobile App Release 4.2 · Halcyon Clinical",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "notes": "Audit fault 2: this opened nothing. Address #/projects/prj-mobile-release?card=task:tsk-mob-01."
+  },
+  {
+   "id": "projects.child.subtask",
+   "module": "projects",
+   "kind": "record",
+   "name": "A subtask, from its parent's card",
+   "start": "#/projects",
+   "path": [
+    "Field mapping workshop with Sales Ops",
+    "Map opportunity stages to the new pipeline"
+   ],
+   "clicks": 2,
+   "expect_text": "subtask of Field mapping workshop with Sales Ops",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "requires": [
+    "scroll"
+   ],
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "notes": "Card swaps in the frame; the header shows one step back to the parent."
+  },
+  {
+   "id": "projects.child.subtask-parent",
+   "module": "projects",
+   "kind": "record",
+   "name": "From a subtask up to its parent",
+   "start": "#/projects",
+   "path": [
+    "Map opportunity stages to the new pipeline",
+    "Field mapping workshop with Sales Ops"
+   ],
+   "clicks": 2,
+   "expect_text": "2 subtasks",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "notes": "The parent was plain text in the subtitle; it is a link."
+  },
+  {
+   "id": "projects.child.milestone",
+   "module": "projects",
+   "kind": "record",
+   "name": "A milestone",
+   "start": "#/projects",
+   "path": [
+    "Cutover weekend complete"
+   ],
+   "clicks": 1,
+   "expect_text": "Milestone · CRM Migration",
+   "lands_in": "card",
+   "hold_ms": 120
+  },
+  {
+   "id": "projects.child.dependency",
+   "module": "projects",
+   "kind": "record",
+   "name": "A task's dependency (follow Waiting on to the blocking task)",
+   "start": "#/projects",
+   "path": [
+    "Cutover weekend complete",
+    "Data migration dry run #2"
+   ],
+   "clicks": 2,
+   "expect_text": "Blocks Cutover weekend complete",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "requires": [
+    "scroll"
+   ],
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+  },
+  {
+   "id": "projects.child.task-project",
+   "module": "projects",
+   "kind": "record",
+   "name": "From a task to its project",
+   "start": "#/projects",
+   "path": [
+    "Retire legacy API keys",
+    "CRM Migration"
+   ],
+   "clicks": 2,
+   "expect_text": "Where it stands",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "notes": "The project is a link in the task card's header and opens the project card in the frame."
+  },
+  {
+   "id": "projects.child.task-from-board",
+   "module": "projects",
+   "kind": "record",
+   "name": "A task opened from a board card",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "Board",
+    "Fix crash on cold start"
+   ],
+   "clicks": 3,
+   "expect_text": "Work item · Mobile App Release 4.2 · Halcyon Clinical",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "eval": "({ tag: 'see screenshot', hash: location.hash })",
+   "notes": "Board cards are <button>s. Was probe:false — a <div> with pointer handlers."
+  },
+  {
+   "id": "projects.child.task-from-calendar",
+   "module": "projects",
+   "kind": "record",
+   "name": "A task opened from a calendar chip",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "Calendar",
+    "Fix crash on cold start"
+   ],
+   "clicks": 3,
+   "expect_text": "Work item · Mobile App Release 4.2 · Halcyon Clinical",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+  },
+  {
+   "id": "projects.child.task-from-timeline",
+   "module": "projects",
+   "kind": "record",
+   "name": "A task opened from the timeline",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "Timeline",
+    "Fix crash on cold start"
+   ],
+   "clicks": 3,
+   "expect_text": "Work item · Mobile App Release 4.2 · Halcyon Clinical",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+  },
+  {
+   "id": "projects.child.personal-task",
+   "module": "projects",
+   "kind": "record",
+   "name": "A personal task — the same card",
+   "start": "#/projects",
+   "path": [
+    "My Tasks",
+    "Submit Q3 expense report"
+   ],
+   "clicks": 2,
+   "expect_text": "Personal task",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+  },
+  {
+   "id": "projects.facet.task-identity",
+   "module": "projects",
+   "kind": "facet",
+   "name": "Task card block 1: where it stands (status, priority, due, owner; the pickers that change them)",
+   "start": "#/projects",
+   "path": [
+    "Retire legacy API keys"
+   ],
+   "clicks": 1,
+   "expect_text": "Change status",
+   "lands_in": "card",
+   "hold_ms": 120
+  },
+  {
+   "id": "projects.facet.task-description",
+   "module": "projects",
+   "kind": "facet",
+   "name": "Task card block 2: notes (What this is), read first",
+   "start": "#/projects",
+   "path": [
+    "Retire legacy API keys"
+   ],
+   "clicks": 1,
+   "expect_text": "Nine integrations still authenticate",
+   "lands_in": "card",
+   "hold_ms": 120
+  },
+  {
+   "id": "projects.facet.task-facts",
+   "module": "projects",
+   "kind": "facet",
+   "name": "Task card block 3: Facts (name, dates, estimate, effort, milestone, the project's custom fields, watchers)",
+   "start": "#/projects",
+   "path": [
+    "Retire legacy API keys"
+   ],
+   "clicks": 1,
+   "expect_text": "Created Aug 4, 2026",
+   "lands_in": "card",
+   "hold_ms": 120
+  },
+  {
+   "id": "projects.facet.task-work-beneath",
+   "module": "projects",
+   "kind": "facet",
+   "name": "Task card block 4: the work beneath (subtasks and checklists)",
+   "start": "#/projects",
+   "path": [
+    "Retire legacy API keys"
+   ],
+   "clicks": 1,
+   "expect_text": "No checks yet.",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "requires": [
+    "scroll"
+   ]
+  },
+  {
+   "id": "projects.facet.task-dependencies",
+   "module": "projects",
+   "kind": "facet",
+   "name": "Task card block 5: what it waits on (dependencies, both directions)",
+   "start": "#/projects",
+   "path": [
+    "Retire legacy API keys"
+   ],
+   "clicks": 1,
+   "expect_text": "Nothing blocks this, and it blocks nothing.",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "requires": [
+    "scroll"
+   ]
+  },
+  {
+   "id": "projects.edit.task-notes",
+   "module": "projects",
+   "kind": "edit",
+   "name": "Edit a task's notes in place",
+   "start": "#/projects",
+   "path": [
+    "Retire legacy API keys",
+    "Edit notes"
+   ],
+   "clicks": 2,
+   "expect_text": "Save notes",
+   "lands_in": "card",
+   "hold_ms": 120
+  },
+  {
+   "id": "projects.edit.task-status",
+   "module": "projects",
+   "kind": "edit",
+   "name": "Change a task's status from its card (tile picker)",
+   "start": "#/projects",
+   "path": [
+    "Retire legacy API keys",
+    "Change status",
+    "Closed"
+   ],
+   "clicks": 3,
+   "expect_text": "Reopen",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "notes": "MUTATES. An in-card picker, not a native select."
+  },
+  {
+   "id": "projects.edit.task-owner",
+   "module": "projects",
+   "kind": "edit",
+   "name": "Reassign a task from its card (people picker)",
+   "start": "#/projects",
+   "path": [
+    "Retire legacy API keys",
+    "Reassign",
+    "Priya Raman"
+   ],
+   "clicks": 3,
+   "expect_text": "Priya Raman",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "eval": "({ menuStillOpen: !!document.querySelector('[role=dialog] [role=menu]') })",
+   "notes": "MUTATES."
+  },
+  {
+   "id": "projects.edit.task-fact",
+   "module": "projects",
+   "kind": "edit",
+   "name": "Edit one fact in place (due date)",
+   "start": "#/projects",
+   "path": [
+    "Retire legacy API keys",
+    "aria:Due date"
+   ],
+   "clicks": 2,
+   "expect_text": "Clear",
+   "lands_in": "card",
+   "hold_ms": 120
+  },
+  {
+   "id": "projects.edit.inline-cell-menu",
+   "module": "projects",
+   "kind": "edit",
+   "name": "Edit a task in the list without opening it (status cell menu)",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "aria:Change status"
+   ],
+   "clicks": 2,
+   "expect_text": "Not started",
+   "lands_in": "menu",
+   "notes": "The menu is fixed-position now, so it is not clipped by the list card."
+  },
+  {
+   "id": "projects.create.project",
+   "module": "projects",
+   "kind": "create",
+   "name": "New project form",
+   "start": "#/projects",
+   "path": [
+    "New project"
+   ],
+   "clicks": 1,
+   "expect_text": "Create project",
+   "lands_in": "card",
+   "notes": "The primary under All. No Company field in single-company mode."
+  },
+  {
+   "id": "projects.create.project-commit",
+   "module": "projects",
+   "kind": "create",
+   "name": "Create a project and land on it",
+   "start": "#/projects",
+   "path": [
+    "New project",
+    "type:Warehouse pilot",
+    "Create project"
+   ],
+   "clicks": 2,
+   "expect_text": "Internal · owner Alex Rivera · no work items",
+   "lands_in": "list",
+   "hold_ms": 120,
+   "requires": [
+    "typing"
+   ],
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "notes": "MUTATES. Lands on the new project's place in the menu."
+  },
+  {
+   "id": "projects.create.task-header",
+   "module": "projects",
+   "kind": "create",
+   "name": "New task from a project",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "New task"
+   ],
+   "clicks": 2,
+   "expect_text": "Work item · Mobile App Release 4.2",
+   "lands_in": "card",
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "notes": "MUTATES. Opens the new task's card with its name ready to type over. It used to write a row called New task and open nothing."
+  },
+  {
+   "id": "projects.create.task-inline",
+   "module": "projects",
+   "kind": "create",
+   "name": "Add a task by typing into a group's inline row",
+   "start": "#/projects",
+   "path": [
+    "CRM Migration",
+    "aria:Add a task in Backlog",
+    "type:Write the cutover runbook",
+    "key:Enter"
+   ],
+   "clicks": 2,
+   "expect_text": "Write the cutover runbook",
+   "lands_in": "inline",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "notes": "MUTATES. The input carries an aria-label now."
+  },
+  {
+   "id": "projects.create.task-inline-all",
+   "module": "projects",
+   "kind": "create",
+   "name": "Add a task to a project from All",
+   "start": "#/projects",
+   "path": [
+    "aria:Add a task in Chicago Office Move",
+    "type:Order the lobby signage",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "expect_text": "Order the lobby signage",
+   "lands_in": "inline",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "notes": "MUTATES."
+  },
+  {
+   "id": "projects.create.checklist",
+   "module": "projects",
+   "kind": "create",
+   "name": "Add a checklist to a task",
+   "start": "#/projects",
+   "path": [
+    "Train Sales on the new pipeline view",
+    "Checklist"
+   ],
+   "clicks": 2,
+   "expect_text": "0/0",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "requires": [
+    "scroll"
+   ],
+   "notes": "MUTATES."
+  },
+  {
+   "id": "projects.create.dependency-picker",
+   "module": "projects",
+   "kind": "create",
+   "name": "Dependency picker (This task is waiting on…)",
+   "start": "#/projects",
+   "path": [
+    "Retire legacy API keys",
+    "Waiting on"
+   ],
+   "clicks": 2,
+   "expect_text": "Pick a task in this project",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "requires": [
+    "scroll"
+   ],
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "notes": "An in-card picker. It was a dialog on a dialog."
+  },
+  {
+   "id": "projects.action.add-dependency-other-project",
+   "module": "projects",
+   "kind": "action",
+   "name": "Add a dependency to a task outside the first project",
+   "start": "#/projects",
+   "path": [
+    "Android 16 target SDK upgrade",
+    "Blocking",
+    "Release notes and support macros for 4.2"
+   ],
+   "clicks": 3,
+   "expect_text": "Blocks Release notes and support macros for 4.2",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "requires": [
+    "scroll"
+   ],
+   "notes": "MUTATES. Three clicks from the landing — task, Blocking, pick — for any task in any project, because All lists them all. It was four for every project but the first."
+  },
+  {
+   "id": "projects.action.mark-complete",
+   "module": "projects",
+   "kind": "action",
+   "name": "Mark a task complete",
+   "start": "#/projects",
+   "path": [
+    "Train Sales on the new pipeline view",
+    "Mark complete"
+   ],
+   "clicks": 2,
+   "expect_text": "Reopen",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "notes": "MUTATES. Also one click with no card: the circle on any row."
+  },
+  {
+   "id": "projects.action.delete-task-confirm",
+   "module": "projects",
+   "kind": "action",
+   "name": "Delete a task (confirmation)",
+   "start": "#/projects",
+   "path": [
+    "Retire legacy API keys",
+    "Delete"
+   ],
+   "clicks": 2,
+   "expect_text": "Confirm deletion",
+   "lands_in": "nested-card",
+   "hold_ms": 120
+  },
+  {
+   "id": "projects.record.project",
+   "module": "projects",
+   "kind": "record",
+   "name": "A project's card, from its labelled control",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "Project settings"
+   ],
+   "clicks": 2,
+   "expect_text": "Where it stands",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "notes": "Summary and settings as one card. Was an unlabelled gear opening a three-tab dialog."
+  },
+  {
+   "id": "projects.record.project-from-all",
+   "module": "projects",
+   "kind": "record",
+   "name": "A project's card, from its heading under All",
+   "start": "#/projects",
+   "path": [
+    "aria:Open Chicago Office Move"
+   ],
+   "clicks": 1,
+   "expect_text": "Where it stands",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+  },
+  {
+   "id": "projects.config.statuses",
+   "module": "projects",
+   "kind": "config",
+   "name": "Project card: the workflow (statuses)",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "Project settings"
+   ],
+   "clicks": 2,
+   "expect_text": "Edit workflow",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "requires": [
+    "scroll"
+   ]
+  },
+  {
+   "id": "projects.config.custom-fields",
+   "module": "projects",
+   "kind": "config",
+   "name": "Project card: custom fields",
+   "start": "#/projects",
+   "path": [
+    "Chicago Office Move",
+    "Project settings"
+   ],
+   "clicks": 2,
+   "expect_text": "rendered as USD",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "requires": [
+    "scroll"
+   ],
+   "notes": "Was three clicks, behind a tab."
+  },
+  {
+   "id": "projects.config.members",
+   "module": "projects",
+   "kind": "config",
+   "name": "Project card: members",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "Project settings"
+   ],
+   "clicks": 2,
+   "expect_text": "Creative Director",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "requires": [
+    "scroll"
+   ],
+   "notes": "Was three clicks, behind a tab."
+  },
+  {
+   "id": "projects.config.edit-workflow",
+   "module": "projects",
+   "kind": "config",
+   "name": "Edit a project's workflow in place",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "Project settings",
+    "Edit workflow"
+   ],
+   "clicks": 3,
+   "expect_text": "0 tasks",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "requires": [
+    "scroll"
+   ],
+   "eval": "({ addButtons: [...document.querySelectorAll('[role=dialog] button')].filter(b => b.innerText.trim() === 'Status').length })"
+  },
+  {
+   "id": "projects.config.add-custom-field",
+   "module": "projects",
+   "kind": "config",
+   "name": "Add a custom field to a project",
+   "start": "#/projects",
+   "path": [
+    "Chicago Office Move",
+    "Project settings",
+    "Field"
+   ],
+   "clicks": 3,
+   "expect_text": "Custom fields 7",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "requires": [
+    "scroll"
+   ],
+   "notes": "MUTATES. Three clicks through the menu, two from the project heading under All; it was four. The block switches to its editor with the new field in it."
+  },
+  {
+   "id": "projects.config.add-custom-field-from-all",
+   "module": "projects",
+   "kind": "config",
+   "name": "Add a custom field, from the project heading under All",
+   "start": "#/projects",
+   "path": [
+    "aria:Open Chicago Office Move",
+    "Field"
+   ],
+   "clicks": 2,
+   "expect_text": "Custom fields 7",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "requires": [
+    "scroll"
+   ],
+   "notes": "MUTATES."
+  },
+  {
+   "id": "projects.config.edit-members",
+   "module": "projects",
+   "kind": "config",
+   "name": "Edit a project's members in place",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "Project settings",
+    "Edit members"
+   ],
+   "clicks": 3,
+   "expect_text": "Procurement Specialist",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "requires": [
+    "scroll"
+   ]
+  },
+  {
+   "id": "projects.edit.project-owner",
+   "module": "projects",
+   "kind": "edit",
+   "name": "Change a project's owner from its card (people picker)",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "Project settings",
+    "Change owner"
+   ],
+   "clicks": 3,
+   "expect_text": "Design Team Lead",
+   "lands_in": "card",
+   "hold_ms": 120
+  },
+  {
+   "id": "projects.edit.project-description",
+   "module": "projects",
+   "kind": "edit",
+   "name": "Edit a project's description in place",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "Project settings",
+    "Edit description"
+   ],
+   "clicks": 3,
+   "expect_text": "Save description",
+   "lands_in": "card",
+   "hold_ms": 120
+  },
+  {
+   "id": "projects.edit.project-fact",
+   "module": "projects",
+   "kind": "edit",
+   "name": "Edit one project fact in place (target date)",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "Project settings",
+    "aria:Target date"
+   ],
+   "clicks": 3,
+   "expect_text": "Clear",
+   "lands_in": "card",
+   "hold_ms": 120
+  },
+  {
+   "id": "projects.action.project-new-task",
+   "module": "projects",
+   "kind": "create",
+   "name": "New task from the project card",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "Project settings",
+    "New task"
+   ],
+   "clicks": 3,
+   "expect_text": "Work item · Mobile App Release 4.2",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "eval": "({ back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null, hash: location.hash })",
+   "notes": "MUTATES. The task card replaces the project card, one step back."
+  },
+  {
+   "id": "projects.action.delete-project",
+   "module": "projects",
+   "kind": "action",
+   "name": "Delete a project (confirmation)",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "Project settings",
+    "Delete project"
+   ],
+   "clicks": 3,
+   "expect_text": "Confirm deletion",
+   "lands_in": "nested-card",
+   "hold_ms": 120,
+   "notes": "Path stops at the confirmation on purpose."
+  },
+  {
+   "id": "projects.address.project",
+   "module": "projects",
+   "kind": "view",
+   "name": "A project by address",
+   "start": "#/projects/prj-office-move",
+   "path": [],
+   "clicks": 0,
+   "expect_text": "owner Linda Martinez",
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "lands_in": "list"
+  },
+  {
+   "id": "projects.address.task-card",
+   "module": "projects",
+   "kind": "record",
+   "name": "A task card by address",
+   "start": "#/projects/all?card=task:tsk-crm-05",
+   "path": [],
+   "clicks": 0,
+   "expect_text": "Work item · CRM Migration",
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "lands_in": "card"
+  },
+  {
+   "id": "projects.address.project-card",
+   "module": "projects",
+   "kind": "record",
+   "name": "A project card by address",
+   "start": "#/projects/prj-office-move?card=project:prj-office-move",
+   "path": [],
+   "clicks": 0,
+   "expect_text": "Where it stands",
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "lands_in": "card"
+  },
+  {
+   "id": "projects.address.task-card-elsewhere",
+   "module": "projects",
+   "kind": "record",
+   "name": "The same task card over another module's page",
+   "start": "#/workspace?card=task:tsk-me-03",
+   "path": [],
+   "clicks": 0,
+   "expect_text": "Personal task",
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "lands_in": "card",
+   "notes": "One address wherever it was opened from; the page beneath is My Workspace."
+  },
+  {
+   "id": "projects.address.old-project-view",
+   "module": "projects",
+   "kind": "view",
+   "name": "Old address: #/projects/<id>/<view>",
+   "start": "#/projects/prj-mobile-release/board",
+   "path": [],
+   "clicks": 0,
+   "expect_text": "Nothing here",
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "lands_in": "list",
+   "notes": "Rewritten to #/projects/prj-mobile-release; the drawing is kept."
+  },
+  {
+   "id": "projects.address.old-task",
+   "module": "projects",
+   "kind": "record",
+   "name": "Old address: #/projects/<id>/<view>/<taskId>",
+   "start": "#/projects/prj-mobile-release/list/tsk-mob-01",
+   "path": [],
+   "clicks": 0,
+   "expect_text": "The work beneath",
+   "eval": "({ junk: [...new Set((document.documentElement.outerHTML.replace(/<script[\\s\\S]*?<\\/script>/g, '').match(/undefined|NaN|\\[object Object\\]|\\$\\{/g)) || [])], hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "lands_in": "card",
+   "notes": "Rewritten to #/projects/prj-mobile-release?card=task:tsk-mob-01. render-check asserts the same string."
+  },
+  {
+   "id": "projects.address.old-task-no-view",
+   "module": "projects",
+   "kind": "record",
+   "name": "Old address: the hand-built #/projects/<id>/<taskId>",
+   "start": "#/projects/prj-mobile-release/tsk-mob-01",
+   "path": [],
+   "clicks": 0,
+   "expect_text": "The work beneath",
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "lands_in": "card",
+   "notes": "Drew a header over an empty body."
+  },
+  {
+   "id": "projects.address.task-id-only",
+   "module": "projects",
+   "kind": "record",
+   "name": "A task id where the menu belongs",
+   "start": "#/projects/tsk-mob-01",
+   "path": [],
+   "clicks": 0,
+   "expect_text": "The work beneath",
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "lands_in": "card"
+  },
+  {
+   "id": "projects.address.unknown",
+   "module": "projects",
+   "kind": "view",
+   "name": "An address that names nothing",
+   "start": "#/projects/no-such-project",
+   "path": [],
+   "clicks": 0,
+   "expect_text": "4 projects and your personal list",
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "lands_in": "list"
+  },
+  {
+   "id": "projects.address.missing-card",
+   "module": "projects",
+   "kind": "record",
+   "name": "A card address that names no task",
+   "start": "#/projects/all?card=task:nope",
+   "path": [],
+   "clicks": 0,
+   "expect_text": "No such task",
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "lands_in": "card"
+  },
+  {
+   "id": "projects.tenancy.single",
+   "module": "projects",
+   "kind": "view",
+   "name": "Single-company mode: no By-company drawing, no Company filter, no monogram",
+   "start": "#/projects?view=company",
+   "path": [],
+   "clicks": 0,
+   "expect_text": "4 projects and your personal list",
+   "eval": "(() => { const tx = document.querySelector('main').innerText; const labels = [...document.querySelectorAll('main button')].map(b => b.innerText.trim()); return { byCompany: labels.includes('By company'), companyFilter: labels.includes('Company'), ownWork: /Our own work/.test(tx), hash: location.hash }; })()",
+   "lands_in": "list"
+  },
+  {
+   "id": "projects.tenancy.multi-address",
+   "module": "projects",
+   "kind": "view",
+   "name": "Multi-company on: #/projects?view=company shows the roll-up",
+   "start": "?mc=1#/projects?view=company",
+   "path": [],
+   "clicks": 0,
+   "expect_text": "Our own work",
+   "eval": "({ junk: [...new Set((document.documentElement.outerHTML.replace(/<script[\\s\\S]*?<\\/script>/g, '').match(/undefined|NaN|\\[object Object\\]|\\$\\{/g)) || [])], hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "lands_in": "list",
+   "notes": "render-check asserts the same string with ?mc=1."
+  },
+  {
+   "id": "projects.tenancy.multi-drawing",
+   "module": "projects",
+   "kind": "view",
+   "name": "Multi-company on: By company is a fifth drawing under All",
+   "start": "?mc=1#/projects",
+   "path": [
+    "By company"
+   ],
+   "clicks": 1,
+   "lands_in": "list",
+   "expect_text": "Our own work",
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+  },
+  {
+   "id": "projects.tenancy.multi-filter",
+   "module": "projects",
+   "kind": "view",
+   "name": "Multi-company on: the Company filter",
+   "start": "?mc=1#/projects",
+   "path": [
+    "Company",
+    "Halcyon Clinical"
+   ],
+   "clicks": 2,
+   "lands_in": "list",
+   "expect_text": "12 of 53 shown"
+  },
+  {
+   "id": "projects.tenancy.multi-company-link",
+   "module": "projects",
+   "kind": "record",
+   "name": "Multi-company on: a task names its client company, and the name is a link",
+   "start": "?mc=1#/projects/prj-mobile-release",
+   "path": [
+    "Fix crash on cold start",
+    "Halcyon Clinical"
+   ],
+   "clicks": 2,
+   "lands_in": "card",
+   "hold_ms": 120,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "notes": "Opens the company card over this page — or says it is not built yet, until Companies lands. It never navigates."
+  },
+  {
+   "id": "projects.action.board-drag",
+   "module": "projects",
+   "kind": "action",
+   "name": "Drag a board card to another column",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "Board",
+    "drag:Fix crash on cold start"
+   ],
+   "clicks": 2,
+   "lands_in": "list",
+   "probe": false,
+   "notes": "A drag. A press that travels 6px moves the card and the click that follows is swallowed; one that does not opens it."
+  }
+ ]
+}

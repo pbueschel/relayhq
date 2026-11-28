@@ -888,6 +888,66 @@ for (const t of seed.tickets || []) {
 }
 
 /* ------------------------------------------------------------------ *
+ * GUARD — Projects: the project is the menu, and there is ONE task card.
+ *
+ * Phil approved this shape on 2026-11-27 (audit R2, R3, R4): nav item → the
+ * project → a task → the card. Before it, a project opened as a second page
+ * with its own header, a task inside a project did not open at all, My
+ * Workspace mounted a different task card for the same record, and settings
+ * sat behind an unlabelled gear. Each line below is one way that comes back.
+ * ------------------------------------------------------------------ */
+{
+  const prj = files.find(f => f.rel === 'src/views/Projects.jsx');
+  ok('Projects.jsx was found for the menu guards', !!prj);
+  const code = stripComments(prj?.text || '');
+  const body = (name) => {
+    const at = code.indexOf(`function ${name}(`);
+    return at < 0 ? '' : code.slice(at, code.indexOf('\nfunction ', at + 1) > 0 ? code.indexOf('\nfunction ', at + 1) : code.length);
+  };
+
+  /* The two cards the registry promises, with the contract's signature. */
+  for (const card of ['TaskCard', 'ProjectCard']) {
+    ok(`Projects.jsx exports ${card} as a card`, new RegExp(`export function ${card}\\(\\{ id, onClose \\}\\)`).test(code));
+    ok(`${card} marks its frame as a record and answers for a missing one`,
+      /<Modal\s+record\b/.test(body(card)) && /<CardMissing /.test(body(card)));
+  }
+
+  /* The page mounts no record of its own, and the page that replaced the list is gone. */
+  for (const gone of ['function TaskModal(', 'function ProjectSettingsModal(', 'function ProjectWorkspace(', 'function ProjectsLanding(']) {
+    ok(`Projects.jsx does not restore ${gone.replace('function ', '').replace('(', '')}`, !code.includes(gone),
+      'a record opens through openCard(); a project is a menu choice, not a second page');
+  }
+  ok('Projects.jsx opens records with openCard', /openCard\('task', /.test(code) && /openCard\('project', /.test(code));
+
+  /* navigate() only ever changes this module's own menu: #/projects/<all|projectId>.
+   * A third path segment is how the drawing and the task used to be addressed. */
+  const moves = [...code.matchAll(/navigate\(([^)]*)\)/g)].map(m => m[1].split(',').map(x => x.trim()));
+  ok('Projects.jsx navigates', moves.length > 0);
+  ok('every navigate() in Projects.jsx stays in Projects', moves.every(args => args[0] === "'projects'"),
+    moves.filter(args => args[0] !== "'projects'").map(args => args.join(', ')).join(' | '));
+  ok('the second address segment is only ever the menu', moves.every(args => args.length < 3 || args[2] === 'null'),
+    moves.filter(args => args.length >= 3 && args[2] !== 'null').map(args => args.join(', ')).join(' | '));
+
+  /* One menu row: the header's centred control. The drawings are a view control
+   * in the filter row, so the header's `nav` must not be a ViewSwitcher again. */
+  ok('the Projects menu is the header\'s centred control', /nav=\{\s*<div[^>]*>\s*<SubTabs inline items=\{menu\}/.test(code),
+    'nav must carry the menu (All · each project · the personal list)');
+  ok('the drawings are a view control inside the filter row',
+    /<FilterBar[\s\S]*?<ViewSwitcher items=\{drawings\}[\s\S]*?<\/FilterBar>/.test(code));
+
+  /* A board card is a control: focusable, and opened by a click or a key. */
+  ok('a board card is a real button', /const Tag = preview \? 'div' : 'button'/.test(body('BoardCard')) && /onClick=\{preview \? undefined : onOpen\}/.test(body('BoardCard')),
+    'it was a <div> that opened on pointer-up — unreachable by keyboard');
+
+  /* Single-company mode: the company drawing and the company filter are behind the flag. */
+  ok('Projects.jsx reads single-company mode', /useMultiCompany\(\)/.test(code));
+  ok('the By-company drawing and the Company filter are multi-company only',
+    /const companyLayer = multiCompany && isAll;/.test(code)
+      && /companyLayer \? \[\.\.\.VIEWS, COMPANY_VIEW\] : VIEWS/.test(code)
+      && /if \(companyLayer\) \{/.test(code));
+}
+
+/* ------------------------------------------------------------------ *
  * GUARD — a record that names an asset names a real one.
  *
  * `LINK_META` had no `asset` entry and no record pointed at a unit, so a ticket
