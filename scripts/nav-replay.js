@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os';
 import { spawn } from 'node:child_process';
 
 const args = process.argv.slice(2);
-const opt = { shots: null, out: null, only: null, dist: join(fileURLToPath(new URL('..', import.meta.url)), 'dist'), budget: 1500 };
+const opt = { strict: false, shots: null, out: null, only: null, dist: join(fileURLToPath(new URL('..', import.meta.url)), 'dist'), budget: 1500 };
 const files = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--shots') opt.shots = args[++i];
@@ -28,6 +28,7 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--only') opt.only = args[++i];
   else if (args[i] === '--dist') opt.dist = args[++i];
   else if (args[i] === '--budget') opt.budget = Number(args[++i]);
+  else if (args[i] === '--strict') opt.strict = true;   // exit 1 when any path does not replay
   else files.push(args[i]);
 }
 if (!files.length) { console.error('usage: bun scripts/nav-replay.js [--out f] [--shots dir] [--only substr] map.json...'); process.exit(2); }
@@ -443,4 +444,4 @@ flush();
 const ok = results.filter(r => r.verdict === 'reached' || r.verdict === 'clicked-through').length;
 const bad = results.filter(r => !['reached', 'clicked-through', 'not-replayable'].includes(r.verdict)).length;
 console.log(`\nreplay: ${results.length} destinations — ${ok} reached, ${bad} did not replay, ${skipped} not replayable by clicking`);
-shutdown(bad && process.argv.includes('--strict') ? 1 : 0);
+shutdown(bad && opt.strict ? 1 : 0);
