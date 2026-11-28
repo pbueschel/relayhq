@@ -3664,7 +3664,7 @@ function GuideAsText({ atom }) {
  *
  * Stepping wraps, as v1 did, so neither arrow is ever a dead control.
  */
-function CarouselViewer({ atom }) {
+export function CarouselViewer({ atom }) {
   const { t, a } = useTheme();
   const c = a(entityHue('guide'));
   const slides = atom.slides || [];

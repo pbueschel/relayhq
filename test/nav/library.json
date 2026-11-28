@@ -1,0 +1,1116 @@
+{
+ "cluster": "library",
+ "note": "Knowledge and Forms inside Library, as built for phase 3 (2026-11-27). Rewritten from the audit maps docs/design/nav-audit/maps/library.json (knowledge) and catalog.json (forms); ids are kept where the destination survives. Courses, Curricula and Learners are the Learning agent's map.",
+ "modules": [
+  {
+   "module": "knowledge",
+   "file": "src/views/Knowledge.jsx",
+   "landing": "#/library/knowledge",
+   "destinations": [
+    {
+     "id": "knowledge.view.all",
+     "name": "The atom list",
+     "kind": "view",
+     "start": "#/library/knowledge",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "list",
+     "expect_text": "31 atoms · 31 reused",
+     "probe": true,
+     "notes": "Landing as the Library menu opens it. One flat list of 31 rows. The Library menu is the only menu."
+    },
+    {
+     "id": "knowledge.view.filter",
+     "name": "A filter — Status: Draft (was the Drafts lens)",
+     "kind": "view",
+     "start": "#/library/knowledge",
+     "path": [
+      "Status",
+      "Draft"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "4 of 31 shown",
+     "probe": true,
+     "notes": "The old lens All · Articles · Guides · Drafts is two filters now: Format and Status."
+    },
+    {
+     "id": "knowledge.view.format-filter",
+     "name": "A filter — Format: Guides (was the Guides lens)",
+     "kind": "view",
+     "start": "#/library/knowledge",
+     "path": [
+      "Format",
+      "Guides"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "14 of 31 shown",
+     "probe": true
+    },
+    {
+     "id": "knowledge.view.search",
+     "name": "In-page search narrows the list",
+     "kind": "view",
+     "start": "#/library/knowledge",
+     "path": [
+      "aria:Search 31 atoms",
+      "type:password"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "1 of 31 shown",
+     "probe": true,
+     "requires": [
+      "typing"
+     ]
+    },
+    {
+     "id": "knowledge.view.reuse-map",
+     "name": "Reuse map — the same atoms as a table",
+     "kind": "view",
+     "start": "#/library/knowledge",
+     "path": [
+      "Reuse map"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "Help centre (catalog)",
+     "probe": true,
+     "notes": "A view control at the end of the filter row. Its two options are List and Reuse map."
+    },
+    {
+     "id": "knowledge.record.atom",
+     "name": "A knowledge atom",
+     "kind": "record",
+     "start": "#/library/knowledge",
+     "path": [
+      "Reset your Northwind password"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "9 places",
+     "probe": true,
+     "notes": "W15.2. The row opens the card over the list: ?card=knowledge:kb-reset-password. Filters and search stay as they were behind it."
+    },
+    {
+     "id": "knowledge.record.atom-from-reuse-map",
+     "name": "A knowledge atom, from the reuse map",
+     "kind": "record",
+     "start": "#/library/knowledge",
+     "path": [
+      "Reuse map",
+      "Reset your Northwind password"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "9 places",
+     "probe": true
+    },
+    {
+     "id": "knowledge.read.guide-slides",
+     "name": "The guide, readable on arrival — the shipped carousel",
+     "kind": "facet",
+     "start": "#/library/knowledge",
+     "path": [
+      "Reset your Northwind password"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Start at the sign-in page",
+     "probe": true,
+     "notes": "First block of the card. The carousel is the portal's own (Portal.jsx › CarouselViewer), imported."
+    },
+    {
+     "id": "knowledge.read.article",
+     "name": "The article, readable on arrival",
+     "kind": "facet",
+     "start": "#/library/knowledge",
+     "path": [
+      "Why accounts lock, and how to get back in"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "A locked account is almost never a deleted account",
+     "probe": true
+    },
+    {
+     "id": "knowledge.facet.reuse-panel",
+     "name": "Used in — catalog items, services, courses, help centre",
+     "kind": "facet",
+     "start": "#/library/knowledge",
+     "path": [
+      "Reset your Northwind password"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Live in the customer help centre",
+     "probe": true,
+     "notes": "Second block, one strip. Every chip is a link. Capped at 8 per row with a \"Show all N\" press, never a hover."
+    },
+    {
+     "id": "knowledge.edit.guide-slides",
+     "name": "Slide editor of a guide",
+     "kind": "edit",
+     "start": "#/library/knowledge",
+     "path": [
+      "Reset your Northwind password",
+      "Edit slides"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Auto-advance",
+     "probe": true
+    },
+    {
+     "id": "knowledge.edit.slide",
+     "name": "One slide's fields (a slide other than the first)",
+     "kind": "edit",
+     "start": "#/library/knowledge",
+     "path": [
+      "Reset your Northwind password",
+      "Edit slides",
+      "Confirm it is you"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "valid for ten minutes",
+     "probe": true
+    },
+    {
+     "id": "knowledge.edit.article-body",
+     "name": "Rich-text body of an article",
+     "kind": "edit",
+     "start": "#/library/knowledge",
+     "path": [
+      "Why accounts lock, and how to get back in",
+      "Edit article"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Saves when you click away",
+     "probe": true
+    },
+    {
+     "id": "knowledge.facet.lesson-settings",
+     "name": "As a lesson — objective and the knowledge check",
+     "kind": "facet",
+     "start": "#/library/knowledge",
+     "path": [
+      "Reset your Northwind password"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "After this you can reset your own Northwind password",
+     "probe": true,
+     "notes": "Third block. Prerequisites are gone from the atom: no gate read them (plan.md W9.5)."
+    },
+    {
+     "id": "knowledge.edit.knowledge-check",
+     "name": "Add a question to the atom's knowledge check",
+     "kind": "edit",
+     "start": "#/library/knowledge",
+     "path": [
+      "Reset your Northwind password",
+      "Edit lesson",
+      "Add question"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Q2",
+     "probe": true,
+     "notes": "MUTATES."
+    },
+    {
+     "id": "knowledge.edit.properties",
+     "name": "Properties — title, summary, tags",
+     "kind": "edit",
+     "start": "#/library/knowledge",
+     "path": [
+      "Reset your Northwind password",
+      "Edit properties"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "It leads the article",
+     "probe": true
+    },
+    {
+     "id": "knowledge.facet.feedback",
+     "name": "Views and helpfulness",
+     "kind": "facet",
+     "start": "#/library/knowledge",
+     "path": [
+      "Reset your Northwind password"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "found it helpful",
+     "probe": true
+    },
+    {
+     "id": "knowledge.action.publish",
+     "name": "Publish a draft atom",
+     "kind": "action",
+     "start": "#/library/knowledge",
+     "path": [
+      "Set the standard email signature",
+      "Publish"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Unpublish",
+     "probe": true,
+     "notes": "The footer's one decision. MUTATES."
+    },
+    {
+     "id": "knowledge.action.archive",
+     "name": "Archive an atom",
+     "kind": "action",
+     "start": "#/library/knowledge",
+     "path": [
+      "Return Northwind equipment",
+      "Change status",
+      "Archived"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "status is archived",
+     "probe": true,
+     "notes": "MUTATES."
+    },
+    {
+     "id": "knowledge.action.change-audience",
+     "name": "Change an atom's audience",
+     "kind": "action",
+     "start": "#/library/knowledge",
+     "path": [
+      "Reset your Northwind password",
+      "Change audience",
+      "Internal"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Linked from a customer-facing catalog item",
+     "probe": true,
+     "notes": "MUTATES. The card says at once what the change costs."
+    },
+    {
+     "id": "knowledge.action.place-in-course",
+     "name": "Place the atom in a course, from the atom",
+     "kind": "action",
+     "start": "#/library/knowledge",
+     "path": [
+      "Reset your Northwind password",
+      "Add to a course",
+      "How work reaches you"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "10 places",
+     "probe": true,
+     "notes": "Was six clicks across two modules. Writes the atom's id into the module's lessonIds — a reference, never a copy. MUTATES."
+    },
+    {
+     "id": "knowledge.action.delete",
+     "name": "Delete an atom (confirmation)",
+     "kind": "action",
+     "start": "#/library/knowledge",
+     "path": [
+      "Reset your Northwind password",
+      "aria:Delete atom"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Confirm deletion",
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "A dialog from a card. It names the 9 places that still reference the atom."
+    },
+    {
+     "id": "knowledge.create.atom",
+     "name": "New atom",
+     "kind": "create",
+     "start": "#/library/knowledge",
+     "path": [
+      "New atom",
+      "type:Nav audit probe",
+      "Create atom"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Not used anywhere yet",
+     "probe": true,
+     "requires": [
+      "typing"
+     ],
+     "hold_ms": 120,
+     "notes": "A dialog picks article or guide, then the new draft opens as its card, article editor open. MUTATES."
+    },
+    {
+     "id": "knowledge.link.catalog-item",
+     "name": "From an atom to a catalog item that uses it",
+     "kind": "record",
+     "start": "#/library/knowledge",
+     "path": [
+      "Reset your Northwind password",
+      "Cannot sign in to Salesforce"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Cannot sign in to Salesforce",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+     "notes": "openCard('catalogitem', id) — the path stays #/library/knowledge. Was knowledge.exit.catalog-item, which left for #/catalog."
+    },
+    {
+     "id": "knowledge.link.course",
+     "name": "From an atom to a course that places it",
+     "kind": "record",
+     "start": "#/library/knowledge",
+     "path": [
+      "Reset your Northwind password",
+      "Identity and access support"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+     "notes": "openCard('course', id). Was knowledge.exit.course, which left for #/learning. The course card is the Learning agent's."
+    },
+    {
+     "id": "knowledge.link.row-chip",
+     "name": "A catalog item named on a list row",
+     "kind": "record",
+     "start": "#/library/knowledge",
+     "path": [
+      "Cannot sign in to Salesforce"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+     "notes": "The chip opens what it names; the row beneath it does not also open."
+    },
+    {
+     "id": "knowledge.view.back-to-list",
+     "name": "Close the card: the list is still there",
+     "kind": "view",
+     "start": "#/library/knowledge",
+     "path": [
+      "Reset your Northwind password",
+      "Close"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "31 atoms · 31 reused",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "knowledge.record.atom-address",
+     "name": "Atom by its address",
+     "kind": "record",
+     "start": "#/library/knowledge?card=knowledge:kb-reset-password",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "9 places",
+     "probe": true
+    },
+    {
+     "id": "knowledge.record.atom-deeplink",
+     "name": "Atom by the old direct link (#/knowledge/<id>)",
+     "kind": "record",
+     "start": "#/knowledge/kb-reset-password",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "9 places",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "knowledge.record.atom-legacy-lens",
+     "name": "Atom by the old lens link (#/knowledge/<lens>/<id>)",
+     "kind": "record",
+     "start": "#/knowledge/all/kb-reset-password",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "9 places",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "knowledge.view.legacy-landing",
+     "name": "The old module address",
+     "kind": "view",
+     "start": "#/knowledge",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "list",
+     "expect_text": "31 atoms · 31 reused",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "knowledge.view.legacy-lens",
+     "name": "The old Drafts lens address arrives filtered",
+     "kind": "view",
+     "start": "#/knowledge/drafts",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "list",
+     "expect_text": "4 of 31 shown",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "knowledge.record.atom-over-another-page",
+     "name": "The same card over a page that is not the Library",
+     "kind": "record",
+     "start": "#/workspace?card=knowledge:kb-reset-password",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "9 places",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+     "notes": "What a ticket, a catalog item or a lesson gets when it calls openCard('knowledge', id): THE atom, in place."
+    },
+    {
+     "id": "knowledge.view.atom-not-found",
+     "name": "Unknown atom id",
+     "kind": "view",
+     "start": "#/knowledge/all/kb-does-not-exist",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "No such knowledge atom",
+     "probe": true
+    }
+   ]
+  },
+  {
+   "module": "forms",
+   "file": "src/views/Forms.jsx",
+   "landing": "#/library/forms",
+   "destinations": [
+    {
+     "id": "forms.view.requests",
+     "name": "Request forms (the landing)",
+     "kind": "view",
+     "start": "#/library/forms",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "list",
+     "expect_text": "38 request forms · 38 in use",
+     "probe": true,
+     "notes": "38 rows grouped by destination queue; the group heading opens the queue."
+    },
+    {
+     "id": "forms.view.portal",
+     "name": "The portals",
+     "kind": "view",
+     "start": "#/library/forms",
+     "path": [
+      "Portals"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "5 portals · 4 published",
+     "probe": true,
+     "notes": "A view control at the start of the filter row."
+    },
+    {
+     "id": "forms.view.filter",
+     "name": "A filter — State: Closed",
+     "kind": "view",
+     "start": "#/library/forms",
+     "path": [
+      "State",
+      "Closed"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "2 of 38 shown",
+     "probe": true
+    },
+    {
+     "id": "forms.record.request-form",
+     "name": "A request form — the builder, as a card",
+     "kind": "record",
+     "start": "#/library/forms",
+     "path": [
+      "Report a Storefront bug"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "As a requester sees it",
+     "probe": true,
+     "notes": "W15.4. ?card=form:sf-storefront-bug over the list."
+    },
+    {
+     "id": "forms.facet.builder.delivery",
+     "name": "Request form: where submissions go and who approves",
+     "kind": "facet",
+     "start": "#/library/forms",
+     "path": [
+      "Report a Storefront bug"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Goes to Customer Support",
+     "probe": true,
+     "notes": "On the strip under the header. Both are links."
+    },
+    {
+     "id": "forms.facet.builder.preview",
+     "name": "Request form: the live preview",
+     "kind": "facet",
+     "start": "#/library/forms",
+     "path": [
+      "Report a Storefront bug"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Reset answers",
+     "probe": true
+    },
+    {
+     "id": "forms.facet.request-form.used-by",
+     "name": "Request form: who uses it",
+     "kind": "facet",
+     "start": "#/library/forms",
+     "path": [
+      "Report a Storefront bug"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "17 places cite it",
+     "probe": true,
+     "notes": "New. Catalog items, services and portals, each a link."
+    },
+    {
+     "id": "forms.facet.builder.field",
+     "name": "Request form: one field's settings",
+     "kind": "facet",
+     "start": "#/library/forms",
+     "path": [
+      "Report a Storefront bug",
+      "Where in Storefront?"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Sits under the control.",
+     "probe": true
+    },
+    {
+     "id": "forms.edit.builder.conditional",
+     "name": "Request form: make a field conditional",
+     "kind": "edit",
+     "start": "#/library/forms",
+     "path": [
+      "Report a Storefront bug",
+      "What happened?",
+      "Always shown"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Shown only when “Where in Storefront?”",
+     "probe": true,
+     "notes": "Was 4 clicks. MUTATES."
+    },
+    {
+     "id": "forms.config.builder.settings",
+     "name": "Request form: name, description, submit label, confirmation",
+     "kind": "config",
+     "start": "#/library/forms",
+     "path": [
+      "Report a Storefront bug",
+      "Edit properties"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Confirmation message",
+     "probe": true,
+     "notes": "Was a second dialog (\"Settings\"); now a block of the card."
+    },
+    {
+     "id": "forms.action.builder.close-intake",
+     "name": "Request form: stop accepting submissions",
+     "kind": "action",
+     "start": "#/library/forms",
+     "path": [
+      "Report a Storefront bug",
+      "Stop accepting submissions"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Closed — hidden in the portal",
+     "probe": true,
+     "notes": "Was 4 clicks. The footer's one decision. MUTATES."
+    },
+    {
+     "id": "forms.action.change-queue",
+     "name": "Request form: change the destination queue",
+     "kind": "action",
+     "start": "#/library/forms",
+     "path": [
+      "Report a Storefront bug",
+      "Change queue",
+      "Engineering Escalations"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Goes to Engineering Escalations",
+     "probe": true,
+     "notes": "The ticket card's tile picker, not a native select. MUTATES."
+    },
+    {
+     "id": "forms.create.field",
+     "name": "Request form: add a field",
+     "kind": "create",
+     "start": "#/library/forms",
+     "path": [
+      "Report a Storefront bug",
+      "Add a field",
+      "Long text"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Untitled long text field",
+     "probe": true,
+     "notes": "MUTATES."
+    },
+    {
+     "id": "forms.action.builder.preview-submit",
+     "name": "Request form: fill the preview and submit it",
+     "kind": "action",
+     "start": "#/library/forms",
+     "path": [
+      "Report a Storefront bug",
+      "select:Checkout",
+      "aria:What you did, what you expected",
+      "type:Cart total is wrong",
+      "Report the bug"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_text": "Created in Customer Support",
+     "probe": true,
+     "requires": [
+      "typing"
+     ],
+     "notes": "A native select counts two."
+    },
+    {
+     "id": "forms.link.queue",
+     "name": "From a request form to its queue",
+     "kind": "record",
+     "start": "#/library/forms",
+     "path": [
+      "Report a Storefront bug",
+      "Goes to Customer Support"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+     "notes": "openCard('queue', id). The queue card is the Business Rules agent's."
+    },
+    {
+     "id": "forms.link.policy",
+     "name": "From a request form to its approval policy",
+     "kind": "record",
+     "start": "#/library/forms",
+     "path": [
+      "Request access to a system",
+      "Approval: Privileged access grant"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+     "notes": "openCard('policy', id)."
+    },
+    {
+     "id": "forms.link.used-by-catalog-item",
+     "name": "From a request form to a catalog item that cites it",
+     "kind": "record",
+     "start": "#/library/forms",
+     "path": [
+      "Reset multi-factor authentication",
+      "Multi-factor code not arriving"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+     "notes": "openCard('catalogitem', id). The catalog card is the Products & Services agent's; the eval shows the address the press produced."
+    },
+    {
+     "id": "forms.link.used-by-portal",
+     "name": "From a request form to a portal that reaches it",
+     "kind": "record",
+     "start": "#/library/forms",
+     "path": [
+      "Report a Storefront bug",
+      "Northwind Storefront Support"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "What a visitor meets",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+     "notes": "Card from card: the portal card replaces the form card and offers one step back."
+    },
+    {
+     "id": "forms.link.queue-heading",
+     "name": "From the list to a queue",
+     "kind": "record",
+     "start": "#/library/forms",
+     "path": [
+      "IT Support"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "forms.exit.builder.preview-portal",
+     "name": "'Preview in portal' on a request form",
+     "kind": "exit",
+     "start": "#/library/forms",
+     "path": [
+      "Report a Storefront bug",
+      "Preview in portal"
+     ],
+     "clicks": 2,
+     "lands_in": "other-module",
+     "expect_text": "Storefront support",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+     "notes": "W9.9. Writes #/portal/support?subform=sf-storefront-bug — the portal that reaches the form, and the form. Leaving for the portal is the point of the button."
+    },
+    {
+     "id": "forms.create.request-form",
+     "name": "New request form",
+     "kind": "create",
+     "start": "#/library/forms",
+     "path": [
+      "New request form",
+      "type:Nav audit probe",
+      "Create request form"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "No fields yet",
+     "probe": true,
+     "requires": [
+      "typing"
+     ],
+     "hold_ms": 120,
+     "notes": "A dialog names it, then the record is written and its card opens — the same way an atom and a portal are made. MUTATES."
+    },
+    {
+     "id": "forms.delete.request-form",
+     "name": "Delete a request form — the confirmation",
+     "kind": "action",
+     "start": "#/library/forms",
+     "path": [
+      "Report a Storefront bug",
+      "aria:Delete request form"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "cite this form and lose it",
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "The warning now names the 17 catalog items."
+    },
+    {
+     "id": "forms.back.builder",
+     "name": "Close the card: the list is still there",
+     "kind": "view",
+     "start": "#/forms/requests/sf-storefront-bug",
+     "path": [
+      "Close"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "38 request forms · 38 in use",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "forms.record.portal-form",
+     "name": "A portal",
+     "kind": "record",
+     "start": "#/library/forms",
+     "path": [
+      "Portals",
+      "Employee Help Centre"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "What a visitor meets",
+     "probe": true,
+     "notes": "W15.4. The row opens it; only a pencil used to."
+    },
+    {
+     "id": "forms.facet.portal-form.scope",
+     "name": "Portal: which products it covers",
+     "kind": "facet",
+     "start": "#/library/forms",
+     "path": [
+      "Portals",
+      "Employee Help Centre"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "5 of 6 products",
+     "probe": true
+    },
+    {
+     "id": "forms.edit.portal-form.scope",
+     "name": "Portal: change the products in scope",
+     "kind": "edit",
+     "start": "#/library/forms",
+     "path": [
+      "Portals",
+      "Employee Help Centre",
+      "Edit scope"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Northwind Storefront",
+     "probe": true
+    },
+    {
+     "id": "forms.action.portal-form.unpublish",
+     "name": "Publish / unpublish a portal",
+     "kind": "action",
+     "start": "#/library/forms",
+     "path": [
+      "Portals",
+      "Employee Help Centre",
+      "Unpublish"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Publish to the portal",
+     "probe": true,
+     "notes": "The footer's one decision. MUTATES."
+    },
+    {
+     "id": "forms.link.portal-reachable",
+     "name": "From a portal to a request form it reaches",
+     "kind": "record",
+     "start": "#/library/forms",
+     "path": [
+      "Portals",
+      "Northwind Storefront Support",
+      "Report a Storefront bug"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "As a requester sees it",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "forms.link.portal-product",
+     "name": "From a portal to a product in its scope",
+     "kind": "record",
+     "start": "#/library/forms",
+     "path": [
+      "Portals",
+      "Northwind Storefront Support",
+      "Northwind Storefront"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+     "notes": "openCard('catalogitem', productId)."
+    },
+    {
+     "id": "forms.exit.preview-portal-form",
+     "name": "'Preview in portal' on a portal",
+     "kind": "exit",
+     "start": "#/library/forms",
+     "path": [
+      "Portals",
+      "Northwind Storefront Support",
+      "Preview in portal"
+     ],
+     "clicks": 3,
+     "lands_in": "other-module",
+     "expect_text": "Storefront support",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+     "notes": "W9.9. Writes #/portal/support?form=form-storefront-support."
+    },
+    {
+     "id": "forms.create.portal-form",
+     "name": "New portal",
+     "kind": "create",
+     "start": "#/library/forms",
+     "path": [
+      "Portals",
+      "New portal",
+      "type:Nav audit probe",
+      "Create portal"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "None chosen — so this portal offers every product",
+     "probe": true,
+     "requires": [
+      "typing"
+     ],
+     "hold_ms": 120,
+     "notes": "A dialog names it, then the draft is written and its card opens. MUTATES."
+    },
+    {
+     "id": "forms.delete.portal-form",
+     "name": "Delete a portal — the confirmation",
+     "kind": "action",
+     "start": "#/library/forms",
+     "path": [
+      "Portals",
+      "Employee Help Centre",
+      "aria:Delete portal"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "The portal entry point disappears.",
+     "probe": true,
+     "hold_ms": 120
+    },
+    {
+     "id": "forms.record.request-form-address",
+     "name": "Request form by its address",
+     "kind": "record",
+     "start": "#/library/forms?card=form:sf-report-signin",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "As a requester sees it",
+     "probe": true
+    },
+    {
+     "id": "forms.record.portal-address",
+     "name": "Portal by its address — over the portals, not the request forms",
+     "kind": "record",
+     "start": "#/library/forms?card=portalform:form-technology",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "5 portals · 4 published",
+     "probe": true
+    },
+    {
+     "id": "forms.record.request-form-deeplink",
+     "name": "Request form by the old builder address",
+     "kind": "record",
+     "start": "#/forms/requests/sf-report-signin",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "As a requester sees it",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "forms.portal-form.via-global-search",
+     "name": "Portal by the address search writes (#/forms/<id>)",
+     "kind": "record",
+     "start": "#/forms/form-employee-help",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "What a visitor meets",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+     "notes": "Used to show the list with nothing open."
+    },
+    {
+     "id": "forms.record.request-form-over-another-page",
+     "name": "The request-form card over a page that is not the Library",
+     "kind": "record",
+     "start": "#/catalog?card=form:sf-report-signin",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "As a requester sees it",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+     "notes": "What a catalog item or a service gets when it calls openCard('form', id)."
+    },
+    {
+     "id": "forms.record.portal-over-another-page",
+     "name": "The portal card over another page, by its path",
+     "kind": "record",
+     "start": "#/workspace?card=portalform:help",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "What a visitor meets",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+     "notes": "A portal answers to its id or its path (/help)."
+    },
+    {
+     "id": "forms.view.legacy-landing",
+     "name": "The old module address lands on what it used to show — the portals",
+     "kind": "view",
+     "start": "#/forms",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "list",
+     "expect_text": "5 portals · 4 published",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "forms.record.legacy-rule-path",
+     "name": "record-rule's own path, from the old address",
+     "kind": "record",
+     "start": "#/forms",
+     "path": [
+      "Employee Help Centre"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "What a visitor meets",
+     "probe": true
+    },
+    {
+     "id": "forms.record.legacy-rule-path-request",
+     "name": "record-rule's request-form path, from the old address",
+     "kind": "record",
+     "start": "#/forms",
+     "path": [
+      "Request forms",
+      "Report a sign-in problem"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "As a requester sees it",
+     "probe": true
+    }
+   ]
+  }
+ ]
+}
