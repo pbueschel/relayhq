@@ -314,6 +314,11 @@ const NAV_FOLDED = [
   expectFirst('"SLA" goes to Business Rules › SLA', single, 'SLA', 'to rules/sla', { places: folded });
   expectFirst('a module\'s own name goes to the module', single, 'Assets', 'to assets', { places: now });
   expectFirst('a module and a menu typed together find the menu', single, 'assets contracts', 'to assets/contracts', { places: now });
+  /* Release is about client companies: single-company replaces its address with Products. */
+  ok('single-company: "Go to" does not offer Release', !folded.some(e => e.to.join('/') === 'catalog/release'));
+  ok('multi-company: "Go to" offers Release', placeEntries(NAV_FOLDED, true).some(e => e.to.join('/') === 'catalog/release'));
+  ok('single-company: "Release" typed does not go to the catalog',
+    !searchAll(single, 'Release', { places: folded }).some(r => r.to && r.to.join('/') === 'catalog/release'));
   ok('a module\'s menus do not rank as if each started with the module\'s name',
     searchAll(single, 'as', { places: now }).filter(r => r.kind === 'menu' && r.tier <= TIER.starts).length === 0,
     searchAll(single, 'as', { places: now }).filter(r => r.kind === 'menu' && r.tier <= TIER.starts).map(r => r.id));
@@ -325,7 +330,8 @@ const NAV_FOLDED = [
 
 const src = (rel) => readFileSync(join(ROOT, rel), 'utf8');
 const shared = src('src/components/SearchResults.jsx');
-ok('"Go to" is derived from the sidebar in App.jsx, not copied', /navGroups\(isMultiCompany\(\)\)/.test(shared) && /TOP_ITEMS/.test(shared));
+ok('"Go to" is derived from the sidebar in App.jsx, not copied',
+  /const multiCompany = isMultiCompany\(\)/.test(shared) && /navGroups\(multiCompany\)/.test(shared) && /TOP_ITEMS\], multiCompany\)/.test(shared));
 ok('a record result opens a card', /openCard\(result\.card\[0\], result\.card\[1\]\)/.test(shared));
 for (const rel of ['src/components/TopBar.jsx', 'src/components/CommandPalette.jsx']) {
   const text = src(rel);
