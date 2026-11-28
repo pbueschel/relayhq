@@ -507,7 +507,7 @@
      "path": [],
      "clicks": 0,
      "lands_in": "list",
-     "expect_text": "38 request forms · 38 in use",
+     "expect_text": "39 request forms · 38 in use",
      "probe": true,
      "notes": "38 rows grouped by destination queue; the group heading opens the queue."
     },
@@ -536,7 +536,7 @@
      ],
      "clicks": 2,
      "lands_in": "list",
-     "expect_text": "2 of 38 shown",
+     "expect_text": "2 of 39 shown",
      "probe": true
     },
     {
@@ -847,7 +847,7 @@
      ],
      "clicks": 1,
      "lands_in": "list",
-     "expect_text": "38 request forms · 38 in use",
+     "expect_text": "39 request forms · 38 in use",
      "probe": true,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
     },
