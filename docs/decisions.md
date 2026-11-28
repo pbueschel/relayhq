@@ -982,3 +982,37 @@ Proposals. The only reason on record is a code comment on the group's position, 
 (`docs/design/2026-11-27-navigation-audit.md` §7). In the single-company evaluation build the group
 is hidden and returns with `?mc=1` (`when: 'multiCompany'`, `src/App.jsx`). W12.6's "15 items to 12"
 predates the group and is replaced by W16.5's count.
+
+## 2026-11-28 — Phil answered the phase 3 questions: 44 approved, three changed
+
+**Decision.** Of the 47 decisions the build agents flagged, Phil approved 44 as built. Three he
+changed, in his words:
+
+- **X2, save as you edit:** "Comments/Notes should have a save/submit button, but all other changes
+  I agree with". A comment or a note is submitted; every other field still writes as it changes.
+  One shared control, `NoteField` (`src/ds/forms.jsx`), so no module decides this for itself.
+- **AS1, the renewal decision:** "I like it raising a task instead of a ticket".
+- **X5, people:** "This should be solved with a page in administration for users. Here, we'll have
+  menu options for Internal and External users, with a card showing the information that has been
+  manually/bulk imported or synced over from an IDP. Inside of this menu, there will need to be a
+  SAML/SCIM identity sync functionality". So a person is a record (`person`, `src/views/Users.jsx`),
+  the module is Users under administration with Internal, External and Identity sync as its menu,
+  and the card shows where each person's information came from. With a person record in existence,
+  a name anywhere is a link to it (`PersonLink`).
+
+On publishing (X6): "Once we have applied all changes, lets publish to github, but we also need to
+ensure that we're updating our landing page accordingly. we've made some pretty sweeping changes and
+the landing pitch needs to make sure to highlight these changes."
+
+**What follows.**
+
+- The landing page is rewritten to say what the product now is and its screenshots are regenerated
+  from the build, and it deploys with the rest. That is Phil's instruction for this change; whether
+  the link is *shared* with anyone remains his call, as before.
+- The identity sync is a prototype of the shape, like everything else here: there is no backend, so
+  a sync is simulated against seeded changes "waiting at the identity provider". It exists so the
+  model — which fields an IdP owns, what an import overwrites, what a leaver's deprovisioning does
+  to their tickets, units and enrolments — is settled before infrastructure makes it real.
+
+**Rejected.** Making a person findable only through Library's learner card (the state Phil was
+asked about): it left eight staff and any customer with no enrolment with nothing to open.

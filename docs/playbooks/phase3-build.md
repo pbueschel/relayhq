@@ -139,3 +139,37 @@ Reply in at most 30 lines: your branch and commit · what you built against each
 gate and replay results as numbers · every shared-file edit · what you could not finish · and
 **questions for Phil** — each a decision you had to make that is really his, phrased so he can
 answer Approve / Change it, with the choice you made and why.
+
+## 9. Round two — Phil's answers of 2026-11-28
+
+He approved 44 of the 47 decisions and changed three (`docs/decisions.md`, 2026-11-28, second entry).
+Two of them touch every module, so each has ONE shared component. Use it; do not write your own.
+
+**Start by bringing your branch up to date:** `git merge main` in your worktree. `main` holds every
+module, merged and verified.
+
+**A comment or a note is submitted, never saved as you type.** Phil: *"Comments/Notes should have a
+save/submit button, but all other changes I agree with."* So: every free-text field in which a
+person composes commentary about a record — notes, comments, remarks, a justification, a reason —
+that today writes on change or on blur becomes a `NoteField` (`import { NoteField } from '@/ds'`):
+`<NoteField value={record.notes} onSave={(text) => patch({ notes: text })} placeholder="…" />`. It
+shows Save and Cancel once the text differs and saves on ⌘↵. **Everything else keeps saving as you
+edit** — names, titles, descriptions, pickers, toggles, dates are properties, not notes. A composer
+that already has its own Send or Submit button is already this rule; leave it. A comment that is
+submitted together with a decision (an approval's comment) is already this rule too.
+
+**A person's name is a link.** There is a person record now: `openCard('person', id)`, built on
+the Users branch. Wherever your lists and cards print a person whose id you hold — requester,
+assignee, holder, owner, manager, approver, member, author, learner — render
+`<PersonLink id={personId} />` (`import { PersonLink } from '@/components/PersonLink.jsx'`). It
+finds the name, opens the card over the current page, and prints plain text when the id matches
+nobody. Inside a clickable row it does not trigger the row. Do not add links where you only have a
+name string and no id.
+
+**Prove it** as §7 says, and add to your map: one path that types into a note and saves it with the
+button (assert it is stored — reopen the card), one that types and closes without saving (assert it
+is NOT stored), and one that presses a person's name (assert the address `?card=person:<id>` and
+that the page beneath did not change; the card itself arrives with the Users branch).
+
+This is a delta on finished work: keep it small, commit on your branch, and hand over in a few lines
+— commit, what changed, gate and replay numbers, anything you could not do.

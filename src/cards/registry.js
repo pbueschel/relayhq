@@ -34,6 +34,7 @@ const view = {
   rules: () => import('@/views/BusinessRules.jsx'),
   automations: () => import('@/views/Automations.jsx'),
   companies: () => import('@/views/Companies.jsx'),
+  users: () => import('@/views/Users.jsx'),
   proposals: () => import('@/views/Proposals.jsx'),
 };
 
@@ -71,6 +72,7 @@ export const CARD_KINDS = {
   portalform:  { file: view.forms,       name: 'PortalFormCard',  collection: 'forms',            noun: 'portal',          title: r => r.name },
   course:      { file: view.learning,    name: 'CourseCard',      collection: 'courses',          noun: 'course',          title: r => r.title },
   curriculum:  { file: view.learning,    name: 'CurriculumCard',  collection: 'curricula',        noun: 'curriculum',      title: r => r.title || r.name },
+  person:      { file: view.users,       name: 'PersonCard',      find: findPerson,               noun: 'person',          title: r => r.name },
   learner:     { file: view.learning,    name: 'LearnerCard',     find: findPerson,               noun: 'learner',         title: r => r.name },
   queue:       { file: view.rules,       name: 'QueueCard',       collection: 'queues',           noun: 'queue',           title: r => r.name },
   rule:        { file: view.rules,       name: 'RuleCard',        collection: 'rules',            noun: 'rule',            title: r => r.name },

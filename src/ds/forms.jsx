@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTheme, cx } from './ThemeContext.jsx';
 import { ICON } from './tokens.js';
+import { Button } from './primitives.jsx';
 
 /* ==================================================================== *
  * NOTE: no <form> elements anywhere in RelayHQ. All submission goes through
@@ -46,6 +47,49 @@ export function Textarea({ accent = 'purple', rows = 4, className, ...rest }) {
       className={cx(CONTROL_BASE, t.bgInput, t.borderLight, t.text, a(accent).ring, 'resize-y', className)}
       {...rest}
     />
+  );
+}
+
+/**
+ * NoteField — a comment or a note is SUBMITTED, never saved as you type.
+ *
+ * Phil, 2026-11-28: "Comments/Notes should have a save/submit button, but all
+ * other changes I agree with." Every other field on a card writes as it
+ * changes; free text a person composes does not, because half a sentence is not
+ * something to commit. Save and Cancel appear once the text differs from what
+ * is stored; ⌘↵ saves. Leaving the card with unsaved text discards it — the
+ * "Not saved yet" line is the warning.
+ *
+ * `value` is what the store holds; `onSave(text)` is the one write. Use it for
+ * every notes / comment / remarks field. A reply composer that already has its
+ * own Send button is already this rule and does not need wrapping.
+ */
+export function NoteField({ value = '', onSave, placeholder, rows = 3, accent = 'purple', saveLabel = 'Save note', disabled, className, ...rest }) {
+  const { t } = useTheme();
+  const stored = value || '';
+  const [draft, setDraft] = useState(stored);
+  const [base, setBase] = useState(stored);
+  // The record changed underneath (another card, a reset): follow it unless the reader is mid-sentence.
+  useEffect(() => {
+    setDraft(d => (d === base ? stored : d));
+    setBase(stored);
+  }, [stored]);                                   // eslint-disable-line react-hooks/exhaustive-deps
+  const dirty = draft !== base;
+  const commit = () => { if (onSave) onSave(draft); setBase(draft); };
+  return (
+    <div className={className}>
+      <Textarea rows={rows} value={draft} placeholder={placeholder} accent={accent} disabled={disabled}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && dirty) { e.preventDefault(); commit(); } }}
+        {...rest} />
+      {dirty && (
+        <div className="flex items-center justify-end gap-2 mt-1.5">
+          <span className={cx('text-xs mr-auto', t.textMuted)}>Not saved yet</span>
+          <Button variant="ghost" size="sm" onClick={() => setDraft(base)}>Cancel</Button>
+          <Button variant="soft" accent={accent} size="sm" onClick={commit}>{saveLabel}</Button>
+        </div>
+      )}
+    </div>
   );
 }
 
