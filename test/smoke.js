@@ -280,6 +280,297 @@ for (const c of seed.courses || []) {
 ok('cross-collection references resolve', refProblems.length === 0, refProblems.slice(0, 6).join(' | '));
 
 /* ------------------------------------------------------------------ *
+ * GUARD — a person is a record, and a record says where it came from.
+ *
+ * Users (2026-11-28). Phil: "a card showing the information that has been
+ * manually/bulk imported or synced over from an IDP… there will need to be a
+ * SAML/SCIM identity sync functionality."
+ *
+ * Three ways this rots, each one a card that states a source it cannot stand
+ * behind: a person pointing at an import or a provider that is not there; the
+ * two copies of one member of staff (`agents`, `directory`) disagreeing about
+ * who keeps them; and a sync or an import that writes something other than the
+ * plan it showed. The rules are pure functions in src/lib/identity.js so all of
+ * it runs here, without a browser. THERE IS NO BACKEND: the last guards hold
+ * the module to saying so.
+ * ------------------------------------------------------------------ */
+{
+  const IDSEED = await import('../src/store/seed/identity.js');
+  const ID = await import('../src/lib/identity.js');
+  const { PERSON_SOURCES, PERSON_STATUSES, PERSON_ROLES, PERSON_FIELDS, JOINER_ID } = IDSEED;
+
+  const everyone = [...(seed.directory || []), ...(seed.contacts || [])];
+  const providerById = new Map((seed.identityProviders || []).map(x => [x.id, x]));
+  const importById = new Map((seed.peopleImports || []).map(x => [x.id, x]));
+  const everyoneIds = new Set(everyone.map(x => x.id));
+
+  const origin = [];
+  for (const who of everyone) {
+    if (!PERSON_STATUSES.includes(who.status)) origin.push(`${who.id}: status ${who.status}`);
+    if (!PERSON_SOURCES.includes(who.source)) origin.push(`${who.id}: source ${who.source}`);
+    if (!who.createdAt) origin.push(`${who.id}: no createdAt`);
+    if (who.source === 'idp' && (!providerById.has(who.idpId) || !who.externalId || !who.linkedAt || !who.syncedAt)) {
+      origin.push(`${who.id}: synced, with no provider, id or dates behind it`);
+    }
+    if (who.source !== 'idp' && (who.idpId || who.externalId)) origin.push(`${who.id}: not synced, yet carries a directory id`);
+    if (who.source === 'import' && !importById.has(who.importId)) origin.push(`${who.id}: imported from ${who.importId}, which is not an import`);
+    if (who.importId && !(importById.get(who.importId)?.createdIds || []).includes(who.id)) origin.push(`${who.id}: its import does not list it`);
+    if (who.source === 'manual' && !dirIds.has(who.createdById)) origin.push(`${who.id}: entered by hand by ${who.createdById}, who is nobody`);
+    if (who.managerId && !dirIds.has(who.managerId)) origin.push(`${who.id}: dangling manager ${who.managerId}`);
+  }
+  ok('every person carries a status and a source, and the source resolves', origin.length === 0, origin.slice(0, 5).join(' | '));
+  ok('all three sources are in the sample, for staff or for customers',
+    PERSON_SOURCES.every(src => everyone.some(who => who.source === src)));
+
+  const twice = (seed.agents || []).filter((agent) => {
+    const row = (seed.directory || []).find(x => x.id === agent.id);
+    return !row || ['status', 'source', 'idpId', 'externalId', 'importId', 'linkedAt', 'syncedAt'].some(k => agent[k] !== row[k]);
+  });
+  ok('an agent and their directory row agree about where the person came from', twice.length === 0, twice.map(x => x.id).join(', '));
+  ok('the signed-in user carries the same origin as their directory row',
+    ['status', 'source', 'idpId', 'externalId'].every(k => seed.currentUser[k] === (seed.directory || []).find(x => x.id === seed.currentUser.id)?.[k]));
+
+  const externalIds = everyone.map(x => x.externalId).filter(Boolean);
+  ok('no two people share a directory id', new Set(externalIds).size === externalIds.length);
+
+  const importProblems = [];
+  for (const imp of seed.peopleImports || []) {
+    if (!dirIds.has(imp.byId)) importProblems.push(`${imp.id}: run by ${imp.byId}`);
+    for (const id of [...imp.createdIds, ...imp.updatedIds]) {
+      if (!everyoneIds.has(id)) importProblems.push(`${imp.id}: lists ${id}, who is nobody`);
+    }
+    for (const id of imp.createdIds) {
+      const who = everyone.find(x => x.id === id);
+      if (who && who.importId !== imp.id) importProblems.push(`${imp.id}: claims ${id}, who points elsewhere`);
+      if (who && ID.isContact(who) !== (imp.audience === 'external')) importProblems.push(`${imp.id}: ${id} is the wrong kind of person for this import`);
+    }
+    if (imp.rows !== imp.createdIds.length + imp.updatedIds.length + imp.skipped.length) importProblems.push(`${imp.id}: its rows do not add up`);
+  }
+  ok('every bulk import names real people who point back at it', importProblems.length === 0, importProblems.slice(0, 5).join(' | '));
+
+  const fieldNames = new Set(PERSON_FIELDS.map(f => f.field));
+  const providerProblems = [];
+  for (const prov of seed.identityProviders || []) {
+    const rows = prov.scim?.mapping || [];
+    for (const m of rows) {
+      if (!fieldNames.has(m.field)) providerProblems.push(`${prov.id}: maps onto ${m.field}, which is not a person field`);
+      if (!['idp', 'relayhq'].includes(m.owner)) providerProblems.push(`${prov.id}: ${m.field} is owned by ${m.owner}`);
+    }
+    if (new Set(rows.map(m => m.field)).size !== rows.length) providerProblems.push(`${prov.id}: a field is mapped twice`);
+    if (new Set(rows.map(m => m.attribute)).size !== rows.length) providerProblems.push(`${prov.id}: an attribute is mapped twice`);
+    for (const g of prov.scim?.groups || []) if (!PERSON_ROLES.includes(g.role)) providerProblems.push(`${prov.id}: ${g.group} gives the role ${g.role}`);
+    if (!PERSON_ROLES.includes(prov.scim?.defaultRole)) providerProblems.push(`${prov.id}: default role ${prov.scim?.defaultRole}`);
+    if (!dirIds.has(prov.connectedById)) providerProblems.push(`${prov.id}: connected by ${prov.connectedById}`);
+    /* A masked field needs the tail and the date. The token itself has no business in a seed. */
+    const kept = Object.keys(prov.scim?.token || {}).sort().join();
+    if (kept !== 'issuedAt,issuedById,last4' || String(prov.scim.token.last4).length !== 4) providerProblems.push(`${prov.id}: the token stores ${kept}`);
+    for (const key of ['spEntityId', 'acsUrl', 'metadataUrl', 'idpEntityId', 'ssoUrl']) {
+      if (!/^https:\/\/[a-z0-9.-]+\.example\//.test(prov.saml?.[key] || '')) providerProblems.push(`${prov.id}: saml.${key} is not on a reserved .example host`);
+    }
+    if (!/^https:\/\/[a-z0-9.-]+\.example\//.test(prov.scim?.baseUrl || '')) providerProblems.push(`${prov.id}: scim.baseUrl is not on a reserved .example host`);
+  }
+  ok('the identity provider maps real fields, gives real roles, and stores no token', providerProblems.length === 0, providerProblems.slice(0, 5).join(' | '));
+
+  const waitingProblems = [];
+  for (const ch of seed.identityChanges || []) {
+    const prov = providerById.get(ch.providerId);
+    if (!prov) { waitingProblems.push(`${ch.id}: provider ${ch.providerId}`); continue; }
+    for (const attribute of Object.keys(ch.attributes || {})) {
+      if (!(prov.scim.mapping || []).some(m => m.attribute === attribute)) waitingProblems.push(`${ch.id}: ${attribute} is not in the mapping`);
+    }
+    const who = (seed.directory || []).find(x => x.id === ch.personId);
+    if (ch.kind === 'create') {
+      if (who) waitingProblems.push(`${ch.id}: the joiner is already in the directory`);
+      if (ID.personByEmail(seed, ch.attributes.userName)) waitingProblems.push(`${ch.id}: the joiner's email is taken`);
+      if (externalIds.includes(ch.externalId)) waitingProblems.push(`${ch.id}: the joiner's directory id is taken`);
+    } else if (!who || who.externalId !== ch.externalId || who.idpId !== ch.providerId) {
+      waitingProblems.push(`${ch.id}: ${ch.personId} is not the synced person with id ${ch.externalId}`);
+    }
+  }
+  ok('every change waiting at the provider can be applied to this seed', waitingProblems.length === 0, waitingProblems.slice(0, 5).join(' | '));
+  ok('a joiner, a change and a leaver are waiting',
+    ['create', 'update', 'deactivate'].every(k => (seed.identityChanges || []).some(ch => ch.kind === k && ch.state === 'waiting')));
+
+  const logProblems = (seed.syncRuns || []).flatMap(run => [
+    ...(providerById.has(run.providerId) ? [] : [`${run.id}: provider`]),
+    ...(run.byId && !dirIds.has(run.byId) ? [`${run.id}: by ${run.byId}`] : []),
+    ...run.entries.filter(e => !dirIds.has(e.personId)).map(e => `${run.id}: ${e.personId}`),
+  ]);
+  ok('every line of the sync log names a real person', logProblems.length === 0, logProblems.slice(0, 5).join(' | '));
+
+  /* ---- what a sync does ---- */
+  const PROVIDER = (seed.identityProviders || [])[0]?.id;
+  const opts = { now: '2026-08-16T09:05:00.000Z', byId: 'usr-admin', runId: 'syn-under-test' };
+  const { state: synced, run } = ID.applySync(seed, PROVIDER, opts);
+  const leaver = (seed.identityChanges || []).find(ch => ch.kind === 'deactivate')?.personId;
+  const mover = (seed.identityChanges || []).find(ch => ch.kind === 'update')?.personId;
+  const inDir = (st, id) => (st.directory || []).find(x => x.id === id);
+
+  ok('a sync creates the joiner, updates the mover and deactivates the leaver — three people, and no fourth',
+    run.entries.map(e => e.kind).join() === 'created,updated,deactivated'
+    && synced.directory.length === seed.directory.length + 1
+    && synced.directory.filter((x, i) => i < seed.directory.length && JSON.stringify({ ...x, syncedAt: 0 }) !== JSON.stringify({ ...seed.directory[i], syncedAt: 0 })).length === 2,
+    run.entries.map(e => `${e.kind} ${e.personId}`).join(', '));
+  const joiner = inDir(synced, JOINER_ID);
+  ok('the joiner arrives synced, with her manager and her site read through the mapping',
+    !!joiner && joiner.source === 'idp' && joiner.idpId === PROVIDER && !!joiner.externalId
+    && dirIds.has(joiner.managerId) && locationIds.has(joiner.locationId) && joiner.status === 'active',
+    JSON.stringify(joiner));
+  ok('the mover takes the directory’s title, in `agents` as well as `directory`',
+    inDir(synced, mover).title !== inDir(seed, mover).title
+    && (synced.agents || []).find(x => x.id === mover).title === inDir(synced, mover).title);
+  ok('the leaver is deprovisioned, and the record is kept',
+    inDir(synced, leaver).status === 'deprovisioned' && inDir(synced, leaver).statusBy === PROVIDER
+    && (synced.agents || []).find(x => x.id === leaver).status === 'deprovisioned');
+  ok('DEPROVISIONING MOVES NOTHING — every unit, ticket, task and queue still names the leaver',
+    ['assets', 'tickets', 'tasks', 'queues', 'enrollments', 'approvals', 'organizations'].every(k => synced[k] === seed[k])
+    && ID.stillAttached(synced, leaver).total > 0
+    && run.entries.find(e => e.kind === 'deactivated').still.length === ID.stillAttached(synced, leaver).total,
+    ID.stillAttached(synced, leaver).parts.join(' · '));
+  ok('a sync writes its log and takes the changes off the waiting list',
+    synced.syncRuns.length === seed.syncRuns.length + 1 && ID.waitingChanges(synced, PROVIDER).length === 0
+    && synced.identityProviders[0].scim.lastSyncAt === opts.now);
+  const again = ID.applySync(synced, PROVIDER, { ...opts, runId: 'syn-again' });
+  ok('a second sync finds nothing waiting and changes nobody',
+    again.run.entries.length === 0 && again.state.directory.length === synced.directory.length);
+  ok('a sync does not mutate the state it was given',
+    inDir(seed, leaver).status === 'active' && !inDir(seed, JOINER_ID) && seed.identityChanges.every(ch => ch.state === 'waiting'));
+
+  /* ---- who owns a field ---- */
+  const keepTitle = {
+    ...seed,
+    identityProviders: seed.identityProviders.map(x => ({
+      ...x, scim: { ...x.scim, mapping: x.scim.mapping.map(m => (m.field === 'title' ? { ...m, owner: 'relayhq' } : m)) },
+    })),
+  };
+  ok('a field the provider owns is managed on the card; one RelayHQ keeps is not',
+    ID.managerOfField(seed, inDir(seed, mover), 'title')?.id === PROVIDER
+    && ID.managerOfField(seed, inDir(seed, mover), 'phone') === null
+    && ID.managerOfField(keepTitle, inDir(seed, mover), 'title') === null
+    && everyone.filter(x => x.source !== 'idp').every(x => ID.managerOfField(seed, x, 'title') === null));
+  ok('a sync does not overwrite a field RelayHQ keeps, and says so',
+    ID.planSync(keepTitle, PROVIDER).find(st => st.change.kind === 'update').action === 'skip'
+    && inDir(ID.applySync(keepTitle, PROVIDER, opts).state, mover).title === inDir(seed, mover).title);
+  const typedFirst = {
+    ...seed,
+    directory: [...seed.directory, { id: 'usr-typed-first', name: 'A. Rahman', email: 'AISHA.R@northwind.example', kind: 'employee', status: 'active', source: 'manual', title: 'Designer' }],
+  };
+  const taken = ID.applySync(typedFirst, PROVIDER, opts);
+  ok('somebody typed in before the directory sent them is taken over by email, not made twice',
+    taken.state.directory.length === typedFirst.directory.length && !inDir(taken.state, JOINER_ID)
+    && inDir(taken.state, 'usr-typed-first').source === 'idp' && inDir(taken.state, 'usr-typed-first').name === 'Aisha Rahman'
+    && taken.run.entries[0].kind === 'linked');
+
+  /* ---- what an import does ---- */
+  const staffEmail = (id) => inDir(seed, id).email;
+  const unsynced = (seed.directory || []).find(x => x.source === 'import');
+  const hand = (seed.directory || []).find(x => x.source === 'manual');
+  const managed = inDir(seed, mover);
+  const customer = (seed.contacts || [])[0];
+  const csv = [
+    'Name,E-mail,Job Title,Department,Manager Email,Location,Phone,Shoe size',
+    `"Kobayashi, Hana",hana.k@northwind.example,Payroll Analyst,Finance,${staffEmail('usr-michael')},Chicago HQ,`,
+    `${unsynced.name},${unsynced.email},A new title,,,,`,
+    `${managed.name},${managed.email},A title the directory does not agree with,,,,`,
+    `${hand.name},${hand.email},${hand.title},,,,`,
+    ',nobody@northwind.example,Analyst,,,,',
+    'No Email,,Analyst,,,,',
+    'Bad Email,not-an-address,Analyst,,,,',
+    'Hana Again,HANA.K@northwind.example,Analyst,,,,',
+    `${customer.name},${customer.email},Buyer,,,,`,
+    'Lost Manager,lost.m@northwind.example,Analyst,Finance,ghost@northwind.example,Atlantis,',
+  ].join('\r\n');
+  const parsed = ID.parseCsv(csv);
+  const plan = ID.planImport(seed, parsed, 'internal');
+  const verdict = (line) => plan.rows.find(r => r.line === line);
+  ok('an import reads headings people actually type, a quoted cell, and names the column it ignored',
+    parsed.error === null && parsed.rows.length === 10 && parsed.rows[0].cells.name === 'Kobayashi, Hana'
+    && parsed.unknown.join() === 'Shoe size' && ID.parseCsv('name\temail\nA B\ta@b.example').rows[0].cells.email === 'a@b.example'
+    && !!ID.parseCsv('first,last\nA,B').error);
+  ok('an import previews create, update and skip — and every skip says why',
+    plan.counts.create === 2 && plan.counts.update === 1 && plan.counts.skip === 7
+    && verdict(2).verdict === 'create' && verdict(3).verdict === 'update' && verdict(11).verdict === 'create'
+    && plan.rows.filter(r => r.verdict === 'skip').every(r => !!r.reason),
+    plan.rows.map(r => `${r.line}:${r.verdict}`).join(' '));
+  ok('an import cannot overwrite a field the directory owns',
+    verdict(4).verdict === 'skip' && /owns Title/.test(verdict(4).reason) && verdict(4).ignored.length === 1);
+  ok('an empty cell never erases a value, and an identical row is skipped',
+    verdict(3).changes.length === 1 && verdict(3).changes[0].field === 'title' && verdict(5).verdict === 'skip');
+  ok('a customer is not imported as staff, and a repeated email is taken once',
+    /customer contact/.test(verdict(10).reason) && /Same email as row 2/.test(verdict(9).reason));
+  ok('a manager or a site that is not here is left out and noted, not invented',
+    verdict(11).notes.length === 2 && verdict(11).fields.managerId === undefined && verdict(11).fields.locationId === undefined);
+  let minted = 0;
+  const imported = ID.applyImport(seed, plan, {
+    audience: 'internal', name: 'under-test.csv', now: opts.now, byId: 'usr-admin', importId: 'imp-under-test',
+    makeId: (prefix) => `${prefix}-minted-${++minted}`,
+  });
+  const fresh = inDir(imported.state, 'usr-minted-1');
+  ok('applying an import writes the plan it showed, and marks who it created as imported',
+    imported.state.directory.length === seed.directory.length + 2
+    && fresh.source === 'import' && fresh.importId === 'imp-under-test' && fresh.managerId === 'usr-michael' && locationIds.has(fresh.locationId)
+    && inDir(imported.state, unsynced.id).title === 'A new title' && inDir(imported.state, unsynced.id).source === 'import'
+    && inDir(imported.state, unsynced.id).lastImportId === 'imp-under-test'
+    && inDir(imported.state, managed.id).title === managed.title
+    && imported.record.createdIds.length === 2 && imported.record.updatedIds.length === 1 && imported.record.skipped.length === 7
+    && imported.record.rows === 10);
+  const contactsPlan = ID.planImport(seed, ID.parseCsv([
+    'name,email,organisation,title',
+    `New Contact,new.c@${seed.organizations.find(o => o.id === customer.orgId).domain},,Buyer`,
+    'Nowhere Person,n.p@nowhere.example,Nowhere Ltd,Buyer',
+    `${inDir(seed, 'usr-lisa').name},${staffEmail('usr-lisa')},,Lead`,
+  ].join('\n')), 'external');
+  ok('a contact’s organisation is read from the file or the email domain, and never invented',
+    contactsPlan.rows[0].verdict === 'create' && contactsPlan.rows[0].fields.orgId === customer.orgId
+    && contactsPlan.rows[1].verdict === 'skip' && /Nowhere Ltd/.test(contactsPlan.rows[1].reason)
+    && contactsPlan.rows[2].verdict === 'skip' && /member of staff/.test(contactsPlan.rows[2].reason));
+  ok('no import ever names the operator as a customer organisation',
+    ID.planImport(seed, ID.parseCsv(`name,email,organisation\nX Y,x.y@elsewhere.example,${seed.organizations.find(o => o.id === seed.settings.selfOrgId).name}`), 'external').rows[0].verdict === 'skip');
+
+  /* ---- a person typed in ---- */
+  ok('a draft needs a name, a real email nobody has, and — for a customer — an organisation',
+    !!ID.draftProblem(seed, { name: '', email: 'a@b.example' }, false)
+    && !!ID.draftProblem(seed, { name: 'A', email: 'nope' }, false)
+    && !!ID.draftProblem(seed, { name: 'A', email: hand.email.toUpperCase() }, false)
+    && !!ID.draftProblem(seed, { name: 'A', email: 'a@b.example' }, true)
+    && ID.draftProblem(seed, { name: 'A', email: 'a@b.example', orgId: customer.orgId }, true) === null);
+  const typed = ID.personFromDraft({ name: ' A B ', email: 'a@b.example' }, { external: false, id: 'usr-x', now: opts.now, byId: 'usr-admin' });
+  ok('a person typed in is marked as entered by hand, by whom and when',
+    typed.source === 'manual' && typed.createdById === 'usr-admin' && typed.createdAt === '2026-08-16' && typed.status === 'active' && typed.name === 'A B');
+
+  /* ---- the files themselves ---- */
+  const strip = (text) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const usersFile = files.find(f => f.rel === 'src/views/Users.jsx');
+  const rulesFile = files.find(f => f.rel === 'src/lib/identity.js');
+  const seedFile = files.find(f => f.rel === 'src/store/seed/identity.js');
+  const usersSrc = strip(usersFile?.text || '');
+  ok('Users.jsx exports PersonCard, marked for the frame, and answers for a missing person',
+    /export function PersonCard\(\{ id, onClose \}\)/.test(usersSrc)
+    && (usersSrc.match(/<Modal\s+record\b/g) || []).length === 2 && /<CardMissing kind="person"/.test(usersSrc),
+    'the registry mounts PersonCard by name; the record and the draft are the two frames marked `record`');
+  ok('Users.jsx opens people with openCard', /openCard\('person', /.test(usersSrc));
+  const usersMoves = [...usersSrc.matchAll(/navigate\(([^)]*)\)/g)].map(m => m[1].split(',')[0].trim());
+  ok('every navigate() in Users.jsx stays in Users', usersMoves.length > 0 && usersMoves.every(arg => arg === "'users'"), usersMoves.join(' '));
+  ok('the person card’s note is submitted, never saved as it is typed',
+    /<NoteField/.test(usersSrc) && !/notes: e\.target\.value/.test(usersSrc));
+  ok('other people named in Users are links to their card', /<PersonLink id=\{person\.managerId\}/.test(usersSrc));
+  ok('a customer’s organisation is a link only when the multi-company layer is on',
+    /if \(multiCompany\) \{[\s\S]{0,400}kind="company"/.test(usersSrc)
+    && [...usersSrc.matchAll(/kind="company"/g)].length === [...usersSrc.matchAll(/multiCompany\s*(\?|\) \{)[\s\S]{0,400}?kind="company"/g)].length);
+  const network = /\bfetch\s*\(|XMLHttpRequest|new WebSocket|sendBeacon|EventSource|import\(\s*['"]https?:/;
+  ok('NOTHING IN USERS REACHES A NETWORK — a sync is the rules applied to the store',
+    !network.test(usersSrc) && !network.test(strip(rulesFile?.text || '')),
+    'src/views/Users.jsx and src/lib/identity.js must not open a connection');
+  ok('the identity sync page says it is a prototype and that nothing is contacted',
+    /nothing on this page contacts an identity provider/.test(usersFile?.text || '') && /No request was sent anywhere/.test(usersFile?.text || ''));
+  ok('a copy control reports success only when the clipboard took it',
+    /await navigator\.clipboard\.writeText\(value\); setState\('copied'\)/.test(usersSrc) && /catch \{ setState\('failed'\); \}/.test(usersSrc));
+  const vendors = /\b(okta|entra|azure ?ad|active directory|onelogin|ping ?identity|pingfederate|jumpcloud|auth0|google workspace|workday|bamboohr)\b/i;
+  ok('the sample identity provider is not a real vendor',
+    [usersFile, rulesFile, seedFile].every(f => f && !vendors.test(f.text)));
+}
+
+/* ------------------------------------------------------------------ *
  * THE COMPANY DIMENSION.
  *
  * A company is an `organizations` row with a nullable `parentId` — no

@@ -208,7 +208,6 @@ export function planSync(state, providerId) {
   const provider = (state.identityProviders || []).find(p => p.id === providerId);
   if (!provider) return [];
   const mapping = provider.scim?.mapping || [];
-  const owned = ownedFields(provider);
   const linked = (state.directory || []).filter(p => p.idpId === providerId);
 
   return waitingChanges(state, providerId).map((change) => {
@@ -453,8 +452,10 @@ export function parseCsv(text) {
   const table = splitRows(src, delimiter).filter(r => r.some(c => c !== ''));
   if (!table.length) return { columns: [], unknown: [], rows: [], error: null };
 
-  const header = table[0].map(h => norm(h).replace(/[_-]+/g, ' '));
-  const keys = header.map(h => Object.keys(COLUMN_ALIASES).find(k => COLUMN_ALIASES[k].includes(h)) || null);
+  /* "E-mail", "e_mail" and "e mail" are one heading. */
+  const heading = (h) => norm(h).replace(/[\s_-]+/g, ' ');
+  const header = table[0].map(heading);
+  const keys = header.map(h => Object.keys(COLUMN_ALIASES).find(k => COLUMN_ALIASES[k].some(alias => heading(alias) === h)) || null);
   const columns = keys.filter(Boolean);
   const unknown = table[0].filter((_, i) => !keys[i] && table[0][i] !== '');
   if (!columns.includes('name') || !columns.includes('email')) {
