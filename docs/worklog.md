@@ -729,3 +729,34 @@ external customer portal kept testable and anything needing his word listed for 
   create flows in Assets; a card for a company or a proposal (multi-company, hidden); file fields in
   the portal. The landing pitch on the empty hash route stays held for sharing. The freeze list of
   W16.13 is not written.
+
+---
+
+## 2026-11-28 — Phase 3 published; two pushes failed first
+
+- **Changed:** `main` is pushed (`0e8782e`) and the evaluation build is live at
+  `https://pbueschel.github.io/relayhq/`. Checked in headless Chrome against the live URL: the desk
+  renders with nine nav items, Library and the Open portal button, no Companies and no Service
+  Catalog; `#/portal/support` renders the Storefront portal with its preview strip.
+
+- **Two pushes failed before it, and neither deployed anything.**
+  - **A `node_modules` symlink was committed.** The integration worktree linked `node_modules` to
+    the main checkout's; `.gitignore` said `node_modules/`, which matches a directory and not a
+    symlink, so `git add -A` tracked it. Fast-forwarding `main` then replaced the real directory
+    with a link to itself, and CI's install failed in 15 seconds. `.gitignore` now names
+    `node_modules` without the slash.
+  - **The push went out past a failing local check.** `bun test/smoke.js | tail -1 && … && git push`
+    — the pipe returns `tail`'s exit status, so a smoke run that could not even start did not stop
+    the chain. Gate commands before a push are now run unpiped, with the exit code printed.
+  - **`card-check` had a race it had never been asked about.** Its first poll read
+    `document.body.innerText` before the page had a body; on GitHub's slower runner that threw, and
+    the gate reported `workspace: threw: Uncaught` for a card that opens. It had never run on GitHub
+    — every commit since 2026-10-26 was unpushed. `waitFor` now treats a throw as "not yet".
+
+- **Also learned:** the advisory `nav-replay` job shares the workflow's concurrency group, so a
+  later push sits "pending" until the earlier run is cancelled. It was; it took a few minutes.
+
+- **Next:** read the advisory `nav-replay` job's first result on the runner and, if green, make it
+  blocking (W16.1). Then Phil's answers, as in the entry above.
+
+- **Held/blocked:** unchanged from the entry above.

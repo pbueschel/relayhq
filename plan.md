@@ -566,12 +566,11 @@ at Phil's request (same entry).
   `responses`). It no longer blocks E16. Still not cleared for sharing; the URL is not to be sent
   onward: `https://claude.ai/artifact/Ua2eNVrheDKn1B6JkTaRwb`
   The repo copy of the content is `docs/design/2026-11-27-navigation-audit.md`.
-- **Nothing has been pushed since `10e6b92` (2026-08-26).** When this was written on 2026-11-28,
-  `main` was 31 commits ahead of `origin/main`, and `p3/integrate` — where every module branch is
-  merged — 70 ahead (`git rev-list --count origin/main..<branch>`; remote-tracking ref, no fetch
-  run). E14, E15, the record-rule gate, the audit and all of phase 3 are not on GitHub. Pushing
-  `main` deploys to Pages. `docs/decisions.md` 2026-11-28 ("Publishing") reads Phil's note as his
-  word to push once the gates are green and the single-company requirement is met.
+- **Phase 3 is pushed and live** (2026-11-28, `0e8782e`): `https://pbueschel.github.io/relayhq/` —
+  the app at `#/workspace`, the customer portal at `#/portal/support`. GitHub's runner passed all six
+  gates before deploying. This closes the gap that had left everything since `10e6b92` (2026-08-26)
+  off GitHub. The landing pitch on the empty hash route went out in the same deploy, as it always
+  does, and is still **not cleared for sharing** (below).
 
 - **The mockup artifact** (private, 20 screens + 6 lifecycle plans) is built and shared with Phil in
   this session only. It is not cleared for wider sharing and its URL should not be sent onward:
