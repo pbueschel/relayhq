@@ -457,8 +457,11 @@ export function FormsPanel({ menu }) {
     <div className="flex-1 flex flex-col overflow-hidden">
       <ModuleHeader
         icon={LibraryIcon}
-        module="forms"
-        accent="purple"
+        /* One header for all five Library panels, so the band holds still as
+         * the menu moves: the Library tile (the brand gradient) and the
+         * knowledge hue, from the entity map rather than a literal. */
+        module="library"
+        accent={entityHue('article')}
         title="Library"
         /* The subtitle always tells the truth about what is on screen: the
          * resting label when nothing narrows the list, "9 of 38 shown" when a
@@ -1504,7 +1507,7 @@ function PreviewPane({
         <Button variant="ghost" size="xs" onClick={onReset}>Reset answers</Button>
       </div>
 
-      <div className={cx('rounded-2xl p-2.5 max-h-[calc(90vh-30rem)] min-h-[14rem] overflow-y-auto', t.portalBg)}>
+      <div className={cx('rounded-2xl p-2.5 max-h-[calc(90vh-23.5rem)] min-h-[14rem] overflow-y-auto', t.portalBg)}>
         <Card className={cx(DENSITY.cardPad, 'space-y-3')}>
           <div className="flex items-start gap-2.5">
             <IconTile icon={FileQuestion} accent="purple" size="sm" />

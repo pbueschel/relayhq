@@ -394,7 +394,9 @@ export function KnowledgePanel({ menu }) {
     <div className="flex-1 flex flex-col overflow-hidden">
       <ModuleHeader
         icon={LibraryIcon}
-        module="knowledge"
+        /* One header for all five Library panels, so the band holds still as
+         * the menu moves: the Library tile (the brand gradient) and this hue. */
+        module="library"
         /* The hue comes from the entity map, never a literal: `article` and
          * `lesson` share it on purpose, and a hardcoded 'blue' here would drift
          * the moment that map moves. */
