@@ -1,24 +1,30 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, Suspense, lazy } from 'react';
 import {
   Package, Folder, Layers, Circle, ChevronRight, ChevronDown, Plus, Pencil, Copy, Trash2,
-  BookOpen, LayoutGrid, FileQuestion, Inbox, AlertCircle, Monitor, Key, Link2,
-  GraduationCap, Building2, Globe, Users, Check, X, Star, Clock, Search,
+  BookOpen, FileQuestion, AlertCircle, Monitor, Link2, ShoppingCart, ListTree,
+  Building2, Globe, Users, Check, X, Star, Clock, Search,
   Upload, GitBranch, History, Unlink, Eye, EyeOff, RotateCcw,
 } from 'lucide-react';
 import {
-  useTheme, cx, ICON, DENSITY, ENTITIES, entityHue, tint,
-  Button, IconButton, IconTile, Chip, ChipGroup, StatusPill, EntityTag, Avatar,
+  useTheme, cx, ICON, DENSITY, entityHue, tint,
+  Button, IconButton, IconTile, Chip, ChipGroup, Avatar,
   EmptyState, Card, Panel, GroupLabel, Stat, Banner, ListRow,
-  Field, Input, Textarea, Select, SearchInput, TileGroup, Checkbox,
+  Field, Input, Textarea, Select, Checkbox,
   Modal, ConfirmDelete, Menu, MenuItem, MenuDivider, MenuLabel,
   PageBody, Breadcrumbs, SubTabs,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
-import { useStore, setCollection, addTo, uid, nowISO, selfOrgId } from '@/store/store.js';
-import { useRoute, navigate } from '@/lib/router.js';
-import { Q } from '@/store/seed/ids.js';
+import { useStore, setCollection, uid } from '@/store/store.js';
+import { useRoute, useCard, navigate, openCard } from '@/lib/router.js';
+import { useMultiCompany, ownRecords } from '@/lib/tenancy.js';
+import { CardMissing } from '@/cards/CardHost.jsx';
 import {
-  logCatalog, revertField, setNodeHidden, detachNode, publishRelease, takeRelease,
+  AtomBlock, KnowledgeAtomRow, FormAtomRow, AssetLinkRow, BlockHead, TilePicker,
+} from '@/catalog/atoms.jsx';
+import { revertAllFields } from '@/catalog/revert.js';
+import { catalogHref } from '@/catalog/address.js';
+import {
+  revertField, setNodeHidden, detachNode, publishRelease, takeRelease,
   addLocalItem, GRANT_WORDS,
 } from '@/lib/pushdown.js';
 import {
@@ -31,24 +37,35 @@ import {
 /**
  * Products & Services — the catalog.
  *
- * Three levels, always: Product › Subcategory › Item. Items are leaves and the
- * only nodes that carry content, and even then they carry it BY REFERENCE:
- * `knowledgeIds` and `subformIds` point at top-level collections. That is the
- * change from v1 (see src/store/schema.js) and it is what the item detail pane
- * is built to show — an atom attached here can also be a lesson in a course,
- * and the "Used in N courses" chip makes that visible where the author works.
+ * THREE TIERS, ALWAYS, AND THE SCREEN SAYS THEM IN PHIL'S WORDS:
+ * Category › Sub-category › Item (audit 2026-11-27, R6 — the plan to add a
+ * class tier above them, W12.1, is withdrawn). The stored `type` values stay
+ * `product / subcategory / item`; `TIER` below is the one place they become
+ * words a person reads, and nothing in this file prints a stored type.
+ *
+ * Items are leaves and the only nodes that carry content, and even then they
+ * carry it BY REFERENCE: `knowledgeIds` and `subformIds` point at top-level
+ * collections (Rule 0). An atom attached here can also be a lesson in a course,
+ * and the course chips on a knowledge row make that visible where the author
+ * works.
+ *
+ * ONE MENU (click two): Products · Services · Release, at
+ * `#/catalog/<products|services|release>`. Products is this tree. Services is
+ * the service catalog — a different record type on the same substrate, drawn by
+ * `ServicesPanel` in ServiceCatalog.jsx; only the navigation is merged (R5).
+ * Release is the push-down act and exists only in a multi-company build.
+ *
+ * THE ITEM STAYS THE PANE BESIDE ITS TREE — an exception Phil granted, because
+ * the tree beside the item is the feature. Its address is
+ * `#/catalog/products/<nodeId>`. Everything the item NAMES opens as a card over
+ * this page and never leaves it (R7): a knowledge atom, a request form, a linked
+ * asset. Those rows, and the attach / create verbs beside them, are
+ * src/catalog/atoms.jsx. Opened from somewhere else — an asset's catalog link, a
+ * search result — the same item is `CatalogItemCard`, with a link back here.
  *
  * Two rename states, deliberately: `editingNode` (tree row) and
  * `editingNodeInPane` (detail header). v1 shared one and the two inputs fought
  * over the value whenever both were mounted.
- *
- * CREATE BESIDE ATTACH (restored from v1). An admin building the catalog finds
- * content gaps while building it, so both verbs live on the item's Knowledge and
- * Request forms panels, side by side and equally visible:
- *   CREATE  authors a NEW record (a draft), links it to this item, and opens it
- *           in its own editor — no round trip through another module.
- *   ATTACH  references a record that already exists. This is the verb that makes
- *           the catalog reusable, so it is never demoted to a branch of Create.
  */
 
 /* ==================================================================== *
@@ -56,8 +73,27 @@ import {
  * ==================================================================== */
 
 const NODE_ICON = { product: Folder, subcategory: Layers, item: Circle };
-const NODE_KIND = { product: 'product', subcategory: 'subcategory', item: 'item' };
 const CHILD_TYPE = { product: 'subcategory', subcategory: 'item' };
+const TIER_ORDER = ['product', 'subcategory', 'item'];
+
+/**
+ * The three words a person reads. Phil, 2026-11-27: "Category, Sub-category,
+ * Item, then the Form and Knowledge atoms." Every label, count, tooltip and
+ * confirmation in this file goes through here.
+ */
+const TIER = {
+  product:     { one: 'Category',     many: 'Categories',     lower: 'category',     lowerMany: 'categories' },
+  subcategory: { one: 'Sub-category', many: 'Sub-categories', lower: 'sub-category', lowerMany: 'sub-categories' },
+  item:        { one: 'Item',         many: 'Items',          lower: 'item',         lowerMany: 'items' },
+};
+
+function tierOf(type) {
+  return TIER[type] || TIER.item;
+}
+
+function countOf(n, type) {
+  return `${n} ${n === 1 ? tierOf(type).lower : tierOf(type).lowerMany}`;
+}
 
 /* `external`, never "Customers": the stored value was always `external`, and a
  * customer is a state derived from a purchase rather than an audience a node is
@@ -93,21 +129,6 @@ function audienceValue(node) {
   return node.audience || 'unset';
 }
 
-/* The two knowledge formats, spelled the same way the Knowledge module spells
- * them so an atom created here is indistinguishable from one created there. */
-const FORMAT = {
-  article: { value: 'article', label: 'Article', icon: BookOpen,   hue: entityHue('article'), hint: 'Rich text' },
-  guide:   { value: 'guide',   label: 'Guide',   icon: LayoutGrid, hue: entityHue('guide'),   hint: 'Slides' },
-};
-
-const FORMAT_TILES = [FORMAT.article, FORMAT.guide].map(f => ({
-  value: f.value, label: f.label, icon: f.icon, hint: f.hint, accent: f.hue,
-}));
-
-function formatMeta(value) {
-  return FORMAT[value] || FORMAT.article;
-}
-
 /* ==================================================================== *
  * Tree helpers — pure, module scope, no store access.
  * ==================================================================== */
@@ -130,6 +151,16 @@ function findTrail(nodes, id, trail = []) {
     if (hit) return hit;
   }
   return null;
+}
+
+/**
+ * WHERE A NODE SITS — its ancestors' names. 41 nodes are called "Not listed"
+ * (6 sub-categories, 35 items), so a node named without its path cannot be told
+ * from forty others. Anywhere a node appears outside the tree — a dialog, a
+ * confirmation, a flat list, a card — it is printed with this beside it.
+ */
+function pathOf(nodes, id) {
+  return (findTrail(nodes, id) || []).slice(0, -1).map(n => n.name).join(' › ');
 }
 
 /**
@@ -209,7 +240,7 @@ const ID_PREFIX = { product: 'cat-p', subcategory: 'cat-s', item: 'cat-i' };
 /**
  * Deep copy with fresh ids. The copy REFERENCES the same knowledge atoms and
  * request forms — arrays of ids are cloned, the atoms themselves are not. This
- * is the whole point: "Password Reset" repeats across products without anyone
+ * is the whole point: "Password Reset" repeats across categories without anyone
  * re-authoring the article.
  */
 function copyNode(node, suffix = ' (Copy)') {
@@ -254,82 +285,145 @@ function filterTree(nodes, query, matchNode) {
   return out;
 }
 
-/** Course titles whose modules use this knowledge atom as a lesson. */
-function coursesUsing(courses, knowledgeId) {
-  const hits = [];
-  for (const c of courses || []) {
-    const used = (c.modules || []).some(m => (m.lessonIds || []).includes(knowledgeId));
-    if (used) hits.push(c.title || c.name || c.id);
-  }
-  return hits;
-}
-
 function labelOf(record, fallback) {
   return record?.title || record?.name || record?.label || fallback;
 }
 
-/**
- * What an asset is CALLED. No asset carries a title, a name or a label, so
- * `labelOf` returned the raw id for every one of the 52 — a licence row read
- * `lic-figma` on both of its lines. A licence is its product, a unit is its
- * asset tag and the model it is an instance of, and both are spelled here the
- * way `Assets.jsx` spells them so a row means the same thing in both modules.
- */
-function assetLabel(asset, models) {
-  if (asset.kind === 'software') return asset.product || asset.id;
-  const model = (models || []).find(m => m.id === asset.modelId);
-  return [asset.assetTag, model ? `${model.manufacturer} ${model.name}` : null]
-    .filter(Boolean).join(' · ') || asset.id;
+/* ==================================================================== *
+ * Writers — module scope, so the pane and the pop-up card write one way.
+ * ==================================================================== */
+
+function patchCatalogNode(id, patch) {
+  setCollection('catalog', list => updateNode(list, id, patch));
+}
+
+/** Reference an atom from an item. A reference, never a copy (Rule 0). */
+function attachAtom(nodeId, key, id) {
+  patchCatalogNode(nodeId, (n) => ((n[key] || []).includes(id) ? {} : { [key]: [...(n[key] || []), id] }));
+}
+
+function detachAtom(nodeId, key, id) {
+  patchCatalogNode(nodeId, (n) => ({ [key]: (n[key] || []).filter(x => x !== id) }));
 }
 
 /* ==================================================================== *
- * View
+ * The module — one menu, and which page it names
  * ==================================================================== */
 
 /**
- * WHOSE CATALOG. One module, two readings of it.
- *
- * `#/catalog` and `#/catalog/node/<id>` are Northwind's own tree — the authoring
- * surface, unchanged. `#/catalog/release` is the push-down act over it.
- * `#/catalog/<orgId>/<nodeId>` is a CLIENT COMPANY's tree, resolved out of
- * Northwind's nodes plus the handful of fields that company overrode. There is
- * no second collection of nodes and no copy: see src/lib/inheritance.js.
- *
- * The scope is a route segment rather than a component flag so a company's
- * catalog is a URL somebody can send.
+ * THE MENU (click two). `multiCompany` marks an entry that exists only when the
+ * multi-company layer is on: Release publishes Northwind's tree to CLIENT
+ * COMPANIES and shows nothing else, so the single-company build has no Release.
  */
+export const CATALOG_MENU = [
+  { value: 'products', label: 'Products', icon: ListTree,     accent: 'amber' },
+  { value: 'services', label: 'Services', icon: ShoppingCart, accent: 'emerald' },
+  { value: 'release',  label: 'Release',  icon: Upload,       accent: 'amber', multiCompany: true },
+];
+
+const ServicesPanel = lazy(() => import('@/views/ServiceCatalog.jsx').then(m => ({ default: m.ServicesPanel })));
+
+const openMenu = (value) => navigate('catalog', value);
+
+/**
+ * WHICH PAGE AN ADDRESS NAMES.
+ *
+ *   #/catalog                       Products — the tree, first item selected
+ *   #/catalog/products/<nodeId>     Products — that node beside the tree
+ *   #/catalog/services              Services — the service catalog
+ *   #/catalog/release               Release — multi-company only
+ *   #/catalog/<orgId>[/<nodeId>]    a CLIENT COMPANY's tree — multi-company only
+ *
+ * Everything else is an address this module used to write, or that something
+ * else wrote for it, and is REPLACED by the one above so there is a single
+ * spelling: `#/catalog/node/<id>` (the old tree address), `#/catalog/<nodeId>`
+ * (what search wrote, and what used to render "No such company"), and any
+ * company or release address while the multi-company layer is off.
+ */
+function placeOf(r, { catalog, organizations, self, multiCompany, hasRelease }) {
+  const sub = r.sub;
+  if (!sub || sub === 'products') return { menu: 'products', nodeId: r.id };
+  if (sub === 'services') return { menu: 'services' };
+  if (sub === 'node') return { menu: 'products', nodeId: r.id, redirect: ['products', r.id] };
+  if (sub === 'release') {
+    return multiCompany && hasRelease ? { menu: 'release' } : { menu: 'products', redirect: ['products', null] };
+  }
+  const org = (organizations || []).find(o => o.id === sub);
+  if (org && org.id !== self) {
+    return multiCompany
+      ? { menu: 'company', orgId: sub, nodeId: r.id }
+      : { menu: 'products', redirect: ['products', null] };
+  }
+  if (org) return { menu: 'products', nodeId: r.id, redirect: ['products', r.id] };
+  if (findNode(catalog, sub)) return { menu: 'products', nodeId: sub, redirect: ['products', sub] };
+  return { menu: 'products', redirect: ['products', null] };
+}
+
 export default function Catalog({ route }) {
   const liveRoute = useRoute();
   const r = route || liveRoute;
   const settings = useStore(s => s.settings);
+  const catalog = useStore(s => s.catalog);
+  const organizations = useStore(s => s.organizations);
+  const multiCompany = useMultiCompany();
   const self = settings?.selfOrgId || null;
-  const scope = r.sub && r.sub !== 'node' && r.sub !== 'release' ? r.sub : self;
-  return scope && self && scope !== self
-    ? <CompanyCatalog key={scope} orgId={scope} nodeId={r.id} />
-    : <OperatorCatalog route={r} />;
+  const hasRelease = (catalog || []).some(p => p.version);
+
+  const place = placeOf(r, { catalog, organizations, self, multiCompany, hasRelease });
+
+  /* Replace, not push: an old address should not sit in history as a step the
+   * Back button returns to and is bounced from again. The query is carried, so
+   * a `?card=` on the old address still opens its card on the new one. */
+  const redirectTo = place.redirect ? catalogHref(place.redirect[0], place.redirect[1], r.params) : null;
+  useEffect(() => {
+    if (redirectTo) window.location.replace(redirectTo);
+  }, [redirectTo]);
+
+  const menuItems = CATALOG_MENU.filter(m => !m.multiCompany || (multiCompany && hasRelease));
+  const menu = (
+    <SubTabs
+      inline
+      items={menuItems}
+      value={place.menu === 'company' ? 'products' : place.menu}
+      onChange={openMenu}
+    />
+  );
+
+  if (place.menu === 'company') {
+    return <CompanyCatalog key={place.orgId} orgId={place.orgId} nodeId={place.nodeId} menu={menu} />;
+  }
+  if (place.menu === 'services') {
+    return (
+      <Suspense fallback={null}>
+        <ServicesPanel route={r} menu={menu} />
+      </Suspense>
+    );
+  }
+  if (place.menu === 'release') return <ReleasePage menu={menu} />;
+  return <OperatorCatalog nodeId={place.nodeId} menu={menu} multiCompany={multiCompany} />;
 }
 
-function OperatorCatalog({ route }) {
-  const liveRoute = useRoute();
-  const r = route || liveRoute;
+/* ==================================================================== *
+ * PRODUCTS — the tree, and the selected node beside it
+ * ==================================================================== */
 
+function OperatorCatalog({ nodeId, menu, multiCompany }) {
   const catalog = useStore(s => s.catalog);
-  const knowledge = useStore(s => s.knowledge);
-  const subforms = useStore(s => s.subforms);
-  const courses = useStore(s => s.courses);
-  const assets = useStore(s => s.assets);
-  // Hardware names itself through its model — the unit carries a tag and a
-  // serial, never a product name.
-  const assetModels = useStore(s => s.assetModels);
-  const queues = useStore(s => s.queues);
-  const directory = useStore(s => s.directory);
-  // The company dimension. Read here so band 1's scope control and the release
-  // act see the same rows the tree does.
+  const allAssets = useStore(s => s.assets);
+  // The company dimension. Read here so band 1's scope control sees the same
+  // rows the tree does; it is drawn only when the multi-company layer is on.
   const organizations = useStore(s => s.organizations);
-  const childNodes = useStore(s => s.childNodes);
+  const settings = useStore(s => s.settings);
   // The author owns what they create here. Read it from state rather than
   // spelling a person id into a view — those live in seed/ids.js.
   const currentUser = useStore(s => s.currentUser);
+
+  /* In a single-company build the estate is the operator's own, so an item's
+   * linked assets — and the filter that counts them — never name a client's kit. */
+  const assets = useMemo(
+    () => ownRecords(allAssets, multiCompany, settings?.selfOrgId || null),
+    [allAssets, multiCompany, settings],
+  );
 
   /* One header state: the multi-select filter values and the in-page query.
    * There is no tray flag any more — the filter bar is always on screen, so a
@@ -345,15 +439,15 @@ function OperatorCatalog({ route }) {
 
   const [confirming, setConfirming] = useState(null);          // node pending delete
   const [importing, setImporting] = useState(null);            // { sourceId, targetId }
-  const [attaching, setAttaching] = useState(null);            // { kind, itemId } — reference something that exists
-  const [creating, setCreating] = useState(null);              // { kind, itemId } — author something new, here
 
+  /* An address that names a node shows THAT node or says there is none. It used
+   * to fall back to the first item in the catalog, so a stale link showed
+   * somebody else's record with nothing to say it was not the one asked for. */
   const selected = useMemo(() => {
-    const hit = findNode(catalog, r.id);
-    if (hit) return hit;
+    if (nodeId) return findNode(catalog, nodeId);
     const firstItem = flatten(catalog).find(x => x.node.type === 'item');
     return firstItem?.node || (catalog || [])[0] || null;
-  }, [catalog, r.id]);
+  }, [catalog, nodeId]);
 
   const trail = useMemo(() => (selected ? findTrail(catalog, selected.id) || [] : []), [catalog, selected]);
 
@@ -369,7 +463,14 @@ function OperatorCatalog({ route }) {
     });
   }, [trail]);
 
-  const select = useCallback((id) => navigate('catalog', 'node', id), []);
+  /* Selecting a category or sub-category also UNFOLDS it. It used to select
+   * without unfolding, so the way down was tree row → pane row; now the next
+   * tier is under the row you just pressed as well as in the pane. */
+  const select = useCallback((id) => {
+    const node = id ? findNode(catalog, id) : null;
+    if (node && node.type !== 'item') setExpanded(prev => (prev.has(id) ? prev : new Set(prev).add(id)));
+    navigate('catalog', 'products', id);
+  }, [catalog]);
 
   const toggle = useCallback((id) => {
     setExpanded(prev => {
@@ -382,90 +483,15 @@ function OperatorCatalog({ route }) {
   const rename = useCallback((id, value) => {
     const name = value.trim();
     if (!name) return;
-    setCollection('catalog', list => updateNode(list, id, { name }));
+    patchCatalogNode(id, { name });
   }, []);
-
-  const patchNode = useCallback((id, patch) => {
-    setCollection('catalog', list => updateNode(list, id, patch));
-  }, []);
-
-  /**
-   * CREATE, then LINK — the v1 capability the rebuild dropped.
-   *
-   * The record is authored as a TOP-LEVEL draft in `knowledge` / `subforms`,
-   * in exactly the shape the Knowledge and Forms modules produce, and the item
-   * gets a reference to it. Nothing is nested and nothing is copied, so an atom
-   * created here can be attached to four other items and taught as a lesson
-   * tomorrow. Then hand the author to the editor: a draft with no body deflects
-   * nothing, and the link is already saved either way.
-   */
-  const createAndLink = useCallback(({ kind, itemId, title, format }) => {
-    const item = findNode(catalog, itemId);
-    const name = (title || '').trim();
-    if (!item || !name) return;
-
-    if (kind === 'knowledge') {
-      const id = uid('kb');
-      const isGuide = format === 'guide';
-      const base = {
-        id,
-        title: name,
-        summary: 'No summary yet.',
-        format: isGuide ? 'guide' : 'article',
-        status: 'draft',
-        audience: item.audience || 'internal',
-        tags: [],
-        ownerId: currentUser?.id || null,
-        updatedAt: nowISO(),
-        views: 0,
-        helpfulYes: 0,
-        helpfulNo: 0,
-        objective: '',
-        minutes: isGuide ? 4 : 5,
-        prerequisiteIds: [],
-        check: [],
-      };
-      addTo('knowledge', isGuide
-        ? {
-          ...base,
-          slides: [{
-            id: uid('sl'), type: 'text', heading: 'First screen', seconds: 5,
-            caption: 'Say what the reader will be able to do by the end.',
-          }],
-        }
-        : { ...base, body: '<p></p>' });
-      patchNode(itemId, (n) => ({ knowledgeIds: [...(n.knowledgeIds || []), id] }));
-      setCreating(null);
-      navigate('knowledge', 'drafts', id);
-      return;
-    }
-
-    const id = uid('sf');
-    addTo('subforms', {
-      id,
-      name,
-      description: '',
-      audience: item.audience || 'internal',
-      routing: {},
-      fields: [],
-      submitLabel: 'Submit request',
-      confirmation: '',
-      ownerId: currentUser?.id || null,
-      updatedAt: nowISO(),
-      submissions30d: 0,
-      enabled: true,
-    });
-    patchNode(itemId, (n) => ({ subformIds: [...(n.subformIds || []), id] }));
-    setCreating(null);
-    navigate('forms', 'requests', id);
-  }, [catalog, currentUser, patchNode]);
 
   const addChild = useCallback((parent) => {
     const type = CHILD_TYPE[parent.type];
     if (!type) return;
     const child = {
       id: uid(ID_PREFIX[type]),
-      name: type === 'subcategory' ? 'New subcategory' : 'New item',
+      name: `New ${tierOf(type).lower}`,
       type,
       audience: parent.audience || 'internal',
       /* Null, not the author: a child is OWNED BY ITS PARENT until someone says
@@ -477,14 +503,14 @@ function OperatorCatalog({ route }) {
     };
     setCollection('catalog', list => addChildTo(list, parent.id, child));
     setExpanded(prev => new Set(prev).add(parent.id));
-    select(child.id);
+    navigate('catalog', 'products', child.id);
     setEditingNode({ id: child.id, value: child.name });
-  }, [select]);
+  }, []);
 
   const addProduct = useCallback(() => {
     const product = {
       id: uid(ID_PREFIX.product),
-      name: 'New product',
+      name: `New ${TIER.product.lower}`,
       type: 'product',
       audience: 'internal',
       // A root has nothing to inherit from, so the author owns what they made.
@@ -494,18 +520,18 @@ function OperatorCatalog({ route }) {
     };
     setCollection('catalog', list => [...(list || []), product]);
     setExpanded(prev => new Set(prev).add(product.id));
-    select(product.id);
+    navigate('catalog', 'products', product.id);
     setEditingNode({ id: product.id, value: product.name });
-  }, [currentUser, select]);
+  }, [currentUser]);
 
   const removeSelected = useCallback((node) => {
     const parent = (findTrail(catalog, node.id) || []).slice(-2, -1)[0];
     setCollection('catalog', list => removeNode(list, node.id));
     setConfirming(null);
     if (selected && (selected.id === node.id || (findTrail([node], selected.id) || []).length)) {
-      select(parent ? parent.id : '');
+      navigate('catalog', 'products', parent ? parent.id : null);
     }
-  }, [catalog, selected, select]);
+  }, [catalog, selected]);
 
   const runCopy = useCallback((sourceId, targetId) => {
     const source = findNode(catalog, sourceId);
@@ -514,8 +540,8 @@ function OperatorCatalog({ route }) {
     setCollection('catalog', list => addChildTo(list, targetId, clone));
     setExpanded(prev => new Set(prev).add(targetId));
     setImporting(null);
-    select(clone.id);
-  }, [catalog, select]);
+    navigate('catalog', 'products', clone.id);
+  }, [catalog]);
 
   const activeFilters = Object.values(filters).reduce((n, v) => n + (v?.length || 0), 0);
   const clearFilters = () => { setFilters({}); setQuery(''); };
@@ -584,56 +610,20 @@ function OperatorCatalog({ route }) {
     ];
   }, [allItems, assets]);
 
-  /* The one versioned product — the only branch a client company has ever been
-   * given, and therefore the only one a release can be published from. */
-  const releaseProduct = (catalog || []).find(p => p.version) || null;
-  const releasing = r.sub === 'release' && !!releaseProduct;
   const selfOrg = (organizations || []).find(o => o.parentId === null) || null;
-
-  /* The release, as a list of rows a person can search. Band 2 is permanent on
-   * every module surface, so the publish act gets its own scoped search and its
-   * own pill rather than a blank second band. */
-  const releaseRows = useMemo(() => {
-    if (!releaseProduct) return [];
-    const to = latestVersion(releaseProduct);
-    const changed = revisionsSince(releaseProduct, to - 1).map(rev => ({
-      key: `${rev.nodeId}-${rev.field}`,
-      kind: 'changed',
-      name: rev.node.name,
-      field: FIELD_LABELS[rev.field],
-      value: rev.to,
-      fieldKey: rev.field,
-    }));
-    const added = arrivalsSince(releaseProduct, to - 1).map(n => ({
-      key: n.id, kind: 'new', name: n.name, field: null, value: n.description, fieldKey: null,
-    }));
-    return [...changed, ...added];
-  }, [releaseProduct]);
-
-  const RELEASE_FILTERS = useMemo(() => [{
-    id: 'change', label: 'In this release', icon: GitBranch,
-    options: [
-      { value: 'changed', label: 'Changed', count: releaseRows.filter(x => x.kind === 'changed').length },
-      { value: 'new', label: 'New', count: releaseRows.filter(x => x.kind === 'new').length },
-    ],
-  }], [releaseRows]);
-
-  const shownRelease = useMemo(() => releaseRows.filter(x => {
-    if (!passes(filters.change, x.kind)) return false;
-    const q = query.trim().toLowerCase();
-    return !q || `${x.name} ${x.field || ''}`.toLowerCase().includes(q);
-  }), [releaseRows, filters, query]);
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       <ModuleHeader
-        lead={
+        /* Whose catalog. A single-company build has one company and therefore
+         * no question to ask — the control is not drawn. */
+        lead={multiCompany ? (
           <CompanyChip
             organizations={organizations || []}
             value={selfOrg?.id}
-            onChange={(id) => navigate('catalog', id === selfOrg?.id ? 'node' : id, null)}
+            onChange={(id) => navigate('catalog', id === selfOrg?.id ? 'products' : id)}
           />
-        }
+        ) : null}
         icon={Package}
         module="catalog"
         accent="amber"
@@ -644,39 +634,11 @@ function OperatorCatalog({ route }) {
         subtitle={subsetLabel(
           shownItems,
           allItems.length,
-          `${(catalog || []).length} products · ${allItems.length} items`,
+          `${countOf((catalog || []).length, 'product')} · ${countOf(allItems.length, 'item')}`,
         )}
-        nav={releaseProduct ? (
-          <SubTabs
-            inline
-            items={[
-              { value: 'node', label: 'Tree' },
-              { value: 'release', label: `${releaseProduct.name} v${latestVersion(releaseProduct)}` },
-            ]}
-            value={releasing ? 'release' : 'node'}
-            onChange={(v) => navigate('catalog', v, null)}
-          />
-        ) : null}
-        primary={releasing
-          ? <Button variant="ghost" icon={ChevronRight} onClick={() => navigate('catalog', 'node', null)}>Back to the tree</Button>
-          : <Button variant="grad" module="catalog" icon={Plus} onClick={addProduct}>New product</Button>}
-        filterBar={releasing ? (
-          <FilterBar
-            accent="amber"
-            filters={RELEASE_FILTERS}
-            value={filters}
-            onChange={setFilters}
-            onClearAll={clearFilters}
-            search={
-              <ScopedSearch
-                value={query}
-                onChange={setQuery}
-                scope={`${releaseRows.length} rows in this release`}
-                accent="amber"
-              />
-            }
-          />
-        ) : (
+        nav={menu}
+        primary={<Button variant="grad" module="catalog" icon={Plus} onClick={addProduct}>New category</Button>}
+        filterBar={
           <FilterBar
             accent="amber"
             filters={FILTER_DEFS}
@@ -694,22 +656,9 @@ function OperatorCatalog({ route }) {
               />
             }
           />
-        )}
+        }
       />
 
-      {releasing ? (
-        <PageBody>
-          <ReleaseView
-            product={releaseProduct}
-            organizations={organizations || []}
-            childNodes={childNodes || []}
-            currentUser={currentUser}
-            rows={shownRelease}
-            totalRows={releaseRows.length}
-            onLeave={() => navigate('catalog', 'node', null)}
-          />
-        </PageBody>
-      ) : (
       <div className="flex-1 flex overflow-hidden min-h-0">
         <TreePane
           nodes={visible}
@@ -730,44 +679,40 @@ function OperatorCatalog({ route }) {
         <PageBody className="@container">
           {selected ? (
             <NodeDetail
+              key={selected.id}
               node={selected}
               trail={trail}
-              catalog={catalog}
-              knowledge={knowledge}
-              subforms={subforms}
-              courses={courses}
               assets={assets}
-              assetModels={assetModels}
-              queues={queues}
-              directory={directory}
               editingInPane={editingNodeInPane}
               setEditingInPane={setEditingNodeInPane}
               onRename={rename}
-              onPatch={patchNode}
               onSelect={select}
               onAddChild={addChild}
               onCopy={(node) => setImporting({ sourceId: node.id, targetId: '' })}
               onImportInto={(node) => setImporting({ sourceId: '', targetId: node.id })}
               onDelete={setConfirming}
-              onAttach={(kind, itemId) => setAttaching({ kind, itemId })}
-              onCreate={(kind, itemId) => setCreating({ kind, itemId })}
+            />
+          ) : nodeId ? (
+            <EmptyState
+              icon={Search}
+              title="Nothing at this address"
+              hint="It may have been deleted. Pick a category, sub-category or item from the tree."
             />
           ) : (
             <EmptyState
               icon={Package}
               title="The catalog is empty"
-              action={<Button variant="grad" module="catalog" icon={Plus} onClick={addProduct}>New product</Button>}
+              action={<Button variant="grad" module="catalog" icon={Plus} onClick={addProduct}>New category</Button>}
             />
           )}
         </PageBody>
       </div>
-      )}
 
       <ConfirmDelete
         open={!!confirming}
         name={confirming?.name || ''}
-        kind={confirming ? NODE_KIND[confirming.type] : 'node'}
-        cascadeNote={confirming ? cascadeNote(confirming) : ''}
+        kind={confirming ? tierOf(confirming.type).lower : 'node'}
+        cascadeNote={confirming ? cascadeNote(confirming, catalog) : ''}
         onCancel={() => setConfirming(null)}
         onConfirm={() => confirming && removeSelected(confirming)}
       />
@@ -780,46 +725,59 @@ function OperatorCatalog({ route }) {
           onConfirm={runCopy}
         />
       )}
-
-      {attaching && (
-        <AttachModal
-          kind={attaching.kind}
-          item={findNode(catalog, attaching.itemId)}
-          knowledge={knowledge}
-          subforms={subforms}
-          queues={queues}
-          courses={courses}
-          onClose={() => setAttaching(null)}
-          onPatch={patchNode}
-          onSwitchToCreate={(kind, itemId) => { setAttaching(null); setCreating({ kind, itemId }); }}
-        />
-      )}
-
-      {creating && (
-        <CreateModal
-          kind={creating.kind}
-          item={findNode(catalog, creating.itemId)}
-          onClose={() => setCreating(null)}
-          onCreate={createAndLink}
-          onSwitchToAttach={(kind, itemId) => { setCreating(null); setAttaching({ kind, itemId }); }}
-        />
-      )}
     </div>
   );
 }
 
-function cascadeNote(node) {
+/** What a delete takes with it — and WHICH node it is, since the name alone may be one of forty. */
+function cascadeNote(node, catalog) {
   const { subcategories, items } = countTree(node);
-  if (node.type === 'item') return '';
+  const path = pathOf(catalog, node.id);
   const parts = [];
-  if (subcategories) parts.push(`${subcategories} subcategor${subcategories === 1 ? 'y' : 'ies'}`);
-  if (items) parts.push(`${items} item${items === 1 ? '' : 's'}`);
-  return parts.length ? `This also deletes ${parts.join(' and ')} beneath it.` : '';
+  if (subcategories) parts.push(countOf(subcategories, 'subcategory'));
+  if (items) parts.push(countOf(items, 'item'));
+  return [
+    path ? `It sits in ${path}.` : '',
+    parts.length ? `This also deletes ${parts.join(' and ')} beneath it.` : '',
+  ].filter(Boolean).join(' ');
 }
 
 /* ==================================================================== *
  * Left pane — the tree
  * ==================================================================== */
+
+/** The tier a row belongs to, as the small tag every node wears. */
+function TierTag({ type, className }) {
+  const { a } = useTheme();
+  const c = a(entityHue(type));
+  return (
+    <span className={cx('px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider',
+      c.soft, c.fgOnSoft, className)}>
+      {tierOf(type).one}
+    </span>
+  );
+}
+
+/** Category › Sub-category › Item — the three tiers, named once above the tree. */
+function TierLegend() {
+  const { t, e } = useTheme();
+  return (
+    <div className={cx('px-3 py-2 border-b flex items-center gap-1.5 text-[11px] font-medium flex-shrink-0', t.border, t.textMuted)}>
+      {TIER_ORDER.map((type, i) => {
+        const Icon = NODE_ICON[type];
+        return (
+          <React.Fragment key={type}>
+            {i > 0 && <ChevronRight size={ICON.xs} className="flex-shrink-0" />}
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              <Icon size={ICON.sm} className={e(type).fg} />
+              {TIER[type].one}
+            </span>
+          </React.Fragment>
+        );
+      })}
+    </div>
+  );
+}
 
 function TreePane({
   nodes, expanded, forceOpen, selectedId, onToggle, onSelect,
@@ -828,6 +786,7 @@ function TreePane({
   const { t } = useTheme();
   return (
     <aside className={cx('w-80 flex-shrink-0 flex flex-col overflow-hidden border-r', t.border, t.bgSidebar)}>
+      <TierLegend />
       {/* No second search box here: the header's scoped field is the one that
           filters this tree, so there is only ever one place to type. */}
       <div className="flex-1 overflow-auto p-2">
@@ -871,6 +830,7 @@ function TreeNode({
   const selected = selectedId === node.id;
   const isEditing = editing?.id === node.id;
   const aud = audienceMeta(node.audience);
+  const childType = CHILD_TYPE[node.type];
 
   const commit = () => {
     if (editing?.id === node.id) onRename(node.id, editing.value);
@@ -926,7 +886,7 @@ function TreeNode({
             {hasChildren && (
               <span className={cx('text-[10px] tabular-nums px-1.5 rounded-full flex-shrink-0',
                 'group-hover/row:hidden group-focus-within/row:hidden', t.bgSubtle, t.textMuted)}
-                title={`${node.children.length} ${node.type === 'product' ? 'subcategories' : 'items'}`}>
+                title={countOf(node.children.length, childType)}>
                 {node.children.length}
               </span>
             )}
@@ -935,11 +895,11 @@ function TreeNode({
                 are reachable from the keyboard rather than mouse-only. */}
             <span className="hidden group-hover/row:flex group-focus-within/row:flex items-center gap-0.5 flex-shrink-0">
               <TreeAction icon={Pencil} label="Rename" onClick={() => setEditing({ id: node.id, value: node.name })} />
-              {CHILD_TYPE[node.type] && (
-                <TreeAction icon={Plus} label={`Add ${CHILD_TYPE[node.type]}`} onClick={() => onAddChild(node)} />
+              {childType && (
+                <TreeAction icon={Plus} label={`Add ${tierOf(childType).lower}`} onClick={() => onAddChild(node)} />
               )}
               {node.type === 'product' ? (
-                <TreeAction icon={Copy} label="Import a subcategory into this product" onClick={() => onImportInto(node)} />
+                <TreeAction icon={Copy} label="Import a sub-category into this category" onClick={() => onImportInto(node)} />
               ) : (
                 <TreeAction icon={Copy} label="Copy into another parent" onClick={() => onCopy(node)} />
               )}
@@ -1000,18 +960,57 @@ function NodeDetail(props) {
   return node.type === 'item' ? <ItemDetail {...props} /> : <BranchDetail {...props} />;
 }
 
-function DetailHeader({ node, trail, onSelect, editingInPane, setEditingInPane, onRename, onCopy, onDelete, onPatch, extra }) {
-  const { t, e } = useTheme();
-  const c = e(node.type);
+/**
+ * The description, click to edit. Every tier gets the same field — it used to
+ * be read-only prose baked into the seed, un-editable by the person whose
+ * catalog it is. The pane and the pop-up card both render this.
+ */
+function DescriptionField({ node }) {
+  const { t } = useTheme();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+
+  const commit = () => {
+    patchCatalogNode(node.id, { description: draft.trim() });
+    setEditing(false);
+  };
+
+  if (editing) {
+    return (
+      <div className="flex items-start gap-2">
+        <Textarea
+          autoFocus
+          rows={2}
+          accent={entityHue(node.type)}
+          value={draft}
+          onChange={(ev) => setDraft(ev.target.value)}
+          onKeyDown={(ev) => {
+            if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); setEditing(false); }
+            if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); commit(); }
+          }}
+          placeholder={`Describe this ${tierOf(node.type).lower} in a sentence…`}
+        />
+        <IconButton icon={Check} label="Save description" accent="emerald" onClick={commit} />
+        <IconButton icon={X} label="Cancel" onClick={() => setEditing(false)} />
+      </div>
+    );
+  }
+  return (
+    <button
+      onClick={() => { setDraft(node.description || ''); setEditing(true); }}
+      className={cx('w-full text-left text-sm rounded px-1 -mx-1 py-0.5', t.bgHover,
+        node.description ? t.textSecondary : t.textMuted)}
+      title="Edit description"
+    >
+      {node.description || 'Add a description…'}
+    </button>
+  );
+}
+
+function DetailHeader({ node, trail, onSelect, editingInPane, setEditingInPane, onRename, onCopy, onDelete, extra }) {
+  const { t } = useTheme();
   const Icon = NODE_ICON[node.type] || Circle;
   const editing = editingInPane?.id === node.id;
-  const [editingDesc, setEditingDesc] = useState(false);
-  const [draftDesc, setDraftDesc] = useState('');
-
-  const commitDesc = () => {
-    onPatch(node.id, { description: draftDesc.trim() });
-    setEditingDesc(false);
-  };
 
   const commit = () => {
     if (editingInPane?.id === node.id) onRename(node.id, editingInPane.value);
@@ -1051,7 +1050,7 @@ function DetailHeader({ node, trail, onSelect, editingInPane, setEditingInPane, 
             </div>
           )}
           <div className="flex items-center gap-2 flex-wrap mt-1.5">
-            <EntityTag kind={node.type} />
+            <TierTag type={node.type} />
             {/* Audience is a THREE-WAY CHOICE, not a fact, so it is a control —
                 and at 30px it belongs on the identity row rather than in a panel
                 of its own the height of a card. And no fallback value: a node
@@ -1061,7 +1060,7 @@ function DetailHeader({ node, trail, onSelect, editingInPane, setEditingInPane, 
             <SubTabs
               inline
               value={node.audience || null}
-              onChange={(value) => onPatch(node.id, { audience: value })}
+              onChange={(value) => patchCatalogNode(node.id, { audience: value })}
               items={AUDIENCE_TILES.map(x => ({ value: x.value, label: x.label, icon: x.icon, accent: x.accent }))}
             />
             {node.popular && <Chip accent="amber" icon={Star}>Popular</Chip>}
@@ -1073,75 +1072,85 @@ function DetailHeader({ node, trail, onSelect, editingInPane, setEditingInPane, 
           <IconButton icon={Trash2} label="Delete" accent="red" onClick={() => onDelete(node)} />
         </div>
       </div>
-      {/* The description used to be read-only prose baked into the seed, which
-          made it un-editable by the person whose catalog it is. Every node type
-          — product, subcategory and item — gets the same click-to-edit field. */}
-      {editingDesc ? (
-        <div className="mt-2 flex items-start gap-2">
-          <Textarea
-            autoFocus
-            rows={2}
-            accent={entityHue(node.type)}
-            value={draftDesc}
-            onChange={(ev) => setDraftDesc(ev.target.value)}
-            onKeyDown={(ev) => {
-              if (ev.key === 'Escape') { ev.preventDefault(); setEditingDesc(false); }
-              if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); commitDesc(); }
-            }}
-            placeholder="Describe this node in a sentence…"
-          />
-          <IconButton icon={Check} label="Save description" accent="emerald" onClick={commitDesc} />
-          <IconButton icon={X} label="Cancel" onClick={() => setEditingDesc(false)} />
-        </div>
-      ) : (
-        <button
-          onClick={() => { setDraftDesc(node.description || ''); setEditingDesc(true); }}
-          className={cx('mt-2 w-full text-left text-sm rounded px-1 -mx-1 py-0.5', t.bgHover,
-            node.description ? t.textSecondary : t.textMuted)}
-          title="Edit description"
-        >
-          {node.description || 'Add a description…'}
-        </button>
-      )}
+      <div className="mt-2"><DescriptionField node={node} /></div>
       {extra}
     </Card>
   );
 }
 
 /* ------------------------------------------------------------------ *
- * Product / subcategory
+ * Category / sub-category
  * ------------------------------------------------------------------ */
 
+/**
+ * THE TILES ARE SWITCHES, AND EACH SHOWS THE COUNT ITS LIST WILL SHOW.
+ *
+ * They were five buttons with a hover state and no handler. Each now turns the
+ * panel beneath into the list it counts: the next tier down, every item under
+ * this branch, the distinct knowledge atoms those items cite, the distinct
+ * request forms, or the items with no knowledge at all. An atom in one of those
+ * lists is the same row it is on an item, and opens the same card.
+ */
 function BranchDetail({
-  node, trail, catalog, knowledge, subforms, directory, onSelect, onAddChild, onCopy,
-  onImportInto, onDelete, editingInPane, setEditingInPane, onRename, onPatch,
+  node, trail, onSelect, onAddChild, onCopy, onImportInto, onDelete,
+  editingInPane, setEditingInPane, onRename,
 }) {
   const { t } = useTheme();
+  const knowledge = useStore(s => s.knowledge);
+  const subforms = useStore(s => s.subforms);
+  const queues = useStore(s => s.queues);
+  const courses = useStore(s => s.courses);
+  const directory = useStore(s => s.directory);
+  const [lens, setLens] = useState('children');
+
   const childType = CHILD_TYPE[node.type];
+  const isCategory = node.type === 'product';
   const counts = countTree(node);
   const refs = collectRefs(node);
   const owned = ownerOf(trail);
   const owner = (directory || []).find(p => p.id === owned.id);
+  const children = node.children || [];
+  const itemsBeneath = flatten(children).filter(x => x.node.type === 'item');
+  const gaps = itemsBeneath.filter(x => !(x.node.knowledgeIds || []).length);
+  const scope = `under this ${tierOf(node.type).lower}`;
+
+  const tiles = [
+    { value: 'children', label: tierOf(childType).lowerMany, count: children.length, accent: entityHue(childType), icon: NODE_ICON[childType] },
+    isCategory ? { value: 'items', label: TIER.item.lowerMany, count: counts.items, accent: entityHue('item'), icon: Circle } : null,
+    { value: 'knowledge', label: 'knowledge atoms', count: refs.knowledge.size, accent: 'blue', icon: BookOpen },
+    { value: 'forms', label: 'request forms', count: refs.subforms.size, accent: 'purple', icon: FileQuestion },
+    refs.gaps > 0 ? { value: 'gaps', label: 'items with no knowledge', count: refs.gaps, accent: 'amber', icon: AlertCircle } : null,
+  ].filter(Boolean);
+  const active = tiles.some(x => x.value === lens) ? lens : 'children';
+
+  const addButton = (
+    <Button variant="soft" accent={entityHue(childType)} size="sm" icon={Plus} onClick={() => onAddChild(node)}>
+      Add {tierOf(childType).lower}
+    </Button>
+  );
 
   return (
     <>
       <DetailHeader
         node={node} trail={trail} onSelect={onSelect}
         editingInPane={editingInPane} setEditingInPane={setEditingInPane}
-        onRename={onRename} onCopy={onCopy} onDelete={onDelete} onPatch={onPatch}
+        onRename={onRename} onCopy={onCopy} onDelete={onDelete}
         extra={
           <div className="flex items-center gap-2 flex-wrap mt-3">
-            <Stat label={node.type === 'product' ? 'subcategories' : 'items'}
-              value={node.type === 'product' ? counts.subcategories : counts.items}
-              accent={node.type === 'product' ? 'purple' : 'emerald'}
-              icon={node.type === 'product' ? Layers : Circle} />
-            {node.type === 'product' && <Stat label="items" value={counts.items} accent="emerald" icon={Circle} />}
-            <Stat label="knowledge atoms" value={refs.knowledge.size} accent="blue" icon={BookOpen} />
-            <Stat label="request forms" value={refs.subforms.size} accent="purple" icon={FileQuestion} />
-            {refs.gaps > 0 && <Stat label="items with no knowledge" value={refs.gaps} accent="amber" icon={AlertCircle} />}
+            {tiles.map(tile => (
+              <Stat
+                key={tile.value}
+                label={tile.label}
+                value={tile.count}
+                accent={tile.accent}
+                icon={tile.icon}
+                active={active === tile.value}
+                onClick={() => setLens(tile.value)}
+              />
+            ))}
             {/* Muted, and named as the parent's, while it is inherited — the
                 pill has to say where the name came from or a whole branch reads
-                as individually assigned. */}
+                as individually assigned. A fact, so it is not a button. */}
             {owner && (
               <span className={cx('flex items-center gap-2 px-3 py-2 rounded-xl border', t.bgCard, t.borderLight)}>
                 <Avatar name={owner.name} size="sm" />
@@ -1155,40 +1164,81 @@ function BranchDetail({
       />
 
       <div className="space-y-3">
+        {active === 'children' && (
+          <Panel
+            icon={NODE_ICON[childType]}
+            accent={entityHue(childType)}
+            title={tierOf(childType).many}
+            subtitle={`${children.length} ${scope}`}
+            action={addButton}
+          >
+            {children.length === 0 ? (
+              <EmptyState icon={NODE_ICON[childType]} title={`No ${tierOf(childType).lowerMany} yet`} className="py-8" />
+            ) : (
+              <div className={cx('divide-y px-4', t.divideSoft)}>
+                {children.map(child => (
+                  <ChildRow key={child.id} node={child} knowledge={knowledge} subforms={subforms} onSelect={onSelect} />
+                ))}
+              </div>
+            )}
+          </Panel>
+        )}
 
-        <Panel
-          icon={childType === 'subcategory' ? Layers : Circle}
-          accent={childType === 'subcategory' ? 'purple' : 'emerald'}
-          title={childType === 'subcategory' ? 'Subcategories' : 'Items'}
-          subtitle={
-            childType === 'subcategory'
-              ? `${(node.children || []).length} under this product`
-              : `${(node.children || []).length} under this subcategory`
-          }
-          action={<Button variant="soft" accent={childType === 'subcategory' ? 'purple' : 'emerald'} size="sm" icon={Plus} onClick={() => onAddChild(node)}>
-            Add {childType}
-          </Button>}
-        >
-          {(node.children || []).length === 0 ? (
-            <EmptyState
-              icon={childType === 'subcategory' ? Layers : Circle}
-              title={`No ${childType === 'subcategory' ? 'subcategories' : 'items'} yet`}
-              className="py-8"
-            />
-          ) : (
+        {(active === 'items' || active === 'gaps') && (
+          <Panel
+            icon={active === 'gaps' ? AlertCircle : Circle}
+            accent={active === 'gaps' ? 'amber' : entityHue('item')}
+            title={active === 'gaps' ? 'Items with no knowledge' : TIER.item.many}
+            subtitle={`${(active === 'gaps' ? gaps : itemsBeneath).length} ${scope}`}
+          >
             <div className={cx('divide-y px-4', t.divideSoft)}>
-              {node.children.map(child => (
-                <ChildRow key={child.id} node={child} knowledge={knowledge} subforms={subforms} onSelect={onSelect} />
+              {(active === 'gaps' ? gaps : itemsBeneath).map(({ node: item, parent }) => (
+                <ChildRow
+                  key={item.id} node={item} knowledge={knowledge} subforms={subforms} onSelect={onSelect}
+                  /* Named with its sub-category: a flat list is exactly where
+                     two items called "Not listed" sit side by side. */
+                  context={isCategory && parent ? parent.name : ''}
+                />
               ))}
             </div>
-          )}
-        </Panel>
+          </Panel>
+        )}
+
+        {active === 'knowledge' && (
+          <Panel icon={BookOpen} accent="blue" title="Knowledge atoms"
+            subtitle={`${refs.knowledge.size} cited by the items ${scope}`}>
+            {refs.knowledge.size === 0 ? (
+              <EmptyState icon={BookOpen} title="No item here cites any knowledge" className="py-8" />
+            ) : (
+              <div className={cx('divide-y px-4', t.divideSoft)}>
+                {[...refs.knowledge].map(id => (
+                  <KnowledgeAtomRow key={id} id={id} record={(knowledge || []).find(k => k.id === id) || null} courses={courses} />
+                ))}
+              </div>
+            )}
+          </Panel>
+        )}
+
+        {active === 'forms' && (
+          <Panel icon={FileQuestion} accent="purple" title="Request forms"
+            subtitle={`${refs.subforms.size} used by the items ${scope}`}>
+            {refs.subforms.size === 0 ? (
+              <EmptyState icon={FileQuestion} title="No item here has a request form" className="py-8" />
+            ) : (
+              <div className={cx('divide-y px-4', t.divideSoft)}>
+                {[...refs.subforms].map(id => (
+                  <FormAtomRow key={id} id={id} record={(subforms || []).find(s => s.id === id) || null} queues={queues} />
+                ))}
+              </div>
+            )}
+          </Panel>
+        )}
 
         <Panel
           icon={Copy}
           accent="amber"
           title="Import from elsewhere in the catalog"
-          subtitle={`Copy an existing ${childType} into ${node.name}`}
+          subtitle={`Copy an existing ${tierOf(childType).lower} into ${node.name}`}
           action={<Button variant="soft" accent="amber" size="sm" icon={Copy} onClick={() => onImportInto(node)}>Import</Button>}
         />
       </div>
@@ -1196,13 +1246,14 @@ function BranchDetail({
   );
 }
 
-function ChildRow({ node, knowledge, subforms, onSelect }) {
+function ChildRow({ node, knowledge, subforms, onSelect, context }) {
   const { t, e } = useTheme();
   const c = e(node.type);
   const Icon = NODE_ICON[node.type] || Circle;
   const aud = audienceMeta(node.audience);
   const kb = (node.knowledgeIds || []).map(id => (knowledge || []).find(k => k.id === id)).filter(Boolean);
   const sf = (node.subformIds || []).map(id => (subforms || []).find(s => s.id === id)).filter(Boolean);
+  const sub = [context, node.description].filter(Boolean).join(' · ');
 
   return (
     <div
@@ -1216,7 +1267,7 @@ function ChildRow({ node, knowledge, subforms, onSelect }) {
       <Icon size={ICON.base} className={cx(c.fg, 'flex-shrink-0')} />
       <div className="flex-1 min-w-0">
         <p className={cx('text-sm font-medium truncate', t.text)}>{node.name}</p>
-        {node.description && <p className={cx('text-xs truncate', t.textMuted)}>{node.description}</p>}
+        {sub && <p className={cx('text-xs truncate', t.textMuted)}>{sub}</p>}
       </div>
       <div className="hidden @md:flex items-center gap-1.5 flex-shrink-0">
         {node.type === 'item' ? (
@@ -1243,258 +1294,260 @@ function ChildRow({ node, knowledge, subforms, onSelect }) {
  * ------------------------------------------------------------------ */
 
 /**
- * The two verbs of the content panels, always both, always labelled.
- *
- * CREATE is the primary: the admin is looking at the gap right now and should
- * be able to fill it without leaving. ATTACH sits next to it at full weight —
- * demote it and the catalog quietly stops being reusable, because every author
- * takes the path of least resistance and re-writes “Password reset” per item.
+ * WHAT AN ITEM CARRIES, in the order Phil says it: the Knowledge atoms, the
+ * Request forms, then the assets that point at it. On arrival, no click; every
+ * row a link that opens its record as a card over this page. Written once and
+ * drawn twice — as panels in the pane beside the tree (`variant="panel"`) and as
+ * stacked blocks in the pop-up card (`variant="card"`) — so the two can never
+ * show a different item.
  */
-function ContentActions({ kind, itemId, onCreate, onAttach }) {
-  const hue = entityHue(kind === 'knowledge' ? 'article' : 'subform');
+function ItemAtoms({ node, assets, variant }) {
+  const { t } = useTheme();
+  const assetModels = useStore(s => s.assetModels);
+  const linked = (assets || []).filter(a => (a.catalogItemIds || []).includes(node.id));
+  const audience = node.audience || 'internal';
+  const linkedNote = `${linked.length} asset record${linked.length === 1 ? '' : 's'} point${linked.length === 1 ? 's' : ''} at this item`;
+  const linkedRows = linked.map(asset => <AssetLinkRow key={asset.id} asset={asset} models={assetModels} />);
+  const linkedEmpty = (
+    <p className={cx('text-xs', t.textMuted)}>
+      Nothing in the estate points at this item. A link is made on the asset’s own card.
+    </p>
+  );
+
   return (
-    <div className="flex items-center gap-2 flex-shrink-0">
-      <Button variant="soft" accent={hue} size="sm" icon={Link2} onClick={() => onAttach(kind, itemId)}>
-        Attach existing
-      </Button>
-      <Button variant="solid" accent={hue} size="sm" icon={Plus} onClick={() => onCreate(kind, itemId)}>
-        Create new
-      </Button>
-    </div>
+    <>
+      <AtomBlock
+        variant={variant}
+        kind="knowledge"
+        title="Knowledge"
+        ids={node.knowledgeIds || []}
+        ownerName={node.name}
+        audience={audience}
+        onAttach={(id) => attachAtom(node.id, 'knowledgeIds', id)}
+        onDetach={(id) => detachAtom(node.id, 'knowledgeIds', id)}
+      />
+
+      <AtomBlock
+        variant={variant}
+        kind="form"
+        title="Request forms"
+        ids={node.subformIds || []}
+        ownerName={node.name}
+        audience={audience}
+        raises="incident"
+        onAttach={(id) => attachAtom(node.id, 'subformIds', id)}
+        onDetach={(id) => detachAtom(node.id, 'subformIds', id)}
+      />
+
+      {variant === 'card' ? (
+        <div className={cx('px-5 py-4 border-b space-y-3', t.border)}>
+          <BlockHead label="Linked assets" note={linkedNote} />
+          {linked.length === 0
+            ? linkedEmpty
+            : <div className={cx('rounded-xl border divide-y px-2', t.bgCard, t.borderLight, t.divideSoft)}>{linkedRows}</div>}
+        </div>
+      ) : (
+        <Panel icon={Monitor} accent="cyan" title="Linked assets" subtitle={linkedNote}>
+          {linked.length === 0
+            ? <div className={DENSITY.cardPad}>{linkedEmpty}</div>
+            : <div className={cx('divide-y px-4', t.divideSoft)}>{linkedRows}</div>}
+        </Panel>
+      )}
+    </>
   );
 }
 
 function ItemDetail({
-  node, trail, knowledge, subforms, courses, assets, assetModels, queues, onSelect, onCopy,
-  onDelete, onAttach, onCreate, editingInPane, setEditingInPane, onRename, onPatch,
+  node, trail, assets, onSelect, onCopy, onDelete, editingInPane, setEditingInPane, onRename,
 }) {
-  const { t } = useTheme();
-
-  const atoms = (node.knowledgeIds || []).map(id => ({ id, record: (knowledge || []).find(k => k.id === id) }));
-  const forms = (node.subformIds || []).map(id => ({ id, record: (subforms || []).find(s => s.id === id) }));
-  const linkedAssets = (assets || []).filter(a => (a.catalogItemIds || []).includes(node.id));
-  const unrouted = forms.filter(f => f.record && !f.record.routing?.queueId);
-  const generalQueue = (queues || []).find(q => q.id === Q.GENERAL);
-
-  const detach = (kind, id) => {
-    const key = kind === 'knowledge' ? 'knowledgeIds' : 'subformIds';
-    onPatch(node.id, (n) => ({ [key]: (n[key] || []).filter(x => x !== id) }));
-  };
-
   return (
     <>
       <DetailHeader
         node={node} trail={trail} onSelect={onSelect}
         editingInPane={editingInPane} setEditingInPane={setEditingInPane}
-        onRename={onRename} onCopy={onCopy} onDelete={onDelete} onPatch={onPatch}
+        onRename={onRename} onCopy={onCopy} onDelete={onDelete}
       />
-
       <div className="space-y-3">
-
-        {/* ---------- Knowledge ---------- */}
-        <Panel
-          icon={BookOpen}
-          accent="blue"
-          title="Knowledge"
-          subtitle={`${atoms.length} atom${atoms.length === 1 ? '' : 's'} attached`}
-          action={<ContentActions kind="knowledge" itemId={node.id} onCreate={onCreate} onAttach={onAttach} />}
-        >
-          {atoms.length === 0 ? (
-            <EmptyState
-              icon={BookOpen}
-              title="No knowledge attached"
-              action={<ContentActions kind="knowledge" itemId={node.id} onCreate={onCreate} onAttach={onAttach} />}
-              className="py-8"
-            />
-          ) : (
-            <div className={cx('divide-y px-4', t.divideSoft)}>
-              {atoms.map(({ id, record }) => (
-                <KnowledgeRow key={id} id={id} record={record} courses={courses} onDetach={() => detach('knowledge', id)} />
-              ))}
-            </div>
-          )}
-        </Panel>
-
-        {/* ---------- Request forms ---------- */}
-        <Panel
-          icon={FileQuestion}
-          accent="purple"
-          title="Request forms"
-          subtitle={`${forms.length} intake${forms.length === 1 ? '' : 's'} attached`}
-          action={<ContentActions kind="subform" itemId={node.id} onCreate={onCreate} onAttach={onAttach} />}
-        >
-          <div className="space-y-0">
-            {unrouted.length > 0 && (
-              <div className={cx(DENSITY.cardPad, 'pb-0')}>
-                <Banner
-                  accent="amber"
-                  icon={AlertCircle}
-                  title={unrouted.length === 1 ? 'One form has no routing rule' : `${unrouted.length} forms have no routing rule`}
-                >
-                  Tickets land in <strong className={t.text}>{labelOf(generalQueue, 'General')}</strong>.
-                </Banner>
-              </div>
-            )}
-            {forms.length === 0 ? (
-              <EmptyState
-                icon={FileQuestion}
-                title="No request form on this item"
-                action={<ContentActions kind="subform" itemId={node.id} onCreate={onCreate} onAttach={onAttach} />}
-                className="py-8"
-              />
-            ) : (
-              <div className={cx('divide-y px-4', t.divideSoft)}>
-                {forms.map(({ id, record }) => (
-                  <SubformRow key={id} id={id} record={record} queues={queues} onDetach={() => detach('subform', id)} />
-                ))}
-              </div>
-            )}
-          </div>
-        </Panel>
-
-        {/* ---------- Linked assets ---------- */}
-        <Panel
-          icon={Monitor}
-          accent="cyan"
-          title="Linked assets"
-          subtitle={`${linkedAssets.length} asset record${linkedAssets.length === 1 ? '' : 's'} point at this item`}
-        >
-          {linkedAssets.length === 0 ? (
-            <div className={DENSITY.cardPad}>
-              <p className={cx('text-xs', t.textMuted)}>
-                Links are edited on the asset record, in the Assets module.
-              </p>
-            </div>
-          ) : (
-            <div className={cx('divide-y px-4', t.divideSoft)}>
-              {linkedAssets.map(asset => <AssetRow key={asset.id} asset={asset} models={assetModels} />)}
-            </div>
-          )}
-        </Panel>
+        <ItemAtoms node={node} assets={assets} variant="panel" />
       </div>
     </>
   );
 }
 
-function KnowledgeRow({ id, record, courses, onDetach }) {
-  const { t, a } = useTheme();
-  const missing = !record;
-  const format = record?.format === 'guide' ? 'guide' : 'article';
-  const hue = entityHue(format);
-  const c = a(hue);
-  const Icon = format === 'guide' ? LayoutGrid : BookOpen;
-  const usedIn = missing ? [] : coursesUsing(courses, id);
+/* ==================================================================== *
+ * THE ITEM AS A POP-UP CARD
+ *
+ * `openCard('catalogitem', id)` — for when an item is opened from somewhere
+ * that is not its tree: an asset's catalog link, a change's affected service, a
+ * search result on another page. Same content as the pane, because it is the
+ * same `ItemAtoms`; same editing in place; and one primary action — show it in
+ * the tree, which is where the hierarchy beside it lives.
+ *
+ * It accepts ANY node id. A category or sub-category opened this way shows what
+ * is beneath it, each row opening its own card, because a search result does
+ * not know which tier it found.
+ * ==================================================================== */
+
+export function CatalogItemCard({ id, onClose }) {
+  const catalog = useStore(s => s.catalog);
+  const node = findNode(catalog, id);
+  if (!node) return <CardMissing kind="catalogitem" id={id} />;
+  return <CatalogNodeCard node={node} catalog={catalog} onClose={onClose} />;
+}
+
+function CatalogNodeCard({ node, catalog, onClose }) {
+  const { t } = useTheme();
+  const directory = useStore(s => s.directory);
+  const allAssets = useStore(s => s.assets);
+  const knowledge = useStore(s => s.knowledge);
+  const subforms = useStore(s => s.subforms);
+  const settings = useStore(s => s.settings);
+  const multiCompany = useMultiCompany();
+  const [renaming, setRenaming] = useState(null);        // the draft name, or null
+
+  const assets = ownRecords(allAssets, multiCompany, settings?.selfOrgId || null);
+  const trail = findTrail(catalog, node.id) || [node];
+  const path = trail.slice(0, -1).map(n => n.name).join(' › ');
+  const tier = tierOf(node.type);
+  const childType = CHILD_TYPE[node.type];
+  const aud = audienceMeta(node.audience);
+  const owned = ownerOf(trail);
+  const owner = (directory || []).find(p => p.id === owned.id);
+  const Icon = NODE_ICON[node.type] || Circle;
+  const hue = entityHue(node.type);
+  const children = node.children || [];
+  const below = countTree(node);
+  const linkedCount = assets.filter(x => (x.catalogItemIds || []).includes(node.id)).length;
+
+  const commitName = () => {
+    const name = (renaming || '').trim();
+    if (name) patchCatalogNode(node.id, { name });
+    setRenaming(null);
+  };
 
   return (
-    /* The row OPENS THE ATOM. It used to be an inert div, so the one thing an
-       author wants from this list — go and look at the thing — was the one
-       thing it did not do. Detach stays a separate control beside it, because
-       a button cannot nest a button. */
-    <div className={cx('group flex items-center gap-3', DENSITY.rowPad, t.bgHover)}>
-      <span className={cx('w-1 self-stretch min-h-8 rounded-full flex-shrink-0', missing ? a('red').rail : c.rail)} />
-      <button
-        onClick={() => !missing && navigate('knowledge', null, id)}
-        disabled={missing}
-        title={missing ? undefined : `Open ${labelOf(record, id)}`}
-        className={cx('flex-1 flex items-center gap-3 min-w-0 text-left',
-          missing ? 'cursor-default' : 'cursor-pointer')}
-      >
-      <Icon size={ICON.base} className={cx(missing ? a('red').fg : c.fg, 'flex-shrink-0')} />
-      <div className="flex-1 min-w-0">
-        <p className={cx('text-sm font-medium truncate', t.text)}>{labelOf(record, id)}</p>
-        <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-          {missing ? (
-            <Chip accent="red" icon={AlertCircle}>Atom not found</Chip>
+    <Modal
+      record
+      open
+      onClose={onClose}
+      accent={hue}
+      size="modalXl"
+      icon={Icon}
+      title={node.name}
+      /* The path is the identity: 41 nodes are called "Not listed", and outside
+         the tree nothing else says which one this is. */
+      subtitle={[tier.one, path || 'Top of the catalog'].join(' · ')}
+      bodyClassName="p-0"
+      footer={
+        <>
+          {/* What it carries, as one line — the path is already in the header. */}
+          <span className={cx('text-xs truncate', t.textMuted)}>
+            {node.type === 'item'
+              ? [
+                `${(node.knowledgeIds || []).length} knowledge atom${(node.knowledgeIds || []).length === 1 ? '' : 's'}`,
+                `${(node.subformIds || []).length} request form${(node.subformIds || []).length === 1 ? '' : 's'}`,
+                `${linkedCount} linked asset${linkedCount === 1 ? '' : 's'}`,
+              ].join(' · ')
+              : [
+                node.type === 'product' ? countOf(below.subcategories, 'subcategory') : null,
+                countOf(below.items, 'item'),
+              ].filter(Boolean).join(' · ')}
+          </span>
+          <div className="flex gap-2 flex-shrink-0">
+            <Button variant="outline" onClick={onClose}>Close</Button>
+            {/* ONE ACTION IN THE FOOTER: go to where this lives. The tree beside
+                the item is the feature, and a card cannot carry a tree. */}
+            <Button variant="grad" module="catalog" icon={ListTree} onClick={() => navigate('catalog', 'products', node.id)}>
+              Show in the tree
+            </Button>
+          </div>
+        </>
+      }
+    >
+      {/* ---------- 1 · WHERE IT STANDS ---------- */}
+      <div className={cx('px-5 py-2.5 border-b space-y-2', t.border, t.bgSubtle)}>
+        <div className="flex items-center gap-2 flex-wrap">
+          <TierTag type={node.type} />
+          <Chip accent={aud.hue} icon={aud.icon}>{aud.label}</Chip>
+          {node.popular && <Chip accent="amber" icon={Star}>Popular</Chip>}
+          {node.fulfillment && <Chip accent="gray" icon={Clock}>{node.fulfillment}</Chip>}
+          {owner && (
+            <span className="ml-auto flex items-center gap-1.5">
+              <span className={cx('text-xs', t.textMuted)}>
+                {owned.from ? `Owner, via ${owned.from.name}` : 'Owner'}
+              </span>
+              <Avatar name={owner.name} size="md" />
+              <span className={cx('text-xs', t.textSecondary)}>{owner.name}</span>
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          {renaming === null ? (
+            <>
+              <TilePicker
+                label="Audience"
+                pillLabel="Change audience"
+                icon={Users}
+                value={node.audience || null}
+                onChange={(value) => patchCatalogNode(node.id, { audience: value })}
+                columns={3}
+                accent={hue}
+                width="w-80"
+                options={AUDIENCE_TILES}
+              />
+              <Button variant="outline" size="sm" icon={Pencil} onClick={() => setRenaming(node.name)}>Rename</Button>
+            </>
           ) : (
             <>
-              <Chip accent={hue} icon={Icon}>{ENTITIES[format]?.label || format}</Chip>
-              {record.status && <StatusPill status={record.status} />}
-              {record.minutes ? <Chip accent="gray" icon={Clock}>{record.minutes} min</Chip> : null}
-              {/* The product thesis, made visible where the author works: this atom is
-                  not only a help article, it is teaching someone a job right now.
-                  Course TITLES, never "used in 3 courses" — chips carry values. */}
-              <ChipGroup accent="indigo" icon={GraduationCap} max={2} items={usedIn} render={(x) => x} />
+              <Input
+                autoFocus
+                accent={hue}
+                value={renaming}
+                aria-label={`Name of this ${tier.lower}`}
+                onChange={(ev) => setRenaming(ev.target.value)}
+                onKeyDown={(ev) => {
+                  if (ev.key === 'Enter') { ev.preventDefault(); commitName(); }
+                  if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); setRenaming(null); }
+                }}
+                className="py-1 max-w-md"
+              />
+              <IconButton icon={Check} label="Save name" accent="emerald" onClick={commitName} />
+              <IconButton icon={X} label="Cancel rename" onClick={() => setRenaming(null)} />
             </>
           )}
         </div>
-      </div>
-      </button>
-      {/* The chevron stays muted. An accent-on-hover would have to be built as
-          `'group-hover:' + c.fg`, and a class assembled at runtime is invisible
-          to Tailwind's scanner — the row's hover band is the affordance. */}
-      {!missing && <ChevronRight size={ICON.base} className={cx('flex-shrink-0', t.textMuted)} />}
-      <IconButton icon={X} label="Detach from this item" onClick={onDetach} />
-    </div>
-  );
-}
 
-function SubformRow({ id, record, queues, onDetach }) {
-  const { t, a } = useTheme();
-  const missing = !record;
-  const c = a(entityHue('subform'));
-  const queueId = record?.routing?.queueId;
-  const queue = (queues || []).find(q => q.id === queueId);
-  const fieldCount = (record?.fields || []).length;
-
-  return (
-    <div className={cx('flex items-center gap-3', DENSITY.rowPad)}>
-      <span className={cx('w-1 self-stretch min-h-8 rounded-full flex-shrink-0', missing ? a('red').rail : c.rail)} />
-      <FileQuestion size={ICON.base} className={cx(missing ? a('red').fg : c.fg, 'flex-shrink-0')} />
-      <div className="flex-1 min-w-0">
-        <p className={cx('text-sm font-medium truncate', t.text)}>{labelOf(record, id)}</p>
-        <p className={cx('text-xs truncate', t.textMuted)}>
-          {missing ? id : (record.description || `${fieldCount} field${fieldCount === 1 ? '' : 's'}`)}
-        </p>
+        <DescriptionField node={node} />
       </div>
-      {missing ? (
-        <Chip accent="red" icon={AlertCircle}>Form not found</Chip>
-      ) : queueId ? (
-        // A queue owns its hue (rules.js) — borrow it so the colour means the same
-        // thing here as it does in Business Rules and the workspace.
-        <Chip accent={queue?.hue || entityHue('queue')} icon={Inbox}
-          title={`Routes to ${labelOf(queue, queueId)}`}>{labelOf(queue, queueId)}</Chip>
+
+      {/* ---------- 2 · WHAT IT CARRIES ---------- */}
+      {node.type === 'item' ? (
+        <ItemAtoms node={node} assets={assets} variant="card" />
       ) : (
-        <Chip accent="amber" icon={AlertCircle} title="No routing rule — tickets fall to the General queue">
-          General (unrouted)
-        </Chip>
+        <div className={cx('px-5 py-4 border-b space-y-3', t.border)}>
+          <BlockHead
+            label={tierOf(childType).many}
+            note={`${children.length} under this ${tier.lower}`}
+          />
+          {children.length === 0 ? (
+            <p className={cx('text-sm', t.textMuted)}>{`No ${tierOf(childType).lowerMany} yet.`}</p>
+          ) : (
+            <div className={cx('@container rounded-xl border divide-y px-2', t.bgCard, t.borderLight, t.divideSoft)}>
+              {children.map(child => (
+                <ChildRow
+                  key={child.id} node={child} knowledge={knowledge} subforms={subforms}
+                  onSelect={(childId) => openCard('catalogitem', childId)}
+                />
+              ))}
+            </div>
+          )}
+        </div>
       )}
-      <IconButton icon={X} label="Detach from this item" onClick={onDetach} />
-    </div>
+    </Modal>
   );
 }
 
-function AssetRow({ asset, models }) {
-  const { t, e } = useTheme();
-  const kind = asset.kind === 'software' ? 'software' : 'hardware';
-  const c = e(kind);
-  const Icon = kind === 'software' ? Key : Monitor;
-  const label = assetLabel(asset, models);
-  const sub = kind === 'software'
-    ? [asset.vendor, asset.version].filter(Boolean).join(' · ')
-    : asset.serial ? `S/N ${asset.serial}` : '';
-
-  return (
-    /* The row OPENS THE UNIT, the same way KnowledgeRow opens the atom — the
-       estate is the other half of what this item means, and an inert row made
-       the panel a list of ids to go and look up by hand. */
-    <div className={cx('group flex items-center gap-3', DENSITY.rowPad, t.bgHover)}>
-      <span className={cx('w-1 self-stretch min-h-8 rounded-full flex-shrink-0', c.rail)} />
-      <button
-        onClick={() => navigate('assets', kind, asset.id)}
-        title={`Open ${label}`}
-        className="flex-1 flex items-center gap-3 min-w-0 text-left cursor-pointer"
-      >
-      <Icon size={ICON.base} className={cx(c.fg, 'flex-shrink-0')} />
-      <div className="flex-1 min-w-0">
-        <p className={cx('text-sm font-medium truncate', t.text)}>{label}</p>
-        <p className={cx('text-xs truncate', t.textMuted)}>{sub || asset.id}</p>
-      </div>
-      </button>
-      {asset.status && <StatusPill status={asset.status} />}
-      <ChevronRight size={ICON.base} className={cx('flex-shrink-0', t.textMuted)} />
-    </div>
-  );
-}
 /* ==================================================================== *
  * Import / copy
  * ==================================================================== */
@@ -1505,25 +1558,26 @@ function ImportModal({ catalog, initial, onClose, onConfirm }) {
   const [targetId, setTargetId] = useState(initial.targetId || '');
 
   const flat = useMemo(() => flatten(catalog), [catalog]);
-  const pathOf = useCallback((id) => (findTrail(catalog, id) || []).map(n => n.name).join(' › '), [catalog]);
+  const fullName = useCallback((id) => (findTrail(catalog, id) || []).map(n => n.name).join(' › '), [catalog]);
 
   const source = sourceId ? findNode(catalog, sourceId) : null;
   const target = targetId ? findNode(catalog, targetId) : null;
 
-  // Gate by entity type rather than showing a disabled control: a subcategory
-  // can only land in a product, an item only in a subcategory.
+  // Gate by tier rather than showing a disabled control: a sub-category can
+  // only land in a category, an item only in a sub-category.
   const sourceOptions = flat
     .filter(x => x.node.type === 'subcategory' || x.node.type === 'item')
     .filter(x => (!target ? true : target.type === 'product' ? x.node.type === 'subcategory' : x.node.type === 'item'))
-    .map(x => ({ value: x.node.id, label: `${x.node.type === 'item' ? '·' : '›'} ${pathOf(x.node.id)}` }));
+    .map(x => ({ value: x.node.id, label: `${x.node.type === 'item' ? '·' : '›'} ${fullName(x.node.id)}` }));
 
   const targetOptions = flat
     .filter(x => (!source ? x.node.type !== 'item' : source.type === 'item' ? x.node.type === 'subcategory' : x.node.type === 'product'))
-    .map(x => ({ value: x.node.id, label: pathOf(x.node.id) }));
+    .map(x => ({ value: x.node.id, label: fullName(x.node.id) }));
 
   const counts = source ? countTree(source) : null;
   const refs = source ? collectRefs(source) : null;
   const ready = !!source && !!target;
+  const sourcePath = source ? pathOf(catalog, source.id) : '';
 
   return (
     <Modal
@@ -1533,13 +1587,15 @@ function ImportModal({ catalog, initial, onClose, onConfirm }) {
       icon={Copy}
       size="modalMd"
       title="Import a copy"
-      subtitle="Deep-copy a subcategory or item into another parent"
+      subtitle="Deep-copy a sub-category or item into another parent"
       footer={
         <>
-          <span className={cx('text-xs', t.textMuted)}>
-            {ready ? `“${source.name} (Copy)” will be created under ${target.name}` : 'Pick what to copy and where it lands'}
+          {/* Both ends are named by their full path: "Not listed" is the name of
+              41 nodes, and "created under Not listed" says nothing. */}
+          <span className={cx('text-xs min-w-0', t.textMuted)}>
+            {ready ? `“${source.name} (Copy)” will be created under ${fullName(target.id)}` : 'Pick what to copy and where it lands'}
           </span>
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-shrink-0">
             <Button variant="outline" onClick={onClose}>Cancel</Button>
             <Button variant="solid" accent="amber" icon={Copy} disabled={!ready} onClick={() => onConfirm(sourceId, targetId)}>
               Create copy
@@ -1549,12 +1605,12 @@ function ImportModal({ catalog, initial, onClose, onConfirm }) {
       }
     >
       <div className="space-y-4">
-        <Field label="Copy this" required hint="Products cannot be copied.">
+        <Field label="Copy this" required hint="Categories cannot be copied.">
           <Select
             accent="amber"
             value={sourceId}
             onChange={(ev) => setSourceId(ev.target.value)}
-            placeholder="Choose a subcategory or item…"
+            placeholder="Choose a sub-category or item…"
             options={sourceOptions}
           />
         </Field>
@@ -1563,7 +1619,7 @@ function ImportModal({ catalog, initial, onClose, onConfirm }) {
           label="Into this parent"
           required
           hint={source
-            ? (source.type === 'item' ? 'Items live under subcategories.' : 'Subcategories live under products.')
+            ? (source.type === 'item' ? 'Items live under sub-categories.' : 'Sub-categories live under categories.')
             : 'Pick a source first.'}
         >
           <Select
@@ -1580,245 +1636,25 @@ function ImportModal({ catalog, initial, onClose, onConfirm }) {
             <GroupLabel>What gets created</GroupLabel>
             <div className="flex items-center gap-2 flex-wrap">
               <Chip accent={entityHue(source.type)} icon={NODE_ICON[source.type]}>{source.name} (Copy)</Chip>
+              {sourcePath && <span className={cx('text-xs', t.textMuted)}>{`copied from ${sourcePath}`}</span>}
             </div>
-            {/* Counts live in Stat tiles; chips are reserved for values. */}
-            <div className="flex items-center gap-2 flex-wrap">
-              {counts.subcategories > 0 && <Stat label="subcategories" value={counts.subcategories} accent="purple" icon={Layers} />}
-              {counts.items > 0 && <Stat label="items" value={counts.items} accent="emerald" icon={Circle} />}
-              <Stat label="atoms referenced" value={refs.knowledge.size} accent="blue" icon={BookOpen} />
-              <Stat label="forms referenced" value={refs.subforms.size} accent="purple" icon={FileQuestion} />
-            </div>
+            {/* Counts as plain figures: a tile that looks pressable and is not
+                was the fault this file had on every branch. */}
+            <p className={cx('text-xs', t.textSecondary)}>
+              {[
+                counts.subcategories > 0 ? countOf(counts.subcategories, 'subcategory') : null,
+                counts.items > 0 ? countOf(counts.items, 'item') : null,
+                `${refs.knowledge.size} knowledge atom${refs.knowledge.size === 1 ? '' : 's'} referenced`,
+                `${refs.subforms.size} request form${refs.subforms.size === 1 ? '' : 's'} referenced`,
+              ].filter(Boolean).join(' · ')}
+            </p>
+            <p className={cx('text-[11px]', t.textMuted)}>
+              The copy points at the same atoms. No article and no request form is duplicated.
+            </p>
           </Card>
         )}
       </div>
     </Modal>
-  );
-}
-
-/* ==================================================================== *
- * Create new knowledge / request form — in place, without leaving
- *
- * The counterpart to AttachModal, and deliberately small: a title (plus a
- * format, for knowledge) is enough to make the record real and link it. The
- * body, the fields and the routing are authored in the editor this hands you
- * to. Everything created here is a TOP-LEVEL record — the item only gets a
- * reference — so it can be attached elsewhere and taught as a lesson later.
- * ==================================================================== */
-
-function CreateModal({ kind, item, onClose, onCreate, onSwitchToAttach }) {
-  const { t } = useTheme();
-  const isKnowledge = kind === 'knowledge';
-  const [title, setTitle] = useState('');
-  const [format, setFormat] = useState('article');
-
-  const meta = formatMeta(format);
-  const hue = isKnowledge ? meta.hue : entityHue('subform');
-  const ready = title.trim().length > 0;
-
-  const submit = () => {
-    if (!ready || !item) return;
-    onCreate({ kind, itemId: item.id, title, format });
-  };
-
-  if (!item) return null;
-
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      accent={hue}
-      icon={isKnowledge ? meta.icon : FileQuestion}
-      size="modalMd"
-      title={isKnowledge ? 'Create knowledge here' : 'Create a request form here'}
-      subtitle={`Linked to ${item.name}`}
-      footer={
-        <>
-          <span className={cx('text-xs', t.textMuted)}>
-            {isKnowledge
-              ? 'Created as a draft, then opened in the knowledge editor.'
-              : 'Created unrouted, then opened in the form builder.'}
-          </span>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button variant="solid" accent={hue} icon={Plus} disabled={!ready} onClick={submit}>
-              {isKnowledge ? `Create ${meta.label.toLowerCase()}` : 'Create form'}
-            </Button>
-          </div>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        {isKnowledge && (
-          <Field label="Format">
-            <TileGroup value={format} onChange={setFormat} options={FORMAT_TILES} columns={2} />
-          </Field>
-        )}
-
-        <Field label={isKnowledge ? 'Title' : 'Form name'} required>
-          <Input
-            autoFocus
-            accent={hue}
-            value={title}
-            placeholder={isKnowledge ? `e.g. How to use ${item.name}` : `e.g. Report a problem with ${item.name}`}
-            onChange={(ev) => setTitle(ev.target.value)}
-            onKeyDown={(ev) => { if (ev.key === 'Enter') { ev.preventDefault(); submit(); } }}
-          />
-        </Field>
-
-        <Card className={cx(DENSITY.cardPad, 'flex items-center gap-3 flex-wrap')}>
-          <div className="flex-1 min-w-0">
-            <GroupLabel>Already written somewhere?</GroupLabel>
-          </div>
-          <Button
-            variant="soft"
-            accent={hue}
-            size="sm"
-            icon={Link2}
-            onClick={() => onSwitchToAttach(kind, item.id)}
-          >
-            Attach existing
-          </Button>
-        </Card>
-      </div>
-    </Modal>
-  );
-}
-
-/* ==================================================================== *
- * Attach existing knowledge / request form
- * ==================================================================== */
-
-function AttachModal({ kind, item, knowledge, subforms, queues, courses, onClose, onPatch, onSwitchToCreate }) {
-  const { t } = useTheme();
-  const [query, setQuery] = useState('');
-  const isKnowledge = kind === 'knowledge';
-  const key = isKnowledge ? 'knowledgeIds' : 'subformIds';
-  const pool = (isKnowledge ? knowledge : subforms) || [];
-  const attached = new Set(item?.[key] || []);
-
-  const q = query.trim().toLowerCase();
-  const results = pool.filter(rec => {
-    if (!q) return true;
-    const text = `${labelOf(rec, rec.id)} ${rec.summary || rec.description || ''} ${(rec.tags || []).join(' ')}`.toLowerCase();
-    return text.includes(q);
-  });
-
-  const toggle = (id) => {
-    onPatch(item.id, (n) => {
-      const list = n[key] || [];
-      return { [key]: list.includes(id) ? list.filter(x => x !== id) : [...list, id] };
-    });
-  };
-
-  if (!item) return null;
-
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      accent={isKnowledge ? 'blue' : 'purple'}
-      icon={isKnowledge ? BookOpen : FileQuestion}
-      size="modalLg"
-      title={isKnowledge ? 'Attach knowledge' : 'Attach a request form'}
-      subtitle={`${item.name} · ${attached.size} attached`}
-      footer={
-        <>
-          <span className={cx('text-xs', t.textMuted)}>
-            Attaching creates a reference. Nothing is copied.
-          </span>
-          <div className="flex gap-2">
-            <Button variant="soft" accent={isKnowledge ? 'blue' : 'purple'} icon={Plus}
-              onClick={() => onSwitchToCreate(kind, item.id)}>
-              Create new instead
-            </Button>
-            <Button variant="solid" accent={isKnowledge ? 'blue' : 'purple'} icon={Check} onClick={onClose}>Done</Button>
-          </div>
-        </>
-      }
-    >
-      <div className="space-y-3">
-        <SearchInput
-          value={query}
-          onChange={setQuery}
-          accent={isKnowledge ? 'blue' : 'purple'}
-          placeholder={isKnowledge ? 'Search articles and guides…' : 'Search request forms…'}
-        />
-
-        {results.length === 0 ? (
-          <EmptyState
-            icon={isKnowledge ? BookOpen : FileQuestion}
-            title={pool.length ? 'Nothing matches' : `No ${isKnowledge ? 'knowledge atoms' : 'request forms'} exist yet`}
-            hint={pool.length ? 'Try a shorter search.' : undefined}
-            action={
-              <Button variant="solid" accent={isKnowledge ? 'blue' : 'purple'} size="sm" icon={Plus}
-                onClick={() => onSwitchToCreate(kind, item.id)}>
-                Create new
-              </Button>
-            }
-            className="py-8"
-          />
-        ) : (
-          <div className={DENSITY.rowGap}>
-            {results.map(rec => (
-              <AttachRow
-                key={rec.id}
-                record={rec}
-                isKnowledge={isKnowledge}
-                attached={attached.has(rec.id)}
-                queues={queues}
-                courses={courses}
-                onToggle={() => toggle(rec.id)}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-    </Modal>
-  );
-}
-
-function AttachRow({ record, isKnowledge, attached, queues, courses, onToggle }) {
-  const { t, a } = useTheme();
-  const format = record.format === 'guide' ? 'guide' : 'article';
-  const hue = entityHue(isKnowledge ? format : 'subform');
-  const c = a(hue);
-  const Icon = isKnowledge ? (format === 'guide' ? LayoutGrid : BookOpen) : FileQuestion;
-  const queue = isKnowledge ? null : (queues || []).find(q => q.id === record.routing?.queueId);
-  const usedIn = isKnowledge ? coursesUsing(courses, record.id) : [];
-
-  return (
-    <div
-      onClick={onToggle}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onToggle(); } }}
-      className={cx('flex items-center gap-3 rounded-lg border cursor-pointer transition-colors', DENSITY.rowPad,
-        attached ? cx(c.soft, c.borderStrong) : cx(t.bgCard, t.borderLight, t.bgHover))}
-    >
-      <span className={cx('w-4 h-4 rounded border flex items-center justify-center flex-shrink-0',
-        attached ? cx(c.solid, 'border-transparent') : cx(t.bgInput, t.borderLight))}>
-        {attached && <Check size={ICON.xs} className="text-white" />}
-      </span>
-      <Icon size={ICON.base} className={cx(c.fg, 'flex-shrink-0')} />
-      <div className="flex-1 min-w-0">
-        <p className={cx('text-sm font-medium truncate', t.text)}>{labelOf(record, record.id)}</p>
-        <p className={cx('text-xs truncate', t.textMuted)}>
-          {record.summary || record.description || record.id}
-        </p>
-      </div>
-      <div className="flex items-center gap-1.5 flex-shrink-0">
-        {isKnowledge ? (
-          <>
-            {record.status && <StatusPill status={record.status} />}
-            <ChipGroup accent="indigo" icon={GraduationCap} max={1} items={usedIn} render={(x) => x} />
-          </>
-        ) : (
-          queue
-            ? <Chip accent={queue.hue || entityHue('queue')} icon={Inbox}>{labelOf(queue, queue.id)}</Chip>
-            : <Chip accent="amber" icon={AlertCircle}>General (unrouted)</Chip>
-        )}
-      </div>
-    </div>
   );
 }
 
@@ -1898,7 +1734,7 @@ function fieldText(field, value, knowledge, subforms) {
     return names.length ? names.join(' · ') : 'None';
   }
   if (field === 'audience') return audienceMeta(value).label;
-  if (field === 'type') return NODE_KIND[value] ? value.charAt(0).toUpperCase() + value.slice(1) : String(value);
+  if (field === 'type') return TIER[value] ? TIER[value].one : String(value);
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (field === 'order') return `${(value || 0) + 1}`;
   return String(value);
@@ -1941,17 +1777,29 @@ function CompanyChip({ organizations, value, onChange }) {
         {children.map((o) => {
           const level = o.grants?.catalog?.level || 'none';
           const shared = level === 'read' || level === 'work';
+          /* A company that has not shared its catalog has nothing to open, so
+             it is a line of text and not a menu item. It used to be drawn as a
+             live choice that ignored the click. */
+          if (!shared) {
+            return (
+              <div key={o.id} className="flex items-center gap-2.5 px-3 py-2 opacity-60">
+                <Building2 size={ICON.md} className={cx('flex-shrink-0', t.textMuted)} />
+                <span className="flex-1 min-w-0">
+                  <span className={cx('text-sm block truncate', t.textSecondary)}>{o.name}</span>
+                  <span className={cx('text-[10px] block truncate', t.textMuted)}>{`${GRANT_WORDS[level]} — nothing to show`}</span>
+                </span>
+              </div>
+            );
+          }
           return (
             <MenuItem
               key={o.id}
               icon={Building2}
               label={o.name}
-              hint={shared
-                ? `${GRANT_WORDS[level]} · ${o.catalogHeld ? `holds v${o.catalogHeld.version}` : 'no tree yet'}`
-                : `${GRANT_WORDS[level]} — nothing to show`}
+              hint={`${GRANT_WORDS[level]} · ${o.catalogHeld ? `holds v${o.catalogHeld.version}` : 'no tree yet'}`}
               selected={value === o.id}
               accent="amber"
-              onClick={shared ? () => { setOpen(false); onChange(o.id); } : undefined}
+              onClick={() => { setOpen(false); onChange(o.id); }}
             />
           );
         })}
@@ -1972,16 +1820,18 @@ const PROV_FILTER = [
   { value: 'detached',  label: 'Detached' },
 ];
 
-function CompanyCatalog({ orgId, nodeId }) {
+function CompanyCatalog({ orgId, nodeId, menu }) {
   const { t } = useTheme();
+  /* A record opened from this company's item card — an article, a request form —
+   * takes the card's place rather than stacking on it, and closing it returns
+   * here. One card on screen. */
+  const card = useCard();
   const organizations = useStore(s => s.organizations);
   const childNodes = useStore(s => s.childNodes);
   const catalog = useStore(s => s.catalog);
   const knowledge = useStore(s => s.knowledge);
   const subforms = useStore(s => s.subforms);
-  const tickets = useStore(s => s.tickets);
-  const projects = useStore(s => s.projects);
-  const assets = useStore(s => s.assets);
+  const settings = useStore(s => s.settings);
   const currentUser = useStore(s => s.currentUser);
 
   const [query, setQuery] = useState('');
@@ -2064,9 +1914,9 @@ function CompanyCatalog({ orgId, nodeId }) {
       {
         id: 'tier', label: 'Tier', icon: Layers,
         options: [
-          { value: 'product', label: 'Product', count: tiers.product || 0 },
-          { value: 'subcategory', label: 'Subcategory', count: tiers.subcategory || 0 },
-          { value: 'item', label: 'Item', count: tiers.item || 0 },
+          { value: 'product', label: TIER.product.one, count: tiers.product || 0 },
+          { value: 'subcategory', label: TIER.subcategory.one, count: tiers.subcategory || 0 },
+          { value: 'item', label: TIER.item.one, count: tiers.item || 0 },
         ],
       },
       {
@@ -2088,18 +1938,21 @@ function CompanyCatalog({ orgId, nodeId }) {
     ];
   }, [counts, tiers, content, auds]);
 
+  const switchCompany = (id) => navigate('catalog', id === settings?.selfOrgId ? 'products' : id);
+
   if (!org) return <EmptyState icon={Building2} title="No such company" />;
 
   if (!product || !held) {
     return (
       <div className="flex-1 flex flex-col overflow-hidden">
         <ModuleHeader
-          lead={<CompanyChip organizations={organizations} value={orgId} onChange={(id) => navigate('catalog', id === selfOrgId() ? 'node' : id, null)} />}
+          lead={<CompanyChip organizations={organizations} value={orgId} onChange={switchCompany} />}
           icon={Package}
           module="catalog"
           accent="amber"
-          title="Catalog"
+          title="Products & Services"
           subtitle={`${org.name} · no tree of its own`}
+          nav={menu}
         />
         <PageBody>
           <EmptyState
@@ -2114,24 +1967,21 @@ function CompanyCatalog({ orgId, nodeId }) {
     );
   }
 
-  const desk = [
-    { value: 'tickets', label: `Tickets ${(tickets || []).filter(x => x.orgId === orgId).length}`, grant: 'tickets' },
-    { value: 'projects', label: `Projects ${(projects || []).filter(x => x.orgId === orgId).length}`, grant: 'projects' },
-    { value: 'estate', label: `Estate ${(assets || []).filter(x => x.orgId === orgId).length}`, grant: 'estate' },
-    { value: 'catalog', label: `Catalog ${flat.length}`, grant: 'catalog' },
-    { value: 'sharing', label: 'Sharing', grant: null },
-  ].filter(x => !x.grant || (org.grants?.[x.grant]?.level || 'none') !== 'none');
-
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       <ModuleHeader
-        lead={<CompanyChip organizations={organizations} value={orgId} onChange={(id) => navigate('catalog', id === selfOrgId() ? 'node' : id, null)} />}
+        lead={<CompanyChip organizations={organizations} value={orgId} onChange={switchCompany} />}
         icon={Package}
         module="catalog"
         accent="amber"
-        title="Catalog"
+        /* One module, one title, one menu — whoever's tree is showing. This
+         * header used to be titled "Catalog" and to carry the company's desk
+         * tabs (Tickets · Projects · Estate · Sharing), every one of which left
+         * for the Companies module and opened the same card. The company is one
+         * record: it opens as its card, from the tree's own summary below. */
+        title="Products & Services"
         subtitle={`${org.name} · ${flat.length} nodes · ${flat.length - (counts.hidden || 0)} visible · ${counts.local} local`}
-        nav={<SubTabs items={desk} value="catalog" onChange={(v) => { if (v !== 'catalog') navigate('companies', orgId, null); }} />}
+        nav={menu}
         /* ONE primary, never two. A second button beside it wrapped its own
          * label at 1024 and put band 1 on two control rows — authoring a local
          * item belongs on the branch it is authored into, which is where
@@ -2167,6 +2017,15 @@ function CompanyCatalog({ orgId, nodeId }) {
           <div className={cx('p-2 m-2 rounded-lg', t.bgSubtle)}>
             <p className={cx('text-sm font-medium truncate', t.text)}>{product.name}</p>
             <p className={cx('text-[11px] mt-0.5', t.textMuted)}>Inherited from Northwind Systems</p>
+            <button
+              onClick={() => openCard('company', orgId)}
+              title={`Open ${org.name}`}
+              className={cx('mt-1.5 flex items-center gap-1.5 text-xs font-medium rounded', t.textSecondary)}
+            >
+              <Building2 size={ICON.sm} className={t.textMuted} />
+              <span className="truncate">{org.name}</span>
+              <ChevronRight size={ICON.xs} className={t.textMuted} />
+            </button>
             <div className="flex items-center gap-1.5 mt-1.5">
               <Chip accent="gray" icon={Link2}>{`Northwind v${heldVersion}`}</Chip>
               {behind > 0
@@ -2190,7 +2049,7 @@ function CompanyCatalog({ orgId, nodeId }) {
           </div>
         </aside>
 
-        <PageBody>
+        <PageBody className="@container">
           <BranchBody
             org={org} product={product} branch={branch} branchTrail={branchTrail}
             counts={counts} flat={flat} knowledge={knowledge} subforms={subforms}
@@ -2201,7 +2060,7 @@ function CompanyCatalog({ orgId, nodeId }) {
         </PageBody>
       </div>
 
-      {openItem && (
+      {openItem && !card && (
         <ChildNodeCard
           org={org} product={product} entry={openItem} rows={rows}
           heldVersion={heldVersion} releaseVersion={releaseVersion} held={held}
@@ -2365,7 +2224,7 @@ function BranchBody({ org, product, branch, branchTrail, counts, flat, knowledge
             <div className="min-w-0 flex-1">
               <h3 className={cx('text-base font-semibold truncate', t.text)}>{branch.name}</h3>
               <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                <EntityTag kind={branch.type} />
+                <TierTag type={branch.type} />
                 <Chip accent={audienceMeta(branch.audience).hue}>{audienceMeta(branch.audience).label}</Chip>
                 <ProvChips node={branch} heldVersion={heldVersion} />
               </div>
@@ -2464,7 +2323,9 @@ function ChildRowLine({ node, knowledge, subforms, heldVersion, onOpen }) {
  * ==================================================================== */
 
 function ChildNodeCard({ org, product, entry, rows, heldVersion, releaseVersion, held, knowledge, subforms, currentUser, onClose, onDetach }) {
-  const { t, e, a } = useTheme();
+  const { t, a } = useTheme();
+  const courses = useStore(s => s.courses);
+  const queues = useStore(s => s.queues);
   const node = entry.node;
   const row = node.prov?.row || null;
   const parentNode = node.prov?.parent || null;
@@ -2490,7 +2351,6 @@ function ChildNodeCard({ org, product, entry, rows, heldVersion, releaseVersion,
     parentNode, row, held, product, orgName: org.name, parentName: 'Northwind Systems',
   }), [parentNode, row, held, product, org]);
 
-  const c = e(node.type);
   const Icon = NODE_ICON[node.type] || Circle;
 
   return (
@@ -2530,8 +2390,10 @@ function ChildNodeCard({ org, product, entry, rows, heldVersion, releaseVersion,
             ) : tag === 'modified' ? (
               <Button
                 variant="grad" module="catalog" icon={RotateCcw}
+                /* Re-reads the row between writes — see src/catalog/revert.js. This
+                   button used to revert one field, log N, and close as if done. */
                 onClick={() => {
-                  for (const f of overridden) revertField(row, f, currentUser?.id, org.name, node.name);
+                  revertAllFields(row.id, overridden, currentUser?.id, org.name, node.name);
                   onClose();
                 }}
               >
@@ -2556,7 +2418,7 @@ function ChildNodeCard({ org, product, entry, rows, heldVersion, releaseVersion,
         <div>
           <p className={cx('text-[11px] truncate', t.textMuted)}>{address}</p>
           <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-            <EntityTag kind={node.type} />
+            <TierTag type={node.type} />
             <Chip accent={audienceMeta(node.audience).hue}>{audienceMeta(node.audience).label}</Chip>
             <ProvChips node={node} heldVersion={heldVersion} />
             {node.popular && <Chip accent="emerald" icon={Star}>Popular</Chip>}
@@ -2576,11 +2438,11 @@ function ChildNodeCard({ org, product, entry, rows, heldVersion, releaseVersion,
 
         {/* 2 · THE FACTS THAT DECIDE WHAT TO DO NEXT */}
         <div className="flex flex-wrap gap-2">
-          <Stat value={tag === 'local' ? '—' : `${readsThroughCount(row)} of ${FIELD_ORDER.length}`} label="read through" accent="slate" />
-          <Stat value={`${overridden.length} of ${OVERRIDABLE_FIELDS.length}`} label="overridden" accent="amber" />
-          <Stat value={Math.max(0, releaseVersion - heldVersion)} label="behind" accent={releaseVersion > heldVersion ? 'red' : 'emerald'} />
-          <Stat value={arts.length} label={arts.length === 1 ? 'article cited' : 'articles cited'} accent="blue" />
-          <Stat value={0} label="atoms copied" accent="slate" />
+          <Fact value={tag === 'local' ? '—' : `${readsThroughCount(row)} of ${FIELD_ORDER.length}`} label="read through" />
+          <Fact value={`${overridden.length} of ${OVERRIDABLE_FIELDS.length}`} label="overridden" />
+          <Fact value={Math.max(0, releaseVersion - heldVersion)} label="behind" />
+          <Fact value={arts.length} label={arts.length === 1 ? 'article cited' : 'articles cited'} />
+          <Fact value={0} label="atoms copied" />
         </div>
 
         {/* 3 · HOW IT RESOLVES */}
@@ -2690,29 +2552,38 @@ function ChildNodeCard({ org, product, entry, rows, heldVersion, releaseVersion,
           title="What cannot fork"
           subtitle={`${arts.length} article${arts.length === 1 ? '' : 's'} cited · ${forms.length} request form${forms.length === 1 ? '' : 's'} cited · 0 copies exist anywhere`}
         >
-          <div className="p-4 space-y-1.5">
-            {[...arts.map(x => ({ rec: x, kind: 'article' })), ...forms.map(x => ({ rec: x, kind: 'subform' }))].map(({ rec, kind }) => (
-              <ListRow
-                key={rec.id}
-                accent={kind === 'article' ? 'blue' : 'purple'}
-                icon={kind === 'article' ? BookOpen : FileQuestion}
-                title={rec.title || rec.name}
-                subtitle={kind === 'article'
-                  ? 'One record. Referenced wherever it is needed and copied nowhere.'
-                  : 'One request form. The same intake serves every company that cites it.'}
-                meta={<Chip accent="slate" icon={GitBranch}>0 derive from this</Chip>}
-              />
-            ))}
-            {arts.length === 0 && forms.length === 0 && (
-              <p className={cx('text-sm', t.textMuted)}>This row cites nothing yet.</p>
-            )}
-          </div>
-          <p className={cx('text-[11px] px-4 pb-4 -mt-1', t.textMuted)}>
-            {`Customising this node moved a placement. It did not fork an article and it did not fork a request form — ${org.name} and Northwind Systems read the same records.`}
+          {/* The same rows an item wears in Northwind's own tree, and they open
+              the same cards — THE atom, not this company's copy of it, because
+              there is no copy. They were inert here. */}
+          {arts.length === 0 && forms.length === 0 ? (
+            <p className={cx('text-sm p-4', t.textMuted)}>This row cites nothing yet.</p>
+          ) : (
+            <div className={cx('divide-y px-4', t.divideSoft)}>
+              {arts.map(rec => <KnowledgeAtomRow key={rec.id} id={rec.id} record={rec} courses={courses} />)}
+              {forms.map(rec => <FormAtomRow key={rec.id} id={rec.id} record={rec} queues={queues} />)}
+            </div>
+          )}
+          <p className={cx('text-[11px] px-4 py-3', t.textMuted)}>
+            {`One record each, referenced wherever it is needed: 0 derive from these. Customising this node moved a placement. It did not fork an article and it did not fork a request form — ${org.name} and Northwind Systems read the same records.`}
           </p>
         </Panel>
       </div>
     </Modal>
+  );
+}
+
+/**
+ * A figure that is only a figure. `Stat` is a button — right where the number
+ * narrows a list, wrong where there is nothing to narrow, because a tile that
+ * takes a hover and does nothing teaches people the tiles are broken.
+ */
+function Fact({ value, label }) {
+  const { t } = useTheme();
+  return (
+    <span className={cx('flex items-center gap-2 px-3 py-2 rounded-xl border', t.bgCard, t.borderLight)}>
+      <span className={cx('text-sm font-semibold tabular-nums', t.text)}>{value}</span>
+      <span className={cx('text-xs', t.textMuted)}>{label}</span>
+    </span>
   );
 }
 
@@ -2798,6 +2669,7 @@ function TakeReleaseModal({ org, product, preview, rows, releaseVersion, current
                 return (
                   <div key={key} className={cx('rounded-lg border p-3', t.bgCard, t.borderLight)}>
                     <p className={cx('text-sm font-medium', t.text)}>{`${d.node.name} · ${d.label}`}</p>
+                    <p className={cx('text-[11px]', t.textMuted)}>{pathOf([product], d.nodeId)}</p>
                     <div className="grid @lg:grid-cols-2 gap-2 mt-2">
                       <button
                         onClick={() => setChoices(c => ({ ...c, [key]: 'parent' }))}
@@ -2834,7 +2706,9 @@ function TakeReleaseModal({ org, product, preview, rows, releaseVersion, current
                 <span className={cx('w-1 self-stretch min-h-6 rounded-full flex-shrink-0', a('emerald').rail)} />
                 <div className="min-w-0">
                   <p className={cx('text-sm', t.text)}>{`${m.node.name} · ${m.label}`}</p>
-                  <p className={cx('text-xs', t.textMuted)}>{fieldText(m.field, m.to, knowledge, subforms)}</p>
+                  <p className={cx('text-xs', t.textMuted)}>
+                    {[pathOf([product], m.nodeId), fieldText(m.field, m.to, knowledge, subforms)].filter(Boolean).join(' — ')}
+                  </p>
                 </div>
               </div>
             ))}
@@ -2889,6 +2763,119 @@ function TakeReleaseModal({ org, product, preview, rows, releaseVersion, current
  * and the two reasons differ: one granted Not shared, one granted nothing at
  * all. The refusal names who refused; the absence names the working fallback.
  * ==================================================================== */
+
+/**
+ * RELEASE — the third entry of the menu, and only in a multi-company build.
+ * Everything on this page is about client companies: who has granted their
+ * catalog, what each would receive, and the act of sending it. With one company
+ * there is nobody to publish to, so the entry is not offered and its address
+ * redirects to Products (`placeOf`).
+ */
+function ReleasePage({ menu }) {
+  const catalog = useStore(s => s.catalog);
+  const knowledge = useStore(s => s.knowledge);
+  const subforms = useStore(s => s.subforms);
+  const organizations = useStore(s => s.organizations);
+  const childNodes = useStore(s => s.childNodes);
+  const currentUser = useStore(s => s.currentUser);
+  const [query, setQuery] = useState('');
+  const [filters, setFilters] = useState({});
+
+  /* The one versioned category — the only branch a client company has ever been
+   * given, and therefore the only one a release can be published from. */
+  const product = (catalog || []).find(p => p.version) || null;
+  const selfOrg = (organizations || []).find(o => o.parentId === null) || null;
+
+  /* The release, as a list of rows a person can search. Each row is named with
+   * its path, because two of them can share a name. */
+  const releaseRows = useMemo(() => {
+    if (!product) return [];
+    const to = latestVersion(product);
+    const changed = revisionsSince(product, to - 1).map(rev => ({
+      key: `${rev.nodeId}-${rev.field}`,
+      kind: 'changed',
+      name: rev.node.name,
+      path: pathOf([product], rev.nodeId),
+      field: FIELD_LABELS[rev.field],
+      /* As a person reads it: an article by its title and an audience by its
+         label. The row used to print `kb-import-catalog` and `true`. */
+      value: fieldText(rev.field, rev.to, knowledge, subforms),
+    }));
+    const added = arrivalsSince(product, to - 1).map(n => ({
+      key: n.id, kind: 'new', name: n.name, path: pathOf([product], n.id), field: null, value: n.description,
+    }));
+    return [...changed, ...added];
+  }, [product, knowledge, subforms]);
+
+  const RELEASE_FILTERS = useMemo(() => [{
+    id: 'change', label: 'In this release', icon: GitBranch,
+    options: [
+      { value: 'changed', label: 'Changed', count: releaseRows.filter(x => x.kind === 'changed').length },
+      { value: 'new', label: 'New', count: releaseRows.filter(x => x.kind === 'new').length },
+    ],
+  }], [releaseRows]);
+
+  const shown = useMemo(() => releaseRows.filter(x => {
+    if (!passes(filters.change, x.kind)) return false;
+    const q = query.trim().toLowerCase();
+    return !q || `${x.name} ${x.path || ''} ${x.field || ''}`.toLowerCase().includes(q);
+  }), [releaseRows, filters, query]);
+
+  return (
+    <div className="flex-1 flex flex-col overflow-hidden">
+      <ModuleHeader
+        lead={
+          <CompanyChip
+            organizations={organizations || []}
+            value={selfOrg?.id}
+            onChange={(id) => navigate('catalog', id === selfOrg?.id ? 'products' : id)}
+          />
+        }
+        icon={Package}
+        module="catalog"
+        accent="amber"
+        title="Products & Services"
+        subtitle={product
+          ? subsetLabel(shown.length, releaseRows.length,
+            `${product.name} v${latestVersion(product)} · ${releaseRows.length} rows in this release`)
+          : 'Nothing has been versioned yet'}
+        nav={menu}
+        filterBar={
+          <FilterBar
+            accent="amber"
+            filters={RELEASE_FILTERS}
+            value={filters}
+            onChange={setFilters}
+            onClearAll={() => { setFilters({}); setQuery(''); }}
+            search={
+              <ScopedSearch
+                value={query}
+                onChange={setQuery}
+                scope={`${releaseRows.length} rows in this release`}
+                accent="amber"
+              />
+            }
+          />
+        }
+      />
+      <PageBody>
+        {product ? (
+          <ReleaseView
+            product={product}
+            organizations={organizations || []}
+            childNodes={childNodes || []}
+            currentUser={currentUser}
+            rows={shown}
+            totalRows={releaseRows.length}
+            onLeave={() => navigate('catalog', 'products')}
+          />
+        ) : (
+          <EmptyState icon={Upload} title="There is nothing to release" hint="A category becomes releasable once it carries a version." />
+        )}
+      </PageBody>
+    </div>
+  );
+}
 
 function ReleaseView({ product, organizations, childNodes, currentUser, rows, totalRows, onLeave }) {
   const { t, a } = useTheme();
@@ -2977,7 +2964,10 @@ function ReleaseView({ product, organizations, childNodes, currentUser, rows, to
               <span className={cx('w-1 self-stretch min-h-6 rounded-full flex-shrink-0',
                 a(row.kind === 'new' ? 'emerald' : 'amber').rail)} />
               <div className="min-w-0 flex-1">
-                <p className={cx('text-sm', t.text)}>{row.name}</p>
+                <p className={cx('text-sm', t.text)}>
+                  {row.name}
+                  {row.path && <span className={cx('text-[11px] ml-2', t.textMuted)}>{row.path}</span>}
+                </p>
                 <p className={cx('text-xs truncate', t.textMuted)}>
                   {row.field ? `${row.field} · ${String(row.value)}` : String(row.value || 'New row')}
                 </p>
@@ -3091,12 +3081,18 @@ function DestinationRow({ org, level, can, preview, held, behind, checked, mode,
           })()}
         </p>
         <div className="flex items-center gap-2 mt-2 flex-wrap">
-          <SubTabs
-            inline
-            items={[{ value: 'suggest', label: 'Suggest' }, { value: 'require', label: 'Require' }]}
-            value={level === 'read' ? 'require' : mode}
-            onChange={(v) => { if (level !== 'read') onMode(v); }}
-          />
+          {/* A Read grant has no choice to make, so it shows the mode as a fact.
+              It used to draw the live two-way switch and ignore the click. */}
+          {level === 'read' ? (
+            <Chip accent="slate">Require</Chip>
+          ) : (
+            <SubTabs
+              inline
+              items={[{ value: 'suggest', label: 'Suggest' }, { value: 'require', label: 'Require' }]}
+              value={mode}
+              onChange={onMode}
+            />
+          )}
           <span className={cx('text-[11px]', t.textMuted)}>
             {level === 'read'
               ? `A Read grant cannot author an override, so there is nothing to decline. ${grantedBy?.by ? 'Granted' : ''} ${grantedBy?.at ? stampDate(grantedBy.at) : ''}.`
