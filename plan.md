@@ -462,6 +462,11 @@ at Phil's request (same entry).
   (`continue-on-error`) because it was proven on macOS Chrome only — make it blocking once one run on
   the runner is green. Counting from the sidebar is not asserted; the maps count from the module
   landing.
+  **2026-11-28, later:** the first run on GitHub's runner was green — 907 of 907 replayable paths
+  across 12 maps in 27 minutes (the deploy of `31c902c`). Kept advisory for the round-two push,
+  which adds about two hundred paths. **Next:** read that push's `nav-replay` job; if it is green
+  too, remove `continue-on-error` and make `deploy` need it (`.github/workflows/deploy.yml`), and
+  tick this item. A deploy then takes about 35 minutes.
 - [x] W16.2 (R2) — **One card frame** — **AC:** every record kind registers one card; a row, chip,
   link or search result opens it over the current page; a card opened from a card swaps in with a
   one-step back link; no replayed path ends in another module and none stacks a dialog on a dialog.
@@ -550,7 +555,55 @@ at Phil's request (same entry).
   **PARTLY 2026-11-28.** The record is cleaned (see `docs/design/nav-audit/record-cleanup.md`). The
   freeze list is not yet written into `docs/decisions.md`.
 
+**Round two (2026-11-28).** Phil answered the 47 questions the build raised: 44 approved, three
+changed, and the landing page to be brought up to date before publishing (`docs/decisions.md`
+2026-11-28, two entries). Contract: `docs/playbooks/phase3-build.md` §9.
+
+- [x] W16.14 (X2) — **A note waits for Save; everything else saves as you edit** — **AC:** every
+  notes / comment field that used to write on change or blur is the shared `NoteField` (Save,
+  Cancel, "Not saved yet"); each module's map has a path that saves a note and finds it on
+  reopening, and one that closes without saving and finds nothing stored.
+  **DONE 2026-11-28** in Projects, Changes, Problems, Learning and Users; Workspace, Approvals,
+  Assets, Business Rules, Products & Services and Library had no such field (each agent's reasons
+  are in its handover and in the questions artifact, N1–N2).
+- [x] W16.15 (AS1) — **A renewal decision raises a task, not a ticket** — **AC:** deciding a renewal
+  on a contract card creates one task, the card links to it, and deciding again updates the same
+  task. **DONE 2026-11-28** (`test/nav/assets.json`: the path ends on the task card).
+- [x] W16.16 (X5) — **Users: people are records** — **AC:** a module under Administration with
+  Internal, External and Identity sync as its menu; a row opens the person's card; the card says
+  where the person's information came from (by hand, import, identity provider) and locks what the
+  provider owns; add by hand; bulk import with a create / update / skip preview; SAML and SCIM
+  settings readable and editable; a sync that visibly changes people; a name anywhere in the
+  product opens the person's card over the page; search finds every person.
+  **DONE 2026-11-28** — `src/views/Users.jsx`, `src/lib/identity.js`, `src/store/seed/identity.js`,
+  `src/components/PersonLink.jsx`; 100 paths in `test/nav/users.json`, and 42 name-press paths in
+  nine other maps each assert the person card's own section. The sync is simulated and says so.
+- [x] W16.17 (X6) — **The landing pitch says what phase 3 made the product** — **AC:** the page leads
+  with the rule; every figure is computed from the seed; its pictures are real captures of the
+  build at the new addresses; it has been looked at in a browser.
+  **DONE 2026-11-28** — eleven screens × two themes from `scripts/gen-shots.js`, which now fails by
+  name on a card that did not open or a blank picture. Still **held for sharing** (below).
+- [ ] W16.18 — **Other modules read a person's status** — **AC:** assignee, approver and member
+  pickers leave out anyone suspended or deprovisioned; an existing assignment to such a person
+  shows a marker; a map path proves each. Asked as U6; recommended next.
+- [ ] W16.19 — **A task can link an agreement** — **AC:** `TaskCard` reads a `contract` link and
+  opens the contract card; the renewal task links its agreement and not only the covered kit.
+- [ ] W16.20 — **Roles and deletion in Users** — **AC:** a role picker for people the directory does
+  not manage; a delete for a person with nothing attached. Asked as U5; build only if he says so.
+
 ## Held — awaiting Phil's go-ahead
+
+- **The round-two questions artifact** (2026-11-28, private, built for Phil at his standing request
+  — "create another artifact that lists them exactly as we have here"): what round two built, how
+  it was verified, and 16 decisions that are his — `U1`–`U6` Users and identity sync, `N1`–`N3`
+  notes and names, `A1` the renewal task, `L1`–`L4` the landing page, `T1` the top bar, `H1`
+  removing the build worktrees. Each is answerable Approve / Change it / Not now with a note, saved
+  to the artifact's own store (collection `responses`, document id = the question id). Read them
+  with the `ArtifactData` tool at the start of the next session. Not cleared for sharing; the URL
+  is not to be sent onward: `https://claude.ai/artifact/R6W2eiYZL8e2wK6oLaT9EK`
+  **What it unblocks:** W16.18 (U6 — approve means build it next), W16.20 (U5), clearing the landing
+  page for sharing (L4), removing `~/Developer/relayhq-wt/` (H1). Everything unanswered stays as
+  built.
 
 - **The phase 3 questions artifact** (2026-11-28, private, built for Phil at his request): what was
   built, how it was verified, and 47 decisions the build agents made that are his — each answerable
@@ -559,6 +612,8 @@ at Phil's request (same entry).
   start of the next session. Not cleared for sharing; the URL is not to be sent onward:
   `https://claude.ai/artifact/YGEfTBRZb4oT6uX2KFXUWp`
   **What it unblocks:** anything answered "Change it"; everything unanswered stays as built.
+  **Answered 2026-11-28:** 44 approved, three changed (X2, X5, AS1), X6 extended to the landing
+  page (`docs/decisions.md` 2026-11-28). All four are built — W16.14–W16.17. It blocks nothing now.
 
 - **The navigation review artifact** (2026-11-27, private, built for Phil at his request). **Answered
   2026-11-27: Approve on all thirteen recommendations, the twelve-row module map and the build

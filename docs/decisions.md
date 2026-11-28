@@ -1016,3 +1016,68 @@ the landing pitch needs to make sure to highlight these changes."
 
 **Rejected.** Making a person findable only through Library's learner card (the state Phil was
 asked about): it left eight staff and any customer with no enrolment with nothing to open.
+
+## 2026-11-28 — Round two as built: a person is one record, a note waits for Save, a renewal raises a task
+
+Phil's three changes (entry above) were built by the same module agents plus one new one for Users,
+and merged the same day. These are the choices made while building. Those marked **asked** are in
+the round-two questions artifact (`plan.md` Held) and stand as built until he answers.
+
+- **A person is one record with one card.** The kind `person` covers directory staff, agents,
+  customer contacts and the signed-in user; `findRecord` resolves all four. `LearnerCard` stays the
+  learning view of the same person and each links to the other. **Rejected:** separate cards for
+  employees and contacts — three products share one substrate, and a contact who is also a learner
+  would have had two records.
+- **Users is a tenth sidebar item, under a new Administration group.** Phil said "a page in
+  administration for users"; no administration area existed. **Rejected:** putting it under
+  Configure — rules and automations configure the product; people are records.
+- **Identity sync is simulated, on the page, and says so.** Changes are seeded as "waiting at the
+  identity provider"; Sync now applies them to the store and writes a log. A smoke guard holds that
+  nothing in Users opens a connection. **Rejected:** a mocked network call — it would claim a
+  backend this prototype does not have.
+- **What an identity provider owns is set per field on the provider's mapping, not per person**,
+  and matching is by directory id, then email (**asked:** U2, U3). Deprovisioning moves nothing; the
+  card and the sync log list what the leaver still holds (**asked:** U1). Nothing outside Users
+  reads a person's `status` yet (**asked:** U6 — recommended next).
+- **The note test.** Commentary a person composes waits for Save (`NoteField`): task notes, a
+  project's description, a change's planning documents and review notes, a problem's symptom, root
+  cause and workaround, a curriculum's note, a person's notes. A property — a title, the short
+  description of a rule, queue, policy, SLA, portal or item — still saves as it changes. A field
+  that already had its own submit was left alone. The project description is the one stretch
+  (**asked:** N1). Read-only notes on asset cards were not made editable (**asked:** N2).
+- **Names are links; avatars, names inside a control, and names inside a sentence are not**
+  (**asked:** N3).
+- **A renewal decision raises a task**: no project, the agreement's owner, due on the notice
+  deadline (or term end), linking the covered units and licences; re-deciding patches the same task
+  and a decision made earlier keeps its ticket (**asked:** A1). The task links the covered kit and
+  not the agreement because `TaskCard` has no `contract` link reader — open, in `plan.md`.
+- **A selector passed to `useStore` must not close over a prop that can change while the component
+  stays mounted.** The hook caches a selector's answer per state object, and React takes a snapshot
+  from the subscription before it re-renders — so the new state was answered with the old prop and
+  cached. `PersonLink` named, and would have opened, the previous assignee after a reassign (found
+  in Chrome by the Projects agent, and independently by the Service agent's replay). Fixed in
+  `PersonLink`: select the collections, look the person up in render. Cards are not exposed — the
+  host remounts a card per address. **Rejected:** also keying the hook's cache on the selector. An
+  inline selector has a new identity on every render, so every snapshot would miss, and one that
+  returns fresh nested objects would hand React a new reference each time. That is a judgement
+  about risk, not an observed failure: the non-browser gates passed with it in.
+- **Saved demo data is version 4.** Every person now carries a status and a source and four
+  identity collections exist; a version 3 blob has neither and is dropped for the seed.
+- **The top bar is one 48px row and `width-check` measures it.** At 1024 and 1280px the signed-in
+  user's title wrapped to three lines, the bar's row grew to 93px and the search box slid over the
+  module header. No gate looked at the bar; it was seen in the landing screenshots. Below 1400px
+  the avatar stands alone (**asked:** T1). The guard was proved against the old bar first: 17 of 17
+  routes failed.
+- **The replayer can assert where a path ends** — `expect_hash`, `expect_dialogs`, and
+  `expect_card_text` for text inside the card on top. `expect_text` alone is satisfied by the page
+  beneath, so a name that opened the frame's "cannot be opened here yet" passed. Every name-press
+  path now asserts the person card's own section, compared without regard to case because
+  `innerText` follows CSS.
+- **The landing pitch leads with the rule and the desk**, and its first step is headed "Three
+  clicks, no more". The draft used Phil's phrase "The iPhone philosophy"; it was changed before
+  publishing because it names another company's product on a public page (**asked:** L1–L3). The
+  page deployed with the rest on his instruction; it is still not cleared for sharing (**asked:**
+  L4).
+- **`nav-check` stays advisory in CI for this push.** Its first run on GitHub's runner was green
+  (907 of 907 replayable paths, 27 minutes, deploy of `31c902c`). One green run is not a record of
+  stability and this push adds about two hundred paths; it becomes blocking after the second.

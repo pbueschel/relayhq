@@ -760,3 +760,57 @@ external customer portal kept testable and anything needing his word listed for 
   blocking (W16.1). Then Phil's answers, as in the entry above.
 
 - **Held/blocked:** unchanged from the entry above.
+
+## 2026-11-28 — Round two: Phil's three changes built, the pitch rewritten, published
+
+Phil answered the 47 questions (44 approved, three changed — `docs/decisions.md`, two entries of this
+date) and said to publish once everything was merged and green.
+
+- **Changed:**
+  - **Users (X5)** — `src/views/Users.jsx`, `src/lib/identity.js`, `src/store/seed/identity.js`,
+    people stamped with a status and a source in `src/store/seed/people.js`, four identity
+    collections in `src/store/schema.js`. Menu Internal · External · Identity sync; `PersonCard`
+    (kind `person`); add by hand; bulk import with a preview; SAML and SCIM settings, field
+    ownership, group → role, a simulated sync and its log. Sidebar item under a new Administration
+    group (`src/App.jsx`). Saved demo data is version 4 (`src/store/store.js`).
+  - **Names are links** — `src/components/PersonLink.jsx`, used by every module; search indexes all
+    23 people (`src/lib/search.js`); the learner card and the person card link to each other.
+  - **Notes wait for Save (X2)** — `NoteField` in `src/ds/forms.jsx`; applied in Projects, Changes,
+    Problems, Learning and Users. The other modules had no field that saved as typed.
+  - **A renewal raises a task (AS1)** — `ContractCard` in `src/views/Assets.jsx`.
+  - **Landing pitch (X6)** — `src/views/Landing.jsx` rewritten; `scripts/gen-shots.js` takes eleven
+    screens at the new addresses and fails by name on a bad capture; 22 pictures in `public/shots/`.
+  - **Faults fixed on the way:** `PersonLink` named the previous person after a reassign (a
+    `useStore` selector closed over a prop); the top bar's name wrapped at 1024 and 1280px and
+    pushed search over the module header — live since the morning's publish, now measured by
+    `test/width-check.js`; the Users header wrapped at 1024px; Library reported the portal's
+    general request as unused; Enter on a name inside a row opened the row.
+  - **Replayer:** `expect_hash`, `expect_dialogs`, `expect_card_text` (`scripts/nav-replay.js`); 42
+    name-press paths in nine maps assert the person card itself.
+  - **Docs:** `plan.md` W16.14–W16.20; `docs/playbooks/phase3-build.md` §9; `CLAUDE.md` shots
+    paragraph.
+
+- **Verified on the merged tree, each run on its own with its exit code read:** smoke 2385 ·
+  engines 136 · build clean · render-check 46 routes · width-check 17 routes × 4 widths ·
+  card-check 24, 0 owed · nav-check 1068 of 1068 replayable paths across 13 maps (1072 mapped, 4
+  drags) · search 263 guards, 578 of 578 records (598 of 598 with `?mc=1`). All eleven landing
+  screenshots and the landing page itself were looked at in Chrome; every picture loads.
+  Pushed to `main` after these passed, on Phil's instruction ("publish to github when everything
+  is merged and green"). What GitHub's run did is the next entry.
+
+- **How it went:** the eleven module agents were reused by name rather than restarted, each merging
+  `main` into its worktree first; one new agent built Users; `p3-docs` rewrote the pitch. The usage
+  limit stopped Users, Projects and Assets mid-task at about 11:00; Phil reset it and each resumed
+  from its last commit. Thirteen branches merged into `p3/integrate` with no conflicts.
+
+- **Next:** read the `nav-replay` job of this push on GitHub (`gh run list`, then
+  `gh run view <id> --job <job> --log | grep nav-check`). If it says all replayable paths were
+  reached, remove `continue-on-error` from that job in `.github/workflows/deploy.yml`, make `deploy`
+  need it, and tick W16.1. Then read Phil's answers to the round-two questions (ArtifactData,
+  collection `responses`, ids `U1`… `H1`) before building W16.18.
+
+- **Held/blocked:** the round-two questions artifact awaits Phil (`https://claude.ai/artifact/R6W2eiYZL8e2wK6oLaT9EK`). The landing pitch
+  is live and still not cleared for sharing (question L4). The fourteen worktrees in
+  `~/Developer/relayhq-wt/` and their `p3/` branches are merged and still on disk; removal waits for
+  his word (H1). W16.18–W16.20 are open; W16.4 (Companies, Proposals) and W16.13's freeze list are
+  unchanged.
