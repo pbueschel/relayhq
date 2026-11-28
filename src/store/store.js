@@ -115,8 +115,10 @@ function shallowEqual(a, b) {
 const STORAGE_KEY = 'relayhq.demo.v1';
 /* 3 — phase 3 (2026-11-28): the single-company flag, the card addresses, and a seed that
  * moved under several modules (automation runs with step data, the general portal request).
- * A browser holding an older blob falls back to the seed rather than showing half of each. */
-const SCHEMA_VERSION = 3;
+ * A browser holding an older blob falls back to the seed rather than showing half of each.
+ * 4 — round two (2026-11-28): every person carries a status and a source, and four identity
+ * collections arrived with Users. A v3 blob has people with neither, so it is dropped too. */
+const SCHEMA_VERSION = 4;
 
 let persistTimer = null;
 let persistEnabled = true;

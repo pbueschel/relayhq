@@ -218,7 +218,7 @@ const ROUTES = ['#/workspace', '#/assets', '#/workspace/approvals', '#/library/k
   /* A project's band 1 carries the most trailing content in the app — a member
      stack, a curriculum, a grant that constrains, the effort roll-up, a back
      control and a settings button — so it is the band most likely to reflow. */
-  '#/projects', '#/projects/prj-mobile-release'];
+  '#/projects', '#/projects/prj-mobile-release', '#/users', '#/users/sync'];
 
 console.log(`width-check: ${CHROME.split('/').pop()} → ${origin}\n`);
 

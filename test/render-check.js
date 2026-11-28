@@ -195,6 +195,12 @@ const ROUTES = [
   ['#/library/forms?card=portalform:form-employee-help', 'What a visitor meets'],
   ['#/catalog/services', 'New laptop'],
   ['#/rules',       'Business Rules'],
+  /* Users (2026-11-28): people are records. Each menu, and a person's card with the section
+   * Phil asked for by name — where this information came from. */
+  ['#/users',          '14 synced'],
+  ['#/users/external', '6 contacts at 4 organisations'],
+  ['#/users/sync',     'Waiting at the identity provider'],
+  ['#/users?card=person:usr-emma', 'Where this came from'],
   ['#/automations', 'Automations'],
   ['#/assets',      'Assets'],
   /* The estate now holds more than one company's kit, and the unit record is a

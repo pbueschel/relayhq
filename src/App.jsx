@@ -115,7 +115,7 @@ export const NAV_GROUPS = [
   {
     label: 'Administration',
     items: [
-      { id: 'users', label: 'Users', icon: UsersIcon, accent: 'slate', tint: 'rules' },
+      { id: 'users', label: 'Users', icon: UsersIcon, accent: 'violet', tint: 'learning' },
     ],
   },
 ];
