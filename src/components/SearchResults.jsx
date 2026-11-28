@@ -89,7 +89,7 @@ export function ResultList({ id, listRef, results, total, active, setActive, onP
       )}
       {results.map((item, idx) => (
         <ResultRow key={item.id} id={`${id}-${idx}`} item={item} idx={idx} active={idx === active}
-          onHover={() => setActive(idx)} onPick={() => onPick(item)} />
+          showKind={!heading} onHover={() => setActive(idx)} onPick={() => onPick(item)} />
       ))}
       {total > results.length && (
         <p className={cx('px-4 pt-2 pb-1 text-xs', t.textMuted)}>
@@ -100,7 +100,8 @@ export function ResultList({ id, listRef, results, total, active, setActive, onP
   );
 }
 
-function ResultRow({ id, item, idx, active, onHover, onPick }) {
+/* Under a heading every row is the kind the heading names, so the row does not repeat it. */
+function ResultRow({ id, item, idx, active, showKind, onHover, onPick }) {
   const { t, a } = useTheme();
   const c = a(item.hue || entityHue(item.accent));
   const Icon = item.icon;
@@ -122,7 +123,7 @@ function ResultRow({ id, item, idx, active, onHover, onPick }) {
         <span className={cx('text-sm block truncate', t.text)}>{item.title}</span>
         {item.subtitle && <span className={cx('text-xs block truncate', t.textMuted)}>{item.subtitle}</span>}
       </span>
-      <span className={cx('flex-shrink-0 text-[11px] font-medium', t.textSecondary)}>{item.label}</span>
+      {showKind && <span className={cx('flex-shrink-0 text-[11px] font-medium', t.textSecondary)}>{item.label}</span>}
       <CornerDownLeft size={13} className={cx('flex-shrink-0', t.textMuted, active ? 'opacity-100' : 'opacity-0')} />
     </button>
   );

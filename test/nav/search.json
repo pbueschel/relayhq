@@ -1156,13 +1156,13 @@
    "start": "#/assets/hardware",
    "path": [
     "key:Meta+k",
-    "type:Changes",
+    "type:Automations",
     "key:Enter"
    ],
    "clicks": 0,
    "lands_in": "other-module",
-   "expect_text": "CHG-1045",
-   "expect_hash": "#/changes",
+   "expect_text": "SLA breach escalation sweep",
+   "expect_hash": "#/automations",
    "expect_dialogs": 0,
    "requires": [
     "typing",

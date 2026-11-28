@@ -269,8 +269,9 @@ place('search.place.subcategory', 'A sub-category is a place in the tree', 'Lapt
     notes: 'As search.place.category.',
   });
 place('search.place.module', 'The top bar goes to a module by name', 'Design System', 'design', PAGE.assets.start, 'RelayHQ Design System');
-place('search.palette.module', '⌘K "Go to" a module', 'Changes', 'changes', PAGE.assets.start, 'CHG-1045', {
-  path: ['key:Meta+k', 'type:Changes', 'key:Enter'], clicks: 0,
+/* Automations has no menu, so its address is the bare module whatever the rebuild does. */
+place('search.palette.module', '⌘K "Go to" a module', 'Automations', 'automations', PAGE.assets.start, 'SLA breach escalation sweep', {
+  path: ['key:Meta+k', 'type:Automations', 'key:Enter'], clicks: 0,
 });
 place('search.palette.menu', '⌘K "Go to" a menu inside a module', 'Contracts', 'assets/contracts', PAGE.workspace.start,
   by('contracts', 'ctr-applecare').name, { path: ['key:Meta+k', 'type:Contracts', 'key:Enter'], clicks: 0 });
