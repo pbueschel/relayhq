@@ -116,6 +116,17 @@ ok('the service catalog labels the external audience External',
   /external: \{ value: 'external', label: 'External'/.test(services) && !/label: 'Customers'/.test(services));
 
 /* ------------------------------------------------------------------ *
+ * Round two (2026-11-28) — a person's name is a link wherever the id is held:
+ * a node's owner (pane and card), who published a release, and who changed a
+ * client company's item (the lineage row and the stored field). This module has
+ * no notes or comments field, so there is no NoteField to hold it to.
+ * ------------------------------------------------------------------ */
+ok('every person Catalog.jsx names with an id is a PersonLink',
+  (catalog.match(/<PersonLink id=\{(owned\.id|ev\.byId|f\.stamp\.byId|product\.publishedById)\}/g) || []).length === 5,
+  `${(catalog.match(/<PersonLink id=/g) || []).length} PersonLinks — expected the owner twice, the lineage row, the field stamp and the publisher`);
+ok('an owner is never printed as plain text', !/>\s*\{owner\.name\}\s*</.test(catalog));
+
+/* ------------------------------------------------------------------ *
  * Single-company mode — no scope switch, no client catalog, no Release.
  * ------------------------------------------------------------------ */
 ok('the company switch is drawn only when the multi-company layer is on',

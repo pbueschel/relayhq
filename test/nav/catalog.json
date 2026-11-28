@@ -1,6 +1,6 @@
 {
  "cluster": "catalog",
- "note": "Phase 3 map for Products & Services (p3/catalog). Rewritten from docs/design/nav-audit/maps/catalog.json — the frozen 2026-11-27 record — for the UI as built. KINDS: 'node' is a Category, Sub-category or Item shown as the PANE BESIDE ITS TREE at #/catalog/products/<id> — the exception Phil granted, so it opens no dialog; every 'record' opens a card and leaves the path alone; 'atom' is a record opened from another record. MULTI-COMPANY: paths starting ?mc=1 run with that layer on. nav-replay computes their start section as 'home', so its leftModule flag is true for every one of them and means nothing there; a client company's item is three clicks from the operator's landing because the company switch is two of them. CROSS-MODULE CARDS: knowledge, form, asset, queue, policy and company cards are other branches' — on p3/catalog alone the host answers 'cannot be opened here yet', so those paths assert the address and the dialog in `eval`, not a string from the card.",
+ "note": "Phase 3 map for Products & Services (p3/catalog). Rewritten from docs/design/nav-audit/maps/catalog.json — the frozen 2026-11-27 record — for the UI as built. KINDS: 'node' is a Category, Sub-category or Item shown as the PANE BESIDE ITS TREE at #/catalog/products/<id> — the exception Phil granted, so it opens no dialog; every 'record' opens a card and leaves the path alone; 'atom' is a record opened from another record. MULTI-COMPANY: paths starting ?mc=1 run with that layer on. nav-replay computes their start section as 'home', so its leftModule flag is true for every one of them and means nothing there; a client company's item is three clicks from the operator's landing because the company switch is two of them. CROSS-MODULE CARDS: knowledge, form, asset, queue, policy, company and person cards belong to other modules, so those paths assert the address and the dialog in `eval`, not a string from the card. ROUND TWO (playbook §9): the three catalog.*person* paths press a person's name. There is no save-a-note and no close-without-saving path because this module has no notes, comments or reasons field — its free text is names and descriptions, which are properties.",
  "modules": [
   {
    "module": "catalog",
@@ -588,6 +588,22 @@
      "probe": true
     },
     {
+     "id": "catalog.person.owner",
+     "name": "A node's owner is a link: press the name and the person's card opens over the catalog",
+     "kind": "record",
+     "start": "#/catalog",
+     "path": [
+      "New category",
+      "Alex Rivera"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "",
+     "probe": true,
+     "notes": "Round two (2026-11-28): a person's name is a link wherever the id is held. No seeded node has an owner of its own, so the path makes one — a new category belongs to whoever created it. `eval` asserts the address (?card=person:usr-admin), one dialog, and that the pane beneath still shows the same node. MUTATES.",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, pane_beneath: ((document.querySelector('main h3') || {}).innerText || '').trim() })"
+    },
+    {
      "id": "catalog.menu.services",
      "name": "The menu: Services",
      "kind": "view",
@@ -872,6 +888,40 @@
      "probe": true,
      "notes": "render-check's expectation for this route is the bare word 'Catalog'. `eval` counts where that word still occurs once the sidebar is left out, because the 'Service Catalog' sidebar label is removed at merge.",
      "eval": "(() => { const nav = document.querySelector('nav[aria-label=Main]'); const all = (document.documentElement.outerHTML.match(/Catalog/g) || []).length; const inNav = nav ? (nav.outerHTML.match(/Catalog/g) || []).length : 0; return { Catalog_in_dom: all, in_sidebar: inNav, outside_sidebar: all - inNav }; })()"
+    },
+    {
+     "id": "catalog.release.person",
+     "name": "Multi-company: who published the release is a link",
+     "kind": "record",
+     "start": "?mc=1#/catalog/release",
+     "path": [
+      "Lisa Park"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "",
+     "probe": true,
+     "notes": "The release said when it was published and not by whom; the id was always stored. `eval` asserts ?card=person:usr-lisa over #/catalog/release.",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, page_beneath: document.body.innerText.includes('What pressing Publish writes') })"
+    },
+    {
+     "id": "catalog.company.card.person",
+     "name": "Client item card: who made a change is a link (the person's card takes the item card's place)",
+     "kind": "record",
+     "start": "?mc=1#/catalog/org-halcyon/cat-i-import-catalog",
+     "path": [
+      "Alex Rivera"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "",
+     "probe": true,
+     "notes": "Lineage and each stored field now say who as well as when. One dialog on screen: the item card steps aside while ?card= is set.",
+     "requires": [
+      "scroll"
+     ],
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
     },
     {
      "id": "catalog.gate.release",
