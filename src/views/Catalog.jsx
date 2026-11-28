@@ -14,7 +14,7 @@ import {
   PageBody, Breadcrumbs, SubTabs,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
-import { useStore, setCollection, addTo, uid, nowISO } from '@/store/store.js';
+import { useStore, setCollection, addTo, uid, nowISO, selfOrgId } from '@/store/store.js';
 import { useRoute, navigate } from '@/lib/router.js';
 import { Q } from '@/store/seed/ids.js';
 import {

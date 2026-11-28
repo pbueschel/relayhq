@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { Search, X, CornerDownLeft, ChevronDown, RotateCcw } from 'lucide-react';
-import { useTheme, cx, ICON, Avatar, entityHue, Menu, MenuItem, MenuDivider } from '@/ds';
+import { Search, X, CornerDownLeft, ChevronDown, RotateCcw, Globe, Palette } from 'lucide-react';
+import { useTheme, cx, ICON, Avatar, entityHue, Menu, MenuItem, MenuDivider, Button } from '@/ds';
 import { useStore, getState, resetDemo } from '@/store/store.js';
 import { searchAll, groupResults } from '@/lib/search.js';
 import { navigate, useRoute } from '@/lib/router.js';
@@ -26,8 +26,9 @@ const SECTION_LABEL = {
   knowledge: ['Content', 'Knowledge'], learning: ['Content', 'Learning'],
   forms: ['Content', 'Forms'],
   rules: ['Configure', 'Business Rules'], automations: ['Configure', 'Automations'],
-  assets: ['Configure', 'Assets'],
-  portal: ['Preview', 'Customer Portal'], design: ['Preview', 'Design System'],
+  assets: ['Service', 'Assets'],
+  library: ['Content', 'Library'],
+  portal: ['RelayHQ', 'Customer Portal'], design: ['RelayHQ', 'Design System'],
 };
 
 export function TopBar({ onOpenPalette }) {
@@ -124,7 +125,12 @@ export function TopBar({ onOpenPalette }) {
         )}
       </div>
 
-      <div className="flex items-center justify-end min-w-0">
+      <div className="flex items-center justify-end gap-2 min-w-0">
+        {/* The portal is the other side of the product, not a module — so it opens
+          * from here rather than from the sidebar (audit 2026-11-27, R5). */}
+        <Button variant="outline" size="sm" icon={Globe} onClick={() => navigate('portal')} className="hidden md:inline-flex flex-shrink-0">
+          Open portal
+        </Button>
         <div className="relative">
           <button
             onClick={() => setMenuOpen(o => !o)}
@@ -140,6 +146,9 @@ export function TopBar({ onOpenPalette }) {
           </button>
           <Menu open={menuOpen} onClose={() => setMenuOpen(false)} align="right" width="w-56">
             <MenuItem label={currentUser?.email} hint="Signed in" />
+            <MenuDivider />
+            <MenuItem icon={Globe} label="Customer Portal" hint="What a requester sees" onClick={() => { setMenuOpen(false); navigate('portal'); }} />
+            <MenuItem icon={Palette} label="Design System" hint="Components and standing rules" onClick={() => { setMenuOpen(false); navigate('design'); }} />
             <MenuDivider />
             <MenuItem icon={RotateCcw} label="Reset demo data" hint="Discard local edits" onClick={resetDemo} />
           </Menu>

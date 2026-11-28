@@ -1,0 +1,16 @@
+{ "cluster": "fixes", "note": "Regression paths for the eleven faults of the 2026-11-27 audit, and for the card frame. Each must stay green.", "destinations": [
+  {"id":"fix.reuse-map","module":"knowledge","kind":"view","name":"Reuse map draws instead of blanking the app","start":"#/knowledge","path":["Reuse map"],"clicks":1,"expect_text":"Help centre (catalog)"},
+  {"id":"fix.cab-vote","module":"changes","kind":"action","name":"A CAB vote lands with a human-length press","start":"#/changes","hold_ms":120,"path":["CHG-1045","Cast your vote","Approve"],"clicks":3,"expect_text":"The board authorised this change"},
+  {"id":"fix.palette-leak","module":"workspace","kind":"view","name":"⌘K pressed in the portal is not open on return","start":"#/portal","path":["key:Meta+k","aria:Back to the RelayHQ workspace"],"clicks":1,
+   "eval":"({ dialogs: document.querySelectorAll('[role=dialog]').length, hash: location.hash })","expect_text":"My Workspace"},
+  {"id":"fix.search.change","module":"workspace","kind":"record","name":"Search opens a change","start":"#/workspace","path":["aria:Global search","type:Quarterly TLS","key:Enter"],"clicks":1,"expect_text":"What is changing"},
+  {"id":"fix.search.catalog-node","module":"workspace","kind":"record","name":"Search opens a catalog item","start":"#/workspace","path":["aria:Global search","type:VPN will not connect","key:Enter"],"clicks":1,"expect_text":"Request forms"},
+  {"id":"fix.search.automation","module":"workspace","kind":"record","name":"Search opens a workflow","start":"#/workspace","path":["aria:Global search","type:SLA breach escalation sweep","key:Enter"],"clicks":1,"expect_text":"All workflows"},
+  {"id":"fix.company-switch","module":"catalog","kind":"view","name":"Client catalog: the company switch returns to the operator (multi-company on)","start":"?mc=1#/catalog/org-halcyon","path":["Halcyon Clinical","Northwind Systems"],"clicks":2,"expect_text":"New product","eval":"({ hash: location.hash })"},
+  {"id":"fix.sidebar-fits","module":"workspace","kind":"view","name":"Every sidebar item is visible at 1440x900","start":"#/workspace","path":[],"clicks":0,
+   "eval":"(() => { const sc = document.querySelector('nav[aria-label=\"Main\"] .overflow-y-auto'); const b = [...sc.querySelectorAll('button')]; const r = sc.getBoundingClientRect(); return { items: b.map(x => x.innerText.trim()), hidden: b.filter(x => x.getBoundingClientRect().bottom > r.bottom + 1).length }; })()"},
+  {"id":"fix.portal-button","module":"workspace","kind":"exit","name":"The portal opens from the top bar","start":"#/workspace","path":["Open portal"],"clicks":1,"expect_text":"How can we help?"},
+  {"id":"frame.unbuilt-kind","module":"workspace","kind":"record","name":"A card address whose card is not built says so, over the page","start":"#/workspace?card=nosuchkind:x","path":[],"clicks":0,"expect_text":"cannot be opened here yet",
+   "eval":"({ dialogs: document.querySelectorAll('[role=dialog]').length, pageStillThere: /My Workspace/.test(document.body.innerText) })"},
+  {"id":"frame.close-returns","module":"workspace","kind":"record","name":"Closing a card returns to the page beneath","start":"#/changes/board?card=nosuchkind:x","path":["Close"],"clicks":1,"expect_text":"Change Management","eval":"({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"}
+]}

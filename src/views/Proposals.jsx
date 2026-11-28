@@ -779,7 +779,7 @@ function ProposalCard({ proposal, org, gate, shelfRows, itemOf, contacts, direct
               </>
             )}
             {proposal.status === 'accepted' && contract && (
-              <Button variant="outline" icon={FileSignature} onClick={() => navigate('assets', 'contracts')}>
+              <Button variant="outline" icon={FileSignature} onClick={() => navigate('assets', 'contracts', contract.id)}>
                 Open the contract
               </Button>
             )}

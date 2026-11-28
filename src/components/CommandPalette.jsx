@@ -5,7 +5,8 @@ import { useTheme, cx, ICON, LAYOUT, entityHue, useDismiss } from '@/ds';
 import { getState } from '@/store/store.js';
 import { searchAll, groupResults } from '@/lib/search.js';
 import { navigate } from '@/lib/router.js';
-import { NAV_GROUPS } from '@/App.jsx';
+import { navGroups, TOP_ITEMS } from '@/App.jsx';
+import { isMultiCompany } from '@/lib/tenancy.js';
 
 /** ⌘K palette. Searches records and also offers navigation commands. */
 export function CommandPalette({ open, onClose }) {
@@ -19,7 +20,7 @@ export function CommandPalette({ open, onClose }) {
   const results = useMemo(() => {
     if (!open) return [];
     const q = query.trim().toLowerCase();
-    const nav = NAV_GROUPS.flatMap(g => g.items)
+    const nav = [...navGroups(isMultiCompany()).flatMap(g => g.items), ...TOP_ITEMS]
       .filter(i => !q || i.label.toLowerCase().includes(q))
       .map(i => ({ group: 'Go to', icon: i.icon, accent: i.accent, id: `nav-${i.id}`,
         title: i.label, subtitle: null, to: [i.id] }));

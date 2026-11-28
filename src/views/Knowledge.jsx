@@ -524,17 +524,17 @@ function ReuseMap({ atoms, reuseIndex }) {
           </tr>
         </thead>
         <tbody>
-          {atoms.map(a => {
-            const r = reuseIndex.get(a.id) || EMPTY_REUSE;
-            const f = fmt(a);
-            const au = aud(a);
+          {atoms.map(atom => {
+            const r = reuseIndex.get(atom.id) || EMPTY_REUSE;
+            const f = fmt(atom);
+            const au = aud(atom);
             return (
-              <tr key={a.id} className={cx('border-b last:border-0', t.borderLight, t.bgHover, 'cursor-pointer')}
-                onClick={() => navigate('knowledge', 'all', a.id)}>
+              <tr key={atom.id} className={cx('border-b last:border-0', t.borderLight, t.bgHover, 'cursor-pointer')}
+                onClick={() => navigate('knowledge', 'all', atom.id)}>
                 <td className="px-3 py-2">
                   <span className="flex items-center gap-2 min-w-0">
                     <f.icon size={ICON.sm} className={cx('flex-shrink-0', a(f.hue).fg)} />
-                    <span className={cx('font-medium truncate max-w-[16rem]', t.text)}>{a.title}</span>
+                    <span className={cx('font-medium truncate max-w-[16rem]', t.text)}>{atom.title}</span>
                   </span>
                 </td>
                 <td className="px-3 py-2">
@@ -546,7 +546,7 @@ function ReuseMap({ atoms, reuseIndex }) {
                     empty={<span className={t.textMuted}>—</span>} />
                 </td>
                 <td className="px-3 py-2"><Chip accent={au.hue} icon={au.icon}>{au.label}</Chip></td>
-                <td className="px-3 py-2"><StatusPill status={a.status} /></td>
+                <td className="px-3 py-2"><StatusPill status={atom.status} /></td>
               </tr>
             );
           })}

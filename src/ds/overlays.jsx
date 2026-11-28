@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, createContext, useContext } from 'react';
 import { createPortal } from 'react-dom';
 import { useTheme, cx, useDismiss } from './ThemeContext.jsx';
 import { LAYOUT, DENSITY, ICON } from './tokens.js';
@@ -26,6 +26,23 @@ function XGlyph({ size = 18 }) {
   );
 }
 
+/**
+ * The card frame's navigation, provided by src/cards/CardHost.jsx. A record card
+ * marks its own Modal `record`, and that Modal then shows the one-step back link
+ * when the card was opened from another card. Dialogs opened FROM a card are not
+ * the frame and never show it.
+ */
+export const CardNavContext = createContext(null);
+export function useCardNav() { return useContext(CardNavContext); }
+
+function BackGlyph() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" className="flex-shrink-0">
+      <path d="M7.5 2L3.5 6l4 4" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function Modal({
   open = true,
   onClose,
@@ -39,10 +56,13 @@ export function Modal({
   z = LAYOUT.zModal,
   bodyClassName,
   className,
+  record = false,
 }) {
   const { t, a } = useTheme();
   const c = a(accent);
   const ref = useDismiss(open, onClose);
+  const nav = useContext(CardNavContext);
+  const back = record && nav ? nav.back : null;
 
   // Lock background scroll while any modal is open.
   useEffect(() => {
@@ -64,12 +84,18 @@ export function Modal({
         className={cx('w-full rounded-3xl border-2 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden',
           t.modal, c.borderStrong, LAYOUT[size] || size, className)}
       >
-        {(title || icon || onClose) && (
+        {(title || icon || onClose || back) && (
           <header className={cx(DENSITY.modalHeaderPad, 'border-b flex-shrink-0 flex items-start justify-between gap-3',
             t.border, c.soft)}>
             <div className="flex items-center gap-3 min-w-0">
               {icon && <IconTile icon={icon} accent={accent} size="lg" />}
               <div className="min-w-0">
+                {back && (
+                  <button onClick={back.go} aria-label={`Back to ${back.label}`}
+                    className={cx('flex items-center gap-1 text-xs font-medium mb-0.5 max-w-full rounded', c.fg)}>
+                    <BackGlyph /><span className="truncate">{back.label}</span>
+                  </button>
+                )}
                 {title && <h2 className={cx('text-lg font-semibold truncate', t.text)}>{title}</h2>}
                 {subtitle && <p className={cx('text-xs mt-0.5', t.textSecondary)}>{subtitle}</p>}
               </div>
@@ -164,7 +190,9 @@ export function ConfirmDelete({ open, name, kind = 'record', cascadeNote, onCanc
  * Menu — dropdown anchored under a trigger.
  * ==================================================================== */
 
-export function Menu({ open, onClose, align = 'left', width = 'w-48', children, className }) {
+/* `side="top"` opens the menu upward — for a trigger in a card footer, where a
+ * downward menu falls outside the card's overflow and is clipped (audit fault 4). */
+export function Menu({ open, onClose, align = 'left', side = 'bottom', width = 'w-48', children, className }) {
   const { t } = useTheme();
   const ref = useDismiss(open, onClose);
   if (!open) return null;
@@ -172,7 +200,8 @@ export function Menu({ open, onClose, align = 'left', width = 'w-48', children, 
     <div
       ref={ref}
       role="menu"
-      className={cx('absolute top-full mt-1 rounded-xl border shadow-2xl overflow-hidden z-50 py-1',
+      className={cx('absolute rounded-xl border shadow-2xl overflow-hidden z-50 py-1',
+        side === 'top' ? 'bottom-full mb-1' : 'top-full mt-1',
         align === 'right' ? 'right-0' : 'left-0', width, t.modal, t.borderLight, className)}
     >
       {children}

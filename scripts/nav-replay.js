@@ -52,6 +52,7 @@ const CHROME = [
   process.env.CHROME_PATH,
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/Applications/Chromium.app/Contents/MacOS/Chromium',
+  '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser',
 ].filter(Boolean).find(p => existsSync(p));
 if (!CHROME) { console.error('No Chrome found. Set CHROME_PATH.'); process.exit(2); }
 
@@ -74,6 +75,25 @@ const server = Bun.serve({
 });
 const ORIGIN = `http://localhost:${server.port}`;
 
+/* ONE headless Chrome at a time, whoever starts it. Several worktrees replay in
+ * parallel during a build, and a second Chrome mid-run hangs both. The lock is a
+ * directory (mkdir is atomic) holding the owner's pid; a lock whose owner has
+ * died is taken over. */
+const LOCK = join(tmpdir(), 'relayhq-chrome.lock');
+let holdsLock = false;
+async function acquireChrome(maxMs = 45 * 60 * 1000) {
+  const end = Date.now() + maxMs;
+  for (;;) {
+    try { mkdirSync(LOCK); writeFileSync(join(LOCK, 'owner'), String(process.pid)); holdsLock = true; return; } catch {}
+    let alive = false;
+    try { process.kill(Number(readFileSync(join(LOCK, 'owner'), 'utf8')), 0); alive = true; } catch {}
+    if (!alive) { try { rmSync(LOCK, { recursive: true, force: true }); } catch {} continue; }
+    if (Date.now() > end) { console.error('replay: another Chrome held the lock for 45 minutes — giving up (infrastructure, not a finding)'); process.exit(2); }
+    await new Promise(r => setTimeout(r, 1500));
+  }
+}
+await acquireChrome();
+
 const profile = mkdtempSync(join(tmpdir(), 'relayhq-nav-replay-'));
 const port = 9300 + Math.floor(Math.random() * 600);
 const chrome = spawn(CHROME, [
@@ -88,6 +108,7 @@ function shutdown(code) {
   try { chrome.kill('SIGKILL'); } catch {}
   server.stop(true);
   try { rmSync(profile, { recursive: true, force: true }); } catch {}
+  if (holdsLock) { try { rmSync(LOCK, { recursive: true, force: true }); } catch {} }
   process.exit(code);
 }
 const killTimer = setTimeout(() => { console.error(`replay: timed out after ${opt.budget}s`); flush(); shutdown(3); }, opt.budget * 1000);
@@ -422,4 +443,4 @@ flush();
 const ok = results.filter(r => r.verdict === 'reached' || r.verdict === 'clicked-through').length;
 const bad = results.filter(r => !['reached', 'clicked-through', 'not-replayable'].includes(r.verdict)).length;
 console.log(`\nreplay: ${results.length} destinations — ${ok} reached, ${bad} did not replay, ${skipped} not replayable by clicking`);
-shutdown(0);
+shutdown(bad && process.argv.includes('--strict') ? 1 : 0);

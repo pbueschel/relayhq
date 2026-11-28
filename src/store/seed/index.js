@@ -98,6 +98,9 @@ export function buildSeed() {
      * it. Everything that used to be a stored `isExternal` flag derives from
      * the comparison `record.orgId !== settings.selfOrgId`. */
     selfOrgId: SELF_ORG_ID,
+    /* Single-company mode. The evaluation build shows the sample operator only; the
+     * multi-company layer is switched off, not removed. See src/lib/tenancy.js. */
+    multiCompany: false,
     businessHours: { start: '09:00', end: '17:00', days: [1, 2, 3, 4, 5], tz: 'America/Chicago' },
   };
 

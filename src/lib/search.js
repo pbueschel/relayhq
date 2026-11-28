@@ -47,7 +47,7 @@ export function searchAll(state, raw) {
   for (const ch of state.changes || []) {
     if (hit(ch.title, ch.id)) {
       out.push({ group: 'Changes', icon: GitBranch, accent: 'change', id: ch.id,
-        title: ch.title, subtitle: `${ch.changeType || ''} · ${ch.status || ''}`, to: ['changes', null, ch.id] });
+        title: ch.title, subtitle: `${ch.changeType || ''} · ${ch.status || ''}`, to: ['changes', 'list', ch.id] });
     }
   }
   for (const pb of state.problems || []) {
@@ -74,7 +74,7 @@ export function searchAll(state, raw) {
       out.push({ group: 'Catalog', icon: CATALOG_ICON[node.type] || Circle,
         accent: node.type, id: node.id,
         title: node.name, subtitle: trail.length ? trail.join(' › ') : node.type,
-        to: ['catalog', null, node.id] });
+        to: ['catalog', 'node', node.id] });
     }
   }
   /* The service catalog is a SECOND catalog — orderable things, not help topics —
@@ -82,7 +82,7 @@ export function searchAll(state, raw) {
   for (const si of state.serviceItems || []) {
     if (hit(si.name, si.shortDescription)) {
       out.push({ group: 'Service catalog', icon: ShoppingBag, accent: 'product', id: si.id,
-        title: si.name, subtitle: si.shortDescription, to: ['servicecatalog', null, si.id] });
+        title: si.name, subtitle: si.shortDescription, to: ['servicecatalog', 'items', si.id] });
     }
   }
   for (const kb of state.knowledge || []) {
@@ -119,7 +119,7 @@ export function searchAll(state, raw) {
   for (const au of state.automations || []) {
     if (hit(au.name, au.description)) {
       out.push({ group: 'Automations', icon: Workflow, accent: 'automation', id: au.id,
-        title: au.name, subtitle: au.description, to: ['automations', null, au.id] });
+        title: au.name, subtitle: au.description, to: ['automations', 'flow', au.id] });
     }
   }
   for (const c of state.contacts || []) {

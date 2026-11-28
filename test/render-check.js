@@ -85,7 +85,10 @@ const server = Bun.serve({
   },
 });
 
-const origin = `http://localhost:${server.port}${BASE}`;
+/* `?mc=1` switches the multi-company layer ON for this gate. The evaluation build hides that
+ * layer (src/lib/tenancy.js); these routes and expectations were authored with it on, and the
+ * layer must keep working while it is hidden. The single-company build is what nav-replay proves. */
+const origin = `http://localhost:${server.port}${BASE}?mc=1`;
 
 /* ------------------------------------------------------------------ *
  * Drive Chrome

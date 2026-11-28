@@ -18,7 +18,7 @@ import {
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
 import { useStore, setCollection, addTo, patchIn, removeFrom, uid, NOW, selfOrgId as operatorId } from '@/store/store.js';
-import { useRoute, navigate } from '@/lib/router.js';
+import { useRoute, navigate, buildHref } from '@/lib/router.js';
 import { PERSONAL_STATUSES } from '@/store/seed/work.js';
 import { canSee, seesRows, RUNG, TYPE_LABEL } from '@/lib/grants.js';
 
@@ -1008,7 +1008,9 @@ export default function Projects({ route: routeProp }) {
   const openTaskId2 = openTaskId || routedTaskId;
 
   const openTask = (id) => {
-    if (project) navigate('projects', project.id, route.id || 'list', id);
+    /* navigate() takes (section, sub, id, PARAMS): a fourth argument is a query, not a
+     * segment. Passing the task there wrote `…/list?tsk-…=` and no card opened (audit fault 2). */
+    if (project) window.location.hash = `${buildHref('projects', project.id, route.id || 'list')}/${encodeURIComponent(id)}`;
     else setOpenTaskId(id);
   };
   const closeTask = () => {

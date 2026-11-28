@@ -8,6 +8,9 @@ import { useTheme, cx, ICON, GRADIENT, tint } from '@/ds';
 import { useRoute, navigate } from '@/lib/router.js';
 import { TopBar } from '@/components/TopBar.jsx';
 import { CommandPalette } from '@/components/CommandPalette.jsx';
+import { ErrorBoundary } from '@/components/ErrorBoundary.jsx';
+import { CardHost } from '@/cards/CardHost.jsx';
+import { useMultiCompany } from '@/lib/tenancy.js';
 
 /* Views are lazy so the initial paint is not gated on the automation canvas
  * or the course builder, which are the two heaviest screens. */
@@ -51,7 +54,17 @@ const VIEWS = {
   design: DesignSystem,
 };
 
-/** Sidebar structure. Grouped because a flat list of 14 items is unreadable. */
+/**
+ * Sidebar structure — every item is a place where things are listed.
+ *
+ * Phase 3 (audit 2026-11-27, R5) folds seventeen items toward nine. A module
+ * leaves this list in the same change that gives it its new home, never before:
+ * Approvals when My Workspace hosts its card, Knowledge + Learning + Forms when
+ * Library exists, Service Catalog when Products & Services has its Services menu.
+ *
+ * `when: 'multiCompany'` hides a group in the single-company evaluation build
+ * (src/lib/tenancy.js). The modules stay routable for the gates that prove them.
+ */
 export const NAV_GROUPS = [
   {
     label: 'Work',
@@ -66,14 +79,15 @@ export const NAV_GROUPS = [
       { id: 'approvals', label: 'Approvals', icon: Stamp,         accent: 'amber', tint: 'rules' },
       { id: 'changes',   label: 'Changes',   icon: GitBranch,     accent: 'orange', tint: 'rules' },
       { id: 'problems',  label: 'Problems',  icon: AlertOctagon,  accent: 'fuchsia', tint: 'rules' },
+      { id: 'assets',    label: 'Assets',    icon: Server,        accent: 'cyan', tint: 'assets' },
     ],
   },
   /* The client space. A company is an `organizations` row with a nullable
    * `parentId`, so these two modules read the same collection everything else
-   * does — there is no separate tenant store behind them. Above Content
-   * because a proposal is answered before a catalog is published. */
+   * does — there is no separate tenant store behind them. */
   {
     label: 'Clients',
+    when: 'multiCompany',
     items: [
       { id: 'companies', label: 'Companies', icon: Building2, accent: 'emerald', tint: 'workspace' },
       { id: 'proposals', label: 'Proposals', icon: Receipt,   accent: 'green',   tint: 'workspace' },
@@ -94,17 +108,24 @@ export const NAV_GROUPS = [
     items: [
       { id: 'rules',       label: 'Business Rules', icon: Filter,   accent: 'rose', tint: 'rules' },
       { id: 'automations', label: 'Automations',    icon: Workflow, accent: 'sky', tint: 'assets' },
-      { id: 'assets',      label: 'Assets',         icon: Server,   accent: 'cyan', tint: 'assets' },
-    ],
-  },
-  {
-    label: 'Preview',
-    items: [
-      { id: 'portal', label: 'Customer Portal', icon: Globe,   accent: 'purple', tint: 'catalog' },
-      { id: 'design', label: 'Design System',   icon: Palette, accent: 'pink', tint: 'catalog' },
     ],
   },
 ];
+
+/**
+ * Destinations that are not modules, so they are not in the sidebar. The portal
+ * is the other side of the product and opens from the top bar; the styleguide is
+ * a builder's reference and opens from the account menu.
+ */
+export const TOP_ITEMS = [
+  { id: 'portal', label: 'Customer Portal', icon: Globe,   accent: 'purple' },
+  { id: 'design', label: 'Design System',   icon: Palette, accent: 'pink' },
+];
+
+/** The sidebar groups this build shows. */
+export function navGroups(multiCompany) {
+  return NAV_GROUPS.filter(g => !g.when || (g.when === 'multiCompany' && multiCompany));
+}
 
 export default function App() {
   const { t, dark, toggle } = useTheme();
@@ -112,7 +133,12 @@ export default function App() {
   const [collapsed, setCollapsed] = React.useState(false);
   const [paletteOpen, setPaletteOpen] = React.useState(false);
 
+  /* The palette belongs to the admin shell. The portal and the landing page do
+   * not render it, so the shortcut must not arm it there — it used to, and the
+   * palette was open on return (audit fault 11). */
+  const shell = route.section !== 'portal' && route.section !== 'home';
   React.useEffect(() => {
+    if (!shell) { setPaletteOpen(false); return undefined; }
     const onKey = (e) => {
       if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
         e.preventDefault();
@@ -121,7 +147,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [shell]);
 
   const View = VIEWS[route.section] || Workspace;
 
@@ -130,9 +156,11 @@ export default function App() {
   // what a customer sees.
   if (route.section === 'portal') {
     return (
-      <Suspense fallback={<Loading />}>
-        <Portal />
-      </Suspense>
+      <ErrorBoundary what="The portal">
+        <Suspense fallback={<Loading />}>
+          <Portal />
+        </Suspense>
+      </ErrorBoundary>
     );
   }
 
@@ -161,11 +189,17 @@ export default function App() {
       <div className="flex-1 flex flex-col overflow-hidden min-w-0">
         <TopBar onOpenPalette={() => setPaletteOpen(true)} />
         <main className="flex-1 flex overflow-hidden min-h-0">
-          <Suspense fallback={<Loading />}>
-            <View route={route} />
-          </Suspense>
+          {/* Keyed by module: leaving a screen that failed recovers on its own. */}
+          <ErrorBoundary key={route.section}>
+            <Suspense fallback={<Loading />}>
+              <View route={route} />
+            </Suspense>
+          </ErrorBoundary>
         </main>
       </div>
+
+      {/* Every record opens here, over whatever page is showing. */}
+      <CardHost />
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
@@ -186,6 +220,7 @@ function Loading() {
 
 function Sidebar({ collapsed, setCollapsed, route, dark, toggle }) {
   const { t, a } = useTheme();
+  const multiCompany = useMultiCompany();
 
   return (
     <nav
@@ -217,7 +252,7 @@ function Sidebar({ collapsed, setCollapsed, route, dark, toggle }) {
       </button>
 
       <div className="flex-1 overflow-y-auto overflow-x-hidden py-2">
-        {NAV_GROUPS.map(group => (
+        {navGroups(multiCompany).map(group => (
           <div key={group.label} className="mb-1">
             {!collapsed && (
               <p className={cx('px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>

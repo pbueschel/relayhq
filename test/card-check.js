@@ -137,7 +137,8 @@ await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, dev
 
 async function probe(name, { list, path }) {
   if (path.length > MAX_CLICKS) return { ok: false, why: `path is ${path.length} clicks; the rule allows ${MAX_CLICKS}` };
-  await send('Page.navigate', { url: `http://localhost:${server.port}${BASE}${list}` });
+  // ?mc=1: the multi-company layer is hidden in the evaluation build but must keep working.
+  await send('Page.navigate', { url: `http://localhost:${server.port}${BASE}?mc=1${list}` });
   // Text, not a landmark: the portal drops the admin chrome and has no <main>.
   if (!await waitFor(`document.body.innerText.length > 200`, 8000)) {
     return { ok: false, why: `${list} never rendered` };

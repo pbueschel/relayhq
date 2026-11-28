@@ -1454,8 +1454,15 @@ ok('the change register renders behind its card',
  * exception Phil granted. A module named in neither has had no decision. */
 const appSrc = readFileSync(join(ROOT, 'src/App.jsx'), 'utf8');
 const navGroups = appSrc.slice(appSrc.indexOf('export const NAV_GROUPS'));
-const navIds = [...navGroups.slice(0, navGroups.indexOf('\n];')).matchAll(/\{ id: '(\w+)'/g)].map(m => m[1]);
-ok('the sidebar modules were found for the record rule', navIds.length >= 15, navIds.join(' '));
+/* Since 2026-11-27 (audit R5) the portal and the styleguide open from the top bar
+ * and are not sidebar items — but they are still destinations someone has to
+ * have decided about, so TOP_ITEMS counts beside NAV_GROUPS. */
+const topItems = appSrc.slice(appSrc.indexOf('export const TOP_ITEMS'));
+const navIds = [
+  ...[...navGroups.slice(0, navGroups.indexOf('\n];')).matchAll(/\{ id: '(\w+)'/g)].map(m => m[1]),
+  ...[...topItems.slice(0, topItems.indexOf('\n];')).matchAll(/\{ id: '(\w+)'/g)].map(m => m[1]),
+];
+ok('the modules were found for the record rule', navIds.length >= 9 && navIds.includes('portal'), navIds.join(' '));
 for (const id of navIds) {
   const held = id in RECORD_MODULES, exempt = id in EXCEPTIONS;
   ok(`${id} is on exactly one side of the record rule`, held !== exempt,

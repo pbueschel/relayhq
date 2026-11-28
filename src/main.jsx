@@ -2,13 +2,20 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import { ThemeProvider } from '@/ds';
-import { initStore, loadPersisted } from '@/store/store.js';
+import { initStore, loadPersisted, update } from '@/store/store.js';
 import { buildSeed } from '@/store/seed/index.js';
 import './index.css';
 
 /* Local edits win over the seed; the seed is the fallback and is never mutated. */
 const persisted = loadPersisted();
 initStore(persisted || buildSeed());
+
+/* `?mc=1` before the hash switches the multi-company layer on, `?mc=0` off. It is
+ * how the gates keep proving a layer the evaluation build hides (src/lib/tenancy.js). */
+const mc = new URLSearchParams(window.location.search).get('mc');
+if (mc === '1' || mc === '0') {
+  update(s => ({ ...s, settings: { ...s.settings, multiCompany: mc === '1' } }));
+}
 
 /**
  * Signal to the headless render check that the app mounted and painted.
