@@ -412,7 +412,7 @@ export function KnowledgePanel({ menu }) {
         )}
         /* The Library menu — the one menu this module has. */
         nav={menu}
-        primary={<Button variant="grad" module="knowledge" icon={Plus} onClick={() => setCreating(true)}>New atom</Button>}
+        primary={<Button variant="grad" module="knowledge" icon={Plus} className="whitespace-nowrap" onClick={() => setCreating(true)}>New atom</Button>}
         filterBar={
           <FilterBar
             accent="blue"

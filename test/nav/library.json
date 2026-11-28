@@ -807,7 +807,7 @@
      "kind": "create",
      "start": "#/library/forms",
      "path": [
-      "New request form",
+      "New form",
       "type:Nav audit probe",
       "Create request form"
      ],
