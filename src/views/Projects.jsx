@@ -888,7 +888,9 @@ function FloatMenu({ open, anchorRef, align = 'left', width = 224, children }) {
     <div
       ref={panelRef}
       role="menu"
-      style={{ left: pos ? pos.left : 0, top: pos ? pos.top : 0, width, visibility: pos ? 'visible' : 'hidden' }}
+      /* Transparent until it is placed, NOT hidden: a field inside it asks for
+         focus as it mounts, and a hidden element cannot take focus. */
+      style={{ left: pos ? pos.left : 0, top: pos ? pos.top : 0, width, opacity: pos ? 1 : 0 }}
       className={cx('fixed rounded-xl border shadow-2xl overflow-auto max-h-[70vh] z-50 py-1', t.modal, t.borderLight)}
     >
       {children}
@@ -988,7 +990,7 @@ function DateCell({ value, overdue, onChange, label = 'Due date', empty }) {
         <MenuLabel>{label}</MenuLabel>
         <div className="px-3 py-2">
           <Input
-            type="date" accent={HUE_PROJECT} value={value ? String(value).slice(0, 10) : ''} aria-label={label}
+            type="date" accent={HUE_PROJECT} value={value ? String(value).slice(0, 10) : ''} aria-label={label} autoFocus
             onChange={(e) => onChange(e.target.value || null)}
           />
         </div>
@@ -1012,7 +1014,9 @@ function NumberCell({ value, prefix, suffix = '', onChange, label }) {
       <FloatMenu open={pop.open} anchorRef={pop.ref} width={224}>
         <MenuLabel>{label}</MenuLabel>
         <div className="px-3 py-2">
-          <Input type="number" accent={HUE_PROJECT} value={value ?? ''} aria-label={label}
+          {/* The field is why the pop-up was opened, so it has the caret. */}
+          <Input type="number" accent={HUE_PROJECT} value={value ?? ''} aria-label={label} autoFocus
+            onKeyDown={(e) => { if (e.key === 'Enter') pop.close(); }}
             onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))} />
         </div>
       </FloatMenu>
@@ -1504,10 +1508,13 @@ export default function Projects({ route: routeProp }) {
           rows.length,
           current
             ? projectLine(current, people)
+            /* The numbers lead. The menu is the widest thing in band 1, so at
+               a laptop width this line is cut short — and what it is cut down
+               to should be the part that changes. */
             : line([
-              `${named} ${named === 1 ? 'project' : 'projects'} and your personal list`,
               `${stats.open} tasks open`,
               `${stats.overdue} overdue`,
+              `${named} ${named === 1 ? 'project' : 'projects'} and your personal list`,
             ]),
         )}
         nav={
@@ -1546,14 +1553,13 @@ export default function Projects({ route: routeProp }) {
                        global field in the bar above. */
                     scope={`${rows.length} tasks`}
                     accent={hue}
-                    width="w-[170px]"
+                    width="w-[150px]"
                   />
                 }
               >
                 {/* HOW THE LIST IS DRAWN, after what narrows it. These shape
                     the same tasks rather than choosing different ones, so they
                     sit in the filter row and outside any active-filter count. */}
-                <span className={cx('w-px h-5 flex-shrink-0', t.rule)} />
                 <ViewSwitcher items={drawings} value={drawing} onChange={setDrawing} inline className="flex-shrink-0" />
                 {grouped && (
                   <GroupByControl options={groupOptions} value={groupBy} onChange={setGroupChoice} accent={hue} />
@@ -2061,7 +2067,7 @@ function GroupHeader({ group, people, collapsed, onToggle, count }) {
             ])}
           </span>
           {overdue > 0 && <span className={cx('text-[11px] font-medium flex-shrink-0', a('red').fg)}>{overdue} overdue</span>}
-          <EffortMeter effort={entry.effort} hue={group.hue} width="w-16" className="flex-shrink-0" />
+          <EffortMeter effort={entry.effort} hue={group.hue} compact className="flex-shrink-0" />
           <DueDateLabel value={entry.project.dueDate} empty="" className="flex-shrink-0"
             overdue={!!entry.project.dueDate && toDay(entry.project.dueDate) < TODAY && entry.progress.pct < 100} />
         </>
@@ -2750,10 +2756,10 @@ function Fact({ icon: Icon, label, accent, children, span, editable }) {
 }
 
 /** One stacked block of a card: its heading, what there is of it, a rule, its one action. */
-function Block({ title, note, action, last, children }) {
+function Block({ title, note, action, last, anchor, children }) {
   const { t } = useTheme();
   return (
-    <div className={cx('px-5 py-4 space-y-3', !last && cx('border-b', t.border))}>
+    <div ref={anchor} className={cx('px-5 py-4 space-y-3', !last && cx('border-b', t.border))}>
       <div className="flex items-center gap-2">
         <GroupLabel className="flex-shrink-0">{title}</GroupLabel>
         {note != null && <span className={cx('text-xs tabular-nums flex-shrink-0', t.textMuted)}>{note}</span>}
@@ -2987,11 +2993,11 @@ function LinkedRecords({ links }) {
  *                       link, and so is the task a subtask sits under
  *   1. WHERE IT STANDS  state in colour, then the pickers that change it
  *   2. WHAT THIS IS     the notes, read first, edited in place
- *   3. THE FACTS        everything that merely describes, in one grid; each
+ *   3. THE WORK BENEATH subtasks and checks under one progress line
+ *   4. WHAT IT WAITS ON dependencies, both directions, each one a link
+ *   5. LINKED RECORDS   the ticket, change or asset it is tied to
+ *   6. THE FACTS        everything that merely describes, in one grid; each
  *                       value opens its own editor
- *   4. THE WORK BENEATH subtasks and checks under one progress line
- *   5. WHAT IT WAITS ON dependencies, both directions, each one a link
- *   6. LINKED RECORDS   the ticket, change or asset it is tied to
  *   footer              ONE decision
  *
  * Everything attached to the task is on the card on arrival and every one of
@@ -3159,8 +3165,9 @@ export function TaskCard({ id, onClose }) {
             <div className="flex items-center gap-2 flex-wrap">
               <StatusTag status={meta} />
               <PriorityFlag priority={task.priority || 'medium'} />
-              {/* The date is a fact, below. That it has PASSED is a state. */}
-              {overdue && <Chip accent="red" icon={TriangleAlert}>Overdue</Chip>}
+              <Chip accent={overdue ? 'red' : 'gray'} icon={CalendarClock}>
+                {task.dueDate ? `Due ${fmtDay(task.dueDate)}${overdue ? ' · overdue' : ''}` : 'No due date'}
+              </Chip>
               {course && (
                 <LinkChip accent="indigo" icon={BookMarked} title="Open the course this task builds"
                   onClick={() => openCard('course', course.id)}>
@@ -3233,10 +3240,28 @@ export function TaskCard({ id, onClose }) {
               : <Markup text={task.description} accent={hue} />}
           </Block>
 
-          {/* ---------- 3 · THE FACTS ----------
-              Read first: every value prints as itself and opens its own
-              editor. There is no form to fill in and no Save. */}
-          <Block title="Facts">
+          {/* ---------- 3 · THE WORK BENEATH ----------
+              What is attached to the task comes before what describes it, so
+              its subtasks, what it waits on and what it is linked to are on
+              the card on arrival — each one a link. */}
+          <WorkBeneath project={project} task={task} kids={kids} people={people} cl={cl} />
+
+          {/* ---------- 4 · WHAT IT WAITS ON ---------- */}
+          <DependencySection project={project} task={task} siblings={siblings}
+            picker={depPicker} setPicker={setDepPicker} />
+
+          {/* ---------- 5 · LINKED RECORDS ---------- */}
+          {links.length > 0 && (
+            <Block title="Linked records" note={links.length}>
+              <LinkedRecords links={links} />
+            </Block>
+          )}
+
+          {/* ---------- 6 · THE FACTS ----------
+              Last, because they merely describe. Read first: every value
+              prints as itself and opens its own editor. There is no form to
+              fill in and no Save. */}
+          <Block title="Facts" last>
             <div className="grid grid-cols-2 @2xl:grid-cols-4 gap-x-4 gap-y-3">
               <Fact icon={Type} label="Name" span editable>
                 <TextCell value={task.title} label="Name" required strong
@@ -3308,19 +3333,6 @@ export function TaskCard({ id, onClose }) {
             </div>
           </Block>
 
-          {/* ---------- 4 · THE WORK BENEATH ---------- */}
-          <WorkBeneath project={project} task={task} kids={kids} people={people} cl={cl} />
-
-          {/* ---------- 5 · WHAT IT WAITS ON ---------- */}
-          <DependencySection project={project} task={task} siblings={siblings}
-            picker={depPicker} setPicker={setDepPicker} last={!links.length} />
-
-          {/* ---------- 6 · LINKED RECORDS ---------- */}
-          {links.length > 0 && (
-            <Block title="Linked records" note={links.length} last>
-              <LinkedRecords links={links} />
-            </Block>
-          )}
         </div>
       </Modal>
 
@@ -3349,7 +3361,16 @@ function WorkBeneath({ project, task, kids, people, cl }) {
   const finished = doneKids + cl.done;
 
   return (
-    <Block title="The work beneath" note={total ? `${finished} of ${total} done` : 'nothing yet'}>
+    <Block
+      title="The work beneath"
+      note={total ? `${finished} of ${total} done` : 'nothing yet'}
+      action={
+        <Button size="xs" variant="soft" accent={HUE_PROJECT} icon={Plus}
+          onClick={() => patchTask(task.id, { checklists: [...(task.checklists || []), { id: uid('ck'), name: 'Checklist', items: [] }] })}>
+          Checklist
+        </Button>
+      }
+    >
       <SubtaskSection project={project} task={task} kids={kids} people={people} />
       <ChecklistSection task={task} />
     </Block>
@@ -3390,7 +3411,7 @@ function WatcherMenu({ task, people, memberIds, accent = HUE_PROJECT }) {
  *
  * Choosing what to link is a picker inside the card, not a second dialog.
  */
-function DependencySection({ project, task, siblings, picker, setPicker, last }) {
+function DependencySection({ project, task, siblings, picker, setPicker }) {
   const { t, a } = useTheme();
   const rel = relationsOf(task, siblings);
   // Anything already related — in either direction — is off the menu. Adding the
@@ -3426,7 +3447,6 @@ function DependencySection({ project, task, siblings, picker, setPicker, last })
     <Block
       title="What it waits on"
       note={rel.blockers.length + rel.blocking.length || 'none'}
-      last={last}
       action={
         <div className="relative flex items-center gap-2" ref={ref}>
           <Button size="xs" variant="soft" accent="red" icon={Link2}
@@ -3540,17 +3560,10 @@ function ChecklistSection({ task }) {
 
   const setLists = (next) => patchTask(task.id, { checklists: next });
 
+  if (!lists.length) return null;
+
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-2">
-        {!lists.length && <p className={cx('text-xs flex-1', t.textMuted)}>No checks yet.</p>}
-        <span className="flex-1" />
-        <Button size="xs" variant="soft" accent={HUE_PROJECT} icon={Plus}
-          onClick={() => setLists([...lists, { id: uid('ck'), name: 'Checklist', items: [] }])}>
-          Checklist
-        </Button>
-      </div>
-
       <div className="space-y-2">
         {lists.map((list) => {
           const done = (list.items || []).filter(i => i.done).length;
@@ -3717,7 +3730,8 @@ function TaskLine({ project, task, people }) {
  * The anatomy is the ticket card's, and it is one scroll — no tabs:
  *
  *   header              what kind of delivery it is and whose
- *   strip               health and owner, then the picker that changes the owner
+ *   strip               health and owner, then what can be changed: the owner,
+ *                       the workflow, the fields, the members
  *   1. WHAT THIS IS     the description, read first, edited in place
  *   2. WHERE IT STANDS  progress and effort, then what is late and what is a
  *                       milestone — each one a task, each one a link
@@ -3727,9 +3741,10 @@ function TaskLine({ project, task, people }) {
  *   6. MEMBERS          who its work can be handed to
  *   footer              ONE action: add a task to it
  *
- * Each thing is said once. The three settings blocks are read first; each has
- * its own labelled Edit, which swaps that block for its editor in place —
- * never a second dialog.
+ * Each thing is said once. The three settings blocks are read first. Their
+ * Edit controls are labelled and sit in the strip, on screen on arrival; each
+ * swaps its block for the editor in place and brings it to the top of the
+ * card — never a second dialog, and never a hunt down the scroll.
  */
 export function ProjectCard({ id, onClose }) {
   const { t, a } = useTheme();
@@ -3743,6 +3758,16 @@ export function ProjectCard({ id, onClose }) {
   const [confirmStatus, setConfirmStatus] = useState(null);
   const [confirmProject, setConfirmProject] = useState(false);
   const [gone, setGone] = useState(false);
+  const workflowRef = useRef(null);
+  const fieldsRef = useRef(null);
+  const membersRef = useRef(null);
+
+  /* A settings block opened for editing is brought to the top of the card: the
+   * strip's actions are on screen on arrival, and the block they open is not. */
+  useEffect(() => {
+    const at = { workflow: workflowRef, fields: fieldsRef, members: membersRef }[editing];
+    if (at && at.current && at.current.scrollIntoView) at.current.scrollIntoView({ block: 'start' });
+  }, [editing]);
 
   const project = projects.find(p => p.id === id || p.key === id) || null;
   const projectId = project ? project.id : null;
@@ -3806,9 +3831,12 @@ export function ProjectCard({ id, onClose }) {
     openCard('task', task.id);
   };
 
-  const editToggle = (block, noun) => (editing === block
+  /* The named way into a block's editor is the strip, where it is on screen
+   * on arrival. The block keeps a quiet one of its own for a reader who has
+   * already scrolled to it, and the way out sits beside what was being edited. */
+  const blockToggle = (block) => (editing === block
     ? <Button size="xs" variant="solid" accent={HUE_PROJECT} icon={Check} onClick={() => setEditing(null)}>Done</Button>
-    : <Button size="xs" variant="soft" accent={HUE_PROJECT} icon={Pencil} onClick={() => setEditing(block)}>Edit {noun}</Button>);
+    : <Button size="xs" variant="ghost" icon={Pencil} onClick={() => setEditing(block)}>Edit</Button>);
 
   return (
     <>
@@ -3871,12 +3899,19 @@ export function ProjectCard({ id, onClose }) {
                   : <Chip accent="amber">No owner</Chip>}
               </span>
             </div>
+            {/* THE SETTINGS, NAMED, ON ARRIVAL. This is what the labelled
+                control on the project's list promises, so the three of them
+                are here and not a scroll away; each opens its block for
+                editing, in place, and brings it to the top of the card. */}
             <div className="flex items-center gap-2 flex-wrap">
               <PeoplePicker
                 label="Owner" pillLabel="Change owner" allowNone={false}
                 people={members.length ? members : people} value={project.ownerId || null}
                 onChange={(v) => patchProject({ ownerId: v })}
               />
+              <Button size="sm" variant="soft" accent={HUE_PROJECT} icon={Circle} onClick={() => setEditing('workflow')}>Edit workflow</Button>
+              <Button size="sm" variant="soft" accent={HUE_PROJECT} icon={Columns3} onClick={() => setEditing('fields')}>Edit fields</Button>
+              <Button size="sm" variant="soft" accent={HUE_PROJECT} icon={User} onClick={() => setEditing('members')}>Edit members</Button>
             </div>
           </div>
 
@@ -3952,7 +3987,7 @@ export function ProjectCard({ id, onClose }) {
 
           {/* ---------- 4 · WORKFLOW ---------- */}
           <Block title="Workflow" note={`${statuses.length} ${statuses.length === 1 ? 'status' : 'statuses'}`}
-            action={editToggle('workflow', 'workflow')}>
+            anchor={workflowRef} action={blockToggle('workflow')}>
             {editing === 'workflow' ? (
               <StatusSettings project={project} usage={usage} onPatch={patchProject} onDelete={setConfirmStatus} />
             ) : (
@@ -3978,11 +4013,11 @@ export function ProjectCard({ id, onClose }) {
           </Block>
 
           {/* ---------- 5 · CUSTOM FIELDS ---------- */}
-          <Block title="Custom fields" note={fields.length || 'none'}
+          <Block title="Custom fields" note={fields.length || 'none'} anchor={fieldsRef}
             action={
               <>
                 <Button size="xs" variant="soft" accent={HUE_PROJECT} icon={Plus} onClick={addField}>Field</Button>
-                {fields.length > 0 && editToggle('fields', 'fields')}
+                {(fields.length > 0 || editing === 'fields') && blockToggle('fields')}
               </>
             }>
             {editing === 'fields' ? (
@@ -4013,7 +4048,7 @@ export function ProjectCard({ id, onClose }) {
           </Block>
 
           {/* ---------- 6 · MEMBERS ---------- */}
-          <Block title="Members" note={members.length} last action={editToggle('members', 'members')}>
+          <Block title="Members" note={members.length} last anchor={membersRef} action={blockToggle('members')}>
             {editing === 'members' ? (
               <Card className="p-2 max-h-80 overflow-auto">
                 {people.map(p => {

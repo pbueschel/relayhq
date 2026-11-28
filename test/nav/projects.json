@@ -216,11 +216,12 @@
    "start": "#/projects",
    "path": [
     "Assigned to",
-    "Priya Raman"
+    "Alex Rivera"
    ],
    "clicks": 2,
-   "expect_text": "10 of 53 shown",
-   "lands_in": "list"
+   "expect_text": "11 of 53 shown",
+   "lands_in": "list",
+   "notes": "The first option, because the option list scrolls inside its own panel and the replayer only scrolls the window."
   },
   {
    "id": "projects.view.search",
@@ -487,7 +488,7 @@
    "id": "projects.facet.task-facts",
    "module": "projects",
    "kind": "facet",
-   "name": "Task card block 3: Facts (name, dates, estimate, effort, milestone, the project's custom fields, watchers)",
+   "name": "Task card block 6: Facts (name, dates, estimate, effort, milestone, the project's custom fields, watchers)",
    "start": "#/projects",
    "path": [
     "Retire legacy API keys"
@@ -495,30 +496,31 @@
    "clicks": 1,
    "expect_text": "Created Aug 4, 2026",
    "lands_in": "card",
-   "hold_ms": 120
-  },
-  {
-   "id": "projects.facet.task-work-beneath",
-   "module": "projects",
-   "kind": "facet",
-   "name": "Task card block 4: the work beneath (subtasks and checklists)",
-   "start": "#/projects",
-   "path": [
-    "Retire legacy API keys"
-   ],
-   "clicks": 1,
-   "expect_text": "No checks yet.",
-   "lands_in": "card",
    "hold_ms": 120,
    "requires": [
     "scroll"
    ]
   },
   {
+   "id": "projects.facet.task-work-beneath",
+   "module": "projects",
+   "kind": "facet",
+   "name": "Task card block 3: the work beneath (subtasks and checklists)",
+   "start": "#/projects",
+   "path": [
+    "Retire legacy API keys"
+   ],
+   "clicks": 1,
+   "expect_text": "The work beneath nothing yet",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "notes": "On arrival now: what is attached to the task comes before the facts that describe it."
+  },
+  {
    "id": "projects.facet.task-dependencies",
    "module": "projects",
    "kind": "facet",
-   "name": "Task card block 5: what it waits on (dependencies, both directions)",
+   "name": "Task card block 4: what it waits on (dependencies, both directions)",
    "start": "#/projects",
    "path": [
     "Retire legacy API keys"
@@ -526,10 +528,7 @@
    "clicks": 1,
    "expect_text": "Nothing blocks this, and it blocks nothing.",
    "lands_in": "card",
-   "hold_ms": 120,
-   "requires": [
-    "scroll"
-   ]
+   "hold_ms": 120
   },
   {
    "id": "projects.edit.task-notes",
@@ -717,9 +716,6 @@
    "expect_text": "0/0",
    "lands_in": "card",
    "hold_ms": 120,
-   "requires": [
-    "scroll"
-   ],
    "notes": "MUTATES."
   },
   {
@@ -736,9 +732,6 @@
    "expect_text": "Pick a task in this project",
    "lands_in": "card",
    "hold_ms": 120,
-   "requires": [
-    "scroll"
-   ],
    "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
    "notes": "An in-card picker. It was a dialog on a dialog."
   },
@@ -836,12 +829,13 @@
     "Project settings"
    ],
    "clicks": 2,
-   "expect_text": "Edit workflow",
+   "expect_text": "Workflow 7 statuses",
    "lands_in": "card",
    "hold_ms": 120,
    "requires": [
     "scroll"
-   ]
+   ],
+   "notes": "Read first. Edit workflow, Edit fields and Edit members are in the card's strip, on screen on arrival."
   },
   {
    "id": "projects.config.custom-fields",
@@ -896,10 +890,23 @@
    "expect_text": "0 tasks",
    "lands_in": "card",
    "hold_ms": 120,
-   "requires": [
-    "scroll"
-   ],
    "eval": "({ addButtons: [...document.querySelectorAll('[role=dialog] button')].filter(b => b.innerText.trim() === 'Status').length })"
+  },
+  {
+   "id": "projects.config.edit-fields",
+   "module": "projects",
+   "kind": "config",
+   "name": "Edit a project's custom fields in place",
+   "start": "#/projects",
+   "path": [
+    "Chicago Office Move",
+    "Project settings",
+    "Edit fields"
+   ],
+   "clicks": 3,
+   "expect_text": "Rendered as USD.",
+   "lands_in": "card",
+   "hold_ms": 120
   },
   {
    "id": "projects.config.add-custom-field",
@@ -908,37 +915,15 @@
    "name": "Add a custom field to a project",
    "start": "#/projects",
    "path": [
-    "Chicago Office Move",
-    "Project settings",
+    "aria:Open Chicago Office Move",
+    "Edit fields",
     "Field"
    ],
    "clicks": 3,
    "expect_text": "Custom fields 7",
    "lands_in": "card",
    "hold_ms": 120,
-   "requires": [
-    "scroll"
-   ],
-   "notes": "MUTATES. Three clicks through the menu, two from the project heading under All; it was four. The block switches to its editor with the new field in it."
-  },
-  {
-   "id": "projects.config.add-custom-field-from-all",
-   "module": "projects",
-   "kind": "config",
-   "name": "Add a custom field, from the project heading under All",
-   "start": "#/projects",
-   "path": [
-    "aria:Open Chicago Office Move",
-    "Field"
-   ],
-   "clicks": 2,
-   "expect_text": "Custom fields 7",
-   "lands_in": "card",
-   "hold_ms": 120,
-   "requires": [
-    "scroll"
-   ],
-   "notes": "MUTATES."
+   "notes": "MUTATES. Three clicks from the landing — the project heading under All, Edit fields, Field. It was four. (Field also sits in the block's own heading and adds in one click when the block is on screen.)"
   },
   {
    "id": "projects.config.edit-members",
@@ -954,10 +939,7 @@
    "clicks": 3,
    "expect_text": "Procurement Specialist",
    "lands_in": "card",
-   "hold_ms": 120,
-   "requires": [
-    "scroll"
-   ]
+   "hold_ms": 120
   },
   {
    "id": "projects.edit.project-owner",
