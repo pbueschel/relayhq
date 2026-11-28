@@ -5301,6 +5301,15 @@ function RequestCard({
 }) {
   const { t, a } = useTheme();
   const [reply, setReply] = useState('');
+  /* A REPLY THAT WAS SENT IS SHOWN LANDING. The conversation is the last thing
+     on the card, so a reply appended to it arrived below the fold: the box
+     emptied and nothing else on screen changed. The newest message is brought
+     into view when — and only when — this reader has just sent one. */
+  const [sent, setSent] = useState(0);
+  const lastMessage = useRef(null);
+  useEffect(() => {
+    if (sent && lastMessage.current) lastMessage.current.scrollIntoView({ block: 'end' });
+  }, [sent]);
 
   const clock = customerClock(ticket, sla, businessHours, now);
   const clockAccent = a(clock?.hue || 'gray');
@@ -5338,6 +5347,7 @@ function RequestCard({
       updatedAt: at,
     }));
     setReply('');
+    setSent(n => n + 1);
   };
 
   /* THE DESCRIPTION AND THE ANSWERS ARE THE SAME SENTENCE WHEN THE REQUEST
@@ -5457,6 +5467,7 @@ function RequestCard({
                   mine={!!requester && c.authorId === requester.id}
                 />
               ))}
+              <span ref={lastMessage} aria-hidden className="block h-px" />
             </div>
           )}
           {finished && (
