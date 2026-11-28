@@ -552,6 +552,14 @@ at Phil's request (same entry).
 
 ## Held — awaiting Phil's go-ahead
 
+- **The phase 3 questions artifact** (2026-11-28, private, built for Phil at his request): what was
+  built, how it was verified, and 47 decisions the build agents made that are his — each answerable
+  Approve / Change it / Not now with a note, saved to the artifact's own store (collection
+  `responses`, document ids `X1`…, `WS1`…, `PR1`…). Read them with the `ArtifactData` tool at the
+  start of the next session. Not cleared for sharing; the URL is not to be sent onward:
+  `https://claude.ai/artifact/YGEfTBRZb4oT6uX2KFXUWp`
+  **What it unblocks:** anything answered "Change it"; everything unanswered stays as built.
+
 - **The navigation review artifact** (2026-11-27, private, built for Phil at his request). **Answered
   2026-11-27: Approve on all thirteen recommendations, the twelve-row module map and the build
   order** (`docs/decisions.md` 2026-11-28; his answers are in the artifact's own store, collection

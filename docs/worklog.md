@@ -668,3 +668,64 @@ written at the time.** Figures are as each commit message reports them, not re-r
   - **Landing** (`e186e46`) — the headline's cut descender; the three product shots became real
     screenshots (`scripts/gen-shots.js` → `public/shots/`, both themes). The captures exposed two
     bugs, both fixed: the portal's default form, and queue cards listing an intake once per item.
+
+---
+
+## 2026-11-27/28 — Phase 3 built: every record a card in place, nine nav items, one address
+
+**Phil approved all thirteen recommendations of the navigation audit** (`docs/decisions.md`,
+2026-11-28) and asked for them to be built overnight on a single-company evaluation build, with the
+external customer portal kept testable and anything needing his word listed for the morning.
+
+- **Changed:**
+  - **The foundation, by the lead** — `?card=kind:id` in the router (`openCard`, `closeCard`,
+    `backCard`, `useCard`); `src/cards/` (one registry of 24 record kinds, one host, the frame's
+    back link); an `ErrorBoundary` round every screen; `useDismiss` as a stack, which is what fixed
+    the lost CAB vote and the lost Delegate; `settings.multiCompany` (`src/lib/tenancy.js`, `?mc=1`
+    turns it on); the sidebar; `docs/playbooks/phase3-build.md`, the contract every agent built to.
+  - **Eleven modules, each by one agent in its own git worktree** — My Workspace with Approvals
+    folded in as one inbox · Projects (the project is the menu; `TaskCard` is the one task card) ·
+    Changes and Problems (read-first cards on one shared anatomy, `src/service/`) · Business Rules
+    (four cards, one scroll each) · Assets (one menu, every reference a link, the renewal decision) ·
+    Automations (`RunCard`, runs seeded with step data) · Products & Services (atoms open in place,
+    Services menu, Category › Sub-category › Item) · Library (`KnowledgeCard`, `RequestFormCard`,
+    `PortalFormCard`) · Learning (`CourseCard`, `CurriculumCard`, `LearnerCard`) · the Portal (an item
+    in three clicks, every step addressable, the Academy for whoever is signed in) · Search (one
+    ranked list, every kind, results open the card in place).
+  - **The record** — a twelfth agent applied R13: 125 dated "superseded" notes across the old specs
+    and journeys, the styleguide's Rules tab, README, five backfilled decisions and a backfilled
+    worklog entry (`docs/design/nav-audit/record-cleanup.md`).
+  - **Gates** — `test/nav-check.js` replays every map in `test/nav/` (900 destinations) with real
+    presses; `test/search.js` (249), `test/portal-addresses.js` (76) and `test/catalog-guards.js` (36)
+    are new browser-less checks, the first imported by smoke. `KNOWN_VIOLATIONS` is empty.
+
+- **Verified on the merged build** — smoke 2283 · engines 136 · build clean · render-check 42 of 42 ·
+  width-check 15 of 15 · card-check 23 passed, 0 owed · every module map replays in full with the
+  other modules' cards present: portal 86, automations 54, workspace 95, search 55, assets 68,
+  catalog 118, learning 71, library 75, projects 82, rules 68, service 124, and the audit's 11
+  regression paths. Four destinations cannot be clicked (three drags and an SVG path). Presses
+  inside dialogs are held 120 ms.
+
+- **What went wrong, and what it cost.**
+  - **The agents hit the Fable usage limit at about 23:50 and sat dead until 08:20.** The build
+    finished roughly eight hours late. Two agents had large uncommitted diffs at the time; nothing
+    was lost only because the worktrees were on disk. Agents are now told to commit early.
+  - **The replayer scored false passes.** A control below a card's fold counted as "in view"; a
+    press there hit the overlay, closed the card, and passed. Two agents found it independently.
+    Fixed (`5ea9b61`): a press must land on the control. Every map was re-run after it.
+  - **One scratchpad, twelve agents.** Generic names collided: one agent's `rm -rf shots` deleted
+    another's screenshots mid-replay, and one agent's probes were run against another's build.
+  - **The one-Chrome lock is not a queue.** The lead's back-to-back runs starved the agents' for up
+    to 45 minutes. It is a lock by `mkdir`; whoever polls first wins.
+  - **Merging was not the problem.** Eleven branches, one conflict (two agents edited adjacent
+    lines of `test/smoke.js`), because the shared files and addresses were fixed in advance and the
+    gates' route lists were kept off limits to the agents.
+
+- **Next:** read Phil's answers from the questions artifact (`ArtifactData`, collection
+  `responses`, URL in `plan.md` Held) and act on each "Change it". Then make `nav-check` blocking in
+  CI once one run on the runner is green, and regenerate the landing shots.
+
+- **Held/blocked:** 47 decisions await Phil. Not built and waiting on those answers: a person card;
+  create flows in Assets; a card for a company or a proposal (multi-company, hidden); file fields in
+  the portal. The landing pitch on the empty hash route stays held for sharing. The freeze list of
+  W16.13 is not written.
