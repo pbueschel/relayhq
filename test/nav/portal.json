@@ -476,7 +476,7 @@
             "typing"
           ],
           "probe": true,
-          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). MUTATES the store (the replayer clears storage per probe, so order does not matter). NEW. The reference on the receipt was a number to copy down; it opens the request now (the number itself is a control too)."
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). MUTATES the store (the replayer clears storage per probe, so order does not matter). NEW. The reference on the receipt was a number to copy down and go looking for; the request it names is one press from the receipt."
         },
         {
           "id": "portal.view.receipt-to-my-requests",
@@ -556,7 +556,7 @@
           ],
           "clicks": 3,
           "lands_in": "card",
-          "expect_text": "Tell us in your own words",
+          "expect_text": "Nothing written up for this yet",
           "requires": [],
           "probe": true,
           "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Three clicks. WAS a card whose only control was Back (“No request form attached”); 47 of 197 items ended that way (plan.md W9.1). It now offers the portal’s general request. The eval counts what is on the card.",

@@ -4121,14 +4121,15 @@ function LeafHelpItem({ item, trailText, atoms, forms, general, queueOf, policie
       {/* AN ITEM ALWAYS HAS A NEXT STEP. 47 of the 197 items an employee could
           reach ended here on a blue banner and a Back button (plan.md W9.1).
           Where an item has no request form of its own, `forms` is the portal's
-          general one, and it says so in the heading rather than pretending to
-          be a form written for this fault. */}
+          general one — named for what it is, "Tell us what is happening" —
+          and where there is no answer above it either, the heading says that
+          nothing has been written up rather than asking if you are still
+          stuck. */}
       {forms.length > 0 ? (
         <section>
           <LeafSectionHead
             eyebrow={general && !atoms.length ? 'Nothing written up for this yet' : 'Still stuck?'}
-            title={general ? 'Tell us in your own words'
-              : forms.length > 1 ? 'Tell us what you need' : 'Raise a request'}
+            title={forms.length > 1 ? 'Tell us what you need' : 'Raise a request'}
           />
           {emphasise && (
             <Banner accent={entityHue('ticket')} icon={MessageSquare}
@@ -4884,13 +4885,10 @@ function LeafReceipt({ receipt, queue, approval, directory, onOpen }) {
               ? `Your order for ${receipt.serviceName} has been logged and is on its way to the team that fulfils it.`
               : 'Your request has been logged and is on its way to the right team.')}
         </p>
-        {/* The reference IS the request, so it opens it. It was a number to
-            copy down and go looking for. */}
-        <button onClick={onOpen} aria-label={`Open request ${receipt.key}`}
-          className={cx('mt-6 text-4xl font-semibold tracking-tight tabular-nums hover:underline', t.text)}>
-          {receipt.key}
-        </button>
+        <p className={cx('mt-6 text-4xl font-semibold tracking-tight tabular-nums', t.text)}>{receipt.key}</p>
         <p className={cx('text-sm mt-1.5', t.textMuted)}>{receipt.title}</p>
+        {/* The reference was a number to copy down and go looking for. The
+            request it names is one press from here — one control, in words. */}
         <p className="mt-3">
           <Button variant="soft" accent={entityHue('ticket')} size="sm" icon={Inbox} onClick={onOpen}>
             Open this request
