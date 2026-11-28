@@ -313,6 +313,10 @@ const NAV_FOLDED = [
   expectFirst('"Forms" goes to Library › Forms', single, 'Forms', 'to library/forms', { places: folded });
   expectFirst('"SLA" goes to Business Rules › SLA', single, 'SLA', 'to rules/sla', { places: folded });
   expectFirst('a module\'s own name goes to the module', single, 'Assets', 'to assets', { places: now });
+  expectFirst('a module and a menu typed together find the menu', single, 'assets contracts', 'to assets/contracts', { places: now });
+  ok('a module\'s menus do not rank as if each started with the module\'s name',
+    searchAll(single, 'as', { places: now }).filter(r => r.kind === 'menu' && r.tier <= TIER.starts).length === 0,
+    searchAll(single, 'as', { places: now }).filter(r => r.kind === 'menu' && r.tier <= TIER.starts).map(r => r.id));
 }
 
 /* ------------------------------------------------------------------ *

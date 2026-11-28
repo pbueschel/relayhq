@@ -164,7 +164,10 @@ export function placeEntries(navItems) {
       out.push(entry({
         kind: 'menu', label: 'Go to', icon: m.icon, hue: m.accent, rid: `${m.id}/${item.value}`,
         title: item.label, subtitle: trailOf([m.label, item.label]),
-        names: [item.label, `${m.label} ${item.label}`, ...(item.aka || [])],
+        /* Menu first, module second: "assets contracts" still finds it by its
+         * words, but typing the module's name does not rank its five menus as
+         * if each of them started with it. */
+        names: [item.label, `${item.label} ${m.label}`, ...(item.aka || [])],
         to: [m.id, item.value],
       }));
     }

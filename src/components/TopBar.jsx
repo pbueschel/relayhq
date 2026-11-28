@@ -113,8 +113,10 @@ export function TopBar({ onOpenPalette }) {
           </button>
         </div>
 
+        {/* Wider than the field and centred on it: a row carries a title, its path
+          * and its kind, and at the field's own width most titles were cut short. */}
         {open && (
-          <div className={cx('absolute left-0 right-0 top-full mt-2 rounded-xl border shadow-2xl overflow-hidden z-50',
+          <div className={cx('absolute left-1/2 -translate-x-1/2 w-[min(36rem,60vw)] top-full mt-2 rounded-xl border shadow-2xl overflow-hidden z-50',
             t.modal, t.borderLight)}>
             <div className="max-h-[60vh] overflow-auto py-2">
               <ResultList id="topbar-results" listRef={listRef} results={results} total={total} query={query}
