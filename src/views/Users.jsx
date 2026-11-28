@@ -15,7 +15,7 @@ import {
   SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
-import { useStore, update, patchIn, uid, nowISO, NOW } from '@/store/store.js';
+import { useStore, update, patchIn, uid, nowISO, NOW, resetDemo } from '@/store/store.js';
 import { navigate, openCard, closeCard } from '@/lib/router.js';
 import { useMultiCompany } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
@@ -450,6 +450,25 @@ function CardFooter({ note, onClose, children }) {
   );
 }
 
+/**
+ * Demo edits are kept in this browser, and a browser that saved them before
+ * Users existed has people with no source and no identity provider at all. The
+ * page would then state things that are not so — "entered by hand", "nothing
+ * connected" — so it says what is actually wrong and offers the way out.
+ */
+function StaleNotice() {
+  return (
+    <Banner accent="amber" icon={AlertTriangle} title="This browser is holding demo data saved before Users existed">
+      The people in it carry no source, and the identity provider, its waiting changes and the imports are
+      missing, so what this page shows is incomplete. Resetting the demo data loads them; it discards the
+      edits saved in this browser.
+      <span className="block mt-2">
+        <Button size="xs" variant="soft" accent="amber" icon={RefreshCw} onClick={resetDemo}>Reset demo data</Button>
+      </span>
+    </Banner>
+  );
+}
+
 /* ==================================================================== *
  * INTERNAL and EXTERNAL — the two lists
  *
@@ -568,6 +587,7 @@ function PeopleMenu({ audience, db, menu }) {
 
       <PageBody width="max-w-6xl">
         <div className="space-y-2">
+          {db.identityProviders === undefined && <StaleNotice />}
           <Card className="overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm min-w-[56rem]">
@@ -764,8 +784,9 @@ function PersonRecord({ id, onClose }) {
       </CardBlock>
 
       {/* ---------- 2 · WHERE THIS CAME FROM ---------- */}
-      <CardBlock label="Where this came from" note={SOURCE_META[sourceOf(person)].label}>
-        <SourceStory person={person} db={db} />
+      <CardBlock label="Where this came from"
+        note={db.identityProviders === undefined ? 'not on record in this browser' : SOURCE_META[sourceOf(person)].label}>
+        {db.identityProviders === undefined ? <StaleNotice /> : <SourceStory person={person} db={db} />}
       </CardBlock>
 
       {/* ---------- 3 · WHAT IS ATTACHED ---------- */}
@@ -1663,7 +1684,9 @@ function SyncMenu({ db, menu }) {
       />
 
       <PageBody>
-        {!provider ? (
+        {db.identityProviders === undefined ? (
+          <StaleNotice />
+        ) : !provider ? (
           <EmptyState icon={RefreshCw} title="No identity provider is connected"
             hint="This build ships with one sample directory. “Reset demo data” in the account menu brings it back." />
         ) : (
