@@ -809,3 +809,54 @@ this restatement reads against), the portal home (2026-08-17), and the separate 
 
 **Rejected.** Reading "three clicks" as the existing gate already satisfied — it never counted the
 nav click, anything inside the card, or the three exempt modules.
+
+## 2026-11-28 — Phil approved all thirteen recommendations; phase 3 is built on a single-company evaluation build
+
+**Decision.** Phil answered the review artifact on the night of 2026-11-27: **Approve** on R1–R13, on
+all twelve rows of the module map, and on the build order. Two notes, in his words:
+
+- On R2 (the card frame): "I agree with your addition of the backlink".
+- On the build order: "This will be published to github pages to allow us an evaluation platform to
+  work through the ui/ux changes that we will be implementing. Please make sure that all tickets and
+  user information are our internal sample company, removing the multiple company option for now. We
+  would also like to test the external customer service portals as well, so lets be sure to include
+  this as well".
+
+He then asked for the whole of it to be worked through overnight with as many agents as required,
+with anything needing his input listed in a second artifact for the morning.
+
+**What this settles, each of which reverses or amends an earlier entry in this file.**
+
+- **Products & Services is three tiers — Category › Sub-category › Item — and W12.1 is withdrawn**
+  (R6). This reverses the 2026-08-23 entry that fixed a five-tier address with a `class` tier and
+  rejected the three-tier reading. "Technology" becomes a filter on the tree, never a level; the
+  open question about a hue for `class` and the "brand as a root" note are closed the same way.
+- **The portal home shows each door's first tier** (R9). This amends the 2026-08-17 entry: the
+  requester's own work stays; the two doors are no longer bare.
+- **Service Catalog is the Services menu of Products & Services** (R5). The record types W8.5 made
+  separate stay separate; only the navigation merges.
+- **Knowledge, Learning and Forms are one module, Library** (R5, R8). The 2026-08-23 "Library" entry
+  is confirmed and the Held question about its name is closed; Forms joining it is new.
+- **Mockup before code (2026-10-26) does not apply to this phase.** The evaluation build on GitHub
+  Pages is the thing Phil reacts to; the modules are built for real, in the ticket card's idiom, and
+  reviewed live.
+- **A card opened from a card replaces it, with a one-step back link** — not a stack of cards.
+
+**Single-company mode — the reading taken, and why.** "Removing the multiple company option" is read
+as switching off the multi-company *layer* added in v2 (Companies, Proposals, the grant grid, client
+catalogs, the company scope switch, company columns and groupings), behind `settings.multiCompany`,
+not deleting it: he said "for now", and three gates keep proving it with `?mc=1`. "External customer
+service portals" is read as keeping the external product whole: a customer is a contact with an
+organisation, a plan and an SLA, their tickets are on the desk, and `#/portal/support` works end to
+end. So a customer ticket still names the customer's organisation. That last point is the one part
+of this reading Phil has not seen; it is asked in the morning artifact.
+
+**Publishing.** The Pages deployment was authorised on 2026-08-16 and is not a held item; tonight's
+note says the build "will be published to github pages". Read as his word to push once the gates
+are green and the single-company requirement is met. The landing pitch on the empty hash route
+remains held for *sharing*, unchanged.
+
+**Rejected.** Deleting the multi-company code (irreversible, against "for now", and it would have
+discarded 600 smoke assertions); stripping customers' organisations from tickets (it removes the
+plan and SLA the external product is built on); waiting for per-module mockups (contradicts the
+instruction to work through everything overnight).
