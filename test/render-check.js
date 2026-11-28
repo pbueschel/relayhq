@@ -190,7 +190,7 @@ const ROUTES = [
   ['#/library/curricula?card=curriculum:cur-support-agent', 'Team readiness'],
   ['#/library/learners?card=learner:usr-sam', 'Reading record'],
   ['#/learning',    'Library'],            // the old address forwards into Library
-  ['#/library/forms', '38 request forms'],
+  ['#/library/forms', 'request forms · '],   // the count moves with the seed; the phrase does not
   ['#/library/forms?card=form:sf-report-signin', 'As a requester sees it'],
   ['#/library/forms?card=portalform:form-employee-help', 'What a visitor meets'],
   ['#/catalog/services', 'New laptop'],
