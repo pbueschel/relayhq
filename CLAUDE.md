@@ -145,6 +145,8 @@ section of plan.md before sending anyone a link, and never send one on your own 
 
 ## Environment note
 
-`~/Documents` is iCloud-synced on Phil's Mac, which makes `node_modules` there slow to install and
-noisy to sync. `node_modules/` is gitignored; CI installs its own. If local dev is slow, exclude
-`node_modules` from iCloud sync rather than moving the repo.
+The working copy is at `~/Developer/relayhq`, outside iCloud-synced `~/Documents`; phase-3 worktrees
+sit beside it in `~/Developer/relayhq-wt/`. Nothing is at `~/Documents/GitHub/relayhq`, where the
+global project-storage rule would put it. Whether that is this repo's standing exception or it moves
+back is Phil's to say (asked 2026-11-28, `plan.md` Held). `node_modules/` is gitignored; CI installs
+its own.

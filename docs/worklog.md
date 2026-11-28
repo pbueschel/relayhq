@@ -637,3 +637,34 @@ list → the pop-up card, and never off the page to show an atom (`docs/decision
   pushing deploys, and waits for his word. One portal path (`portal.action.ticket-reply`) did not
   replay and was not diagnosed. `docs/design/nav-audit/rulings.md` §6 lists twenty record-keeping
   gaps; only the four plan ticks and the 10-26 backfill above were closed this session.
+
+---
+
+## 2026-08-17/18 — Nine commits after the third session's entry (backfilled 2026-11-28)
+
+**Backfilled from commits `6a0429e` to `e186e46` (2026-08-17 18:38 to 2026-08-18 10:44); no entry was
+written at the time.** Figures are as each commit message reports them, not re-run.
+
+- **Changed:**
+  - **Palette** (`6a0429e`) — the neutral ramp moved from `gray` to `stone` and the header became one
+    flat surface. The decision was recorded that day.
+  - **Workspace rows** (`1a854bb`) — every row names its service type as a chip and its queue;
+    `queueName` and `typeLabel` became fields on the item.
+  - **Three fixes** (`3086e8d`) — the "Hangs off" chip overflowing its cell; an approval panel
+    showing a failing condition on a running approval (`apr-2` and `apr-5` gained `annualAmount`,
+    with a smoke guard); and the catalog editor, where audience became an inline control,
+    `AudiencePanel` was removed and the description became click-to-edit on every node type.
+  - **Priority** (`1df924e`) — four escalating marks on the `PRIORITY` map; two glyphs drawn in the
+    new `src/ds/glyphs.jsx`.
+  - **Subforms** (`68c480a`) — `raises` and `fulfils` on all 38 subforms; `MDL` and `LIC` promoted to
+    `src/store/seed/ids.js`. Smoke 515 → 612.
+  - **Service requests** (`b16cee7`) — the catalog lists by what an item provisions;
+    `raiseServiceRequest()` in `src/lib/servicerequest.js` raises one by hand through the same
+    approval path as the portal; `nextTicketKey` moved to the shared lib.
+  - **Catalog structure** (`b964f44`, `f40f79e`) — Technology's four roots and seven roots to six;
+    multi-placement introduced, then replaced six minutes later by copy-and-link (`copyOf`), with the
+    guard "one leaf, one parent, one breadcrumb". Smoke 612 → 842. Both rulings were backfilled into
+    `docs/decisions.md` on 2026-11-28.
+  - **Landing** (`e186e46`) — the headline's cut descender; the three product shots became real
+    screenshots (`scripts/gen-shots.js` → `public/shots/`, both themes). The captures exposed two
+    bugs, both fixed: the portal's default form, and queue cards listing an intake once per item.

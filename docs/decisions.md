@@ -860,3 +860,125 @@ remains held for *sharing*, unchanged.
 discarded 600 smoke assertions); stripping customers' organisations from tickets (it removes the
 plan and SLA the external product is built on); waiting for per-module mockups (contradicts the
 instruction to work through everything overnight).
+
+## 2026-11-28 — Technology has four roots, and seven roots became six (backfilled; ruled 2026-08-17)
+
+**Backfilled from commit `b964f44` (2026-08-17 21:01). No entry was written at the time; the ruling
+lived only in that commit message.**
+
+**Context.** Phil, as the commit message quotes him: "your products for Technology are badly
+structured... Devices and Hardware, Applications and Software, Microsoft 365, Network & Security
+should be the categories".
+
+**Decision.** Technology's roots are those four. Seven root products became six: Accounts & Access,
+Email & Calendar and Software & Licensing stopped being top-level and their items were re-filed. This
+replaces the "7 products" of the entry "2026-08-17 — Catalog items are faults, not topics".
+
+**What did not survive.** The same commit let one item sit under several parents by reference,
+quoting Phil: "this platform is designed to allow the same item to be stored in multiple locations,
+as they are applicable in multiple areas." That half was reversed six minutes later — next entry.
+
+**The word "categories".** Phil's word for the four roots here is "categories"; the code's `type` for
+them is `product`. The 2026-08-23 entry that reserved "category" for a new middle tier was reversed
+on 2026-11-28, so the two agree again: the roots are the Category tier of Category › Sub-category ›
+Item.
+
+**Counts.** The commit message's counts are as of 2026-08-17. Re-measure before citing (2026-08-27).
+
+## 2026-11-28 — A catalog leaf sits in one place and has one breadcrumb; where it belongs in two, it is copied (backfilled; ruled 2026-08-17)
+
+**Backfilled from commit `f40f79e` (2026-08-17 21:07). No entry was written at the time.**
+
+**Context.** `b964f44`, six minutes earlier, had placed items by reference so that one item could sit
+under several parents. The portal keys its trail by item id, so a multi-placed item resolved to one
+breadcrumb and the last walk won. Phil, on the trail being wrong, as the commit message quotes him:
+"we can't have that. It has to follow the appropriate breadcrumb. Instead of multi-placing it, it may
+be better to just copy it to that location. this would allow us to add new forms that may be specific
+to that particular location."
+
+**Decision.** A leaf sits in exactly one place. Where a symptom belongs in two, the leaf is copied and
+the copy names its original with `copyOf`. The two records may then carry different intakes.
+
+**Not a Rule 0 breach.** Rule 0 governs knowledge atoms and subforms. Both copies reference the same
+atoms by id; what is duplicated is a navigational leaf.
+
+**Enforced by.** `test/smoke.js`, "GUARD — one leaf, one parent, one breadcrumb": every catalog item
+has one breadcrumb, and every `copyOf` resolves to a real item that is not itself.
+
+**Supersedes.** The multi-placement half of `b964f44`, and with it the quotation that commit carried:
+"this platform is designed to allow the same item to be stored in multiple locations, as they are
+applicable in multiple areas."
+
+**Not taken.** Keeping multi-placement and building the trail from the door the reader came through,
+which `b964f44` had named as the fix it owed.
+
+## 2026-11-28 — The portal drill happens inside one contained card, and the page behind never moves (backfilled; built 2026-08-17)
+
+**Backfilled from commit `70d88f2` (2026-08-17 01:17), `plan.md` W8.4 and the 2026-08-17 worklog
+entry. No decisions entry was written at the time.**
+
+**Context.** The first rebuild opened only the last step — the article or the form — in a card;
+picking a product replaced the whole page. The worklog records the change as made "on Phil's note
+that full-page navigation was jarring". **No quotation of Phil survives for this ruling**: the commit
+message, the plan and the worklog all paraphrase him.
+
+**Decision.** The card opens on the first selection and holds the whole journey — product,
+subcategory, item, then the article, guide, form or receipt — with the breadcrumb in its header and
+Back popping one level. One stack of frames is the drill. W8.4's criterion: "the page behind never
+moves; every level from door to receipt is in the card".
+
+**Enforced by.** Prose only. The commit message reports a check over CDP at the time ("the page
+behind is byte-identical before and after opening and drilling"); it has not been re-run.
+
+**Related.** The rule Phil set for the whole product on 2026-11-27 — nothing opened from where you
+are takes you off the page. R9 of that audit changes what the portal home shows; it does not mention
+the card.
+
+## 2026-11-28 — "What we already know" is off the ticket card (backfilled; ruled 2026-08-26)
+
+**Backfilled from commit `10e6b92` (2026-08-26 17:02), `plan.md` W14.1 and the 2026-08-25/27 worklog
+entry.** That worklog entry sends the reader to "`docs/decisions.md` 2026-08-26" for this; neither
+entry of that date mentions the block.
+
+**Context.** Phil, on the live v2, as the commit message quotes him: "Why are we showing 'What we
+already know' and Time spent on other tickets for this user... We're again seeing a lot of duplicate
+information. If you refer back to the v1, all of this ticket information was condensed into the top
+of the ticket." (The entry "2026-08-26 — The monthly contract allowance is a company fact, not a ticket
+fact" quotes the same remark in different words. The record holds both; which is verbatim is not
+known.)
+
+**Decision.** The block that listed the atoms a ticket's catalog item points at is off the ticket
+card. The allowance half of the same remark is the 2026-08-26 entry named above.
+
+**What it left open — W14.1, still open.** `test/smoke.js` asserts that Workspace reads `knowledgeIds`
+("GUARD — the agent can reach the ticket's catalog address"), so the read was kept behind a closed
+pill by the composer, and W13.14's criterion still describes the block that was cut.
+
+**In tension with 2026-11-27.** R7, approved, has "the same two cards" — the knowledge card and the
+request-form card — "open from a service item, a ticket, a lesson and a portal form" (`plan.md`
+W16.7), and the phase-3 card contract says what is attached to a record "is visible on arrival and
+every one of them is a link".
+
+**As merged on 2026-11-28** (`IntakeAnswers`, `src/views/Workspace.jsx`): the block is still off the
+card. A closed pill beside the composer lists the atoms filed under the ticket's catalog item, and
+each opens its knowledge card over the page. So a ticket does open the atom's card, and the atoms are
+not visible on arrival. Whether that is enough, or the ticket card should name them on arrival, is
+Phil's to say; it is asked in the morning list and is **not answered here**.
+
+## 2026-11-28 — The Clients group holds Companies and Proposals (backfilled; built 2026-08-26)
+
+**Backfilled from commit `475f92f` (2026-08-26 00:49) and `src/App.jsx`. No entry was written at the
+time, and the commit message gives no reason.**
+
+**Context.** The brief of 2026-08-25 recommended one destination: "Clients enters as one of the 12,
+in the Work group beside Projects — it does not enter as a sixteenth"
+(`docs/research/2026-08-25-crm-client-space-multi-company.md:993`).
+
+**What was built.** A new sidebar group, "Clients", with two destinations — Companies and
+Proposals. The only reason on record is a code comment on the group's position, not its existence:
+"Above Content because a proposal is answered before a catalog is published."
+
+**Standing.** The module map Phil approved on 2026-11-27 lists Companies and Proposals as two rows
+(`docs/design/2026-11-27-navigation-audit.md` §7). In the single-company evaluation build the group
+is hidden and returns with `?mc=1` (`when: 'multiCompany'`, `src/App.jsx`). W12.6's "15 items to 12"
+predates the group and is replaced by W16.5's count.

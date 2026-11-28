@@ -68,6 +68,10 @@ whole thing is live on GitHub Pages with verification gates in CI.
 - [x] W6.1 — ITSM/PM/automation market research, fact-checked — **AC:** dated synthesis in `docs/research/` with a gap-analysis table
 - [x] W6.2 — External customer service + training/LMS research, fact-checked — **AC:** dated synthesis; the tri-modal thesis tested honestly
 - [x] W6.3 — Research-informed refinement pass over the modules — **AC:** every "must" recommendation either built or explicitly declined in `docs/decisions.md`
+  **Re-measured 2026-11-28:** one "must" was neither built nor declined when this was ticked —
+  *Brand as a root dimension above Product*
+  (`docs/research/2026-08-16-customer-service-and-training.md:367`). It was closed with the tier
+  decision (`docs/decisions.md` 2026-11-28). The other "must" rows were not re-audited.
 
 ### E7 — Documentation
 - [x] W7.1 — CLAUDE.md, plan.md, worklog, decisions
@@ -124,12 +128,14 @@ whole thing is live on GitHub Pages with verification gates in CI.
 
 ### E9 — Discovered, not yet built
 
-**Investigated 2026-08-17, not started.** The findings below are measured, not estimated — see
+**Investigated 2026-08-17. Status 2026-11-28: seven of the thirteen items below are ticked**
+(`grep -c '^- \[x\] W9\.' plan.md`). The findings below are measured, not estimated — see
 `docs/decisions.md` for the two corrections to what this epic originally assumed.
-- [x] W9.0 — **Wire `cat-p-applications` to a portal form.** DONE, but the gate half of the AC was never
-  written. `P_APPLICATIONS` is in `src/store/seed/ids.js` and `cat-p-applications` is listed on both
+- [x] W9.0 — **Wire `cat-p-applications` to a portal form.** DONE; the gate half of the AC was written
+  later, as W9.7. `P_APPLICATIONS` is in `src/store/seed/ids.js` and `cat-p-applications` is listed on both
   `form-employee-help` and `form-technology`; all six root products are covered by a published form.
-  `grep productIds test/smoke.js` returns nothing, so the bug can return silently — see W9.7.
+  The guard is in `test/smoke.js` ("GUARD — W9.7"); `grep -c productIds test/smoke.js` → 7 on
+  2026-11-28.
 - [ ] W9.1 — General "this application is broken" subform in `src/store/seed/forms.js` — **AC:** no catalog leaf
   drills to a dead end; every item without its own intake falls back to this one. **44 items are affected, not the 29 previously
   recorded** (measured 2026-08-23 against the current seed: 226 authored items, 52 with no intake, 44 with
@@ -196,12 +202,19 @@ whole thing is live on GitHub Pages with verification gates in CI.
 ### E12 — Mockup direction, from Phil's review (2026-08-23)
 
 Twenty screens drawn and reviewed with Phil in a private artifact; six lifecycle plans and 36 screen
-specs produced by product teams. **Nothing in this epic is built.** See `docs/design/2026-08-23-*`.
+specs produced by product teams. See `docs/design/2026-08-23-*`.
 
-- [ ] W12.1 — **A `class` tier above `product`** — **AC:** `CatalogNode.type` gains `'class'`;
-  `CHILD_TYPE` stops being a 1:1 map so a product may hold categories directly and the subcategory tier
-  is optional; `ENTITIES.class` registered (proposed hue `slate`, all 18 hues are otherwise spoken for);
-  breadcrumbs collapse from the middle past four crumbs.
+**Status 2026-11-28: W12.5 is done in Products & Services, W12.1 is withdrawn, W12.6 is superseded
+by E16; the other six items are unticked.** The design record this epic cites is superseded on the
+points marked in each file — three panes, the record as a page, the class tier.
+
+- [x] W12.1 — **Withdrawn 2026-11-28** (audit R6, approved 2026-11-27; `docs/decisions.md`
+  2026-11-28). Products & Services stays Category › Sub-category › Item; `CHILD_TYPE` stays the 1:1
+  map it is and no `class` entity is registered. The specs, journeys and mockups that draw the tier
+  carry a dated note. ~~**A `class` tier above `product`** — **AC:** `CatalogNode.type` gains
+  `'class'`; `CHILD_TYPE` stops being a 1:1 map so a product may hold categories directly and the
+  subcategory tier is optional; `ENTITIES.class` registered (proposed hue `slate`, all 18 hues are
+  otherwise spoken for); breadcrumbs collapse from the middle past four crumbs.~~
 - [ ] W12.2 — **`node.ownerId` set on create and shown as inherited** — **AC:** the owner pill renders
   muted with the parent's name until set locally. The chip exists in `Catalog.jsx:930` and has never
   rendered, because no seed node carries an owner.
@@ -219,6 +232,9 @@ specs produced by product teams. **Nothing in this epic is built.** See `docs/de
 - [ ] W12.6 — **Knowledge + Learning merge into `Library`, with `Studio` as the authoring side** —
   **AC:** one module in the Content nav group; Approvals stops being a module and becomes a Workspace
   lens; nav goes from 15 items to 12.
+  **Superseded 2026-11-28 by W16.5 and W16.8** (audit R5, R8; `docs/decisions.md` 2026-11-28): Forms
+  joins Library, Approvals is a Workspace menu, and the count is W16.5's, not "15 to 12". The
+  approved module map has no separate Studio; the record does not say whether the name survives.
 - [ ] W12.7 — **Shared DS components before any area work** — `NodeCard`, `ReadinessStrip`,
   `AttachDrawer`, `DeltaPanel`, `SelectionBar`, `TraceRail` — **AC:** they exist in `src/ds` with one
   spelling each. Both critics independently flagged that every area "reuses" components that do not
@@ -231,12 +247,19 @@ specs produced by product teams. **Nothing in this epic is built.** See `docs/de
   42 = 6 + 36 and was right. Separately, "36 screen specs" in `plan.md:176` and `critiques.md:2` is
   correct for *what the critics reviewed* and wrong as a total — it drops the 6 catalog specs.
   **And the 42 do not include the Portal at all** — see W13.1, which is the larger gap.
+  **2026-11-28: not ticked, and no longer the work as written.** 166 journey screens were drawn on
+  2026-08-25 (`docs/design/mockups/`), but they follow journey steps, not the 36 undrawn specs, and
+  nobody has matched one set to the other. The specs' three-pane layouts and class-tier breadcrumbs
+  are now superseded (a dated note in each), so drawing them as written would draw superseded
+  screens. Overtaken by E16.
 
 ### E13 — From the user-journey layer (2026-08-23/24)
 
 48 journeys across 8 clusters, 370 steps, two adversarial critiques and a second pass. The full
 evidence is in `docs/design/journeys/`; the ranked backlog is
-`docs/design/journeys/2026-08-23-journey-map.md` §5. **Nothing in this epic is built.**
+`docs/design/journeys/2026-08-23-journey-map.md` §5.
+**Status 2026-11-28: partly done — ten of the sixteen items below are ticked, for work done on
+2026-08-25/26** (`grep -c '^- \[x\] W13\.' plan.md`).
 
 Ordered by **how many of the 48 journeys hit each item**, which is what the exercise measured.
 `J` = journeys hit. Items already covered by an E9/E12 work item are named rather than duplicated.
@@ -246,10 +269,17 @@ concentrate on one surface: the Portal's three highest-volume forms carry **2,28
 month** (`src/store/seed/forms.js:623`, `:641`, `:657`) and the Portal appears in **none of the 20
 drawn screens and none of the 42 screen specs**.
 
-- [ ] W13.1 — **Draw the Portal.** Door, drill, address card, intake, receipt, my-requests, Academy —
+- [x] W13.1 — **Draw the Portal.** Door, drill, address card, intake, receipt, my-requests, Academy —
   **AC:** each has a spec in `docs/design/specs/` and a drawn screen; the busiest surface in the
   product stops being the only one with no design. (J=4 as a named finding; it is the *cause* of 95
   `SCREEN NONE` steps.) Extends W12.9, which counted 36 remaining specs and did not include these.
+  **Found done 2026-11-28, as it stood on 2026-08-25:** the spec is
+  `docs/design/specs/2026-08-25-portal.md` (eight screens, headed "W13.1") and 35 portal fragments are
+  drawn in `docs/design/mockups/portal-a.html` and `portal-b.html`. Each of the seven surfaces this AC
+  names has at least one — matched by reading each fragment's text, not its rendering: door S144,
+  drill S145, address card S146, intake S148, receipt S149, My requests S150, Academy S156. It was
+  never ticked. §7 My requests and §8 the Academy of that spec are superseded on layout by the card
+  rule — see the note at its top; building them as cards is W16.9.
 - [x] W13.2 — **`LessonRecord{ knowledgeId, source, at }`, written on every read** — **AC:** reading
   an atom in the portal records `source: 'deflection'` and is **not announced to the reader**; the
   Learning rollup shows where completion came from. **This is W9.3**, and the journeys raise it from
@@ -287,6 +317,11 @@ drawn screens and none of the 42 screen specs**.
   not the sidebar. Today `src/views/Assets.jsx` has 18 `navigate(` calls and every one targets
   `'assets'`; `src/views/Projects.jsx` has 7, all `'projects'`; Business Rules' only exit is inside
   an EmptyState (`:800`) and its only inbound edge is the marketing page. (J=7+6+5.)
+  **Re-read 2026-11-28 against the rule of 2026-11-27.** "An outbound edge that is not the
+  sidebar" was written when leaving a module meant navigating. A linked record now opens as a card
+  over the current page and never by navigating to another module, so the criterion is W16.2's:
+  every reference a module prints to another module's record opens that record's card in place, and
+  no replayed path ends in another module. Carried by W16.2.
 - [x] W13.10 — **The portal has an identity** — **AC:** the requester stops being hardcoded
   (`src/views/Portal.jsx:590` — Sarah Johnson internally, Dana Whitmore externally), so a Starter
   founder's ticket is no longer filed against an Enterprise org and given an Enterprise clock.
@@ -358,6 +393,10 @@ These are what the build and Phil's live review left open.
 - [ ] W14.6 — **The push-down override model is the thinnest part of v2.** A child stores only
   overridden fields and lineage, but the three-way delta Phil chose (D3) is not built. **AC:** the
   parent updating a node a child customised resolves field by field, per artboard 14.
+  **2026-11-28:** "D3" is defined in no committed file, and "artboard 14" is in the
+  multi-company spec W14.8 says lived in a session scratchpad. That spec is not in the repo and was
+  not found on this machine. Until Phil restates the choice, this criterion cannot be checked
+  against its source. `src/views/Proposals.jsx:53` cites the same lost file ("ARTBOARDS §0.19").
 - [ ] W14.7 — **v1 and v2 are the same code.** Both build from `main`, so the "v1" URL is not the
   pre-v2 product and cannot be compared against. **AC:** either v1 is pinned to a commit and built
   from it, or the URL is retired and the comparison lives in git history. Phil compared against a
@@ -405,10 +444,14 @@ if required → item from the list → the pop-up card**, and nothing opened fro
 off the page. Nine agents mapped 596 destinations; each click path was replayed in Chrome with real
 mouse presses. Evidence and the full findings: `docs/design/2026-11-27-navigation-audit.md`.
 
-**Every item below is a RECOMMENDATION awaiting Phil's response in the review artifact (see Held).
-None is started, and none starts until he has answered it.** `R` numbers are the artifact's.
-Proposed order: W16.12 + W16.1 → W16.2 + W16.3 proved on W16.7 → W16.4 + W16.5 → modules one at a
-time (mockup before code) → W16.9 → W16.13's freeze → infrastructure.
+**Approved.** Phil answered the review artifact on the night of 2026-11-27: Approve on R1–R13, on
+all twelve rows of the module map, and on the build order (`docs/decisions.md` 2026-11-28). Phase 3
+builds them on a single-company evaluation build, and "mockup before code" does not apply to this
+phase (same entry). The contract each module is built to is `docs/playbooks/phase3-build.md`. `R`
+numbers are the artifact's.
+Approved order: W16.12 + W16.1 → W16.2 + W16.3 proved on W16.7 → W16.4 + W16.5 → modules one at a
+time → W16.9 → W16.13's freeze → infrastructure. The modules were then built in parallel overnight,
+at Phil's request (same entry).
 
 - [ ] W16.1 (R1) — **The rule is the gate, counted from the nav bar** — **AC:** `scripts/nav-replay.js`
   runs under the gate command and in CI over the full map in `docs/design/nav-audit/maps/`; misses are
@@ -429,7 +472,10 @@ time (mockup before code) → W16.9 → W16.13's freeze → infrastructure.
   Service. Supersedes W12.6's count. Touches W8.5 (the record types stay separate).
 - [ ] W16.6 (R6) — **Products & Services stays Category › Sub-category › Item; W12.1 withdrawn** —
   **AC:** the decision is recorded, W12.1 closed as withdrawn, and the screen uses those three words.
-  **Reverses `docs/decisions.md` 2026-08-23 — needs Phil's explicit word.**
+  Reverses `docs/decisions.md` 2026-08-23 — Phil's word was given 2026-11-27.
+  **2026-11-28:** the decision is recorded (`docs/decisions.md` 2026-11-28) and W12.1 is closed as
+  withdrawn. `src/views/Catalog.jsx` words the three tiers Category, Sub-category and Item (its `TIER`
+  table — read in source on `p3/integrate`, not looked at in a browser for this note).
 - [ ] W16.7 (R7) — **Both atoms open from the item, in place** — **AC:** on a Products & Services
   item the Knowledge row and the Request form row each open that atom's card over the catalog; the
   same two cards open from a service item, a ticket, a lesson and a portal form. Carries W15.2, W15.4.
@@ -453,20 +499,29 @@ time (mockup before code) → W16.9 → W16.13's freeze → infrastructure.
   `docs/design/nav-audit/rulings.md` §6 are closed or dated; the superseded "records are pages" line
   is struck from `docs/playbooks/user-journeys.md`; the freeze list (addresses, card kinds, tiers,
   module map, portal identity) is in `docs/decisions.md`. Carries W14.7.
+  **2026-11-28:** the playbook line is struck and replaced with today's rule; eight specs, nine
+  journey files and six other documents carry dated notes where a later ruling supersedes them; the
+  styleguide lists both rules; README and the design-system playbook are current. Each of the twenty
+  gaps is closed or dated in `docs/design/nav-audit/record-cleanup.md`, and its drafted text was
+  applied to this file, `docs/decisions.md`, `docs/worklog.md` and `CLAUDE.md` the same day. **Still
+  open:** G1 (the push), G17 (the lost multi-company spec), four questions for Phil (§9 of that
+  file), and **the freeze list** — addresses, card kinds, tiers, module map, portal identity — which
+  is not yet in `docs/decisions.md`.
 
 ## Held — awaiting Phil's go-ahead
 
-- **The navigation review artifact** (2026-11-27, private, built for Phil at his request). Thirteen
-  recommendations and a twelve-module target map, each with Approve / Change it / Not now and a note.
-  His answers save to the artifact's own store (collection `responses`, one document per `R…` /
-  `M-…` / `ORDER` id) — read them back with the `ArtifactData` tool at the start of the next session.
-  Not cleared for sharing; the URL is not to be sent onward:
-  `https://claude.ai/artifact/Ua2eNVrheDKn1B6JkTaRwb`
-  **What unblocks E16:** his responses there. Nothing in E16 starts before them. The repo copy of the
-  content is `docs/design/2026-11-27-navigation-audit.md`.
-- **Three local commits are still unpushed** (`3d7ece4`, `cd56c19`, `66d2192`), plus this session's.
-  E14, E15 and the record-rule gate are not on GitHub. Pushing `main` deploys to Pages, so it waits
-  for Phil's word — asked in the artifact under R13.
+- **The navigation review artifact** (2026-11-27, private, built for Phil at his request). **Answered
+  2026-11-27: Approve on all thirteen recommendations, the twelve-row module map and the build
+  order** (`docs/decisions.md` 2026-11-28; his answers are in the artifact's own store, collection
+  `responses`). It no longer blocks E16. Still not cleared for sharing; the URL is not to be sent
+  onward: `https://claude.ai/artifact/Ua2eNVrheDKn1B6JkTaRwb`
+  The repo copy of the content is `docs/design/2026-11-27-navigation-audit.md`.
+- **Nothing has been pushed since `10e6b92` (2026-08-26).** When this was written on 2026-11-28,
+  `main` was 31 commits ahead of `origin/main`, and `p3/integrate` — where every module branch is
+  merged — 70 ahead (`git rev-list --count origin/main..<branch>`; remote-tracking ref, no fetch
+  run). E14, E15, the record-rule gate, the audit and all of phase 3 are not on GitHub. Pushing
+  `main` deploys to Pages. `docs/decisions.md` 2026-11-28 ("Publishing") reads Phil's note as his
+  word to push once the gates are green and the single-company requirement is met.
 
 - **The mockup artifact** (private, 20 screens + 6 lifecycle plans) is built and shared with Phil in
   this session only. It is not cleared for wider sharing and its URL should not be sent onward:
@@ -489,10 +544,8 @@ time (mockup before code) → W16.9 → W16.13's freeze → infrastructure.
     The one to review: `https://claude.ai/code/artifact/419179d2-185a-498a-add7-3215723c3a24`
   - CRM / Client space and multi-company mode — the brief:
     `https://claude.ai/code/artifact/11b9e0d7-6092-4b42-bbea-cf7b6f5f032b`
-- **Two open naming questions.** The `class` tier needs a hue — `slate` is proposed and `slate` is
-  already `release` + `organization`, so every hue in the 18-hue map is now doubled at least once.
-  And "Library" is the applied name for the merged Knowledge + Learning module; the runners-up were
-  Courses, Learn and Knowledge, with the reasoning recorded in the artifact's closing panel.
+- **Closed 2026-11-28** (`docs/decisions.md` 2026-11-28): the hue for a `class` tier — the tier is
+  withdrawn — and "Library" as the name of the merged module, confirmed.
 
 - **v2 IS LIVE AND WAS DEMOED.** `https://pbueschel.github.io/relayhq/v2/` — Phil asked for it and
   pushed it himself, so the deployment is authorised. v1 stays at `/relayhq/` from the same build.
@@ -503,9 +556,16 @@ time (mockup before code) → W16.9 → W16.13's freeze → infrastructure.
   reviewed it and asked for changes, but has not given go. Do not send the link onward without his
   explicit word. (The app itself was authorised for Pages on 2026-08-16; it is the *pitch* that is
   held, and it sits at the same URL.)
-- **Two open questions for Phil, not blockers:** whether the portal's argument panel should come back
-  (one revert away), and whether the Service Catalog door should regain a view of the requester's work —
-  its hero panel was removed for symmetry with Get Help, so that tab now shows none.
+- **One open question for Phil, not a blocker:** whether the portal's argument panel should come back
+  (removed 2026-08-17 and open since; the decisions entry of that day called it one revert away,
+  which has not been re-checked).
+- **Asked 2026-11-28, not answered:** whether the Service Catalog door should regain a view of the
+  requester's work (open since 2026-08-17). The portal spec proposed deleting the Service Catalog tab
+  instead (2026-08-25, Rule 5); no journal records Phil confirming that, and the module map he
+  approved on 2026-11-27 keeps Service Catalog as a portal menu entry beside My requests.
+  Recommended reading, for him to confirm: closed by the module map — the requester's work has its
+  own entry. The record cleanup's other three questions — the ticket card's atoms, where the repo
+  lives, styleguide rule 11 — are in `docs/design/nav-audit/record-cleanup.md` §9, also unanswered.
 - **The landing page's hand-drawn screenshots are now out of date** (`Landing.jsx`, the three `<Shot>`
   mockups at ~363 / ~423 / ~538). They are static markup, not real components, so the E10 header rework
   could not move them — and nothing compares them to the app. They now depict a header and a list
