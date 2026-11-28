@@ -21,11 +21,13 @@
      "path": [],
      "clicks": 0,
      "lands_in": "list",
-     "expect_text": "17 people · 14 synced from Northwind directory · 2 imported · 1 entered by hand",
+     "expect_text": "17 people · 14 synced · 2 imported · 1 by hand",
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "notes": "The sidebar item lands on Internal, the first entry of the menu. The counts are the list's own."
+     "notes": "The sidebar item lands on Internal, the first entry of the menu. The counts are the list's own.",
+     "expect_hash": "#/users",
+     "expect_dialogs": 0
     },
     {
      "id": "users.view.external",
@@ -37,12 +39,14 @@
      ],
      "clicks": 1,
      "lands_in": "list",
-     "expect_text": "6 contacts at 4 organisations · 2 imported · 4 entered by hand",
+     "expect_text": "6 contacts at 4 organisations · 2 imported · 4 by hand",
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "notes": "#/users/external.",
-     "eval": "location.hash"
+     "eval": "location.hash",
+     "expect_hash": "#/users/external",
+     "expect_dialogs": 0
     },
     {
      "id": "users.view.sync",
@@ -54,12 +58,14 @@
      ],
      "clicks": 1,
      "lands_in": "list",
-     "expect_text": "Northwind directory connected",
+     "expect_text": "Northwind directory · synced Aug 16, 6:00 AM · 3 waiting",
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "notes": "#/users/sync.",
-     "eval": "location.hash"
+     "eval": "location.hash",
+     "expect_hash": "#/users/sync",
+     "expect_dialogs": 0
     },
     {
      "id": "users.view.menu-in-address",
@@ -72,7 +78,8 @@
      "expect_text": "6 contacts at 4 organisations",
      "requires": [],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
     },
     {
      "id": "users.filter.source",
@@ -88,7 +95,8 @@
      "expect_text": "2 of 17 shown",
      "requires": [],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
     },
     {
      "id": "users.filter.status",
@@ -105,7 +113,8 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "notes": "Everybody is active in the seed; the option counts say so before it is pressed."
+     "notes": "Everybody is active in the seed; the option counts say so before it is pressed.",
+     "expect_dialogs": 0
     },
     {
      "id": "users.filter.department",
@@ -121,7 +130,8 @@
      "expect_text": "4 of 17 shown",
      "requires": [],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
     },
     {
      "id": "users.filter.organisation",
@@ -137,7 +147,8 @@
      "expect_text": "2 of 6 shown",
      "requires": [],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
     },
     {
      "id": "users.filter.search",
@@ -153,7 +164,8 @@
      "expect_text": "1 of 17 shown",
      "requires": [],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
     },
     {
      "id": "users.card.employee",
@@ -169,7 +181,9 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "eval": "location.hash + ' | ' + document.querySelectorAll('[role=dialog]').length + ' dialog'"
+     "eval": "location.hash + ' | ' + document.querySelectorAll('[role=dialog]').length + ' dialog'",
+     "expect_hash": "#/users?card=person:usr-emma",
+     "expect_dialogs": 1
     },
     {
      "id": "users.card.employee.imported",
@@ -184,7 +198,9 @@
      "expect_text": "Bulk-imported from opening-roster.csv",
      "requires": [],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_hash": "card=person:usr-tom",
+     "expect_dialogs": 1
     },
     {
      "id": "users.card.employee.by-hand",
@@ -200,7 +216,9 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "eval": "document.querySelector('[role=dialog]').innerText.includes('Emma Williams') ? 'names who entered her' : 'does not say who'"
+     "eval": "document.querySelector('[role=dialog]').innerText.includes('Emma Williams') ? 'names who entered her' : 'does not say who'",
+     "expect_hash": "card=person:usr-priya",
+     "expect_dialogs": 1
     },
     {
      "id": "users.card.employee.owned-fields",
@@ -212,13 +230,14 @@
      ],
      "clicks": 1,
      "lands_in": "card",
-     "expect_text": "The directory owns",
+     "expect_text": "Directory owns",
      "requires": [
       "scroll"
      ],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "eval": "[...document.querySelectorAll('[role=dialog] [aria-label^=\"Managed by\"]')].length + ' locks on the facts'"
+     "eval": "[...document.querySelectorAll('[role=dialog] [aria-label^=\"Managed by\"]')].length + ' locks on the facts'",
+     "expect_dialogs": 1
     },
     {
      "id": "users.card.employee.origin",
@@ -235,7 +254,8 @@
       "scroll"
      ],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 1
     },
     {
      "id": "users.card.customer",
@@ -252,7 +272,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "notes": "Single-company build: the organisation is named in words, never a link into Companies.",
-     "eval": "location.hash + ' | organisation is a link: ' + [...document.querySelectorAll('[role=dialog] button')].some(b => /Lumen Retail Group/.test(b.innerText))"
+     "eval": "location.hash + ' | organisation is a link: ' + [...document.querySelectorAll('[role=dialog] button')].some(b => /Lumen Retail Group/.test(b.innerText))",
+     "expect_hash": "#/users/external?card=person:con-1",
+     "expect_dialogs": 1
     },
     {
      "id": "users.card.customer.imported",
@@ -267,7 +289,9 @@
      "expect_text": "Bulk-imported from customer-admins.csv",
      "requires": [],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_hash": "card=person:con-2",
+     "expect_dialogs": 1
     },
     {
      "id": "users.card.deep-link",
@@ -280,7 +304,8 @@
      "expect_text": "Their id there",
      "requires": [],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 1
     },
     {
      "id": "users.card.missing",
@@ -293,7 +318,8 @@
      "expect_text": "No such person",
      "requires": [],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 1
     },
     {
      "id": "users.card.over-another-page",
@@ -308,7 +334,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "notes": "Opened by address over My Workspace; the path does not change.",
-     "eval": "location.hash"
+     "eval": "location.hash",
+     "expect_hash": "#/workspace?card=person:con-1",
+     "expect_dialogs": 1
     },
     {
      "id": "users.link.manager",
@@ -326,7 +354,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "location.hash",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=person:usr-admin",
+     "expect_dialogs": 1
     },
     {
      "id": "users.link.back",
@@ -345,7 +375,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "location.hash",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=person:usr-emma",
+     "expect_dialogs": 1
     },
     {
      "id": "users.link.location",
@@ -363,7 +395,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "location.hash",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=location:loc-chi",
+     "expect_dialogs": 1
     },
     {
      "id": "users.link.asset",
@@ -383,7 +417,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "location.hash",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=asset:ast-lt-0180",
+     "expect_dialogs": 1
     },
     {
      "id": "users.link.ticket.assigned",
@@ -403,7 +439,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "location.hash",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=ticket:tkt-4812",
+     "expect_dialogs": 1
     },
     {
      "id": "users.link.approval",
@@ -423,7 +461,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "location.hash",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=approval:apr-6",
+     "expect_dialogs": 1
     },
     {
      "id": "users.link.task",
@@ -443,7 +483,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "location.hash",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=task:tsk-crm-05",
+     "expect_dialogs": 1
     },
     {
      "id": "users.link.queue",
@@ -463,7 +505,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "location.hash",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=queue:queue-it",
+     "expect_dialogs": 1
     },
     {
      "id": "users.link.learning",
@@ -483,7 +527,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "location.hash",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=learner:usr-emma",
+     "expect_dialogs": 1
     },
     {
      "id": "users.link.seat",
@@ -503,7 +549,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "location.hash",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=asset:lic-github",
+     "expect_dialogs": 1
     },
     {
      "id": "users.link.ticket.raised",
@@ -523,7 +571,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "location.hash",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=ticket:tkt-4813",
+     "expect_dialogs": 1
     },
     {
      "id": "users.link.reports",
@@ -543,7 +593,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "location.hash",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=person:usr-sam",
+     "expect_dialogs": 1
     },
     {
      "id": "users.link.import-runner",
@@ -563,7 +615,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "location.hash",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=person:usr-admin",
+     "expect_dialogs": 1
     },
     {
      "id": "users.link.customer.sla",
@@ -581,7 +635,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "location.hash",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users/external?card=sla:sla-enterprise",
+     "expect_dialogs": 1
     },
     {
      "id": "users.link.customer.ticket",
@@ -601,7 +657,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "location.hash",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users/external?card=ticket:tkt-4801",
+     "expect_dialogs": 1
     },
     {
      "id": "users.link.customer.learning",
@@ -621,7 +679,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "location.hash",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users/external?card=learner:con-1",
+     "expect_dialogs": 1
     },
     {
      "id": "users.link.customer.entered-by",
@@ -639,7 +699,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "location.hash",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users/external?card=person:usr-lisa",
+     "expect_dialogs": 1
     },
     {
      "id": "users.link.customer.company-mc",
@@ -658,7 +720,9 @@
      "evidence": "src/views/Users.jsx",
      "notes": "?mc=1 only. The replayer reads the start module as 'home' for a ?mc=1 start; the hash in the eval is the proof.",
      "eval": "location.hash",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users/external?card=company:org-lumen",
+     "expect_dialogs": 1
     },
     {
      "id": "users.link.row-manager",
@@ -675,7 +739,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "notes": "Lisa Park is named as manager on Devon Okafor's row before her own row; either press opens her card.",
-     "eval": "location.hash"
+     "eval": "location.hash",
+     "expect_hash": "#/users?card=person:usr-lisa",
+     "expect_dialogs": 1
     },
     {
      "id": "users.edit.by-hand",
@@ -695,7 +761,8 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "[...document.querySelectorAll('main tr')].some(r => /Priya Raman/.test(r.innerText) && /Engineer, Platform/.test(r.innerText)) ? 'the list behind shows the stored title' : 'NOT stored'",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 1
     },
     {
      "id": "users.edit.imported",
@@ -714,7 +781,8 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 1
     },
     {
      "id": "users.edit.customer",
@@ -733,7 +801,8 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 1
     },
     {
      "id": "users.edit.managed-refuses",
@@ -753,7 +822,8 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "(document.querySelector('[role=dialog] input[aria-label=Title]').readOnly ? 'read-only' : 'EDITABLE') + ' | value ' + document.querySelector('[role=dialog] input[aria-label=Title]').value + ' | typed text on screen: ' + document.body.innerText.includes('Hacked')",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 1
     },
     {
      "id": "users.edit.kept-here",
@@ -773,7 +843,8 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 1
     },
     {
      "id": "users.edit.manager",
@@ -793,7 +864,8 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "[...document.querySelectorAll('main tr')].some(r => /Priya Raman/.test(r.innerText) && /Mike Chen/.test(r.innerText)) ? 'stored' : 'NOT stored'",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 1
     },
     {
      "id": "users.edit.status",
@@ -811,7 +883,8 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 1
     },
     {
      "id": "users.edit.status-managed",
@@ -827,7 +900,8 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "eval": "document.querySelector('[role=dialog] [aria-label^=\"Status:\"]') ? 'HAS a status picker' : 'no status picker'"
+     "eval": "document.querySelector('[role=dialog] [aria-label^=\"Status:\"]') ? 'HAS a status picker' : 'no status picker'",
+     "expect_dialogs": 1
     },
     {
      "id": "users.note.save",
@@ -851,7 +925,8 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "'stored note: ' + document.querySelector('[role=dialog] textarea').value",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 1
     },
     {
      "id": "users.note.discard",
@@ -874,7 +949,8 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "'stored note: [' + document.querySelector('[role=dialog] textarea').value + ']'",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 1
     },
     {
      "id": "users.note.not-saved-yet",
@@ -894,7 +970,8 @@
      ],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 1
     },
     {
      "id": "users.add.draft",
@@ -910,7 +987,9 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "eval": "location.hash"
+     "eval": "location.hash",
+     "expect_hash": "#/users?card=person:new",
+     "expect_dialogs": 1
     },
     {
      "id": "users.add.create",
@@ -929,12 +1008,14 @@
      ],
      "clicks": 5,
      "lands_in": "card",
-     "expect_text": "18 people · 14 synced from Northwind directory · 2 imported · 2 entered by hand",
+     "expect_text": "18 people · 14 synced · 2 imported · 2 by hand",
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "location.hash.replace(/usr-[a-z0-9]+/, 'usr-<new>') + ' | ' + (document.querySelector('[role=dialog]').innerText.includes('Entered by hand') ? 'card says entered by hand' : 'card does NOT say')",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=person:usr-",
+     "expect_dialogs": 1
     },
     {
      "id": "users.add.nothing-until-create",
@@ -953,7 +1034,8 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 0
     },
     {
      "id": "users.add.duplicate-email",
@@ -973,7 +1055,8 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 1
     },
     {
      "id": "users.add.contact",
@@ -991,12 +1074,14 @@
      ],
      "clicks": 6,
      "lands_in": "card",
-     "expect_text": "7 contacts at 4 organisations · 2 imported · 5 entered by hand",
+     "expect_text": "7 contacts at 4 organisations · 2 imported · 5 by hand",
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "['Enterprise plan', 'Enterprise — 24×7', 'Entered by hand'].map(x => x + ': ' + document.querySelector('[role=dialog]').innerText.includes(x)).join(' | ')",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users/external?card=person:con-",
+     "expect_dialogs": 1
     },
     {
      "id": "users.import.open",
@@ -1011,7 +1096,8 @@
      "expect_text": "Paste rows or choose a CSV file",
      "requires": [],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 1
     },
     {
      "id": "users.import.preview",
@@ -1028,7 +1114,8 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 1
     },
     {
      "id": "users.import.preview.update",
@@ -1045,7 +1132,8 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 1
     },
     {
      "id": "users.import.preview.managed",
@@ -1062,7 +1150,8 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 1
     },
     {
      "id": "users.import.preview.reasons",
@@ -1082,7 +1171,8 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "['No name', 'Same email as row 2', 'Already here, and nothing in this row differs'].map(x => x + ': ' + document.querySelector('[role=dialog]').innerText.includes(x)).join(' | ')",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 1
     },
     {
      "id": "users.import.paste",
@@ -1100,7 +1190,8 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 1
     },
     {
      "id": "users.import.bad-header",
@@ -1118,7 +1209,8 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 1
     },
     {
      "id": "users.import.run",
@@ -1136,7 +1228,8 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 1
     },
     {
      "id": "users.import.done",
@@ -1151,11 +1244,12 @@
      ],
      "clicks": 4,
      "lands_in": "list",
-     "expect_text": "19 people · 14 synced from Northwind directory · 4 imported · 1 entered by hand",
+     "expect_text": "19 people · 14 synced · 4 imported · 1 by hand",
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 0
     },
     {
      "id": "users.import.created-card",
@@ -1175,7 +1269,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "location.hash.replace(/usr-[a-z0-9]+/, 'usr-<new>') + ' | ' + document.querySelectorAll('[role=dialog]').length + ' dialog'",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=person:usr-",
+     "expect_dialogs": 1
     },
     {
      "id": "users.import.updated-card",
@@ -1197,7 +1293,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "document.querySelector('[role=dialog]').innerText.includes('Senior Account Executive') ? 'title updated' : 'title NOT updated'",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=person:usr-tom",
+     "expect_dialogs": 1
     },
     {
      "id": "users.import.managed-untouched",
@@ -1217,7 +1315,8 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 1
     },
     {
      "id": "users.import.filter",
@@ -1238,7 +1337,8 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 0
     },
     {
      "id": "users.import.external",
@@ -1256,7 +1356,8 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 1
     },
     {
      "id": "users.import.external.domain",
@@ -1273,7 +1374,8 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_dialogs": 1
     },
     {
      "id": "users.sync.prototype",
@@ -1288,7 +1390,8 @@
      "expect_text": "nothing on this page contacts an identity provider",
      "requires": [],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
     },
     {
      "id": "users.sync.saml.read",
@@ -1306,7 +1409,8 @@
      ],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "eval": "['Entity ID', 'https://northwind.relayhq.example/saml/metadata', 'https://directory.northwind.example/apps/relayhq/metadata.xml', 'NameID (persistent)'].map(x => x + ': ' + document.body.innerText.toLowerCase().includes(x.toLowerCase())).join(' | ')"
+     "eval": "['Entity ID', 'https://northwind.relayhq.example/saml/metadata', 'https://directory.northwind.example/apps/relayhq/metadata.xml', 'NameID (persistent)'].map(x => x + ': ' + document.body.innerText.toLowerCase().includes(x.toLowerCase())).join(' | ')",
+     "expect_dialogs": 0
     },
     {
      "id": "users.sync.saml.certificate",
@@ -1324,7 +1428,8 @@
      ],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "eval": "['CN=Northwind directory SAML signing', '4F:9A:21', 'Oct 2, 2026'].map(x => x + ': ' + document.body.innerText.includes(x)).join(' | ')"
+     "eval": "['CN=Northwind directory SAML signing', '4F:9A:21', 'Oct 2, 2026'].map(x => x + ': ' + document.body.innerText.includes(x)).join(' | ')",
+     "expect_dialogs": 0
     },
     {
      "id": "users.sync.saml.edit",
@@ -1344,7 +1449,8 @@
       "scroll"
      ],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
     },
     {
      "id": "users.sync.scim.read",
@@ -1362,7 +1468,8 @@
      ],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "eval": "/•{8,}k7Qd/.test(document.body.innerText) ? 'token masked, tail k7Qd' : 'token NOT masked'"
+     "eval": "/•{8,}k7Qd/.test(document.body.innerText) ? 'token masked, tail k7Qd' : 'token NOT masked'",
+     "expect_dialogs": 0
     },
     {
      "id": "users.sync.scim.rotate",
@@ -1382,7 +1489,8 @@
      ],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "eval": "(() => { const t = (document.body.innerText.match(/rhq_scim_[A-Za-z0-9]{32}/) || [''])[0]; return t ? 'tail kept: ' + new RegExp('•{8,}' + t.slice(-4)).test(document.body.innerText) : 'no token shown'; })()"
+     "eval": "(() => { const t = (document.body.innerText.match(/rhq_scim_[A-Za-z0-9]{32}/) || [''])[0]; return t ? 'tail kept: ' + new RegExp('•{8,}' + t.slice(-4)).test(document.body.innerText) : 'no token shown'; })()",
+     "expect_dialogs": 0
     },
     {
      "id": "users.sync.scim.rotate.keep",
@@ -1402,7 +1510,8 @@
      ],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "eval": "/•{8,}k7Qd/.test(document.body.innerText) ? 'token unchanged' : 'token CHANGED'"
+     "eval": "/•{8,}k7Qd/.test(document.body.innerText) ? 'token unchanged' : 'token CHANGED'",
+     "expect_dialogs": 0
     },
     {
      "id": "users.sync.mapping.read",
@@ -1420,7 +1529,8 @@
      ],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "eval": "document.querySelectorAll('main table tbody tr').length + ' mapping rows'"
+     "eval": "document.querySelectorAll('main table tbody tr').length + ' mapping rows'",
+     "expect_dialogs": 0
     },
     {
      "id": "users.sync.mapping.owner",
@@ -1439,7 +1549,8 @@
       "scroll"
      ],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
     },
     {
      "id": "users.sync.mapping.unlocks",
@@ -1463,7 +1574,9 @@
      ],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users/sync?card=person:usr-sam",
+     "expect_dialogs": 1
     },
     {
      "id": "users.sync.groups.read",
@@ -1480,7 +1593,8 @@
       "scroll"
      ],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
     },
     {
      "id": "users.sync.groups.add",
@@ -1500,7 +1614,8 @@
       "scroll"
      ],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
     },
     {
      "id": "users.sync.customers",
@@ -1518,7 +1633,8 @@
      ],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "eval": "[...document.querySelectorAll('main *')].filter(e => e.children.length === 0 && e.innerText === 'Not connected').length + ' organisations, none connected'"
+     "eval": "[...document.querySelectorAll('main *')].filter(e => e.children.length === 0 && e.innerText === 'Not connected').length + ' organisations, none connected'",
+     "expect_dialogs": 0
     },
     {
      "id": "users.sync.waiting.joiner",
@@ -1533,7 +1649,8 @@
      "expect_text": "Will be created: Product Designer · Product · reports to Mike Chen · New York Office · role Requester",
      "requires": [],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
     },
     {
      "id": "users.sync.waiting.change",
@@ -1548,7 +1665,8 @@
      "expect_text": "Title: Support Agent (new) → Support Agent",
      "requires": [],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
     },
     {
      "id": "users.sync.waiting.leaver",
@@ -1563,7 +1681,8 @@
      "expect_text": "Nothing of theirs will be moved: 2 units still held · 1 open ticket still assigned",
      "requires": [],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
     },
     {
      "id": "users.sync.waiting.person",
@@ -1580,7 +1699,9 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "eval": "location.hash"
+     "eval": "location.hash",
+     "expect_hash": "#/users/sync?card=person:usr-devon",
+     "expect_dialogs": 1
     },
     {
      "id": "users.sync.run",
@@ -1597,7 +1718,8 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "eval": "['Created Aisha Rahman', 'Updated Sam Whitfield', 'Deactivated Devon Okafor', 'No request was sent anywhere', 'nothing waiting'].map(x => x + ': ' + document.body.innerText.includes(x)).join(' | ')"
+     "eval": "['Created Aisha Rahman', 'Updated Sam Whitfield', 'Deactivated Devon Okafor', 'No request was sent anywhere', 'nothing waiting'].map(x => x + ': ' + document.body.innerText.includes(x)).join(' | ')",
+     "expect_dialogs": 0
     },
     {
      "id": "users.sync.joiner",
@@ -1616,7 +1738,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "location.hash + ' | ' + ['Mike Chen', 'New York Office', 'nwd-00431'].map(x => x + ': ' + document.querySelector('[role=dialog]').innerText.includes(x)).join(' | ')",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users/sync?card=person:usr-aisha",
+     "expect_dialogs": 1
     },
     {
      "id": "users.sync.mover",
@@ -1635,7 +1759,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "location.hash",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users/sync?card=person:usr-sam",
+     "expect_dialogs": 1
     },
     {
      "id": "users.sync.leaver",
@@ -1654,7 +1780,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "['2 units still held', '1 open ticket still assigned', '2 queues still list them', '1 customer account still theirs', 'Still attached', 'Northwind directory reported them inactive'].map(x => x + ': ' + document.querySelector('[role=dialog]').innerText.toLowerCase().includes(x.toLowerCase())).join(' | ')",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users/sync?card=person:usr-devon",
+     "expect_dialogs": 1
     },
     {
      "id": "users.sync.leaver.unit",
@@ -1676,7 +1804,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "location.hash",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users/sync?card=asset:ast-lt-0163",
+     "expect_dialogs": 1
     },
     {
      "id": "users.sync.leaver.ticket",
@@ -1698,7 +1828,9 @@
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "eval": "location.hash",
-     "hold_ms": 120
+     "hold_ms": 120,
+     "expect_hash": "#/users/sync?card=ticket:tkt-4802",
+     "expect_dialogs": 1
     },
     {
      "id": "users.sync.log",
@@ -1717,7 +1849,8 @@
      ],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "eval": "document.body.innerText.includes('1 created · 1 updated · 1 deactivated') ? 'log tallies 1 created · 1 updated · 1 deactivated' : 'no tally'"
+     "eval": "document.body.innerText.includes('1 created · 1 updated · 1 deactivated') ? 'log tallies 1 created · 1 updated · 1 deactivated' : 'no tally'",
+     "expect_dialogs": 0
     },
     {
      "id": "users.sync.again",
@@ -1734,7 +1867,8 @@
      "expect_text": "nothing was waiting, so nobody was changed",
      "requires": [],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
     },
     {
      "id": "users.sync.counts",
@@ -1748,10 +1882,12 @@
      ],
      "clicks": 3,
      "lands_in": "list",
-     "expect_text": "18 people · 15 synced from Northwind directory · 2 imported · 1 entered by hand",
+     "expect_text": "18 people · 15 synced · 2 imported · 1 by hand",
      "requires": [],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_hash": "#/users/internal",
+     "expect_dialogs": 0
     },
     {
      "id": "users.sync.deprovisioned-filter",
@@ -1770,7 +1906,8 @@
      "expect_text": "1 of 18 shown",
      "requires": [],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
     },
     {
      "id": "users.sync.log.filter",
@@ -1789,7 +1926,8 @@
       "scroll"
      ],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
     },
     {
      "id": "users.sync.log.search",
@@ -1808,7 +1946,8 @@
       "scroll"
      ],
      "probe": true,
-     "evidence": "src/views/Users.jsx"
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
     },
     {
      "id": "users.sync.log.person",
@@ -1828,7 +1967,26 @@
      ],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "eval": "location.hash"
+     "eval": "location.hash",
+     "expect_hash": "#/users/sync?card=person:usr-nadia",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.card.record-rule",
+     "name": "The row test/record-rule.js presses opens a card",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Sarah Johnson"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Bulk-imported from opening-roster.csv",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_hash": "#/users?card=person:usr-sarah",
+     "expect_dialogs": 1
     }
    ]
   }

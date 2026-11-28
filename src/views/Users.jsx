@@ -206,6 +206,21 @@ function uniq(list) {
   return [...new Set(list)];
 }
 
+/** "Phone", "Phone and Location", "Phone, Location and Notes". */
+function listOf(words) {
+  if (words.length < 2) return words.join('');
+  return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+}
+
+/** Short, for a header that must not truncate: the demo's own year is left out. */
+function fmtShort(value) {
+  const d = parseDate(value);
+  if (!d) return '—';
+  const sameYear = d.getFullYear() === NOW.getFullYear();
+  const day = d.toLocaleDateString('en-US', sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
+  return `${day}, ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+}
+
 const byName = (x, y) => String(x.name || '').localeCompare(String(y.name || ''));
 
 /** A token that has never left this browser. Shown once; only its tail is kept. */
@@ -400,7 +415,7 @@ function LinkGroup({ label, icon: Icon, empty, children }) {
   const any = React.Children.toArray(children).length > 0;
   return (
     <div className="flex items-start gap-2 flex-wrap">
-      <span className={cx('flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider w-36 flex-shrink-0 pt-1',
+      <span className={cx('flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider w-40 flex-shrink-0 pt-1 whitespace-nowrap',
         t.textMuted)}>
         {Icon && <Icon size={ICON.sm} className="flex-shrink-0" />} {label}
       </span>
@@ -540,13 +555,13 @@ function PeopleMenu({ audience, db, menu }) {
     ? joinDots([
       `${plural(people.length, 'contact')} at ${plural(uniq(people.map(p => p.orgId)).length, 'organisation')}`,
       `${count('import')} imported`,
-      `${count('manual')} entered by hand`,
+      `${count('manual')} by hand`,
     ])
     : joinDots([
       plural(people.length, 'person', 'people'),
-      `${count('idp')} synced from ${provider?.name || 'a directory'}`,
+      `${count('idp')} synced`,
       `${count('import')} imported`,
-      `${count('manual')} entered by hand`,
+      `${count('manual')} by hand`,
     ]);
 
   const columns = external
@@ -999,7 +1014,7 @@ function WhoFields({ person, db, external, org, hue, refused, onRefuse }) {
       {refused && (
         <Banner accent={IDP_HUE} icon={Lock} title={`${refused.label} is managed by ${refused.provider}`}>
           Change it in the directory and it arrives here on the next sync.
-          {kept.length > 0 && ` RelayHQ keeps ${kept.join(', ')} for this person, and those edit here.`}
+          {kept.length > 0 && ` RelayHQ keeps ${listOf(kept)} for this person, and ${kept.length === 1 ? 'that edits' : 'those edit'} here.`}
         </Banner>
       )}
     </div>
@@ -1085,7 +1100,7 @@ function SourceStory({ person, db }) {
 
       {source === 'idp' && (
         <div className="space-y-2">
-          <LinkGroup label="The directory owns" icon={Lock} empty="Nothing — every field is kept here.">
+          <LinkGroup label="Directory owns" icon={Lock} empty="Nothing — every field is kept here.">
             {ownedLabels.map(l => <Chip key={l} accent={IDP_HUE} icon={Lock}>{l}</Chip>)}
           </LinkGroup>
           <LinkGroup label="Kept here" icon={Pencil} empty="Nothing — the directory owns every field.">
@@ -1481,8 +1496,8 @@ function ImportDialog({ audience, db, onClose }) {
               {fileName && <Chip accent="amber" icon={FileSpreadsheet} onRemove={() => { setFileName(null); setText(''); }}>{fileName}</Chip>}
             </div>
             {fileProblem && <Banner accent="red" icon={AlertTriangle}>{fileProblem}</Banner>}
-            <Textarea rows={5} accent={hue} aria-label="Rows to import" value={text} spellCheck={false}
-              className="font-mono"
+            <Textarea rows={5} accent={hue} aria-label="Rows to import" value={text} spellCheck={false} wrap="off"
+              className="font-mono whitespace-pre"
               placeholder={`${columns.join(',')}\n…paste rows here`}
               onChange={(e) => { setText(e.target.value); if (fileName) setFileName(null); }} />
             {parsed.error && <Banner accent="red" icon={AlertTriangle}>{parsed.error}</Banner>}
@@ -1530,7 +1545,7 @@ function ImportRow({ row }) {
       <span className="w-20 flex-shrink-0"><Chip accent={meta.accent} icon={meta.icon}>{meta.label}</Chip></span>
       <div className="min-w-0 flex-1">
         <p className={cx('text-sm font-medium truncate', row.verdict === 'skip' ? t.textSecondary : t.text)}>
-          {row.name || 'No name'}
+          {row.name || '—'}
           <span className={cx('font-normal text-xs ml-2', t.textMuted)}>{row.email}</span>
         </p>
         {row.verdict === 'create' && (
@@ -1660,9 +1675,9 @@ function SyncMenu({ db, menu }) {
         title="Users"
         subtitle={provider
           ? joinDots([
-            `${provider.name} ${provider.status === 'connected' ? 'connected' : provider.status}`,
-            `last sync ${fmtDateTime(provider.scim?.lastSyncAt)}`,
-            plan.length ? `${plural(plan.length, 'change')} waiting` : 'nothing waiting',
+            provider.name,
+            `synced ${fmtShort(provider.scim?.lastSyncAt)}`,
+            plan.length ? `${plan.length} waiting` : 'nothing waiting',
           ])
           : 'No identity provider is connected'}
         nav={menu}
