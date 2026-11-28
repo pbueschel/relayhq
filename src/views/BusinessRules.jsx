@@ -4,15 +4,15 @@ import {
   Play, Check, X, AlertTriangle, CornerDownRight, Users, Clock, Zap,
   ArrowRight, Tag, Bell, UserPlus, ListChecks, Workflow, Flag, Layers, FlaskConical,
   Building2, User, Target, Hourglass, Split, ShieldCheck, SkipForward, Ban,
-  FileQuestion, Folder, Gauge, Send,
+  FileQuestion, Gauge, Send, ArrowUpRight,
 } from 'lucide-react';
 import {
-  useTheme, cx, ACCENT_HUES, ICON, DENSITY, PRIORITY, priorityMeta, ENTITIES,
+  useTheme, cx, ACCENT_HUES, ICON, DENSITY, PRIORITY, priorityMeta, statusMeta, ENTITIES,
   Button, IconButton, IconTile, Chip, ChipGroup, StatusPill, PriorityFlag,
-  Avatar, AvatarStack, EmptyState, Card, Panel, Section, GroupLabel, ListRow, Stat,
+  Avatar, AvatarStack, EmptyState, Card, Section, GroupLabel, ListRow, Stat,
   Banner, Divider,
   Field, Input, Textarea, Select, Checkbox, Toggle, TileGroup, SearchInput,
-  Modal, ConfirmDelete,
+  Modal,
   SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
@@ -26,7 +26,10 @@ import {
   resolveApprovers, describeApprover, startApproval, progress,
 } from '@/lib/approvals.js';
 import { runRules } from '@/lib/rules.js';
-import { navigate } from '@/lib/router.js';
+import { resolveSlaPolicy } from '@/lib/sla.js';
+import { useMultiCompany } from '@/lib/tenancy.js';
+import { navigate, openCard, closeCard } from '@/lib/router.js';
+import { CardMissing } from '@/cards/CardHost.jsx';
 import { Q, USR, SF, CAT } from '@/store/seed/ids.js';
 
 /**
@@ -43,8 +46,21 @@ import { Q, USR, SF, CAT } from '@/store/seed/ids.js';
  * to import another. Same function, same output, one home.
  *
  * Routing is derived, never authored here. One source of truth: a request form's
- * routing.queueId. The Routing tab walks the catalog and reports what that
+ * routing.queueId. The Routing list walks the catalog and reports what that
  * produces, so the two can never drift.
+ *
+ * PHASE 3 (audit 2026-11-27, R10). Five kinds of record sit behind this one nav
+ * item, and they used to open three different ways — a row click, a pencil
+ * icon, or not at all. Now:
+ *   - the menu (click two) is Queues · Routing · Rules · Approval policies · SLA,
+ *     at #/rules/<queues|routing|rules|approvals|sla>;
+ *   - every row on every list opens its record's card on a plain click;
+ *   - a record's address is ?card=queue:<id> | rule:<id> | policy:<id> | sla:<id>,
+ *     so the rest of the product can link to "the policy" or "the queue";
+ *   - each card is ONE scroll in the ticket card's anatomy — name → when → then →
+ *     test — with no second row of tabs, and it edits in place.
+ * The four cards are named exports (QueueCard, RuleCard, PolicyCard, SlaCard),
+ * mounted by src/cards/CardHost.jsx. This file mounts no record modal itself.
  */
 
 /* ==================================================================== *
@@ -55,9 +71,10 @@ import { Q, USR, SF, CAT } from '@/store/seed/ids.js';
  * every "New …" action in this module. Read by ModuleHeader and Button variant="grad". */
 const MODULE = 'rules';
 
-/* Entity accents come from the ENTITIES registry, never restated as literals —
- * a queue is the same colour here as it is in the sidebar and on a ticket. */
-const TABS = [
+/* The module's menu. Entity accents come from the ENTITIES registry, never
+ * restated as literals — a queue is the same colour here as it is in the sidebar
+ * and on a ticket. */
+const MENU = [
   { value: 'queues',    label: 'Queues',            icon: Inbox,  accent: ENTITIES.queue.hue },
   { value: 'routing',   label: 'Routing',           icon: Route,  accent: ENTITIES.subform.hue },
   { value: 'rules',     label: 'Rules',             icon: Filter, accent: ENTITIES.rule.hue },
@@ -79,7 +96,7 @@ const TRIGGERS = [
 
 const TRIGGER_BY_VALUE = TRIGGERS.reduce((acc, t) => { acc[t.value] = t; return acc; }, {});
 
-/** Queue audience — the three values the queue editor writes, spelled once. */
+/** Queue audience — the three values the queue card writes, spelled once. */
 const AUDIENCES = [
   { value: 'internal', label: 'Internal staff' },
   { value: 'external', label: 'Customers' },
@@ -122,6 +139,16 @@ const FIELD_GROUPS = FIELDS.reduce((acc, f) => {
 const clone = (v) => JSON.parse(JSON.stringify(v ?? null));
 const uniq = (list) => Array.from(new Set(list.filter(Boolean)));
 const isGroupNode = (n) => n && Array.isArray(n.rows);
+const joinDots = (parts) => parts.filter(Boolean).join(' · ');
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+/** 1 → 1st, 2 → 2nd, 11 → 11th. A rule's place in the run is an ordinal. */
+const ordinal = (n) => {
+  const tail = n % 100;
+  if (tail >= 11 && tail <= 13) return `${n}th`;
+  return `${n}${['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
+};
+/** A ticket that is resolved or closed is no longer waiting on anybody. */
+const isDone = (status) => ['done', 'closed'].includes(statusMeta(status).group);
 
 function moveIn(list, index, delta) {
   const next = list.slice();
@@ -259,6 +286,8 @@ function useRulesData() {
   const subforms = useStore((s) => s.subforms) || [];
   const catalog = useStore((s) => s.catalog) || [];
   const automations = useStore((s) => s.automations) || [];
+  const serviceItems = useStore((s) => s.serviceItems) || [];
+  const serviceCategories = useStore((s) => s.serviceCategories) || [];
   const settings = useStore((s) => s.settings) || {};
 
   const options = useMemo(() => ({
@@ -270,7 +299,12 @@ function useRulesData() {
     policies: policies.map((p) => ({ value: p.id, label: p.name })),
     automations: automations.map((a) => ({ value: a.id, label: a.name })),
     roles: uniq(directory.map((p) => p.role)).map((r) => ({ value: r, label: r })),
-  }), [queues, subforms, catalog, directory, policies, automations]);
+    /* `Service item` and `Service category` are condition fields with
+     * `optionsFrom` these two, and neither was ever loaded — so a rule keyed on
+     * a service category offered an empty picker and read back as a raw id. */
+    serviceItems: serviceItems.map((x) => ({ value: x.id, label: x.name })),
+    serviceCategories: serviceCategories.map((x) => ({ value: x.id, label: x.name })),
+  }), [queues, subforms, catalog, directory, policies, automations, serviceItems, serviceCategories]);
 
   return { queues, rules, policies, slas, directory, subforms, catalog, automations, settings, options };
 }
@@ -283,11 +317,11 @@ function optionsForField(field, options) {
 }
 
 /* ==================================================================== *
- * Root
+ * Root — the menu
  * ==================================================================== */
 
 export default function BusinessRules({ route }) {
-  const sub = TABS.some((t) => t.value === route?.sub) ? route.sub : 'queues';
+  const sub = MENU.some((m) => m.value === route?.sub) ? route.sub : 'queues';
   const data = useRulesData();
   const routing = useMemo(() => deriveRouting(data.catalog, data.subforms), [data.catalog, data.subforms]);
 
@@ -300,31 +334,265 @@ export default function BusinessRules({ route }) {
   };
 
   /**
-   * These stay SubTabs. They switch WHAT you are looking at — queues, routing,
-   * rules, policies, clocks — not how one collection is drawn, which is the job
-   * a lens does. So they ride centred in the header's first row as its `nav`,
-   * and each tab owns the rest of the header: its own primary action, its own
-   * scoped search, and the filters that make sense for the records it lists.
+   * THE MENU — click two, and the only thing that changes which list is showing.
+   * It switches WHAT you are looking at — queues, routing, rules, policies,
+   * clocks — so it rides centred in the header's first row, and each list owns
+   * the rest of the header: its own primary action, its own scoped search, and
+   * the filters that make sense for the records it lists.
    *
    * `inline` because a header nav is 30px and must shrink by scrolling — the
-   * standalone bar cannot shrink at all, so the last tab would be clipped away.
+   * standalone bar cannot shrink at all, so the last entry would be clipped away.
    */
-  const tabs = (
+  const menu = (
     <SubTabs
       value={sub}
       onChange={(v) => navigate('rules', v)}
-      items={TABS.map((x) => ({ ...x, count: counts[x.value] }))}
+      items={MENU.map((x) => ({ ...x, count: counts[x.value] }))}
       inline
     />
   );
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
-      {sub === 'queues' && <QueuesTab data={data} routing={routing} tabs={tabs} />}
-      {sub === 'routing' && <RoutingTab data={data} routing={routing} tabs={tabs} />}
-      {sub === 'rules' && <RulesTab data={data} tabs={tabs} />}
-      {sub === 'approvals' && <PoliciesTab data={data} tabs={tabs} />}
-      {sub === 'sla' && <SlaTab data={data} tabs={tabs} />}
+      {sub === 'queues' && <QueuesMenu data={data} routing={routing} menu={menu} />}
+      {sub === 'routing' && <RoutingMenu data={data} routing={routing} menu={menu} />}
+      {sub === 'rules' && <RulesMenu data={data} menu={menu} />}
+      {sub === 'approvals' && <PoliciesMenu data={data} menu={menu} />}
+      {sub === 'sla' && <SlaMenu data={data} menu={menu} />}
+    </div>
+  );
+}
+
+/* ==================================================================== *
+ * THE CARD — one anatomy for a queue, a rule, an approval policy and an SLA
+ *
+ * Every record in this module opens as the card the ticket established: tinted
+ * header · a strip saying where the record stands, with its own actions · the
+ * body as ONE SCROLL of stacked blocks, name → when → then → test · a footer
+ * with one primary action. Nothing sits behind a second row of tabs.
+ *
+ * READ FIRST, EDIT IN PLACE. A card opens on a record you can read, and every
+ * control on it writes straight through to the store, the way the ticket card
+ * does. There is no draft, no Save, and nothing to lose by pressing outside.
+ * The one exception is a record that does not exist yet (`?card=rule:new`):
+ * that is a local draft until "Create" puts it in the store, because a
+ * half-typed rule must not exist — or run — before somebody says so.
+ *
+ * The host (src/cards/CardHost.jsx) mounts these from `?card=kind:id`, over
+ * whatever page is showing. Nothing in this file mounts a record modal itself.
+ * ==================================================================== */
+
+/** `?card=rule:new` — a record that does not exist until "Create" is pressed. */
+const NEW_ID = 'new';
+
+/**
+ * The design system's Toggle draws its thumb with no `left`, so the thumb rests
+ * wherever text-align puts an empty line — and a <button> centres its text. The
+ * thumb therefore sat 18px right of where it belongs: off the end of the track
+ * when on, and in the "on" half when off (measured in Chrome, 2026-11-27). The
+ * fix belongs in src/ds/forms.jsx, which is not this module's file; until it
+ * lands there, every Toggle here is told where its text starts.
+ */
+const TOGGLE_FIX = 'text-left';
+
+/** A card's record and the one way to change it. */
+function useRecordEditor(collection, id, makeNew) {
+  const isNew = id === NEW_ID;
+  const stored = useStore((s) => (isNew ? null : (s[collection] || []).find((r) => r.id === id) || null));
+  const [draft, setDraft] = useState(() => (isNew ? makeNew() : null));
+  const record = isNew ? draft : stored;
+  const recordId = record?.id;
+  const patch = useCallback((fields) => {
+    if (isNew) setDraft((d) => ({ ...d, ...(typeof fields === 'function' ? fields(d) : fields) }));
+    else if (recordId) patchIn(collection, recordId, fields);
+  }, [isNew, collection, recordId]);
+  return { record, patch, isNew };
+}
+
+/** A draft becomes a record: store it, then put its own address where the draft's was. */
+function createRecord(collection, kind, record) {
+  addTo(collection, record);
+  closeCard();
+  openCard(kind, record.id);
+}
+
+/**
+ * A name that opens its record's card in the frame. Everything a card names —
+ * a queue, a rule, a policy, a request form, a ticket — is one of these. The
+ * border and the arrow are what tell it apart from a chip that only states a value.
+ */
+function OpenLink({ kind, id, accent = 'gray', icon, children, title }) {
+  const { a } = useTheme();
+  const c = a(accent);
+  return (
+    <button
+      onClick={(e) => { e.stopPropagation(); openCard(kind, id); }}
+      title={title}
+      className={cx('inline-flex items-center max-w-full rounded-full border pr-1.5 transition-opacity hover:opacity-75',
+        c.soft, c.border, c.fgOnSoft)}
+    >
+      <Chip accent={accent} icon={icon} className="min-w-0">{children}</Chip>
+      <ArrowUpRight size={ICON.xs} className="flex-shrink-0 opacity-70" />
+    </button>
+  );
+}
+
+/**
+ * The records a condition can name, and the card each one opens. A condition's
+ * value lives in a select, which cannot be a link — so the block that holds the
+ * builder lists what its conditions name, once each, as links beneath it.
+ */
+const CONDITION_CARDS = {
+  queues: { kind: 'queue', icon: Inbox, accent: ENTITIES.queue.hue },
+  subforms: { kind: 'form', icon: FileQuestion, accent: ENTITIES.subform.hue },
+  catalogItems: { kind: 'catalogitem', icon: Layers, accent: ENTITIES.item.hue },
+  serviceItems: { kind: 'serviceitem', icon: Layers, accent: ENTITIES.item.hue },
+};
+
+function namedInConditions(group, out = []) {
+  for (const row of group?.rows || []) {
+    if (isGroupNode(row)) { namedInConditions(row, out); continue; }
+    const from = FIELD_BY_ID[row.field]?.optionsFrom;
+    if (!CONDITION_CARDS[from]) continue;
+    for (const id of Array.isArray(row.value) ? row.value : [row.value]) {
+      if (id && !out.some((x) => x.from === from && x.id === id)) out.push({ from, id });
+    }
+  }
+  return out;
+}
+
+function ConditionLinks({ group, options }) {
+  const named = namedInConditions(group).filter((n) => (options[n.from] || []).some((o) => o.value === n.id));
+  if (!named.length) return null;
+  return (
+    <LinkGroup label="Records named" icon={Split}>
+      {named.map((n) => {
+        const card = CONDITION_CARDS[n.from];
+        return (
+          <OpenLink key={`${n.from}:${n.id}`} kind={card.kind} id={n.id} accent={card.accent} icon={card.icon}>
+            {labelIn(options[n.from], n.id)}
+          </OpenLink>
+        );
+      })}
+    </LinkGroup>
+  );
+}
+
+/** A queue named inside a card: its name in its own colour, opening its card. */
+function QueueLink({ queues, id, empty = 'No queue', children }) {
+  const queue = queues.find((q) => q.id === id);
+  if (!queue) return <Chip accent="gray" icon={Inbox}>{empty}</Chip>;
+  return (
+    <OpenLink kind="queue" id={queue.id} accent={queue.hue || ENTITIES.queue.hue} icon={Inbox}>
+      {children || queue.name}
+    </OpenLink>
+  );
+}
+
+/** An approval policy named inside a card, opening its card. */
+function PolicyLink({ policies, id }) {
+  const policy = policies.find((p) => p.id === id);
+  if (!policy) return null;
+  return (
+    <OpenLink kind="policy" id={policy.id} accent={ENTITIES.approval.hue} icon={Stamp}>{policy.name}</OpenLink>
+  );
+}
+
+/** The strip under the header: where the record stands, then the record's own actions. */
+function CardStrip({ children }) {
+  const { t } = useTheme();
+  return (
+    <div className={cx('px-5 py-2.5 border-b flex items-center gap-2 flex-wrap', t.border, t.bgSubtle)}>
+      {children}
+    </div>
+  );
+}
+
+/** One block of a card's single scroll: a label, a note beside it, a rule, the block's own action. */
+function CardBlock({ label, note, action, last, children }) {
+  const { t } = useTheme();
+  return (
+    <section className={cx('px-5 py-4 space-y-3', !last && 'border-b', !last && t.border)}>
+      <div className="flex items-center gap-2">
+        <GroupLabel className="flex-shrink-0">{label}</GroupLabel>
+        {note && <span className={cx('text-xs truncate min-w-0', t.textMuted)}>{note}</span>}
+        <Divider className="flex-1 min-w-4" />
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** A labelled run of links inside a block — "Request forms", then every form by name. */
+function LinkGroup({ label, icon: Icon, empty, children }) {
+  const { t } = useTheme();
+  const any = React.Children.toArray(children).length > 0;
+  return (
+    <div className="flex items-start gap-2 flex-wrap">
+      <span className={cx('flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider w-36 flex-shrink-0 pt-1',
+        t.textMuted)}>
+        {Icon && <Icon size={ICON.sm} />} {label}
+      </span>
+      {any
+        ? <span className="flex items-center gap-1.5 flex-wrap min-w-0 flex-1">{children}</span>
+        : <span className={cx('text-xs pt-0.5', t.textMuted)}>{empty}</span>}
+    </div>
+  );
+}
+
+/**
+ * The read/edit switch on a card's first block. The block opens as prose; this
+ * turns the same block into its fields, which write as you type.
+ */
+function EditToggle({ editing, onToggle, accent }) {
+  return (
+    <Button size="xs" variant={editing ? 'solid' : 'soft'} accent={accent} icon={editing ? Check : Pencil} onClick={onToggle}>
+      {editing ? 'Done' : 'Edit details'}
+    </Button>
+  );
+}
+
+/** The footer every card shares: one line of standing on the left, Close and at most ONE primary on the right. */
+function CardFooter({ note, onClose, children }) {
+  const { t } = useTheme();
+  return (
+    <>
+      <span className={cx('text-xs min-w-0 truncate', t.textMuted)}>{note}</span>
+      <div className="flex gap-2 flex-shrink-0">
+        <Button variant="outline" onClick={onClose}>Close</Button>
+        {children}
+      </div>
+    </>
+  );
+}
+
+/**
+ * Deleting, confirmed INSIDE the card. The friction is ConfirmDelete's — type
+ * the record's name — but it takes the card's own footer rather than putting a
+ * second dialog on top of the first, which is the step the card frame exists to
+ * remove. Delete is a labelled button on the card's strip, never a hover icon.
+ */
+function DeleteConfirm({ noun, name, note, onCancel, onConfirm }) {
+  const { t } = useTheme();
+  const [typed, setTyped] = useState('');
+  const armed = !name || typed === name;
+  return (
+    <div className="w-full space-y-2">
+      <p className={cx('text-sm', t.text)}>
+        Delete the {noun} <strong>“{name || 'Untitled'}”</strong>? This cannot be undone.
+        {note && <span className={cx('block text-xs mt-0.5', t.textSecondary)}>{note}</span>}
+      </p>
+      <div className="flex items-center gap-2">
+        {name
+          ? <Input accent="red" autoFocus value={typed} onChange={(e) => setTyped(e.target.value)}
+              aria-label={`Type ${name} to confirm`} placeholder={`Type ${name} to confirm`} />
+          : <span className="flex-1" />}
+        <Button variant="outline" className="flex-shrink-0" onClick={onCancel}>Keep it</Button>
+        <Button variant="solid" accent="red" icon={Trash2} className="flex-shrink-0" disabled={!armed} onClick={onConfirm}>
+          Delete {noun}
+        </Button>
+      </div>
     </div>
   );
 }
@@ -333,58 +601,36 @@ export default function BusinessRules({ route }) {
  * QUEUES
  * ==================================================================== */
 
-function QueuesTab({ data, routing, tabs }) {
+/**
+ * The request forms whose work lands in a queue — each form ONCE, read from its
+ * own routing field. deriveRouting emits a row per catalog item x form, and one
+ * intake hangs off ~88 items, so counting routes listed the same form dozens of
+ * times. The list row and the queue card both answer "which intakes land here"
+ * from this one function, so they cannot disagree.
+ */
+function formsForQueue(subforms, queueId, defaultId) {
+  return (subforms || []).filter((sf) => (sf.routing?.queueId || defaultId) === queueId);
+}
+
+/** The rules that send work to a queue or tell it something. A rule that does both is ONE rule. */
+function rulesForQueue(rules, queueId) {
+  return (rules || []).filter((rule) => (rule.actions || []).some((a) =>
+    (a.type === 'assign_queue' && a.queueId === queueId)
+    || (a.type === 'notify' && a.target?.kind === 'queue' && a.target.queueId === queueId)));
+}
+
+function QueuesMenu({ data, routing, menu }) {
   const { t } = useTheme();
-  const { queues, rules, directory } = data;
-  const [editing, setEditing] = useState(null);
-  const [deleting, setDeleting] = useState(null);
+  const { queues, rules, directory, subforms } = data;
   /* One header state: the multi-select filter values and the in-page query.
-   * There is no open/closed flag any more — the filter bar is always on screen,
-   * so a filter can never be on while its control is hidden. */
+   * There is no open/closed flag — the filter bar is always on screen, so a
+   * filter can never be on while its control is hidden. */
   const [filters, setFilters] = useState({});
   const [query, setQuery] = useState('');
 
   const clearFilters = () => { setFilters({}); setQuery(''); };
 
-  /* Chips show VALUES, not counts — so these carry the actual form and rule
-   * names and ChipGroup collapses the overflow. "4 forms" told you a queue was
-   * busy; the names tell you what it is FOR, which is the question you had. */
-  /* DISTINCT INTAKES, not routing rows. deriveRouting emits a row per catalog
-   * item x subform, and sf-laptop-repair alone hangs off ~88 items — so a naive
-   * push listed the same intake dozens of times and the chip group rendered it
-   * twice with a "+86" after it, which reads as duplicate data rather than as
-   * one form attached in many places. The queue card answers "which intakes land
-   * here", and that is a set. */
-  const formsByQueue = useMemo(() => {
-    const map = {};
-    const seen = {};
-    for (const r of routing.rows) {
-      if (!r.queueId) continue;
-      const key = `${r.queueId}::${r.subformId}`;
-      if (seen[key]) continue;
-      seen[key] = true;
-      (map[r.queueId] || (map[r.queueId] = [])).push(r.subform?.name || r.subformId);
-    }
-    return map;
-  }, [routing.rows]);
-
-  const rulesByQueue = useMemo(() => {
-    const map = {};
-    // A rule that both assigns a queue AND notifies it is ONE rule touching it.
-    const add = (queueId, name) => {
-      if (!queueId) return;
-      const list = map[queueId] || (map[queueId] = []);
-      if (!list.includes(name)) list.push(name);
-    };
-    for (const rule of rules) {
-      for (const a of rule.actions || []) {
-        if (a.type === 'assign_queue') add(a.queueId, rule.name);
-        if (a.type === 'notify' && a.target?.kind === 'queue') add(a.target.queueId, rule.name);
-      }
-    }
-    return map;
-  }, [rules]);
-
+  const defaultId = (queues.find((q) => q.isDefault) || {}).id || Q.GENERAL;
   const nameOf = useCallback((id) => directory.find((p) => p.id === id)?.name || id, [directory]);
 
   const needle = query.trim().toLowerCase();
@@ -409,12 +655,6 @@ function QueuesTab({ data, routing, tabs }) {
     }];
   }, [queues]);
 
-  const onSave = (draft) => {
-    if (queues.some((q) => q.id === draft.id)) patchIn('queues', draft.id, draft);
-    else addTo('queues', draft);
-    setEditing(null);
-  };
-
   return (
     <>
       <ModuleHeader
@@ -423,15 +663,15 @@ function QueuesTab({ data, routing, tabs }) {
         title="Business Rules"
         /* The subtitle tells the truth about what is on screen: the resting
          * facts when nothing narrows the list, "3 of 6 shown" when something
-         * does. It also carries the numbers the old stat strip printed. */
+         * does. */
         subtitle={subsetLabel(visible.length, queues.length,
           `${queues.length} queues · ${memberTotal} people assigned · ${routedForms} forms routed`)}
         primary={
-          <Button variant="grad" module={MODULE} icon={Plus} onClick={() => setEditing(newQueue())}>
+          <Button variant="grad" module={MODULE} icon={Plus} onClick={() => openCard('queue', NEW_ID)}>
             New queue
           </Button>
         }
-        nav={tabs}
+        nav={menu}
         filterBar={
           <FilterBar
             accent={ACCENT}
@@ -455,36 +695,31 @@ function QueuesTab({ data, routing, tabs }) {
             <div className={DENSITY.rowGap}>
               {visible.map((q) => {
                 const members = (q.memberIds || []).map(nameOf);
+                /* Chips show VALUES, not counts — the actual form and rule
+                 * names, with ChipGroup collapsing the overflow. "4 forms" told
+                 * you a queue was busy; the names tell you what it is FOR. */
                 return (
                   <ListRow
                     key={q.id}
                     accent={q.hue || ENTITIES.queue.hue}
                     icon={Inbox}
-                    title={q.name}
+                    title={q.name || 'Untitled queue'}
                     subtitle={q.description}
-                    onClick={() => setEditing(clone(q))}
+                    onClick={() => openCard('queue', q.id)}
                     meta={
                       <>
                         {q.isDefault && <Chip accent="amber" icon={Target}>Default queue</Chip>}
                         <AvatarStack names={members} max={4} size="sm" />
                       </>
                     }
-                    actions={
-                      <>
-                        <IconButton icon={Pencil} label="Edit queue"
-                          onClick={(e) => { e.stopPropagation(); setEditing(clone(q)); }} />
-                        {!q.isDefault && (
-                          <IconButton icon={Trash2} label="Delete queue" accent="red"
-                            onClick={(e) => { e.stopPropagation(); setDeleting(q); }} />
-                        )}
-                      </>
-                    }
                   >
                     <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
                       <ChipGroup items={members} max={3} accent={q.hue || ENTITIES.queue.hue} icon={User}
                         empty={<span className={cx('text-xs', t.textMuted)}>No members</span>} />
-                      <ChipGroup items={formsByQueue[q.id] || []} max={2} accent={ENTITIES.subform.hue} icon={Route} />
-                      <ChipGroup items={rulesByQueue[q.id] || []} max={1} accent={ENTITIES.rule.hue} icon={Filter} />
+                      <ChipGroup items={formsForQueue(subforms, q.id, defaultId).map((sf) => sf.name)} max={2}
+                        accent={ENTITIES.subform.hue} icon={Route} />
+                      <ChipGroup items={rulesForQueue(rules, q.id).map((r) => r.name)} max={1}
+                        accent={ENTITIES.rule.hue} icon={Filter} />
                       {q.inbox && <span className={cx('text-[11px] font-mono', t.textMuted)}>{q.inbox}</span>}
                     </div>
                   </ListRow>
@@ -494,25 +729,6 @@ function QueuesTab({ data, routing, tabs }) {
           )}
         </div>
       </PageBody>
-
-      {editing && (
-        <QueueEditorModal
-          draft={editing}
-          data={data}
-          onChange={setEditing}
-          onClose={() => setEditing(null)}
-          onSave={onSave}
-        />
-      )}
-
-      <ConfirmDelete
-        open={!!deleting}
-        name={deleting?.name || ''}
-        kind="queue"
-        cascadeNote="Request forms pointing at this queue will fall back to General, and rules that assign it will stop routing."
-        onCancel={() => setDeleting(null)}
-        onConfirm={() => { removeFrom('queues', deleting.id); setDeleting(null); }}
-      />
     </>
   );
 }
@@ -530,139 +746,262 @@ function newQueue() {
   };
 }
 
-function QueueEditorModal({ draft, data, onChange, onClose, onSave }) {
+/** Tickets named inside a card. Each row opens the ticket's own card in the frame. */
+function TicketRows({ tickets, max = 5 }) {
   const { t } = useTheme();
-  const { directory } = data;
-  const [memberSearch, setMemberSearch] = useState('');
-  const set = (patch) => onChange({ ...draft, ...patch });
+  const shown = tickets.slice(0, max);
+  return (
+    <div className={DENSITY.rowGap}>
+      {shown.map((tk) => (
+        <ListRow
+          key={tk.id}
+          accent={ENTITIES.ticket.hue}
+          icon={Inbox}
+          title={tk.title}
+          subtitle={tk.key}
+          onClick={() => openCard('ticket', tk.id)}
+          meta={<><PriorityFlag priority={tk.priority} /><StatusPill status={tk.status} /></>}
+        />
+      ))}
+      {tickets.length > shown.length && (
+        <p className={cx('text-xs', t.textMuted)}>and {tickets.length - shown.length} more.</p>
+      )}
+    </div>
+  );
+}
 
-  const byDept = useMemo(() => {
-    const groups = {};
-    for (const p of directory) {
-      if (memberSearch && !`${p.name} ${p.title} ${p.department}`.toLowerCase().includes(memberSearch.toLowerCase())) continue;
-      (groups[p.department || 'Unassigned'] || (groups[p.department || 'Unassigned'] = [])).push(p);
-    }
-    return groups;
+const AUDIENCE_TILES = [
+  { value: 'internal', label: 'Internal', icon: Building2, accent: 'blue', hint: 'Staff only' },
+  { value: 'external', label: 'Customers', icon: Users, accent: 'rose', hint: 'Portal visible' },
+  { value: 'both', label: 'Both', icon: Layers, accent: 'purple', hint: 'Mixed intake' },
+];
+
+/**
+ * The queue card — `?card=queue:<id>`.
+ *
+ * What belongs here → what lands here → who picks it up. The middle block is
+ * the one the old editor could not show: every request form routed to this
+ * queue, every rule that sends work to it, every approval stage that asks it,
+ * and the tickets waiting in it now — each one a link that opens in the frame.
+ */
+export function QueueCard({ id, onClose }) {
+  const { t, a } = useTheme();
+  const data = useRulesData();
+  const tickets = useStore((s) => s.tickets) || [];
+  const { record: queue, patch, isNew } = useRecordEditor('queues', id, newQueue);
+  const [editing, setEditing] = useState(isNew);
+  const [confirming, setConfirming] = useState(false);
+  const [gone, setGone] = useState(false);
+  const [memberSearch, setMemberSearch] = useState('');
+
+  const { directory, queues, rules, policies, subforms } = data;
+
+  const people = useMemo(() => {
+    const needle = memberSearch.trim().toLowerCase();
+    return directory
+      .filter((p) => !needle || `${p.name} ${p.title} ${p.department}`.toLowerCase().includes(needle))
+      .slice()
+      .sort((x, y) => `${x.department || ''} ${x.name}`.localeCompare(`${y.department || ''} ${y.name}`));
   }, [directory, memberSearch]);
 
-  const members = draft.memberIds || [];
-  const toggleMember = (id) => set({
-    memberIds: members.includes(id) ? members.filter((m) => m !== id) : [...members, id],
+  if (gone) return null;
+  if (!queue) return <CardMissing kind="queue" id={id} />;
+
+  const hue = queue.hue || 'gray';
+  const c = a(hue);
+  const members = queue.memberIds || [];
+  const nameOf = (pid) => directory.find((p) => p.id === pid)?.name || pid;
+  const toggleMember = (pid) => patch({
+    memberIds: members.includes(pid) ? members.filter((m) => m !== pid) : [...members, pid],
   });
+
+  const defaultId = (queues.find((q) => q.isDefault) || {}).id || Q.GENERAL;
+  const audience = AUDIENCE_TILES.find((x) => x.value === (queue.audience || 'internal')) || AUDIENCE_TILES[0];
+  const forms = isNew ? [] : formsForQueue(subforms, queue.id, defaultId);
+  const sending = isNew ? [] : rulesForQueue(rules, queue.id);
+  const asking = isNew ? [] : policies.filter((p) => (p.stages || []).some((s) =>
+    (s.approvers || []).some((x) => x.kind === 'queue' && x.queueId === queue.id)
+    || (s.escalateTo?.kind === 'queue' && s.escalateTo.queueId === queue.id)));
+  const waiting = isNew ? [] : tickets.filter((tk) => (tk.queueId || defaultId) === queue.id && !isDone(tk.status));
 
   return (
     <Modal
+      record
       open
       onClose={onClose}
-      accent={draft.hue || 'gray'}
+      accent={hue}
       size="modalLg"
       icon={Inbox}
-      title={draft.name || 'New queue'}
-      footer={
-        <>
-          <span className={cx('text-sm', t.textMuted)}>
-            {members.length} member{members.length === 1 ? '' : 's'}
-          </span>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button variant="solid" accent={draft.hue || 'gray'} icon={Check}
-              disabled={!draft.name.trim()} onClick={() => onSave(draft)}>
-              Save queue
+      title={queue.name || (isNew ? 'New queue' : 'Untitled queue')}
+      subtitle={joinDots([
+        'Queue',
+        plural(members.length, 'member'),
+        isNew ? null : plural(waiting.length, 'open ticket'),
+      ])}
+      bodyClassName="p-0"
+      footer={confirming ? (
+        <DeleteConfirm
+          noun="queue"
+          name={queue.name}
+          note="Request forms pointing at this queue will fall back to General, and rules that assign it will stop routing."
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => { setGone(true); removeFrom('queues', queue.id); onClose(); }}
+        />
+      ) : (
+        <CardFooter
+          onClose={onClose}
+          note={isNew ? 'Nothing is saved until you create the queue.' : 'Changes save as you make them.'}
+        >
+          {isNew && (
+            <Button variant="grad" module={MODULE} icon={Check} disabled={!queue.name.trim()}
+              onClick={() => createRecord('queues', 'queue', queue)}>
+              Create queue
             </Button>
-          </div>
-        </>
-      }
+          )}
+        </CardFooter>
+      )}
     >
-      <div className="space-y-4">
-        {draft.isDefault && (
+      {/* ---------- WHERE IT STANDS ---------- */}
+      <CardStrip>
+        {isNew && <Chip accent="amber" icon={Plus}>Not created yet</Chip>}
+        {queue.isDefault && <Chip accent="amber" icon={Target}>Default queue</Chip>}
+        <Chip accent={audience.accent} icon={audience.icon}>
+          {AUDIENCES.find((x) => x.value === audience.value)?.label}
+        </Chip>
+        {members.length > 0
+          ? <AvatarStack names={members.map(nameOf)} max={6} size="md" />
+          : <Chip accent="amber" icon={AlertTriangle}>No members</Chip>}
+        {!isNew && !queue.isDefault && !confirming && (
+          <Button className="ml-auto" size="sm" variant="soft" accent="red" icon={Trash2} onClick={() => setConfirming(true)}>
+            Delete queue
+          </Button>
+        )}
+      </CardStrip>
+
+      {/* ---------- 1 · WHAT BELONGS HERE ---------- */}
+      <CardBlock
+        label="What belongs here"
+        action={isNew ? null : <EditToggle editing={editing} onToggle={() => setEditing((v) => !v)} accent={hue} />}
+      >
+        {editing ? (
+          <div className="space-y-3">
+            <div className="grid sm:grid-cols-2 gap-3">
+              <Field label="Name" required>
+                <Input value={queue.name} accent={hue} aria-label="Name" autoFocus={isNew}
+                  onChange={(e) => patch({ name: e.target.value })} placeholder="e.g. Customer Support" />
+              </Field>
+              <Field label="Intake address" hint="Mail to this address opens a ticket here">
+                <Input value={queue.inbox || ''} accent={hue} aria-label="Intake address"
+                  onChange={(e) => patch({ inbox: e.target.value })} placeholder="support@northwind.example" />
+              </Field>
+            </div>
+            <Field label="Description" hint="What belongs in this queue">
+              <Textarea rows={2} value={queue.description || ''} accent={hue} aria-label="Description"
+                onChange={(e) => patch({ description: e.target.value })} />
+            </Field>
+            <Field label="Audience">
+              <TileGroup
+                value={queue.audience || 'internal'}
+                onChange={(v) => patch({ audience: v })}
+                columns={3}
+                options={AUDIENCE_TILES}
+              />
+            </Field>
+            <Field label="Colour">
+              <HuePicker value={hue} onChange={(next) => patch({ hue: next })} />
+            </Field>
+          </div>
+        ) : (
+          <div className="space-y-1.5">
+            <p className={cx('text-sm leading-relaxed', queue.description ? t.text : t.textMuted)}>
+              {queue.description || 'Nothing says what belongs in this queue yet.'}
+            </p>
+            {queue.inbox && (
+              <p className={cx('text-xs', t.textSecondary)}>
+                Mail to <span className="font-mono">{queue.inbox}</span> opens a ticket here.
+              </p>
+            )}
+          </div>
+        )}
+        {queue.isDefault && (
           <Banner accent="amber" icon={Target} title="This is the default queue">
             Unrouted work lands here. It cannot be deleted.
           </Banner>
         )}
+      </CardBlock>
 
-        <div className="grid sm:grid-cols-2 gap-3">
-          <Field label="Name" required>
-            <Input value={draft.name} accent={draft.hue || 'gray'}
-              onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Customer Support" />
-          </Field>
-          <Field label="Intake address" hint="Mail to this address opens a ticket here">
-            <Input value={draft.inbox || ''} accent={draft.hue || 'gray'}
-              onChange={(e) => set({ inbox: e.target.value })} placeholder="support@northwind.example" />
-          </Field>
-        </div>
-
-        <Field label="Description" hint="What belongs in this queue">
-          <Textarea rows={2} value={draft.description || ''} accent={draft.hue || 'gray'}
-            onChange={(e) => set({ description: e.target.value })} />
-        </Field>
-
-        <Field label="Audience">
-          <TileGroup
-            value={draft.audience || 'internal'}
-            onChange={(v) => set({ audience: v })}
-            columns={3}
-            options={[
-              { value: 'internal', label: 'Internal', icon: Building2, accent: 'blue', hint: 'Staff only' },
-              { value: 'external', label: 'Customers', icon: Users, accent: 'rose', hint: 'Portal visible' },
-              { value: 'both', label: 'Both', icon: Layers, accent: 'purple', hint: 'Mixed intake' },
-            ]}
-          />
-        </Field>
-
-        <Field label="Colour">
-          <HuePicker value={draft.hue || 'gray'} onChange={(hue) => set({ hue })} />
-        </Field>
-
-        <Divider />
-
-        <div>
-          <div className="flex items-center justify-between gap-3 mb-2">
-            <GroupLabel>Members</GroupLabel>
-            <SearchInput value={memberSearch} onChange={setMemberSearch} placeholder="Find people…" width="w-48" accent={draft.hue || 'gray'} />
-          </div>
-
-          {members.length === 0 ? (
-            <Banner accent="amber" icon={AlertTriangle} className="mb-2">
-              No members. Work routed here will have no owner.
-            </Banner>
-          ) : (
-            <div className="flex items-center gap-2 mb-2 flex-wrap">
-              <AvatarStack names={members.map((id) => directory.find((p) => p.id === id)?.name || id)} max={6} size="md" />
-              <ChipGroup accent={draft.hue || 'gray'} icon={User} max={4}
-                items={members.map((id) => directory.find((p) => p.id === id)?.name || id)} />
-            </div>
-          )}
-
-          <div className={cx('rounded-xl border max-h-72 overflow-auto', t.borderLight)}>
-            {Object.entries(byDept).map(([dept, people]) => (
-              <div key={dept}>
-                <div className={cx('px-3 py-1.5 sticky top-0', t.bgSubtle)}>
-                  <GroupLabel>{dept}</GroupLabel>
-                </div>
-                <div className={cx('divide-y', t.divide)}>
-                  {people.map((p) => (
-                    <div key={p.id} className="flex items-center gap-2.5 px-3 py-2">
-                      <Checkbox
-                        checked={members.includes(p.id)}
-                        onChange={() => toggleMember(p.id)}
-                        accent={draft.hue || 'gray'}
-                      />
-                      <Avatar name={p.name} size="sm" />
-                      <div className="min-w-0 flex-1">
-                        <p className={cx('text-sm truncate', t.text)}>{p.name}</p>
-                        <p className={cx('text-[11px] truncate', t.textMuted)}>{p.title}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+      {/* ---------- 2 · WHAT LANDS HERE ----------
+          Routing is authored on the request form and rules are authored on the
+          rule, so nothing here is edited — it is the one place those two
+          sources are read together, and every name opens the record that
+          holds it. */}
+      <CardBlock
+        label="What lands here"
+        note={isNew ? null : `${plural(forms.length, 'request form')} · ${plural(sending.length, 'rule')}`}
+      >
+        {isNew ? (
+          <p className={cx('text-sm', t.textMuted)}>
+            Once the queue exists, a request form routes to it and a rule can assign it.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            <LinkGroup label="Request forms" icon={Route} empty="No request form routes here.">
+              {forms.map((sf) => (
+                <OpenLink key={sf.id} kind="form" id={sf.id} accent={ENTITIES.subform.hue} icon={FileQuestion}>{sf.name}</OpenLink>
+              ))}
+            </LinkGroup>
+            <LinkGroup label="Rules" icon={Filter} empty="No rule assigns or notifies this queue.">
+              {sending.map((r) => (
+                <OpenLink key={r.id} kind="rule" id={r.id} accent={ENTITIES.rule.hue} icon={Filter}>{r.name}</OpenLink>
+              ))}
+            </LinkGroup>
+            <LinkGroup label="Approval stages" icon={Stamp} empty="No approval policy asks this queue.">
+              {asking.map((p) => (
+                <OpenLink key={p.id} kind="policy" id={p.id} accent={ENTITIES.approval.hue} icon={Stamp}>{p.name}</OpenLink>
+              ))}
+            </LinkGroup>
+            {waiting.length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                <GroupLabel>Waiting now</GroupLabel>
+                <TicketRows tickets={waiting} />
               </div>
-            ))}
-            {Object.keys(byDept).length === 0 && (
-              <p className={cx('text-sm p-4 text-center', t.textMuted)}>Nobody matches “{memberSearch}”.</p>
             )}
           </div>
+        )}
+      </CardBlock>
+
+      {/* ---------- 3 · WHO PICKS IT UP ---------- */}
+      <CardBlock
+        label="Who picks it up"
+        note={plural(members.length, 'member')}
+        action={<SearchInput value={memberSearch} onChange={setMemberSearch} placeholder="Find people…" width="w-44" accent={hue} />}
+        last
+      >
+        {members.length === 0 && (
+          <Banner accent="amber" icon={AlertTriangle}>
+            No members. Work routed here will have no owner.
+          </Banner>
+        )}
+        <div className="grid sm:grid-cols-2 gap-1.5">
+          {people.map((p) => (
+            <div key={p.id} className={cx('flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg border',
+              members.includes(p.id) ? cx(c.soft, c.border) : cx(t.bgCard, t.borderLight))}>
+              <Avatar name={p.name} size="md" />
+              <Checkbox
+                className="flex-1 min-w-0"
+                label={p.name}
+                hint={joinDots([p.title, p.department])}
+                checked={members.includes(p.id)}
+                onChange={() => toggleMember(p.id)}
+                accent={hue}
+              />
+            </div>
+          ))}
         </div>
-      </div>
+        {people.length === 0 && (
+          <p className={cx('text-sm text-center py-3', t.textMuted)}>Nobody matches “{memberSearch}”.</p>
+        )}
+      </CardBlock>
     </Modal>
   );
 }
@@ -694,9 +1033,14 @@ function HuePicker({ value, onChange }) {
 
 /* ==================================================================== *
  * ROUTING — derived from the catalog and its request forms
+ *
+ * A route is not a record of its own: it is a request form's routing field,
+ * seen from each catalog item the form hangs off. So a row here opens THE
+ * FORM — the one place its queue is set — as a card over this list. The rows
+ * used to open nothing at all.
  * ==================================================================== */
 
-function RoutingTab({ data, routing, tabs }) {
+function RoutingMenu({ data, routing, menu }) {
   const { t } = useTheme();
   const { queues, options } = data;
   const [filters, setFilters] = useState({});
@@ -707,10 +1051,9 @@ function RoutingTab({ data, routing, tabs }) {
   const generalId = (queues.find((q) => q.isDefault) || {}).id || Q.GENERAL;
   const needle = query.trim().toLowerCase();
 
-  /* Destination is MULTI-SELECT now. "Customer Support or Billing" is the
-   * question a routing audit actually asks, and the old single-select could not
-   * express it at all. The fallback is a destination like any other, because
-   * that is what it is. */
+  /* Destination is MULTI-SELECT. "Customer Support or Billing" is the question
+   * a routing audit actually asks. The fallback is a destination like any
+   * other, because that is what it is. */
   const rows = routing.rows.filter((r) => {
     if (!passes(filters.destination, r.queueId || generalId)) return false;
     if (!needle) return true;
@@ -737,7 +1080,7 @@ function RoutingTab({ data, routing, tabs }) {
         title="Business Rules"
         subtitle={subsetLabel(rows.length, routing.rows.length,
           `${routing.rows.length} routed forms · ${unrouted} fall to the default queue · ${routing.orphans.length} unattached`)}
-        nav={tabs}
+        nav={menu}
         filterBar={
           <FilterBar
             accent={ACCENT}
@@ -758,7 +1101,7 @@ function RoutingTab({ data, routing, tabs }) {
             <EmptyState
               icon={Route}
               title="Nothing to route yet"
-              action={<Button variant="soft" accent="amber" icon={Folder} onClick={() => navigate('catalog')}>Open the catalog</Button>}
+              hint="A route appears here when a request form is attached to a catalog item. The form's own routing field says which queue it lands in."
             />
           ) : (
             <>
@@ -788,20 +1131,25 @@ function RoutingTab({ data, routing, tabs }) {
               {routing.orphans.length > 0 && (
                 <Section title="Forms not attached to a catalog item">
                   <div className={DENSITY.rowGap}>
-                    {routing.orphans.map((sf) => (
-                      <ListRow
-                        key={sf.id}
-                        accent="purple"
-                        icon={FileQuestion}
-                        title={sf.name}
-                        subtitle={sf.description}
-                        meta={
-                          <Chip accent={queues.find((q) => q.id === sf.routing?.queueId)?.hue || 'gray'} icon={Inbox}>
-                            {queues.find((q) => q.id === sf.routing?.queueId)?.name || 'General (fallback)'}
-                          </Chip>
-                        }
-                      />
-                    ))}
+                    {routing.orphans.map((sf) => {
+                      const queue = queues.find((q) => q.id === sf.routing?.queueId);
+                      return (
+                        <ListRow
+                          key={sf.id}
+                          accent={queue?.hue || 'gray'}
+                          icon={FileQuestion}
+                          title={sf.name}
+                          subtitle={sf.description}
+                          onClick={() => openCard('form', sf.id)}
+                          meta={
+                            <>
+                              <ArrowRight size={ICON.md} className={t.textMuted} />
+                              <Chip accent={queue?.hue || 'gray'} icon={Inbox}>{queue?.name || 'General (fallback)'}</Chip>
+                            </>
+                          }
+                        />
+                      );
+                    })}
                   </div>
                 </Section>
               )}
@@ -813,40 +1161,35 @@ function RoutingTab({ data, routing, tabs }) {
   );
 }
 
-/** One derived routing path: product › subcategory › item › form → queue. */
+/**
+ * One derived route: product › subcategory › item, the form that item asks, and
+ * the queue the form's routing field names. The same row every other list in
+ * this module uses, with the same behaviour: a plain click opens the record.
+ */
 function RoutingRow({ row, queue, policyOptions }) {
-  const { t, a } = useTheme();
+  const { t } = useTheme();
   const hue = queue?.hue || 'gray';
-  const c = a(hue);
   const fallback = !row.queueId;
 
   return (
-    <Card className={cx(DENSITY.rowPad, 'flex items-center gap-3 flex-wrap')}>
-      <span className={cx('w-1 self-stretch min-h-10 rounded-full flex-shrink-0', c.rail)} />
-      <div className="flex-1 min-w-[14rem]">
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {row.path.map((n, i) => (
-            <React.Fragment key={n.id}>
-              {i > 0 && <ArrowRight size={ICON.xs} className={t.textMuted} />}
-              <span className={cx('text-xs', i === row.path.length - 1 ? t.text : t.textMuted)}>{n.name}</span>
-            </React.Fragment>
-          ))}
-        </div>
-        <div className="flex items-center gap-2 mt-1">
-          <FileQuestion size={ICON.base} className={cx('flex-shrink-0', a('purple').fg)} />
-          <span className={cx('text-sm font-medium truncate', t.text)}>{row.subform?.name || row.subformId}</span>
+    <ListRow
+      accent={hue}
+      icon={FileQuestion}
+      title={row.subform?.name || row.subformId}
+      subtitle={row.path.map((n) => n.name).join(' › ')}
+      onClick={() => openCard('form', row.subformId)}
+      meta={
+        <>
           {!row.subform && <Chip accent="red" icon={AlertTriangle}>Form not found</Chip>}
-        </div>
-      </div>
-      <ArrowRight size={ICON.md} className={t.textMuted} />
-      <div className="flex items-center gap-2 flex-shrink-0">
-        <Chip accent={hue} icon={Inbox}>{queue?.name || 'General'}</Chip>
-        {fallback && <Chip accent="amber" icon={Target}>fallback — no queue set</Chip>}
-        {row.approvalPolicyId && (
-          <Chip accent="amber" icon={Stamp}>{labelIn(policyOptions, row.approvalPolicyId, 'approval')}</Chip>
-        )}
-      </div>
-    </Card>
+          <ArrowRight size={ICON.md} className={t.textMuted} />
+          <Chip accent={hue} icon={Inbox}>{queue?.name || 'General'}</Chip>
+          {fallback && <Chip accent="amber" icon={Target}>fallback — no queue set</Chip>}
+          {row.approvalPolicyId && (
+            <Chip accent="amber" icon={Stamp}>{labelIn(policyOptions, row.approvalPolicyId, 'approval')}</Chip>
+          )}
+        </>
+      }
+    />
   );
 }
 
@@ -854,11 +1197,11 @@ function RoutingRow({ row, queue, policyOptions }) {
  * RULES
  * ==================================================================== */
 
-function RulesTab({ data, tabs }) {
+const stopBubble = (e) => e.stopPropagation();
+
+function RulesMenu({ data, menu }) {
   const { t } = useTheme();
-  const { rules, queues, options, directory } = data;
-  const [editing, setEditing] = useState(null);
-  const [deleting, setDeleting] = useState(null);
+  const { rules, options } = data;
   const [testerOpen, setTesterOpen] = useState(false);
   const [sample, setSample] = useState(() => clone(SAMPLE_PRESETS[0].ctx));
   const [event, setEvent] = useState('on_create');
@@ -902,11 +1245,6 @@ function RulesTab({ data, tabs }) {
   }, [rules]);
 
   const move = (index, delta) => setCollection('rules', (list) => moveIn(list, index, delta));
-  const onSave = (draft) => {
-    if (rules.some((r) => r.id === draft.id)) patchIn('rules', draft.id, draft);
-    else addTo('rules', draft);
-    setEditing(null);
-  };
 
   return (
     <>
@@ -917,11 +1255,11 @@ function RulesTab({ data, tabs }) {
         subtitle={subsetLabel(visible.length, rules.length,
           `${rules.length} rules · ${enabled} enabled · ${rules.length - enabled} off`)}
         primary={
-          <Button variant="grad" module={MODULE} icon={Plus} onClick={() => setEditing(newRule())}>
+          <Button variant="grad" module={MODULE} icon={Plus} onClick={() => openCard('rule', NEW_ID)}>
             New rule
           </Button>
         }
-        nav={tabs}
+        nav={menu}
         actions={
           <Button variant={testerOpen ? 'solid' : 'soft'} accent="emerald" size="sm" icon={FlaskConical}
             onClick={() => setTesterOpen((v) => !v)}>
@@ -944,6 +1282,10 @@ function RulesTab({ data, tabs }) {
 
       <PageBody width="max-w-6xl">
         <div className="space-y-4">
+          {/* The whole run, in order. One rule against a sample lives on that
+              rule's own card; this is the only place you can see what the rules
+              do TOGETHER — which one set the queue, and which later one
+              overwrote it. */}
           {testerOpen && (
             <RuleTester
               rules={rules}
@@ -958,7 +1300,7 @@ function RulesTab({ data, tabs }) {
           {visible.length === 0 ? (
             rules.length === 0 ? (
               <EmptyState icon={Filter} title="No rules yet"
-                action={<Button variant="grad" module={MODULE} icon={Plus} onClick={() => setEditing(newRule())}>New rule</Button>} />
+                action={<Button variant="grad" module={MODULE} icon={Plus} onClick={() => openCard('rule', NEW_ID)}>New rule</Button>} />
             ) : (
               <EmptyState icon={Filter} title="No rules match"
                 action={<Button variant="soft" accent={ACCENT} icon={Filter} onClick={clearFilters}>Clear filters</Button>} />
@@ -973,9 +1315,9 @@ function RulesTab({ data, tabs }) {
                     key={rule.id}
                     accent={rule.enabled ? 'rose' : 'gray'}
                     icon={Filter}
-                    title={rule.name}
+                    title={rule.name || 'Untitled rule'}
                     subtitle={readableSummary(rule.conditions, options)}
-                    onClick={() => setEditing(clone(rule))}
+                    onClick={() => openCard('rule', rule.id)}
                     meta={
                       <>
                         <span className={cx('text-[11px] tabular-nums w-5 text-right', t.textMuted)}>{i + 1}</span>
@@ -983,48 +1325,37 @@ function RulesTab({ data, tabs }) {
                         {rule.enabled && trig.noRunner && (
                           <Chip accent="amber" icon={AlertTriangle}>Never fires on its own</Chip>
                         )}
-                        {/* The row itself opens the editor, so inline controls must not bubble. */}
-                        <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                        {/* The row itself opens the card, so its own controls must not
+                            bubble — a press, or Enter on a focused control, would open the
+                            card as well as doing its job. They are always on screen: the
+                            switch says On or Off in words, and nothing here waits for a
+                            hover. Deleting is on the card. */}
+                        <span className="flex items-center gap-2" onClick={stopBubble} onKeyDown={stopBubble}>
                           <Toggle
                             checked={!!rule.enabled}
                             accent="rose"
+                            label={rule.enabled ? 'On' : 'Off'}
+                            className={cx('w-[4.5rem]', TOGGLE_FIX)}
                             onChange={(v) => patchIn('rules', rule.id, { enabled: v })}
                           />
+                          <span className="flex flex-col">
+                            <button aria-label="Move up" title="Move up" disabled={i === 0}
+                              onClick={() => move(i, -1)}
+                              className={cx('px-1 rounded', t.bgHover, i === 0 ? 'opacity-30' : t.textSecondary)}>
+                              <ChevronUp size={ICON.sm} />
+                            </button>
+                            <button aria-label="Move down" title="Move down" disabled={i === rules.length - 1}
+                              onClick={() => move(i, 1)}
+                              className={cx('px-1 rounded', t.bgHover, i === rules.length - 1 ? 'opacity-30' : t.textSecondary)}>
+                              <ChevronDown size={ICON.sm} />
+                            </button>
+                          </span>
                         </span>
-                        <div className="flex flex-col">
-                          <button aria-label="Move up" title="Move up" disabled={i === 0}
-                            onClick={(e) => { e.stopPropagation(); move(i, -1); }}
-                            className={cx('px-1 rounded', t.bgHover, i === 0 ? 'opacity-30' : t.textSecondary)}>
-                            <ChevronUp size={ICON.sm} />
-                          </button>
-                          <button aria-label="Move down" title="Move down" disabled={i === rules.length - 1}
-                            onClick={(e) => { e.stopPropagation(); move(i, 1); }}
-                            className={cx('px-1 rounded', t.bgHover, i === rules.length - 1 ? 'opacity-30' : t.textSecondary)}>
-                            <ChevronDown size={ICON.sm} />
-                          </button>
-                        </div>
-                      </>
-                    }
-                    actions={
-                      <>
-                        <IconButton icon={Pencil} label="Edit rule"
-                          onClick={(e) => { e.stopPropagation(); setEditing(clone(rule)); }} />
-                        <IconButton icon={Trash2} label="Delete rule" accent="red"
-                          onClick={(e) => { e.stopPropagation(); setDeleting(rule); }} />
                       </>
                     }
                   >
                     <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
-                      {(rule.actions || []).map((a, k) => {
-                        const meta = ACTION_BY_TYPE[a.type];
-                        if (!meta) return null;
-                        const text = describeAction(a, { queues, options, directory });
-                        return (
-                          <Chip key={k} accent={actionAccent(a, { queues })} icon={meta.icon} title={text}>
-                            {text}
-                          </Chip>
-                        );
-                      })}
+                      {(rule.actions || []).map((action, k) => <ActionChip key={k} action={action} data={data} />)}
                       {!(rule.actions || []).length && (
                         <span className={cx('text-xs', t.textMuted)}>No actions</span>
                       )}
@@ -1037,25 +1368,6 @@ function RulesTab({ data, tabs }) {
 
         </div>
       </PageBody>
-
-      {editing && (
-        <RuleEditorModal
-          draft={editing}
-          data={data}
-          onChange={setEditing}
-          onClose={() => setEditing(null)}
-          onSave={onSave}
-        />
-      )}
-
-      <ConfirmDelete
-        open={!!deleting}
-        name={deleting?.name || ''}
-        kind="rule"
-        cascadeNote="Records already changed by this rule keep their priority, queue and labels."
-        onCancel={() => setDeleting(null)}
-        onConfirm={() => { removeFrom('rules', deleting.id); setDeleting(null); }}
-      />
     </>
   );
 }
@@ -1114,115 +1426,184 @@ function describeNotifyTarget(target, { queues, directory }) {
   }
 }
 
-/* --- rule editor ---------------------------------------------------- */
+/* --- the rule card -------------------------------------------------- */
 
-const RULE_PANES = [
-  { value: 'setup', label: 'Setup', icon: Pencil, accent: 'rose' },
-  { value: 'conditions', label: 'Conditions', icon: Split, accent: 'purple' },
-  { value: 'actions', label: 'Actions', icon: Zap, accent: 'amber' },
-  { value: 'test', label: 'Test', icon: FlaskConical, accent: 'emerald' },
-];
-
-function RuleEditorModal({ draft, data, onChange, onClose, onSave }) {
+/**
+ * The rule card — `?card=rule:<id>`.
+ *
+ * Why → when → then → test, in one scroll. It used to hide all four behind
+ * Setup / Conditions / Actions / Test, so the cheapest possible edit — one
+ * condition — was a tab away from the card and a Save away from being true.
+ * The condition rows are now on the card as it opens, and they write through.
+ */
+export function RuleCard({ id, onClose }) {
   const { t } = useTheme();
-  const [pane, setPane] = useState('setup');
+  const data = useRulesData();
+  const { record: rule, patch, isNew } = useRecordEditor('rules', id, newRule);
+  const [editing, setEditing] = useState(isNew);
+  const [confirming, setConfirming] = useState(false);
+  const [gone, setGone] = useState(false);
   const [sample, setSample] = useState(() => clone(SAMPLE_PRESETS[0].ctx));
-  const set = (patch) => onChange({ ...draft, ...patch });
+  /* The tester runs the rule AS IF IT WERE ON. A rule is created off and a rule
+   * being rewritten is often switched off first — and "Disabled, not evaluated"
+   * is the one answer that helps nobody decide whether to switch it on. */
+  const testRules = useMemo(() => (rule ? [{ ...rule, enabled: true }] : []), [rule]);
+
+  if (gone) return null;
+  if (!rule) return <CardMissing kind="rule" id={id} />;
+
+  const { rules, options } = data;
+  const index = rules.findIndex((r) => r.id === rule.id);
+  const trig = TRIGGER_BY_VALUE[rule.trigger] || TRIGGERS[0];
+  const actions = rule.actions || [];
+  const move = (delta) => setCollection('rules', (list) => moveIn(list, index, delta));
 
   return (
     <Modal
+      record
       open
       onClose={onClose}
       accent="rose"
       size="modalXl"
       icon={Filter}
-      title={draft.name || 'New rule'}
-      subtitle={`${TRIGGER_BY_VALUE[draft.trigger]?.label || 'On create'} · ${countRows(draft.conditions)} conditions · ${(draft.actions || []).length} actions`}
-      footer={
-        <>
-          <Toggle checked={!!draft.enabled} accent="rose" onChange={(v) => set({ enabled: v })}
-            label={draft.enabled ? 'Enabled — runs on matching events' : 'Disabled — saved but never runs'} />
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={onClose}>Cancel</Button>
-            {/* Editor commits stay SOLID in the modal's own accent. The module
-                gradient belongs to the header tile and the "New …" action that
-                opens this editor — spending it again on every Save turns a
-                signature into wallpaper, and it would fight the accent frame
-                that tells you which record you are editing. */}
-            <Button variant="solid" accent="rose" icon={Check} disabled={!draft.name.trim()} onClick={() => onSave(draft)}>
-              Save rule
-            </Button>
-          </div>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        <SubTabs
-          value={pane}
-          onChange={setPane}
-          items={RULE_PANES.map((p) => ({
-            ...p,
-            count: p.value === 'conditions' ? countRows(draft.conditions)
-              : p.value === 'actions' ? (draft.actions || []).length : undefined,
-          }))}
+      title={rule.name || (isNew ? 'New rule' : 'Untitled rule')}
+      /* The header identifies; the strip below says where the rule stands.
+         Neither repeats the other — trigger and size here, state and order there. */
+      subtitle={joinDots([
+        'Business rule',
+        trig.label,
+        plural(countRows(rule.conditions), 'condition'),
+        plural(actions.length, 'action'),
+      ])}
+      bodyClassName="p-0"
+      footer={confirming ? (
+        <DeleteConfirm
+          noun="rule"
+          name={rule.name}
+          note="Records already changed by this rule keep their priority, queue and labels."
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => { setGone(true); removeFrom('rules', rule.id); onClose(); }}
         />
+      ) : (
+        <CardFooter
+          onClose={onClose}
+          note={isNew
+            ? 'Nothing is saved until you create the rule. It is created switched off.'
+            : rule.enabled
+              ? 'Enabled — runs on matching events. Changes save as you make them.'
+              : 'Disabled — saved but never runs. Changes save as you make them.'}
+        >
+          {/* ONE DECISION IN THE FOOTER: whether this rule runs. Everything
+              else on the card is a property of the rule. */}
+          {isNew ? (
+            <Button variant="grad" module={MODULE} icon={Check} disabled={!rule.name.trim()}
+              onClick={() => createRecord('rules', 'rule', rule)}>
+              Create rule
+            </Button>
+          ) : rule.enabled ? (
+            <Button variant="outline" icon={Ban} onClick={() => patch({ enabled: false })}>Disable rule</Button>
+          ) : (
+            <Button variant="grad" module={MODULE} icon={Play} onClick={() => patch({ enabled: true })}>Enable rule</Button>
+          )}
+        </CardFooter>
+      )}
+    >
+      {/* ---------- WHERE IT STANDS ---------- */}
+      <CardStrip>
+        {isNew
+          ? <Chip accent="amber" icon={Plus}>Not created yet</Chip>
+          : <Chip accent={rule.enabled ? 'emerald' : 'gray'} icon={rule.enabled ? Play : Ban}>{rule.enabled ? 'Enabled' : 'Disabled'}</Chip>}
+        {trig.noRunner && <Chip accent="amber" icon={AlertTriangle}>Never fires on its own</Chip>}
+        {!isNew && (
+          /* Order is load-bearing — a later rule overwrites an earlier one's
+             queue — so the card says where this rule runs and can move it. */
+          <span className="flex items-center gap-0.5">
+            <span className={cx('text-xs mr-1', t.textMuted)}>Runs {ordinal(index + 1)} of {rules.length}</span>
+            <IconButton icon={ChevronUp} label="Run earlier" disabled={index <= 0}
+              className={index <= 0 ? 'opacity-30' : undefined} onClick={() => move(-1)} />
+            <IconButton icon={ChevronDown} label="Run later" disabled={index === rules.length - 1}
+              className={index === rules.length - 1 ? 'opacity-30' : undefined} onClick={() => move(1)} />
+          </span>
+        )}
+        {!isNew && !confirming && (
+          <Button className="ml-auto" size="sm" variant="soft" accent="red" icon={Trash2} onClick={() => setConfirming(true)}>
+            Delete rule
+          </Button>
+        )}
+      </CardStrip>
 
-        {pane === 'setup' && (
+      {/* ---------- 1 · WHY ---------- */}
+      <CardBlock
+        label="Why this exists"
+        action={isNew ? null : <EditToggle editing={editing} onToggle={() => setEditing((v) => !v)} accent="rose" />}
+      >
+        {editing ? (
           <div className="space-y-3">
             <Field label="Name" required>
-              <Input accent="rose" value={draft.name} onChange={(e) => set({ name: e.target.value })}
+              <Input accent="rose" aria-label="Name" autoFocus={isNew} value={rule.name}
+                onChange={(e) => patch({ name: e.target.value })}
                 placeholder="e.g. Escalate VIP customers on arrival" />
             </Field>
             <Field label="Why this exists">
-              <Textarea rows={2} accent="rose" value={draft.description || ''}
-                onChange={(e) => set({ description: e.target.value })} />
-            </Field>
-            <Field label="Trigger">
-              <TileGroup
-                value={draft.trigger}
-                onChange={(v) => set({ trigger: v })}
-                columns={4}
-                accent="sky"
-                options={TRIGGERS.map((tr) => ({ value: tr.value, label: tr.label, icon: tr.icon, hint: tr.hint, accent: 'sky' }))}
-              />
+              <Textarea rows={2} accent="rose" aria-label="Why this exists" value={rule.description || ''}
+                onChange={(e) => patch({ description: e.target.value })} />
             </Field>
           </div>
+        ) : (
+          <p className={cx('text-sm leading-relaxed', rule.description ? t.text : t.textMuted)}>
+            {rule.description || 'Nobody has written down why this rule exists.'}
+          </p>
         )}
+      </CardBlock>
 
-        {pane === 'conditions' && (
-          <div className="space-y-3">
-            <Banner accent="purple" icon={Split}>
-              <span className={t.text}>{readableSummary(draft.conditions, data.options)}</span>
-            </Banner>
-            <ConditionBuilder
-              group={draft.conditions}
-              onChange={(g) => set({ conditions: g })}
-              options={data.options}
-              accent="purple"
-            />
-          </div>
-        )}
+      {/* ---------- 2 · WHEN ----------
+          The sentence first, then the controls that make it. The rows below ARE
+          the rule: change one and the sentence, the list behind the card and
+          the store all change with it. */}
+      <CardBlock label="When" note={`${trig.label.toLowerCase()}, and the conditions below hold`}>
+        <Banner accent="purple" icon={Split}>
+          <span className={t.text}>{readableSummary(rule.conditions, options)}</span>
+        </Banner>
+        <TileGroup
+          value={rule.trigger}
+          onChange={(v) => patch({ trigger: v })}
+          columns={4}
+          accent="sky"
+          options={TRIGGERS.map((tr) => ({ value: tr.value, label: tr.label, icon: tr.icon, hint: tr.hint, accent: 'sky' }))}
+        />
+        <ConditionBuilder
+          group={rule.conditions}
+          onChange={(g) => patch({ conditions: g })}
+          options={options}
+          accent="purple"
+        />
+        <ConditionLinks group={rule.conditions} options={options} />
+      </CardBlock>
 
-        {pane === 'actions' && (
-          <ActionsEditor
-            actions={draft.actions || []}
-            onChange={(actions) => set({ actions })}
-            data={data}
-          />
-        )}
+      {/* ---------- 3 · THEN ---------- */}
+      <CardBlock
+        label="Then"
+        note={actions.length ? `${plural(actions.length, 'step')}, in this order` : 'nothing happens yet'}
+      >
+        <ActionsEditor
+          actions={actions}
+          onChange={(next) => patch({ actions: next })}
+          data={data}
+        />
+      </CardBlock>
 
-        {pane === 'test' && (
-          <RuleTester
-            rules={[draft]}
-            data={data}
-            sample={sample}
-            onSample={setSample}
-            event={draft.trigger}
-            onEvent={(v) => set({ trigger: v })}
-            single
-          />
-        )}
-      </div>
+      {/* ---------- 4 · TEST ---------- */}
+      <CardBlock label="Test" note="Runs this rule against a sample record" last>
+        <RuleTester
+          rules={testRules}
+          data={data}
+          sample={sample}
+          onSample={setSample}
+          event={rule.trigger}
+          dormant={!rule.enabled}
+          single
+        />
+      </CardBlock>
     </Modal>
   );
 }
@@ -1275,6 +1656,7 @@ function ConditionGroupEditor({ group, path, depth, accent, options, onUpdate, o
                 key={m.value}
                 onClick={() => onUpdate(path, (g) => ({ ...g, match: m.value }))}
                 title={m.hint}
+                aria-pressed={mode === m.value}
                 className={cx('px-2.5 py-1 rounded-md text-xs font-semibold transition-colors',
                   mode === m.value ? cx(t.bgCard, c.fg, 'shadow-sm') : t.textMuted)}
               >
@@ -1368,6 +1750,7 @@ function ConditionRowEditor({ row, path, accent, options, onUpdate, onRemove }) 
       <div className="min-w-[8rem]">
         <Select
           accent={accent}
+          aria-label="Condition operator"
           value={row.op}
           onChange={(e) => changeOp(e.target.value)}
           options={ops.map((o) => ({ value: o.op, label: o.label }))}
@@ -1386,7 +1769,7 @@ function ConditionRowEditor({ row, path, accent, options, onUpdate, onRemove }) 
 
 function FieldSelect({ value, onChange, accent }) {
   return (
-    <Select accent={accent} value={value} onChange={(e) => onChange(e.target.value)}>
+    <Select accent={accent} aria-label="Condition field" value={value} onChange={(e) => onChange(e.target.value)}>
       {Object.entries(FIELD_GROUPS).map(([groupName, list]) => (
         <optgroup key={groupName} label={groupName}>
           {list.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
@@ -1427,10 +1810,10 @@ function ValueControl({ field, op, opMeta, value, onChange, options, accent }) {
     const pair = Array.isArray(value) ? value : [0, 0];
     return (
       <div className="flex items-center gap-1.5">
-        <Input accent={accent} type="number" value={pair[0] ?? 0}
+        <Input accent={accent} type="number" aria-label="Condition value, from" value={pair[0] ?? 0}
           onChange={(e) => onChange([Number(e.target.value), pair[1] ?? 0])} />
         <span className={cx('text-xs', t.textMuted)}>and</span>
-        <Input accent={accent} type="number" value={pair[1] ?? 0}
+        <Input accent={accent} type="number" aria-label="Condition value, to" value={pair[1] ?? 0}
           onChange={(e) => onChange([pair[0] ?? 0, Number(e.target.value)])} />
       </div>
     );
@@ -1438,25 +1821,25 @@ function ValueControl({ field, op, opMeta, value, onChange, options, accent }) {
 
   if (field.type === 'select') {
     return (
-      <Select accent={accent} value={value ?? ''} placeholder="Choose a value…"
+      <Select accent={accent} aria-label="Condition value" value={value ?? ''} placeholder="Choose a value…"
         onChange={(e) => onChange(e.target.value)} options={choices} />
     );
   }
 
   if (field.type === 'number' || op === 'within_days') {
     return (
-      <Input accent={accent} type="number" value={value ?? 0}
+      <Input accent={accent} type="number" aria-label="Condition value" value={value ?? 0}
         onChange={(e) => onChange(Number(e.target.value))}
         placeholder={op === 'within_days' ? 'days' : 'amount'} />
     );
   }
 
   if (field.type === 'date') {
-    return <Input accent={accent} type="date" value={value ?? ''} onChange={(e) => onChange(e.target.value)} />;
+    return <Input accent={accent} type="date" aria-label="Condition value" value={value ?? ''} onChange={(e) => onChange(e.target.value)} />;
   }
 
   return (
-    <Input accent={accent} value={value ?? ''} onChange={(e) => onChange(e.target.value)}
+    <Input accent={accent} aria-label="Condition value" value={value ?? ''} onChange={(e) => onChange(e.target.value)}
       placeholder={field.type === 'list' ? 'one entry, e.g. billing' : 'value'} />
   );
 }
@@ -1479,9 +1862,32 @@ function defaultAction(type, data) {
   }
 }
 
+/**
+ * One configured action as a chip. In a list it only states the value; inside a
+ * card (`link`) an action that names a queue or an approval policy IS the way
+ * to that record, and opens its card in the frame.
+ */
+function ActionChip({ action, data, link }) {
+  const meta = ACTION_BY_TYPE[action.type];
+  if (!meta) return null;
+  const text = describeAction(action, data);
+  const accent = actionAccent(action, data);
+  if (link) {
+    const queueId = action.type === 'assign_queue' ? action.queueId
+      : action.type === 'notify' && action.target?.kind === 'queue' ? action.target.queueId
+        : null;
+    if (queueId && data.queues.some((q) => q.id === queueId)) {
+      return <OpenLink kind="queue" id={queueId} accent={accent} icon={meta.icon} title={text}>{text}</OpenLink>;
+    }
+    if (action.type === 'start_approval' && data.policies.some((p) => p.id === action.policyId)) {
+      return <OpenLink kind="policy" id={action.policyId} accent={accent} icon={meta.icon} title={text}>{text}</OpenLink>;
+    }
+  }
+  return <Chip accent={accent} icon={meta.icon} title={text}>{text}</Chip>;
+}
+
 function ActionsEditor({ actions, onChange, data }) {
   const { t } = useTheme();
-  const [adding, setAdding] = useState(false);
 
   const update = (i, patch) => onChange(actions.map((a, k) => (k === i ? { ...a, ...patch } : a)));
   const remove = (i) => onChange(actions.filter((_, k) => k !== i));
@@ -1490,68 +1896,61 @@ function ActionsEditor({ actions, onChange, data }) {
   return (
     <div className="space-y-3">
       {actions.length === 0 && (
-        <EmptyState icon={Zap} title="No actions" />
+        <p className={cx('text-sm', t.textMuted)}>
+          No actions. A rule with no steps matches a record and then does nothing to it.
+        </p>
       )}
 
-      <div className="space-y-2">
-        {actions.map((action, i) => {
-          const meta = ACTION_BY_TYPE[action.type] || ACTION_TYPES[0];
-          return (
-            <Card key={i} className={cx('p-2.5 flex items-start gap-2.5')}>
-              <IconTile icon={meta.icon} accent={meta.accent} size="sm" />
-              <div className="flex-1 min-w-0 space-y-2">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className={cx('text-sm font-medium', t.text)}>{meta.label}</span>
-                  <span className={cx('text-[11px]', t.textMuted)}>step {i + 1}</span>
+      {actions.length > 0 && (
+        <div className="space-y-2">
+          {actions.map((action, i) => {
+            const meta = ACTION_BY_TYPE[action.type] || ACTION_TYPES[0];
+            return (
+              <Card key={i} className={cx('p-2.5 flex items-start gap-2.5')}>
+                <IconTile icon={meta.icon} accent={meta.accent} size="sm" />
+                <div className="flex-1 min-w-0 space-y-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className={cx('text-sm font-medium', t.text)}>{meta.label}</span>
+                    <span className={cx('text-[11px]', t.textMuted)}>step {i + 1}</span>
+                  </div>
+                  <ActionConfig action={action} onChange={(patch) => update(i, patch)} data={data} />
                 </div>
-                <ActionConfig action={action} onChange={(patch) => update(i, patch)} data={data} />
-              </div>
-              <div className="flex flex-col items-center flex-shrink-0">
-                <button aria-label="Move action up" disabled={i === 0} onClick={() => move(i, -1)}
-                  className={cx('px-1 rounded', t.bgHover, i === 0 ? 'opacity-30' : t.textSecondary)}>
-                  <ChevronUp size={ICON.sm} />
-                </button>
-                <button aria-label="Move action down" disabled={i === actions.length - 1} onClick={() => move(i, 1)}
-                  className={cx('px-1 rounded', t.bgHover, i === actions.length - 1 ? 'opacity-30' : t.textSecondary)}>
-                  <ChevronDown size={ICON.sm} />
-                </button>
-              </div>
-              <IconButton icon={Trash2} label="Remove action" accent="red" size={ICON.sm} onClick={() => remove(i)} />
-            </Card>
-          );
-        })}
-      </div>
-
-      {adding ? (
-        <Card className={cx(DENSITY.cardPad, 'space-y-2')}>
-          <div className="flex items-center justify-between">
-            <GroupLabel>Add an action</GroupLabel>
-            <IconButton icon={X} label="Cancel" size={ICON.sm} onClick={() => setAdding(false)} />
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {ACTION_TYPES.map((at) => (
-              <button
-                key={at.value}
-                onClick={() => { onChange([...actions, defaultAction(at.value, data)]); setAdding(false); }}
-                className={cx('p-2.5 rounded-xl border-2 border-transparent transition-colors flex flex-col items-center gap-1 text-center',
-                  t.bgCard, t.bgHover)}
-              >
-                <at.icon size={ICON.lg} className={t.textMuted} />
-                <span className={cx('text-xs font-medium', t.textSecondary)}>{at.label}</span>
-              </button>
-            ))}
-          </div>
-        </Card>
-      ) : (
-        <Button variant="soft" accent="amber" icon={Plus} onClick={() => setAdding(true)}>Add action</Button>
+                <div className="flex flex-col items-center flex-shrink-0">
+                  <button aria-label="Move action up" title="Move action up" disabled={i === 0} onClick={() => move(i, -1)}
+                    className={cx('px-1 rounded', t.bgHover, i === 0 ? 'opacity-30' : t.textSecondary)}>
+                    <ChevronUp size={ICON.sm} />
+                  </button>
+                  <button aria-label="Move action down" title="Move action down" disabled={i === actions.length - 1} onClick={() => move(i, 1)}
+                    className={cx('px-1 rounded', t.bgHover, i === actions.length - 1 ? 'opacity-30' : t.textSecondary)}>
+                    <ChevronDown size={ICON.sm} />
+                  </button>
+                </div>
+                <IconButton icon={Trash2} label="Remove action" accent="red" size={ICON.sm} onClick={() => remove(i)} />
+              </Card>
+            );
+          })}
+        </div>
       )}
+
+      {/* The palette is always on the card. It used to sit behind an "Add
+          action" button, which made adding a step two presses from a screen
+          that was already three presses deep. */}
+      <div className="flex items-center gap-1.5 flex-wrap">
+        <span className={cx('text-[11px] font-semibold uppercase tracking-wider mr-1', t.textMuted)}>Add a step</span>
+        {ACTION_TYPES.map((at) => (
+          <Button key={at.value} size="xs" variant="soft" accent={at.accent} icon={at.icon}
+            onClick={() => onChange([...actions, defaultAction(at.value, data)])}>
+            {at.label}
+          </Button>
+        ))}
+      </div>
     </div>
   );
 }
 
 function ActionConfig({ action, onChange, data }) {
   const { t } = useTheme();
-  const { options, queues, directory } = data;
+  const { options, queues, directory, policies } = data;
 
   switch (action.type) {
     case 'set_priority':
@@ -1568,13 +1967,11 @@ function ActionConfig({ action, onChange, data }) {
       return (
         <div className="flex items-center gap-2 flex-wrap">
           <div className="min-w-[14rem] flex-1">
-            <Select accent="blue" value={action.queueId || ''} placeholder="Choose a queue…"
+            <Select accent="blue" aria-label="Queue to assign" value={action.queueId || ''} placeholder="Choose a queue…"
               onChange={(e) => onChange({ queueId: e.target.value })}
               options={withCurrent(options.queues, action.queueId)} />
           </div>
-          <Chip accent={queues.find((q) => q.id === action.queueId)?.hue || 'gray'} icon={Inbox}>
-            {queues.find((q) => q.id === action.queueId)?.name || 'unset — falls back to General'}
-          </Chip>
+          <QueueLink queues={queues} id={action.queueId} empty="unset — falls back to General" />
         </div>
       );
 
@@ -1582,7 +1979,7 @@ function ActionConfig({ action, onChange, data }) {
       return (
         <div className="flex items-center gap-2 flex-wrap">
           <div className="min-w-[14rem] flex-1">
-            <Select accent="violet" value={action.userId || ''} placeholder="Choose a person…"
+            <Select accent="violet" aria-label="Person to assign" value={action.userId || ''} placeholder="Choose a person…"
               onChange={(e) => onChange({ userId: e.target.value })}
               options={withCurrent(options.people, action.userId)} />
           </div>
@@ -1593,7 +1990,7 @@ function ActionConfig({ action, onChange, data }) {
     case 'add_label':
       return (
         <div className="flex items-center gap-2">
-          <Input accent="teal" value={action.label || ''} placeholder="e.g. billing"
+          <Input accent="teal" aria-label="Label" value={action.label || ''} placeholder="e.g. billing"
             onChange={(e) => onChange({ label: e.target.value })} />
           {action.label && <Chip accent="teal" icon={Tag}>{action.label}</Chip>}
         </div>
@@ -1604,26 +2001,29 @@ function ActionConfig({ action, onChange, data }) {
         <div className="space-y-2">
           <div className="flex items-center gap-2 flex-wrap">
             <div className="min-w-[12rem]">
-              <Select accent="amber" value={action.target?.kind || 'queue'}
+              <Select accent="amber" aria-label="Who to notify" value={action.target?.kind || 'queue'}
                 onChange={(e) => onChange({ target: { kind: e.target.value } })}
                 options={NOTIFY_KINDS} />
             </div>
             {action.target?.kind === 'queue' && (
-              <div className="min-w-[12rem] flex-1">
-                <Select accent="amber" value={action.target.queueId || ''} placeholder="Choose a queue…"
-                  onChange={(e) => onChange({ target: { kind: 'queue', queueId: e.target.value } })}
-                  options={withCurrent(options.queues, action.target.queueId)} />
-              </div>
+              <>
+                <div className="min-w-[12rem] flex-1">
+                  <Select accent="amber" aria-label="Queue to notify" value={action.target.queueId || ''} placeholder="Choose a queue…"
+                    onChange={(e) => onChange({ target: { kind: 'queue', queueId: e.target.value } })}
+                    options={withCurrent(options.queues, action.target.queueId)} />
+                </div>
+                {action.target.queueId && <QueueLink queues={queues} id={action.target.queueId} empty="Queue not found" />}
+              </>
             )}
             {action.target?.kind === 'user' && (
               <div className="min-w-[12rem] flex-1">
-                <Select accent="amber" value={action.target.userId || ''} placeholder="Choose a person…"
+                <Select accent="amber" aria-label="Person to notify" value={action.target.userId || ''} placeholder="Choose a person…"
                   onChange={(e) => onChange({ target: { kind: 'user', userId: e.target.value } })}
                   options={withCurrent(options.people, action.target.userId)} />
               </div>
             )}
           </div>
-          <Input accent="amber" value={action.message || ''} placeholder="What the notification says"
+          <Input accent="amber" aria-label="Notification message" value={action.message || ''} placeholder="What the notification says"
             onChange={(e) => onChange({ message: e.target.value })} />
         </div>
       );
@@ -1631,9 +2031,14 @@ function ActionConfig({ action, onChange, data }) {
     case 'start_approval':
       return (
         <div className="space-y-1.5">
-          <Select accent="amber" value={action.policyId || ''} placeholder="Choose an approval policy…"
-            onChange={(e) => onChange({ policyId: e.target.value })}
-            options={withCurrent(options.policies, action.policyId)} />
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="min-w-[14rem] flex-1">
+              <Select accent="amber" aria-label="Approval policy to start" value={action.policyId || ''} placeholder="Choose an approval policy…"
+                onChange={(e) => onChange({ policyId: e.target.value })}
+                options={withCurrent(options.policies, action.policyId)} />
+            </div>
+            <PolicyLink policies={policies} id={action.policyId} />
+          </div>
           {!action.policyId && (
             <p className={cx('text-xs', t.textMuted)}>Without a policy this action does nothing.</p>
           )}
@@ -1643,9 +2048,9 @@ function ActionConfig({ action, onChange, data }) {
     case 'create_task':
       return (
         <div className="grid sm:grid-cols-2 gap-2">
-          <Input accent="teal" value={action.title || ''} placeholder="Task title"
+          <Input accent="teal" aria-label="Task title" value={action.title || ''} placeholder="Task title"
             onChange={(e) => onChange({ title: e.target.value })} />
-          <Select accent="teal" value={action.assigneeId || ''} placeholder="Unassigned"
+          <Select accent="teal" aria-label="Task assignee" value={action.assigneeId || ''} placeholder="Unassigned"
             onChange={(e) => onChange({ assigneeId: e.target.value })}
             options={withCurrent(options.people, action.assigneeId)} />
         </div>
@@ -1654,7 +2059,7 @@ function ActionConfig({ action, onChange, data }) {
     case 'run_automation':
       return (
         <div className="space-y-1.5">
-          <Select accent="sky" value={action.automationId || ''} placeholder="Choose an automation…"
+          <Select accent="sky" aria-label="Automation to run" value={action.automationId || ''} placeholder="Choose an automation…"
             onChange={(e) => onChange({ automationId: e.target.value })}
             options={withCurrent(options.automations, action.automationId)} />
           {options.automations.length === 0 && (
@@ -1833,11 +2238,24 @@ const SAMPLE_FLAGS = [
   { path: 'change.affectsProduction', label: 'Affects production' },
 ];
 
-function RuleTester({ rules, data, sample, onSample, event, onEvent, single }) {
+/**
+ * The tester, in its two homes.
+ *
+ * `single` — the Test block of one rule's card: that rule against a sample,
+ * with its trace open, because "why did it fire" is the whole question.
+ * Otherwise — the Rules list's "Test rules": every rule in order, which is the
+ * only way to see which one set the queue and which later one overwrote it.
+ *
+ * One button, one name: "Run test". It used to be called "Test" inside a pane
+ * that was also called "Test".
+ */
+function RuleTester({ rules, data, sample, onSample, event, onEvent, single, dormant }) {
   const { t } = useTheme();
   const [ran, setRan] = useState(false);
-  const [openTrace, setOpenTrace] = useState(null);
-  const [showSample, setShowSample] = useState(true);
+  const [openTrace, setOpenTrace] = useState(single ? rules[0]?.id || null : null);
+  /* The sample editor starts folded: with it open, the result of a run landed
+   * below the fold of the very screen you pressed the button on. */
+  const [showSample, setShowSample] = useState(false);
 
   const { results, outcome } = useMemo(
     () => runRules(rules, sample, event),
@@ -1846,58 +2264,64 @@ function RuleTester({ rules, data, sample, onSample, event, onEvent, single }) {
 
   const fired = results.filter((r) => r.state === 'fired');
 
+  /* Which preset the sample still IS — so the picker names what is loaded
+   * rather than always reading "Pick a sample…". Edit one field and it says so. */
+  const presetId = useMemo(() => {
+    const now = JSON.stringify(sample);
+    return SAMPLE_PRESETS.find((p) => JSON.stringify(p.ctx) === now)?.id || '';
+  }, [sample]);
+
   const applyPreset = (id) => {
     const preset = SAMPLE_PRESETS.find((p) => p.id === id);
-    if (preset) { onSample(clone(preset.ctx)); setRan(true); setOpenTrace(null); }
+    if (!preset) return;
+    onSample(clone(preset.ctx));
+    setRan(true);
+    if (!single) setOpenTrace(null);
   };
 
-  return (
-    <Card accent="emerald" className={cx(DENSITY.cardPad, 'space-y-3')}>
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <IconTile icon={FlaskConical} accent="emerald" />
-          <div className="min-w-0">
-            <p className={cx('text-sm font-semibold', t.text)}>Rule tester</p>
-            <p className={cx('text-xs', t.textMuted)}>
-              {single ? 'Runs this rule' : `Runs all ${rules.length} rules in order`} against a sample record.
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button size="sm" variant="ghost" icon={showSample ? ChevronUp : ChevronDown}
-            onClick={() => setShowSample((v) => !v)}>
-            {showSample ? 'Hide sample' : 'Edit sample'}
-          </Button>
-          <Button size="sm" variant="solid" accent="emerald" icon={Play} onClick={() => setRan(true)}>Test</Button>
-        </div>
-      </div>
-
-      <div className="grid sm:grid-cols-2 gap-2">
-        <Field label="Start from a sample record">
-          <Select accent="emerald" placeholder="Pick a sample…" value=""
+  const body = (
+    <>
+      <div className="flex items-end gap-2 flex-wrap">
+        <Field label="Sample record" className="flex-1 min-w-[14rem]">
+          <Select accent="emerald" aria-label="Sample record" placeholder="A sample you have edited" value={presetId}
             onChange={(e) => applyPreset(e.target.value)}
             options={SAMPLE_PRESETS.map((p) => ({ value: p.id, label: p.label }))} />
         </Field>
-        <Field label="Simulate which event">
-          <Select accent="sky" value={event} onChange={(e) => onEvent(e.target.value)}
-            options={TRIGGERS.map((tr) => ({ value: tr.value, label: tr.label }))} />
-        </Field>
+        {!single && (
+          <Field label="Simulate which event" className="min-w-[11rem]">
+            <Select accent="sky" aria-label="Simulate which event" value={event} onChange={(e) => onEvent(e.target.value)}
+              options={TRIGGERS.map((tr) => ({ value: tr.value, label: tr.label }))} />
+          </Field>
+        )}
+        <Button variant="ghost" icon={showSample ? ChevronUp : ChevronDown}
+          onClick={() => setShowSample((v) => !v)}>
+          {showSample ? 'Hide sample' : 'Edit sample'}
+        </Button>
+        <Button variant="solid" accent="emerald" icon={Play} onClick={() => setRan(true)}>Run test</Button>
       </div>
+
+      {dormant && (
+        <p className={cx('text-xs', t.textSecondary)}>
+          This rule is switched off. The test shows what it would do if it were on.
+        </p>
+      )}
 
       {showSample && <SampleEditor sample={sample} onChange={onSample} data={data} />}
 
       {!ran ? (
         <Banner accent="emerald" icon={Play}>
-          Press <strong className={t.text}>Test</strong> to evaluate the sample.
+          Press <strong className={t.text}>Run test</strong> to evaluate the sample.
         </Banner>
       ) : (
         <div className="space-y-3">
-          <div className="flex flex-wrap gap-2">
-            <Stat label="fired" value={fired.length} accent={fired.length ? 'emerald' : 'gray'} icon={Check} />
-            <Stat label="did not match" value={results.filter((r) => r.state === 'skipped').length} accent="gray" icon={X} />
-            <Stat label="wrong trigger" value={results.filter((r) => r.state === 'other_trigger').length} accent="sky" icon={Clock} />
-            <Stat label="disabled" value={results.filter((r) => r.state === 'disabled').length} accent="gray" icon={Ban} />
-          </div>
+          {!single && (
+            <div className="flex flex-wrap gap-2">
+              <Stat label="fired" value={fired.length} accent={fired.length ? 'emerald' : 'gray'} icon={Check} />
+              <Stat label="did not match" value={results.filter((r) => r.state === 'skipped').length} accent="gray" icon={X} />
+              <Stat label="wrong trigger" value={results.filter((r) => r.state === 'other_trigger').length} accent="sky" icon={Clock} />
+              <Stat label="disabled" value={results.filter((r) => r.state === 'disabled').length} accent="gray" icon={Ban} />
+            </div>
+          )}
 
           <div className="space-y-1.5">
             {results.map((res, i) => (
@@ -1908,13 +2332,31 @@ function RuleTester({ rules, data, sample, onSample, event, onEvent, single }) {
                 open={openTrace === res.rule.id}
                 onToggle={() => setOpenTrace(openTrace === res.rule.id ? null : res.rule.id)}
                 data={data}
+                linked={!single}
               />
             ))}
           </div>
 
-          <OutcomePanel outcome={outcome} data={data} fired={fired.length} />
+          <OutcomePanel outcome={outcome} data={data} fired={fired.length} rules={rules} linkRules={!single} />
         </div>
       )}
+    </>
+  );
+
+  if (single) return <div className="space-y-3">{body}</div>;
+
+  return (
+    <Card accent="emerald" className={cx(DENSITY.cardPad, 'space-y-3')}>
+      <div className="flex items-center gap-2.5 min-w-0">
+        <IconTile icon={FlaskConical} accent="emerald" />
+        <div className="min-w-0">
+          <p className={cx('text-sm font-semibold', t.text)}>Rule tester</p>
+          <p className={cx('text-xs', t.textMuted)}>
+            Runs all {rules.length} rules in order against a sample record.
+          </p>
+        </div>
+      </div>
+      {body}
     </Card>
   );
 }
@@ -1936,16 +2378,16 @@ function SampleEditor({ sample, onChange, data }) {
           return (
             <Field key={f.path} label={f.label} className={f.wide ? 'sm:col-span-2 lg:col-span-3' : ''}>
               {f.type === 'select' ? (
-                <Select accent="emerald" value={value ?? ''} placeholder="—"
+                <Select accent="emerald" aria-label={f.label} value={value ?? ''} placeholder="—"
                   onChange={(e) => set(f.path, e.target.value)} options={choices} />
               ) : f.type === 'number' ? (
-                <Input accent="emerald" type="number" value={value ?? 0}
+                <Input accent="emerald" type="number" aria-label={f.label} value={value ?? 0}
                   onChange={(e) => set(f.path, Number(e.target.value))} />
               ) : f.type === 'list' ? (
-                <Input accent="emerald" value={(value || []).join(', ')} placeholder="comma separated"
+                <Input accent="emerald" aria-label={f.label} value={(value || []).join(', ')} placeholder="comma separated"
                   onChange={(e) => set(f.path, e.target.value.split(',').map((s) => s.trim()).filter(Boolean))} />
               ) : (
-                <Input accent="emerald" value={value ?? ''} onChange={(e) => set(f.path, e.target.value)} />
+                <Input accent="emerald" aria-label={f.label} value={value ?? ''} onChange={(e) => set(f.path, e.target.value)} />
               )}
             </Field>
           );
@@ -1953,13 +2395,13 @@ function SampleEditor({ sample, onChange, data }) {
       </div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         {SAMPLE_FLAGS.map((f) => (
-          <Toggle key={f.path} accent="emerald" label={f.label}
+          <Toggle key={f.path} accent="emerald" label={f.label} className={TOGGLE_FIX}
             checked={!!getPath(sample, f.path)} onChange={(v) => set(f.path, v)} />
         ))}
       </div>
       <div className="max-w-xs">
         <Field label="Requester">
-          <Select accent="emerald" value={sample.requesterId || ''} placeholder="Nobody"
+          <Select accent="emerald" aria-label="Requester" value={sample.requesterId || ''} placeholder="Nobody"
             onChange={(e) => set('requesterId', e.target.value)} options={options.people} />
         </Field>
       </div>
@@ -1974,7 +2416,7 @@ const RESULT_META = {
   disabled: { label: 'Disabled', hue: 'gray', icon: Ban },
 };
 
-function TesterResultRow({ index, result, open, onToggle, data }) {
+function TesterResultRow({ index, result, open, onToggle, data, linked }) {
   const { t, a } = useTheme();
   const meta = RESULT_META[result.state];
   const c = a(meta.hue);
@@ -1985,6 +2427,7 @@ function TesterResultRow({ index, result, open, onToggle, data }) {
     <div className={cx('rounded-lg border overflow-hidden', t.bgCard, result.state === 'fired' ? c.borderStrong : t.borderLight)}>
       <button
         onClick={onToggle}
+        aria-expanded={!!open}
         className={cx('w-full flex items-center gap-2.5 px-3 py-2 text-left', t.bgHover)}
       >
         <span className={cx('text-[11px] tabular-nums w-4', t.textMuted)}>{index + 1}</span>
@@ -1992,9 +2435,7 @@ function TesterResultRow({ index, result, open, onToggle, data }) {
         <Icon size={ICON.base} className={cx(c.fg, 'flex-shrink-0')} />
         <span className={cx('flex-1 min-w-0 text-sm font-medium truncate', t.text)}>{rule.name || 'Untitled rule'}</span>
         <Chip accent={meta.hue}>{meta.label}</Chip>
-        {result.trace && (
-          <ChevronDown size={ICON.base} className={cx(t.textMuted, 'transition-transform', open && 'rotate-180')} />
-        )}
+        <ChevronDown size={ICON.base} className={cx(t.textMuted, 'transition-transform', open && 'rotate-180')} />
       </button>
 
       {open && (
@@ -2012,15 +2453,14 @@ function TesterResultRow({ index, result, open, onToggle, data }) {
           {result.state === 'fired' && (
             <div className="flex items-center gap-1.5 flex-wrap pt-1">
               <span className={cx('text-[11px] font-semibold uppercase tracking-wider', t.textMuted)}>Then</span>
-              {(rule.actions || []).map((act, i) => {
-                const am = ACTION_BY_TYPE[act.type];
-                if (!am) return null;
-                return (
-                  <Chip key={i} accent={actionAccent(act, data)} icon={am.icon}>
-                    {describeAction(act, data)}
-                  </Chip>
-                );
-              })}
+              {(rule.actions || []).map((act, i) => <ActionChip key={i} action={act} data={data} link />)}
+            </div>
+          )}
+          {/* In the whole-run tester a result names a rule, so it opens that rule's
+              card. On the rule's own card it IS that rule — there is nowhere to go. */}
+          {linked && (
+            <div className="pt-1">
+              <OpenLink kind="rule" id={rule.id} accent={ENTITIES.rule.hue} icon={Filter}>Open this rule</OpenLink>
             </div>
           )}
         </div>
@@ -2092,11 +2532,21 @@ function TraceNode({ node, data, depth = 0 }) {
   );
 }
 
-function OutcomePanel({ outcome, data, fired }) {
+/**
+ * The record that comes out the other end. Every record it names is a link:
+ * the queue it lands in, each approval policy it starts, a queue it notifies —
+ * and, in the whole-run tester, the rule that set each field.
+ */
+function OutcomePanel({ outcome, data, fired, rules, linkRules }) {
   const { t } = useTheme();
-  const { queues, directory, options } = data;
+  const { queues, directory, options, policies } = data;
   const queue = queues.find((q) => q.id === outcome.queueId.value);
   const defaultQueue = queues.find((q) => q.isDefault);
+  const landing = queue || defaultQueue || null;
+  /* `by` is the name the executor recorded, not an id — it lives in lib/ and is
+   * pure. Names are resolved back to a rule here, and only where a link helps. */
+  const ruleIdOf = (name) => (linkRules && name ? (rules || []).find((r) => r.name === name)?.id || null : null);
+  const hasQueue = (id) => queues.some((q) => q.id === id);
 
   return (
     <Card accent="emerald" className={cx(DENSITY.cardPad, 'space-y-3')}>
@@ -2112,13 +2562,17 @@ function OutcomePanel({ outcome, data, fired }) {
       )}
 
       <div className="grid sm:grid-cols-3 gap-2">
-        <OutcomeCell label="Priority" by={outcome.priority.by}>
+        <OutcomeCell label="Priority" by={outcome.priority.by} ruleId={ruleIdOf(outcome.priority.by)}>
           <PriorityFlag priority={outcome.priority.value || 'medium'} />
         </OutcomeCell>
-        <OutcomeCell label="Queue" by={outcome.queueId.by || 'default fallback'}>
-          <Chip accent={queue?.hue || 'amber'} icon={Inbox}>{queue?.name || `${defaultQueue?.name || 'General'} (fallback)`}</Chip>
+        <OutcomeCell label="Queue" by={outcome.queueId.by || 'default fallback'} ruleId={ruleIdOf(outcome.queueId.by)}>
+          {landing
+            ? <OpenLink kind="queue" id={landing.id} accent={landing.hue || 'amber'} icon={Inbox}>
+                {queue ? queue.name : `${landing.name} (fallback)`}
+              </OpenLink>
+            : <Chip accent="amber" icon={Inbox}>General (fallback)</Chip>}
         </OutcomeCell>
-        <OutcomeCell label="Assignee" by={outcome.assigneeId.by || 'nobody yet'}>
+        <OutcomeCell label="Assignee" by={outcome.assigneeId.by || 'nobody yet'} ruleId={ruleIdOf(outcome.assigneeId.by)}>
           {outcome.assigneeId.value
             ? <div className="flex items-center gap-1.5">
                 <Avatar name={directory.find((p) => p.id === outcome.assigneeId.value)?.name || outcome.assigneeId.value} size="sm" />
@@ -2134,7 +2588,12 @@ function OutcomePanel({ outcome, data, fired }) {
         <OutcomeList label="Labels" icon={Tag} accent="teal"
           items={outcome.labels.map((l) => ({ text: l.label, by: l.by }))} empty="No labels applied." />
         <OutcomeList label="Approvals started" icon={Stamp} accent="amber"
-          items={outcome.approvals.map((ap) => ({ text: labelIn(options.policies, ap.policyId, ap.policyId), by: ap.by }))}
+          items={outcome.approvals.map((ap) => ({
+            text: labelIn(options.policies, ap.policyId, ap.policyId),
+            by: ap.by,
+            kind: policies.some((p) => p.id === ap.policyId) ? 'policy' : null,
+            id: ap.policyId,
+          }))}
           empty="No approval policy was started." />
         <OutcomeList label="Tasks created" icon={ListChecks} accent="teal"
           items={outcome.tasks.map((task) => ({
@@ -2144,7 +2603,12 @@ function OutcomePanel({ outcome, data, fired }) {
             by: task.by,
           }))} empty="No tasks created." />
         <OutcomeList label="Notifications" icon={Bell} accent="amber"
-          items={outcome.notifications.map((n) => ({ text: describeNotifyTarget(n.target, data), by: n.by }))}
+          items={outcome.notifications.map((n) => ({
+            text: describeNotifyTarget(n.target, data),
+            by: n.by,
+            kind: n.target?.kind === 'queue' && hasQueue(n.target.queueId) ? 'queue' : null,
+            id: n.target?.queueId,
+          }))}
           empty="Nobody is notified." />
         <OutcomeList label="Automations triggered" icon={Workflow} accent="sky"
           items={outcome.automations.map((au) => ({ text: labelIn(options.automations, au.automationId, au.automationId), by: au.by }))}
@@ -2154,13 +2618,20 @@ function OutcomePanel({ outcome, data, fired }) {
   );
 }
 
-function OutcomeCell({ label, by, children }) {
+function OutcomeCell({ label, by, ruleId, children }) {
   const { t } = useTheme();
   return (
     <div className={cx('rounded-lg border p-2.5', t.bgCard, t.borderLight)}>
       <GroupLabel>{label}</GroupLabel>
       <div className="mt-1.5">{children}</div>
-      {by && <p className={cx('text-[10px] mt-1.5 truncate', t.textMuted)}>set by {by}</p>}
+      {by && (
+        <p className={cx('text-[10px] mt-1.5 truncate', t.textMuted)}>
+          set by{' '}
+          {ruleId
+            ? <button className="underline underline-offset-2" onClick={() => openCard('rule', ruleId)}>{by}</button>
+            : by}
+        </p>
+      )}
     </div>
   );
 }
@@ -2175,9 +2646,9 @@ function OutcomeList({ label, icon: Icon, accent, items, empty }) {
       {items.length === 0
         ? <span className={cx('text-xs', t.textMuted)}>{empty}</span>
         : <span className="flex items-center gap-1.5 flex-wrap min-w-0">
-            {items.map((it, i) => (
-              <Chip key={i} accent={accent} title={`set by ${it.by}`}>{it.text}</Chip>
-            ))}
+            {items.map((it, i) => (it.kind
+              ? <OpenLink key={i} kind={it.kind} id={it.id} accent={accent} title={`set by ${it.by}`}>{it.text}</OpenLink>
+              : <Chip key={i} accent={accent} title={`set by ${it.by}`}>{it.text}</Chip>))}
           </span>}
     </div>
   );
@@ -2187,11 +2658,9 @@ function OutcomeList({ label, icon: Icon, accent, items, empty }) {
  * APPROVAL POLICIES
  * ==================================================================== */
 
-function PoliciesTab({ data, tabs }) {
+function PoliciesMenu({ data, menu }) {
   const { t } = useTheme();
   const { policies, queues, directory } = data;
-  const [editing, setEditing] = useState(null);
-  const [deleting, setDeleting] = useState(null);
   const [query, setQuery] = useState('');
 
   const ctx = useMemo(() => ({ directory, queues }), [directory, queues]);
@@ -2203,12 +2672,6 @@ function PoliciesTab({ data, tabs }) {
   const stageTotal = policies.reduce((n, p) => n + (p.stages || []).length, 0);
   const multiStage = policies.filter((p) => (p.stages || []).length > 1).length;
 
-  const onSave = (draft) => {
-    if (policies.some((p) => p.id === draft.id)) patchIn('approvalPolicies', draft.id, draft);
-    else addTo('approvalPolicies', draft);
-    setEditing(null);
-  };
-
   return (
     <>
       <ModuleHeader
@@ -2218,11 +2681,11 @@ function PoliciesTab({ data, tabs }) {
         subtitle={subsetLabel(visible.length, policies.length,
           `${policies.length} policies · ${stageTotal} stages · ${multiStage} multi-stage`)}
         primary={
-          <Button variant="grad" module={MODULE} icon={Plus} onClick={() => setEditing(newPolicy())}>
+          <Button variant="grad" module={MODULE} icon={Plus} onClick={() => openCard('policy', NEW_ID)}>
             New policy
           </Button>
         }
-        nav={tabs}
+        nav={menu}
         /* No filters here — a policy is read by name, and the search already
          * covers its conditions. The band still renders because the scoped
          * search lives on it, and a field you type into cannot sit in a
@@ -2243,26 +2706,25 @@ function PoliciesTab({ data, tabs }) {
             <EmptyState icon={Stamp} title={policies.length === 0 ? 'No approval policies' : 'No policies match'}
               hint={policies.length === 0 ? undefined : 'Clear the search to see every policy.'}
               action={policies.length === 0
-                ? <Button variant="grad" module={MODULE} icon={Plus} onClick={() => setEditing(newPolicy())}>New policy</Button>
+                ? <Button variant="grad" module={MODULE} icon={Plus} onClick={() => openCard('policy', NEW_ID)}>New policy</Button>
                 : <Button variant="soft" accent={ACCENT} onClick={() => setQuery('')}>Clear search</Button>} />
           ) : (
-            <div className="space-y-2">
+            <div className={DENSITY.rowGap}>
+              {/* The same row as every other list here, opened the same way: a
+                  plain click anywhere on it. A policy used to open only from a
+                  pencil icon, and its name did nothing. The row still reads the
+                  whole policy — when it applies and who it asks, in order. */}
               {visible.map((p) => (
-                <Panel
+                <ListRow
                   key={p.id}
+                  accent={p.enabled === false ? 'gray' : ENTITIES.approval.hue}
                   icon={Stamp}
-                  accent="amber"
-                  title={p.name}
+                  title={p.name || 'Untitled policy'}
                   subtitle={p.description}
-                  action={
-                    <div className="flex items-center gap-1">
-                      <Chip accent="purple" icon={Split}>{countRows(p.appliesWhen)} conditions</Chip>
-                      <IconButton icon={Pencil} label="Edit policy" onClick={() => setEditing(clone(p))} />
-                      <IconButton icon={Trash2} label="Delete policy" accent="red" onClick={() => setDeleting(p)} />
-                    </div>
-                  }
+                  onClick={() => openCard('policy', p.id)}
+                  meta={p.enabled === false ? <Chip accent="gray" icon={Ban}>Disabled</Chip> : null}
                 >
-                  <div className="px-4 py-2.5 space-y-2">
+                  <div className="mt-1.5 space-y-1.5">
                     <p className={cx('text-xs', t.textSecondary)}>
                       <span className={cx('font-semibold uppercase tracking-wider text-[10px] mr-1.5', t.textMuted)}>When</span>
                       {readableSummary(p.appliesWhen, data.options)}
@@ -2291,32 +2753,13 @@ function PoliciesTab({ data, tabs }) {
                       )}
                     </div>
                   </div>
-                </Panel>
+                </ListRow>
               ))}
             </div>
           )}
 
         </div>
       </PageBody>
-
-      {editing && (
-        <PolicyEditorModal
-          draft={editing}
-          data={data}
-          onChange={setEditing}
-          onClose={() => setEditing(null)}
-          onSave={onSave}
-        />
-      )}
-
-      <ConfirmDelete
-        open={!!deleting}
-        name={deleting?.name || ''}
-        kind="approval policy"
-        cascadeNote="Rules and request forms that start this policy will stop requiring approval."
-        onCancel={() => setDeleting(null)}
-        onConfirm={() => { removeFrom('approvalPolicies', deleting.id); setDeleting(null); }}
-      />
     </>
   );
 }
@@ -2356,121 +2799,222 @@ function newStage() {
   };
 }
 
-const POLICY_PANES = [
-  { value: 'setup', label: 'Setup', icon: Pencil, accent: 'amber' },
-  { value: 'when', label: 'Applies when', icon: Split, accent: 'purple' },
-  { value: 'stages', label: 'Stages', icon: Layers, accent: 'violet' },
-  { value: 'preview', label: 'Preview', icon: Users, accent: 'emerald' },
+const REJECT_TILES = [
+  { value: 'stop', label: 'Stop the request', icon: Ban, accent: 'red', hint: 'The usual behaviour' },
+  { value: 'continue', label: 'Continue anyway', icon: SkipForward, accent: 'gray', hint: 'Advisory approvers' },
 ];
 
-function PolicyEditorModal({ draft, data, onChange, onClose, onSave }) {
+/**
+ * The approval policy card — `?card=policy:<id>`.
+ *
+ * What it protects → when it applies → then who is asked, in order → test it
+ * against a requester. The same four blocks, in the same order, as a rule: the
+ * condition builder is called "When" on both because it is the same builder.
+ */
+export function PolicyCard({ id, onClose }) {
   const { t } = useTheme();
-  const [pane, setPane] = useState('setup');
-  const set = (patch) => onChange({ ...draft, ...patch });
-  const stages = draft.stages || [];
+  const data = useRulesData();
+  const approvals = useStore((s) => s.approvals) || [];
+  const { record: policy, patch, isNew } = useRecordEditor('approvalPolicies', id, newPolicy);
+  const [editing, setEditing] = useState(isNew);
+  const [confirming, setConfirming] = useState(false);
+  const [gone, setGone] = useState(false);
 
-  const setStage = (i, patch) => set({ stages: stages.map((s, k) => (k === i ? { ...s, ...patch } : s)) });
+  if (gone) return null;
+  if (!policy) return <CardMissing kind="policy" id={id} />;
+
+  const { rules, subforms, options } = data;
+  const stages = policy.stages || [];
+  const enabled = policy.enabled !== false;
+  const stops = (policy.onReject || 'stop') !== 'continue';
+  const setStage = (i, fields) => patch({ stages: stages.map((s, k) => (k === i ? { ...s, ...fields } : s)) });
+
+  /* Who names this policy. A rule starts it with an action; a request form
+   * requires it outright. Neither could be reached from here before, and
+   * neither could reach here — a policy had no address. */
+  const startedBy = isNew ? [] : rules.filter((r) => (r.actions || []).some((x) => x.type === 'start_approval' && x.policyId === policy.id));
+  const requiredBy = isNew ? [] : subforms.filter((sf) => sf.approvalPolicyId === policy.id);
+  const running = isNew ? [] : approvals.filter((ap) => ap.policyId === policy.id && ap.state === 'awaiting');
 
   return (
     <Modal
+      record
       open
       onClose={onClose}
       accent="amber"
       size="modalXl"
       icon={Stamp}
-      title={draft.name || 'New approval policy'}
-      subtitle={`${stages.length} stage${stages.length === 1 ? '' : 's'} · ${countRows(draft.appliesWhen)} conditions`}
-      footer={
-        <>
-          <span className={cx('text-sm', t.textMuted)}>
-            {draft.onReject === 'continue' ? 'Rejections do not stop the chain' : 'A rejection stops the request'}
-          </span>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={onClose}>Cancel</Button>
-            {/* Solid amber, matching this modal's accent — see the note on the
-                rule editor's Save. The gradient is the module's, not every
-                commit button's. */}
-            <Button variant="solid" accent="amber" icon={Check} disabled={!draft.name.trim()} onClick={() => onSave(draft)}>
-              Save policy
-            </Button>
-          </div>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        <SubTabs
-          value={pane}
-          onChange={setPane}
-          items={POLICY_PANES.map((p) => ({
-            ...p,
-            count: p.value === 'stages' ? stages.length : p.value === 'when' ? countRows(draft.appliesWhen) : undefined,
-          }))}
+      title={policy.name || (isNew ? 'New approval policy' : 'Untitled policy')}
+      subtitle={joinDots([
+        'Approval policy',
+        plural(stages.length, 'stage'),
+        plural(countRows(policy.appliesWhen), 'condition'),
+      ])}
+      bodyClassName="p-0"
+      footer={confirming ? (
+        <DeleteConfirm
+          noun="approval policy"
+          name={policy.name}
+          note="Rules and request forms that start this policy will stop requiring approval."
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => { setGone(true); removeFrom('approvalPolicies', policy.id); onClose(); }}
         />
+      ) : (
+        <CardFooter
+          onClose={onClose}
+          note={isNew
+            ? 'Nothing is saved until you create the policy.'
+            : enabled
+              ? 'Enabled — asked for on every matching request. Changes save as you make them.'
+              : 'Disabled — never matches. Changes save as you make them.'}
+        >
+          {isNew ? (
+            <Button variant="grad" module={MODULE} icon={Check} disabled={!policy.name.trim()}
+              onClick={() => createRecord('approvalPolicies', 'policy', policy)}>
+              Create policy
+            </Button>
+          ) : enabled ? (
+            <Button variant="outline" icon={Ban} onClick={() => patch({ enabled: false })}>Disable policy</Button>
+          ) : (
+            <Button variant="grad" module={MODULE} icon={Play} onClick={() => patch({ enabled: true })}>Enable policy</Button>
+          )}
+        </CardFooter>
+      )}
+    >
+      {/* ---------- WHERE IT STANDS ---------- */}
+      <CardStrip>
+        {isNew
+          ? <Chip accent="amber" icon={Plus}>Not created yet</Chip>
+          : <Chip accent={enabled ? 'emerald' : 'gray'} icon={enabled ? Play : Ban}>{enabled ? 'Enabled' : 'Disabled'}</Chip>}
+        <Chip accent={stops ? 'red' : 'gray'} icon={stops ? Ban : SkipForward}>
+          {stops ? 'A rejection stops the request' : 'Rejections do not stop the chain'}
+        </Chip>
+        {stages.length === 0 && <Chip accent="red" icon={AlertTriangle}>No stages — approves instantly</Chip>}
+        {!isNew && !confirming && (
+          <Button className="ml-auto" size="sm" variant="soft" accent="red" icon={Trash2} onClick={() => setConfirming(true)}>
+            Delete policy
+          </Button>
+        )}
+      </CardStrip>
 
-        {pane === 'setup' && (
+      {/* ---------- 1 · WHAT IT PROTECTS ---------- */}
+      <CardBlock
+        label="What this protects"
+        action={isNew ? null : <EditToggle editing={editing} onToggle={() => setEditing((v) => !v)} accent="amber" />}
+      >
+        {editing ? (
           <div className="space-y-3">
             <Field label="Name" required>
-              <Input accent="amber" value={draft.name} onChange={(e) => set({ name: e.target.value })}
+              <Input accent="amber" aria-label="Name" autoFocus={isNew} value={policy.name}
+                onChange={(e) => patch({ name: e.target.value })}
                 placeholder="e.g. Spend over $5,000" />
             </Field>
             <Field label="Description" hint="What this protects">
-              <Textarea rows={2} accent="amber" value={draft.description || ''}
-                onChange={(e) => set({ description: e.target.value })} />
+              <Textarea rows={2} accent="amber" aria-label="Description" value={policy.description || ''}
+                onChange={(e) => patch({ description: e.target.value })} />
             </Field>
-            <Field label="On rejection">
-              <TileGroup
-                value={draft.onReject || 'stop'}
-                onChange={(v) => set({ onReject: v })}
-                columns={2}
-                options={[
-                  { value: 'stop', label: 'Stop the request', icon: Ban, accent: 'red', hint: 'The usual behaviour' },
-                  { value: 'continue', label: 'Continue anyway', icon: SkipForward, accent: 'gray', hint: 'Advisory approvers' },
-                ]}
-              />
-            </Field>
-            <Toggle checked={draft.enabled !== false} accent="amber"
-              onChange={(v) => set({ enabled: v })}
-              label={draft.enabled !== false ? 'Enabled' : 'Disabled — never matches'} />
           </div>
+        ) : (
+          <p className={cx('text-sm leading-relaxed', policy.description ? t.text : t.textMuted)}>
+            {policy.description || 'Nobody has written down what this policy protects.'}
+          </p>
         )}
+      </CardBlock>
 
-        {pane === 'when' && (
-          <div className="space-y-3">
-            <Banner accent="purple" icon={Split}>
-              <span className={t.text}>{readableSummary(draft.appliesWhen, data.options)}</span>
-            </Banner>
-            <ConditionBuilder
-              group={draft.appliesWhen}
-              onChange={(g) => set({ appliesWhen: g })}
-              options={data.options}
-              accent="purple"
-            />
-          </div>
-        )}
-
-        {pane === 'stages' && (
+      {/* ---------- 2 · WHEN ---------- */}
+      <CardBlock label="When" note="a request needs this approval">
+        <Banner accent="purple" icon={Split}>
+          <span className={t.text}>{readableSummary(policy.appliesWhen, options)}</span>
+        </Banner>
+        <ConditionBuilder
+          group={policy.appliesWhen}
+          onChange={(g) => patch({ appliesWhen: g })}
+          options={options}
+          accent="purple"
+        />
+        <ConditionLinks group={policy.appliesWhen} options={options} />
+        {!isNew && (
           <div className="space-y-2">
-            {stages.map((stage, i) => (
-              <StageEditor
-                key={stage.id}
-                stage={stage}
-                index={i}
-                total={stages.length}
-                data={data}
-                onChange={(patch) => setStage(i, patch)}
-                onMove={(d) => set({ stages: moveIn(stages, i, d) })}
-                onRemove={() => set({ stages: stages.filter((_, k) => k !== i) })}
-              />
-            ))}
-            <Button variant="soft" accent="violet" icon={Plus}
-              onClick={() => set({ stages: [...stages, newStage()] })}>
-              Add stage
-            </Button>
+            <LinkGroup label="Started by rules" icon={Filter} empty="No rule starts this policy.">
+              {startedBy.map((r) => (
+                <OpenLink key={r.id} kind="rule" id={r.id} accent={ENTITIES.rule.hue} icon={Filter}>{r.name}</OpenLink>
+              ))}
+            </LinkGroup>
+            <LinkGroup label="Required by forms" icon={Route} empty="No request form requires this policy.">
+              {requiredBy.map((sf) => (
+                <OpenLink key={sf.id} kind="form" id={sf.id} accent={ENTITIES.subform.hue} icon={FileQuestion}>{sf.name}</OpenLink>
+              ))}
+            </LinkGroup>
           </div>
         )}
+      </CardBlock>
 
-        {pane === 'preview' && <PolicyPreview policy={draft} data={data} />}
-      </div>
+      {/* ---------- 3 · THEN ---------- */}
+      <CardBlock
+        label="Then"
+        note={stages.length ? `${plural(stages.length, 'stage')}, asked in this order` : 'nobody is asked'}
+      >
+        <div className="space-y-2">
+          {stages.map((stage, i) => (
+            <StageEditor
+              key={stage.id}
+              stage={stage}
+              index={i}
+              total={stages.length}
+              data={data}
+              onChange={(fields) => setStage(i, fields)}
+              onMove={(d) => patch({ stages: moveIn(stages, i, d) })}
+              onRemove={() => patch({ stages: stages.filter((_, k) => k !== i) })}
+            />
+          ))}
+          {stages.length === 0 && (
+            <Banner accent="red" icon={AlertTriangle}>
+              No stages. This policy approves instantly.
+            </Banner>
+          )}
+          <Button variant="soft" accent="violet" icon={Plus}
+            onClick={() => patch({ stages: [...stages, newStage()] })}>
+            Add stage
+          </Button>
+        </div>
+        <Field label="On rejection">
+          <TileGroup
+            value={policy.onReject || 'stop'}
+            onChange={(v) => patch({ onReject: v })}
+            columns={2}
+            options={REJECT_TILES}
+          />
+        </Field>
+      </CardBlock>
+
+      {/* ---------- 4 · TEST ---------- */}
+      <CardBlock label="Test" note="who this policy would ask" last={running.length === 0}>
+        <PolicyPreview policy={policy} data={data} />
+      </CardBlock>
+
+      {/* ---------- 5 · RUNNING NOW ----------
+          The approvals this policy has in flight. Each froze the stages it was
+          raised with, so editing the policy above does not move them. */}
+      {running.length > 0 && (
+        <CardBlock label="Running now" note={plural(running.length, 'approval')} last>
+          <div className={DENSITY.rowGap}>
+            {running.map((ap) => {
+              const at = progress(ap);
+              return (
+                <ListRow
+                  key={ap.id}
+                  accent={ENTITIES.approval.hue}
+                  icon={Stamp}
+                  title={ap.subject || ap.id}
+                  subtitle={`Stage ${at.stageNumber} of ${at.totalStages} · ${at.approvals} of ${at.need} approvals`}
+                  onClick={() => openCard('approval', ap.id)}
+                  meta={<StatusPill status={ap.state} />}
+                />
+              );
+            })}
+          </div>
+        </CardBlock>
+      )}
     </Modal>
   );
 }
@@ -2486,14 +3030,14 @@ function StageEditor({ stage, index, total, data, onChange, onMove, onRemove }) 
       <div className="flex items-center gap-2.5">
         <span className={cx('w-6 h-6 rounded-lg flex items-center justify-center text-xs font-semibold flex-shrink-0',
           t.bgSubtle, t.textSecondary)}>{index + 1}</span>
-        <Input accent="violet" value={stage.name} placeholder="Stage name"
+        <Input accent="violet" aria-label={`Stage ${index + 1} name`} value={stage.name} placeholder="Stage name"
           onChange={(e) => onChange({ name: e.target.value })} />
         <div className="flex flex-col">
-          <button aria-label="Move stage up" disabled={index === 0} onClick={() => onMove(-1)}
+          <button aria-label="Move stage up" title="Move stage up" disabled={index === 0} onClick={() => onMove(-1)}
             className={cx('px-1 rounded', t.bgHover, index === 0 ? 'opacity-30' : t.textSecondary)}>
             <ChevronUp size={ICON.sm} />
           </button>
-          <button aria-label="Move stage down" disabled={index === total - 1} onClick={() => onMove(1)}
+          <button aria-label="Move stage down" title="Move stage down" disabled={index === total - 1} onClick={() => onMove(1)}
             className={cx('px-1 rounded', t.bgHover, index === total - 1 ? 'opacity-30' : t.textSecondary)}>
             <ChevronDown size={ICON.sm} />
           </button>
@@ -2527,7 +3071,7 @@ function StageEditor({ stage, index, total, data, onChange, onMove, onRemove }) 
 
       <div className="grid sm:grid-cols-2 gap-3">
         <Field label="Decision rule">
-          <Select accent="violet" value={stage.rule || 'all'}
+          <Select accent="violet" aria-label="Decision rule" value={stage.rule || 'all'}
             onChange={(e) => onChange({ rule: e.target.value })}
             options={STAGE_RULES.map((r) => ({ value: r.rule, label: r.label }))} />
           <p className={cx('text-xs mt-1', t.textMuted)}>
@@ -2536,16 +3080,16 @@ function StageEditor({ stage, index, total, data, onChange, onMove, onRemove }) 
         </Field>
         {stage.rule === 'quorum' && (
           <Field label="How many must approve">
-            <Input accent="violet" type="number" min={1} value={stage.quorum || 1}
+            <Input accent="violet" type="number" min={1} aria-label="How many must approve" value={stage.quorum || 1}
               onChange={(e) => onChange({ quorum: Number(e.target.value) })} />
           </Field>
         )}
         <Field label="Due in (hours)">
-          <Input accent="sky" type="number" min={0} value={stage.dueInHours ?? 24}
+          <Input accent="sky" type="number" min={0} aria-label="Due in (hours)" value={stage.dueInHours ?? 24}
             onChange={(e) => onChange({ dueInHours: Number(e.target.value) })} />
         </Field>
         <Field label="If nobody decides in time">
-          <Select accent="sky" value={stage.onTimeout || 'wait'}
+          <Select accent="sky" aria-label="If nobody decides in time" value={stage.onTimeout || 'wait'}
             onChange={(e) => onChange({ onTimeout: e.target.value })}
             options={TIMEOUT_ACTIONS} />
         </Field>
@@ -2582,43 +3126,49 @@ function ApproverSpecEditor({ spec, data, onChange, onRemove }) {
   return (
     <div className={cx('rounded-lg border p-1.5 flex items-center gap-2 flex-wrap', t.bgCard, t.borderLight)}>
       <div className="min-w-[12rem] flex-1">
-        <Select accent="violet" value={spec?.kind || 'manager'}
+        <Select accent="violet" aria-label="Who approves" value={spec?.kind || 'manager'}
           onChange={(e) => onChange({ kind: e.target.value })}
           options={APPROVER_KINDS.map((k) => ({ value: k.kind, label: k.label }))} />
       </div>
 
       {spec?.kind === 'user' && (
         <div className="min-w-[12rem] flex-1">
-          <Select accent="violet" value={spec.userId || ''} placeholder="Choose a person…"
+          <Select accent="violet" aria-label="Approver" value={spec.userId || ''} placeholder="Choose a person…"
             onChange={(e) => onChange({ kind: 'user', userId: e.target.value })}
             options={withCurrent(options.people, spec.userId)} />
         </div>
       )}
       {spec?.kind === 'queue' && (
         <div className="min-w-[12rem] flex-1">
-          <Select accent="violet" value={spec.queueId || ''} placeholder="Choose a queue…"
+          <Select accent="violet" aria-label="Approving queue" value={spec.queueId || ''} placeholder="Choose a queue…"
             onChange={(e) => onChange({ kind: 'queue', queueId: e.target.value })}
             options={withCurrent(options.queues, spec.queueId)} />
         </div>
       )}
       {spec?.kind === 'department_head' && (
         <div className="min-w-[12rem] flex-1">
-          <Select accent="violet" value={spec.department || ''} placeholder="Requester's own department"
+          <Select accent="violet" aria-label="Department" value={spec.department || ''} placeholder="Requester's own department"
             onChange={(e) => onChange({ kind: 'department_head', department: e.target.value })}
             options={options.departments} />
         </div>
       )}
       {spec?.kind === 'role' && (
         <div className="min-w-[12rem] flex-1">
-          <Select accent="violet" value={spec.role || ''} placeholder="Choose a role…"
+          <Select accent="violet" aria-label="Role" value={spec.role || ''} placeholder="Choose a role…"
             onChange={(e) => onChange({ kind: 'role', role: e.target.value })}
             options={options.roles} />
         </div>
       )}
 
-      <Chip accent={resolved.length || isDynamic(spec) ? 'violet' : 'amber'} icon={User}>
-        {describeApprover(spec, ctx)}
-      </Chip>
+      {/* A stage that asks a queue names that queue — so it opens it. Every
+          other approver is a person or a lookup, and people stay text. */}
+      {spec?.kind === 'queue' && queues.some((q) => q.id === spec.queueId) ? (
+        <QueueLink queues={queues} id={spec.queueId}>{describeApprover(spec, ctx)}</QueueLink>
+      ) : (
+        <Chip accent={resolved.length || isDynamic(spec) ? 'violet' : 'amber'} icon={User}>
+          {describeApprover(spec, ctx)}
+        </Chip>
+      )}
 
       {onRemove && <IconButton icon={X} label="Remove approver" accent="red" size={ICON.sm} onClick={onRemove} />}
     </div>
@@ -2656,7 +3206,7 @@ function PolicyPreview({ policy, data }) {
     <div className="space-y-3">
       <div className="grid sm:grid-cols-2 gap-3">
         <Field label="Preview as requester">
-          <Select accent="emerald" value={requesterId} onChange={(e) => setRequesterId(e.target.value)}
+          <Select accent="emerald" aria-label="Preview as requester" value={requesterId} onChange={(e) => setRequesterId(e.target.value)}
             options={data.options.people} />
         </Field>
         <div className={cx('rounded-lg border p-2.5 flex items-center gap-2.5', t.bgCard, t.borderLight)}>
@@ -2737,11 +3287,9 @@ function PolicyPreview({ policy, data }) {
  * SLA
  * ==================================================================== */
 
-function SlaTab({ data, tabs }) {
+function SlaMenu({ data, menu }) {
   const { t } = useTheme();
-  const { slas, settings } = data;
-  const [editing, setEditing] = useState(null);
-  const [deleting, setDeleting] = useState(null);
+  const { slas } = data;
   const [query, setQuery] = useState('');
 
   const needle = query.trim().toLowerCase();
@@ -2749,12 +3297,6 @@ function SlaTab({ data, tabs }) {
     || [s.name, s.description, s.appliesTo?.plan].filter(Boolean).join(' ').toLowerCase().includes(needle));
 
   const calendar = slas.filter((s) => s.clock === 'calendar').length;
-
-  const onSave = (draft) => {
-    if (slas.some((s) => s.id === draft.id)) patchIn('slaPolicies', draft.id, draft);
-    else addTo('slaPolicies', draft);
-    setEditing(null);
-  };
 
   return (
     <>
@@ -2765,13 +3307,13 @@ function SlaTab({ data, tabs }) {
         subtitle={subsetLabel(visible.length, slas.length,
           `${slas.length} SLA policies · ${calendar} on a 24×7 clock · ${slas.length - calendar} on business hours`)}
         primary={
-          <Button variant="grad" module={MODULE} icon={Plus} onClick={() => setEditing(newSla())}>
+          <Button variant="grad" module={MODULE} icon={Plus} onClick={() => openCard('sla', NEW_ID)}>
             New SLA policy
           </Button>
         }
-        nav={tabs}
-        /* No filters here either — five policies read fine as a list. The band
-         * carries the scoped search alone. */
+        nav={menu}
+        /* No filters here either — a handful of policies read fine as a list.
+         * The band carries the scoped search alone. */
         filterBar={
           <FilterBar
             accent={ACCENT}
@@ -2790,27 +3332,25 @@ function SlaTab({ data, tabs }) {
               action={slas.length === 0 ? undefined
                 : <Button variant="soft" accent={ACCENT} onClick={() => setQuery('')}>Clear search</Button>} />
           ) : (
-            <div className="space-y-2">
+            <div className={DENSITY.rowGap}>
+              {/* The same row, opened the same way, as the other four lists. The
+                  targets stay on the row, so a clock can still be READ without
+                  opening anything. */}
               {visible.map((s) => (
-                <Panel
+                <ListRow
                   key={s.id}
-                  icon={Timer}
                   accent={s.clock === 'calendar' ? 'rose' : 'emerald'}
-                  title={s.name}
+                  icon={Timer}
+                  title={s.name || 'Untitled SLA policy'}
                   subtitle={s.description}
-                  action={
-                    <div className="flex items-center gap-1">
+                  onClick={() => openCard('sla', s.id)}
+                >
+                  <div className="mt-1.5 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Chip accent={s.appliesTo?.kind === 'internal' ? 'blue' : 'purple'}
                         icon={s.appliesTo?.kind === 'internal' ? Building2 : Users}>
                         {s.appliesTo?.kind === 'internal' ? 'Internal staff' : `${s.appliesTo?.plan || 'Any'} plan`}
                       </Chip>
-                      <IconButton icon={Pencil} label="Edit SLA" onClick={() => setEditing(clone(s))} />
-                      <IconButton icon={Trash2} label="Delete SLA" accent="red" onClick={() => setDeleting(s)} />
-                    </div>
-                  }
-                >
-                  <div className="px-4 py-3 space-y-2.5">
-                    <div className="flex flex-wrap items-center gap-2">
                       <Chip accent="amber" icon={Send}>First response {s.firstResponseHours}h</Chip>
                       <Chip accent="emerald" icon={Check}>Resolution {s.resolutionHours}h</Chip>
                       <Chip accent={s.clock === 'calendar' ? 'rose' : 'sky'} icon={s.clock === 'calendar' ? Clock : Building2}>
@@ -2830,32 +3370,13 @@ function SlaTab({ data, tabs }) {
                       </div>
                     )}
                   </div>
-                </Panel>
+                </ListRow>
               ))}
             </div>
           )}
 
         </div>
       </PageBody>
-
-      {editing && (
-        <SlaEditorModal
-          draft={editing}
-          onChange={setEditing}
-          onClose={() => setEditing(null)}
-          onSave={onSave}
-          settings={settings}
-        />
-      )}
-
-      <ConfirmDelete
-        open={!!deleting}
-        name={deleting?.name || ''}
-        kind="SLA policy"
-        cascadeNote="Tickets currently measured against it lose their target and stop reporting as at risk or breached."
-        onCancel={() => setDeleting(null)}
-        onConfirm={() => { removeFrom('slaPolicies', deleting.id); setDeleting(null); }}
-      />
     </>
   );
 }
@@ -2878,85 +3399,170 @@ function newSla() {
   };
 }
 
-function SlaEditorModal({ draft, onChange, onClose, onSave, settings }) {
-  const { t } = useTheme();
-  const set = (patch) => onChange({ ...draft, ...patch });
-  const bh = settings.businessHours || {};
-  const calendar = draft.clock === 'calendar';
+const SLA_APPLIES_TILES = [
+  { value: 'plan', label: 'A customer plan', icon: Users, accent: 'purple', hint: 'External support' },
+  { value: 'internal', label: 'Internal staff requests', icon: Building2, accent: 'blue', hint: 'Every internal queue' },
+];
 
-  const setTarget = (priority, key, value) => set({
-    targets: { ...(draft.targets || {}), [priority]: { ...((draft.targets || {})[priority] || {}), [key]: value } },
+const SLA_PLANS = ['Enterprise', 'Business', 'Starter'];
+
+/**
+ * The SLA card — `?card=sla:<id>`.
+ *
+ * What was promised → when it applies (who, and on which clock) → then the
+ * targets → the tickets on this clock right now. An SLA has nothing to "run",
+ * so its fourth block is the evidence instead of a tester: every ticket the
+ * policy is measuring, each one a link.
+ */
+export function SlaCard({ id, onClose }) {
+  const { t } = useTheme();
+  const settings = useStore((s) => s.settings) || {};
+  const slas = useStore((s) => s.slaPolicies) || [];
+  const tickets = useStore((s) => s.tickets) || [];
+  const organizations = useStore((s) => s.organizations) || [];
+  const multiCompany = useMultiCompany();
+  const { record: sla, patch, isNew } = useRecordEditor('slaPolicies', id, newSla);
+  const [editing, setEditing] = useState(isNew);
+  const [confirming, setConfirming] = useState(false);
+  const [gone, setGone] = useState(false);
+
+  /* WHICH TICKETS ARE ON THIS CLOCK is answered by the one resolution order in
+   * lib/sla.js — the record's own stamp, then the customer's plan, then the
+   * internal policy — never by a second copy of it here. */
+  const slaId = sla?.id || null;
+  const measured = useMemo(
+    () => (isNew || !slaId ? [] : tickets.filter((tk) => resolveSlaPolicy(tk, slas, organizations)?.policy?.id === slaId)),
+    [isNew, slaId, tickets, slas, organizations],
+  );
+
+  if (gone) return null;
+  if (!sla) return <CardMissing kind="sla" id={id} />;
+
+  const bh = settings.businessHours || {};
+  const calendar = sla.clock === 'calendar';
+  const accent = calendar ? 'rose' : 'emerald';
+  const internal = sla.appliesTo?.kind === 'internal';
+  const open = measured.filter((tk) => !isDone(tk.status));
+  /* The customers on this plan. A customer is a requester with an organisation
+   * and a plan — that is the external product, so they are named in either
+   * mode. They only become LINKS when the multi-company layer is switched on,
+   * because the company card belongs to that layer. */
+  const customers = internal ? [] : organizations.filter((o) => o.plan && o.plan === sla.appliesTo?.plan);
+
+  const setTarget = (priority, key, value) => patch({
+    targets: { ...(sla.targets || {}), [priority]: { ...((sla.targets || {})[priority] || {}), [key]: value } },
   });
 
   return (
     <Modal
+      record
       open
       onClose={onClose}
-      accent={calendar ? 'rose' : 'emerald'}
+      accent={accent}
       size="modalLg"
       icon={Timer}
-      title={draft.name || 'New SLA policy'}
-      footer={
-        <>
-          <span className={cx('text-sm', t.textMuted)}>
-            {draft.firstResponseHours}h first response · {draft.resolutionHours}h resolution
-          </span>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button variant="solid" accent={calendar ? 'rose' : 'emerald'} icon={Check}
-              disabled={!draft.name.trim()} onClick={() => onSave(draft)}>
-              Save policy
+      title={sla.name || (isNew ? 'New SLA policy' : 'Untitled SLA policy')}
+      subtitle={joinDots([
+        'SLA policy',
+        internal ? 'Internal staff' : `${sla.appliesTo?.plan || 'Any'} plan`,
+        calendar ? 'calendar hours (24×7)' : 'business hours only',
+      ])}
+      bodyClassName="p-0"
+      footer={confirming ? (
+        <DeleteConfirm
+          noun="SLA policy"
+          name={sla.name}
+          note="Tickets currently measured against it lose their target and stop reporting as at risk or breached."
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => { setGone(true); removeFrom('slaPolicies', sla.id); onClose(); }}
+        />
+      ) : (
+        <CardFooter
+          onClose={onClose}
+          note={isNew ? 'Nothing is saved until you create the policy.' : 'Changes save as you make them.'}
+        >
+          {isNew && (
+            <Button variant="grad" module={MODULE} icon={Check} disabled={!sla.name.trim()}
+              onClick={() => createRecord('slaPolicies', 'sla', sla)}>
+              Create SLA policy
             </Button>
-          </div>
-        </>
-      }
+          )}
+        </CardFooter>
+      )}
     >
-      <div className="space-y-4">
-        <Field label="Name" required>
-          <Input accent="emerald" value={draft.name} onChange={(e) => set({ name: e.target.value })}
-            placeholder="e.g. Enterprise — 24×7" />
-        </Field>
-        <Field label="Description" hint="What the customer was promised">
-          <Textarea rows={2} accent="emerald" value={draft.description || ''}
-            onChange={(e) => set({ description: e.target.value })} />
-        </Field>
+      {/* ---------- WHERE IT STANDS ---------- */}
+      <CardStrip>
+        {isNew && <Chip accent="amber" icon={Plus}>Not created yet</Chip>}
+        {/* Who and which clock are in the header line above; the strip carries
+            the promise itself. */}
+        <Chip accent="amber" icon={Send}>First response {sla.firstResponseHours}h</Chip>
+        <Chip accent="emerald" icon={Check}>Resolution {sla.resolutionHours}h</Chip>
+        {!isNew && !confirming && (
+          <Button className="ml-auto" size="sm" variant="soft" accent="red" icon={Trash2} onClick={() => setConfirming(true)}>
+            Delete SLA
+          </Button>
+        )}
+      </CardStrip>
 
+      {/* ---------- 1 · WHAT WAS PROMISED ---------- */}
+      <CardBlock
+        label="What was promised"
+        action={isNew ? null : <EditToggle editing={editing} onToggle={() => setEditing((v) => !v)} accent={accent} />}
+      >
+        {editing ? (
+          <div className="space-y-3">
+            <Field label="Name" required>
+              <Input accent="emerald" aria-label="Name" autoFocus={isNew} value={sla.name}
+                onChange={(e) => patch({ name: e.target.value })}
+                placeholder="e.g. Enterprise — 24×7" />
+            </Field>
+            <Field label="Description" hint="What the customer was promised">
+              <Textarea rows={2} accent="emerald" aria-label="Description" value={sla.description || ''}
+                onChange={(e) => patch({ description: e.target.value })} />
+            </Field>
+          </div>
+        ) : (
+          <p className={cx('text-sm leading-relaxed', sla.description ? t.text : t.textMuted)}>
+            {sla.description || 'Nobody has written down what was promised.'}
+          </p>
+        )}
+      </CardBlock>
+
+      {/* ---------- 2 · WHEN ---------- */}
+      <CardBlock label="When" note="who it covers, and which hours count">
         <Field label="Applies to">
           <TileGroup
-            value={draft.appliesTo?.kind || 'plan'}
-            onChange={(v) => set({ appliesTo: v === 'internal' ? { kind: 'internal' } : { kind: 'plan', plan: draft.appliesTo?.plan || 'Business' } })}
+            value={sla.appliesTo?.kind || 'plan'}
+            onChange={(v) => patch({ appliesTo: v === 'internal' ? { kind: 'internal' } : { kind: 'plan', plan: sla.appliesTo?.plan || 'Business' } })}
             columns={2}
-            options={[
-              { value: 'plan', label: 'A customer plan', icon: Users, accent: 'purple', hint: 'External support' },
-              { value: 'internal', label: 'Internal staff requests', icon: Building2, accent: 'blue', hint: 'Every internal queue' },
-            ]}
+            options={SLA_APPLIES_TILES}
           />
         </Field>
 
-        {draft.appliesTo?.kind === 'plan' && (
-          <Field label="Plan">
-            <Select accent="purple" value={draft.appliesTo.plan || ''}
-              onChange={(e) => set({ appliesTo: { kind: 'plan', plan: e.target.value } })}
-              options={['Enterprise', 'Business', 'Starter']} />
-          </Field>
+        {!internal && (
+          <div className="grid sm:grid-cols-2 gap-3 items-start">
+            <Field label="Plan">
+              <Select accent="purple" aria-label="Plan" value={sla.appliesTo?.plan || ''}
+                onChange={(e) => patch({ appliesTo: { kind: 'plan', plan: e.target.value } })}
+                options={SLA_PLANS} />
+            </Field>
+            <Field label="Customers on this plan">
+              <div className="flex items-center gap-1.5 flex-wrap min-h-[38px]">
+                {customers.map((o) => (multiCompany
+                  ? <OpenLink key={o.id} kind="company" id={o.id} accent="green" icon={Building2}>{o.name}</OpenLink>
+                  : <Chip key={o.id} accent="green" icon={Building2}>{o.name}</Chip>))}
+                {customers.length === 0 && <span className={cx('text-xs', t.textMuted)}>No customer is on this plan.</span>}
+              </div>
+            </Field>
+          </div>
         )}
-
-        <div className="grid sm:grid-cols-2 gap-3">
-          <Field label="First response target (hours)">
-            <Input accent="amber" type="number" min={0} step="0.25" value={draft.firstResponseHours}
-              onChange={(e) => set({ firstResponseHours: Number(e.target.value) })} />
-          </Field>
-          <Field label="Resolution target (hours)">
-            <Input accent="emerald" type="number" min={0} value={draft.resolutionHours}
-              onChange={(e) => set({ resolutionHours: Number(e.target.value) })} />
-          </Field>
-        </div>
 
         <Field label="Clock">
           <Toggle
             checked={calendar}
             accent="rose"
-            onChange={(v) => set({ clock: v ? 'calendar' : 'business' })}
+            className={TOGGLE_FIX}
+            onChange={(v) => patch({ clock: v ? 'calendar' : 'business' })}
             label={calendar ? 'Calendar hours — counts weekends and nights' : 'Business hours only — pauses outside the working calendar'}
           />
         </Field>
@@ -2966,8 +3572,22 @@ function SlaEditorModal({ draft, onChange, onClose, onSave, settings }) {
             The clock pauses outside <strong className={t.text}>{bh.start || '09:00'}–{bh.end || '17:00'}, Mon–Fri ({bh.tz || 'America/Chicago'})</strong>.
           </Banner>
         )}
+      </CardBlock>
 
-        <Divider />
+      {/* ---------- 3 · THEN ---------- */}
+      <CardBlock label="Then" note="how long before the clock is breached" last={isNew}>
+        <div className="grid sm:grid-cols-2 gap-3">
+          <Field label="First response target (hours)">
+            <Input accent="amber" type="number" min={0} step="0.25" aria-label="First response target (hours)"
+              value={sla.firstResponseHours}
+              onChange={(e) => patch({ firstResponseHours: Number(e.target.value) })} />
+          </Field>
+          <Field label="Resolution target (hours)">
+            <Input accent="emerald" type="number" min={0} aria-label="Resolution target (hours)"
+              value={sla.resolutionHours}
+              onChange={(e) => patch({ resolutionHours: Number(e.target.value) })} />
+          </Field>
+        </div>
 
         <div>
           <GroupLabel>Per-priority targets</GroupLabel>
@@ -2982,7 +3602,8 @@ function SlaEditorModal({ draft, onChange, onClose, onSave, settings }) {
                   <span className={cx('text-xs w-24', t.textMuted)}>first response</span>
                   <div className="w-24">
                     <Input accent="amber" type="number" min={0} step="0.25"
-                      value={(draft.targets || {})[p]?.first ?? draft.firstResponseHours}
+                      aria-label={`${PRIORITY[p].label} first response (hours)`}
+                      value={(sla.targets || {})[p]?.first ?? sla.firstResponseHours}
                       onChange={(e) => setTarget(p, 'first', Number(e.target.value))} />
                   </div>
                 </div>
@@ -2990,7 +3611,8 @@ function SlaEditorModal({ draft, onChange, onClose, onSave, settings }) {
                   <span className={cx('text-xs w-16', t.textMuted)}>resolve</span>
                   <div className="w-24">
                     <Input accent="emerald" type="number" min={0}
-                      value={(draft.targets || {})[p]?.resolve ?? draft.resolutionHours}
+                      aria-label={`${PRIORITY[p].label} resolution (hours)`}
+                      value={(sla.targets || {})[p]?.resolve ?? sla.resolutionHours}
                       onChange={(e) => setTarget(p, 'resolve', Number(e.target.value))} />
                   </div>
                 </div>
@@ -2998,7 +3620,22 @@ function SlaEditorModal({ draft, onChange, onClose, onSave, settings }) {
             ))}
           </div>
         </div>
-      </div>
+      </CardBlock>
+
+      {/* ---------- 4 · ON THIS CLOCK NOW ---------- */}
+      {!isNew && (
+        <CardBlock
+          label="On this clock now"
+          note={measured.length
+            ? `${plural(open.length, 'open ticket')} · ${measured.length - open.length} resolved or closed`
+            : null}
+          last
+        >
+          {open.length > 0
+            ? <TicketRows tickets={open} max={6} />
+            : <p className={cx('text-sm', t.textMuted)}>No open ticket is being measured against this policy.</p>}
+        </CardBlock>
+      )}
     </Modal>
   );
 }
