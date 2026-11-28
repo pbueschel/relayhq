@@ -6,10 +6,10 @@ import {
   Scale, ChevronRight, ChevronDown, Plus, Minus, Wrench, History, ShieldCheck,
   ShieldAlert, TrendingDown, Layers, Tag, Link2, Recycle, Gauge,
   CircleDollarSign, LogOut, LogIn, Users, Boxes, Inbox, GitBranch, Check,
-  Share2, Eye, EyeOff, Building, RefreshCw, Send, Hourglass, LayoutList,
+  Share2, Eye, EyeOff, Building, RefreshCw, Send, Hourglass, LayoutList, CheckSquare,
 } from 'lucide-react';
 import {
-  useTheme, cx, ICON, DENSITY, GRADIENT, CONTROL_H, CONTROL_R, useDismiss, statusMeta,
+  useTheme, cx, ICON, DENSITY, GRADIENT, CONTROL_H, CONTROL_R, useDismiss,
   Button, IconButton, IconTile, Chip, StatusPill, Avatar,
   EmptyState, Card, Panel, Section, GroupLabel, ListRow, Banner, Divider,
   TileGroup, SearchInput,
@@ -21,6 +21,7 @@ import { useStore, patchIn, addTo, getState, selfOrgId, uid, nowISO, NOW } from 
 import { navigate, openCard } from '@/lib/router.js';
 import { useMultiCompany, ownRecords } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
+import { PersonLink } from '@/components/PersonLink.jsx';
 import { nextTicketKey } from '@/lib/servicerequest.js';
 import { Q } from '@/store/seed/ids.js';
 import {
@@ -576,13 +577,25 @@ function LinkChip({ onOpen, accent = 'gray', icon, title, children }) {
   );
 }
 
-/** A person, as text. There is no person card, so a name is never dressed as a link. */
+/**
+ * A PERSON'S NAME IS A LINK TO THE PERSON (Phil, 2026-11-28).
+ *
+ * Names were plain text while no person record existed. There is one now, so
+ * a holder, a manager, an owner, a site lead and whoever made a movement open
+ * their card over this page like any other record a card names. `PersonLink`
+ * finds the name itself and prints nothing for an id it cannot find — so an id
+ * that points at nobody is given the words to say so, rather than a blank.
+ */
+function Who({ directory, id }) {
+  return <PersonLink id={id} name={byId(directory, id) ? undefined : 'Unknown person'} />;
+}
+
+/** The same person, with a face. */
 function Person({ directory, id, size = 'sm' }) {
-  const name = personName(directory, id);
   return (
     <span className="inline-flex items-center gap-1.5 min-w-0">
-      <Avatar name={name} size={size} />
-      <span className="truncate">{name}</span>
+      <Avatar name={personName(directory, id)} size={size} />
+      <Who directory={directory} id={id} />
     </span>
   );
 }
@@ -791,10 +804,6 @@ function GrantLine({ org, selfId }) {
   if (!org) return null;
   const stamp = seen.stamp;
   const by = stamp?.by ? (contacts || []).find(c => c.id === stamp.by) : null;
-  const granted = by && stamp?.at
-    ? ` Granted by ${by.name}, ${fmtDate(stamp.at)}.`
-    : '';
-
   const sentence = seen.level === 'work'
     ? (stamp
       ? `${org.name} works these units in their own space — they can move and update them.`
@@ -808,7 +817,10 @@ function GrantLine({ org, selfId }) {
   return (
     <p className={cx('text-xs leading-relaxed', t.textSecondary)}>
       <Chip accent={seen.rung.hue} icon={seen.rung.rows ? Eye : EyeOff}>{seen.rung.label}</Chip>
-      <span className="ml-2">{sentence}{granted}</span>
+      <span className="ml-2">
+        {sentence}
+        {by && stamp?.at && <> Granted by <PersonLink id={by.id} />, {fmtDate(stamp.at)}.</>}
+      </span>
     </p>
   );
 }
@@ -1250,7 +1262,8 @@ function HardwareTab({ estate, tabs }) {
                           nothing. */}
                       {g.model && (
                         <span className={cx('text-[11px] truncate', t.textMuted)}>
-                          {modelFacts(g.model, directory)}
+                          {modelFacts(g.model)}
+                          {g.model.managedById && <> · managed by <Who directory={directory} id={g.model.managedById} /></>}
                         </span>
                       )}
                       <Divider className="flex-1 min-w-4" />
@@ -1272,13 +1285,12 @@ function HardwareTab({ estate, tabs }) {
 }
 
 /** A model's defaults in one line — what a unit of it starts with unless it says otherwise. */
-function modelFacts(model, directory) {
+function modelFacts(model) {
   return joinDots([
     categoryMeta(model.category).label,
     model.defaults?.cost != null ? `default ${fmtMoney(model.defaults.cost)}${model.defaults?.vendor ? ` from ${model.defaults.vendor}` : ''}` : null,
     model.defaults?.warrantyMonths ? `${model.defaults.warrantyMonths}-month warranty` : null,
     model.eol ? `end of life ${fmtDate(model.eol)}` : null,
-    model.managedById ? `managed by ${personName(directory, model.managedById)}` : null,
   ]);
 }
 
@@ -1326,11 +1338,12 @@ function HardwareRow({ asset, estate }) {
       onClick={() => openCard('asset', asset.id)}
       alert={asset.status === 'lost'}
       title={`${asset.assetTag} · ${modelLabel(model)}`}
-      subtitle={[
-        `S/N ${asset.serial}`,
-        asset.locationId ? locationName(locations, asset.locationId) : null,
-        owner.id ? `managed by ${personName(directory, owner.id)}` : null,
-      ].filter(Boolean).join(' · ')}
+      subtitle={
+        <>
+          {joinDots([`S/N ${asset.serial}`, asset.locationId ? locationName(locations, asset.locationId) : null])}
+          {owner.id && <> · managed by <Who directory={directory} id={owner.id} /></>}
+        </>
+      }
       meta={
         <>
           {warranty && warranty.key !== 'ok' && (
@@ -1591,13 +1604,24 @@ function UnitCard({ asset, estate, onClose }) {
             />
           </div>
         )}
+        {/* A NOTE IS SUBMITTED, NEVER SAVED AS YOU TYPE (Phil, 2026-11-28).
+            This one never was: it is held here and written with the movement
+            it describes, so the pick is its submit — the rule's own case of a
+            comment submitted together with a decision. What it lacked was the
+            warning the shared NoteField gives, so a typed note says, in the
+            same words, that it is not on the record yet. */}
+        {movable && note.trim() && (
+          <p className={cx('text-xs', t.textMuted)}>
+            Not saved yet — the note is recorded with the next movement you make.
+          </p>
+        )}
       </CardStrip>
 
       <div className="px-5 py-4 space-y-5">
         {asset.status === 'lost' && (
           <Banner accent="red" icon={AlertTriangle} title="Recorded as lost or stolen">
             Last known holder: {asset.assignmentType === 'person'
-              ? personName(directory, asset.assignedToId)
+              ? <Who directory={directory} id={asset.assignedToId} />
               : locationName(locations, asset.locationId)}.
           </Banner>
         )}
@@ -1775,27 +1799,35 @@ function CatalogBlock({ record }) {
 /**
  * What the rest of the product holds about this record.
  *
- * A ticket names the thing it is about through `links` — `{ type: 'asset', id }`
- * — and a change names the units it touches through `assetIds`. Reading both
+ * A ticket or a task names the thing it is about through `links` —
+ * `{ type: 'asset', id }` — and a change names the units it touches through
+ * `assetIds`. A renewal task links every unit and licence its agreement covers,
+ * so the laptop whose cover is being let lapse says so on its own card. Reading them
  * here is what stops the estate being a dead end. Each row opens that record's
  * own card over this page; it used to navigate to Workspace or Changes, and
  * Close then landed on a list the reader had never opened.
  */
 function WorkAboutAsset({ assetId }) {
   const tickets = useStore(s => s.tickets);
+  const tasks = useStore(s => s.tasks);
   const changes = useStore(s => s.changes);
 
-  const raised = useMemo(() => (tickets || []).filter(
-    tk => (tk.links || []).some(l => l.type === 'asset' && l.id === assetId)), [tickets, assetId]);
+  const about = (record) => (record.links || []).some(l => l.type === 'asset' && l.id === assetId);
+  const raised = useMemo(() => (tickets || []).filter(about), [tickets, assetId]);
+  const todo = useMemo(() => (tasks || []).filter(about), [tasks, assetId]);
   const touching = useMemo(() => (changes || []).filter(
     ch => (ch.assetIds || []).includes(assetId)), [changes, assetId]);
 
-  if (!raised.length && !touching.length) return null;
+  if (!raised.length && !todo.length && !touching.length) return null;
 
   return (
     <div>
       <BlockHead label="Work about this record"
-        hint={`${plural(raised.length, 'ticket', 'tickets')} · ${plural(touching.length, 'change', 'changes')}`} />
+        hint={joinDots([
+          plural(raised.length, 'ticket', 'tickets'),
+          todo.length ? plural(todo.length, 'task', 'tasks') : null,
+          plural(touching.length, 'change', 'changes'),
+        ])} />
       <div className={DENSITY.rowGap}>
         {raised.map(tk => (
           <ListRow
@@ -1806,6 +1838,17 @@ function WorkAboutAsset({ assetId }) {
             subtitle={`Raised ${fmtDate((tk.createdAt || '').slice(0, 10))}`}
             meta={<StatusPill status={tk.status} />}
             onClick={() => openCard('ticket', tk.id)}
+          />
+        ))}
+        {todo.map(tk => (
+          <ListRow
+            key={tk.id}
+            accent="teal"
+            icon={CheckSquare}
+            title={tk.title}
+            subtitle={tk.dueDate ? `Due ${fmtDate(tk.dueDate)}` : 'No due date'}
+            meta={<StatusPill status={tk.status} />}
+            onClick={() => openCard('task', tk.id)}
           />
         ))}
         {touching.map(ch => (
@@ -1852,7 +1895,7 @@ function HistoryTrail({ asset, directory, locations, initial = 3 }) {
           {shown.map(event => {
             const meta = ACTION[event.action] || { label: event.action, icon: History, hue: 'gray' };
             const c = a(meta.hue);
-            const to = event.toType === 'person' ? personName(directory, event.toId)
+            const to = event.toType === 'person' ? <Who directory={directory} id={event.toId} />
               : event.toType === 'location' ? locationName(locations, event.toId)
               : event.toType === 'vendor' ? 'the vendor depot'
               : null;
@@ -1867,9 +1910,12 @@ function HistoryTrail({ asset, directory, locations, initial = 3 }) {
                   </p>
                   {event.note && <p className={cx('text-xs mt-0.5', t.textSecondary)}>{event.note}</p>}
                 </div>
-                <div className="flex items-center gap-2 flex-shrink-0">
+                {/* Who recorded it, by name: an avatar alone was a face with
+                    nothing to follow. */}
+                <div className="flex items-center gap-1.5 flex-shrink-0 text-xs">
                   <Avatar name={personName(directory, event.byId)} size="sm" />
-                  <span className={cx('text-xs tabular-nums', t.textMuted)}>{fmtDate(event.at)}</span>
+                  <Who directory={directory} id={event.byId} />
+                  <span className={cx('tabular-nums', t.textMuted)}>· {fmtDate(event.at)}</span>
                 </div>
               </div>
             );
@@ -2036,11 +2082,11 @@ function LicenseRow({ license, position, contracts }) {
 /**
  * A ticket raised from the estate, for somebody else's queue.
  *
- * Two acts in this module produce work for another desk — buying seats and
- * deciding a renewal — and both are spelled here so the record cannot be half
- * built in one of them. The links are `{ type: 'asset', id }`, the same link
- * the seed writes from a ticket to a unit, so each record's own "Work about
- * this record" reads the ticket straight back.
+ * Buying seats is a request for Procurement to act on, so it is a ticket. (A
+ * renewal decision is one person's dated job, so it is a task — see
+ * `decideRenewal`.) The links are `{ type: 'asset', id }`, the same link the
+ * seed writes from a ticket to a unit, so each record's own "Work about this
+ * record" reads the ticket straight back.
  */
 function estateTicket({ title, description, queueId, labels, assetIds = [], priority = 'medium' }) {
   const st = getState();
@@ -2376,7 +2422,7 @@ function Allocations({ license, position, estate }) {
                   <>
                     <Avatar name={name} size="md" />
                     <div className="min-w-0 flex-1">
-                      <p className={cx('text-sm truncate', t.text)}>{name}</p>
+                      <p className={cx('text-sm truncate', t.text)}><Who directory={directory} id={al.personId} /></p>
                       <p className={cx('text-xs truncate', t.textMuted)}>{al.note} · since {fmtDate(al.since)}</p>
                     </div>
                     <Chip accent="pink">{plural(seats, 'seat', 'seats')}</Chip>
@@ -2700,7 +2746,7 @@ function MiniAssetRow({ asset, models, directory, org }) {
       icon={meta.icon}
       title={`${asset.assetTag} · ${modelLabel(model)}`}
       subtitle={asset.assignmentType === 'person'
-        ? `Held by ${personName(directory, asset.assignedToId)}`
+        ? <>Held by <Who directory={directory} id={asset.assignedToId} /></>
         : asset.assignmentType === 'location' ? (asset.notes || 'Shared device') : 'In stock'}
       meta={
         <>
@@ -2850,8 +2896,14 @@ function RenewalCard({ contract, days, noticeBy, noticeDays, directory }) {
       <div className="flex items-center gap-1.5 flex-wrap">
         <Chip accent="lime" icon={CircleDollarSign}>{fmtMoney(contract.value)}</Chip>
         {contract.autoRenew ? <Chip accent="violet">Auto-renews</Chip> : <Chip accent="gray">Manual</Chip>}
-        <Chip accent="blue" icon={User}>{personName(directory, contract.ownerId)}</Chip>
         {contract.renewal ? <DecisionChip contract={contract} /> : <Chip accent="gray">Not decided</Chip>}
+        {/* The owner is a link, so it is a name beside the chips rather than a
+            chip: a chip that opens a person and chips that state a fact must
+            not look alike. */}
+        <span className={cx('inline-flex items-center gap-1 text-xs', t.textSecondary)}>
+          <User size={ICON.xs} className="flex-shrink-0" />
+          <Who directory={directory} id={contract.ownerId} />
+        </span>
       </div>
       {contract.autoRenew && (
         <p className={cx('text-xs leading-relaxed', noticePassed ? a('red').fg : t.textSecondary)}>
@@ -2920,73 +2972,118 @@ function renewalWork(contract, decision, estate) {
  * plan.md W13.7 promised this and what shipped was a card whose only control
  * was Done. A decision that lives only on the agreement is a note; somebody
  * has to place the order or send the letter. So deciding writes two things:
- * the decision on the contract (`contract.renewal`), and a ticket in the queue
- * that does the work, which the card then links to.
+ * the decision on the contract (`contract.renewal`), and a TASK for the person
+ * who owns the agreement, due on the last day the answer is still possible,
+ * which the card then links to.
  *
- * Changing the answer UPDATES that same ticket while it is still open, and
- * says so in its thread — one renewal, one piece of work, whatever the answer
- * ends up being. Only once the ticket is finished does a new decision raise a
- * new one.
+ * A TASK, NOT A TICKET. Phil, 2026-11-28: "I like it raising a task instead of
+ * a ticket". A renewal is one person's job with a date on it — the agreement's
+ * owner, by its deadline — and that is what a task is. A ticket is a request
+ * waiting in a queue for whoever picks it up; the seat purchase is one of
+ * those and stays one.
  *
- * A bought agreement goes to Procurement. An agreement we sold is the client's
- * to renew and ours to invoice, so it goes to Finance.
+ * Changing the answer UPDATES that same task while it is still open, and the
+ * task says what it was changed from — one renewal, one piece of work,
+ * whatever the answer ends up being. Only once the task is finished does a new
+ * decision raise a new one.
+ *
+ * It is stamped like every other task: the operator's company (the labour is
+ * ours even when the agreement was sold to a client), no project, and the
+ * covered units and licences as `{ type: 'asset' }` links, which the task card
+ * opens.
  */
 function decideRenewal(contract, decision, estate) {
   const st = getState();
   const me = st.currentUser?.id || null;
-  const sold = !!contract.orgId && contract.orgId !== estate.selfId;
   const work = renewalWork(contract, decision, estate);
   const { noticeDays, days } = contractClock(contract);
-  const deadline = contract.autoRenew ? noticeDays : days;
+  const left = contract.autoRenew ? noticeDays : days;
+  const priority = left != null && left <= 30 ? 'high' : 'medium';
+  const dueDate = renewalDue(contract);
 
-  const existing = contract.renewal?.ticketId ? byId(st.tickets, contract.renewal.ticketId) : null;
-  const live = existing && !['done', 'closed'].includes(statusMeta(existing.status).group);
-  let ticketId = live ? existing.id : null;
+  const existing = contract.renewal?.taskId ? byId(st.tasks, contract.renewal.taskId) : null;
+  const live = existing && !existing.completedAt;
+  let taskId = live ? existing.id : null;
 
   if (live) {
     const was = RENEWAL_DECISION[contract.renewal.decision]?.label || 'undecided';
-    const now = nowISO();
-    patchIn('tickets', existing.id, current => ({
+    patchIn('tasks', existing.id, {
       title: work.title,
-      description: work.description,
-      comments: [...(current.comments || []), {
-        id: uid('cmt'), authorId: me, internal: true, at: now,
-        body: `The renewal decision changed from “${was}” to “${RENEWAL_DECISION[decision].label}”. This request now carries the new instruction.`,
-      }],
-      updatedAt: now,
-    }));
-  } else {
-    const ticket = estateTicket({
-      title: work.title,
-      description: work.description,
-      queueId: sold ? Q.FINANCE : Q.PROCUREMENT,
-      labels: ['contract', 'renewal'],
-      assetIds: work.covered,
-      priority: deadline != null && deadline <= 30 ? 'high' : 'medium',
+      description: `${work.description}\n\n> Changed from “${was}” on ${fmtDate(today())}.`,
+      dueDate,
+      priority,
+      updatedAt: today(),
     });
-    addTo('tickets', ticket);
-    ticketId = ticket.id;
+  } else {
+    const task = {
+      id: uid('tsk'),
+      projectId: null,
+      parentId: null,
+      /* EVERY RECORD LANDS IN EXACTLY ONE COMPANY, and a task's is the
+       * operator's: the work is ours to do whoever the agreement is with. */
+      orgId: selfOrgId(),
+      title: work.title,
+      description: work.description,
+      status: 'todo',
+      priority,
+      assigneeId: contract.ownerId || me,
+      createdById: me,
+      watcherIds: [],
+      tags: ['contract', 'renewal'],
+      startDate: null,
+      dueDate,
+      completedAt: null,
+      estimateHours: null,
+      timeSpentHours: 0,
+      milestone: false,
+      dependencies: [],
+      checklists: [],
+      fields: {},
+      links: work.covered.map(id => ({ type: 'asset', id })),
+      createdAt: today(),
+      updatedAt: today(),
+    };
+    addTo('tasks', task);
+    taskId = task.id;
   }
 
-  patchIn('contracts', contract.id, { renewal: { decision, at: today(), byId: me, ticketId } });
+  patchIn('contracts', contract.id, { renewal: { decision, at: today(), byId: me, taskId } });
+}
+
+/**
+ * The last day a renewal can still be answered: the notice deadline on an
+ * agreement that renews by itself, the end of the term on one that does not.
+ * It is the task's due date.
+ */
+function renewalDue(contract) {
+  return contract.autoRenew ? contractClock(contract).noticeBy : contract.endDate;
 }
 
 /** The renewal block of the agreement card: the deadline, the decision, and the work it raised. */
 function RenewalBlock({ contract, estate }) {
   const { t } = useTheme();
+  const tasks = useStore(s => s.tasks);
   const tickets = useStore(s => s.tickets);
-  const { directory, selfId } = estate;
+  const { directory } = estate;
   const { days, noticeBy, noticeDays } = contractClock(contract);
   const renewal = contract.renewal || null;
-  const ticket = renewal?.ticketId ? byId(tickets, renewal.ticketId) : null;
-  const sold = !!contract.orgId && contract.orgId !== selfId;
+  const task = renewal?.taskId ? byId(tasks, renewal.taskId) : null;
+  /* A renewal decided before 2026-11-28 raised a ticket. It is still that
+   * decision's work, so it is still the link — a card that forgot it would
+   * show a decision with nothing behind it. A new answer raises a task. */
+  const ticket = !task && renewal?.ticketId ? byId(tickets, renewal.ticketId) : null;
+  /* A task can be deleted from its own card. The decision then stands with
+   * nothing behind it, so the same answer may be chosen again to raise the
+   * work again — otherwise the only way to get a task back would be to decide
+   * something else first. */
+  const orphaned = !!renewal && !task && !ticket;
   const choices = renewalChoices(contract);
 
   return (
     <div>
       <BlockHead label="Renewal"
         hint={renewal
-          ? `Decided ${fmtDate(renewal.at)} by ${personName(directory, renewal.byId)}`
+          ? <>Decided {fmtDate(renewal.at)} by <Who directory={directory} id={renewal.byId} /></>
           : 'Not decided yet'} />
       <div className="space-y-2.5">
         {contract.autoRenew ? (
@@ -3009,23 +3106,35 @@ function RenewalBlock({ contract, estate }) {
             and on the card's own ground it read as a caption, not a button. */}
         <div className={cx('rounded-2xl p-1.5', t.bgSubtle)}>
           <TileGroup value={renewal?.decision || null} columns={choices.length} options={choices}
-            onChange={(decision) => { if (decision !== renewal?.decision) decideRenewal(contract, decision, estate); }} />
+            onChange={(decision) => { if (decision !== renewal?.decision || orphaned) decideRenewal(contract, decision, estate); }} />
         </div>
 
-        {ticket ? (
+        {task ? (
+          <ListRow
+            accent="teal"
+            icon={CheckSquare}
+            title={task.title}
+            subtitle={<>The task this decision raised · for <Who directory={directory} id={task.assigneeId} /> · due {fmtDate(task.dueDate)}</>}
+            meta={<StatusPill status={task.status} />}
+            onClick={() => openCard('task', task.id)}
+          />
+        ) : ticket ? (
           <ListRow
             accent="rose"
             icon={Inbox}
             title={`${ticket.key} · ${ticket.title}`}
-            subtitle="The work this decision raised. Choosing another answer updates it."
+            subtitle="The work this decision raised."
             meta={<StatusPill status={ticket.status} />}
             onClick={() => openCard('ticket', ticket.id)}
           />
-        ) : (
-          <p className={cx('text-xs', t.textMuted)}>
-            Deciding raises the work as a ticket with {sold ? 'Finance' : 'Procurement'}, and this card links to it.
-          </p>
-        )}
+        ) : null}
+        <p className={cx('text-xs', t.textMuted)}>
+          {task
+            ? 'Choosing another answer updates that same task.'
+            : orphaned
+              ? 'The task this decision raised has been deleted. Choose the answer again to raise it again.'
+              : <>{ticket ? 'A new answer raises' : 'Deciding raises'} the work as a task for <Who directory={directory} id={contract.ownerId} />, due {fmtDate(renewalDue(contract))}, and this card links to it.</>}
+        </p>
       </div>
     </div>
   );

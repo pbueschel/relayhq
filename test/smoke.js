@@ -1995,6 +1995,38 @@ const rawEstateReads = [...assetsCode.matchAll(/useStore\(s => s\.(assets|contra
 ok('only useEstate() and GrantLine read the estate collections from the store', rawEstateReads === 3,
   `${rawEstateReads} direct reads of s.assets / s.contracts — a list that bypasses useEstate() ignores single-company mode`);
 
+/* A RENEWAL DECISION RAISES A TASK, AND THE SEAT PURCHASE STAYS A TICKET.
+ *
+ * Phil, 2026-11-28 (AS1): "I like it raising a task instead of a ticket". The
+ * two acts sit a screen apart in one file and build near-identical records, so
+ * the easy regression is to "tidy" them back onto one builder. Each is held to
+ * its own collection; the task carries the operator's company like every other
+ * task; and changing the answer must patch the task it already raised rather
+ * than add a second one. */
+const decideBlock = assetsCode.slice(assetsCode.indexOf('function decideRenewal('), assetsCode.indexOf('function renewalDue('));
+ok('decideRenewal was found for the renewal guard', decideBlock.length > 400, `${decideBlock.length} characters`);
+ok('a renewal decision raises a task, not a ticket',
+  /addTo\('tasks',/.test(decideBlock) && !/addTo\('tickets',/.test(decideBlock) && !/estateTicket\(/.test(decideBlock));
+ok('re-deciding a renewal updates the task it already raised', /patchIn\('tasks', existing\.id/.test(decideBlock));
+ok('the renewal task is stamped with the operator\'s company', /\borgId:\s*selfOrgId\(\)/.test(decideBlock),
+  'a task with no company falls out of every company-scoped count — write selfOrgId(), not nothing');
+ok('the agreement card opens the task it raised as a card', assetsKinds.includes('task'));
+const buyBlock = assetsCode.slice(assetsCode.indexOf('function buySeats('), assetsCode.indexOf('function LicenceCard('));
+ok('the seat purchase is still a ticket',
+  buyBlock.length > 200 && /estateTicket\(/.test(buyBlock) && /addTo\('tickets',/.test(buyBlock) && !/addTo\('tasks',/.test(buyBlock));
+
+/* A PERSON THE ESTATE NAMES IS A LINK TO THAT PERSON (X5, playbook §9).
+ *
+ * `personName()` returns a string, and a string in JSX is a name that goes
+ * nowhere. It is still needed where a string is what the code wants — an
+ * avatar's name, the search haystack, a movement's fallback note — so the
+ * guard is on the one shape that prints it: a JSX child. */
+ok('Assets.jsx prints people through PersonLink',
+  /import \{ PersonLink \} from '@\/components\/PersonLink\.jsx'/.test(assetsCode) && /<PersonLink\b/.test(assetsCode));
+const printedNames = [...assetsCode.matchAll(/(?:^|>)[ \t]*\{personName\(/gm)].length;
+ok('no person is printed as plain text from an id in Assets.jsx', printedNames === 0,
+  `${printedNames} JSX children print personName() directly — render <Who> (PersonLink) so the name opens the person`);
+
 /* EVERY MOVEMENT THE MODAL OFFERS ACTUALLY WRITES ONE.
  *
  * Seven movements were drawn in the history and two could be performed, so 42
