@@ -1,0 +1,404 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, Check, Lock, Pencil, ShieldAlert, Trash2, TriangleAlert, User, X } from 'lucide-react';
+import {
+  useTheme, cx, ICON,
+  Button, IconButton, Chip, GroupLabel, Divider, ListRow, Input, SearchInput, TileGroup,
+  FilterPill, Menu, MenuItem, MenuLabel,
+} from '@/ds';
+
+/**
+ * THE RECORD CARD'S PARTS — what the change card and the problem card are both
+ * built from.
+ *
+ * Changes and Problems are siblings: the same job, done by two files. The
+ * 2026-11-27 audit found them doing it differently in thirteen places — how the
+ * card closes, where the primary action sits, how delete is reached, how a
+ * linked record is followed, whether the lifecycle can be clicked. Agreeing a
+ * convention in two files is how they drifted, so the anatomy lives HERE, once,
+ * and each card supplies only what is its own.
+ *
+ * The anatomy is the ticket card's (Workspace.jsx):
+ *
+ *   header   the Modal's own — title, and one dot-joined identity line
+ *   strip    WHERE IT STANDS: pills, the lifecycle (read only), the controls
+ *            that change who owns it and what state it is in, and what blocks
+ *            the next move — said before the click, not after it
+ *   blocks   read first. What is attached is rows that are links; anything
+ *            written is written in place, in the card
+ *   footer   Delete on the left, Close and ONE decision on the right
+ *
+ * NOTHING HERE OPENS A DIALOG ON THE CARD. A picker is a panel inside its block,
+ * a confirmation replaces the footer it was asked from. That is what removes the
+ * fault that lost a CAB vote to a real mouse press (audit fault 3): there is no
+ * second dialog for a press to land in.
+ */
+
+/** One dot-joined line, skipping whatever is missing. */
+export function joinDots(parts) {
+  return parts.filter(Boolean).join(' · ');
+}
+
+/* ==================================================================== *
+ * Strip — where it stands
+ * ==================================================================== */
+
+export function CardStrip({ children }) {
+  const { t } = useTheme();
+  return <div className={cx('px-5 py-2.5 border-b space-y-2', t.border, t.bgSubtle)}>{children}</div>;
+}
+
+/**
+ * The lifecycle, drawn. It is READ ONLY on every card: a state is reached by the
+ * footer's one decision (or, where a record may move freely, by the status
+ * control beside it) — never by pressing a picture of the lifecycle, which let a
+ * problem skip the order while a change could not.
+ *
+ * steps: [{ key, label, icon, state: 'done' | 'active' | 'todo' | 'skipped', hint, locked }]
+ */
+export function LifecycleTrack({ steps, accent, label = 'Lifecycle' }) {
+  const { t, a } = useTheme();
+  const c = a(accent);
+  const done = a('emerald');
+  return (
+    <ol aria-label={label} className="flex items-center gap-1 overflow-x-auto">
+      {steps.map((s, i) => {
+        const Icon = s.state === 'done' ? Check : s.icon;
+        return (
+          <li key={s.key} className="flex items-center gap-1 flex-shrink-0">
+            {i > 0 && <ArrowRight size={ICON.xs} aria-hidden="true" className={cx('flex-shrink-0', t.textMuted)} />}
+            <span
+              title={s.hint}
+              aria-current={s.state === 'active' ? 'step' : undefined}
+              className={cx('flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-medium whitespace-nowrap',
+                s.state === 'active' ? cx(c.softStrong, c.borderStrong, t.text)
+                  : s.state === 'done' ? cx(done.soft, 'border-transparent', done.fgOnSoft)
+                    : s.state === 'skipped' ? cx('border-dashed', t.borderLight, t.textMuted)
+                      : cx(t.bgCard, t.borderLight, t.textSecondary))}
+            >
+              {Icon && <Icon size={ICON.sm} className="flex-shrink-0" />}
+              <span className={s.state === 'skipped' ? 'line-through' : undefined}>{s.label}</span>
+              {s.state === 'skipped' && <span>skipped</span>}
+              {s.locked && <Lock size={ICON.xs} aria-label="locked" className="flex-shrink-0 opacity-70" />}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** One sentence in the strip: a warning, or the reason a record is where it is. */
+export function StripNote({ accent = 'amber', icon: Icon = TriangleAlert, title, children }) {
+  const { t, a } = useTheme();
+  return (
+    <div className={cx('flex items-start gap-1.5 text-xs', t.textSecondary)}>
+      <Icon size={ICON.base} className={cx('flex-shrink-0 mt-0.5', a(accent).fg)} />
+      <div className="min-w-0">
+        {title && <p className={cx('font-medium', t.text)}>{title}</p>}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Why the footer's decision cannot be pressed yet. The button is disabled and
+ * the reasons are HERE, above it, before the click — on both cards. A problem
+ * used to leave its button live and explain itself afterwards.
+ */
+export function Blocked({ label, blockers }) {
+  if (!blockers.length) return null;
+  return (
+    <StripNote accent="amber" icon={ShieldAlert} title={`“${label}” is blocked`}>
+      {blockers.map((b, i) => (
+        <p key={i}>{b.text}{b.fix ? ` ${b.fix}` : ''}</p>
+      ))}
+    </StripNote>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * The strip's controls — the ticket card's two pickers. A pill that opens a
+ * menu IN the card; it names what it changes, because the value it would
+ * otherwise print is already on the row above, in colour.
+ * ------------------------------------------------------------------ */
+
+export function TilePicker({ label, pillLabel, icon, value, options, onChange, columns = 3, accent = 'purple', width = 'w-80', align = 'left' }) {
+  const [open, setOpen] = useState(false);
+  const current = options.find(o => o.value === value);
+  return (
+    <div className="relative">
+      <FilterPill icon={icon} label={pillLabel || current?.label || label} active={!!current} open={open}
+        onClick={() => setOpen(o => !o)} />
+      {/* `align="right"` for a pill near the card's right edge: a menu hung from
+          its left would run past the card and give the body a sideways scroll. */}
+      <Menu open={open} onClose={() => setOpen(false)} width={width} align={align}>
+        <MenuLabel>{label}</MenuLabel>
+        <div className="p-2">
+          <TileGroup value={value} onChange={(v) => { onChange(v); setOpen(false); }}
+            options={options} columns={columns} accent={accent} />
+        </div>
+      </Menu>
+    </div>
+  );
+}
+
+export function PeoplePicker({ label, pillLabel, people, value, onChange, noneLabel = 'Unassigned', noneHint }) {
+  const [open, setOpen] = useState(false);
+  const current = people.find(p => p.id === value);
+  return (
+    <div className="relative">
+      <FilterPill icon={User} label={pillLabel || current?.name || noneLabel} active={!!current} open={open}
+        onClick={() => setOpen(o => !o)} />
+      {/* The directory is longer than the card is tall, so the list scrolls
+          inside the menu rather than stretching the card under it. */}
+      <Menu open={open} onClose={() => setOpen(false)} width="w-64" className="max-h-72 overflow-y-auto">
+        <MenuLabel>{label}</MenuLabel>
+        <MenuItem label={noneLabel} hint={noneHint} selected={!value} onClick={() => { onChange(null); setOpen(false); }} />
+        {people.map(p => (
+          <MenuItem key={p.id} label={p.name} hint={joinDots([p.title, p.department])} selected={value === p.id}
+            onClick={() => { onChange(p.id); setOpen(false); }} />
+        ))}
+      </Menu>
+    </div>
+  );
+}
+
+/* ==================================================================== *
+ * Blocks
+ * ==================================================================== */
+
+/** A block: its name, one line of what it holds, a rule, and its own action. */
+export function CardBlock({ title, note, action, anchor, children }) {
+  const { t } = useTheme();
+  return (
+    <section id={anchor} className={cx('px-5 py-4 border-b last:border-b-0 space-y-3', t.border)}>
+      <div className="flex items-center gap-2 min-w-0">
+        <GroupLabel className="flex-shrink-0">{title}</GroupLabel>
+        {note && <span className={cx('text-xs truncate min-w-0', t.textMuted)}>{note}</span>}
+        <Divider className="flex-1 min-w-4" />
+        {action && <span className="flex items-center gap-1.5 flex-shrink-0">{action}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/**
+ * Read first. A block opens for writing when the reader asks — or when it has
+ * become the thing in the way of the footer's decision, so what is blocking is
+ * already open. It never closes itself: filling in the last empty field must
+ * not shut the field the reader is typing in.
+ */
+export function useEditing(startOpen) {
+  const [editing, setEditing] = useState(!!startOpen);
+  useEffect(() => { if (startOpen) setEditing(true); }, [startOpen]);
+  return [editing, setEditing];
+}
+
+/**
+ * A panel that opens inside a card can open below the card's fold — the body
+ * scrolls and the footer is pinned over it. This brings it into view the moment
+ * it mounts, so the reader never presses a button and sees nothing happen.
+ * Instant, not animated: the next press must land where the panel now is.
+ */
+export function useReveal() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+  }, []);
+  return ref;
+}
+
+/** Read, then edit: the one switch a block uses to open its own fields. */
+export function EditButton({ editing, onToggle, label = 'Edit', accent = 'gray' }) {
+  return (
+    <Button variant={editing ? 'solid' : 'soft'} accent={editing ? accent : 'gray'} size="sm"
+      icon={editing ? Check : Pencil} aria-pressed={editing} onClick={onToggle}>
+      {editing ? 'Done' : label}
+    </Button>
+  );
+}
+
+/** Prose as the reader meets it; a field only once they ask to write. */
+export function ReadText({ value, empty = 'Not recorded.', className }) {
+  const { t } = useTheme();
+  const text = String(value || '').trim();
+  return text
+    ? <p className={cx('text-sm leading-relaxed whitespace-pre-wrap', t.text, className)}>{text}</p>
+    : <p className={cx('text-sm', t.textMuted, className)}>{empty}</p>;
+}
+
+/** A number with its meaning. Not a button — it does nothing, so it does not look pressable. */
+export function Figure({ icon: Icon, accent = 'gray', value, label }) {
+  const { t, a } = useTheme();
+  return (
+    <span className={cx('inline-flex items-center gap-2 px-3 py-2 rounded-xl border', t.bgCard, t.borderLight)}>
+      {Icon && <Icon size={ICON.base} className={a(accent).fg} />}
+      <span className={cx('text-sm font-semibold tabular-nums', t.text)}>{value}</span>
+      <span className={cx('text-xs', t.textMuted)}>{label}</span>
+    </span>
+  );
+}
+
+/**
+ * A LINKED RECORD IS A ROW, AND THE ROW IS THE LINK.
+ *
+ * Always visible, always pressable, and it opens the record's card over the
+ * page the reader is on. The way to take the link away sits on the same row and
+ * is always visible too — following or removing a link used to be an icon that
+ * only existed under a hovering mouse.
+ */
+export function RecordRow({ accent, icon, title, subtitle, meta, onOpen, onRemove, removeLabel = 'Remove link', missing }) {
+  return (
+    <ListRow
+      accent={missing ? 'red' : accent}
+      icon={missing ? TriangleAlert : icon}
+      alert={missing}
+      title={title}
+      subtitle={subtitle}
+      onClick={missing ? undefined : onOpen}
+      meta={(meta || onRemove) ? (
+        <>
+          {meta}
+          {onRemove && (
+            <IconButton icon={X} label={removeLabel} accent="red"
+              onKeyDown={(e) => e.stopPropagation()}
+              onClick={(e) => { e.stopPropagation(); onRemove(); }} />
+          )}
+        </>
+      ) : null}
+    />
+  );
+}
+
+/** A chip that names a record is a link to it. */
+export function LinkChip({ accent, icon, label, onOpen, children }) {
+  return (
+    <button aria-label={label} title={label} className="rounded-full max-w-full cursor-pointer"
+      onKeyDown={(e) => e.stopPropagation()}
+      onClick={(e) => { e.stopPropagation(); onOpen(); }}>
+      <Chip accent={accent} icon={icon}>{children}</Chip>
+    </button>
+  );
+}
+
+/**
+ * THE PICKER IS IN THE CARD.
+ *
+ * Attaching a record used to open a second dialog on top of the card. This is a
+ * panel inside the block it serves: search, a short list, press a row to attach
+ * it. It stays open so several can be attached in a row (the search clears
+ * after each, so the list is never left saying "nothing matches" about the row
+ * that was just taken), and closes on Done.
+ *
+ * rows: [{ id, icon, accent, title, subtitle, search }] — `search` is lower case.
+ */
+export function InlinePicker({ accent = 'purple', title, hint, placeholder, rows, onPick, onClose, verb = 'Attach', empty = 'Nothing left to attach.', max = 6, children }) {
+  const { t, a } = useTheme();
+  const c = a(accent);
+  const [q, setQ] = useState('');
+  const needle = q.trim().toLowerCase();
+  const matches = useMemo(
+    () => (needle ? rows.filter(r => r.search.includes(needle)) : rows),
+    [rows, needle],
+  );
+  const shown = matches.slice(0, max);
+  const rest = matches.length - shown.length;
+  const reveal = useReveal();
+
+  /* The reader pressed "Link…" to find something, so the search is ready to type in. */
+  useEffect(() => {
+    const field = reveal.current && reveal.current.querySelector('input');
+    if (field) field.focus({ preventScroll: true });
+  }, [reveal]);
+
+  return (
+    <div ref={reveal} className={cx('rounded-xl border p-3 space-y-2', c.border, t.bgSubtle)}>
+      <div className="flex items-center gap-2 min-w-0">
+        <span className={cx('text-sm font-medium flex-shrink-0', t.text)}>{title}</span>
+        {hint && <span className={cx('text-xs truncate min-w-0', t.textMuted)}>{hint}</span>}
+        <span className="flex-1" />
+        <Button variant="outline" size="xs" icon={Check} onClick={onClose}>Done</Button>
+      </div>
+      {children}
+      <SearchInput value={q} onChange={setQ} accent={accent} placeholder={placeholder} />
+      <div className={cx('rounded-lg border divide-y overflow-hidden', t.bgCard, t.borderLight, t.divideSoft)}>
+        {shown.map(r => {
+          const Icon = r.icon;
+          return (
+            <button key={r.id} onClick={() => { onPick(r.id); setQ(''); }}
+              className={cx('w-full flex items-center gap-2 px-3 py-1.5 text-left transition-colors', t.bgHover)}>
+              {Icon && <Icon size={ICON.base} className={cx('flex-shrink-0', a(r.accent || accent).fg)} />}
+              <span className="flex-1 min-w-0">
+                <span className={cx('text-sm block truncate', t.text)}>{r.title}</span>
+                {r.subtitle && <span className={cx('text-[11px] block truncate', t.textMuted)}>{r.subtitle}</span>}
+              </span>
+              <span className={cx('text-xs font-medium flex-shrink-0', c.fg)}>{verb}</span>
+            </button>
+          );
+        })}
+        {!shown.length && (
+          <p className={cx('text-xs px-3 py-3 text-center', t.textMuted)}>{needle ? 'Nothing matches that search.' : empty}</p>
+        )}
+      </div>
+      {rest > 0 && (
+        <p className={cx('text-[11px]', t.textMuted)}>{rest} more — search to narrow them.</p>
+      )}
+    </div>
+  );
+}
+
+/* ==================================================================== *
+ * Footer — Delete on the left, Close and one decision on the right.
+ *
+ * Delete is confirmed WHERE IT WAS ASKED: the footer becomes the confirmation,
+ * and wants the record's key typed. It is the same friction as the shared
+ * delete dialog without stacking a dialog on the card, and the same eight
+ * characters on a change and a problem — a problem used to want its whole
+ * seventy-character title.
+ * ==================================================================== */
+
+export function RecordFooter({ kind, name, cascadeNote, onDelete, note, onClose, primary }) {
+  const { t } = useTheme();
+  const [confirming, setConfirming] = useState(false);
+  const [typed, setTyped] = useState('');
+  const armed = typed.trim() === name;
+
+  if (confirming) {
+    return (
+      <>
+        <div className="min-w-0 flex-1">
+          <p className={cx('text-sm', t.text)}>
+            Type <strong>{name}</strong> to delete this {kind}. It cannot be undone.
+          </p>
+          {cascadeNote && <p title={cascadeNote} className={cx('text-xs truncate', t.textMuted)}>{cascadeNote}</p>}
+        </div>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <div className="w-32">
+            <Input autoFocus accent="red" value={typed} placeholder={name}
+              aria-label={`Type ${name} to confirm`}
+              onChange={(e) => setTyped(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && armed) onDelete(); }} />
+          </div>
+          <Button variant="outline" onClick={() => { setConfirming(false); setTyped(''); }}>Keep it</Button>
+          <Button variant="solid" accent="red" icon={Trash2} disabled={!armed} onClick={onDelete}>Delete {kind}</Button>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div className="flex items-center gap-2 min-w-0">
+        <Button variant="ghost" icon={Trash2} size="sm" onClick={() => setConfirming(true)}>Delete</Button>
+        {note && <span className={cx('text-xs truncate', t.textMuted)}>{note}</span>}
+      </div>
+      <div className="flex gap-2 flex-shrink-0">
+        <Button variant="outline" onClick={onClose}>Close</Button>
+        {primary}
+      </div>
+    </>
+  );
+}

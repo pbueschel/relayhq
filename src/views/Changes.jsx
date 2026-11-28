@@ -1,25 +1,32 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   GitBranch, ShieldCheck, Siren, Plus, Scale, Stamp, CalendarCheck, Hammer,
   ClipboardCheck, CircleCheck, CircleX, TriangleAlert, Undo2, Snowflake,
   CalendarDays, List, Columns3, ChevronLeft, ChevronRight, Clock, Link2,
-  Ban, CornerDownRight, Package, Server, User, Trash2, Check, X, ArrowRight,
-  Info, Pencil, ExternalLink, FlaskConical, RotateCcw, Inbox, OctagonAlert,
-  CircleAlert, Boxes, ShieldAlert, Gauge, Route, MessageSquareText,
+  Ban, CornerDownRight, Package, Server, User, Check, X, ArrowRight,
+  Info, FlaskConical, RotateCcw, Inbox, OctagonAlert, CircleAlert, Boxes,
+  Gauge, Route, MessageSquareText, MapPin, Monitor, Key, ShieldAlert,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON, DENSITY, ENTITIES, statusMeta,
-  Button, IconButton, IconTile, Chip, ChipGroup, StatusPill, EntityTag,
-  Avatar, EmptyState, Card, Panel, Section, GroupLabel, ListRow, Banner, Divider,
-  Field, Input, Textarea, Select, TileGroup, SearchInput,
-  Modal, ConfirmDelete, Menu, MenuItem, MenuLabel, MenuDivider,
-  ViewSwitcher, PageBody,
+  Button, IconButton, IconTile, Chip, ChipGroup, StatusPill,
+  Avatar, EmptyState, Card, Section, GroupLabel, ListRow, Banner, Divider,
+  Field, Input, Textarea, Select, TileGroup,
+  Modal,
+  SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
-import { useStore, patchIn, addTo, removeFrom, uid, NOW } from '@/store/store.js';
-import { startApproval, decide, progress, describeApprover } from '@/lib/approvals.js';
-import { navigate } from '@/lib/router.js';
+import { useStore, patchIn, addTo, removeFrom, uid, NOW, nowISO } from '@/store/store.js';
+import { startApproval, decide, canDecide, progress, describeApprover } from '@/lib/approvals.js';
+import { navigate, openCard } from '@/lib/router.js';
+import { useMultiCompany, ownRecords } from '@/lib/tenancy.js';
+import { CardMissing } from '@/cards/CardHost.jsx';
 import { POL, USR } from '@/store/seed/ids.js';
+import {
+  joinDots, CardStrip, LifecycleTrack, StripNote, Blocked, PeoplePicker,
+  CardBlock, useEditing, useReveal, EditButton, ReadText, RecordRow, LinkChip, InlinePicker, RecordFooter,
+} from '@/service/recordCard.jsx';
+import { nextChangeKey, defaultChangeWindow, changeBase } from '@/service/changeRecord.js';
 
 /**
  * Change management — ITIL-shaped change enablement.
@@ -39,6 +46,13 @@ import { POL, USR } from '@/store/seed/ids.js';
  * seed documents. Everything is read defensively — a change with no risk
  * answers, no window and no links still renders, and the UI says what is
  * missing.
+ *
+ * ADDRESS (2026-11-27): `#/changes/<list|board|calendar>` names the page and
+ * `?card=change:<id>` the record. A change opens as its card over whichever of
+ * the three drawings the reader is on, through the shared card host — this
+ * module mounts no record modal of its own, and nothing it names (a problem, a
+ * ticket, an approval, an asset, a catalog item, another change) is shown by
+ * navigating away: each opens with `openCard` in the same frame.
  */
 
 const HUE = ENTITIES.change.hue;   // orange — the registered change hue
@@ -273,6 +287,21 @@ const PLANS = [
 
 function planningGaps(change) {
   return PLANS.filter(p => !String(change[p.id] || '').trim());
+}
+
+/**
+ * The planning documents that stand between a change and its authorisation.
+ *
+ * A normal change needs all four. An EMERGENCY change is paged on its
+ * justification alone — "expedited, reviewed afterwards" is what the type
+ * means, and the rest is owed to the retrospective review. That used to be true
+ * only by accident: the footer demanded all four plus the risk assessment,
+ * while a second, ungated "Page the on-call authority" button in the panel let
+ * anyone skip the lot. One button now, with the rule the type actually has.
+ */
+function authorisationGaps(change) {
+  const gaps = planningGaps(change);
+  return change.changeType === 'emergency' ? gaps.filter(g => g.id === 'justification') : gaps;
 }
 
 /* ==================================================================== *
@@ -520,6 +549,13 @@ function insideMaintenanceWindow(start) {
 
 function toDate(value) {
   if (!value) return null;
+  /* A date with no time is a CALENDAR day, not an instant. `new Date('2026-08-22')`
+   * reads it as midnight UTC, which is the evening of the 21st anywhere west of
+   * Greenwich — so every freeze window was drawn, and enforced, a day early. */
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [y, m, d] = value.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
   const d = value instanceof Date ? value : new Date(value);
   return Number.isNaN(d.getTime()) ? null : d;
 }
@@ -605,16 +641,6 @@ function fromLocalInput(value) {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
-/** The next Saturday 22:00 after the demo clock — the default proposed window. */
-function defaultWindow() {
-  const start = new Date(NOW);
-  start.setDate(start.getDate() + ((6 - start.getDay() + 7) % 7 || 7));
-  start.setHours(22, 0, 0, 0);
-  const end = new Date(start);
-  end.setHours(end.getHours() + 4);
-  return { start: start.toISOString(), end: end.toISOString() };
-}
-
 /* ==================================================================== *
  * Normalising a stored change
  * ==================================================================== */
@@ -655,6 +681,7 @@ function normalize(raw) {
     id: c.id,
     key: c.key || 'CHG-????',
     title: c.title || 'Untitled change',
+    titleText: c.title || '',          // what the title FIELD holds; `title` is what is read
     description: c.description || '',
     changeType,
     status,
@@ -671,8 +698,15 @@ function normalize(raw) {
     // What it touches. Catalog items are the services conflict detection knows
     // by id; `affectedServices` are the free-text component names the seed also
     // carries, and they are compared too so a shared component still collides.
+    // The seed's names are `affectedCatalogItemIds` and `assetIds`, and they are
+    // the names the customer portal and the estate read. This view once wrote
+    // its own (`affectedProductIds`, `affectedAssetIds`) and read ONLY its own
+    // for assets — so the eleven laptops seeded on CHG-1048 never showed here,
+    // and an asset attached here never showed on the asset. Both are read, the
+    // legacy name first so an edit made under it is not lost; every write goes
+    // to the seed's name (see `setServices` / `setAssets`).
     affectedProductIds: firstArray(c.affectedProductIds, c.affectedCatalogItemIds),
-    affectedAssetIds: firstArray(c.affectedAssetIds),
+    affectedAssetIds: firstArray(c.affectedAssetIds, c.assetIds),
     affectedServices: firstArray(c.affectedServices),
     affectedLocationIds: firstArray(c.affectedLocationIds),
     links: normalizeLinks(c),
@@ -766,24 +800,25 @@ function blockersFor(change, { approval, freezes }) {
   if (!next) return out;
 
   if (change.status === 'assess') {
-    const gaps = planningGaps(change);
+    const gaps = authorisationGaps(change);
     if (gaps.length) {
       out.push({
         text: `Planning is incomplete — ${gaps.map(g => g.label.toLowerCase()).join(', ')} ${gaps.length === 1 ? 'is' : 'are'} empty.`,
-        fix: 'Fill them in below.',
+        fix: gaps.length === 1 ? 'Fill it in below.' : 'Fill them in below.',
       });
     }
     const scored = assessRisk(change.riskAnswers);
-    if (!scored.complete) {
+    if (!scored.complete && change.changeType !== 'emergency') {
       out.push({
         text: `Risk assessment is incomplete — ${scored.answered} of ${scored.total} questions answered.`,
+        fix: 'Answer the questions below.',
       });
     }
   }
 
   if (change.status === 'authorize') {
     if (!approval) {
-      out.push({ text: 'No approval has been raised yet.', fix: 'Submit the change to the board.' });
+      out.push({ text: 'No approval has been raised yet.', fix: 'Raise it in the approval block below.' });
     } else if (approval.state === 'awaiting') {
       const p = safeProgress(approval);
       out.push({
@@ -843,13 +878,34 @@ function nameOfService(id, services) {
   return services.all.find(n => n.id === id)?.name || id;
 }
 
-function nameOfLocation(id, locations) {
-  return locations.find(l => l.id === id)?.name || id;
+const ITEM_HUE = ENTITIES.item.hue;
+const HARDWARE_HUE = ENTITIES.hardware.hue;
+const SOFTWARE_HUE = ENTITIES.software.hue;
+const LOCATION_HUE = ENTITIES.location.hue;
+
+/**
+ * How an estate record is named. A hardware unit is identified by its tag and
+ * its model, a licence by its product and its vendor — neither carries a `name`,
+ * so reading one printed the raw id (`ast-lt-0171`) at the reader.
+ */
+function assetView(asset, models) {
+  if (!asset) return null;
+  const software = asset.kind === 'software';
+  const model = software ? null : (models || []).find(m => m.id === asset.modelId) || null;
+  const name = (software ? asset.product : asset.assetTag) || asset.name || asset.id;
+  const detail = software ? asset.vendor : (model ? `${model.manufacturer} ${model.name}` : null);
+  return {
+    label: software ? 'Software' : 'Hardware',
+    hue: software ? SOFTWARE_HUE : HARDWARE_HUE,
+    icon: software ? Key : Monitor,
+    name,                                   // what identifies it: the tag, or the product
+    detail,                                 // what it is: the model, or the vendor
+    title: joinDots([name, detail]),        // both, where there is one line to say it in
+  };
 }
 
-function nameOfAsset(id, assets) {
-  const a = assets.find(x => x.id === id);
-  return a ? (a.name || a.assetTag || a.hostname || a.id) : id;
+function nameOfAsset(id, assets, models) {
+  return assetView(assets.find(x => x.id === id), models)?.title || id;
 }
 
 function personName(id, directory) {
@@ -859,38 +915,43 @@ function personName(id, directory) {
 /**
  * Resolve a typed link's target across the collections it might live in.
  *
- * `to` is [section, sub] and BOTH segments are load-bearing: the router builds
- * `#/section/sub/id` by dropping falsy segments, so `['workspace']` would put
- * the ticket id in the `sub` slot and the record would never open.
+ * `kind` is the card kind (src/cards/registry.js): the row opens that record's
+ * card over the page the reader is on. There is no route here any more — this
+ * was one of five kind→route tables the audit found disagreeing with each other,
+ * and the one that sent a reader to another module with no way back.
  */
 function resolveLink(link, { tickets, problems, changes }) {
   const t = tickets.find(x => x.id === link.id);
-  if (t) return { kind: 'ticket', hue: ENTITIES.ticket.hue, icon: Inbox, label: t.title || t.subject || t.id, ref: t.key || t.id, to: ['workspace', 'ticket'] };
+  if (t) return { kind: 'ticket', noun: 'Ticket', hue: ENTITIES.ticket.hue, icon: Inbox, label: t.title || t.subject || t.id, ref: t.key || t.id, status: t.status };
   const p = problems.find(x => x.id === link.id);
-  if (p) return { kind: 'problem', hue: ENTITIES.problem.hue, icon: OctagonAlert, label: p.title || p.id, ref: p.key || p.id, to: ['problems', null] };
+  if (p) return { kind: 'problem', noun: 'Problem', hue: ENTITIES.problem.hue, icon: OctagonAlert, label: p.title || p.id, ref: p.key || p.id, status: p.status };
   const c = changes.find(x => x.id === link.id);
-  if (c) return { kind: 'change', hue: HUE, icon: GitBranch, label: c.title || c.id, ref: c.key || c.id, to: ['changes', 'list'] };
-  return { kind: 'unknown', hue: 'gray', icon: Link2, label: link.id, ref: link.id, to: null };
+  if (c) return { kind: 'change', noun: 'Change', hue: HUE, icon: GitBranch, label: c.title || c.id, ref: c.key || c.id, status: c.status };
+  return { kind: null, noun: 'Record', hue: 'gray', icon: Link2, label: link.id, ref: link.id, status: null };
 }
 
-function nextChangeKey(changes) {
-  let max = 1041;
-  for (const c of changes || []) {
-    const m = /CHG-(\d+)/.exec(String(c.key || ''));
-    if (m) max = Math.max(max, Number(m[1]));
-  }
-  return `CHG-${max + 1}`;
+/**
+ * THE ONE WRITER. Every edit made on the card goes through it, so `updatedAt`
+ * is true and is stamped on the demo clock — the card used to write the wall
+ * clock, nine days after the clock everything else is measured against.
+ */
+function patchChange(id, fields) {
+  patchIn('changes', id, { ...fields, updatedAt: nowISO() });
 }
 
 /* ==================================================================== *
  * THE VIEW
  * ==================================================================== */
 
+/* THE MENU. List · Board · Calendar are three drawings of one register, and the
+ * one in the address is the page: `#/changes/board`. */
 const VIEWS = [
-  { value: 'list',     label: 'List',     icon: List },
-  { value: 'board',    label: 'Board',    icon: Columns3 },
-  { value: 'calendar', label: 'Calendar', icon: CalendarDays },
+  { value: 'list',     label: 'List',     icon: List,         accent: HUE },
+  { value: 'board',    label: 'Board',    icon: Columns3,     accent: HUE },
+  { value: 'calendar', label: 'Calendar', icon: CalendarDays, accent: HUE },
 ];
+
+const VIEW_KEYS = VIEWS.map(v => v.value);
 
 /** The lifecycle states a change can be filtered to, including the withdrawn one. */
 const STATUS_OPTIONS = [
@@ -898,8 +959,27 @@ const STATUS_OPTIONS = [
   { key: 'cancelled', label: 'Cancelled' },
 ];
 
+/**
+ * An address written before 2026-11-27 named the record in the PATH:
+ * `#/changes/list/chg-1046`, `#/changes/detail/chg-1046`, and — the shape global
+ * search emitted, which this module used to ignore, so the result opened
+ * nothing — `#/changes/chg-1046`. The second segment is only ever the menu now,
+ * so all three are read once, here, and replaced by the page plus the card.
+ */
+function legacyChangeId(route) {
+  if (route?.id) return route.id;
+  const sub = route?.sub;
+  if (!sub || sub === 'detail' || VIEW_KEYS.includes(sub)) return null;
+  return sub;
+}
+
 export default function Changes({ route }) {
-  const rawChanges = useStore(s => s.changes || []);
+  const multiCompany = useMultiCompany();
+  const selfOrgId = useStore(s => s.settings?.selfOrgId || null);
+  const stored = useStore(s => s.changes || []);
+  /* Single-company mode shows the operator's own register. Every seeded change
+   * is Northwind's, so this hides nothing today; it is the rule, kept. */
+  const rawChanges = useMemo(() => ownRecords(stored, multiCompany, selfOrgId), [stored, multiCompany, selfOrgId]);
   const [creating, setCreating] = useState(false);
 
   /* One header state: the multi-select filter values and the in-page query.
@@ -908,9 +988,15 @@ export default function Changes({ route }) {
   const [filters, setFilters] = useState({});
   const [search, setSearch] = useState('');
 
-  const view = VIEWS.some(v => v.value === route?.sub) ? route.sub : 'list';
-  const selectedId = route?.id || null;
-  const selected = selectedId ? rawChanges.find(c => c.id === selectedId) : null;
+  const view = VIEW_KEYS.includes(route?.sub) ? route.sub : 'list';
+
+  const legacyId = legacyChangeId(route);
+  useEffect(() => {
+    if (!legacyId) return;
+    // `replace`, not a push: the old address must not sit in history, or Back
+    // from the card would bounce straight forward into it again.
+    window.location.replace(`#/changes/${view}?card=change:${encodeURIComponent(legacyId)}`);
+  }, [legacyId, view]);
 
   const changes = useMemo(() => rawChanges.map(normalize), [rawChanges]);
 
@@ -987,10 +1073,11 @@ export default function Changes({ route }) {
           enriched.length,
           `${enriched.length} changes`,
         )}
-        /* The view switcher is centred in row 1, between the module identity and
-         * the primary action, so it holds still while the subtitle beneath the
-         * title changes length. */
-        nav={<ViewSwitcher items={VIEWS} value={view} onChange={(v) => navigate('changes', v)} inline />}
+        /* The menu is centred in row 1, between the module identity and the
+         * primary action, so it holds still while the subtitle beneath the
+         * title changes length. It is the only thing that changes the page, and
+         * it is drawn with the control every module's menu is drawn with. */
+        nav={<SubTabs inline items={VIEWS} value={view} onChange={(v) => navigate('changes', v)} />}
         primary={<Button variant="grad" module={MODULE} icon={Plus} onClick={() => setCreating(true)}>New change</Button>}
         filterBar={
           <FilterBar
@@ -1013,55 +1100,36 @@ export default function Changes({ route }) {
         }
       />
 
+      {/* THE RECORD IS A POP-UP CARD OVER THIS PAGE, and this module does not
+        * mount it: every row, board card and calendar chip calls
+        * `openCard('change', id)`, which puts `?card=change:<id>` on the address,
+        * and the card host in the app shell mounts `ChangeCard` over whichever
+        * of the three drawings is showing. Closing it is a return, not a
+        * navigation — the page beneath never moved. */}
       {view === 'list' && (
         <ListView
           entries={shown}
           total={enriched.length}
           onNew={() => setCreating(true)}
           onClear={clearFilters}
-          view={view}
           freezeFilter={(filters.window || []).includes('freeze')}
         />
       )}
-      {view === 'board' && <BoardView entries={shown} view={view} />}
-      {view === 'calendar' && <CalendarView entries={shown} view={view} />}
+      {view === 'board' && <BoardView entries={shown} />}
+      {view === 'calendar' && <CalendarView entries={shown} />}
 
-      {/* THE RECORD IS A POP-UP CARD OVER THE LIST, never a page that replaces
-        * it. `#/changes/list/chg-1048` still opens the record directly — the
-        * list renders behind it, which is what makes closing the card a return
-        * rather than a navigation. */}
-      {selectedId && selected && (
-        <ChangeCard
-          change={normalize(selected)}
-          all={rawChanges}
-          view={view}
-          onClose={() => navigate('changes', view)}
-        />
-      )}
-
-      {selectedId && !selected && (
-        <Modal
-          open
-          onClose={() => navigate('changes', view)}
-          accent={HUE}
-          size="modalSm"
-          icon={GitBranch}
-          title="That change is not here"
-          subtitle={selectedId}
-          footer={
-            <Button variant="soft" accent={HUE} icon={ChevronLeft} onClick={() => navigate('changes', view)}>
-              Back to changes
-            </Button>
-          }
-        >
-          <p className={'text-sm'}>
-            Nothing in the register carries that id. It may have been deleted, or the link may be stale.
-          </p>
-        </Modal>
-      )}
-
-      <NewChangeModal open={creating} onClose={() => setCreating(false)} existing={rawChanges} />
+      <NewChangeModal open={creating} onClose={() => setCreating(false)} existing={stored} orgId={selfOrgId} />
     </div>
+  );
+}
+
+/** A conflict names another change, so the chip that says so opens it. */
+function ConflictChip({ other, short }) {
+  return (
+    <LinkChip accent="red" icon={TriangleAlert} label={`Open ${other.key}, the conflicting change`}
+      onOpen={() => openCard('change', other.id)}>
+      {short ? other.key : `Conflict · ${other.key}`}
+    </LinkChip>
   );
 }
 
@@ -1069,7 +1137,7 @@ export default function Changes({ route }) {
  * LIST
  * ==================================================================== */
 
-function ListView({ entries, total, onNew, onClear, view, freezeFilter }) {
+function ListView({ entries, total, onNew, onClear, freezeFilter }) {
   const { t } = useTheme();
 
   const grouped = useMemo(() => {
@@ -1110,7 +1178,7 @@ function ListView({ entries, total, onNew, onClear, view, freezeFilter }) {
               <Divider className="flex-1" />
             </div>
             <div className={DENSITY.rowGap}>
-              {rows.map(e => <ChangeRow key={e.change.id} entry={e} view={view} />)}
+              {rows.map(e => <ChangeRow key={e.change.id} entry={e} />)}
             </div>
           </Section>
         ))}
@@ -1119,13 +1187,14 @@ function ListView({ entries, total, onNew, onClear, view, freezeFilter }) {
   );
 }
 
-function ChangeRow({ entry, view }) {
+function ChangeRow({ entry }) {
   const { change: c, conflicts, freezes } = entry;
   const type = typeMeta(c.changeType);
   const risk = effectiveRisk(c);
   const rm = riskMeta(risk.key);
   const directory = useStore(s => s.directory || []);
-  const alert = conflicts.length > 0 || (freezes.length > 0 && c.changeType !== 'emergency' && !['closed', 'cancelled'].includes(c.status));
+  const frozen = freezes.length > 0 && c.changeType !== 'emergency' && !['closed', 'cancelled'].includes(c.status);
+  const alert = conflicts.length > 0 || frozen;
 
   return (
     <ListRow
@@ -1134,16 +1203,12 @@ function ChangeRow({ entry, view }) {
       title={`${c.key} · ${c.title}`}
       subtitle={fmtWindow(c)}
       alert={alert}
-      onClick={() => navigate('changes', view, c.id)}
+      onClick={() => openCard('change', c.id)}
       meta={
         <>
-          {alert && (
-            <Chip accent="red" icon={conflicts.length ? TriangleAlert : Snowflake}
-              title={conflicts.length
-                ? `Conflicts with ${conflicts.map(x => x.other.key).join(', ')}`
-                : `Inside the ${freezes.map(f => f.name).join(', ')}`}>
-              {conflicts.length ? `Conflict · ${conflicts[0].other.key}` : 'Freeze'}
-            </Chip>
+          {conflicts.length > 0 && <ConflictChip other={conflicts[0].other} />}
+          {!conflicts.length && frozen && (
+            <Chip accent="red" icon={Snowflake} title={`Inside the ${freezes.map(f => f.name).join(', ')}`}>Freeze</Chip>
           )}
           <Chip accent={type.hue} icon={type.icon}>{type.label}</Chip>
           <Chip accent={rm.hue} icon={Gauge}>{rm.label} risk</Chip>
@@ -1159,7 +1224,7 @@ function ChangeRow({ entry, view }) {
  * BOARD
  * ==================================================================== */
 
-function BoardView({ entries, view }) {
+function BoardView({ entries }) {
   const { t } = useTheme();
   const columns = useMemo(() => {
     const cols = LIFECYCLE.map(s => ({ ...s, items: entries.filter(e => e.change.status === s.key) }));
@@ -1180,7 +1245,7 @@ function BoardView({ entries, view }) {
                 <span className={cx('text-xs tabular-nums', t.textMuted)}>{col.items.length}</span>
               </div>
               <div className="space-y-2">
-                {col.items.map(e => <BoardCard key={e.change.id} entry={e} view={view} />)}
+                {col.items.map(e => <BoardCard key={e.change.id} entry={e} />)}
                 {!col.items.length && (
                   <div className={cx('rounded-lg border border-dashed px-3 py-4 text-center text-[11px]', t.borderLight, t.textMuted)}>
                     {col.blurb}
@@ -1195,18 +1260,22 @@ function BoardView({ entries, view }) {
   );
 }
 
-function BoardCard({ entry, view }) {
+function BoardCard({ entry }) {
   const { t, a } = useTheme();
   const { change: c, conflicts } = entry;
   const type = typeMeta(c.changeType);
   const rm = riskMeta(entry.risk);
   const directory = useStore(s => s.directory || []);
   const cAcc = a(HUE);
+  const open = () => openCard('change', c.id);
 
   return (
     <Card
+      role="button"
+      tabIndex={0}
       className={cx(DENSITY.rowPad, 'cursor-pointer transition-colors', conflicts.length && a('red').borderStrong)}
-      onClick={() => navigate('changes', view, c.id)}
+      onClick={open}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }}
     >
       <div className="flex items-center gap-2 mb-1">
         <span className={cx('w-1 h-4 rounded-full', cAcc.rail)} />
@@ -1219,7 +1288,7 @@ function BoardCard({ entry, view }) {
       <div className="flex items-center gap-1.5 mt-2 flex-wrap">
         <Chip accent={rm.hue} icon={Gauge}>{rm.label}</Chip>
         <Chip accent={IMPACT[c.impact].hue}>{IMPACT[c.impact].label}</Chip>
-        {!!conflicts.length && <Chip accent="red" icon={TriangleAlert}>{conflicts[0].other.key}</Chip>}
+        {!!conflicts.length && <ConflictChip other={conflicts[0].other} short />}
         <span className="flex-1" />
         <Avatar name={personName(c.assigneeId, directory)} size="sm" />
       </div>
@@ -1249,7 +1318,7 @@ function monthWeeks(anchor) {
   return weeks.filter(week => week.some(d => d.getMonth() === anchor.getMonth()));
 }
 
-function CalendarView({ entries, view }) {
+function CalendarView({ entries }) {
   const { t, a } = useTheme();
   const [anchor, setAnchor] = useState(() => new Date(NOW.getFullYear(), NOW.getMonth(), 1));
 
@@ -1325,7 +1394,6 @@ function CalendarView({ entries, view }) {
                 anchor={anchor}
                 changes={scheduled}
                 conflictIndex={conflictIndex}
-                view={view}
               />
             ))}
           </div>
@@ -1357,8 +1425,8 @@ function CalendarView({ entries, view }) {
   );
 }
 
-function CalendarWeek({ week, anchor, changes, conflictIndex, view }) {
-  const { t, a } = useTheme();
+function CalendarWeek({ week, anchor, changes, conflictIndex }) {
+  const { a } = useTheme();
   const weekStart = week[0];
   const weekEnd = endOfDay(week[6]);
 
@@ -1407,7 +1475,6 @@ function CalendarWeek({ week, anchor, changes, conflictIndex, view }) {
             frozen={FREEZE_WINDOWS.filter(f => rangesOverlap(startOfDay(f.start), endOfDay(f.end), day, endOfDay(day)))}
             changes={changes.filter(c => rangesOverlap(c.plannedStart, c.plannedEnd, day, endOfDay(day)))}
             conflictIndex={conflictIndex}
-            view={view}
           />
         ))}
       </div>
@@ -1415,12 +1482,17 @@ function CalendarWeek({ week, anchor, changes, conflictIndex, view }) {
   );
 }
 
-function CalendarDay({ day, inMonth, frozen, changes, conflictIndex, view }) {
+const DAY_LIMIT = 3;
+
+function CalendarDay({ day, inMonth, frozen, changes, conflictIndex }) {
   const { t, a } = useTheme();
+  /* A crowded day used to end in a plain "+2 more" that opened nothing — the
+   * changes it counted could not be reached from the calendar at all. */
+  const [all, setAll] = useState(false);
   const isToday = dayKey(day) === dayKey(NOW);
   const freeze = frozen[0];
   const fc = freeze ? a(freeze.hue) : null;
-  const shown = changes.slice(0, 3);
+  const shown = all ? changes : changes.slice(0, DAY_LIMIT);
   const rest = changes.length - shown.length;
 
   return (
@@ -1439,9 +1511,9 @@ function CalendarDay({ day, inMonth, frozen, changes, conflictIndex, view }) {
         return (
           <button
             key={c.id}
-            onClick={() => navigate('changes', view, c.id)}
+            onClick={() => openCard('change', c.id)}
             title={`${c.key} · ${c.title}\n${fmtWindow(c)}${conflicted ? '\nConflicts with ' + conflictIndex.get(c.id).map(x => x.other.key).join(', ') : ''}`}
-            className={cx('flex items-center gap-1 px-1 py-0.5 rounded text-[10px] font-medium text-left truncate border',
+            className={cx('flex items-center gap-1 px-1 py-0.5 rounded text-[10px] font-medium text-left truncate border cursor-pointer',
               cc.soft, cc.fgOnSoft, conflicted ? cc.borderStrong : 'border-transparent')}
           >
             {conflicted ? <TriangleAlert size={ICON.xs} className="flex-shrink-0" /> : <type.icon size={ICON.xs} className="flex-shrink-0" />}
@@ -1449,7 +1521,16 @@ function CalendarDay({ day, inMonth, frozen, changes, conflictIndex, view }) {
           </button>
         );
       })}
-      {rest > 0 && <span className={cx('text-[10px] px-1', t.textMuted)}>+{rest} more</span>}
+      {rest > 0 && (
+        <button onClick={() => setAll(true)} className={cx('text-[10px] px-1 text-left underline cursor-pointer', t.textSecondary)}>
+          +{rest} more
+        </button>
+      )}
+      {all && changes.length > DAY_LIMIT && (
+        <button onClick={() => setAll(false)} className={cx('text-[10px] px-1 text-left underline cursor-pointer', t.textSecondary)}>
+          Show fewer
+        </button>
+      )}
     </div>
   );
 }
@@ -1457,51 +1538,70 @@ function CalendarDay({ day, inMonth, frozen, changes, conflictIndex, view }) {
 /* ==================================================================== *
  * THE CHANGE IS A POP-UP CARD. Never a three-panel page.
  *
- * This was the last three-panel record page in the app: a full-page takeover
- * with a `@3xl:grid-cols-3` body — two columns of substance and a right rail of
- * schedule, affected items, links and people. Phil's standing rule
- * (CLAUDE.md, 2026-08-25) rejects exactly that shape, for the agent as much as
- * for the customer, and it applies to a change request as much as to a ticket:
- * a change IS a record.
+ * It was once a full-page takeover with a `@3xl` three-column body, then a card
+ * of ten stacked panels in which what the change TOUCHES — affected services
+ * and assets, linked records, people — came eighth, ninth and tenth, each
+ * edited a different way, two of them through a second dialog on top of the
+ * card. A real mouse press inside one of those dialogs closed the card beneath
+ * it, and a CAB vote was lost that way (audit 2026-11-27, fault 3).
  *
- * ONE SCROLLING COLUMN, in the order the reader needs it:
- *   1  WHERE IT STANDS   the lifecycle, and what is blocking the next move
- *   2  WHAT IT IS        the description
- *   3  HOW RISKY         the assessment that decides which approval path it takes
- *   4  WHEN              the window, its conflicts and any freeze it lands in —
- *                        promoted out of the old right rail, because "when" is
- *                        the second question anyone opening a change asks
- *   5  HOW               implementation, backout and test plans
- *   6  WHO SIGNS IT      CAB, on-call or pre-authorised, per type
- *   7  WHAT IT TOUCHES   affected services and assets, linked records, people
- *   8  WHAT HAPPENED     the post-implementation review, once there is one
+ * It is now the ticket card's anatomy, read first:
  *
- * ONE DECISION IN THE FOOTER — the lifecycle transition, disabled with its
- * blockers named above it. Everything else that acts on the record (open the
- * approval, cancel, delete) sits behind the footer's overflow, because a card
- * with four primaries has none.
+ *   header             the title; then key · type · who raised it · the window
+ *   WHERE IT STANDS    state, type, risk, conflicts; the lifecycle, read only;
+ *                      who it is with and the control that changes that;
+ *                      what blocks the next move, said before the click
+ *   WHAT IS CHANGING   the description
+ *   AFFECTED           services, assets and sites — rows that open their cards
+ *   LINKED RECORDS     the problem behind it, the tickets it resolves, other
+ *                      changes, and its approval run — rows that open their cards
+ *   WINDOW             when, the freeze it lands in, the changes it collides with
+ *   RISK ASSESSMENT    the score and how it was reached
+ *   PLANNING           the four documents
+ *   WHO SIGNS IT       the board, the on-call authority or the pre-approval —
+ *                      and the vote is cast here, in the card
+ *   REVIEW             what happened, once there is anything to say
+ *   footer             Delete · Close · the ONE decision: the lifecycle move
+ *
+ * EVERYTHING IS WRITTEN IN PLACE. A block opens its own fields; a picker is a
+ * panel inside its block; cancelling asks its reason in the strip; delete is
+ * confirmed in the footer. No dialog is ever stacked on this card.
+ *
+ * ONE PLACE PER ACTION. "Submit to the CAB" used to exist twice — disabled in
+ * the footer, never disabled in the CAB panel, where it also sent a scheduled
+ * or closed change back to Authorize. "Close change" existed twice too. Both
+ * are the footer's now.
  * ==================================================================== */
 
-function ChangeCard({ change: c, all, view, onClose }) {
+export function ChangeCard({ id, onClose }) {
+  const raw = useStore(s => (s.changes || []).find(c => c.id === id || c.key === id) || null);
+  if (!raw) return <CardMissing kind="change" id={id} />;
+  return <ChangeCardBody raw={raw} onClose={onClose} />;
+}
+
+function ChangeCardBody({ raw, onClose }) {
   const { t } = useTheme();
+  const all = useStore(s => s.changes || []);
   const directory = useStore(s => s.directory || []);
   const approvals = useStore(s => s.approvals || []);
   const policies = useStore(s => s.approvalPolicies || []);
   const queues = useStore(s => s.queues || []);
   const currentUser = useStore(s => s.currentUser);
-  const [menu, setMenu] = useState(false);
   const [cancelling, setCancelling] = useState(false);
-  const [deleting, setDeleting] = useState(false);
 
+  const c = useMemo(() => normalize(raw), [raw]);
   const type = typeMeta(c.changeType);
-  const approval = c.approvalId ? approvals.find(a => a.id === c.approvalId) || null : null;
+  const approval = c.approvalId ? approvals.find(x => x.id === c.approvalId) || null : null;
   const conflicts = useMemo(() => conflictsFor(c, all), [c, all]);
   const freezes = useMemo(() => freezeClashes(c), [c]);
   const blockers = blockersFor(c, { approval, freezes });
   const next = nextStateOf(c);
   const terminal = ['closed', 'cancelled'].includes(c.status);
-
   const policy = policyFor(c, policies);
+  const risk = effectiveRisk(c);
+  const rm = riskMeta(risk.key);
+  const requester = personName(c.requestedById, directory);
+  const frozen = freezes.length > 0 && c.changeType !== 'emergency' && !terminal;
 
   function submitForApproval() {
     if (!policy) return;
@@ -1510,7 +1610,7 @@ function ChangeCard({ change: c, all, view, onClose }) {
       directory,
       queues,
       changeType: c.changeType,
-      risk: effectiveRisk(c).key,
+      risk: risk.key,
       impact: c.impact,
       title: c.title,
     };
@@ -1519,226 +1619,573 @@ function ChangeCard({ change: c, all, view, onClose }) {
       subject: `${c.key} · ${c.title}`,
       targetType: 'change',
       targetId: c.id,
-      now: new Date().toISOString(),
+      now: nowISO(),
     });
     addTo('approvals', request);
-    patchIn('changes', c.id, { approvalId: request.id, status: 'authorize' });
+    patchChange(c.id, { approvalId: request.id, status: 'authorize' });
   }
 
   function advance() {
     if (!next || blockers.length) return;
     if (next === 'authorize') { submitForApproval(); return; }
     const patch = { status: next };
-    if (next === 'implement') patch.actualStart = new Date().toISOString();
-    if (next === 'review') patch.actualEnd = new Date().toISOString();
-    patchIn('changes', c.id, patch);
+    if (next === 'implement') patch.actualStart = nowISO();
+    if (next === 'review') patch.actualEnd = nowISO();
+    if (next === 'closed') patch.actualEnd = c.actualEnd || nowISO();
+    patchChange(c.id, patch);
   }
 
-  /* A nested confirm owns the dismiss while it is open, so the card must not
-   * close underneath it — the same rule ProblemDetail's card already follows. */
-  const locked = cancelling || deleting;
+  /* The lifecycle as the track draws it. Types skip states rather than owning
+   * private lists, so the same seven are always drawn and the skipped one is
+   * marked — which is how a reader learns a standard change never sees the CAB. */
+  const path = pathFor(c.changeType);
+  const at = path.indexOf(c.status);
+  const steps = LIFECYCLE.map(step => {
+    const skipped = type.skips.includes(step.key);
+    const pos = path.indexOf(step.key);
+    const state = skipped ? 'skipped'
+      : c.status === 'cancelled' ? 'todo'
+        : step.key === c.status ? 'active'
+          : at >= 0 && pos >= 0 && pos < at ? 'done' : 'todo';
+    return {
+      key: step.key, label: step.label, icon: step.icon, state,
+      hint: skipped ? `${type.label} changes skip ${step.label}` : step.blurb,
+    };
+  });
+
+  /* The block that is blocking the footer opens ready to write; every other
+   * block reads. The reader is told what is in the way, and it is open. */
+  const assessing = c.status === 'assess';
+  const openPlanning = assessing && authorisationGaps(c).length > 0;
+  const openRisk = assessing && !risk.scored.complete && c.changeType !== 'emergency';
+  const openReview = c.status === 'review' && !c.outcome;
 
   return (
-    <>
-      <Modal
-        open
-        onClose={locked ? noopClose : onClose}
-        accent={HUE}
-        size="modalXl"
-        icon={type.icon}
-        title={`${c.key} · ${c.title}`}
-        subtitle={`Changes › ${type.label} change › ${c.key}`}
-        footer={
-          <>
-            <p className={cx('text-[11px] min-w-0 flex-1', t.textMuted)}>
-              {`Raised by ${personName(c.requestedById, directory)} · ${fmtWindow(c)}`}
-              {blockers.length > 0 && !terminal && next
-                ? ` · ${blockers.length} ${blockers.length === 1 ? 'blocker' : 'blockers'} named above`
-                : ''}
-            </p>
-            <span className="flex items-center gap-2 flex-shrink-0">
-              <div className="relative">
-                <IconButton icon={Pencil} label="Change actions" onClick={() => setMenu(v => !v)} />
-                <Menu open={menu} onClose={() => setMenu(false)} align="right" width="w-56">
-                  <MenuLabel>Change actions</MenuLabel>
-                  {approval && (
-                    <MenuItem icon={ExternalLink} label="Open the approval" accent="amber"
-                      hint={approval.policyName || 'Approval run'}
-                      onClick={() => { setMenu(false); navigate('approvals', null, approval.id); }} />
-                  )}
-                  {!terminal && (
-                    <MenuItem icon={Ban} label="Cancel this change" accent="red"
-                      hint="Withdraw before implementation"
-                      onClick={() => { setMenu(false); setCancelling(true); }} />
-                  )}
-                  <MenuDivider />
-                  <MenuItem icon={Trash2} label="Delete the record" accent="red"
-                    hint="Removes the audit trail"
-                    onClick={() => { setMenu(false); setDeleting(true); }} />
-                </Menu>
-              </div>
-              {!terminal && next && (
-                <Button variant="grad" module={MODULE} size="sm" icon={ArrowRight} disabled={blockers.length > 0}
-                  onClick={advance}>{transitionLabel(c, next)}</Button>
-              )}
-            </span>
-          </>
-        }
-      >
-        <div className="@container space-y-3">
-          {/* 1 — WHERE IT STANDS */}
-          <Stepper change={c} />
+    <Modal
+      record
+      open
+      size="modalXl"
+      accent={HUE}
+      icon={type.icon}
+      onClose={onClose}
+      title={c.title}
+      /* Identity in one line, in the header that never scrolls away. Nothing
+         below may say any of it again. It used to read as a breadcrumb —
+         "Changes › Normal change › CHG-1046" — none of whose parts could be
+         pressed, and one of which was not a place. */
+      subtitle={joinDots([c.key, `${type.label} change`, `raised by ${requester}`, fmtWindow(c)])}
+      bodyClassName="p-0"
+      footer={
+        <RecordFooter
+          kind="change"
+          name={c.key}
+          cascadeNote="The risk assessment, plans, approval link and post-implementation review go with it."
+          onDelete={() => { removeFrom('changes', c.id); onClose(); }}
+          note={blockers.length > 0 && !terminal && next
+            ? `${blockers.length} ${blockers.length === 1 ? 'thing blocks' : 'things block'} the next step — named at the top`
+            : c.updatedAt ? `Updated ${fmtDateTime(c.updatedAt)}` : null}
+          onClose={onClose}
+          primary={!terminal && next && (
+            /* ONE DECISION IN THE FOOTER — the lifecycle move, disabled with its
+               reasons named in the strip. */
+            <Button variant="grad" module={MODULE} icon={ArrowRight} disabled={blockers.length > 0} onClick={advance}>
+              {transitionLabel(c, next)}
+            </Button>
+          )}
+        />
+      }
+    >
+      <div className="@container">
+        {/* ---------- WHERE IT STANDS ---------- */}
+        <CardStrip>
+          <div className="flex items-center gap-2 flex-wrap">
+            <StatusPill status={c.status} />
+            <Chip accent={type.hue} icon={type.icon}>{type.label}</Chip>
+            <Chip accent={rm.hue} icon={Gauge}>{rm.label} risk</Chip>
+            {conflicts.map(x => <ConflictChip key={x.other.id} other={x.other} />)}
+            {frozen && <Chip accent="red" icon={Snowflake}>Inside a freeze</Chip>}
+          </div>
 
-          {!!blockers.length && !terminal && next && (
-            <Banner accent="amber" icon={ShieldAlert} title={`“${transitionLabel(c, next)}” is blocked`}>
-              <ul className="space-y-1.5 mt-1">
-                {blockers.map((b, i) => (
-                  <li key={i}>
-                    <span className={cx('font-medium', t.text)}>{b.text}</span>
-                    {b.fix && <span className="block">{b.fix}</span>}
-                  </li>
-                ))}
-              </ul>
-            </Banner>
+          <LifecycleTrack steps={steps} accent={HUE} label="Change lifecycle" />
+
+          {/* WHO IT IS WITH, and the one control that changes that. It was the
+              last block of the card; on a problem it was the first row. */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className={cx('text-xs', t.textMuted)}>Requested by</span>
+            <Avatar name={requester} size="sm" />
+            <span className={cx('text-xs', t.text)}>{requester}</span>
+            <Divider vertical className="h-4" />
+            <span className={cx('text-xs', t.textMuted)}>Implementer</span>
+            {c.assigneeId
+              ? <><Avatar name={personName(c.assigneeId, directory)} size="sm" /><span className={cx('text-xs', t.text)}>{personName(c.assigneeId, directory)}</span></>
+              : <Chip accent="amber" icon={CircleAlert}>Nobody is named</Chip>}
+            {/* Implementers come from the DIRECTORY, not the agent roster: the
+                people who run changes are engineers, and half of them never
+                take a ticket. */}
+            <PeoplePicker
+              label="Implementer"
+              pillLabel={c.assigneeId ? 'Reassign' : 'Assign'}
+              people={directory}
+              value={c.assigneeId}
+              noneLabel="Nobody yet"
+              noneHint="The change has no implementer"
+              onChange={(v) => patchChange(c.id, { assigneeId: v })}
+            />
+            {!terminal && (
+              <span className="ml-auto">
+                <Button variant="outline" size="sm" icon={Ban} aria-expanded={cancelling}
+                  onClick={() => setCancelling(v => !v)}>Cancel change</Button>
+              </span>
+            )}
+          </div>
+
+          {cancelling && !terminal && <CancelForm change={c} onDone={() => setCancelling(false)} />}
+
+          {c.status === 'cancelled' && (
+            <StripNote accent="gray" icon={Ban} title="This change was cancelled">
+              <p>{c.cancelReason || 'No reason was recorded.'}</p>
+            </StripNote>
           )}
 
-          {/* 2–6 — what it is, how risky, when, how, who signs it */}
-          <DescriptionPanel change={c} />
-          <RiskPanel change={c} />
-          <SchedulePanel change={c} conflicts={conflicts} freezes={freezes} view={view} />
-          <PlanningPanel change={c} />
-          {type.approval === 'cab' && (
-            <CabPanel change={c} approval={approval} policy={policy} onSubmit={submitForApproval} />
-          )}
-          {type.approval === 'oncall' && (
-            <EmergencyPanel change={c} approval={approval} policy={policy} onSubmit={submitForApproval} />
-          )}
-          {type.approval === 'none' && <StandardPanel change={c} />}
+          {!terminal && next && <Blocked label={transitionLabel(c, next)} blockers={blockers} />}
+        </CardStrip>
 
-          {/* 7 — what it touches. These three merely describe the record, so they
-            * come last; each still carries its own write, which is why they are
-            * three panels and not one read-only Facts grid. */}
-          <AffectedPanel change={c} />
-          <LinksPanel change={c} />
-          <PeoplePanel change={c} />
+        {/* ---------- WHAT IT IS, AND WHAT IT TOUCHES ---------- */}
+        <DescriptionBlock change={c} />
+        <AffectedBlock change={c} />
+        <LinksBlock change={c} approval={approval} />
 
-          {/* 8 — what happened, once there is anything to say */}
-          <ReviewPanel change={c} />
-        </div>
-      </Modal>
+        {/* ---------- WHEN, HOW RISKY, HOW ---------- */}
+        <WindowBlock change={c} conflicts={conflicts} freezes={freezes} />
+        <RiskBlock change={c} startOpen={openRisk} />
+        <PlanningBlock change={c} startOpen={openPlanning} />
 
-      <CancelModal open={cancelling} change={c} onClose={() => setCancelling(false)} />
-      <ConfirmDelete
-        open={deleting}
-        name={c.key}
-        kind="change"
-        cascadeNote="The risk assessment, plans, approval link and post-implementation review go with it."
-        onCancel={() => setDeleting(false)}
-        onConfirm={() => { removeFrom('changes', c.id); setDeleting(false); navigate('changes', view); }}
-      />
-    </>
+        {/* ---------- WHO SIGNS IT ---------- */}
+        {type.approval === 'none'
+          ? <StandardBlock change={c} />
+          : <AuthorityBlock change={c} approval={approval} policy={policy} onRaise={submitForApproval} />}
+
+        {/* ---------- WHAT HAPPENED ---------- */}
+        <ReviewBlock change={c} startOpen={openReview} />
+      </div>
+    </Modal>
   );
 }
 
-/** A card with a confirm open on top of it does not dismiss. */
-function noopClose() {}
-
 /* ------------------------------------------------------------------ *
- * Stepper
+ * Cancel — asked in the strip, where the button is
  * ------------------------------------------------------------------ */
 
-function Stepper({ change: c }) {
+function CancelForm({ change: c, onDone }) {
   const { t, a } = useTheme();
-  const type = typeMeta(c.changeType);
-  const path = pathFor(c.changeType);
-  const currentIndex = path.indexOf(c.status);
-  const cancelled = c.status === 'cancelled';
+  const [reason, setReason] = useState('');
+  return (
+    <div className={cx('rounded-xl border p-3 space-y-2', a('red').border, t.bgCard)}>
+      <p className={cx('text-sm font-medium', t.text)}>Why is it being cancelled?</p>
+      <Textarea accent="red" rows={2} value={reason} autoFocus
+        aria-label="Why is it being cancelled"
+        onChange={(e) => setReason(e.target.value)}
+        placeholder="e.g. Superseded by CHG-1051, which does the same work inside the September window." />
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className={cx('text-xs flex-1 min-w-0', t.textMuted)}>
+          Cancelling keeps the assessment, the plans and any votes already cast.
+        </span>
+        <Button variant="outline" size="sm" onClick={onDone}>Keep it open</Button>
+        <Button variant="solid" accent="red" size="sm" icon={Ban} disabled={!reason.trim()}
+          onClick={() => { patchChange(c.id, { status: 'cancelled', cancelReason: reason.trim() }); onDone(); }}>
+          Cancel the change
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * What is changing
+ * ------------------------------------------------------------------ */
+
+function DescriptionBlock({ change: c }) {
+  const [editing, setEditing] = useState(false);
+  const raised = fmtDate(c.createdAt);
+  return (
+    <CardBlock
+      title="What is changing"
+      note={raised === '—' ? null : `raised ${raised}`}
+      action={<EditButton editing={editing} label="Edit the description" accent={HUE} onToggle={() => setEditing(v => !v)} />}
+    >
+      {editing ? (
+        <div className="space-y-2">
+          <Input accent={HUE} aria-label="Change title" value={c.titleText} placeholder="Title"
+            onChange={(e) => patchChange(c.id, { title: e.target.value })} />
+          <Textarea
+            accent={HUE}
+            rows={4}
+            aria-label="Description"
+            value={c.description}
+            placeholder="Describe the change in the words a board member who does not work on this system would use."
+            onChange={(e) => patchChange(c.id, { description: e.target.value })}
+          />
+        </div>
+      ) : (
+        <ReadText value={c.description} empty="No description has been written yet." />
+      )}
+    </CardBlock>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * Affected — what the change touches. Every one of them is a record
+ * somewhere else, so every one of them is a link.
+ * ------------------------------------------------------------------ */
+
+function AffectedBlock({ change: c }) {
+  const { t } = useTheme();
+  const catalog = useCatalogServices();
+  const assets = useStore(s => s.assets || []);
+  const models = useStore(s => s.assetModels || []);
+  const locations = useStore(s => s.locations || []);
+  const directory = useStore(s => s.directory || []);
+  const [picking, setPicking] = useState(null);     // 'service' | 'asset'
+
+  /* Written under the seed's names, which the customer portal and the estate
+   * read; the legacy name is cleared so the two can never disagree. */
+  const setServices = (ids) => patchChange(c.id, { affectedCatalogItemIds: ids, affectedProductIds: undefined });
+  const setAssets = (ids) => patchChange(c.id, { assetIds: ids, affectedAssetIds: undefined });
+
+  const serviceRows = useMemo(() => catalog.items
+    .filter(n => !c.affectedProductIds.includes(n.id))
+    .map(n => ({
+      id: n.id, icon: Package, accent: ITEM_HUE, title: n.name, subtitle: n.path,
+      search: `${n.name} ${n.path}`.toLowerCase(),
+    })), [catalog, c.affectedProductIds]);
+
+  const assetRows = useMemo(() => assets
+    .filter(x => !c.affectedAssetIds.includes(x.id))
+    .map(x => {
+      const v = assetView(x, models);
+      const holder = personName(x.assignedToId, directory);
+      return {
+        id: x.id, icon: v.icon, accent: v.hue, title: v.title,
+        subtitle: joinDots([v.label, x.assignedToId ? holder : null]),
+        search: `${v.title} ${v.label} ${x.assignedToId ? holder : ''} ${x.serial || ''}`.toLowerCase(),
+      };
+    }), [assets, models, directory, c.affectedAssetIds]);
+
+  const touched = c.affectedProductIds.length + c.affectedServices.length;
+  const nothing = !c.affectedProductIds.length && !c.affectedAssetIds.length && !c.affectedLocationIds.length;
 
   return (
-    <Card className={cx(DENSITY.cardPad, 'overflow-x-auto')}>
-      <div className="flex items-start gap-1 min-w-[40rem]">
-        {LIFECYCLE.map((step, i) => {
-          const skipped = type.skips.includes(step.key);
-          const posInPath = path.indexOf(step.key);
-          const done = !cancelled && !skipped && currentIndex >= 0 && posInPath >= 0 && posInPath < currentIndex;
-          const active = !cancelled && step.key === c.status;
-          const acc = a(active ? HUE : done ? 'emerald' : 'gray');
-          const Icon = skipped ? CircleSlashGlyph : done ? Check : step.icon;
-          return (
-            <React.Fragment key={step.key}>
-              {i > 0 && (
-                <span className={cx('flex-1 h-px mt-4', done || active ? a('emerald').rail : t.rule)} />
-              )}
-              <div className="flex flex-col items-center gap-1 w-24 flex-shrink-0" title={skipped ? `${type.label} changes skip ${step.label}` : step.blurb}>
-                <span className={cx('w-8 h-8 rounded-full flex items-center justify-center border-2',
-                  skipped ? cx(t.bgSubtle, t.borderLight, t.textMuted)
-                    : active ? cx(acc.solid, 'border-transparent text-white')
-                      : done ? cx(acc.softStrong, acc.borderStrong, acc.fg)
-                        : cx(t.bgCard, t.borderLight, t.textMuted))}>
-                  <Icon size={ICON.base} />
-                </span>
-                <span className={cx('text-[11px] font-medium text-center leading-tight',
-                  skipped ? t.textMuted : active ? t.text : t.textSecondary)}>{step.label}</span>
-                {skipped && <span className={cx('text-[9px] uppercase tracking-wider', t.textMuted)}>skipped</span>}
-                {active && <span className={cx('text-[9px] uppercase tracking-wider', a(HUE).fg)}>current</span>}
-              </div>
-            </React.Fragment>
-          );
-        })}
-      </div>
-      {cancelled && (
-        <div className="mt-3">
-          <Banner accent="gray" icon={Ban} title="This change was cancelled">
-            {c.cancelReason || 'No reason was recorded.'}
-          </Banner>
+    <CardBlock
+      title="Affected"
+      note={`${touched} service${touched === 1 ? '' : 's'} · ${c.affectedAssetIds.length} asset${c.affectedAssetIds.length === 1 ? '' : 's'}`}
+      action={
+        <>
+          <Button variant="soft" accent={ITEM_HUE} size="sm" icon={Plus} aria-expanded={picking === 'service'}
+            onClick={() => setPicking(p => (p === 'service' ? null : 'service'))}>Add a service</Button>
+          <Button variant="soft" accent={HARDWARE_HUE} size="sm" icon={Plus} aria-expanded={picking === 'asset'}
+            onClick={() => setPicking(p => (p === 'asset' ? null : 'asset'))}>Add an asset</Button>
+        </>
+      }
+    >
+      {picking === 'service' && (
+        <InlinePicker accent={ITEM_HUE} verb="Add" title="Add an affected service" hint="A catalog item this change touches"
+          placeholder="Search the catalog…" rows={serviceRows}
+          empty="Every catalog item is already on this change."
+          onPick={(id) => setServices([...c.affectedProductIds, id])}
+          onClose={() => setPicking(null)} />
+      )}
+      {picking === 'asset' && (
+        <InlinePicker accent={HARDWARE_HUE} verb="Add" title="Add an affected asset" hint="A unit or licence this change touches"
+          placeholder="Search the estate…" rows={assetRows}
+          empty="Every asset is already on this change."
+          onPick={(id) => setAssets([...c.affectedAssetIds, id])}
+          onClose={() => setPicking(null)} />
+      )}
+
+      {!nothing && (
+        <div className="grid gap-1.5 @2xl:grid-cols-2">
+          {c.affectedProductIds.map(id => {
+            const node = catalog.all.find(n => n.id === id);
+            return (
+              <RecordRow key={id} accent={ITEM_HUE} icon={Package} missing={!node}
+                title={node ? node.name : id}
+                subtitle={node ? joinDots(['Catalog item', node.path]) : 'Catalog item is not in this workspace'}
+                onOpen={() => openCard('catalogitem', id)}
+                removeLabel="Remove service"
+                onRemove={() => setServices(c.affectedProductIds.filter(x => x !== id))} />
+            );
+          })}
+          {c.affectedAssetIds.map(id => {
+            const asset = assets.find(x => x.id === id);
+            const v = assetView(asset, models);
+            return (
+              <RecordRow key={id} accent={v?.hue} icon={v?.icon} missing={!asset}
+                title={v ? v.name : id}
+                subtitle={v
+                  ? joinDots([v.detail || v.label, asset.assignedToId ? personName(asset.assignedToId, directory) : null])
+                  : 'Asset is not in this workspace'}
+                meta={asset?.status ? <StatusPill status={asset.status} /> : null}
+                onOpen={() => openCard('asset', id)}
+                removeLabel="Remove asset"
+                onRemove={() => setAssets(c.affectedAssetIds.filter(x => x !== id))} />
+            );
+          })}
+          {c.affectedLocationIds.map(id => {
+            const loc = locations.find(l => l.id === id);
+            return (
+              <RecordRow key={id} accent={LOCATION_HUE} icon={MapPin} missing={!loc}
+                title={loc ? loc.name : id}
+                subtitle={loc ? joinDots(['Location', loc.type]) : 'Location is not in this workspace'}
+                onOpen={() => openCard('location', id)} />
+            );
+          })}
         </div>
       )}
-    </Card>
-  );
-}
 
-/** A slashed circle for a lifecycle state this change type never enters. */
-function CircleSlashGlyph({ size = 14 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true">
-      <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.6" fill="none" />
-      <path d="M4 12L12 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
+      {!!c.affectedServices.length && (
+        <div className="flex items-baseline gap-2 flex-wrap">
+          <GroupLabel className="flex-shrink-0">Components</GroupLabel>
+          <ChipGroup items={c.affectedServices} max={6} accent="slate" icon={Server} />
+        </div>
+      )}
+
+      {(!c.affectedProductIds.length || !c.affectedAssetIds.length) && (
+        <p className={cx('text-xs', t.textMuted)}>
+          {joinDots([
+            !c.affectedProductIds.length ? 'No catalog service recorded.' : null,
+            !c.affectedAssetIds.length ? 'No asset recorded.' : null,
+          ])}
+        </p>
+      )}
+    </CardBlock>
   );
 }
 
 /* ------------------------------------------------------------------ *
- * Type banner — the behavioural difference, stated
+ * Linked records — typed links, and the approval run
  * ------------------------------------------------------------------ */
+
+/** How far an approval run has got, in one line. */
+function approvalProgress(approval) {
+  const p = safeProgress(approval);
+  if (!p.totalStages) return 'No stages recorded';
+  return `${p.approvals} of ${p.need} approvals · stage ${p.stageNumber} of ${p.totalStages}`;
+}
+
+function LinksBlock({ change: c, approval }) {
+  const { t } = useTheme();
+  const tickets = useStore(s => s.tickets || []);
+  const problems = useStore(s => s.problems || []);
+  const changes = useStore(s => s.changes || []);
+  const [adding, setAdding] = useState(false);
+  const [linkType, setLinkType] = useState('caused_by');
+
+  /* A seeded change carries its links as two id arrays and the customer portal
+   * reads those arrays, so they are rewritten with the typed list — one fact,
+   * kept in step in both shapes rather than left to drift. */
+  function writeLinks(links) {
+    patchChange(c.id, {
+      links,
+      linkedProblemIds: links.filter(l => problems.some(p => p.id === l.id)).map(l => l.id),
+      linkedTicketIds: links.filter(l => tickets.some(x => x.id === l.id)).map(l => l.id),
+    });
+  }
+
+  /* A change can be linked to another change. The picker used to offer problems
+   * and tickets only. */
+  const candidates = useMemo(() => {
+    const linked = new Set(c.links.map(l => l.id));
+    return [
+      ...problems.map(p => ({ id: p.id, icon: OctagonAlert, accent: ENTITIES.problem.hue, title: p.title || p.id, subtitle: joinDots(['Problem', p.key]) })),
+      ...tickets.map(x => ({ id: x.id, icon: Inbox, accent: ENTITIES.ticket.hue, title: x.subject || x.title || x.id, subtitle: joinDots(['Ticket', x.key]) })),
+      ...changes.filter(x => x.id !== c.id).map(x => ({ id: x.id, icon: GitBranch, accent: HUE, title: x.title || x.id, subtitle: joinDots(['Change', x.key]) })),
+    ]
+      .filter(r => !linked.has(r.id))
+      .map(r => ({ ...r, search: `${r.title} ${r.subtitle}`.toLowerCase() }));
+  }, [problems, tickets, changes, c.id, c.links]);
+
+  const count = c.links.length;
+
+  return (
+    <CardBlock
+      title="Linked records"
+      note={joinDots([
+        count ? `${count} typed link${count === 1 ? '' : 's'}` : 'Nothing linked yet',
+        approval ? 'its approval' : null,
+      ])}
+      action={
+        <Button variant="soft" accent="slate" size="sm" icon={Link2} aria-expanded={adding}
+          onClick={() => setAdding(v => !v)}>Link a record</Button>
+      }
+    >
+      {adding && (
+        <InlinePicker accent="slate" verb="Link" title="Link a record" hint={linkMeta(linkType).hint}
+          placeholder="Search problems, tickets and changes…" rows={candidates}
+          empty="Every record is already linked."
+          onPick={(id) => writeLinks([...c.links, { type: linkType, id }])}
+          onClose={() => setAdding(false)}>
+          <Field label="Link type">
+            <TileGroup
+              columns={4} value={linkType} onChange={setLinkType}
+              options={Object.values(LINK_TYPES).map(l => ({ value: l.key, label: l.label, icon: l.icon, accent: l.hue }))}
+            />
+          </Field>
+        </InlinePicker>
+      )}
+
+      {(count > 0 || approval) && (
+        <div className={DENSITY.rowGap}>
+          {c.links.map((link, i) => {
+            const lm = linkMeta(link.type);
+            const target = resolveLink(link, { tickets, problems, changes });
+            return (
+              <RecordRow
+                key={`${link.type}-${link.id}-${i}`}
+                accent={target.hue}
+                icon={target.icon}
+                missing={!target.kind}
+                title={target.label}
+                subtitle={target.kind ? joinDots([target.noun, target.ref]) : 'Linked record is not in this workspace'}
+                meta={
+                  <>
+                    <Chip accent={lm.hue} icon={lm.icon}>{lm.label}</Chip>
+                    {target.status && <StatusPill status={target.status} />}
+                  </>
+                }
+                onOpen={() => openCard(target.kind, link.id)}
+                removeLabel="Remove link"
+                onRemove={() => writeLinks(c.links.filter((l, idx) => idx !== i))}
+              />
+            );
+          })}
+
+          {/* THE APPROVAL IS A LINKED RECORD TOO. A normal change reached it from
+              a button in the CAB panel; an emergency change only from a menu in
+              the footer that opened downward out of the card and was clipped to
+              a sliver. It is a row here for both, and it opens in this frame. */}
+          {approval && (
+            <RecordRow
+              accent={ENTITIES.approval.hue}
+              icon={Stamp}
+              title={`Approval · ${approval.policyName || 'approval run'}`}
+              subtitle={approvalProgress(approval)}
+              meta={<StatusPill status={approval.state} />}
+              onOpen={() => openCard('approval', approval.id)}
+            />
+          )}
+        </div>
+      )}
+
+      {!count && !adding && (
+        <p className={cx('text-xs', t.textMuted)}>
+          Link the problem that caused this change and the tickets it resolves.
+        </p>
+      )}
+    </CardBlock>
+  );
+}
 
 /* ------------------------------------------------------------------ *
- * Description
+ * Window — when, the freeze it lands in, the changes it collides with
  * ------------------------------------------------------------------ */
 
-function DescriptionPanel({ change: c }) {
+function WindowBlock({ change: c, conflicts, freezes }) {
+  const { t } = useTheme();
+  const [editing, setEditing] = useState(false);
+  const inWindow = insideMaintenanceWindow(c.plannedStart);
+
   return (
-    <Panel icon={GitBranch} accent={HUE} title="What is changing"
-      subtitle={`${c.key} · raised ${fmtDate(c.createdAt) === '—' ? 'date not recorded' : fmtDate(c.createdAt)}`}
-      action={<EntityTag kind="change" />}>
-      <div className={DENSITY.cardPad}>
-        <Textarea
-          accent={HUE}
-          rows={4}
-          value={c.description}
-          placeholder="Describe the change in the words a board member who does not work on this system would use."
-          onChange={(e) => patchIn('changes', c.id, { description: e.target.value })}
-        />
-      </div>
-    </Panel>
+    <CardBlock
+      title="Window"
+      note={fmtWindow(c)}
+      action={<EditButton editing={editing} label="Reschedule" accent={HUE} onToggle={() => setEditing(v => !v)} />}
+    >
+      {editing && (
+        <div className="grid gap-3 @2xl:grid-cols-2">
+          <Field label="Planned start">
+            <Input accent={HUE} type="datetime-local" aria-label="Planned start" value={toLocalInput(c.plannedStart)}
+              onChange={(e) => patchChange(c.id, { plannedStart: fromLocalInput(e.target.value) })} />
+          </Field>
+          <Field label="Planned end">
+            <Input accent={HUE} type="datetime-local" aria-label="Planned end" value={toLocalInput(c.plannedEnd)}
+              onChange={(e) => patchChange(c.id, { plannedEnd: fromLocalInput(e.target.value) })} />
+          </Field>
+        </div>
+      )}
+
+      {c.plannedStart && inWindow === false && c.changeType !== 'emergency' && (
+        <Banner accent="amber" icon={Clock} title="Outside the approved maintenance windows">
+          Approved windows are {MAINTENANCE_WINDOWS.map(w => w.label).join(' and ')}.
+        </Banner>
+      )}
+
+      {!!freezes.length && (
+        <Banner accent="red" icon={Snowflake}
+          title={`Inside ${freezes.length === 1 ? 'a freeze window' : `${freezes.length} freeze windows`}`}>
+          {freezes.map(f => (
+            <span key={f.id} className="block mt-1">
+              <strong className={t.text}>{f.name}</strong> ({fmtDate(f.start)} – {fmtDate(f.end)}, {f.scope}). {f.reason}
+            </span>
+          ))}
+          {c.changeType === 'emergency'
+            ? <span className="block mt-1">Emergency change is permitted inside a freeze, but the freeze owner must be on the call.</span>
+            : <span className="block mt-1">Move the window, or raise the work as an emergency change.</span>}
+        </Banner>
+      )}
+
+      {!!conflicts.length && (
+        <Banner accent="red" icon={TriangleAlert}
+          title={`Conflicts with ${conflicts.length} other change${conflicts.length === 1 ? '' : 's'}`}>
+          {conflicts.map(({ other, products, assets, services }) => (
+            <ConflictLine key={other.id} other={other} products={products} assets={assets} services={services} />
+          ))}
+        </Banner>
+      )}
+
+      <p className={cx('text-xs', t.textMuted)}>
+        <strong className={t.textSecondary}>Actual:</strong> {fmtDateTime(c.actualStart)} → {fmtDateTime(c.actualEnd)}
+      </p>
+    </CardBlock>
+  );
+}
+
+function ConflictLine({ other, products, assets, services }) {
+  const { t } = useTheme();
+  const catalog = useCatalogServices();
+  const assetRecords = useStore(s => s.assets || []);
+  const models = useStore(s => s.assetModels || []);
+  const shared = [
+    ...products.map(id => nameOfService(id, catalog)),
+    ...assets.map(id => nameOfAsset(id, assetRecords, models)),
+    ...(services || []),
+  ];
+  return (
+    <span className="block mt-1.5">
+      {/* The other change opens in this frame, and the frame offers one step
+          back to this one. It used to swap the card's content with no way back. */}
+      <button className={cx('font-medium underline text-left cursor-pointer', t.text)} onClick={() => openCard('change', other.id)}>
+        {other.key} · {other.title}
+      </button>
+      <span className="block">
+        Its window ({fmtWindow(other)}) overlaps this one, and both touch{' '}
+        <strong className={t.text}>{shared.join(', ')}</strong>.
+      </span>
+    </span>
   );
 }
 
 /* ------------------------------------------------------------------ *
  * Risk + impact
+ *
+ * READ: the score, the verdict, and the table that shows how it was reached —
+ * which is the whole reason risk is not a dropdown. WRITE: the questionnaire.
+ * It was the tallest block on the card, eight groups of tiles open on arrival,
+ * and it pushed everything the change touches far below the fold.
  * ------------------------------------------------------------------ */
 
-function RiskPanel({ change: c }) {
+function RiskBlock({ change: c, startOpen }) {
   const { t, a } = useTheme();
+  const [editing, setEditing] = useEditing(startOpen);
   const risk = effectiveRisk(c);
   const scored = risk.scored;
   const rm = riskMeta(risk.key);
@@ -1747,35 +2194,40 @@ function RiskPanel({ change: c }) {
 
   function answer(qid, value) {
     const answers = { ...c.riskAnswers, [qid]: value };
-    patchIn('changes', c.id, { riskAnswers: answers, risk: bandFor(assessRisk(answers).points).key });
+    patchChange(c.id, { riskAnswers: answers, risk: bandFor(assessRisk(answers).points).key });
   }
 
   return (
-    <Panel
-      icon={Gauge} accent={rm.hue}
+    <CardBlock
       title="Risk assessment"
-      subtitle={`${scored.answered} of ${scored.total} questions answered · ${scored.points} of ${scored.max} risk points`}
-      action={<Chip accent={rm.hue} icon={Gauge}>{rm.label} risk</Chip>}
+      note={`${scored.answered} of ${scored.total} questions answered · ${scored.points} of ${scored.max} risk points`}
+      action={
+        <EditButton editing={editing} accent={HUE} onToggle={() => setEditing(v => !v)}
+          label={scored.answered ? 'Edit answers' : 'Answer the questions'} />
+      }
     >
-      <div className={cx(DENSITY.cardPad, 'space-y-4')}>
-        {risk.source === 'stored' && (
-          <Banner accent="amber" icon={CircleAlert} title="This risk value was carried in, not derived">
-            The questionnaire has not been answered — showing the stored value <strong>{rm.label}</strong>.
-          </Banner>
-        )}
-        {risk.source === 'derived' && c.storedRisk && c.storedRisk !== risk.key && (
-          <Banner accent="amber" icon={CircleAlert} title="The derived value disagrees with the one on the record">
-            The record was raised as <strong>{riskMeta(c.storedRisk).label}</strong>; the answers below score
-            <strong> {rm.label}</strong>.
-          </Banner>
-        )}
-        {risk.source === 'partial' && (
-          <Banner accent="amber" icon={CircleAlert} title="Provisional score">
-            {scored.answered} of {scored.total} questions answered.
-          </Banner>
-        )}
+      {risk.source === 'stored' && (
+        <Banner accent="amber" icon={CircleAlert} title="This risk value was carried in, not derived">
+          The questionnaire has not been answered — showing the stored value <strong>{rm.label}</strong>.
+        </Banner>
+      )}
+      {risk.source === 'derived' && c.storedRisk && c.storedRisk !== risk.key && (
+        <Banner accent="amber" icon={CircleAlert} title="The derived value disagrees with the one on the record">
+          The record was raised as <strong>{riskMeta(c.storedRisk).label}</strong>; the answers below score
+          <strong> {rm.label}</strong>.
+        </Banner>
+      )}
+      {risk.source === 'partial' && (
+        <Banner accent="amber" icon={CircleAlert} title="Provisional score">
+          {scored.answered} of {scored.total} questions answered.
+        </Banner>
+      )}
 
-        {/* The questionnaire */}
+      <Banner accent={cell.hue} icon={Scale} title={`${cell.label} — ${rm.label} risk × ${im.label} impact`}>
+        {cell.guidance}
+      </Banner>
+
+      {editing && (
         <div className="space-y-3">
           {RISK_QUESTIONS.map(q => (
             <Field key={q.id} label={q.prompt}>
@@ -1802,87 +2254,79 @@ function RiskPanel({ change: c }) {
               )}
             </Field>
           ))}
-        </div>
 
-        <Divider />
-
-        {/* The derivation — the whole reason this is not a dropdown */}
-        <div>
-          <GroupLabel>How that risk value was reached</GroupLabel>
-          <div className={cx('mt-2 rounded-lg border overflow-hidden', t.borderLight)}>
-            {scored.rows.map((r, i) => (
-              <div key={r.q.id} className={cx('flex items-center gap-2 px-3 py-1.5 text-xs',
-                i > 0 && 'border-t', t.borderLight)}>
-                <span className={cx('flex-1 min-w-0 truncate', r.answer == null ? t.textMuted : t.textSecondary)}>
-                  {r.q.prompt}
-                </span>
-                {r.answer == null
-                  ? <Chip accent="gray">Unanswered</Chip>
-                  : <Chip accent={r.points > 0 ? 'red' : 'emerald'} title={r.note || ''}>{r.label}</Chip>}
-                <span className={cx('w-10 text-right font-mono tabular-nums',
-                  r.points > 0 ? a('red').fg : t.textMuted)}>
-                  {r.points > 0 ? `+${r.points}` : '0'}
-                </span>
+          <div className="grid gap-4 @2xl:grid-cols-2">
+            <div>
+              <GroupLabel>Impact if it goes wrong</GroupLabel>
+              <div className="mt-2">
+                <TileGroup
+                  columns={3}
+                  value={c.impact}
+                  onChange={(v) => patchChange(c.id, { impact: v })}
+                  options={SCALE_KEYS.map(k => ({
+                    value: k, label: IMPACT[k].label, hint: IMPACT[k].blurb, accent: IMPACT[k].hue, icon: Boxes,
+                  }))}
+                />
               </div>
-            ))}
-            <div className={cx('flex items-center gap-2 px-3 py-2 border-t', t.borderLight, t.bgSubtle)}>
-              <span className={cx('flex-1 text-xs font-medium', t.text)}>Total</span>
-              <span className={cx('font-mono tabular-nums text-sm font-semibold', t.text)}>
-                {scored.points} / {scored.max}
+            </div>
+            <div>
+              <GroupLabel>Risk × impact</GroupLabel>
+              <RiskMatrix risk={risk.key} impact={c.impact} />
+            </div>
+          </div>
+          <Divider />
+        </div>
+      )}
+
+      {/* The derivation — shown reading and writing alike. */}
+      <div>
+        <GroupLabel>How that risk value was reached</GroupLabel>
+        <div className={cx('mt-2 rounded-lg border overflow-hidden', t.borderLight)}>
+          {scored.rows.map((r, i) => (
+            <div key={r.q.id} className={cx('flex items-center gap-2 px-3 py-1.5 text-xs',
+              i > 0 && 'border-t', t.borderLight)}>
+              <span className={cx('flex-1 min-w-0 truncate', r.answer == null ? t.textMuted : t.textSecondary)}>
+                {r.q.prompt}
+              </span>
+              {r.answer == null
+                ? <Chip accent="gray">Unanswered</Chip>
+                : <Chip accent={r.points > 0 ? 'red' : 'emerald'} title={r.note || ''}>{r.label}</Chip>}
+              <span className={cx('w-10 text-right font-mono tabular-nums',
+                r.points > 0 ? a('red').fg : t.textMuted)}>
+                {r.points > 0 ? `+${r.points}` : '0'}
               </span>
             </div>
-          </div>
-
-          {/* Band ladder */}
-          <div className="mt-3">
-            <div className="flex gap-1">
-              {RISK_BANDS.map(b => {
-                const acc = a(b.hue);
-                const active = b.key === scored.band.key;
-                return (
-                  <div key={b.key}
-                    style={{ flexGrow: b.max - b.min + 1 }}
-                    className={cx('rounded px-2 py-1 text-[10px] font-medium text-center border',
-                      active ? cx(acc.softStrong, acc.borderStrong, acc.fgOnSoft) : cx(t.bgSubtle, 'border-transparent', t.textMuted))}>
-                    {b.label} · {b.min}–{b.max}
-                  </div>
-                );
-              })}
-            </div>
-            <p className={cx('text-[11px] mt-1.5', t.textSecondary)}>
-              {scored.points} points lands in <strong className={a(scored.band.hue).fg}>{scored.band.label}</strong>.
-            </p>
+          ))}
+          <div className={cx('flex items-center gap-2 px-3 py-2 border-t', t.borderLight, t.bgSubtle)}>
+            <span className={cx('flex-1 text-xs font-medium', t.text)}>Total</span>
+            <span className={cx('font-mono tabular-nums text-sm font-semibold', t.text)}>
+              {scored.points} / {scored.max}
+            </span>
           </div>
         </div>
 
-        <Divider />
-
-        {/* Impact + matrix */}
-        <div className="grid gap-4 @2xl:grid-cols-2">
-          <div>
-            <GroupLabel>Impact if it goes wrong</GroupLabel>
-            <div className="mt-2">
-              <TileGroup
-                columns={3}
-                value={c.impact}
-                onChange={(v) => patchIn('changes', c.id, { impact: v })}
-                options={SCALE_KEYS.map(k => ({
-                  value: k, label: IMPACT[k].label, hint: IMPACT[k].blurb, accent: IMPACT[k].hue, icon: Boxes,
-                }))}
-              />
-            </div>
+        {/* Band ladder */}
+        <div className="mt-3">
+          <div className="flex gap-1">
+            {RISK_BANDS.map(b => {
+              const acc = a(b.hue);
+              const active = b.key === scored.band.key;
+              return (
+                <div key={b.key}
+                  style={{ flexGrow: b.max - b.min + 1 }}
+                  className={cx('rounded px-2 py-1 text-[10px] font-medium text-center border',
+                    active ? cx(acc.softStrong, acc.borderStrong, acc.fgOnSoft) : cx(t.bgSubtle, 'border-transparent', t.textMuted))}>
+                  {b.label} · {b.min}–{b.max}
+                </div>
+              );
+            })}
           </div>
-          <div>
-            <GroupLabel>Risk × impact</GroupLabel>
-            <RiskMatrix risk={risk.key} impact={c.impact} />
-          </div>
+          <p className={cx('text-[11px] mt-1.5', t.textSecondary)}>
+            {scored.points} points lands in <strong className={a(scored.band.hue).fg}>{scored.band.label}</strong>.
+          </p>
         </div>
-
-        <Banner accent={cell.hue} icon={Scale} title={`${cell.label} — ${rm.label} risk × ${im.label} impact`}>
-          {cell.guidance}
-        </Banner>
       </div>
-    </Panel>
+    </CardBlock>
   );
 }
 
@@ -1925,340 +2369,325 @@ function RiskMatrix({ risk, impact }) {
 }
 
 /* ------------------------------------------------------------------ *
- * Planning
+ * Planning — the four documents a change cannot leave assessment without
  * ------------------------------------------------------------------ */
 
-function PlanningPanel({ change: c }) {
-  const { t } = useTheme();
+function PlanningBlock({ change: c, startOpen }) {
+  const { t, a } = useTheme();
+  const [editing, setEditing] = useEditing(startOpen);
   const gaps = planningGaps(c);
+  const blocking = authorisationGaps(c);
+  const emergency = c.changeType === 'emergency';
+  const early = ['new', 'assess'].includes(c.status);
+  const owed = (plan) => (emergency && plan.id !== 'justification'
+    ? 'Owed to the retrospective review'
+    : 'Required before authorisation');
+
   return (
-    <Panel
-      icon={ClipboardCheck} accent={gaps.length ? 'amber' : 'emerald'}
+    <CardBlock
       title="Planning"
-      subtitle={gaps.length
+      note={gaps.length
         ? `${gaps.length} of ${PLANS.length} documents still empty`
         : 'All four planning documents are complete'}
-      action={<Chip accent={gaps.length ? 'amber' : 'emerald'} icon={gaps.length ? CircleAlert : CircleCheck}>
-        {PLANS.length - gaps.length}/{PLANS.length}
-      </Chip>}
+      action={<EditButton editing={editing} label="Edit the plans" accent={HUE} onToggle={() => setEditing(v => !v)} />}
     >
-      <div className={cx(DENSITY.cardPad, 'space-y-3')}>
-        {!!gaps.length && (
-          <Banner accent="amber" icon={ShieldAlert} title="These block the change leaving assessment">
-            {gaps.map(g => g.label).join(', ')}.
-          </Banner>
-        )}
-        {PLANS.map(p => (
-          <Field key={p.id} label={p.label} hint={p.hint} required error={String(c[p.id] || '').trim() ? undefined : 'Required before authorisation'}>
+      {!!blocking.length && early && (
+        <Banner accent="amber" icon={ShieldAlert} title="These block the change leaving assessment">
+          {blocking.map(g => g.label).join(', ')}.
+        </Banner>
+      )}
+      {emergency && early && gaps.length > blocking.length && (
+        <p className={cx('text-xs', t.textMuted)}>
+          An emergency change is paged on its justification. The other documents are owed to the retrospective review.
+        </p>
+      )}
+      {PLANS.map(p => {
+        const empty = !String(c[p.id] || '').trim();
+        return editing ? (
+          <Field key={p.id} label={p.label} hint={p.hint} required error={empty ? owed(p) : undefined}>
             <Textarea
               accent={HUE}
               rows={p.id === 'justification' ? 2 : 4}
+              aria-label={p.label}
               value={c[p.id]}
               placeholder={p.hint}
-              onChange={(e) => patchIn('changes', c.id, { [p.id]: e.target.value })}
+              onChange={(e) => patchChange(c.id, { [p.id]: e.target.value })}
             />
           </Field>
-        ))}
-      </div>
-    </Panel>
+        ) : (
+          <div key={p.id}>
+            <div className="flex items-center gap-1.5 mb-0.5">
+              <p.icon size={ICON.sm} className={empty ? a('amber').fg : t.textMuted} />
+              <GroupLabel>{p.label}</GroupLabel>
+            </div>
+            <ReadText value={c[p.id]} empty={`Empty — ${owed(p).toLowerCase()}.`} />
+          </div>
+        );
+      })}
+    </CardBlock>
   );
 }
 
 /* ------------------------------------------------------------------ *
- * CAB — normal changes only
+ * Who signs it — the CAB for a normal change, the on-call authority for an
+ * emergency one. One block, because it is one job: a real approval run through
+ * @/lib/approvals.js, with every member's decision on a row.
+ *
+ * THE VOTE IS CAST IN THE CARD. It opened a dialog on top of the card, and a
+ * real mouse press on Approve dismissed the card underneath before the click
+ * landed: held for 120 ms, as a person holds it, the vote was not recorded.
  * ------------------------------------------------------------------ */
 
-function CabPanel({ change: c, approval, policy, onSubmit }) {
+function AuthorityBlock({ change: c, approval, policy, onRaise }) {
   const { t, a } = useTheme();
   const directory = useStore(s => s.directory || []);
   const queues = useStore(s => s.queues || []);
   const currentUser = useStore(s => s.currentUser);
-  const [vote, setVote] = useState(null);     // { approverId }
+  const configured = useStore(s => (s.approvalPolicies || []).some(p => p.id === (approval?.policyId || policy?.id)));
+  const [voting, setVoting] = useState(null);       // the approver whose decision is being recorded
+
+  const oncall = typeMeta(c.changeType).approval === 'oncall';
+  const hue = oncall ? 'red' : 'amber';
+  const title = oncall ? 'On-call authorisation' : 'Change Advisory Board';
+  const policyId = approval?.policyId || policy?.id;
+  const policyName = approval?.policyName || policy?.name || (oncall ? 'Emergency change authority' : 'Normal change approval');
+
+  /* "Fix the policy in Business Rules" used to be a sentence with nowhere to
+   * go. The policy is a record, so its name is a link to its card. */
+  const policyLink = configured ? (
+    <button aria-label={`Open the policy ${policyName}`} className={cx('font-medium underline text-left cursor-pointer', t.text)}
+      onClick={() => openCard('policy', policyId)}>
+      {policyName}
+    </button>
+  ) : <strong className={t.text}>{policyName}</strong>;
 
   if (!approval) {
+    const stuck = c.status === 'authorize';
+    const before = ['new', 'assess'].includes(c.status);
     return (
-      <Panel icon={Stamp} accent="amber" title="Change Advisory Board" subtitle="No approval raised yet">
-        <div className={cx(DENSITY.cardPad, 'space-y-3')}>
-          <Banner accent="amber" icon={Info} title={policy?.name || 'Normal change approval'}>
-            {policy?.description}
-            {policyIsFallback(policy) && (
-              <span className="block mt-1">
-                <code>{POL.NORMAL_CHANGE}</code> is not configured in Business Rules — using the built-in board definition.
-              </span>
-            )}
-          </Banner>
+      <CardBlock
+        title={title}
+        note="No approval raised yet"
+        /* Raised from the footer, as part of the lifecycle move. The button is
+           only HERE when the change is already waiting at Authorize with
+           nothing to wait for — the one state the footer cannot repair. It
+           used to sit here always, ungated, and on a scheduled or closed
+           change it sent the record back to Authorize. */
+        action={stuck && (
+          <Button variant="soft" accent={hue} size="sm" icon={oncall ? Siren : Stamp} onClick={onRaise}>
+            {oncall ? 'Page the on-call authority' : 'Raise the approval'}
+          </Button>
+        )}
+      >
+        <div className={cx('text-xs leading-relaxed', t.textSecondary)}>
+          <p>Governed by {policyLink}.{policy?.description ? ` ${policy.description}` : ''}</p>
+          {policyIsFallback(policy) && (
+            <p className="mt-1">
+              <code>{policy.id}</code> is not configured in Business Rules — using the built-in definition.
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
           {/* A spec may name a queue or a role rather than a person, so let the
               approvals engine describe it — `spec.userId` is often undefined. */}
-          <div className="flex flex-wrap gap-1.5">
-            {(policy?.stages?.[0]?.approvers || []).map((spec, i) => (
-              <Chip key={i} accent="amber" icon={User}>{describeApprover(spec, { directory, queues })}</Chip>
-            ))}
-          </div>
-          <Button variant="soft" accent="amber" icon={Stamp} onClick={onSubmit}>Submit to the CAB</Button>
+          {(policy?.stages?.[0]?.approvers || []).map((spec, i) => (
+            <Chip key={i} accent={hue} icon={User}>{describeApprover(spec, { directory, queues })}</Chip>
+          ))}
         </div>
-      </Panel>
+        <p className={cx('text-xs', t.textMuted)}>
+          {before
+            ? `“${transitionLabel(c, 'authorize')}” in the footer raises it, once the assessment is complete.`
+            : stuck ? 'This change is waiting for an approval that was never raised.'
+              : 'No approval run is recorded on this change.'}
+        </p>
+      </CardBlock>
     );
   }
 
   const p = safeProgress(approval);
   const stages = safeStages(approval);
-  const stateHue = approval.state === 'approved' ? 'emerald' : approval.state === 'rejected' ? 'red' : 'amber';
+  const stateHue = approval.state === 'approved' ? 'emerald' : approval.state === 'rejected' ? 'red' : hue;
 
   return (
-    <Panel
-      icon={Stamp} accent={stateHue}
-      title="Change Advisory Board"
-      subtitle={`${approval.policyName || policy?.name} · stage ${p.stageNumber} of ${p.totalStages}`}
+    <CardBlock
+      title={title}
+      note={`${policyName} · stage ${p.stageNumber} of ${p.totalStages}`}
       action={
-        <div className="flex items-center gap-2">
-          <StatusPill status={approval.state} />
-          <Button variant="outline" size="xs" icon={ExternalLink}
-            onClick={() => navigate('approvals', null, approval.id)}>Approvals</Button>
-        </div>
-      }
-    >
-      <div className={cx(DENSITY.cardPad, 'space-y-3')}>
-        {policyIsFallback(policy) && (
-          <Banner accent="blue" icon={Info}>
-            <code>{POL.NORMAL_CHANGE}</code> is not configured in Business Rules — using the built-in board definition.
-          </Banner>
-        )}
-
-        {!stages.length && (
-          <Banner accent="red" icon={ShieldAlert} title="This approval has no stages" />
-        )}
-
-        {stages.map((stage, si) => {
-          const need = stageQuorum(stage);
-          const approvals = stage.decisions.filter(d => d.verdict === 'approved').length;
-          const current = si === (approval.currentStage || 0);
-          return (
-            <div key={stage.id || si} className={cx('rounded-lg border', t.borderLight, current && a(stateHue).border)}>
-              <div className={cx('flex items-center gap-2 px-3 py-2 border-b', t.borderLight, t.bgSubtle)}>
-                <Stamp size={ICON.base} className={t.textMuted} />
-                <span className={cx('text-sm font-medium flex-1 truncate', t.text)}>{stage.name}</span>
-                <Chip accent={approvals >= need ? 'emerald' : 'amber'}>
-                  quorum {approvals} of {need}
-                </Chip>
-                <StatusPill status={stage.state === 'pending' ? 'todo' : stage.state} />
-              </div>
-
-              {stage.unresolved && (
-                <div className="p-3">
-                  <Banner accent="red" icon={ShieldAlert} title="This stage resolved to nobody">
-                    The approver specification matched no one in the directory. Fix the policy in Business Rules.
-                  </Banner>
-                </div>
-              )}
-
-              <div className={cx('divide-y', t.divideSoft)}>
-                {stage.approverIds.map(id => {
-                  const d = stage.decisions.find(x => x.approverId === id);
-                  const isMe = id === currentUser?.id;
-                  const may = current && approval.state === 'awaiting' && !d;
-                  return (
-                    <div key={id} className="flex items-center gap-2 px-3 py-2">
-                      <Avatar name={personName(id, directory)} size="sm" />
-                      <div className="min-w-0 flex-1">
-                        <p className={cx('text-xs font-medium truncate', t.text)}>
-                          {personName(id, directory)}{isMe && ' (you)'}
-                        </p>
-                        {d?.comment && <p className={cx('text-[11px] truncate', t.textMuted)}>“{d.comment}”</p>}
-                        {!d && current && <p className={cx('text-[11px]', t.textMuted)}>Awaiting decision</p>}
-                      </div>
-                      {d
-                        ? <>
-                            <span className={cx('text-[11px]', t.textMuted)}>{fmtDate(d.at)}</span>
-                            <Chip accent={d.verdict === 'approved' ? 'emerald' : 'red'}
-                              icon={d.verdict === 'approved' ? Check : X}>
-                              {d.verdict === 'approved' ? 'Approved' : 'Rejected'}
-                            </Chip>
-                          </>
-                        : may && (
-                          <Button variant={isMe ? 'soft' : 'ghost'} size="xs"
-                            accent={isMe ? 'emerald' : 'gray'} icon={Stamp}
-                            onClick={() => setVote({ approverId: id })}>
-                            {isMe ? 'Cast your vote' : 'Record vote'}
-                          </Button>
-                        )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-
-        {approval.state === 'approved' && (
-          <Banner accent="emerald" icon={CircleCheck} title="The board authorised this change">
-            Press <strong>{transitionLabel(c, 'scheduled')}</strong> to book the window.
-          </Banner>
-        )}
-        {approval.state === 'rejected' && (
-          <Banner accent="red" icon={CircleX} title="The board rejected this change">
-            Revise the plan and raise a replacement, or cancel this record.
-          </Banner>
-        )}
-      </div>
-
-      <VoteModal
-        open={!!vote}
-        approval={approval}
-        approverId={vote?.approverId}
-        onClose={() => setVote(null)}
-      />
-    </Panel>
-  );
-}
-
-function VoteModal({ open, approval, approverId, onClose }) {
-  const { t } = useTheme();
-  const directory = useStore(s => s.directory || []);
-  const currentUser = useStore(s => s.currentUser);
-  const [comment, setComment] = useState('');
-
-  React.useEffect(() => { if (open) setComment(''); }, [open, approverId]);
-  if (!open || !approval || !approverId) return null;
-
-  const name = personName(approverId, directory);
-  const onBehalf = approverId !== currentUser?.id;
-
-  function cast(verdict) {
-    patchIn('approvals', approval.id, (prev) =>
-      decide(prev, { approverId, verdict, comment, now: new Date().toISOString() }));
-    onClose();
-  }
-
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      accent="amber"
-      size="modalSm"
-      icon={Stamp}
-      title={`Record ${name}'s decision`}
-      subtitle={approval.subject}
-      footer={
         <>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <div className="flex gap-2">
-            <Button variant="soft" accent="red" icon={X} onClick={() => cast('rejected')}>Reject</Button>
-            <Button variant="solid" accent="emerald" icon={Check} onClick={() => cast('approved')}>Approve</Button>
-          </div>
+          <StatusPill status={approval.state} />
+          <Button variant="soft" accent={ENTITIES.approval.hue} size="sm" icon={Stamp}
+            onClick={() => openCard('approval', approval.id)}>Open the approval</Button>
         </>
       }
     >
-      <div className="space-y-3">
-        {onBehalf && (
-          <Banner accent="amber" icon={CircleAlert} title="Recording on behalf of a board member">
-            You are signed in as {currentUser?.name || 'this user'}.
-          </Banner>
-        )}
-        <Field label="Comment" hint="One sentence is enough.">
-          <Textarea accent="amber" rows={3} value={comment} onChange={(e) => setComment(e.target.value)}
-            placeholder="e.g. Backout is rehearsed and the window is outside the retail peak." />
-        </Field>
-      </div>
-    </Modal>
-  );
-}
+      {configured && (
+        <p className={cx('text-xs', t.textSecondary)}>Governed by {policyLink}.</p>
+      )}
+      {!configured && (
+        <Banner accent="blue" icon={Info}>
+          <code>{policyId}</code> is not configured in Business Rules — using the built-in definition.
+        </Banner>
+      )}
 
-/* ------------------------------------------------------------------ *
- * Emergency authorisation
- * ------------------------------------------------------------------ */
+      {!stages.length && (
+        <Banner accent="red" icon={ShieldAlert} title="This approval has no stages" />
+      )}
 
-function EmergencyPanel({ change: c, approval, policy, onSubmit }) {
-  const { t } = useTheme();
-  const directory = useStore(s => s.directory || []);
-  const queues = useStore(s => s.queues || []);
-  const [vote, setVote] = useState(null);
-
-  const stages = safeStages(approval);
-  const stage = stages[approval?.currentStage || 0] || stages[0] || null;
-
-  return (
-    <Panel
-      icon={Siren} accent="red"
-      title="On-call authorisation"
-      subtitle={policy?.name || 'Emergency change authority'}
-      action={approval ? <StatusPill status={approval.state} /> : <Chip accent="red" icon={Clock}>Not yet requested</Chip>}
-    >
-      <div className={cx(DENSITY.cardPad, 'space-y-3')}>
-        {!approval && (
-          <>
-            <div className="flex flex-wrap gap-1.5">
-              {(policy?.stages?.[0]?.approvers || []).map((spec, i) => (
-                <Chip key={i} accent="red" icon={User}>{describeApprover(spec, { directory, queues })}</Chip>
-              ))}
-            </div>
-            <Button variant="solid" accent="red" icon={Siren} onClick={onSubmit}>Page the on-call authority</Button>
-          </>
-        )}
-
-        {approval && stage && (
-          <div className={cx('rounded-lg border', t.borderLight)}>
+      {stages.map((stage, si) => {
+        const need = stageQuorum(stage);
+        const yes = stage.decisions.filter(d => d.verdict === 'approved').length;
+        const current = si === (approval.currentStage || 0);
+        return (
+          <div key={stage.id || si} className={cx('rounded-lg border overflow-hidden', t.borderLight, current && a(stateHue).border)}>
             <div className={cx('flex items-center gap-2 px-3 py-2 border-b', t.borderLight, t.bgSubtle)}>
-              <span className={cx('text-sm font-medium flex-1', t.text)}>{stage.name}</span>
-              <Chip accent="red">any one authorises</Chip>
+              <Stamp size={ICON.base} className={t.textMuted} />
+              <span className={cx('text-sm font-medium flex-1 truncate', t.text)}>{stage.name}</span>
+              <Chip accent={yes >= need ? 'emerald' : hue}>
+                {stage.rule === 'any' ? 'any one authorises' : `quorum ${yes} of ${need}`}
+              </Chip>
+              <StatusPill status={stage.state === 'pending' ? 'todo' : stage.state} />
             </div>
+
+            {stage.unresolved && (
+              <div className="p-3">
+                <Banner accent="red" icon={ShieldAlert} title="This stage resolved to nobody">
+                  The approver specification matched no one in the directory.{' '}
+                  {configured
+                    ? <button className={cx('underline font-medium cursor-pointer', t.text)} onClick={() => openCard('policy', policyId)}>Fix the policy</button>
+                    : 'Configure the policy in Business Rules.'}
+                </Banner>
+              </div>
+            )}
+
             <div className={cx('divide-y', t.divideSoft)}>
               {stage.approverIds.map(id => {
                 const d = stage.decisions.find(x => x.approverId === id);
+                const isMe = id === currentUser?.id;
+                const open = current && approval.state === 'awaiting' && !d;
+                /* The engine refuses a vote from whoever raised the change. The
+                   row used to offer the button anyway, and pressing it did nothing. */
+                const may = open && canDecide(approval, id);
+                const own = !d && id === approval.requesterId;
+                const name = personName(id, directory);
                 return (
-                  <div key={id} className="flex items-center gap-2 px-3 py-2">
-                    <Avatar name={personName(id, directory)} size="sm" />
-                    <span className={cx('text-xs flex-1 truncate', t.text)}>{personName(id, directory)}</span>
-                    {d
-                      ? <Chip accent={d.verdict === 'approved' ? 'emerald' : 'red'}>{d.verdict === 'approved' ? 'Authorised' : 'Refused'}</Chip>
-                      : approval.state === 'awaiting' && (
-                        <Button variant="soft" size="xs" accent="red" icon={Stamp}
-                          onClick={() => setVote({ approverId: id })}>Record</Button>
+                  <div key={id}>
+                    <div className="flex items-center gap-2 px-3 py-2">
+                      <Avatar name={name} size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <p className={cx('text-xs font-medium truncate', t.text)}>{name}{isMe && ' (you)'}</p>
+                        {d?.comment && <p className={cx('text-[11px] truncate', t.textMuted)}>“{d.comment}”</p>}
+                        {!d && current && (
+                          <p className={cx('text-[11px]', t.textMuted)}>
+                            {own ? 'Raised this change — cannot vote on it' : open ? 'Awaiting decision' : 'Did not vote'}
+                          </p>
+                        )}
+                      </div>
+                      {d && (
+                        <>
+                          <span className={cx('text-[11px]', t.textMuted)}>{fmtDate(d.at)}</span>
+                          <Chip accent={d.verdict === 'approved' ? 'emerald' : 'red'} icon={d.verdict === 'approved' ? Check : X}>
+                            {d.verdict === 'approved' ? (oncall ? 'Authorised' : 'Approved') : (oncall ? 'Refused' : 'Rejected')}
+                          </Chip>
+                        </>
                       )}
+                      {may && voting !== id && (
+                        <Button variant={isMe ? 'soft' : 'ghost'} size="xs" accent={isMe ? 'emerald' : 'gray'} icon={Stamp}
+                          onClick={() => setVoting(id)}>
+                          {isMe ? 'Cast your vote' : 'Record vote'}
+                        </Button>
+                      )}
+                    </div>
+                    {may && voting === id && (
+                      <VoteForm approval={approval} approverId={id} name={name} onBehalf={!isMe}
+                        signedInAs={currentUser?.name} onDone={() => setVoting(null)} />
+                    )}
                   </div>
                 );
               })}
             </div>
           </div>
-        )}
+        );
+      })}
 
-        {approval?.state === 'approved' && (
-          <Banner accent="amber" icon={ClipboardCheck} title="Retrospective CAB review is now owed">
-            Record the outcome at close.
-          </Banner>
-        )}
+      {approval.state === 'approved' && !oncall && (
+        <Banner accent="emerald" icon={CircleCheck} title="The board authorised this change">
+          {c.status === 'authorize'
+            ? <>Press <strong>{transitionLabel(c, 'scheduled')}</strong> to book the window.</>
+            : 'Its window is booked.'}
+        </Banner>
+      )}
+      {approval.state === 'approved' && oncall && (
+        <Banner accent="amber" icon={ClipboardCheck} title="Retrospective CAB review is now owed">
+          Record the outcome at close.
+        </Banner>
+      )}
+      {approval.state === 'rejected' && (
+        <Banner accent="red" icon={CircleX} title={oncall ? 'The on-call authority refused this change' : 'The board rejected this change'}>
+          Revise the plan and raise a replacement, or cancel this record.
+        </Banner>
+      )}
+    </CardBlock>
+  );
+}
+
+/** One decision, recorded on the member's own row. */
+function VoteForm({ approval, approverId, name, onBehalf, signedInAs, onDone }) {
+  const { t } = useTheme();
+  const [comment, setComment] = useState('');
+  const reveal = useReveal();
+
+  function cast(verdict) {
+    patchIn('approvals', approval.id, (prev) =>
+      decide(prev, { approverId, verdict, comment, now: nowISO() }));
+    onDone();
+  }
+
+  return (
+    <div ref={reveal} className={cx('px-3 py-2.5 space-y-2 border-t', t.borderLight, t.bgSubtle)}>
+      <p className={cx('text-xs font-medium', t.text)}>Record {name}'s decision</p>
+      {onBehalf && (
+        <p className={cx('text-[11px]', t.textSecondary)}>
+          Recording on behalf of a board member — you are signed in as {signedInAs || 'this user'}.
+        </p>
+      )}
+      <Input accent="amber" aria-label="Comment on the decision" value={comment}
+        onChange={(e) => setComment(e.target.value)}
+        placeholder="One sentence is enough — e.g. Backout is rehearsed and the window is outside the retail peak." />
+      <div className="flex items-center justify-end gap-2">
+        <Button variant="outline" size="sm" onClick={onDone}>Not now</Button>
+        <Button variant="soft" accent="red" size="sm" icon={X} onClick={() => cast('rejected')}>Reject</Button>
+        <Button variant="solid" accent="emerald" size="sm" icon={Check} onClick={() => cast('approved')}>Approve</Button>
       </div>
-
-      <VoteModal open={!!vote} approval={approval} approverId={vote?.approverId} onClose={() => setVote(null)} />
-    </Panel>
+    </div>
   );
 }
 
 /* ------------------------------------------------------------------ *
- * Standard — deliberately NO CAB panel
+ * Standard — deliberately NO approval stage
  * ------------------------------------------------------------------ */
 
-function StandardPanel({ change: c }) {
+function StandardBlock({ change: c }) {
   const { t } = useTheme();
   const template = STANDARD_TEMPLATES.find(x => x.id === c.templateId) || null;
   return (
-    <Panel icon={ShieldCheck} accent="emerald" title="Pre-approved" subtitle="No CAB stage">
-      <div className={cx(DENSITY.cardPad, 'space-y-3')}>
-        {template && (
-          <div className={cx('rounded-lg border px-3 py-2', t.borderLight)}>
+    <CardBlock title="Pre-approved" note="No CAB stage">
+      {template ? (
+        <div className={cx('rounded-lg border px-3 py-2', t.borderLight)}>
+          <div className="flex items-center gap-1.5">
+            <ShieldCheck size={ICON.sm} className={t.textMuted} />
             <GroupLabel>Template</GroupLabel>
-            <p className={cx('text-sm font-medium mt-0.5', t.text)}>{template.name}</p>
-            <p className={cx('text-xs mt-0.5', t.textSecondary)}>
-              Editing the plans here does not change the template.
-            </p>
           </div>
-        )}
-        {!template && (
-          <p className={cx('text-xs', t.textSecondary)}>
-            No template is recorded on this change.
+          <p className={cx('text-sm font-medium mt-0.5', t.text)}>{template.name}</p>
+          <p className={cx('text-xs mt-0.5', t.textSecondary)}>
+            Editing the plans here does not change the template.
           </p>
-        )}
-      </div>
-    </Panel>
+        </div>
+      ) : (
+        <p className={cx('text-xs', t.textSecondary)}>
+          No template is recorded on this change.
+        </p>
+      )}
+    </CardBlock>
   );
 }
 
@@ -2266,8 +2695,9 @@ function StandardPanel({ change: c }) {
  * Post-implementation review
  * ------------------------------------------------------------------ */
 
-function ReviewPanel({ change: c }) {
+function ReviewBlock({ change: c, startOpen }) {
   const { t } = useTheme();
+  const [editing, setEditing] = useEditing(startOpen);
   const reviewable = ['implement', 'review', 'closed'].includes(c.status);
   if (!reviewable) return null;
 
@@ -2275,525 +2705,80 @@ function ReviewPanel({ change: c }) {
   const outcome = c.outcome ? OUTCOMES[c.outcome] : null;
 
   return (
-    <Panel
-      icon={ClipboardCheck}
-      accent={outcome ? outcome.hue : 'violet'}
+    <CardBlock
       title="Post-implementation review"
-      subtitle={closed
-        ? `Closed ${fmtDateTime(c.actualEnd || c.plannedEnd)}`
-        : 'Recorded at close'}
-      action={outcome ? <Chip accent={outcome.hue} icon={outcome.icon}>{outcome.label}</Chip> : null}
-    >
-      <div className={cx(DENSITY.cardPad, 'space-y-3')}>
-        {c.changeType === 'emergency' && (
-          <Banner accent="amber" icon={Siren} title="This review goes to the CAB retrospectively" />
-        )}
-
-        <Field label="Outcome">
-          <TileGroup
-            columns={4}
-            value={c.outcome || ''}
-            onChange={(v) => patchIn('changes', c.id, { outcome: v })}
-            options={Object.values(OUTCOMES).map(o => ({
-              value: o.key, label: o.label, icon: o.icon, accent: o.hue, hint: o.blurb,
-            }))}
-          />
-        </Field>
-
-        <Field label="Review notes" hint="What actually happened, what was learned, and whether the backout was needed.">
-          <Textarea
-            accent={HUE} rows={3} value={c.reviewNotes}
-            placeholder="e.g. Completed 40 minutes inside the window. Replica lag spiked to 90s during cutover; reporting was stale for six minutes. No backout required."
-            onChange={(e) => patchIn('changes', c.id, { reviewNotes: e.target.value })}
-          />
-        </Field>
-
-        {!!c.followUps.length && (
-          <div>
-            <GroupLabel>Follow-ups this review produced</GroupLabel>
-            <ul className={cx('mt-1.5 space-y-1 text-xs', t.textSecondary)}>
-              {c.followUps.map((f, i) => (
-                <li key={i} className="flex items-start gap-2">
-                  <CornerDownRight size={ICON.sm} className={cx(t.textMuted, 'flex-shrink-0 mt-0.5')} />
-                  <span>{f}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        <div className={cx('grid grid-cols-2 gap-2 text-xs', t.textSecondary)}>
-          <div><GroupLabel>Actual start</GroupLabel><p className={cx('mt-0.5', t.text)}>{fmtDateTime(c.actualStart)}</p></div>
-          <div><GroupLabel>Actual end</GroupLabel><p className={cx('mt-0.5', t.text)}>{fmtDateTime(c.actualEnd)}</p></div>
-        </div>
-
-        {c.status === 'review' && (
-          <Button
-            variant="solid" accent="emerald" icon={CircleCheck}
-            disabled={!c.outcome}
-            onClick={() => patchIn('changes', c.id, { status: 'closed', actualEnd: c.actualEnd || new Date().toISOString() })}
-          >
-            Close change
-          </Button>
-        )}
-        {c.status === 'review' && !c.outcome && (
-          <p className={cx('text-[11px]', t.textMuted)}>Pick an outcome first.</p>
-        )}
-      </div>
-    </Panel>
-  );
-}
-
-/* ------------------------------------------------------------------ *
- * Schedule, conflicts, freeze
- * ------------------------------------------------------------------ */
-
-function SchedulePanel({ change: c, conflicts, freezes, view }) {
-  const { t } = useTheme();
-  const inWindow = insideMaintenanceWindow(c.plannedStart);
-  const dur = hoursBetween(c.plannedStart, c.plannedEnd);
-
-  return (
-    <Panel
-      icon={CalendarDays} accent={conflicts.length || freezes.length ? 'red' : 'violet'}
-      title="Window"
-      subtitle={dur != null ? `${dur} hours` : 'Not booked'}
-    >
-      <div className={cx(DENSITY.cardPad, 'space-y-3')}>
-        <Field label="Planned start">
-          <Input accent={HUE} type="datetime-local" value={toLocalInput(c.plannedStart)}
-            onChange={(e) => patchIn('changes', c.id, { plannedStart: fromLocalInput(e.target.value) })} />
-        </Field>
-        <Field label="Planned end">
-          <Input accent={HUE} type="datetime-local" value={toLocalInput(c.plannedEnd)}
-            onChange={(e) => patchIn('changes', c.id, { plannedEnd: fromLocalInput(e.target.value) })} />
-        </Field>
-
-        {c.plannedStart && inWindow === false && c.changeType !== 'emergency' && (
-          <Banner accent="amber" icon={Clock} title="Outside the approved maintenance windows">
-            Approved windows are {MAINTENANCE_WINDOWS.map(w => w.label).join(' and ')}.
-          </Banner>
-        )}
-
-        {!!freezes.length && (
-          <Banner accent="red" icon={Snowflake}
-            title={`Inside ${freezes.length === 1 ? 'a freeze window' : `${freezes.length} freeze windows`}`}>
-            {freezes.map(f => (
-              <span key={f.id} className="block mt-1">
-                <strong className={t.text}>{f.name}</strong> ({fmtDate(f.start)} – {fmtDate(f.end)}, {f.scope}). {f.reason}
-              </span>
-            ))}
-            {c.changeType === 'emergency'
-              ? <span className="block mt-1">Emergency change is permitted inside a freeze, but the freeze owner must be on the call.</span>
-              : <span className="block mt-1">Move the window, or raise the work as an emergency change.</span>}
-          </Banner>
-        )}
-
-        {!!conflicts.length && (
-          <Banner accent="red" icon={TriangleAlert}
-            title={`Conflicts with ${conflicts.length} other change${conflicts.length === 1 ? '' : 's'}`}>
-            {conflicts.map(({ other, products, assets, services }) => (
-              <ConflictLine key={other.id} other={other} products={products} assets={assets}
-                services={services} view={view} />
-            ))}
-          </Banner>
-        )}
-
-        <div className={cx('text-[11px]', t.textMuted)}>
-          <p><strong className={t.textSecondary}>Actual:</strong> {fmtDateTime(c.actualStart)} → {fmtDateTime(c.actualEnd)}</p>
-        </div>
-      </div>
-    </Panel>
-  );
-}
-
-function ConflictLine({ other, products, assets, services, view }) {
-  const { t } = useTheme();
-  const catalog = useCatalogServices();
-  const assetRecords = useStore(s => s.assets || []);
-  const shared = [
-    ...products.map(id => nameOfService(id, catalog)),
-    ...assets.map(id => nameOfAsset(id, assetRecords)),
-    ...(services || []),
-  ];
-  return (
-    <span className="block mt-1.5">
-      <button className={cx('font-medium underline', t.text)} onClick={() => navigate('changes', view, other.id)}>
-        {other.key} · {other.title}
-      </button>
-      <span className="block">
-        Its window ({fmtWindow(other)}) overlaps this one, and both touch{' '}
-        <strong className={t.text}>{shared.join(', ')}</strong>.
-      </span>
-    </span>
-  );
-}
-
-/* ------------------------------------------------------------------ *
- * Affected services and assets
- * ------------------------------------------------------------------ */
-
-function AffectedPanel({ change: c }) {
-  const { t } = useTheme();
-  const catalog = useCatalogServices();
-  const assets = useStore(s => s.assets || []);
-  const locations = useStore(s => s.locations || []);
-  const [editing, setEditing] = useState(false);
-  const touched = c.affectedProductIds.length + c.affectedServices.length;
-
-  return (
-    <Panel
-      icon={Boxes} accent="amber" title="Affected"
-      subtitle={`${touched} service${touched === 1 ? '' : 's'} · ${c.affectedAssetIds.length} asset${c.affectedAssetIds.length === 1 ? '' : 's'}`}
-      action={<IconButton icon={Pencil} label="Edit affected items" accent="amber" onClick={() => setEditing(true)} />}
-    >
-      <div className={cx(DENSITY.cardPad, 'space-y-3')}>
-        <div>
-          <GroupLabel>Catalog services</GroupLabel>
-          <div className="mt-1.5">
-            <ChipGroup
-              items={c.affectedProductIds}
-              render={(id) => nameOfService(id, catalog)}
-              max={4}
-              accent={ENTITIES.item.hue}
-              icon={Package}
-              empty={<p className={cx('text-xs', t.textMuted)}>No catalog service recorded.</p>}
-            />
-          </div>
-        </div>
-        {!!c.affectedServices.length && (
-          <div>
-            <GroupLabel>Components</GroupLabel>
-            <div className="mt-1.5">
-              <ChipGroup items={c.affectedServices} max={4} accent="slate" icon={Server} />
-            </div>
-          </div>
-        )}
-        <div>
-          <GroupLabel>Assets</GroupLabel>
-          <div className="mt-1.5">
-            <ChipGroup
-              items={c.affectedAssetIds}
-              render={(id) => nameOfAsset(id, assets)}
-              max={4}
-              accent={ENTITIES.hardware.hue}
-              icon={Server}
-              empty={<p className={cx('text-xs', t.textMuted)}>No asset recorded.</p>}
-            />
-          </div>
-        </div>
-        {!!c.affectedLocationIds.length && (
-          <div>
-            <GroupLabel>Locations</GroupLabel>
-            <div className="mt-1.5">
-              <ChipGroup
-                items={c.affectedLocationIds}
-                render={(id) => nameOfLocation(id, locations)}
-                max={4}
-                accent={ENTITIES.location.hue}
-                icon={Boxes}
-              />
-            </div>
-          </div>
-        )}
-      </div>
-
-      <AffectedModal open={editing} change={c} onClose={() => setEditing(false)} />
-    </Panel>
-  );
-}
-
-function AffectedModal({ open, change: c, onClose }) {
-  const { t } = useTheme();
-  const catalog = useCatalogServices();
-  const assets = useStore(s => s.assets || []);
-  const groups = useMemo(() => {
-    const map = new Map();
-    for (const item of catalog.items) {
-      const key = item.path || 'Catalog';
-      if (!map.has(key)) map.set(key, []);
-      map.get(key).push(item);
-    }
-    return [...map.entries()];
-  }, [catalog]);
-
-  // Toggle against the RESOLVED list — a seeded change stores its services as
-  // `affectedCatalogItemIds`, so reading `prev.affectedProductIds` would start
-  // from empty and wipe what the record already touches.
-  function toggle(field, id) {
-    const current = c[field] || [];
-    patchIn('changes', c.id, { [field]: current.includes(id) ? current.filter(x => x !== id) : [...current, id] });
-  }
-
-  return (
-    <Modal
-      open={open} onClose={onClose} accent={HUE} size="modalMd" icon={Boxes}
-      title="Affected services and assets" subtitle={c.key}
-      footer={<><span className={cx('text-xs', t.textMuted)}>Saved as you toggle</span>
-        <Button variant="solid" accent={HUE} icon={Check} onClick={onClose}>Done</Button></>}
-    >
-      <div className="space-y-4">
-        <div>
-          <GroupLabel>Catalog services</GroupLabel>
-          {catalog.items.length ? (
-            <div className="mt-2 space-y-2 max-h-72 overflow-auto">
-              {groups.map(([path, items]) => (
-                <div key={path}>
-                  <p className={cx('text-[10px] uppercase tracking-wider mb-1', t.textMuted)}>{path}</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {items.map(p => {
-                      const on = c.affectedProductIds.includes(p.id);
-                      return (
-                        <button key={p.id} onClick={() => toggle('affectedProductIds', p.id)}>
-                          <Chip accent={on ? ENTITIES.item.hue : 'gray'} icon={on ? Check : Package}>{p.name}</Chip>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className={cx('text-xs mt-2', t.textMuted)}>No catalog services are configured yet.</p>
-          )}
-        </div>
-
-        {!!c.affectedServices.length && (
-          <div>
-            <GroupLabel>Components named on this change</GroupLabel>
-            <div className="flex flex-wrap gap-1.5 mt-2">
-              {c.affectedServices.map(s => <Chip key={s} accent="slate" icon={Server}>{s}</Chip>)}
-            </div>
-          </div>
-        )}
-
-        <Divider />
-
-        <div>
-          <GroupLabel>Assets</GroupLabel>
-          {assets.length ? (
-            <div className="flex flex-wrap gap-1.5 mt-2 max-h-60 overflow-auto">
-              {assets.slice(0, 60).map(a => {
-                const on = c.affectedAssetIds.includes(a.id);
-                return (
-                  <button key={a.id} onClick={() => toggle('affectedAssetIds', a.id)}>
-                    <Chip accent={on ? ENTITIES.hardware.hue : 'gray'} icon={on ? Check : Server}>
-                      {a.name || a.assetTag || a.id}
-                    </Chip>
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <p className={cx('text-xs mt-2', t.textMuted)}>No assets are registered yet.</p>
-          )}
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
-/* ------------------------------------------------------------------ *
- * Typed links
- * ------------------------------------------------------------------ */
-
-function LinksPanel({ change: c }) {
-  const { t, a } = useTheme();
-  const tickets = useStore(s => s.tickets || []);
-  const problems = useStore(s => s.problems || []);
-  const changes = useStore(s => s.changes || []);
-  const [adding, setAdding] = useState(false);
-
-  return (
-    <Panel
-      icon={Link2} accent="slate" title="Linked records"
-      subtitle={c.links.length ? `${c.links.length} typed link${c.links.length === 1 ? '' : 's'}` : 'Nothing linked yet'}
-      action={<IconButton icon={Plus} label="Link a record" accent="slate" onClick={() => setAdding(true)} />}
-    >
-      <div className={cx(DENSITY.cardPad, 'space-y-2')}>
-        {!c.links.length && (
-          <p className={cx('text-xs', t.textMuted)}>
-            Link the problem that caused this change and the tickets it resolves.
-          </p>
-        )}
-        {c.links.map((link, i) => {
-          const lm = linkMeta(link.type);
-          const target = resolveLink(link, { tickets, problems, changes });
-          const acc = a(target.hue);
-          return (
-            <div key={`${link.type}-${link.id}-${i}`} className={cx('flex items-center gap-2 rounded-lg border px-2 py-1.5', t.borderLight)}>
-              <Chip accent={lm.hue} icon={lm.icon}>{lm.label}</Chip>
-              <target.icon size={ICON.base} className={cx(acc.fg, 'flex-shrink-0')} />
-              <button
-                className={cx('flex-1 min-w-0 text-left', target.to ? 'hover:underline' : 'cursor-default')}
-                onClick={() => target.to && navigate(target.to[0], target.to[1], link.id)}
-              >
-                <span className={cx('text-xs block truncate', t.text)}>{target.label}</span>
-                <span className={cx('text-[10px] font-mono', t.textMuted)}>{target.ref}</span>
-              </button>
-              {/* Write the resolved list, not `prev.links`: a seeded change
-                  carries its links as two id arrays, and patching a field it
-                  does not have yet would silently drop the rest. */}
-              <IconButton icon={X} label="Remove link" accent="red"
-                onClick={() => patchIn('changes', c.id, { links: c.links.filter((l, idx) => idx !== i) })} />
-            </div>
-          );
-        })}
-      </div>
-
-      <AddLinkModal open={adding} change={c} onClose={() => setAdding(false)} />
-    </Panel>
-  );
-}
-
-function AddLinkModal({ open, change: c, onClose }) {
-  const { t, a } = useTheme();
-  const tickets = useStore(s => s.tickets || []);
-  const problems = useStore(s => s.problems || []);
-  const [type, setType] = useState('caused_by');
-  const [q, setQ] = useState('');
-
-  React.useEffect(() => { if (open) { setType('caused_by'); setQ(''); } }, [open]);
-
-  const candidates = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    const rows = [
-      ...problems.map(p => ({ id: p.id, kind: 'problem', hue: ENTITIES.problem.hue, icon: OctagonAlert, label: p.title || p.id, ref: p.key || p.id })),
-      ...tickets.map(t2 => ({ id: t2.id, kind: 'ticket', hue: ENTITIES.ticket.hue, icon: Inbox, label: t2.subject || t2.title || t2.id, ref: t2.key || t2.id })),
-    ];
-    const linked = new Set(c.links.map(l => l.id));
-    return rows
-      .filter(r => !linked.has(r.id))
-      .filter(r => !needle || `${r.ref} ${r.label}`.toLowerCase().includes(needle))
-      .slice(0, 40);
-  }, [problems, tickets, q, c.links]);
-
-  function add(id) {
-    patchIn('changes', c.id, { links: [...c.links, { type, id }] });
-    onClose();
-  }
-
-  return (
-    <Modal
-      open={open} onClose={onClose} accent={HUE} size="modalMd" icon={Link2}
-      title="Link a record" subtitle={`${c.key} · typed links`}
-      footer={<><span className={cx('text-xs', t.textMuted)}>{linkMeta(type).hint}</span>
-        <Button variant="outline" onClick={onClose}>Close</Button></>}
-    >
-      <div className="space-y-3">
-        <Field label="Link type">
-          <TileGroup
-            columns={4} value={type} onChange={setType}
-            options={Object.values(LINK_TYPES).map(l => ({ value: l.key, label: l.label, icon: l.icon, accent: l.hue }))}
-          />
-        </Field>
-        <Field label="Record">
-          <SearchInput value={q} onChange={setQ} placeholder="Search problems and tickets…" accent={HUE} />
-        </Field>
-        <div className={cx('rounded-lg border divide-y max-h-72 overflow-auto', t.divideSoft)}>
-          {candidates.map(r => (
-            <button key={r.id} onClick={() => add(r.id)}
-              className={cx('w-full flex items-center gap-2 px-3 py-2 text-left', t.bgHover)}>
-              <r.icon size={ICON.base} className={a(r.hue).fg} />
-              <span className="flex-1 min-w-0">
-                <span className={cx('text-sm block truncate', t.text)}>{r.label}</span>
-                <span className={cx('text-[10px] font-mono', t.textMuted)}>{r.ref}</span>
-              </span>
-              <Plus size={ICON.base} className={t.textMuted} />
-            </button>
-          ))}
-          {!candidates.length && (
-            <p className={cx('text-xs px-3 py-4 text-center', t.textMuted)}>Nothing to link.</p>
-          )}
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
-/* ------------------------------------------------------------------ *
- * People
- * ------------------------------------------------------------------ */
-
-function PeoplePanel({ change: c }) {
-  const { t } = useTheme();
-  const directory = useStore(s => s.directory || []);
-
-  return (
-    <Panel icon={User} accent="blue" title="People">
-      <div className={cx(DENSITY.cardPad, 'space-y-3')}>
-        <div className="flex items-center gap-2">
-          <Avatar name={personName(c.requestedById, directory)} size="lg" />
-          <div className="min-w-0">
-            <GroupLabel>Requested by</GroupLabel>
-            <p className={cx('text-sm truncate', t.text)}>{personName(c.requestedById, directory)}</p>
-          </div>
-        </div>
-        {/* Implementers come from the DIRECTORY, not the agent roster: the
-            people who run changes are engineers, and half of them never take a
-            ticket. An options list that cannot represent the person already on
-            the record would quietly show "Unassigned" over a real assignment. */}
-        <Field label="Implementer">
-          <Select
-            accent={HUE}
-            value={c.assigneeId || ''}
-            placeholder="Unassigned"
-            onChange={(e) => patchIn('changes', c.id, { assigneeId: e.target.value || null })}
-            options={directory.map(p => ({ value: p.id, label: `${p.name} · ${p.title}` }))}
-          />
-        </Field>
-        {!c.assigneeId && (
-          <Banner accent="amber" icon={CircleAlert}>Nobody is named as implementer.</Banner>
-        )}
-      </div>
-    </Panel>
-  );
-}
-
-/* ------------------------------------------------------------------ *
- * Cancel
- * ------------------------------------------------------------------ */
-
-function CancelModal({ open, change: c, onClose }) {
-  const { t } = useTheme();
-  const [reason, setReason] = useState('');
-  React.useEffect(() => { if (open) setReason(''); }, [open]);
-
-  return (
-    <Modal
-      open={open} onClose={onClose} accent="red" size="modalSm" icon={Ban}
-      title={`Cancel ${c.key}?`}
-      footer={
+      note={closed ? `Closed ${fmtDateTime(c.actualEnd || c.plannedEnd)}` : 'Recorded at close'}
+      action={
         <>
-          <Button variant="outline" onClick={onClose}>Keep it open</Button>
-          <Button
-            variant="solid" accent="red" icon={Ban} disabled={!reason.trim()}
-            onClick={() => {
-              patchIn('changes', c.id, { status: 'cancelled', cancelReason: reason.trim() });
-              onClose();
-            }}
-          >Cancel the change</Button>
+          {outcome && <Chip accent={outcome.hue} icon={outcome.icon}>{outcome.label}</Chip>}
+          <EditButton editing={editing} accent={HUE} onToggle={() => setEditing(v => !v)}
+            label={outcome ? 'Edit the review' : 'Record the review'} />
         </>
       }
     >
-      <div className="space-y-3">
-        <Banner accent="blue" icon={Info}>
-          Cancelling keeps the assessment, the plans and any votes already cast.
-        </Banner>
-        <Field label="Why is it being cancelled?" required>
-          <Textarea accent="red" rows={3} value={reason} onChange={(e) => setReason(e.target.value)}
-            placeholder="e.g. Superseded by CHG-1051, which does the same work inside the September window." />
-        </Field>
+      {c.changeType === 'emergency' && (
+        <Banner accent="amber" icon={Siren} title="This review goes to the CAB retrospectively" />
+      )}
+
+      {editing ? (
+        <>
+          <Field label="Outcome">
+            <TileGroup
+              columns={4}
+              value={c.outcome || ''}
+              onChange={(v) => patchChange(c.id, { outcome: v })}
+              options={Object.values(OUTCOMES).map(o => ({
+                value: o.key, label: o.label, icon: o.icon, accent: o.hue, hint: o.blurb,
+              }))}
+            />
+          </Field>
+          <Field label="Review notes" hint="What actually happened, what was learned, and whether the backout was needed.">
+            <Textarea
+              accent={HUE} rows={3} value={c.reviewNotes}
+              aria-label="Review notes"
+              placeholder="e.g. Completed 40 minutes inside the window. Replica lag spiked to 90s during cutover; reporting was stale for six minutes. No backout required."
+              onChange={(e) => patchChange(c.id, { reviewNotes: e.target.value })}
+            />
+          </Field>
+        </>
+      ) : (
+        <ReadText value={c.reviewNotes}
+          empty={outcome ? 'No review notes were written.' : 'No outcome has been recorded yet.'} />
+      )}
+
+      {!!c.followUps.length && (
+        <div>
+          <GroupLabel>Follow-ups this review produced</GroupLabel>
+          <ul className={cx('mt-1.5 space-y-1 text-xs', t.textSecondary)}>
+            {c.followUps.map((f, i) => (
+              <li key={i} className="flex items-start gap-2">
+                <CornerDownRight size={ICON.sm} className={cx(t.textMuted, 'flex-shrink-0 mt-0.5')} />
+                <span>{f}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className={cx('grid grid-cols-2 gap-2 text-xs', t.textSecondary)}>
+        <div><GroupLabel>Actual start</GroupLabel><p className={cx('mt-0.5', t.text)}>{fmtDateTime(c.actualStart)}</p></div>
+        <div><GroupLabel>Actual end</GroupLabel><p className={cx('mt-0.5', t.text)}>{fmtDateTime(c.actualEnd)}</p></div>
       </div>
-    </Modal>
+
+      {/* Closing is the footer's decision, and only the footer's. */}
+      {c.status === 'review' && !c.outcome && (
+        <p className={cx('text-[11px]', t.textMuted)}>Pick an outcome first.</p>
+      )}
+    </CardBlock>
   );
 }
 
 /* ==================================================================== *
- * New change
+ * New change — raised from the page, so it is a dialog over the page. It
+ * never sits on a card.
  * ==================================================================== */
 
-function NewChangeModal({ open, onClose, existing }) {
+function NewChangeModal({ open, onClose, existing, orgId }) {
   const { t } = useTheme();
   const currentUser = useStore(s => s.currentUser);
   const directory = useStore(s => s.directory || []);
@@ -2806,14 +2791,14 @@ function NewChangeModal({ open, onClose, existing }) {
   const [assigneeId, setAssigneeId] = useState('');
   const [justification, setJustification] = useState('');
   const [productIds, setProductIds] = useState([]);
-  const [win, setWin] = useState(() => defaultWindow());
+  const [win, setWin] = useState(() => defaultChangeWindow());
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (!open) return;
     setType('normal'); setTitle(''); setDescription('');
     setTemplateId(STANDARD_TEMPLATES[0].id);
     setAssigneeId(''); setJustification(''); setProductIds([]);
-    setWin(defaultWindow());
+    setWin(defaultChangeWindow());
   }, [open]);
 
   const template = STANDARD_TEMPLATES.find(x => x.id === templateId) || STANDARD_TEMPLATES[0];
@@ -2822,24 +2807,17 @@ function NewChangeModal({ open, onClose, existing }) {
 
   function create() {
     if (!ready) return;
-    const id = uid('chg');
     const base = {
-      id,
-      key: nextChangeKey(existing),
-      title: title.trim(),
-      description: description.trim(),
-      changeType: type,
-      requestedById: currentUser?.id || USR.ADMIN,
-      assigneeId: assigneeId || null,
-      affectedProductIds: productIds,
-      affectedAssetIds: [],
-      links: [],
-      approvalId: null,
-      outcome: null,
-      reviewNotes: '',
-      actualStart: null,
-      actualEnd: null,
-      createdAt: new Date().toISOString(),
+      ...changeBase({
+        existing,
+        title: title.trim(),
+        description: description.trim(),
+        changeType: type,
+        requestedById: currentUser?.id || USR.ADMIN,
+        assigneeId: assigneeId || null,
+        orgId,
+      }),
+      affectedCatalogItemIds: productIds,
     };
 
     if (type === 'standard') {
@@ -2871,8 +2849,8 @@ function NewChangeModal({ open, onClose, existing }) {
         backoutPlan: '',
         testPlan: '',
         justification: justification.trim(),
-        plannedStart: new Date().toISOString(),
-        plannedEnd: new Date(Date.now() + 2 * 36e5).toISOString(),
+        plannedStart: nowISO(),
+        plannedEnd: new Date(new Date(nowISO()).getTime() + 2 * 36e5).toISOString(),
       });
     } else {
       addTo('changes', {
@@ -2891,7 +2869,9 @@ function NewChangeModal({ open, onClose, existing }) {
     }
 
     onClose();
-    navigate('changes', 'list', id);
+    /* The new record opens as its card over the page it was raised from. It
+     * used to drop the reader on the List whichever drawing they were in. */
+    openCard('change', base.id);
   }
 
   return (
@@ -2922,19 +2902,19 @@ function NewChangeModal({ open, onClose, existing }) {
         </Field>
 
         <Field label="Title" required>
-          <Input accent={HUE} value={title} onChange={(e) => setTitle(e.target.value)}
+          <Input accent={HUE} value={title} aria-label="Title" onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g. Fail over the primary billing database to the Elk Grove replica" />
         </Field>
 
         {type === 'standard' && (
           <Field label="Approved template" required>
-            <Select accent={HUE} value={templateId} onChange={(e) => setTemplateId(e.target.value)}
+            <Select accent={HUE} value={templateId} aria-label="Approved template" onChange={(e) => setTemplateId(e.target.value)}
               options={STANDARD_TEMPLATES.map(x => ({ value: x.id, label: `${x.name} · ${x.hours}h` }))} />
           </Field>
         )}
 
         <Field label="Description">
-          <Textarea accent={HUE} rows={3} value={description} onChange={(e) => setDescription(e.target.value)}
+          <Textarea accent={HUE} rows={3} value={description} aria-label="Description" onChange={(e) => setDescription(e.target.value)}
             placeholder="What is being changed, on what, and what a reader needs to know to judge it." />
         </Field>
 
@@ -2945,7 +2925,7 @@ function NewChangeModal({ open, onClose, existing }) {
             ? 'Required when the change is raised.'
             : 'Can be filled in during assessment.'}
         >
-          <Textarea accent={HUE} rows={2} value={justification} onChange={(e) => setJustification(e.target.value)}
+          <Textarea accent={HUE} rows={2} value={justification} aria-label="Justification" onChange={(e) => setJustification(e.target.value)}
             placeholder={type === 'emergency'
               ? 'e.g. Primary billing node is failing writes; every tenant checkout is erroring.'
               : 'e.g. Storage is at 86% and will exhaust before the next quarterly window.'} />
@@ -2953,11 +2933,11 @@ function NewChangeModal({ open, onClose, existing }) {
 
         <div className="grid sm:grid-cols-2 gap-3">
           <Field label={type === 'emergency' ? 'Work starts' : 'Planned start'}>
-            <Input accent={HUE} type="datetime-local" value={toLocalInput(win.start)}
+            <Input accent={HUE} type="datetime-local" aria-label="Planned start" value={toLocalInput(win.start)}
               onChange={(e) => setWin(w => ({ ...w, start: fromLocalInput(e.target.value) }))} />
           </Field>
           <Field label={type === 'standard' ? `Planned end (${template.hours}h from start)` : 'Planned end'}>
-            <Input accent={HUE} type="datetime-local"
+            <Input accent={HUE} type="datetime-local" aria-label="Planned end"
               value={toLocalInput(type === 'standard'
                 ? new Date(new Date(win.start).getTime() + template.hours * 36e5).toISOString()
                 : win.end)}
@@ -2967,7 +2947,7 @@ function NewChangeModal({ open, onClose, existing }) {
         </div>
 
         <Field label="Implementer">
-          <Select accent={HUE} value={assigneeId} placeholder="Assign later"
+          <Select accent={HUE} value={assigneeId} placeholder="Assign later" aria-label="Implementer"
             onChange={(e) => setAssigneeId(e.target.value)}
             options={directory.map(p => ({ value: p.id, label: `${p.name} · ${p.title}` }))} />
         </Field>
@@ -2978,9 +2958,9 @@ function NewChangeModal({ open, onClose, existing }) {
               {catalog.items.map(p => {
                 const on = productIds.includes(p.id);
                 return (
-                  <button key={p.id}
+                  <button key={p.id} aria-pressed={on}
                     onClick={() => setProductIds(ids => on ? ids.filter(x => x !== p.id) : [...ids, p.id])}>
-                    <Chip accent={on ? ENTITIES.item.hue : 'gray'} icon={on ? Check : Package} title={p.path}>{p.name}</Chip>
+                    <Chip accent={on ? ITEM_HUE : 'gray'} icon={on ? Check : Package} title={p.path}>{p.name}</Chip>
                   </button>
                 );
               })}

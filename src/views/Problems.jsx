@@ -1,22 +1,29 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  OctagonAlert, Inbox, GitBranch, BookOpen, Plus, Link2, Unlink, TriangleAlert,
+  OctagonAlert, Inbox, GitBranch, BookOpen, Plus, Link2, TriangleAlert,
   Lightbulb, Microscope, Stethoscope, ShieldCheck, Archive, Building2, Users,
-  CalendarDays, Check, Trash2, ArrowRight, Layers, CircleDot, ExternalLink,
-  Wrench, ListFilter, LayoutGrid, Server,
+  CalendarDays, Check, ArrowRight, Layers, CircleDot,
+  Wrench, ListFilter, LayoutGrid, Server, Siren, Target,
 } from 'lucide-react';
 import {
-  useTheme, cx, ICON, DENSITY, LAYOUT, ENTITIES, PRIORITY, priorityMeta, statusMeta,
-  Button, IconButton, IconTile, Chip, ChipGroup, StatusPill, PriorityFlag, EntityTag,
-  Avatar, AvatarStack, EmptyState, Card, Panel, Section, GroupLabel, ListRow, Stat,
+  useTheme, cx, ICON, DENSITY, ENTITIES, PRIORITY, priorityMeta, statusMeta,
+  Button, Chip, ChipGroup, StatusPill, PriorityFlag,
+  Avatar, AvatarStack, EmptyState, Card, Section, GroupLabel, ListRow,
   Banner, Divider,
   Field, Input, Textarea, Select, Checkbox, TileGroup, SearchInput,
-  Modal, ConfirmDelete,
-  LensBar, PageBody,
+  Modal,
+  SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
-import { useStore, addTo, patchIn, removeFrom, uid, NOW } from '@/store/store.js';
-import { navigate } from '@/lib/router.js';
+import { useStore, addTo, patchIn, removeFrom, uid, NOW, nowISO } from '@/store/store.js';
+import { navigate, openCard } from '@/lib/router.js';
+import { useMultiCompany, ownRecords } from '@/lib/tenancy.js';
+import { CardMissing } from '@/cards/CardHost.jsx';
+import {
+  joinDots, CardStrip, LifecycleTrack, StripNote, Blocked, TilePicker, PeoplePicker,
+  CardBlock, useEditing, useReveal, EditButton, ReadText, Figure, RecordRow, LinkChip, InlinePicker, RecordFooter,
+} from '@/service/recordCard.jsx';
+import { nextChangeKey, defaultChangeWindow, changeBase } from '@/service/changeRecord.js';
 
 /**
  * PROBLEM MANAGEMENT
@@ -40,7 +47,13 @@ import { navigate } from '@/lib/router.js';
  *
  * Problem records are seeded by src/store/seed/service.js. Tickets, changes and
  * knowledge atoms are owned by other modules; this view only reads them and
- * stores their ids.
+ * stores their ids — a knowledge atom is cited, never copied (Rule 0).
+ *
+ * ADDRESS (2026-11-27): `#/problems/<open|known|resolved|all>` names the page
+ * and `?card=problem:<id>` the record. The chain above is WALKED IN PLACE: an
+ * incident, the fixing change and a knowledge atom each open as their own card
+ * over this page, with one step back to the problem. Following the fix used to
+ * leave the reader in Change Management with no way back but the browser's.
  */
 
 const HUE = ENTITIES.problem.hue;              // fuchsia — the problem colour, everywhere
@@ -109,9 +122,14 @@ const NEXT_ACTION = {
 };
 
 /**
- * The lens: which slice of the lifecycle is on screen. It carries its own
- * counts, which is why the stat strip that used to print the same numbers in a
- * second shape is gone.
+ * THE MENU: which slice of the lifecycle is on screen. It carries its own
+ * counts — each is the number of rows its list will show — and it is in the
+ * ADDRESS (`#/problems/known`). It was local state, so a reload or a shared
+ * link fell back to Open, and Open hides a resolved problem.
+ *
+ * It is also the ONLY control that narrows by state. A Status filter used to
+ * sit beside it on the same header, so "Resolved" in one and "Investigating"
+ * in the other made an empty list with nothing to say why.
  */
 const LENSES = [
   { value: 'open', label: 'Open', icon: OctagonAlert, accent: HUE },
@@ -247,14 +265,6 @@ function unique(list) {
 }
 
 /**
- * Modal dismissal is DOM-containment based, so a nested picker rendered through
- * its own portal counts as "outside" its parent — one click inside the picker
- * would otherwise close the record behind it. Handing the parent a no-op close
- * while a child is open freezes it in place until the child is done.
- */
-function noop() {}
-
-/**
  * Continue the workspace's own numbering rather than imposing one. The seed
  * runs PRB-201…PRB-205, so the width is taken from the records on hand — a new
  * record numbered PRB-0206 next to PRB-205 reads as a different system.
@@ -313,7 +323,7 @@ function affiliationOf(ticket, people) {
    * department below rather than reporting Northwind as an account with no
    * plan, which is what an unqualified lookup started doing. */
   const org = people.organizations.find(o => o.id === orgId && o.parentId != null);
-  if (org) return { kind: 'org', name: org.name, plan: org.plan };
+  if (org) return { kind: 'org', id: org.id, name: org.name, plan: org.plan };
   const person = people.directory.find(p => p.id === (ticket.requesterId || ticket.requestedById));
   if (person?.department) return { kind: 'team', name: person.department };
   return null;
@@ -329,12 +339,12 @@ function impactOf(problem, tickets, people) {
     if (t) found.push(t); else dangling.push(id);
   }
 
-  const orgs = [];
+  const orgs = new Map();      // id → name: a customer is a record, so it keeps its id
   const teams = [];
   for (const t of found) {
     const aff = affiliationOf(t, people);
     if (!aff) continue;
-    if (aff.kind === 'org') orgs.push(aff.name); else teams.push(aff.name);
+    if (aff.kind === 'org') orgs.set(aff.id, aff.name); else teams.push(aff.name);
   }
 
   const requesters = unique(found.map(t => requesterNameOf(t, people)).filter(Boolean));
@@ -345,7 +355,7 @@ function impactOf(problem, tickets, people) {
   return {
     tickets: found,
     dangling,
-    orgs: unique(orgs),
+    orgs: [...orgs].map(([id, name]) => ({ id, name })),
     teams: unique(teams),
     requesters,
     firstSeen,
@@ -359,14 +369,33 @@ function impactOf(problem, tickets, people) {
  * THE VIEW
  * ==================================================================== */
 
+/**
+ * An address written before 2026-11-27 named the record in the PATH —
+ * `#/problems/prb-sync-334`, `#/problems/PRB-202`, `#/problems/open/prb-sync-334`.
+ * The second segment is only ever the menu now, so those are read once, here,
+ * and replaced by the page plus the card.
+ */
+function legacyProblemId(route) {
+  if (route?.id) return route.id;
+  const sub = route?.sub;
+  if (!sub || LENS_KEYS.includes(sub)) return null;
+  return sub;
+}
+
 export default function Problems({ route }) {
-  const raw = useStore(s => s.problems || []);
+  const multiCompany = useMultiCompany();
+  const selfOrgId = useStore(s => s.settings?.selfOrgId || null);
+  const stored = useStore(s => s.problems || []);
+  /* Single-company mode shows the operator's own problems. Every seeded problem
+   * is Northwind's, so this hides nothing today; it is the rule, kept. The
+   * CUSTOMERS a problem hurts are still named on it — a customer is a
+   * requester, and that is the external customer-service product. */
+  const raw = useMemo(() => ownRecords(stored, multiCompany, selfOrgId), [stored, multiCompany, selfOrgId]);
   const tickets = useStore(s => s.tickets || []);
   const contacts = useStore(s => s.contacts || []);
   const organizations = useStore(s => s.organizations || []);
   const directory = useStore(s => s.directory || []);
 
-  const [lens, setLens] = useState('open');
   const [creating, setCreating] = useState(false);
 
   /* One header state: the multi-select filter values and the in-page query. The
@@ -375,25 +404,28 @@ export default function Problems({ route }) {
   const [filters, setFilters] = useState({});
   const [search, setSearch] = useState('');
 
+  const lens = LENS_KEYS.includes(route?.sub) ? route.sub : 'open';
+
+  const legacyId = legacyProblemId(route);
+  useEffect(() => {
+    if (!legacyId) return;
+    // `replace`, not a push: the old address must not sit in history, or Back
+    // from the card would bounce straight forward into it again.
+    window.location.replace(`#/problems/${lens}?card=problem:${encodeURIComponent(legacyId)}`);
+  }, [legacyId, lens]);
+
   const problems = useMemo(() => raw.map(normalize), [raw]);
   const people = useMemo(() => ({ contacts, organizations, directory }), [contacts, organizations, directory]);
-
-  // ⌘K and the shared search index link a problem as #/problems/<id>, which the
-  // router reads into `sub`. Accept it from either segment so every deep link
-  // that exists in the app actually opens the record.
-  const routeId = route?.id || (LENS_KEYS.includes(route?.sub) ? null : route?.sub) || null;
-  const selected = routeId ? problems.find(p => p.id === routeId || p.key === routeId) : null;
 
   const rows = useMemo(
     () => problems.map(p => ({ problem: p, impact: impactOf(p, tickets, people) })),
     [problems, tickets, people],
   );
 
-  /* Everything except the lens — so the lens counts reflect the other filters. */
+  /* Everything except the menu — so the menu's counts reflect the filters. */
   const preLens = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return rows.filter(({ problem: p }) => {
-      if (!passes(filters.status, p.status)) return false;
       if (!passes(filters.priority, p.priority)) return false;
       if (!passes(filters.workaround, workaroundBucket(p))) return false;
       // Search layers ON TOP of the filters rather than replacing them.
@@ -424,14 +456,9 @@ export default function Problems({ route }) {
    * says how many records exist rather than how many survive the filters already
    * set — the latter reads as options vanishing as you work. */
   const FILTER_DEFS = useMemo(() => {
-    const byStatus = optionCounts(problems, p => p.status);
     const byPriority = optionCounts(problems, p => p.priority);
     const byWorkaround = optionCounts(problems, workaroundBucket);
     return [
-      {
-        id: 'status', label: 'Status', icon: CircleDot,
-        options: LIFECYCLE.map(s => ({ value: s.key, label: s.label, count: byStatus.get(s.key) || 0 })),
-      },
       {
         id: 'priority', label: 'Priority', icon: ListFilter,
         options: PRIORITY_KEYS.map(k => ({ value: k, label: priorityMeta(k).label, count: byPriority.get(k) || 0 })),
@@ -460,9 +487,10 @@ export default function Problems({ route }) {
           problems.length,
           plural(problems.length, 'problem', 'problems'),
         )}
-        /* The lens is centred in row 1, between the module identity and the
-         * primary action, so it holds still while either of them changes width. */
-        nav={<LensBar items={lensItems} value={lens} onChange={setLens} inline />}
+        /* The menu is centred in row 1, between the module identity and the
+         * primary action, so it holds still while either of them changes width.
+         * It is the only thing that changes the page, and it is in the address. */
+        nav={<SubTabs inline items={lensItems} value={lens} onChange={(v) => navigate('problems', v)} />}
         primary={<Button variant="grad" module={MODULE} icon={Plus} onClick={() => setCreating(true)}>New problem</Button>}
         filterBar={
           <FilterBar
@@ -485,26 +513,22 @@ export default function Problems({ route }) {
         }
       />
 
+      {/* THE RECORD IS A POP-UP CARD OVER THIS PAGE, and this module does not
+        * mount it: a row calls `openCard('problem', id)`, which puts
+        * `?card=problem:<id>` on the address, and the card host in the app
+        * shell mounts `ProblemCard`. The card does not depend on the menu — a
+        * resolved problem opens over the Open list as readily as over All. */}
       <PageBody className="@container">
         <ProblemList
           shown={shown}
           total={problems.length}
-          onOpen={(p) => navigate('problems', null, p.id)}
           onNew={() => setCreating(true)}
           onClear={clearFilters}
           violations={violations}
-          missingId={routeId && !selected ? routeId : null}
         />
       </PageBody>
 
-      {selected && (
-        <ProblemDetail
-          problemId={selected.id}
-          onClose={() => navigate('problems')}
-        />
-      )}
-
-      <NewProblemModal open={creating} onClose={() => setCreating(false)} problems={raw} />
+      <NewProblemModal open={creating} onClose={() => setCreating(false)} problems={stored} orgId={selfOrgId} />
     </div>
   );
 }
@@ -513,7 +537,7 @@ export default function Problems({ route }) {
  * LIST
  * ==================================================================== */
 
-function ProblemList({ shown, total, onOpen, onNew, onClear, violations, missingId }) {
+function ProblemList({ shown, total, onNew, onClear, violations }) {
   const { t } = useTheme();
   const changes = useStore(s => s.changes || []);
   const directory = useStore(s => s.directory || []);
@@ -529,16 +553,15 @@ function ProblemList({ shown, total, onOpen, onNew, onClear, violations, missing
 
   return (
     <div className="space-y-3">
-      {missingId && (
-        <Banner accent="red" icon={TriangleAlert} title="That problem is not in this workspace">
-          Nothing here matches <code className={t.text}>{missingId}</code>.{' '}
-          <button className={cx('underline', t.text)} onClick={() => navigate('problems')}>Clear the link</button>.
-        </Banner>
-      )}
-
       {violations.length > 0 && (
         <Banner accent="red" icon={TriangleAlert} title={`${plural(violations.length, 'known error has', 'known errors have')} no workaround`}>
-          <ChipGroup accent="red" items={violations} max={3} render={(p) => p.key} />
+          {/* Each names a record, so each opens it. They were chips that did nothing. */}
+          <span className="inline-flex items-center gap-1 flex-wrap">
+            {violations.map(p => (
+              <LinkChip key={p.id} accent="red" icon={OctagonAlert} label={`Open ${p.key}`}
+                onOpen={() => openCard('problem', p.id)}>{p.key}</LinkChip>
+            ))}
+          </span>
         </Banner>
       )}
 
@@ -546,8 +569,8 @@ function ProblemList({ shown, total, onOpen, onNew, onClear, violations, missing
         <Card className="py-2">
           <EmptyState
             icon={OctagonAlert}
-            title={total ? 'Nothing matches these filters' : 'No problems recorded'}
-            hint={total ? 'Widen the lens or clear a filter.' : null}
+            title={total ? 'Nothing matches here' : 'No problems recorded'}
+            hint={total ? 'Choose another slice in the menu above, or clear a filter.' : null}
             action={total
               ? <Button variant="outline" onClick={onClear}>Clear filters</Button>
               : <Button variant="grad" module={MODULE} icon={Plus} onClick={onNew}>New problem</Button>}
@@ -565,7 +588,7 @@ function ProblemList({ shown, total, onOpen, onNew, onClear, violations, missing
           <div className={DENSITY.rowGap}>
             {list.map(r => (
               <ProblemRow key={r.problem.id} problem={r.problem} impact={r.impact}
-                changes={changes} directory={directory} onOpen={onOpen} />
+                changes={changes} directory={directory} />
             ))}
           </div>
         </Section>
@@ -574,20 +597,22 @@ function ProblemList({ shown, total, onOpen, onNew, onClear, violations, missing
   );
 }
 
-function ProblemRow({ problem, impact, changes, directory, onOpen }) {
+function ProblemRow({ problem, impact, changes, directory }) {
   const { t, a } = useTheme();
   const kb = a(KB_HUE);
   const fix = problem.resolvedByChangeId ? changes.find(c => c.id === problem.resolvedByChangeId) : null;
   const owner = directory.find(p => p.id === problem.assigneeId);
   const violation = isKnownErrorViolation(problem);
-  const affected = [...impact.orgs, ...impact.teams];
+  /* WHO IT HURTS — the customers and teams behind its incidents. Not a company
+   * column: a problem is the operator's own record, and these are requesters. */
+  const affected = [...impact.orgs.map(o => o.name), ...impact.teams];
 
   return (
     <ListRow
       accent={HUE}
       icon={stageIcon(problem.status)}
       alert={violation}
-      onClick={() => onOpen(problem)}
+      onClick={() => openCard('problem', problem.id)}
       title={`${problem.key} · ${problem.title}`}
       subtitle={problem.rootCause || problem.symptom || problem.description || 'No symptom recorded yet'}
       meta={
@@ -604,7 +629,12 @@ function ProblemRow({ problem, impact, changes, directory, onOpen }) {
               <BookOpen size={ICON.sm} className={kb.fg} />
             </span>
           )}
-          {fix && <Chip accent={CHANGE_HUE} icon={GitBranch} title={`${fix.key || fix.id} — ${fix.title || ''}`}>{fix.key || fix.id}</Chip>}
+          {/* The fixing change is a record, so its chip opens it — it used to
+              open the problem, like the rest of the row. */}
+          {fix && (
+            <LinkChip accent={CHANGE_HUE} icon={GitBranch} label={`Open ${fix.key || fix.id}, the fixing change`}
+              onOpen={() => openCard('change', fix.id)}>{fix.key || fix.id}</LinkChip>
+          )}
           <StatusPill status={problem.status} />
           <PriorityFlag priority={problem.priority} withLabel={false} />
           {owner ? <Avatar name={owner.name} size="sm" /> : <Chip accent="slate">Unassigned</Chip>}
@@ -626,236 +656,224 @@ function ProblemRow({ problem, impact, changes, directory, onOpen }) {
 }
 
 /* ==================================================================== *
- * DETAIL
+ * THE PROBLEM IS A POP-UP CARD — and it is the change card's sibling.
+ *
+ * Same anatomy, part for part (src/service/recordCard.jsx), in the ticket
+ * card's idiom:
+ *
+ *   header             the title; then key · who owns it · when it was first seen
+ *   WHERE IT STANDS    state, priority, whether a workaround exists; the
+ *                      lifecycle, read only; who owns it and the controls that
+ *                      change state, priority and owner; what blocks the next
+ *                      move, said before the click
+ *   IMPACT             what it costs and whom it hurts
+ *   LINKED INCIDENTS   rows that open the ticket's card
+ *   PERMANENT FIX      the change — a row that opens its card — or raise it here
+ *   KNOWLEDGE ATOMS    the workaround where an agent reads it; rows that open
+ *                      the atom's card. Cited by id, never copied.
+ *   ROOT CAUSE         symptom, cause, workaround and the recorded investigation
+ *   footer             Delete · Close · the ONE decision: the lifecycle move
+ *
+ * WHAT CHANGED TO GET HERE, each of them a place the two siblings disagreed:
+ * the lifecycle was a row of buttons that could jump anywhere, while a change's
+ * could not be pressed at all — it is read only on both, and a problem moves by
+ * the footer or by the status control the ticket card has. The footer's button
+ * stayed live and explained itself after the click — it is disabled with its
+ * reason above it, as on a change. Incidents and atoms could only be followed
+ * through an icon that existed under a hovering mouse — every linked record is
+ * a visible row that opens its card. Three pickers and the delete confirm were
+ * dialogs on the card — nothing is stacked on this card now.
  * ==================================================================== */
 
 const WORKAROUND_ANCHOR = 'rhq-problem-workaround';
 
-function ProblemDetail({ problemId, onClose }) {
+export function ProblemCard({ id, onClose }) {
+  const record = useStore(s => (s.problems || []).find(p => p.id === id || p.key === id) || null);
+  if (!record) return <CardMissing kind="problem" id={id} />;
+  return <ProblemCardBody record={record} onClose={onClose} />;
+}
+
+function ProblemCardBody({ record, onClose }) {
   const { t } = useTheme();
-  const record = useStore(s => (s.problems || []).find(p => p.id === problemId) || null);
+  const multiCompany = useMultiCompany();
   const tickets = useStore(s => s.tickets || []);
   const contacts = useStore(s => s.contacts || []);
   const organizations = useStore(s => s.organizations || []);
   const directory = useStore(s => s.directory || []);
 
-  const [blocked, setBlocked] = useState(false);
-  const [picker, setPicker] = useState(null);       // 'incident' | 'change' | 'knowledge'
-  const [confirming, setConfirming] = useState(false);
+  /* Set when the reader asks for Known error and there is no workaround. The
+   * move is refused, the reason is stated, and the field that fixes it opens. */
+  const [refused, setRefused] = useState(false);
 
   const people = useMemo(() => ({ contacts, organizations, directory }), [contacts, organizations, directory]);
-  const problem = record ? normalize(record) : null;
-  const impact = useMemo(() => problem ? impactOf(problem, tickets, people) : null, [problem, tickets, people]);
-
-  if (!problem) return null;
+  const problem = useMemo(() => normalize(record), [record]);
+  const impact = useMemo(() => impactOf(problem, tickets, people), [problem, tickets, people]);
 
   const owner = directory.find(p => p.id === problem.assigneeId);
   const next = NEXT_ACTION[problem.status];
   const ready = hasWorkaround(problem);
-  const locked = picker !== null || confirming;
+  const violation = isKnownErrorViolation(problem);
+  const at = LIFECYCLE_KEYS.indexOf(problem.status);
 
   function patch(fields) {
-    patchIn('problems', problem.id, fields);
+    patchIn('problems', problem.id, { ...fields, updatedAt: nowISO() });
   }
 
-  function attempt(to) {
-    if (to === 'known_error' && !hasWorkaround(problem)) {
-      setBlocked(true);
-      const el = typeof document !== 'undefined' ? document.getElementById(WORKAROUND_ANCHOR) : null;
-      if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      return;
-    }
-    setBlocked(false);
+  function moveTo(to) {
+    if (to === problem.status) return;
+    if (to === 'known_error' && !ready) { setRefused(true); return; }
+    setRefused(false);
     const fields = { status: to };
-    if (to === 'resolved') fields.resolvedAt = new Date().toISOString();
-    if (to === 'closed') fields.closedAt = new Date().toISOString();
+    if (to === 'resolved') fields.resolvedAt = nowISO();
+    if (to === 'closed') fields.closedAt = nowISO();
     patch(fields);
   }
 
+  /* RULE 1 of this module: a known error must have a workaround. The footer's
+   * button is disabled while that is not true, and this is why. */
+  const blockers = next?.to === 'known_error' && !ready
+    ? [{ text: 'Publishing as a known error is blocked until a workaround is documented.', fix: 'Write it under Root cause analysis.' }]
+    : [];
+
+  const steps = LIFECYCLE.map((stage, i) => ({
+    key: stage.key,
+    label: stage.label,
+    icon: stage.icon,
+    state: i === at ? 'active' : i < at ? 'done' : 'todo',
+    locked: stage.key === 'known_error' && !ready && i > at,
+    hint: stage.key === 'known_error' && !ready && i > at ? 'Needs a documented workaround first' : stage.hint,
+  }));
+
   return (
     <Modal
+      record
       open
-      onClose={locked ? noop : onClose}
-      accent={HUE}
       size="modalXl"
+      accent={HUE}
       icon={stageIcon(problem.status)}
-      title={`${problem.key} · ${problem.title}`}
-      subtitle={owner ? `Owned by ${owner.name}` : 'Unassigned'}
+      onClose={onClose}
+      title={problem.title}
+      /* Identity in one line, in the header that never scrolls away. */
+      subtitle={joinDots([
+        problem.key,
+        owner ? `Owned by ${owner.name}` : 'Unassigned',
+        impact.firstSeen ? `first seen ${fmtDate(impact.firstSeen)}` : null,
+      ])}
+      bodyClassName="p-0"
       footer={
-        <>
-          <div className="flex items-center gap-2 min-w-0">
-            <Button variant="ghost" accent="red" icon={Trash2} size="sm" onClick={() => setConfirming(true)}>
-              Delete
+        <RecordFooter
+          kind="problem"
+          name={problem.key}
+          cascadeNote={`${plural(problem.linkedTicketIds.length, 'incident loses its', 'incidents lose their')} root-cause link; the incidents themselves are not deleted.`}
+          onDelete={() => { removeFrom('problems', problem.id); onClose(); }}
+          note={blockers.length
+            ? 'One thing blocks the next step — named at the top'
+            : problem.updatedAt && fmtDate(problem.updatedAt) ? `Updated ${fmtDate(problem.updatedAt)}` : null}
+          onClose={onClose}
+          primary={next && (
+            /* ONE DECISION IN THE FOOTER — the lifecycle move, disabled with its
+               reason named in the strip. */
+            <Button variant="grad" module={MODULE} icon={next.icon} disabled={blockers.length > 0}
+              onClick={() => moveTo(next.to)}>
+              {next.label}
             </Button>
-            <span className={cx('text-xs truncate', t.textMuted)}>
-              {impact.firstSeen ? `First seen ${fmtDate(impact.firstSeen)}` : 'First seen not recorded'}
-            </span>
-          </div>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={onClose}>Close</Button>
-            {/* The stage advance carries the module gradient, EXCEPT while the
-                workaround is missing: it stays flat grey, which is the affordance
-                that says "not yet" before the click explains why. */}
-            {next && (
-              <Button
-                variant={next.to === 'known_error' && !ready ? 'solid' : 'grad'}
-                module={MODULE}
-                accent="gray"
-                icon={next.icon}
-                onClick={() => attempt(next.to)}
-              >
-                {next.label}
-              </Button>
-            )}
-          </div>
-        </>
+          )}
+        />
       }
     >
-      <div className="space-y-4 @container">
-        <div className="flex items-center gap-2 flex-wrap">
-          <EntityTag kind="problem" />
-          <StatusPill status={problem.status} />
-          <PriorityFlag priority={problem.priority} />
-          {owner && <Avatar name={owner.name} size="sm" />}
-          <span className="flex-1" />
-          <div className="w-36">
-            <Select
+      <div className="@container">
+        {/* ---------- WHERE IT STANDS ---------- */}
+        <CardStrip>
+          <div className="flex items-center gap-2 flex-wrap">
+            <StatusPill status={problem.status} />
+            <PriorityFlag priority={problem.priority} />
+            {ready
+              ? <Chip accent="emerald" icon={Lightbulb}>Workaround documented</Chip>
+              : <Chip accent={violation ? 'red' : 'amber'} icon={Lightbulb}>No workaround</Chip>}
+          </div>
+
+          <LifecycleTrack steps={steps} accent={HUE} label="Problem lifecycle" />
+
+          {/* WHO OWNS IT, and the three controls the ticket card has. Each pill
+              names what it CHANGES; the value is on the row above, in colour. */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className={cx('text-xs', t.textMuted)}>Owner</span>
+            {owner
+              ? <><Avatar name={owner.name} size="sm" /><span className={cx('text-xs', t.text)}>{owner.name}</span></>
+              : <Chip accent="amber">Nobody owns the diagnosis</Chip>}
+            <PeoplePicker
+              label="Owner"
+              pillLabel={owner ? 'Reassign' : 'Assign'}
+              people={directory}
+              value={problem.assigneeId}
+              noneHint="Nobody owns the diagnosis"
+              onChange={(v) => patch({ assigneeId: v })}
+            />
+            <TilePicker
+              label="Status"
+              pillLabel="Change status"
+              icon={Target}
+              value={problem.status}
+              onChange={moveTo}
+              columns={3}
               accent={HUE}
+              options={LIFECYCLE.map(s => ({
+                value: s.key, label: s.label, icon: s.icon, accent: statusMeta(s.key).hue,
+                hint: s.key === 'known_error' && !ready ? 'needs a workaround' : undefined,
+              }))}
+            />
+            <TilePicker
+              label="Priority"
+              pillLabel="Change priority"
+              align="right"
+              icon={ListFilter}
               value={problem.priority}
-              onChange={(e) => patch({ priority: e.target.value })}
-              options={PRIORITY_KEYS.map(k => ({ value: k, label: `${priorityMeta(k).label} priority` }))}
-            />
-          </div>
-          <div className="w-48">
-            <Select
+              onChange={(v) => patch({ priority: v })}
+              columns={4}
               accent={HUE}
-              value={problem.assigneeId || ''}
-              placeholder="Unassigned"
-              onChange={(e) => patch({ assigneeId: e.target.value || null })}
-              options={directory.map(p => ({ value: p.id, label: p.name }))}
+              options={PRIORITY_KEYS.map(k => ({
+                value: k, label: priorityMeta(k).label, accent: priorityMeta(k).hue, icon: priorityMeta(k).icon,
+              }))}
             />
           </div>
-        </div>
 
-        <StateLadder problem={problem} blocked={blocked} onAttempt={attempt} />
-
-        <ImpactSummary problem={problem} impact={impact} />
-
-        <RcaSection problem={problem} blocked={blocked} onPatch={patch}
-          onWorkaroundChange={(v) => { patch({ workaround: v }); if (v.trim()) setBlocked(false); }} />
-
-        <IncidentsSection problem={problem} impact={impact} people={people}
-          onLink={() => setPicker('incident')} />
-
-        <PermanentFixSection problem={problem} onLink={() => setPicker('change')} />
-
-        <KnowledgeSection problem={problem} onLink={() => setPicker('knowledge')} />
-      </div>
-
-      <LinkIncidentModal open={picker === 'incident'} problem={problem} people={people} onClose={() => setPicker(null)} />
-      <LinkChangeModal open={picker === 'change'} problem={problem} onClose={() => setPicker(null)} />
-      <LinkKnowledgeModal open={picker === 'knowledge'} problem={problem} onClose={() => setPicker(null)} />
-
-      <ConfirmDelete
-        open={confirming}
-        name={problem.title}
-        kind="problem"
-        cascadeNote={`${plural(problem.linkedTicketIds.length, 'incident', 'incidents')} lose their root-cause link; the incidents themselves are not deleted.`}
-        onCancel={() => setConfirming(false)}
-        onConfirm={() => { removeFrom('problems', problem.id); setConfirming(false); onClose(); }}
-      />
-    </Modal>
-  );
-}
-
-/* -------------------------------------------------------------------- *
- * State ladder
- * -------------------------------------------------------------------- */
-
-function StateLadder({ problem, blocked, onAttempt }) {
-  const { t, a } = useTheme();
-  const c = a(HUE);
-  const currentIndex = LIFECYCLE_KEYS.indexOf(problem.status);
-  const ready = hasWorkaround(problem);
-  const violation = isKnownErrorViolation(problem);
-  const unready = problem.status === 'investigating' && !ready;
-  const unfixed = ['known_error', 'resolved'].includes(problem.status) && !problem.resolvedByChangeId;
-  /* The notes strip is a container for warnings only, so it must not render as
-     an empty bordered band on a record that has nothing to warn about. */
-  const notes = blocked || violation || unready || unfixed;
-
-  return (
-    <Card>
-      <div className={cx(DENSITY.sectionPad, 'flex items-center gap-1.5 overflow-x-auto')}>
-        {LIFECYCLE.map((stage, i) => {
-          const active = i === currentIndex;
-          const done = i < currentIndex;
-          const Icon = stage.icon;
-          const gated = stage.key === 'known_error' && !ready;
-          return (
-            <React.Fragment key={stage.key}>
-              {i > 0 && <ArrowRight size={ICON.sm} className={cx('flex-shrink-0', done ? c.fg : t.textMuted)} />}
-              <button
-                onClick={() => onAttempt(stage.key)}
-                title={gated ? 'Needs a documented workaround first' : stage.hint}
-                className={cx('flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap transition-colors',
-                  active ? cx(c.softStrong, c.borderStrong, t.text)
-                    : done ? cx(c.soft, 'border-transparent', c.fgOnSoft)
-                      : cx(t.bgCard, t.borderLight, t.textSecondary, t.bgHover))}
-              >
-                <Icon size={ICON.base} className={active || done ? c.fg : t.textMuted} />
-                {stage.label}
-                {gated && <Lock />}
-              </button>
-            </React.Fragment>
-          );
-        })}
-      </div>
-
-      {notes && (
-        <div className={cx('border-t', t.borderLight, DENSITY.sectionPad, 'space-y-2')}>
-          {blocked && (
-            <Banner accent="red" icon={TriangleAlert} title="A known error needs a workaround">
-              Fill in the workaround field below.
-            </Banner>
+          {refused && !ready && (
+            <StripNote accent="red" title="A known error needs a workaround">
+              <p>The state was not changed. Write the workaround under Root cause analysis — it is open below.</p>
+            </StripNote>
           )}
+          {!refused && <Blocked label={next?.label || ''} blockers={blockers} />}
 
-          {violation && !blocked && (
-            <Banner accent="red" icon={TriangleAlert} title="This known error has no workaround">
-              Write the workaround, or move the problem back to <strong>Investigating</strong>.
-            </Banner>
+          {violation && (
+            <StripNote accent="red" title="This known error has no workaround">
+              <p>Write the workaround, or move the problem back to Investigating.</p>
+            </StripNote>
           )}
-
-          {unready && (
-            <Banner accent="amber" icon={Lightbulb}>
-              Publishing as a <strong>known error</strong> is blocked until a workaround is documented.
-            </Banner>
-          )}
-
           {problem.status === 'known_error' && !problem.resolvedByChangeId && (
-            <Banner accent="amber" icon={Wrench}>
-              No permanent fix is linked.
-            </Banner>
+            <StripNote accent="amber" icon={Wrench}><p>No permanent fix is linked.</p></StripNote>
           )}
-
           {problem.status === 'resolved' && !problem.resolvedByChangeId && (
-            <Banner accent="amber" icon={TriangleAlert}>
-              Marked resolved with no change linked.
-            </Banner>
+            <StripNote accent="amber"><p>Marked resolved with no change linked.</p></StripNote>
           )}
-        </div>
-      )}
-    </Card>
-  );
-}
+        </CardStrip>
 
-/** Small padlock glyph for a gated lifecycle step. */
-function Lock() {
-  return (
-    <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true" className="flex-shrink-0 opacity-70">
-      <rect x="2.5" y="5" width="7" height="5.5" rx="1.2" stroke="currentColor" strokeWidth="1.3" fill="none" />
-      <path d="M4 5V3.6a2 2 0 014 0V5" stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinecap="round" />
-    </svg>
+        {/* ---------- WHAT IT COSTS ---------- */}
+        <ImpactBlock problem={problem} impact={impact} multiCompany={multiCompany} />
+
+        {/* ---------- WHAT IS ATTACHED: the chain, walkable ---------- */}
+        <IncidentsBlock problem={problem} impact={impact} people={people} />
+        <FixBlock problem={problem} />
+        <KnowledgeBlock problem={problem} />
+
+        {/* ---------- WHY ---------- */}
+        <RcaBlock
+          problem={problem}
+          refused={refused && !ready}
+          onPatch={patch}
+          onWorkaroundChange={(v) => { patch({ workaround: v }); if (v.trim()) setRefused(false); }}
+        />
+      </div>
+    </Modal>
   );
 }
 
@@ -863,64 +881,395 @@ function Lock() {
  * Impact
  * -------------------------------------------------------------------- */
 
-function ImpactSummary({ problem, impact }) {
+function ImpactBlock({ problem, impact, multiCompany }) {
   const { t } = useTheme();
   const affected = impact.orgs.length + impact.teams.length;
 
   return (
-    <Card>
-      <div className={cx(DENSITY.sectionPad, 'flex items-center justify-between gap-3')}>
-        <div className="flex items-center gap-2 min-w-0">
-          <IconTile icon={CircleDot} accent={HUE} size="sm" />
-          <div className="min-w-0">
-            <p className={cx('text-sm font-medium', t.text)}>Impact</p>
-            <p className={cx('text-xs truncate', t.textMuted)}>
-              {impact.firstSeen
-                ? `First seen ${fmtDate(impact.firstSeen)}${impact.days != null ? ` · ${plural(impact.days, 'day', 'days')} ago` : ''}`
-                : 'First seen not recorded'}
-              {impact.latest && impact.latest !== impact.firstSeen ? ` · latest incident ${fmtDate(impact.latest)}` : ''}
-            </p>
-          </div>
-        </div>
-        {impact.requesters.length > 0 && <AvatarStack names={impact.requesters} max={5} size="md" />}
+    <CardBlock
+      title="Impact"
+      note={joinDots([
+        impact.days != null ? `${plural(impact.days, 'day', 'days')} since it was first seen` : 'First seen not recorded',
+        impact.latest && impact.latest !== impact.firstSeen ? `latest incident ${fmtDate(impact.latest)}` : null,
+      ])}
+      action={impact.requesters.length > 0 && <AvatarStack names={impact.requesters} max={5} size="md" />}
+    >
+      {problem.impactStatement && (
+        <p className={cx('text-sm leading-relaxed', t.text)}>{problem.impactStatement}</p>
+      )}
+
+      {/* Figures, not buttons. They were drawn as pressable tiles that did nothing. */}
+      <div className="flex flex-wrap gap-2">
+        <Figure label={impact.tickets.length === 1 ? 'incident linked' : 'incidents linked'}
+          value={impact.tickets.length} accent={TICKET_HUE} icon={Inbox} />
+        <Figure label="still open" value={impact.open} accent={impact.open ? 'amber' : 'emerald'} icon={CircleDot} />
+        <Figure label={affected === 1 ? 'customer or team affected' : 'customers and teams affected'}
+          value={affected} accent="slate" icon={Building2} />
+        <Figure label={impact.days === 1 ? 'day unresolved' : 'days unresolved'}
+          value={impact.days == null ? 0 : impact.days} accent={HUE} icon={CalendarDays} />
       </div>
 
-      <div className={cx('border-t', t.borderLight, DENSITY.sectionPad, 'space-y-3')}>
-        {problem.impactStatement && (
-          <p className={cx('text-xs leading-relaxed', t.textSecondary)}>{problem.impactStatement}</p>
-        )}
-
-        <div className="flex flex-wrap gap-2">
-          <Stat label={impact.tickets.length === 1 ? 'incident linked' : 'incidents linked'}
-            value={impact.tickets.length} accent={TICKET_HUE} icon={Inbox} />
-          <Stat label="still open" value={impact.open} accent={impact.open ? 'amber' : 'emerald'} icon={CircleDot} />
-          <Stat label={affected === 1 ? 'customer or team affected' : 'customers and teams affected'}
-            value={affected} accent="slate" icon={Building2} />
-          <Stat label={impact.days === 1 ? 'day unresolved' : 'days unresolved'}
-            value={impact.days == null ? 0 : impact.days} accent={HUE} icon={CalendarDays} />
+      {impact.orgs.length > 0 && (
+        <div className="flex items-baseline gap-2 flex-wrap">
+          <GroupLabel className="w-24 flex-shrink-0">Customers</GroupLabel>
+          {/* A customer is named on the problem in either mode. It is a LINK to
+              its company only where the multi-company layer is on — in the
+              single-company build there is no Companies module to open. */}
+          {multiCompany ? (
+            <span className="inline-flex items-center gap-1 flex-wrap">
+              {impact.orgs.map(o => (
+                <LinkChip key={o.id} accent="slate" icon={Building2} label={`Open ${o.name}`}
+                  onOpen={() => openCard('company', o.id)}>{o.name}</LinkChip>
+              ))}
+            </span>
+          ) : (
+            <ChipGroup accent="slate" icon={Building2} max={5} items={impact.orgs} render={(o) => o.name} />
+          )}
         </div>
+      )}
 
-        {impact.orgs.length > 0 && (
-          <div className="flex items-baseline gap-2 flex-wrap">
-            <GroupLabel className="w-24 flex-shrink-0">Customers</GroupLabel>
-            <ChipGroup accent="slate" icon={Building2} max={5} items={impact.orgs} />
-          </div>
-        )}
+      {impact.teams.length > 0 && (
+        <div className="flex items-baseline gap-2 flex-wrap">
+          <GroupLabel className="w-24 flex-shrink-0">Internal teams</GroupLabel>
+          <ChipGroup accent="gray" icon={Users} max={5} items={impact.teams} />
+        </div>
+      )}
+    </CardBlock>
+  );
+}
 
-        {impact.teams.length > 0 && (
-          <div className="flex items-baseline gap-2 flex-wrap">
-            <GroupLabel className="w-24 flex-shrink-0">Internal teams</GroupLabel>
-            <ChipGroup accent="gray" icon={Users} max={5} items={impact.teams} />
-          </div>
-        )}
+/* -------------------------------------------------------------------- *
+ * Linked incidents — the incidents → problem half of the chain
+ * -------------------------------------------------------------------- */
 
-        {!impact.tickets.length && (
-          <Banner accent="blue" icon={Inbox}>
-            No incidents are linked yet.
-          </Banner>
-        )}
+function IncidentsBlock({ problem, impact, people }) {
+  const { t } = useTheme();
+  const tickets = useStore(s => s.tickets || []);
+  const [adding, setAdding] = useState(false);
+  const count = impact.tickets.length;
+
+  function setLinked(fn) {
+    patchIn('problems', problem.id, (prev) => ({ linkedTicketIds: fn(prev.linkedTicketIds || []), updatedAt: nowISO() }));
+  }
+
+  const candidates = useMemo(() => {
+    const taken = new Set(problem.linkedTicketIds || []);
+    return tickets.filter(x => !taken.has(x.id)).map(x => {
+      const subtitle = joinDots([ticketRefOf(x), requesterNameOf(x, people), affiliationOf(x, people)?.name, fmtDate(ticketDateOf(x))]);
+      return {
+        id: x.id, icon: Inbox, accent: TICKET_HUE, title: ticketTitleOf(x), subtitle,
+        search: `${ticketTitleOf(x)} ${subtitle} ${x.description || ''}`.toLowerCase(),
+      };
+    });
+  }, [tickets, problem.linkedTicketIds, people]);
+
+  return (
+    <CardBlock
+      title="Linked incidents"
+      note={joinDots([
+        `${plural(count, 'incident', 'incidents')} linked`,
+        impact.open ? `${plural(impact.open, 'is', 'are')} still open` : count ? 'every one is closed' : null,
+      ])}
+      action={
+        <Button variant="soft" accent={TICKET_HUE} size="sm" icon={Link2} aria-expanded={adding}
+          onClick={() => setAdding(v => !v)}>Link incident</Button>
+      }
+    >
+      {adding && (
+        <InlinePicker accent={TICKET_HUE} verb="Link" title="Link an incident" hint={`Record that ${problem.key} explains this ticket`}
+          placeholder="Search incidents…" rows={candidates}
+          empty="Every ticket is already linked to this problem."
+          onPick={(id) => setLinked(ids => unique([...ids, id]))}
+          onClose={() => setAdding(false)} />
+      )}
+
+      {(count > 0 || impact.dangling.length > 0) && (
+        <div className={DENSITY.rowGap}>
+          {impact.tickets.map(ticket => (
+            <RecordRow
+              key={ticket.id}
+              accent={TICKET_HUE}
+              icon={Inbox}
+              title={ticketTitleOf(ticket)}
+              subtitle={joinDots([
+                ticketRefOf(ticket),
+                requesterNameOf(ticket, people),
+                affiliationOf(ticket, people)?.name,
+                fmtDate(ticketDateOf(ticket)),
+              ]) || 'No requester recorded'}
+              meta={
+                <>
+                  {ticket.priority && <PriorityFlag priority={ticket.priority} withLabel={false} />}
+                  {ticket.status && <StatusPill status={ticket.status} />}
+                </>
+              }
+              onOpen={() => openCard('ticket', ticket.id)}
+              removeLabel="Unlink incident"
+              onRemove={() => setLinked(ids => ids.filter(x => x !== ticket.id))}
+            />
+          ))}
+          {impact.dangling.map(id => (
+            <RecordRow key={id} missing title={id} subtitle="Linked incident is not in this workspace"
+              removeLabel="Remove link" onRemove={() => setLinked(ids => ids.filter(x => x !== id))} />
+          ))}
+        </div>
+      )}
+
+      {!count && !impact.dangling.length && !adding && (
+        <p className={cx('text-xs', t.textMuted)}>No incidents are linked yet.</p>
+      )}
+      {impact.open > 0 && (
+        /* RULE 2 of this module, stated where it matters. */
+        <p className={cx('text-[11px]', t.textMuted)}>
+          Linking an incident does not close it, and closing this problem will not close its incidents.
+        </p>
+      )}
+    </CardBlock>
+  );
+}
+
+/* -------------------------------------------------------------------- *
+ * Permanent fix — the problem → change half of the chain
+ * -------------------------------------------------------------------- */
+
+function FixBlock({ problem }) {
+  const { t } = useTheme();
+  const changes = useStore(s => s.changes || []);
+  const [mode, setMode] = useState(null);           // 'link' | 'raise'
+  const change = problem.resolvedByChangeId ? changes.find(c => c.id === problem.resolvedByChangeId) : null;
+  const missing = problem.resolvedByChangeId && !change;
+
+  function setFix(id) {
+    patchIn('problems', problem.id, { resolvedByChangeId: id, updatedAt: nowISO() });
+  }
+
+  const candidates = useMemo(() => changes.map(c => {
+    const subtitle = joinDots([c.key, c.changeType && `${c.changeType} change`, c.plannedStart && fmtDate(c.plannedStart)]);
+    return {
+      id: c.id, icon: GitBranch, accent: CHANGE_HUE, title: c.title || 'Untitled change', subtitle,
+      search: `${c.title || ''} ${subtitle} ${c.description || ''}`.toLowerCase(),
+    };
+  }), [changes]);
+
+  return (
+    <CardBlock
+      title="Permanent fix"
+      note={change ? (change.key || change.id) : 'No change linked yet'}
+      action={!change && !missing && (
+        <>
+          <Button variant="soft" accent={CHANGE_HUE} size="sm" icon={Link2} aria-expanded={mode === 'link'}
+            onClick={() => setMode(m => (m === 'link' ? null : 'link'))}>Link a change</Button>
+          {/* The fix can be RAISED here. It used to mean leaving for Change
+              Management, raising it there, coming back and linking it. */}
+          <Button variant="soft" accent={CHANGE_HUE} size="sm" icon={Plus} aria-expanded={mode === 'raise'}
+            onClick={() => setMode(m => (m === 'raise' ? null : 'raise'))}>Raise the fixing change</Button>
+        </>
+      )}
+    >
+      {mode === 'link' && !change && (
+        <InlinePicker accent={CHANGE_HUE} verb="Link" title="Link the permanent fix" hint={`For ${problem.key}`}
+          placeholder="Search changes…" rows={candidates}
+          empty="No changes in this workspace yet — raise the fix here instead."
+          onPick={(id) => { setFix(id); setMode(null); }}
+          onClose={() => setMode(null)} />
+      )}
+      {mode === 'raise' && !change && (
+        <RaiseFixForm problem={problem} changes={changes} onDone={() => setMode(null)} />
+      )}
+
+      {change && (
+        <RecordRow
+          accent={CHANGE_HUE}
+          icon={GitBranch}
+          title={`${change.key || change.id} · ${change.title || 'Untitled change'}`}
+          subtitle={joinDots([
+            change.changeType && `${change.changeType} change`,
+            change.plannedStart && `window ${fmtDate(change.plannedStart)}`,
+          ]) || 'No window scheduled'}
+          meta={change.status ? <StatusPill status={change.status} /> : null}
+          onOpen={() => openCard('change', change.id)}
+          removeLabel="Unlink the fix"
+          onRemove={() => setFix(null)}
+        />
+      )}
+
+      {missing && (
+        <RecordRow missing title={problem.resolvedByChangeId} subtitle="Linked change is not in this workspace"
+          removeLabel="Unlink the fix" onRemove={() => setFix(null)} />
+      )}
+
+      {!change && !missing && !mode && (
+        <p className={cx('text-xs', t.textMuted)}>No change linked.</p>
+      )}
+
+      {change && ['closed', 'completed'].includes(change.status) && !['resolved', 'closed'].includes(problem.status) && (
+        <Banner accent="emerald" icon={Check}>
+          The change is finished but the problem is still <strong>{statusMeta(problem.status).label}</strong>.
+        </Banner>
+      )}
+    </CardBlock>
+  );
+}
+
+/**
+ * Raise the fixing change without leaving the problem. The new change carries
+ * what the problem already knows — its cause as the description, its impact as
+ * the justification, the components it touches, its owner — is linked both
+ * ways, and then opens as its own card over this page, one step back from here.
+ */
+function RaiseFixForm({ problem, changes, onDone }) {
+  const { t, a } = useTheme();
+  const currentUser = useStore(s => s.currentUser);
+  const selfOrgId = useStore(s => s.settings?.selfOrgId || null);
+  const [title, setTitle] = useState(`Fix ${problem.key} — ${problem.title}`);
+  const [type, setType] = useState('normal');
+  const reveal = useReveal();
+
+  function raise() {
+    if (!title.trim()) return;
+    const emergency = type === 'emergency';
+    const win = defaultChangeWindow();
+    const start = emergency ? nowISO() : win.start;
+    const record = {
+      ...changeBase({
+        existing: changes,
+        title: title.trim(),
+        description: problem.rootCause || problem.symptom || problem.description,
+        changeType: type,
+        requestedById: currentUser?.id || null,
+        assigneeId: problem.assigneeId || null,
+        orgId: problem.orgId || selfOrgId,
+      }),
+      // The same starting shapes Change Management's own dialog gives the two types.
+      status: emergency ? 'assess' : 'new',
+      impact: emergency ? 'high' : 'moderate',
+      risk: emergency ? 'high' : null,
+      riskAnswers: {},
+      implementationPlan: '',
+      backoutPlan: '',
+      testPlan: '',
+      justification: problem.impactStatement || '',
+      plannedStart: start,
+      plannedEnd: emergency ? new Date(new Date(start).getTime() + 2 * 36e5).toISOString() : win.end,
+      affectedServices: [...problem.affectedServices],
+      affectedLocationIds: [...(problem.affectedLocationIds || [])],
+      links: [{ type: 'caused_by', id: problem.id }],
+      linkedProblemIds: [problem.id],
+    };
+    addTo('changes', record);
+    patchIn('problems', problem.id, { resolvedByChangeId: record.id, updatedAt: nowISO() });
+    onDone();
+    openCard('change', record.id);
+  }
+
+  return (
+    <div ref={reveal} className={cx('rounded-xl border p-3 space-y-2', a(CHANGE_HUE).border, t.bgSubtle)}>
+      <div className="flex items-center gap-2 min-w-0">
+        <span className={cx('text-sm font-medium flex-shrink-0', t.text)}>A new change for this problem</span>
+        <span className={cx('text-xs truncate min-w-0', t.textMuted)}>
+          Opens as {nextChangeKey(changes)}, linked to {problem.key} as its cause
+        </span>
       </div>
-    </Card>
+      <Input accent={CHANGE_HUE} aria-label="Change title" value={title} placeholder="What the change does"
+        onChange={(e) => setTitle(e.target.value)} />
+      <TileGroup
+        columns={2} value={type} onChange={setType}
+        options={[
+          { value: 'normal', label: 'Normal', icon: GitBranch, accent: CHANGE_HUE, hint: 'Full assessment and CAB approval' },
+          { value: 'emergency', label: 'Emergency', icon: Siren, accent: 'red', hint: 'Expedited, reviewed afterwards' },
+        ]}
+      />
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className={cx('text-[11px] flex-1 min-w-0', t.textMuted)}>
+          The root cause, the impact, the affected components and the owner carry over. Risk, plans and the
+          window are finished on the change.
+        </span>
+        <Button variant="outline" size="sm" onClick={onDone}>Not now</Button>
+        <Button variant="solid" accent={CHANGE_HUE} size="sm" icon={ArrowRight} disabled={!title.trim()} onClick={raise}>
+          Raise change
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------- *
+ * Knowledge atoms — the workaround where agents actually read it
+ * -------------------------------------------------------------------- */
+
+function KnowledgeBlock({ problem }) {
+  const { t } = useTheme();
+  const knowledge = useStore(s => s.knowledge || []);
+  const [adding, setAdding] = useState(false);
+  const atoms = (problem.knowledgeIds || []).map(id => ({ id, atom: knowledge.find(k => k.id === id) || null }));
+
+  // Build from the NORMALISED list, not from the raw record: a seeded problem
+  // carries its atom inside `workaround.knowledgeId` and has no `knowledgeIds`
+  // array yet, so patching from `prev` would silently drop it on first edit.
+  function setAtoms(ids) {
+    patchIn('problems', problem.id, { knowledgeIds: unique(ids), updatedAt: nowISO() });
+  }
+
+  const candidates = useMemo(() => {
+    const taken = new Set(problem.knowledgeIds || []);
+    return knowledge.filter(k => !taken.has(k.id)).map(k => ({
+      id: k.id, icon: atomIcon(k), accent: atomHue(k), title: k.title,
+      subtitle: joinDots([k.format, k.audience, k.summary]),
+      search: `${k.title || ''} ${k.summary || ''} ${(k.tags || []).join(' ')}`.toLowerCase(),
+    }));
+  }, [knowledge, problem.knowledgeIds]);
+
+  return (
+    <CardBlock
+      title="Knowledge atoms"
+      note={atoms.length ? `${plural(atoms.length, 'atom is', 'atoms are')} attached.` : 'The workaround, where an agent reads it'}
+      action={
+        <Button variant="soft" accent={KB_HUE} size="sm" icon={Link2} aria-expanded={adding}
+          onClick={() => setAdding(v => !v)}>Attach atom</Button>
+      }
+    >
+      {adding && (
+        <InlinePicker accent={KB_HUE} title="Attach a knowledge atom" hint="Cited by reference — the atom is never copied"
+          placeholder="Search knowledge…" rows={candidates}
+          empty="Every atom is already attached."
+          onPick={(id) => setAtoms([...(problem.knowledgeIds || []), id])}
+          onClose={() => setAdding(false)} />
+      )}
+
+      {atoms.length > 0 && (
+        <div className={DENSITY.rowGap}>
+          {atoms.map(({ id, atom }) => (
+            <RecordRow
+              key={id}
+              accent={atomHue(atom)}
+              icon={atomIcon(atom)}
+              missing={!atom}
+              title={atom ? atom.title : id}
+              subtitle={atom ? (atom.summary || 'No summary') : 'Knowledge atom is not in this workspace'}
+              meta={atom ? (
+                <>
+                  {atom.format && <Chip accent={atomHue(atom)}>{atom.format}</Chip>}
+                  {atom.audience && <Chip accent="slate">{atom.audience}</Chip>}
+                  {atom.status && <StatusPill status={atom.status} />}
+                </>
+              ) : null}
+              onOpen={() => openCard('knowledge', id)}
+              removeLabel="Detach atom"
+              onRemove={() => setAtoms((problem.knowledgeIds || []).filter(x => x !== id))}
+            />
+          ))}
+        </div>
+      )}
+
+      {hasWorkaround(problem) && !atoms.length && (
+        <Banner accent="amber" icon={TriangleAlert} title="No knowledge atom carries this workaround">
+          It lives only in this record, so the agent working the ticket never sees it.
+        </Banner>
+      )}
+      {!hasWorkaround(problem) && !atoms.length && !adding && (
+        <p className={cx('text-xs', t.textMuted)}>Nothing attached.</p>
+      )}
+    </CardBlock>
   );
 }
 
@@ -928,54 +1277,54 @@ function ImpactSummary({ problem, impact }) {
  * Root cause analysis
  * -------------------------------------------------------------------- */
 
-function RcaSection({ problem, blocked, onPatch, onWorkaroundChange }) {
-  const { t } = useTheme();
+const RCA_FIELDS = [
+  {
+    id: 'symptom', label: 'Symptom', icon: Stethoscope, accent: 'rose',
+    hint: 'What the customer or employee reports, in their words.',
+    placeholder: 'e.g. Checkout fails with “payment provider unavailable” on the third attempt, only for stores using saved cards.',
+  },
+  {
+    id: 'rootCause', label: 'Root cause', icon: Microscope, accent: HUE,
+    hint: 'The proven mechanism, not the hypothesis.',
+    placeholder: 'e.g. The payment gateway connection pool is sized for 40 concurrent calls; saved-card checkouts open two.',
+  },
+  {
+    id: 'workaround', label: 'Workaround', icon: Lightbulb, accent: 'orange', required: true,
+    hint: 'The steps that restore service now.',
+    placeholder: 'e.g. Ask the customer to complete the purchase with card entry rather than a saved card; the retry succeeds on the second attempt.',
+  },
+];
+
+function RcaBlock({ problem, refused, onPatch, onWorkaroundChange }) {
+  const [editing, setEditing] = useEditing(refused);
   const violation = isKnownErrorViolation(problem);
-  const needsWorkaround = blocked || violation;
+  const needsWorkaround = refused || violation;
+
+  /* A refused move opens this block and brings the field that fixes it into view. */
+  useEffect(() => {
+    if (!refused || typeof document === 'undefined') return;
+    const el = document.getElementById(WORKAROUND_ANCHOR);
+    if (!el || !el.scrollIntoView) return;
+    const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+  }, [refused]);
 
   return (
-    <Card>
-      <div className={cx(DENSITY.sectionPad, 'flex items-center gap-2')}>
-        <IconTile icon={Microscope} accent={HUE} size="sm" />
-        <div className="min-w-0">
-          <p className={cx('text-sm font-medium', t.text)}>Root cause analysis</p>
-        </div>
-      </div>
-
-      <div className={cx('border-t', t.borderLight, DENSITY.sectionPad, 'space-y-3')}>
-        <RcaField
-          icon={Stethoscope}
-          accent="rose"
-          label="Symptom"
-          hint="What the customer or employee reports, in their words."
-          value={problem.symptom}
-          placeholder="e.g. Checkout fails with “payment provider unavailable” on the third attempt, only for stores using saved cards."
-          onChange={(v) => onPatch({ symptom: v })}
-        />
-
-        <RcaField
-          icon={Microscope}
-          accent={HUE}
-          label="Root cause"
-          hint="The proven mechanism, not the hypothesis."
-          value={problem.rootCause}
-          placeholder="e.g. The payment gateway connection pool is sized for 40 concurrent calls; saved-card checkouts open two."
-          onChange={(v) => onPatch({ rootCause: v })}
-        />
-
-        <div id={WORKAROUND_ANCHOR}>
+    <CardBlock
+      title="Root cause analysis"
+      note={problem.rca ? `${RCA_TECHNIQUE[problem.rca.technique] || 'Investigation'} recorded` : null}
+      action={<EditButton editing={editing} label="Edit the analysis" accent={HUE} onToggle={() => setEditing(v => !v)} />}
+    >
+      {RCA_FIELDS.map(f => (
+        <div key={f.id} id={f.id === 'workaround' ? WORKAROUND_ANCHOR : undefined}>
           <RcaField
-            icon={Lightbulb}
-            accent="orange"
-            label="Workaround"
-            required
-            error={needsWorkaround ? 'Required before this problem can be a known error.' : null}
-            hint="The steps that restore service now."
-            value={problem.workaround}
-            placeholder="e.g. Ask the customer to complete the purchase with card entry rather than a saved card; the retry succeeds on the second attempt."
-            onChange={onWorkaroundChange}
+            field={f}
+            editing={editing}
+            value={problem[f.id]}
+            error={f.id === 'workaround' && needsWorkaround ? 'Required before this problem can be a known error.' : null}
+            onChange={f.id === 'workaround' ? onWorkaroundChange : (v) => onPatch({ [f.id]: v })}
           />
-          {hasWorkaround(problem) && (
+          {f.id === 'workaround' && hasWorkaround(problem) && (
             <div className="mt-1 flex items-center gap-1.5">
               <Chip accent={problem.workaroundPublished ? 'emerald' : 'slate'} icon={Building2}>
                 {problem.workaroundPublished ? 'Visible in the customer portal' : 'Internal only'}
@@ -983,17 +1332,52 @@ function RcaSection({ problem, blocked, onPatch, onWorkaroundChange }) {
             </div>
           )}
         </div>
+      ))}
 
-        <RcaTrail rca={problem.rca} />
+      <RcaTrail rca={problem.rca} />
 
-        {problem.affectedServices.length > 0 && (
-          <div className="flex items-baseline gap-2 flex-wrap">
-            <GroupLabel className="w-24 flex-shrink-0">Affected</GroupLabel>
-            <ChipGroup accent={HUE} icon={Server} max={4} items={problem.affectedServices} />
-          </div>
-        )}
+      {problem.affectedServices.length > 0 && (
+        <div className="flex items-baseline gap-2 flex-wrap">
+          <GroupLabel className="w-24 flex-shrink-0">Affected</GroupLabel>
+          <ChipGroup accent={HUE} icon={Server} max={4} items={problem.affectedServices} />
+        </div>
+      )}
+    </CardBlock>
+  );
+}
+
+function RcaField({ field, editing, value, error, onChange }) {
+  const { t, a } = useTheme();
+  const c = a(field.accent);
+  const danger = a('red');
+  const Icon = field.icon;
+  const empty = !String(value || '').trim();
+  return (
+    <div>
+      <div className="flex items-center gap-1.5 mb-1">
+        <Icon size={ICON.base} className={c.fg} />
+        <span className={cx('text-xs font-semibold uppercase tracking-wider', t.textSecondary)}>{field.label}</span>
+        {field.required && <span className={cx('text-xs', danger.fg)}>*</span>}
       </div>
-    </Card>
+      {editing ? (
+        <Field hint={field.hint} error={error}>
+          <Textarea
+            accent={field.accent}
+            rows={3}
+            aria-label={field.label}
+            value={value}
+            placeholder={field.placeholder}
+            onChange={(e) => onChange(e.target.value)}
+            className={error ? danger.borderStrong : undefined}
+          />
+        </Field>
+      ) : (
+        <>
+          <ReadText value={value} empty="Not recorded." />
+          {empty && error && <p className={cx('text-xs mt-0.5', danger.fg)}>{error}</p>}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -1037,465 +1421,16 @@ function RcaTrail({ rca }) {
   );
 }
 
-function RcaField({ icon: Icon, accent, label, hint, value, placeholder, required, error, onChange }) {
-  const { t, a } = useTheme();
-  const c = a(accent);
-  const danger = a('red');
-  return (
-    <div>
-      <div className="flex items-center gap-1.5 mb-1">
-        <Icon size={ICON.base} className={c.fg} />
-        <span className={cx('text-xs font-semibold uppercase tracking-wider', t.textSecondary)}>{label}</span>
-        {required && <span className={cx('text-xs', danger.fg)}>*</span>}
-        {!String(value || '').trim() && (
-          <span className={cx('text-[10px]', t.textMuted)}>not recorded</span>
-        )}
-      </div>
-      <Field hint={hint} error={error}>
-        <Textarea
-          accent={accent}
-          rows={3}
-          value={value}
-          placeholder={placeholder}
-          onChange={(e) => onChange(e.target.value)}
-          className={error ? danger.borderStrong : undefined}
-        />
-      </Field>
-    </div>
-  );
-}
-
-/* -------------------------------------------------------------------- *
- * Linked incidents
- * -------------------------------------------------------------------- */
-
-function IncidentsSection({ problem, impact, people, onLink }) {
-  const { t, a } = useTheme();
-
-  function unlink(id) {
-    patchIn('problems', problem.id, (prev) => ({
-      linkedTicketIds: (prev.linkedTicketIds || []).filter(x => x !== id),
-    }));
-  }
-
-  return (
-    <Panel
-      icon={Inbox}
-      accent={TICKET_HUE}
-      title={`${plural(impact.tickets.length, 'incident', 'incidents')} linked`}
-      subtitle={impact.open
-        ? `${plural(impact.open, 'is', 'are')} still open`
-        : 'Every linked incident is closed'}
-      action={<Button variant="soft" accent={TICKET_HUE} size="sm" icon={Link2} onClick={onLink}>Link incident</Button>}
-    >
-      <div className={cx('divide-y', t.divideSoft)}>
-        {impact.tickets.map(ticket => (
-          <IncidentRow key={ticket.id} ticket={ticket} people={people} onUnlink={() => unlink(ticket.id)} />
-        ))}
-
-        {impact.dangling.map(id => (
-          <div key={id} className={cx('flex items-center gap-3', DENSITY.rowPad)}>
-            <TriangleAlert size={ICON.base} className={cx('flex-shrink-0', a('red').fg)} />
-            <div className="flex-1 min-w-0">
-              <p className={cx('text-sm truncate', t.text)}>{id}</p>
-              <p className={cx('text-xs', t.textMuted)}>Linked incident is not in this workspace</p>
-            </div>
-            <IconButton icon={Unlink} accent="red" label="Remove link" onClick={() => unlink(id)} />
-          </div>
-        ))}
-
-        {!impact.tickets.length && !impact.dangling.length && (
-          <div className={cx(DENSITY.sectionPad, 'text-xs', t.textMuted)}>
-            Nothing linked yet.
-          </div>
-        )}
-      </div>
-    </Panel>
-  );
-}
-
-function IncidentRow({ ticket, people, onUnlink }) {
-  const { t, a } = useTheme();
-  const requester = requesterNameOf(ticket, people);
-  const aff = affiliationOf(ticket, people);
-  const created = fmtDate(ticketDateOf(ticket));
-
-  return (
-    <div className={cx('group flex items-center gap-3', DENSITY.rowPad)}>
-      <span className={cx('w-1 self-stretch min-h-7 rounded-full flex-shrink-0', a(TICKET_HUE).rail)} />
-      <div className="flex-1 min-w-0">
-        <p className={cx('text-sm truncate', t.text)}>
-          <span className={cx('font-mono text-xs mr-1.5', t.textMuted)}>{ticketRefOf(ticket)}</span>
-          {ticketTitleOf(ticket)}
-        </p>
-        <p className={cx('text-xs truncate', t.textMuted)}>
-          {[requester, aff?.name, created].filter(Boolean).join(' · ') || 'No requester recorded'}
-        </p>
-      </div>
-      {ticket.priority && <PriorityFlag priority={ticket.priority} withLabel={false} />}
-      {ticket.status && <StatusPill status={ticket.status} />}
-      <div className="flex items-center gap-1 flex-shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-        {/* Workspace reads the record kind from the SECOND segment and it is
-            singular there — `tickets` opens nothing. */}
-        <IconButton icon={ExternalLink} label="Open incident" accent={TICKET_HUE}
-          onClick={() => navigate('workspace', 'ticket', ticket.id)} />
-        <IconButton icon={Unlink} label="Unlink incident" accent="red" onClick={onUnlink} />
-      </div>
-    </div>
-  );
-}
-
-/* -------------------------------------------------------------------- *
- * Permanent fix — the problem → change half of the chain
- * -------------------------------------------------------------------- */
-
-function PermanentFixSection({ problem, onLink }) {
-  const { t } = useTheme();
-  const changes = useStore(s => s.changes || []);
-  const change = problem.resolvedByChangeId ? changes.find(c => c.id === problem.resolvedByChangeId) : null;
-  const missing = problem.resolvedByChangeId && !change;
-
-  function unlink() {
-    patchIn('problems', problem.id, { resolvedByChangeId: null });
-  }
-
-  return (
-    <Panel
-      icon={GitBranch}
-      accent={CHANGE_HUE}
-      title="Permanent fix"
-      action={change
-        ? <Button variant="ghost" accent="red" size="sm" icon={Unlink} onClick={unlink}>Unlink</Button>
-        : <Button variant="soft" accent={CHANGE_HUE} size="sm" icon={Link2} onClick={onLink}>Link a change</Button>}
-    >
-      <div className={cx(DENSITY.sectionPad, 'space-y-2')}>
-        {change && (
-          <ListRow
-            accent={CHANGE_HUE}
-            icon={GitBranch}
-            title={`${change.key || change.id} · ${change.title || 'Untitled change'}`}
-            subtitle={[change.changeType && `${change.changeType} change`, change.plannedStart && `window ${fmtDate(change.plannedStart)}`]
-              .filter(Boolean).join(' · ') || 'No window scheduled'}
-            onClick={() => navigate('changes', 'list', change.id)}
-            meta={<>
-              {change.status && <StatusPill status={change.status} />}
-              <ExternalLink size={ICON.sm} className={t.textMuted} />
-            </>}
-          />
-        )}
-
-        {missing && (
-          <Banner accent="red" icon={TriangleAlert} title="Linked change not found">
-            <code className={t.text}>{problem.resolvedByChangeId}</code> is not in this workspace.
-          </Banner>
-        )}
-
-        {!change && !missing && (
-          <Banner accent="blue" icon={GitBranch}>
-            No change linked.
-          </Banner>
-        )}
-
-        {change && ['closed', 'completed'].includes(change.status) && problem.status !== 'resolved' && (
-          <Banner accent="emerald" icon={Check}>
-            The change is finished but the problem is still <strong>{statusMeta(problem.status).label}</strong>.
-          </Banner>
-        )}
-      </div>
-    </Panel>
-  );
-}
-
-/* -------------------------------------------------------------------- *
- * Linked knowledge — the workaround where agents actually read it
- * -------------------------------------------------------------------- */
-
-/** Format glyph for an atom, dimmed when the atom itself cannot be resolved. */
-function AtomGlyph({ atom }) {
-  const { t, a } = useTheme();
-  const Icon = atomIcon(atom);
-  return <Icon size={ICON.base} className={cx('flex-shrink-0', atom ? a(atomHue(atom)).fg : t.textMuted)} />;
-}
-
-function KnowledgeSection({ problem, onLink }) {
-  const { t } = useTheme();
-  const knowledge = useStore(s => s.knowledge || []);
-  const atoms = (problem.knowledgeIds || []).map(id => ({ id, atom: knowledge.find(k => k.id === id) || null }));
-
-  // Build from the NORMALISED list, not from the raw record: a seeded problem
-  // carries its atom inside `workaround.knowledgeId` and has no `knowledgeIds`
-  // array yet, so patching from `prev` would silently drop it on first edit.
-  function unlink(id) {
-    patchIn('problems', problem.id, {
-      knowledgeIds: (problem.knowledgeIds || []).filter(x => x !== id),
-    });
-  }
-
-  return (
-    <Panel
-      icon={BookOpen}
-      accent={KB_HUE}
-      title="Workaround in the agent's hands"
-      action={<Button variant="soft" accent={KB_HUE} size="sm" icon={Link2} onClick={onLink}>Attach atom</Button>}
-    >
-      <div className={cx('divide-y', t.divideSoft)}>
-        {atoms.map(({ id, atom }) => (
-          <div key={id} className={cx('group flex items-center gap-3', DENSITY.rowPad)}>
-            <AtomGlyph atom={atom} />
-            <div className="flex-1 min-w-0">
-              <p className={cx('text-sm truncate', t.text)}>{atom ? atom.title : id}</p>
-              <p className={cx('text-xs truncate', t.textMuted)}>
-                {atom ? (atom.summary || 'No summary') : 'Knowledge atom is not in this workspace'}
-              </p>
-            </div>
-            {atom?.format && <Chip accent={atomHue(atom)}>{atom.format}</Chip>}
-            {atom?.audience && <Chip accent="slate">{atom.audience}</Chip>}
-            {atom?.status && <StatusPill status={atom.status} />}
-            <div className="flex items-center gap-1 flex-shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-              <IconButton icon={ExternalLink} label="Open atom" accent={KB_HUE}
-                onClick={() => navigate('knowledge', null, id)} />
-              <IconButton icon={Unlink} label="Detach atom" accent="red" onClick={() => unlink(id)} />
-            </div>
-          </div>
-        ))}
-
-        <div className={cx(DENSITY.sectionPad)}>
-          {hasWorkaround(problem) && !atoms.length ? (
-            <Banner accent="amber" icon={TriangleAlert} title="No knowledge atom carries this workaround" />
-          ) : !atoms.length ? (
-            <p className={cx('text-xs', t.textMuted)}>Nothing attached.</p>
-          ) : (
-            <Banner accent="emerald" icon={Check}>
-              {plural(atoms.length, 'atom is', 'atoms are')} attached.
-            </Banner>
-          )}
-        </div>
-      </div>
-    </Panel>
-  );
-}
-
 /* ==================================================================== *
- * PICKERS
- * ==================================================================== */
-
-function LinkIncidentModal({ open, problem, people, onClose }) {
-  const { t } = useTheme();
-  const tickets = useStore(s => s.tickets || []);
-  const [q, setQ] = useState('');
-
-  const candidates = useMemo(() => {
-    const taken = new Set(problem.linkedTicketIds || []);
-    const needle = q.trim().toLowerCase();
-    return tickets
-      .filter(x => !taken.has(x.id))
-      .filter(x => {
-        if (!needle) return true;
-        return `${ticketRefOf(x)} ${ticketTitleOf(x)} ${x.description || ''}`.toLowerCase().includes(needle);
-      })
-      .slice(0, 60);
-  }, [tickets, problem.linkedTicketIds, q]);
-
-  function link(id) {
-    patchIn('problems', problem.id, (prev) => ({
-      linkedTicketIds: unique([...(prev.linkedTicketIds || []), id]),
-    }));
-    onClose();
-  }
-
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      accent={TICKET_HUE}
-      size="modalMd"
-      z={LAYOUT.zNestedModal}
-      icon={Inbox}
-      title="Link an incident"
-      subtitle={`Record that ${problem.key} explains this ticket`}
-      footer={<>
-        <span className={cx('text-xs', t.textMuted)}>{plural(candidates.length, 'ticket', 'tickets')} available</span>
-        <Button variant="outline" onClick={onClose}>Cancel</Button>
-      </>}
-    >
-      <div className="space-y-3">
-        <SearchInput value={q} onChange={setQ} accent={TICKET_HUE} placeholder="Search incidents…" />
-
-        <div className={DENSITY.rowGap}>
-          {candidates.map(ticket => (
-            <ListRow
-              key={ticket.id}
-              accent={TICKET_HUE}
-              icon={Inbox}
-              onClick={() => link(ticket.id)}
-              title={`${ticketRefOf(ticket)} · ${ticketTitleOf(ticket)}`}
-              subtitle={[requesterNameOf(ticket, people), affiliationOf(ticket, people)?.name, fmtDate(ticketDateOf(ticket))]
-                .filter(Boolean).join(' · ') || 'No requester recorded'}
-              meta={<>
-                {ticket.priority && <PriorityFlag priority={ticket.priority} withLabel={false} />}
-                {ticket.status && <StatusPill status={ticket.status} />}
-              </>}
-            />
-          ))}
-          {!candidates.length && (
-            <EmptyState
-              icon={Inbox}
-              title={tickets.length ? 'No matching incidents' : 'No incidents in this workspace'}
-              hint={tickets.length
-                ? 'Every other ticket is already linked, or the search is too narrow.'
-                : null}
-            />
-          )}
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
-function LinkChangeModal({ open, problem, onClose }) {
-  const { t } = useTheme();
-  const changes = useStore(s => s.changes || []);
-  const [q, setQ] = useState('');
-
-  const candidates = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return changes
-      .filter(c => c.id !== problem.resolvedByChangeId)
-      .filter(c => !needle || `${c.key || ''} ${c.title || ''} ${c.description || ''}`.toLowerCase().includes(needle))
-      .slice(0, 60);
-  }, [changes, problem.resolvedByChangeId, q]);
-
-  function link(id) {
-    patchIn('problems', problem.id, { resolvedByChangeId: id });
-    onClose();
-  }
-
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      accent={CHANGE_HUE}
-      size="modalMd"
-      z={LAYOUT.zNestedModal}
-      icon={GitBranch}
-      title="Link the permanent fix"
-      subtitle={`For ${problem.key}`}
-      footer={<>
-        <span className={cx('text-xs', t.textMuted)}>{plural(candidates.length, 'change', 'changes')} available</span>
-        <Button variant="outline" onClick={onClose}>Cancel</Button>
-      </>}
-    >
-      <div className="space-y-3">
-        <SearchInput value={q} onChange={setQ} accent={CHANGE_HUE} placeholder="Search changes…" />
-
-        <div className={DENSITY.rowGap}>
-          {candidates.map(change => (
-            <ListRow
-              key={change.id}
-              accent={CHANGE_HUE}
-              icon={GitBranch}
-              onClick={() => link(change.id)}
-              title={`${change.key || change.id} · ${change.title || 'Untitled change'}`}
-              subtitle={[change.changeType && `${change.changeType} change`, change.plannedStart && fmtDate(change.plannedStart)]
-                .filter(Boolean).join(' · ') || 'No window scheduled'}
-              meta={change.status ? <StatusPill status={change.status} /> : null}
-            />
-          ))}
-          {!candidates.length && (
-            <EmptyState
-              icon={GitBranch}
-              title={changes.length ? 'No matching changes' : 'No changes in this workspace'}
-              hint={changes.length
-                ? 'Try a different phrase.'
-                : 'Raise the change in Change Management first.'}
-              action={<Button variant="soft" accent={CHANGE_HUE} icon={ExternalLink}
-                onClick={() => navigate('changes', 'list')}>Open Change Management</Button>}
-            />
-          )}
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
-function LinkKnowledgeModal({ open, problem, onClose }) {
-  const { t } = useTheme();
-  const knowledge = useStore(s => s.knowledge || []);
-  const [q, setQ] = useState('');
-
-  const candidates = useMemo(() => {
-    const taken = new Set(problem.knowledgeIds || []);
-    const needle = q.trim().toLowerCase();
-    return knowledge
-      .filter(k => !taken.has(k.id))
-      .filter(k => !needle || `${k.title || ''} ${k.summary || ''} ${(k.tags || []).join(' ')}`.toLowerCase().includes(needle))
-      .slice(0, 60);
-  }, [knowledge, problem.knowledgeIds, q]);
-
-  function link(id) {
-    // Seeded records carry their atom on `workaround.knowledgeId`; `problem` is
-    // already normalised, so starting from it keeps that atom attached.
-    patchIn('problems', problem.id, { knowledgeIds: unique([...(problem.knowledgeIds || []), id]) });
-    onClose();
-  }
-
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      accent={KB_HUE}
-      size="modalMd"
-      z={LAYOUT.zNestedModal}
-      icon={BookOpen}
-      title="Attach a knowledge atom"
-      footer={<>
-        <span className={cx('text-xs', t.textMuted)}>{plural(candidates.length, 'atom', 'atoms')} available</span>
-        <Button variant="outline" onClick={onClose}>Cancel</Button>
-      </>}
-    >
-      <div className="space-y-3">
-        <SearchInput value={q} onChange={setQ} accent={KB_HUE} placeholder="Search knowledge…" />
-
-        <div className={DENSITY.rowGap}>
-          {candidates.map(atom => (
-            <ListRow
-              key={atom.id}
-              accent={atomHue(atom)}
-              icon={atomIcon(atom)}
-              onClick={() => link(atom.id)}
-              title={atom.title}
-              subtitle={atom.summary}
-              meta={<>
-                {atom.audience && <Chip accent="slate">{atom.audience}</Chip>}
-                {atom.format && <Chip accent={atomHue(atom)}>{atom.format}</Chip>}
-                {atom.status && <StatusPill status={atom.status} />}
-              </>}
-            />
-          ))}
-          {!candidates.length && (
-            <EmptyState
-              icon={BookOpen}
-              title={knowledge.length ? 'No matching atoms' : 'No knowledge in this workspace'}
-              hint={knowledge.length
-                ? 'Everything matching is already attached, or the search is too narrow.'
-                : 'Author the workaround in Knowledge first, then attach it here.'}
-            />
-          )}
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
-/* ==================================================================== *
- * CREATE
+ * CREATE — raised from the page, so it is a dialog over the page. It never
+ * sits on a card.
  * ==================================================================== */
 
 const PRIORITY_TILES = PRIORITY_KEYS.map(k => ({
   value: k, label: priorityMeta(k).label, accent: priorityMeta(k).hue,
 }));
 
-function NewProblemModal({ open, onClose, problems }) {
+function NewProblemModal({ open, onClose, problems, orgId }) {
   const { t } = useTheme();
   const tickets = useStore(s => s.tickets || []);
   const directory = useStore(s => s.directory || []);
@@ -1537,10 +1472,12 @@ function NewProblemModal({ open, onClose, problems }) {
       .map(ticketDateOf)
       .filter(Boolean)
       .sort();
-    const now = new Date().toISOString();
+    const now = nowISO();
+    const id = uid('prb');
     addTo('problems', {
-      id: uid('prb'),
+      id,
       key: nextProblemKey(problems),
+      orgId,
       title: title.trim(),
       description: description.trim(),
       status: 'new',
@@ -1554,10 +1491,14 @@ function NewProblemModal({ open, onClose, problems }) {
       knowledgeIds: [],
       firstSeenAt: dates[0] || now,
       createdAt: now,
+      updatedAt: now,
       createdById: currentUser?.id || null,
     });
     reset();
     onClose();
+    /* The new record opens as its card, as a new change does. It used to close
+     * the dialog and leave the reader to find the new row. */
+    openCard('problem', id);
   }
 
   return (
@@ -1583,17 +1524,17 @@ function NewProblemModal({ open, onClose, problems }) {
           the two-column row must size off the modal's width. */}
       <div className="space-y-4 @container">
         <Field label="Title" required error={touched && !title.trim() ? 'A title is required.' : null}>
-          <Input accent={HUE} value={title} onChange={(e) => setTitle(e.target.value)}
+          <Input accent={HUE} value={title} aria-label="Title" onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g. Saved-card checkouts fail under load on the storefront" />
         </Field>
 
         <Field label="Symptom" hint="What the reporters describe.">
-          <Textarea accent={HUE} rows={2} value={symptom} onChange={(e) => setSymptom(e.target.value)}
+          <Textarea accent={HUE} rows={2} value={symptom} aria-label="Symptom" onChange={(e) => setSymptom(e.target.value)}
             placeholder="e.g. Intermittent “payment provider unavailable” at checkout, worst between 11:00 and 14:00." />
         </Field>
 
         <Field label="Notes" hint="Context, timeline, who noticed.">
-          <Textarea accent={HUE} rows={2} value={description} onChange={(e) => setDescription(e.target.value)}
+          <Textarea accent={HUE} rows={2} value={description} aria-label="Notes" onChange={(e) => setDescription(e.target.value)}
             placeholder="e.g. Three enterprise customers reported this within a week; support has been advising a retry." />
         </Field>
 
@@ -1602,7 +1543,7 @@ function NewProblemModal({ open, onClose, problems }) {
             <TileGroup value={priority} onChange={setPriority} options={PRIORITY_TILES} columns={4} accent={HUE} />
           </Field>
           <Field label="Owner" hint="Whoever owns the diagnosis.">
-            <Select accent={HUE} value={assigneeId} placeholder="Unassigned"
+            <Select accent={HUE} value={assigneeId} placeholder="Unassigned" aria-label="Owner"
               onChange={(e) => setAssigneeId(e.target.value)}
               options={directory.map(p => ({ value: p.id, label: `${p.name} — ${p.title || p.department || ''}` }))} />
           </Field>
