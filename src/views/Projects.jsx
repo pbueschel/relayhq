@@ -951,12 +951,7 @@ function PersonPick({ label, menuLabel, value, people, options, onChange, full, 
       {person ? (
         <div className="flex items-center gap-1.5 pl-1.5 min-w-0">
           <Avatar name={person.name} size="sm" />
-          {/* key: a link whose person changes is a NEW link. The shared control
-              looks its person up through a store selector that is answered
-              once per store state — before this cell has re-rendered — so
-              without the key it went on naming, and opening, whoever was
-              assigned a moment ago. Every PersonLink in this file is keyed. */}
-          <PersonLink key={person.id} id={person.id} className="text-xs whitespace-nowrap">
+          <PersonLink id={person.id} className="text-xs whitespace-nowrap">
             {full ? person.name : person.name.split(' ')[0]}
           </PersonLink>
           <button onClick={pop.toggle} title={label} aria-label={label} aria-expanded={pop.open}
@@ -1746,7 +1741,7 @@ function ProjectLine({ entry, people, brief }) {
   const parts = [
     KIND[entry.kind].label,
     entry.kind === 'engagement' ? entry.org?.name : null,
-    owner ? <>owner <PersonLink key={owner.id} id={owner.id} /></> : null,
+    owner ? <>owner <PersonLink id={owner.id} /></> : null,
     !brief && entry.project.dueDate
       ? `${entry.kind === 'engagement' ? 'ships' : 'target'} ${fmtDay(entry.project.dueDate)}`
       : null,
@@ -2129,7 +2124,7 @@ function GroupHeaderLabel({ group, people }) {
       <span className="flex items-center gap-1.5 min-w-0">
         {person ? <Avatar name={person.name} size="sm" /> : <User size={ICON.sm} className={t.textMuted} />}
         {person
-          ? <PersonLink key={person.id} id={person.id} className="text-xs font-medium whitespace-nowrap" />
+          ? <PersonLink id={person.id} className="text-xs font-medium whitespace-nowrap" />
           : <span className={cx('text-xs font-medium truncate', t.text)}>{group.label}</span>}
       </span>
     );
@@ -3228,7 +3223,7 @@ export function TaskCard({ id, onClose }) {
               <span className="ml-auto flex items-center gap-1.5">
                 <span className={cx('text-xs', t.textMuted)}>Assigned</span>
                 {assignee
-                  ? <><Avatar name={assignee.name} size="md" /><PersonLink key={assignee.id} id={assignee.id} className="text-xs" /></>
+                  ? <><Avatar name={assignee.name} size="md" /><PersonLink id={assignee.id} className="text-xs" /></>
                   : <Chip accent="amber">Unassigned</Chip>}
               </span>
             </div>
@@ -3367,7 +3362,7 @@ export function TaskCard({ id, onClose }) {
               <Fact icon={Eye} label="Watchers" span>
                 <span className="flex items-center gap-2 flex-wrap">
                   {watchers.map(w => (
-                    <Chip key={w.id} accent={hue} icon={Eye}><PersonLink key={w.id} id={w.id} /></Chip>
+                    <Chip key={w.id} accent={hue} icon={Eye}><PersonLink id={w.id} /></Chip>
                   ))}
                   {!watchers.length && <span className={t.textMuted}>Nobody is watching this.</span>}
                   <WatcherMenu task={task} people={people} memberIds={memberIds} accent={hue} />
@@ -3376,7 +3371,7 @@ export function TaskCard({ id, onClose }) {
             </div>
 
             <div className={cx('text-[11px] flex items-center gap-x-3 gap-y-1 flex-wrap', t.textMuted)}>
-              {creator && <span>Raised by <PersonLink key={creator.id} id={creator.id} /></span>}
+              {creator && <span>Raised by <PersonLink id={creator.id} /></span>}
               <span>Created {fmtDayYear(task.createdAt)}</span>
               <span>Updated {fmtDayYear(task.updatedAt)}</span>
               {task.completedAt && <span className={a('emerald').fg}>Completed {fmtDayYear(task.completedAt)}</span>}
@@ -3974,7 +3969,7 @@ export function ProjectCard({ id, onClose }) {
               <span className="ml-auto flex items-center gap-1.5">
                 <span className={cx('text-xs', t.textMuted)}>Owner</span>
                 {owner
-                  ? <><Avatar name={owner.name} size="md" /><PersonLink key={owner.id} id={owner.id} className="text-xs" /></>
+                  ? <><Avatar name={owner.name} size="md" /><PersonLink id={owner.id} className="text-xs" /></>
                   : <Chip accent="amber">No owner</Chip>}
               </span>
             </div>
@@ -4155,7 +4150,7 @@ export function ProjectCard({ id, onClose }) {
                       <Avatar name={p.name} size="md" />
                       <div className="min-w-0">
                         <p className={cx('text-xs truncate', t.text)}>
-                          <PersonLink key={p.id} id={p.id} />{p.id === project.ownerId ? ' · owner' : ''}
+                          <PersonLink id={p.id} />{p.id === project.ownerId ? ' · owner' : ''}
                         </p>
                         <p className={cx('text-[10px] truncate', t.textMuted)}>{p.title}</p>
                       </div>

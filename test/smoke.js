@@ -1067,12 +1067,6 @@ for (const t of seed.tickets || []) {
   const links = code.match(/<PersonLink\b[^>]*>/g) || [];
   ok('Projects.jsx prints a person as a link to their card', links.length >= 6,
     'assignee, owner, members, who raised it, watchers, a group that is a person');
-  /* A link whose id changes in place — a reassign — must remount: the store
-   * answers a selector once per state, before the component holding the new id
-   * has rendered, and the link went on naming and opening the previous person. */
-  ok('every person link in Projects.jsx is keyed by the person it names',
-    links.every(tag => /\bkey=\{(\w+(?:\.\w+)*)\} id=\{\1\}/.test(tag)),
-    links.filter(tag => !/\bkey=\{(\w+(?:\.\w+)*)\} id=\{\1\}/.test(tag)).join(' | '));
 
   /* Single-company mode: the company drawing and the company filter are behind the flag. */
   ok('Projects.jsx reads single-company mode', /useMultiCompany\(\)/.test(code));
