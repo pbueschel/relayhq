@@ -20,15 +20,18 @@ import {
   Modal, Menu, MenuItem, MenuLabel, FilterPill,
   LensBar, SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
-  CONTROL_H, CONTROL_R, useDismiss,
+  useDismiss,
 } from '@/ds';
 import { useStore, patchIn, addTo, selfOrgId, uid, nowISO, NOW } from '@/store/store.js';
-import { navigate } from '@/lib/router.js';
-import { canDecide, decide, progress, startApproval, matchingPolicies } from '@/lib/approvals.js';
+import { navigate, openCard } from '@/lib/router.js';
+import { canDecide, progress, startApproval, matchingPolicies } from '@/lib/approvals.js';
 import { raiseServiceRequest, nextTicketKey } from '@/lib/servicerequest.js';
 import { resolveSlaPolicy } from '@/lib/sla.js';
 import { RUNG, TYPE_LABEL, canSee, grantCellOf } from '@/lib/grants.js';
 import { readsBy, creditOf } from '@/lib/reads.js';
+import { useMultiCompany } from '@/lib/tenancy.js';
+import { CardMissing } from '@/cards/CardHost.jsx';
+import { ApprovalsPanel, ApprovalNotice, decideApproval, ViewPick } from '@/views/Approvals.jsx';
 import { LOC } from '@/store/seed/ids.js';
 
 /**
@@ -39,7 +42,22 @@ import { LOC } from '@/store/seed/ids.js';
  * training they have been assigned. v1 kept these on four screens, which meant
  * the honest answer to "what do I do next?" lived in nobody's head.
  *
- * TWO DETAIL MODALS, ONE SHELL, DELIBERATELY DIFFERENT INSIDES:
+ * THREE CLICKS, IN PLACE (Phil, 2026-11-27; docs/playbooks/phase3-build.md):
+ *   1. the nav bar          My Workspace
+ *   2. the menu             Everything · Tickets · Tasks · Approvals · Learning · Time
+ *                           — `#/workspace/<menu>`, and the bare address is Everything
+ *   3. a row                opens that record's CARD over this desk: `?card=kind:id`
+ * The desk mounts no record itself. A row calls `openCard`; the card frame
+ * (src/cards/CardHost.jsx) mounts the card over whatever page asked, and every
+ * link inside a card opens the next one in the same frame. Nothing reached from
+ * here leaves here — an approval row used to drop the reader in the Approvals
+ * module and a training row on the course builder, and Close did not come back.
+ *
+ * This file exports the ticket card (`TicketCard`) and, until the shared task
+ * card in Projects.jsx lands, the old task card as `LegacyTaskCard`. The
+ * Approvals menu is `ApprovalsPanel` from Approvals.jsx: one inbox, not two.
+ *
+ * TWO DETAIL CARDS, ONE SHELL, DELIBERATELY DIFFERENT INSIDES:
  *   · A TICKET is an inbound request from a person. It has a requester with a
  *     profile (internal employee OR external customer contact), an SLA clock
  *     driven by that customer's plan, and a conversation. It cannot be broken
@@ -82,9 +100,11 @@ const KIND_META = {
 
 const KIND_ORDER = ['ticket', 'approval', 'task', 'projectTask', 'learning'];
 
-// `scopeNoun` is what the in-page search calls the set it is searching.
+/* THE MENU — click two, and the only control that changes which list is showing.
+ * Its value is the second segment of the address and nothing else ever is.
+ * `scopeNoun` is what the in-page search calls the set it is searching. */
 const LENSES = [
-  { value: 'all', scopeNoun: 'items',       label: 'Everything', icon: Layers,        accent: 'purple', kinds: KIND_ORDER },
+  { value: 'everything', scopeNoun: 'items',  label: 'Everything', icon: Layers,        accent: 'purple', kinds: KIND_ORDER },
   { value: 'tickets', scopeNoun: 'tickets',   label: 'Tickets',    icon: Inbox,         accent: 'rose',   kinds: ['ticket'] },
   { value: 'tasks', scopeNoun: 'tasks',     label: 'Tasks',      icon: CheckSquare,   accent: 'teal',   kinds: ['task', 'projectTask'] },
   { value: 'approvals', scopeNoun: 'approvals', label: 'Approvals',  icon: Stamp,         accent: 'amber',  kinds: ['approval'] },
@@ -119,17 +139,21 @@ const LOCATION_NAMES = {
  * The link types this view can draw and open. A type NOT in this map is drawn as
  * unresolved rather than falling back to `ticket` — see `LinkedItems`.
  *
+ * `card` is the kind the card frame opens (src/cards/registry.js). It was
+ * `section` — the module to navigate to — which is how a linked problem took
+ * the reader out of the ticket and into Problems with no way back.
+ *
  * `asset` is the base entry for both halves of the estate; a unit and a licence
- * are different entities living on different tabs, so `assetView()` refines it
- * from the record itself.
+ * are different entities drawn differently, so `assetView()` refines it from
+ * the record itself. They are one card kind.
  */
 const LINK_META = {
-  problem:  { label: 'Problem',  accent: 'fuchsia', icon: AlertOctagon,      section: 'problems' },
-  change:   { label: 'Change',   accent: 'orange',  icon: GitBranch,         section: 'changes' },
-  ticket:   { label: 'Ticket',   accent: 'rose',    icon: Inbox,             section: 'workspace' },
-  approval: { label: 'Approval', accent: 'amber',   icon: Stamp,             section: 'approvals' },
-  task:     { label: 'Task',     accent: 'teal',    icon: CheckSquare,       section: 'workspace' },
-  asset:    { label: 'Asset',    accent: 'cyan',    icon: MonitorSmartphone, section: 'assets' },
+  problem:  { label: 'Problem',  accent: 'fuchsia', icon: AlertOctagon,      card: 'problem' },
+  change:   { label: 'Change',   accent: 'orange',  icon: GitBranch,         card: 'change' },
+  ticket:   { label: 'Ticket',   accent: 'rose',    icon: Inbox,             card: 'ticket' },
+  approval: { label: 'Approval', accent: 'amber',   icon: Stamp,             card: 'approval' },
+  task:     { label: 'Task',     accent: 'teal',    icon: CheckSquare,       card: 'task' },
+  asset:    { label: 'Asset',    accent: 'cyan',    icon: MonitorSmartphone, card: 'asset' },
 };
 
 const SLASH_BLOCKS = [
@@ -145,23 +169,66 @@ const DONE_GROUPS = ['done', 'closed'];
 const PAUSED_STATUSES = ['pending', 'on_hold'];
 
 /**
- * Deep links into this view arrive in three shapes, because three different
- * places in the app build them:
+ * THE ADDRESS. `#/workspace/<menu>` names the page and `?card=kind:id` the card
+ * open over it — the second segment is only ever the menu.
+ *
+ * It used to be four other things as well, because a record was opened from a
+ * path segment and three different places built that path:
  *   #/workspace/ticket/<id>   — this view's own links and the approval targets
  *   #/workspace/tickets/<id>  — ⌘K search, the activity feed, the portal receipt
- *   #/workspace/<id>          — anything that links a record without naming a tab,
- *                               which the router reads into `sub`
- * Accepting only the first spelling meant a link that exists in the shipped app
- * opened an empty desk. All three are accepted here rather than renamed in five
- * other modules, because this view is the one that has to be right.
+ *   #/workspace/task/<id>, #/workspace/tasks/<id>
+ *   #/workspace/<id>          — anything that linked a record without naming a tab
+ * Those addresses are in shared links and in five other modules, so they still
+ * work: the desk rewrites each to the page plus its card (see `oldAddress`).
  */
+const MENU_VALUES = LENSES.map(l => l.value);
 const TICKET_SUBS = ['ticket', 'tickets'];
 const TASK_SUBS = ['task', 'tasks'];
 
-/* A lens is also an address. `#/workspace/time` opens the Time lens, which is
- * what makes the roll-up linkable from anywhere that has a reason to send
- * somebody to it — and what lets a gate assert it renders. */
-const LENS_SUBS = ['all', 'tickets', 'tasks', 'approvals', 'learning', 'time'];
+/** The address of a menu, with a card over it when one is named. */
+function deskHref(menu, card) {
+  const page = menu && menu !== 'everything' ? `#/workspace/${menu}` : '#/workspace';
+  return card ? `${page}?card=${card}` : page;
+}
+
+/** Rewrite the address in place — Back must not walk into the old spelling and bounce. */
+function replaceAddress(next) {
+  if (window.location.hash !== next) window.location.replace(next);
+}
+
+/**
+ * What an old record address should have been, or null when the address is
+ * already a page. Pure, so the rule is in one place and can be read off.
+ *
+ *   ticket/<id> · tickets/<id> · task/<id> · tasks/<id> · <menu>/<id> · <id>
+ *
+ * The plural spellings were also menus, so they keep their menu behind the
+ * card; the singular ones never named one and land on Everything. An id is
+ * looked up as BOTH kinds — `tickets/<a task id>` used to open nothing at all.
+ * A named kind with an id nobody has still opens its card, which says so.
+ */
+function oldAddress(sub, third, data) {
+  if (!sub) return null;
+  const menu = sub === 'all' ? 'everything' : (MENU_VALUES.includes(sub) ? sub : null);
+  const named = !!menu || TICKET_SUBS.includes(sub) || TASK_SUBS.includes(sub);
+  const recordId = third || (named ? null : sub);
+  if (!recordId) return sub === 'all' ? deskHref('everything') : null;
+
+  const ticket = (data.tickets || []).find(x => x.id === recordId || x.key === recordId) || null;
+  const task = (data.tasks || []).find(x => x.id === recordId) || null;
+  /* Nothing ever built `#/workspace/approvals/<id>`, but it is the address a
+   * person would guess for a request now that the inbox lives here. */
+  const approval = !ticket && !task && (data.approvals || []).some(x => x.id === recordId);
+  if (approval) return deskHref(menu || 'approvals', `approval:${recordId}`);
+  /* A bare word that names no record is not a record address. The desk shows
+   * Everything and leaves the address alone rather than opening a card that
+   * guesses at a kind. */
+  if (!named && !ticket && !task) return null;
+  const wantsTask = TASK_SUBS.includes(sub);
+  const kind = wantsTask ? (task || !ticket ? 'task' : 'ticket') : (ticket || !task ? 'ticket' : 'task');
+  const id = kind === 'ticket' ? (ticket?.id || recordId) : recordId;
+  return deskHref(menu || 'everything', `${kind}:${id}`);
+}
 
 /* ==================================================================== *
  * THE COMPANY DIMENSION
@@ -225,6 +292,12 @@ function accessFor(data, orgId, kind) {
   const self = !!orgId && orgId === data.settings?.selfOrgId;
   const type = GRANT_TYPE_FOR_KIND[kind] || null;
   if (self || !org) return { org, self: true, level: 'work', type, by: null, at: null };
+  /* SINGLE-COMPANY MODE (src/lib/tenancy.js). The grant grid is part of the
+   * multi-company layer and is switched off with it: an organisation here is a
+   * CUSTOMER — a requester with a plan and an SLA — not a client company that
+   * consents to how much of its desk we may work. So a customer's ticket is
+   * simply ours to answer. `self` stays false: the row still names whose it is. */
+  if (data.settings?.multiCompany !== true) return { org, self: false, level: 'work', type: null, by: null, at: null };
   if (!type) return { org, self: false, level: 'work', type: null, by: null, at: null };
   /* The rung comes from the shared selector, never from a second read of
    * `org.grants` — one question, one answer, on every screen that asks it. */
@@ -927,11 +1000,22 @@ function isWorkKind(item) {
 function matchesAssignment(item, values, meId) {
   if (!values || values.length === 0) return true;
   return values.some(v => {
-    if (v === 'mine') {
-      if (item.kind === 'approval') return (item.approverIds || []).includes(meId);
-      return item.assigneeId === meId;
-    }
     if (v === 'created') return item.ownerId === meId;
+    /* AN APPROVAL HAS NO ASSIGNEE — it has a stage, and people on it. "Mine"
+     * is therefore "mine to decide right now", which is exactly the Approvals
+     * menu's "Awaiting me": the desk and the inbox used to count this two ways
+     * (anyone named on the stage, decided or not, versus canDecide) and showed
+     * different numbers for one person's one queue. The other three follow
+     * from the same reading — nobody resolved, or somebody who is not me. */
+    if (item.kind === 'approval') {
+      const live = item.status === 'awaiting';
+      const mine = isDecidable(item.record, meId);
+      if (v === 'mine') return mine;
+      if (v === 'unassigned') return live && (item.approverIds || []).length === 0;
+      if (v === 'others') return live && !mine && (item.approverIds || []).length > 0;
+      return false;
+    }
+    if (v === 'mine') return item.assigneeId === meId;
     if (v === 'unassigned') return !item.assigneeId;
     if (v === 'others') return !!item.assigneeId && item.assigneeId !== meId;
     return false;
@@ -970,35 +1054,18 @@ const BUCKET_ORDER = ['overdue', 'today', 'week', 'later', 'nodate'];
  * Grouping is now its own state, so both readings survive and neither is
  * implied by which lens you happen to be on.
  */
+/* The control is a `ViewPick` in the filter row ("Group · Due date"). It used
+ * to be one button that CYCLED through its three values — the only choice in
+ * the header that was neither a segmented control nor a menu, and one where
+ * the third value cost two presses and the others were invisible until met. */
 const GROUP_MODES = [
   { value: 'due',     label: 'Due date', icon: Clock },
   { value: 'kind',    label: 'Type',     icon: Layers },
   /* A cross-company desk needs to be readable one company at a time without
-   * becoming a mode: grouping does it, and the rows never leave the list. */
-  { value: 'company', label: 'Company',  icon: Building2 },
+   * becoming a mode: grouping does it, and the rows never leave the list.
+   * `multiCompany` — it is not offered on a desk that shows one company. */
+  { value: 'company', label: 'Company',  icon: Building2, multiCompany: true },
 ];
-
-function GroupByToggle({ value, onChange, accent = 'teal' }) {
-  const { t, a } = useTheme();
-  const c = a(accent);
-  const i = Math.max(0, GROUP_MODES.findIndex(m => m.value === value));
-  const mode = GROUP_MODES[i];
-  const next = GROUP_MODES[(i + 1) % GROUP_MODES.length];
-  const Icon = mode.icon;
-  return (
-    <button
-      onClick={() => onChange(next.value)}
-      title={`Grouped by ${mode.label.toLowerCase()} — switch to ${next.label.toLowerCase()}`}
-      aria-label={`Grouping: ${mode.label}. Switch to ${next.label}.`}
-      className={cx('flex items-center gap-1.5 px-2.5 border transition-colors flex-shrink-0',
-        CONTROL_H, CONTROL_R, t.bgInput, t.borderLight, t.textSecondary)}
-    >
-      <Icon size={ICON.base} className={c.fg} />
-      {/* Shows its VALUE, not a bare category — same rule the filters follow. */}
-      <span className="text-xs whitespace-nowrap">Group · {mode.label}</span>
-    </button>
-  );
-}
 
 function sortItems(a, b) {
   if (a.overdue !== b.overdue) return a.overdue ? -1 : 1;
@@ -1017,26 +1084,47 @@ function sortItems(a, b) {
  * THE READINESS STRIP — five derived counts, one basis, each a switch
  * ==================================================================== */
 
-/** The work-item basis: what is late, silent, urgent, stalled or untouchable. */
+/** The work-item basis: what is late, about to be, silent, urgent, stalled or untouchable. */
 const FOCUS_TESTS = {
   breached:   (i) => i.kind === 'ticket' && i.slaState === 'breached',
+  at_risk:    (i) => i.kind === 'ticket' && i.slaState === 'at_risk',
   unanswered: (i) => i.kind === 'ticket' && !i.record?.firstResponseAt && !i.done,
   urgent:     (i) => i.kind === 'ticket' && i.priority === 'urgent' && !i.done,
   waiting:    (i) => i.kind === 'ticket' && i.status === 'pending',
   readonly:   (i) => i.kind === 'ticket' && i.accessLevel === 'read',
 };
 
-function ticketStripTiles(desk, now) {
-  const tickets = desk.filter(i => i.kind === 'ticket');
+/* The fifth tile on a single-company desk. "Read-only" is a rung of the grant
+ * grid; with that layer off no ticket can be read-only, and a tile that cannot
+ * vary is furniture. The clock that is about to breach is the count this strip
+ * was missing and the one a person reading their own queue acts on next. */
+const AT_RISK_TILE = { id: 'at_risk', label: SLA_STATE.at_risk.label, accent: 'orange', icon: Timer };
+
+/**
+ * `rows` IS THE LIST THE READER IS LOOKING AT — every filter applied, the tile
+ * itself excepted. So a tile's number is the number of rows pressing it shows.
+ *
+ * It was the whole desk, counted before the default "Assigned to me" filter the
+ * list applies: "Breached 6" opened 2 rows and "Read-only 2" opened none
+ * (audit 2026-11-27, §4.4 — confirmed in Chrome). A count that the list behind
+ * it contradicts teaches the reader to stop reading the strip.
+ */
+function ticketStripTiles(rows, now, multiCompany) {
+  const tickets = rows.filter(i => i.kind === 'ticket');
   const n = (id) => tickets.filter(i => FOCUS_TESTS[id](i, now)).length;
   return [
     { id: 'breached',   label: 'Breached',              value: n('breached'),   accent: 'red',     icon: AlertTriangle },
     { id: 'unanswered', label: 'Never answered',        value: n('unanswered'), accent: 'rose',    icon: MessageSquare },
     { id: 'urgent',     label: 'Urgent',                value: n('urgent'),     accent: 'amber',   icon: AlertCircle },
     { id: 'waiting',    label: 'Waiting on the customer', value: n('waiting'),  accent: 'slate',   icon: Pause },
-    { id: 'readonly',   label: 'Read-only',             value: n('readonly'),   accent: 'gray',    icon: Lock },
+    multiCompany
+      ? { id: 'readonly', label: 'Read-only',           value: n('readonly'),   accent: 'gray',    icon: Lock }
+      : { ...AT_RISK_TILE, value: n('at_risk') },
   ];
 }
+
+/** The pills the Time menu carries. Every other filter belongs to the work menus. */
+const TIME_FILTERS = ['person', 'chargeable', 'period'];
 
 /** The entry basis: what an hour is missing before anybody could bill it. */
 const ENTRY_FOCUS_TESTS = {
@@ -1047,12 +1135,13 @@ const ENTRY_FOCUS_TESTS = {
   on_breach:      (e, ticket, ctx) => !!ctx?.breached?.has(ticket?.id),
 };
 
-function timeStripTiles(data, desk, deskEntries, now) {
+/** `entries` is the entry list on screen, every filter applied but the tile — see `ticketStripTiles`. */
+function timeStripTiles(data, desk, entries, now) {
   const ctx = {
     selfId: data.settings?.selfOrgId || null,
     breached: new Set(desk.filter(i => i.slaState === 'breached').map(i => i.id)),
   };
-  const n = (id) => deskEntries.filter(r => ENTRY_FOCUS_TESTS[id](r.entry, r.ticket, ctx)).length;
+  const n = (id) => entries.filter(r => ENTRY_FOCUS_TESTS[id](r.entry, r.ticket, ctx)).length;
   return [
     { id: 'on_breach',      label: 'On a breaching ticket',  value: n('on_breach'),      accent: 'red',     icon: AlertTriangle },
     { id: 'no_contract',    label: 'No agreement to bill',   value: n('no_contract'),    accent: 'amber',   icon: FileSignature },
@@ -1284,9 +1373,13 @@ function TimeEntryRow({ entry, data, onOpen, action }) {
           <Chip accent={entry.billable ? 'emerald' : 'slate'} icon={entry.billable ? Coins : Ban}>
             {entry.billable ? 'Chargeable' : 'Not chargeable'}
           </Chip>
+          {/* IN `meta`, NOT `actions`. ListRow's actions slot is invisible until
+              the row is hovered, and changing whether an hour is chargeable is a
+              money decision — a control nobody can see is one nobody finds on a
+              touch screen or with a keyboard (audit 2026-11-27). */}
+          {action}
         </>
       }
-      actions={action}
     />
   );
 }
@@ -1303,7 +1396,15 @@ function TimeCompanyRow({ row, t }) {
     ? ['—', '—']
     : [fmtMins(row.totals.logged), fmtMins(row.totals.chargeable)];
   return (
-    <div className="flex items-center gap-3 px-4 py-2.5">
+    /* A company's hours used to be a dead row: no way from the total to the
+     * company it was a total for. It opens the company's card over the desk. */
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => openCard('company', row.org.id)}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCard('company', row.org.id); } }}
+      className={cx('flex items-center gap-3 px-4 py-2.5 cursor-pointer', t.bgHover)}
+    >
       <Monogram org={row.org} size={22} />
       <div className="flex-1 min-w-0">
         <p className={cx('text-sm font-medium truncate', t.text)}>{row.org.name}</p>
@@ -1347,7 +1448,13 @@ function TimeCompanyRow({ row, t }) {
   );
 }
 
-function TimeDesk({ rows, data, companies, now }) {
+/**
+ * `multiCompany` off: there is no "By company" roll-up and no monogram — the
+ * desk shows one company. The entries stay, customer tickets included: a
+ * customer is a requester, and the time spent answering one is this desk's own
+ * labour whether or not anything bills for it.
+ */
+function TimeDesk({ rows, data, companies, now, multiCompany }) {
   const { t } = useTheme();
   const selfId = data.settings?.selfOrgId || null;
   const all = data.timeEntries || [];
@@ -1399,7 +1506,7 @@ function TimeDesk({ rows, data, companies, now }) {
     for (const task of data.tasks || []) {
       const project = (data.projects || []).find(p => p.id === task.projectId) || null;
       const key = project?.id || 'personal';
-      const bucket = map.get(key) || { name: project?.name || 'Personal tasks', tasks: 0, estimate: 0, tracked: 0, unattributed: 0 };
+      const bucket = map.get(key) || { id: project?.id || null, name: project?.name || 'Personal tasks', tasks: 0, estimate: 0, tracked: 0, unattributed: 0 };
       bucket.tasks += 1;
       bucket.estimate += Number(task.estimateHours) || 0;
       bucket.tracked += Number(task.timeSpentHours) || 0;
@@ -1430,7 +1537,7 @@ function TimeDesk({ rows, data, companies, now }) {
           <div className={cx('divide-y', t.divideSoft)}>
             {gate.map(({ ticket, sla, org }) => (
               <div key={ticket.id} className="flex items-center gap-3 px-4 py-2.5">
-                <Monogram org={org} size={20} />
+                {multiCompany && <Monogram org={org} size={20} />}
                 <div className="flex-1 min-w-0">
                   <p className={cx('text-sm truncate', t.text)}>
                     <span className="font-mono text-xs mr-1.5">{ticket.key}</span>{ticket.title}
@@ -1439,7 +1546,7 @@ function TimeDesk({ rows, data, companies, now }) {
                     {`Breached ${fmtDur(sla.resolution.deltaMs)} ago and nothing has been logged against it.`}
                   </p>
                 </div>
-                <Button variant="ghost" size="xs" onClick={() => navigate('workspace', 'ticket', ticket.id)}>
+                <Button variant="ghost" size="xs" onClick={() => openCard('ticket', ticket.id)}>
                   Open
                 </Button>
               </div>
@@ -1467,22 +1574,24 @@ function TimeDesk({ rows, data, companies, now }) {
         </Panel>
       )}
 
-      <Panel
-        icon={Building2}
-        accent="lime"
-        title="By company"
-        subtitle={joinDots([
-          `${companies.length} companies`,
-          `${grand.count} entries`,
-          `${fmtMins(grand.logged)} logged`,
-          `${fmtMins(grand.chargeable)} chargeable`,
-          'no rate is applied',
-        ])}
-      >
-        <div className={cx('divide-y', t.divideSoft)}>
-          {table.map(row => <TimeCompanyRow key={row.org.id} row={row} t={t} />)}
-        </div>
-      </Panel>
+      {multiCompany && (
+        <Panel
+          icon={Building2}
+          accent="lime"
+          title="By company"
+          subtitle={joinDots([
+            `${companies.length} companies`,
+            `${grand.count} entries`,
+            `${fmtMins(grand.logged)} logged`,
+            `${fmtMins(grand.chargeable)} chargeable`,
+            'no rate is applied',
+          ])}
+        >
+          <div className={cx('divide-y', t.divideSoft)}>
+            {table.map(row => <TimeCompanyRow key={row.org.id} row={row} t={t} />)}
+          </div>
+        </Panel>
+      )}
 
       <Section title="Entries" hint={`${rows.length} of ${all.length} · newest first`}>
         {byTicket.length === 0 ? (
@@ -1492,9 +1601,14 @@ function TimeDesk({ rows, data, companies, now }) {
             {byTicket.map(({ ticket, entries, totals }) => (
               <div key={ticket.id}>
                 <div className="flex items-center gap-2 mb-1.5 px-0.5">
-                  <Monogram org={companyOf(data, ticket.orgId)} size={18} />
+                  {multiCompany && <Monogram org={companyOf(data, ticket.orgId)} size={18} />}
                   <GroupLabel>{ticket.key}</GroupLabel>
                   <span className={cx('text-xs truncate max-w-[26rem]', t.textSecondary)}>{ticket.title}</span>
+                  {/* One company on the desk, so no monogram — but a customer's
+                      ticket still says whose it is. */}
+                  {!multiCompany && ticket.orgId !== selfId && companyOf(data, ticket.orgId) && (
+                    <span className={cx('text-[11px] truncate max-w-[12rem]', t.textMuted)}>{companyOf(data, ticket.orgId).name}</span>
+                  )}
                   <span className={cx('text-[11px] tabular-nums', t.textMuted)}>
                     {`${fmtMins(totals.logged)} · ${fmtMins(totals.chargeable)} chargeable`}
                   </span>
@@ -1506,7 +1620,7 @@ function TimeDesk({ rows, data, companies, now }) {
                       key={entry.id}
                       entry={entry}
                       data={data}
-                      onOpen={() => navigate('workspace', 'ticket', ticket.id)}
+                      onOpen={() => openCard('ticket', ticket.id)}
                     />
                   ))}
                 </div>
@@ -1524,7 +1638,17 @@ function TimeDesk({ rows, data, companies, now }) {
       >
         <div className={cx('divide-y', t.divideSoft)}>
           {projects.map(p => (
-            <div key={p.name} className="flex items-center gap-3 px-4 py-2.5">
+            /* A project's hours lead to the project. The row was a plain div —
+               a total with no way to what it totals. Personal tasks have no
+               project, so that one row stays a fact. */
+            <div
+              key={p.name}
+              role={p.id ? 'button' : undefined}
+              tabIndex={p.id ? 0 : undefined}
+              onClick={p.id ? () => openCard('project', p.id) : undefined}
+              onKeyDown={p.id ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCard('project', p.id); } } : undefined}
+              className={cx('flex items-center gap-3 px-4 py-2.5', p.id && cx('cursor-pointer', t.bgHover))}
+            >
               <div className="flex-1 min-w-0">
                 <p className={cx('text-sm truncate', t.text)}>{p.name}</p>
                 <p className={cx('text-xs truncate', t.textMuted)}>
@@ -1548,9 +1672,16 @@ function TimeDesk({ rows, data, companies, now }) {
   );
 }
 
-export default function Workspace({ route }) {
-  const { t } = useTheme();
-  const data = useStore(s => ({
+/**
+ * The slice the desk and its cards read.
+ *
+ * One selector, because the card frame mounts a card OUTSIDE the desk: the
+ * ticket card can open over Problems or over a search result, where no desk is
+ * mounted to hand it props. It reads the same slice the desk reads, so the two
+ * cannot disagree about a record.
+ */
+function useDeskData() {
+  return useStore(s => ({
     currentUser: s.currentUser,
     tickets: s.tickets,
     tasks: s.tasks,
@@ -1590,14 +1721,26 @@ export default function Workspace({ route }) {
      * ticket it raises can only carry a company if the slice supplies it. */
     settings: s.settings,
   }));
+}
+
+export default function Workspace({ route }) {
+  const { t } = useTheme();
+  const data = useDeskData();
+  /* false in the evaluation build: one company, and its customers. `?mc=1`
+   * turns the multi-company layer back on (src/lib/tenancy.js). */
+  const multiCompany = useMultiCompany();
 
   const meId = data.currentUser?.id || null;
   const now = NOW;
   const selfId = data.settings?.selfOrgId || null;
 
+  /* THE MENU IS THE ADDRESS, read on every render. It used to be component
+   * state that the address could only overwrite when it named a lens, so the
+   * sidebar's My Workspace button and Back to `#/workspace` both left the
+   * previous lens on screen under an address that said Everything. */
   const routeSub = route?.sub || null;
-  const [lens, setLens] = useState(() => (LENS_SUBS.includes(routeSub) ? routeSub : 'all'));
-  useEffect(() => { if (LENS_SUBS.includes(routeSub)) setLens(routeSub); }, [routeSub]);
+  const routeThird = route?.id || null;
+  const lens = MENU_VALUES.includes(routeSub) ? routeSub : 'everything';
   const [creating, setCreating] = useState(null);
 
   /* One header state: the multi-select values and the in-page query. There is no
@@ -1608,6 +1751,25 @@ export default function Workspace({ route }) {
   const [groupBy, setGroupBy] = useState('due');
   /* The readiness strip's switch. It is a filter, so it clears with the rest. */
   const [focus, setFocus] = useState(null);
+  /* What a decision taken from a row did. The row may leave the list. */
+  const [flash, setFlash] = useState(null);
+  useEffect(() => { setFlash(null); }, [lens]);
+
+  /* OLD ADDRESSES STILL OPEN THE RIGHT CARD. `#/workspace/ticket/<id>` and its
+   * four siblings are rewritten to the page plus `?card=` — see `oldAddress`. */
+  useEffect(() => {
+    if (routeSub === 'contacts') {
+      /* A contact is a requester, not a record with a card. Search sends a
+       * contact hit here; the address used to open nothing and say nothing.
+       * It now shows what the desk knows about that person: their tickets. */
+      const contact = (data.contacts || []).find(c => c.id === routeThird) || null;
+      if (contact) { setFilters({}); setFocus(null); setSearch(contact.name); }
+      replaceAddress(deskHref(contact ? 'tickets' : 'everything'));
+      return;
+    }
+    const next = oldAddress(routeSub, routeThird, data);
+    if (next) replaceAddress(next);
+  }, [routeSub, routeThird, data.tickets, data.tasks, data.approvals, data.contacts]);
 
   /* Every company, the operator's own included and never special-cased: it
    * sorts with everybody else and appears in the same pill. */
@@ -1639,15 +1801,19 @@ export default function Workspace({ route }) {
   const readable = useMemo(() => items.filter(i => GRANT_RANK[i.access.level] >= GRANT_RANK.read), [items]);
   const counted = useMemo(() => items.filter(i => i.access.level === 'count'), [items]);
 
-  /* The desk: everything the company scope admits, before any other filter.
-     The strip counts over this, so a tile does not move when you press it. */
+  /* The desk: everything the company scope admits, before any other filter. */
   const desk = useMemo(
     () => readable.filter(i => passes(filters.company, i.orgId)),
     [readable, filters.company],
   );
 
-  /* Everything except the lens — so the lens counts reflect the other filters. */
-  const preLens = useMemo(() => {
+  const onTime = lens === 'time';
+  const activeLens = LENSES.find(l => l.value === lens) || LENSES[0];
+
+  /* The filters and the search — everything that narrows the list EXCEPT the
+   * menu and the strip's tile. The strip counts over this, so a tile's number
+   * is the number of rows pressing it will show. */
+  const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return desk.filter(item => {
       if (!passes(filters.access, item.accessLevel)) return false;
@@ -1657,12 +1823,37 @@ export default function Workspace({ route }) {
       if (!passes(filters.priority, item.priority)) return false;
       if (!passes(filters.due, dueBucket(item, now))) return false;
       if (!passes(filters.sla, item.slaState)) return false;
-      if (focus && !FOCUS_TESTS[focus]?.(item, now)) return false;
       // Search layers ON TOP of the filters rather than replacing them.
       if (needle && !item.searchText.includes(needle)) return false;
       return true;
     });
-  }, [desk, filters, meId, search, now, focus]);
+  }, [desk, filters, meId, search, now]);
+
+  /* THE STRIP IS SHOWN WHERE ITS BASIS IS. Its five tiles count tickets, so it
+   * belongs to the two menus that list tickets; Time has its own five over
+   * entries. Under Tasks and Learning it used to print the tickets' numbers
+   * above a list with no tickets in it, and every tile opened nothing. A tile
+   * that is not on screen filters nothing — `focusTest` is null there, which
+   * also covers a tile id left over from the other basis. */
+  const hasTicketStrip = (l) => l.kinds.includes('ticket');
+  const focusTest = !onTime && hasTicketStrip(activeLens) ? (FOCUS_TESTS[focus] || null) : null;
+  const entryFocusTest = onTime ? (ENTRY_FOCUS_TESTS[focus] || null) : null;
+
+  /* What a menu will show on arrival, given the filters as they stand. */
+  const rowsFor = (l) => {
+    const rows = filtered.filter(item => l.kinds.includes(item.kind));
+    const test = hasTicketStrip(l) ? (FOCUS_TESTS[focus] || null) : null;
+    return test ? rows.filter(i => test(i, now)) : rows;
+  };
+
+  const inMenu = useMemo(
+    () => filtered.filter(item => activeLens.kinds.includes(item.kind)),
+    [filtered, activeLens],
+  );
+  const visible = useMemo(
+    () => (focusTest ? inMenu.filter(i => focusTest(i, now)) : inMenu).slice().sort(sortItems),
+    [inMenu, focusTest, now],
+  );
 
   /* ---- The time desk. An entry reaches its company through its ticket. ---- */
   const ticketById = useMemo(() => new Map((data.tickets || []).map(x => [x.id, x])), [data.tickets]);
@@ -1681,50 +1872,64 @@ export default function Workspace({ route }) {
     breached: new Set(desk.filter(i => i.slaState === 'breached').map(i => i.id)),
   }), [desk, selfId]);
 
-  const entryRows = useMemo(() => {
+  /* The entry list before its tile — what the Time strip counts over. */
+  const filteredEntries = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return deskEntries.filter(({ entry, ticket }) => {
       if (!passes(filters.person, entry.personId)) return false;
       if (!passes(filters.chargeable, entry.billable ? 'yes' : 'no')) return false;
       if (!passes(filters.period, monthKey(entry.at))) return false;
-      if (focus && !ENTRY_FOCUS_TESTS[focus]?.(entry, ticket, timeCtx)) return false;
       if (needle) {
         const hay = [entry.note, ticket.key, ticket.title, personName(data, entry.personId)].join(' ').toLowerCase();
         if (!hay.includes(needle)) return false;
       }
       return true;
     });
-  }, [deskEntries, filters, search, focus, data, timeCtx]);
+  }, [deskEntries, filters, search, data]);
 
-  const onTime = lens === 'time';
-  const activeLens = LENSES.find(l => l.value === lens) || LENSES[0];
-  const visible = useMemo(
-    () => preLens.filter(item => activeLens.kinds.includes(item.kind)).sort(sortItems),
-    [preLens, activeLens],
+  const entryRows = useMemo(
+    () => (entryFocusTest ? filteredEntries.filter(r => entryFocusTest(r.entry, r.ticket, timeCtx)) : filteredEntries),
+    [filteredEntries, entryFocusTest, timeCtx],
   );
 
+  /* THE MENU'S COUNTS are what each menu shows on arrival. Approvals is the
+   * one that does not follow this desk's filters: its panel has its own, and
+   * it opens on "Awaiting me" — so the badge is the number of requests waiting
+   * on your signature, which is that list. Two inboxes used to mean two
+   * different numbers here for one person's one queue. */
+  const awaitingMe = useMemo(
+    () => (data.approvals || []).filter(r => isDecidable(r, meId)).length,
+    [data.approvals, meId],
+  );
   const lensItems = LENSES.map(l => ({
     ...l,
-    count: l.value === 'time' ? deskEntries.length : preLens.filter(item => l.kinds.includes(item.kind)).length,
+    count: l.value === 'time' ? deskEntries.length
+      : l.value === 'approvals' ? awaitingMe
+        : rowsFor(l).length,
   }));
 
-  /* THE READINESS STRIP — five derived completeness counts over one stated
-   * basis, each a switch. Magnitudes and ratios live in the footer beneath. */
+  /* THE READINESS STRIP — five derived counts over the list on screen, each a
+   * switch. Magnitudes and ratios live in the line beneath. */
+  const showStrip = onTime || hasTicketStrip(activeLens);
   const stripTiles = useMemo(
-    () => (onTime ? timeStripTiles(data, desk, deskEntries, now) : ticketStripTiles(desk, now)),
-    [onTime, data, desk, deskEntries, now],
+    () => (onTime
+      ? timeStripTiles(data, desk, filteredEntries, now)
+      : ticketStripTiles(inMenu, now, multiCompany)),
+    [onTime, data, desk, filteredEntries, inMenu, now, multiCompany],
   );
 
   /* Sectioning follows the group-by control, never the lens. `sortItems` has
    * always ordered overdue-first then by due date, so the rows inside a section
    * were already right — only the section boundaries were wrong. */
+  const groupModes = GROUP_MODES.filter(m => multiCompany || !m.multiCompany);
+  const grouping = groupModes.some(m => m.value === groupBy) ? groupBy : 'due';
   const groups = useMemo(() => {
-    if (groupBy === 'company') {
+    if (grouping === 'company') {
       return companies
         .map(org => ({ id: org.id, label: org.name, rows: visible.filter(i => i.orgId === org.id) }))
         .filter(g => g.rows.length);
     }
-    if (groupBy === 'kind') {
+    if (grouping === 'kind') {
       return KIND_ORDER
         .map(kind => ({ id: kind, label: KIND_META[kind].plural, rows: visible.filter(i => i.kind === kind) }))
         .filter(g => g.rows.length);
@@ -1732,29 +1937,39 @@ export default function Workspace({ route }) {
     return BUCKET_ORDER
       .map(bucket => ({ id: bucket, label: BUCKET_LABEL[bucket], rows: visible.filter(i => dueBucket(i, now) === bucket) }))
       .filter(g => g.rows.length);
-  }, [visible, groupBy, now, companies]);
+  }, [visible, grouping, now, companies]);
 
-  const openSub = routeSub;
-  const namedSub = TICKET_SUBS.includes(openSub) || TASK_SUBS.includes(openSub) || LENS_SUBS.includes(openSub);
-  const openId = route?.id || (namedSub ? null : openSub) || null;
-  const ticketMatch = openId
-    ? (data.tickets || []).find(x => x.id === openId || x.key === openId) || null
-    : null;
-  const taskMatch = openId ? (data.tasks || []).find(x => x.id === openId) || null : null;
-  const openTicket = TASK_SUBS.includes(openSub) ? null : ticketMatch;
-  const openTask = (openTicket || TICKET_SUBS.includes(openSub)) ? null : taskMatch;
-
+  /* EVERY ROW OPENS A CARD OVER THE DESK. One kind of step, four kinds of
+   * record. The task card is the shared one in Projects.jsx; a training row
+   * opens the learner's course card — it used to land on the course BUILDER,
+   * in another module, with the outline editor open. */
   const openRecord = (item) => {
-    if (item.kind === 'ticket') { navigate('workspace', 'ticket', item.id); return; }
-    if (item.kind === 'task' || item.kind === 'projectTask') { navigate('workspace', 'task', item.id); return; }
-    if (item.kind === 'approval') { navigate('approvals', 'request', item.id); return; }
-    // Learning's course detail only opens on its `courses` tab — the singular
-    // spelling landed the reader on Curricula with nothing selected.
-    if (item.kind === 'learning' && item.courseId) { navigate('learning', 'courses', item.courseId); return; }
-    navigate('learning', 'my');
+    if (item.kind === 'ticket') { openCard('ticket', item.id); return; }
+    if (item.kind === 'task' || item.kind === 'projectTask') { openCard('task', item.id); return; }
+    if (item.kind === 'approval') { openCard('approval', item.id); return; }
+    if (item.kind === 'learning' && item.courseId) openCard('course', item.courseId);
   };
 
-  const clearFilters = () => { setFilters({}); setSearch(''); setFocus(null); };
+  /* Approve or Reject from a row: the same engine write the card makes, and a
+   * banner that says what it did — the row may have just left this list. */
+  const decideRow = (item, verdict) => {
+    const said = decideApproval(item.record, { approverId: meId, verdict, directory: data.directory });
+    if (said) setFlash(said);
+  };
+
+  /* THE BAR SHOWS, COUNTS AND CLEARS THE FILTERS THAT ARE ON IT. The work menus
+   * and Time carry different pills over one state object, and the bar used to
+   * be handed all of it: on Time, "Clear all" was lit by the desk's
+   * "Assigned to me" default — a filter with no pill on that screen and no
+   * effect on that list — and pressing it silently cleared the other menus.
+   * Company is the scope control and belongs to both. */
+  const onBar = (key) => key === 'company' || (onTime ? TIME_FILTERS.includes(key) : !TIME_FILTERS.includes(key));
+  const barFilters = Object.fromEntries(Object.entries(filters).filter(([key]) => onBar(key)));
+  const clearFilters = () => {
+    setFilters(f => Object.fromEntries(Object.entries(f).filter(([key]) => !onBar(key))));
+    setSearch('');
+    setFocus(null);
+  };
 
   /* Built from the records on screen, so a project's own columns appear here
    * under their real labels rather than as raw ids. */
@@ -1766,25 +1981,22 @@ export default function Workspace({ route }) {
 
   /* Counts are computed over the WHOLE desk, not the filtered view, so an option
    * tells you how many records exist rather than how many survive the filters you
-   * have already set — the latter reads as options vanishing as you work.
-   *
-   * BAND 2 IS EIGHT PILLS IN ONE ORDER: Company · Access · Queue · Status ·
-   * Priority · SLA · Assignment · Due. Company is first and never collapses,
-   * because on a cross-company desk it is the one filter that says which
-   * boundary you are inside. */
+   * have already set — the latter reads as options vanishing as you work. */
   const FILTER_DEFS = useMemo(() => {
     if (onTime) {
       const byPerson = optionCounts(deskEntries, r => r.entry.personId);
       const byMonth = optionCounts(deskEntries, r => monthKey(r.entry.at));
+      /* The Company pill is the multi-company layer's. One company, no pill. */
+      const byCompany = multiCompany ? [{
+        id: 'company', label: 'Company', icon: Building2,
+        options: companies.map(o => ({
+          value: o.id,
+          label: o.name,
+          count: (data.timeEntries || []).filter(e => ticketById.get(e.ticketId)?.orgId === o.id).length,
+        })),
+      }] : [];
       return [
-        {
-          id: 'company', label: 'Company', icon: Building2,
-          options: companies.map(o => ({
-            value: o.id,
-            label: o.name,
-            count: (data.timeEntries || []).filter(e => ticketById.get(e.ticketId)?.orgId === o.id).length,
-          })),
-        },
+        ...byCompany,
         {
           id: 'person', label: 'Person', icon: User,
           options: [...byPerson.entries()]
@@ -1812,7 +2024,8 @@ export default function Workspace({ route }) {
     const byPriority = optionCounts(desk, i => i.priority);
     const byDue = optionCounts(desk, i => dueBucket(i, now));
     const bySla = optionCounts(desk, i => i.slaState);
-    const count = (pred) => desk.filter(pred).length;
+    /* One reading of "assigned", for the option's count and for the list. */
+    const assigned = (v) => desk.filter(i => matchesAssignment(i, [v], meId)).length;
 
     /* NO `company` PILL AND NO `access` PILL, deliberately (Phil, 2026-08-26).
      *
@@ -1848,10 +2061,10 @@ export default function Workspace({ route }) {
       {
         id: 'assignment', label: 'Assignment', icon: User,
         options: [
-          { value: 'unassigned', label: 'Unassigned',        count: count(i => !i.assigneeId) },
-          { value: 'mine',       label: 'Assigned to me',    count: count(i => matchesAssignment(i, ['mine'], meId)) },
-          { value: 'others',     label: 'Assigned to others',count: count(i => !!i.assigneeId && i.assigneeId !== meId) },
-          { value: 'created',    label: 'Raised by me',      count: count(i => i.ownerId === meId) },
+          { value: 'unassigned', label: 'Unassigned',         count: assigned('unassigned') },
+          { value: 'mine',       label: 'Assigned to me',     count: assigned('mine') },
+          { value: 'others',     label: 'Assigned to others', count: assigned('others') },
+          { value: 'created',    label: 'Raised by me',       count: assigned('created') },
         ],
       },
       {
@@ -1859,7 +2072,7 @@ export default function Workspace({ route }) {
         options: BUCKET_ORDER.map(b => ({ value: b, label: BUCKET_LABEL[b], count: byDue.get(b) || 0 })),
       },
     ];
-  }, [onTime, desk, readable, deskEntries, companies, data, ticketById, statusOptions, meId, now]);
+  }, [onTime, desk, readable, deskEntries, companies, data, ticketById, statusOptions, meId, now, multiCompany]);
 
   /* The one `count`-level redaction line: a real number, no rows, and the
    * company named. A blank where the model forbids a row is how a reader comes
@@ -1876,22 +2089,73 @@ export default function Workspace({ route }) {
     return [...out.values()];
   }, [counted, filters.company]);
 
+  const deskTickets = desk.filter(i => i.kind === 'ticket').length;
+  const basisTickets = inMenu.filter(i => i.kind === 'ticket').length;
   const openCount = desk.filter(i => i.kind === 'ticket' && !i.done).length;
   const breachedCount = desk.filter(i => i.slaState === 'breached').length;
   const scopeNames = (filters.company || []).map(id => companyOf(data, id)?.name).filter(Boolean);
+
+  /* THE MENU — band 1 centre, and the address. */
+  const menu = (
+    <LensBar
+      items={lensItems}
+      value={lens}
+      onChange={(v) => navigate('workspace', v)}
+      inline
+    />
+  );
+  const primary = <NewMenu onCreate={setCreating} />;
+
+  /* What New makes. A record just created opens as its card, over this desk. */
+  const dialogs = (
+    <>
+      {creating === 'servicerequest' && (
+        <NewServiceRequestModal
+          data={data}
+          meId={meId}
+          onClose={() => setCreating(null)}
+          onCreated={(id) => { setCreating(null); openCard('ticket', id); }}
+        />
+      )}
+      {creating && creating !== 'servicerequest' && (
+        <NewRecordModal
+          kind={creating}
+          data={data}
+          meId={meId}
+          onClose={() => setCreating(null)}
+          onCreated={(kind, id) => { setCreating(null); openCard(kind, id); }}
+        />
+      )}
+    </>
+  );
+
+  /* ONE INBOX. The Approvals menu IS the approval inbox — the panel that used
+   * to be a module of its own. It draws the page: this module's header and
+   * menu, its own filter row and list. */
+  if (lens === 'approvals') {
+    return (
+      <>
+        <ApprovalsPanel
+          identity={{ icon: LayoutGrid, module: MODULE, title: 'My Workspace' }}
+          menu={menu}
+          primary={primary}
+        />
+        {dialogs}
+      </>
+    );
+  }
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       <ModuleHeader
         icon={LayoutGrid}
         module={MODULE}
-        /* BAND 1 LEFT — identity, then the scope control. The view control owns
-         * the centre, so a scope that drifted there would stop being an address. */
-        /* THE TITLE IS THE ADDRESS. The module's own name is on the rail and in
-         * the breadcrumb two inches away; what band 1 has to answer here is
-         * WHICH COMPANIES am I looking at, which is also the control that
-         * changes it. Printing both left the name truncated to "My …". */
-        title={
+        /* BAND 1 LEFT — identity. On a multi-company desk the title is the
+         * scope control: the module's own name is on the rail and in the
+         * breadcrumb two inches away, and what band 1 has to answer there is
+         * WHICH COMPANIES am I looking at — which is also the control that
+         * changes it. One company, no scope: the title is the module's name. */
+        title={multiCompany ? (
           <ScopeChip
             companies={companies}
             selfId={selfId}
@@ -1899,7 +2163,7 @@ export default function Workspace({ route }) {
             counts={Object.fromEntries(companies.map(o => [o.id, readable.filter(i => i.orgId === o.id).length]))}
             onChange={(ids) => setFilters(f => ({ ...f, company: ids }))}
           />
-        }
+        ) : 'My Workspace'}
         /* The subtitle always tells the truth about what is on screen: the
          * resting label when nothing narrows the list, "9 of 20 shown" when
          * something does. One place, so a subset is never read as the whole. */
@@ -1907,29 +2171,22 @@ export default function Workspace({ route }) {
           onTime ? entryRows.length : visible.length,
           onTime ? deskEntries.length : desk.length,
           joinDots([
-            scopeNames.length === 1 ? scopeNames[0] : `${companies.length} companies`,
+            multiCompany ? (scopeNames.length === 1 ? scopeNames[0] : `${companies.length} companies`) : null,
             `${openCount} open`,
             `${breachedCount} breached`,
             data.currentUser?.name,
           ]),
         )}
-        /* The lens is centred in row 1, between the module identity and the
+        /* The menu is centred in row 1, between the module identity and the
          * primary action, so it holds still while either of them changes width. */
-        nav={
-          <LensBar
-            items={lensItems}
-            value={lens}
-            onChange={(v) => { setLens(v); navigate('workspace', v === 'all' ? null : v); }}
-            inline
-          />
-        }
-        primary={<NewMenu onCreate={setCreating} />}
+        nav={menu}
+        primary={primary}
         filterBar={
           <FilterBar
             accent="teal"
             filters={FILTER_DEFS}
-            value={filters}
-            onChange={setFilters}
+            value={barFilters}
+            onChange={(next) => setFilters(f => ({ ...f, ...next }))}
             onClearAll={clearFilters}
             search={
               <ScopedSearch
@@ -1943,14 +2200,16 @@ export default function Workspace({ route }) {
               />
             }
           >
-            {!onTime && <GroupByToggle value={groupBy} onChange={setGroupBy} accent="teal" />}
+            {/* A display choice, so it lives in the filter row — never a second
+                row of switches in the page body. */}
+            {!onTime && <ViewPick label="Group" items={groupModes} value={grouping} onChange={setGroupBy} accent="teal" />}
           </FilterBar>
         }
       />
 
       <PageBody>
         <div className="space-y-3">
-          <ReadinessStrip tiles={stripTiles} value={focus} onChange={setFocus} />
+          {showStrip && <ReadinessStrip tiles={stripTiles} value={focus} onChange={setFocus} />}
           <p className={cx('text-xs', t.textMuted)}>
             {onTime
               ? joinDots([
@@ -1960,8 +2219,14 @@ export default function Workspace({ route }) {
                 'no rate is applied',
               ])
               : joinDots([
-                `over ${desk.filter(i => i.kind === 'ticket').length} tickets`,
-                `${companies.length} companies`,
+                /* THE STRIP'S BASIS, stated: the tiles count the tickets in the
+                 * list below, so when a filter is narrowing it the line says by
+                 * how much — the six breaches on the whole desk are one
+                 * "Clear all" away, not hidden behind a tile that says 2. */
+                !showStrip ? null
+                  : basisTickets === deskTickets ? `Counted over all ${deskTickets} tickets`
+                    : `Counted over the ${basisTickets} of ${deskTickets} tickets the filters show`,
+                multiCompany ? `${companies.length} companies` : null,
                 `${openCount} open`,
                 `${desk.length} records on the desk`,
               ])}
@@ -1973,73 +2238,49 @@ export default function Workspace({ route }) {
             </p>
           ))}
 
-          {onTime ? (
-            <TimeDesk rows={entryRows} data={data} companies={companies} now={now} />
-          ) : (
-            <>
-              {lens === 'approvals' && visible.length === 0 && (
-                <Banner accent="amber" icon={Stamp} title="Nothing is waiting on your signature" />
-              )}
+          {/* A decision taken from a row, said where the row was. */}
+          <ApprovalNotice flash={flash} />
 
-              {groups.length === 0 ? (
-                <EmptyState
-                  icon={activeLens.icon}
-                  title={search.trim() ? 'Nothing matches that search' : 'Nothing here right now'}
-                  hint={search.trim() ? null : `No ${activeLens.label.toLowerCase()} match the current filters.`}
-                  action={<Button variant="soft" accent="teal" icon={Filter} onClick={clearFilters}>Clear filters</Button>}
-                />
-              ) : (
-                groups.map(group => (
-                  <div key={group.id}>
-                    <div className="flex items-center gap-2 mb-1.5 px-0.5">
-                      <GroupLabel>{group.label}</GroupLabel>
-                      <span className={cx('text-[11px] tabular-nums px-1.5 rounded-full', t.bgSubtle, t.textMuted)}>
-                        {group.rows.length}
-                      </span>
-                      <Divider className="flex-1" />
-                    </div>
-                    <div className={DENSITY.rowGap}>
-                      {group.rows.map(item => (
-                        <WorkRow
-                          key={`${item.kind}:${item.id}`}
-                          item={item}
-                          data={data}
-                          meId={meId}
-                          now={now}
-                          onOpen={() => openRecord(item)}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                ))
-              )}
-            </>
+          {onTime ? (
+            <TimeDesk rows={entryRows} data={data} companies={companies} now={now} multiCompany={multiCompany} />
+          ) : groups.length === 0 ? (
+            <EmptyState
+              icon={activeLens.icon}
+              title={search.trim() ? 'Nothing matches that search' : 'Nothing here right now'}
+              hint={search.trim() ? null : `No ${activeLens.label.toLowerCase()} match the current filters.`}
+              action={<Button variant="soft" accent="teal" icon={Filter} onClick={clearFilters}>Clear filters</Button>}
+            />
+          ) : (
+            groups.map(group => (
+              <div key={group.id}>
+                <div className="flex items-center gap-2 mb-1.5 px-0.5">
+                  <GroupLabel>{group.label}</GroupLabel>
+                  <span className={cx('text-[11px] tabular-nums px-1.5 rounded-full', t.bgSubtle, t.textMuted)}>
+                    {group.rows.length}
+                  </span>
+                  <Divider className="flex-1" />
+                </div>
+                <div className={DENSITY.rowGap}>
+                  {group.rows.map(item => (
+                    <WorkRow
+                      key={`${item.kind}:${item.id}`}
+                      item={item}
+                      data={data}
+                      meId={meId}
+                      now={now}
+                      multiCompany={multiCompany}
+                      onOpen={() => openRecord(item)}
+                      onDecide={decideRow}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))
           )}
         </div>
       </PageBody>
 
-      {/* Closing a card returns to the lens it was opened from. Sending the
-          reader back to Everything every time made the Tickets lens feel like
-          somewhere you could not stay. */}
-      {openTicket && <TicketModal ticket={openTicket} data={data} meId={meId} now={now} onClose={() => navigate('workspace', lens === 'all' ? null : lens)} />}
-      {openTask && <TaskModal task={openTask} data={data} meId={meId} now={now} onClose={() => navigate('workspace', lens === 'all' ? null : lens)} />}
-      {creating === 'servicerequest' && (
-        <NewServiceRequestModal
-          data={data}
-          meId={meId}
-          onClose={() => setCreating(null)}
-          onCreated={(id) => { setCreating(null); navigate('workspace', 'ticket', id); }}
-        />
-      )}
-      {creating && creating !== 'servicerequest' && (
-        <NewRecordModal
-          kind={creating}
-          data={data}
-          meId={meId}
-          onClose={() => setCreating(null)}
-          onCreated={(kind, id) => { setCreating(null); navigate('workspace', kind, id); }}
-        />
-      )}
+      {dialogs}
     </div>
   );
 }
@@ -2087,7 +2328,13 @@ function NewMenu({ onCreate }) {
  * The row
  * ==================================================================== */
 
-function WorkRow({ item, data, meId, now, onOpen }) {
+/**
+ * `multiCompany` decides how a row says whose it is. On: the company column —
+ * a monogram leading the title and the name after the type chip. Off: no
+ * monogram and no column, because the desk is one company's; a record that
+ * belongs to a CUSTOMER still names the customer's organisation, in words.
+ */
+function WorkRow({ item, data, meId, now, multiCompany, onOpen, onDecide }) {
   const { t, a } = useTheme();
   const meta = KIND_META[item.kind];
   const c = a(meta.accent);
@@ -2108,7 +2355,7 @@ function WorkRow({ item, data, meId, now, onOpen }) {
        * title — so whose work this is is read before what it says. */
       title={
         <span className="flex items-center gap-2 min-w-0">
-          <Monogram org={item.org} size={18} />
+          {multiCompany && <Monogram org={item.org} size={18} />}
           {hasKey && (
             <span className={cx('font-mono text-[11px] flex-shrink-0', t.textSecondary)}>{item.record.key}</span>
           )}
@@ -2141,31 +2388,29 @@ function WorkRow({ item, data, meId, now, onOpen }) {
           {item.kind !== 'approval' && item.kind !== 'learning' && (
             <PriorityFlag priority={item.priority} withLabel={false} />
           )}
-          {assignee ? <Avatar name={assignee} size="sm" /> : <Chip accent="gray">Unassigned</Chip>}
+          {/* An approval has approvers, not an assignee — "Unassigned" on it
+              was a claim about a field the record does not have. */}
+          {item.kind !== 'approval' && (
+            assignee ? <Avatar name={assignee} size="sm" /> : <Chip accent="gray">Unassigned</Chip>
+          )}
+          {/* THE DECISION IS A VISIBLE CONTROL. These were two icon buttons in
+              ListRow's hover-only slot: one press decided with a canned comment
+              and the row left the list with nothing said. Same labelled
+              buttons as the inbox's rows now, and the desk prints what the
+              decision did (`ApprovalNotice`) — the rule Approvals.jsx states
+              and this row used to break. */}
+          {decidable && !readOnly && (
+            <>
+              <Button size="xs" variant="solid" accent="emerald" icon={Check}
+                onKeyDown={(e) => e.stopPropagation()}
+                onClick={(e) => { e.stopPropagation(); onDecide(item, 'approved'); }}>Approve</Button>
+              <Button size="xs" variant="soft" accent="red" icon={X}
+                onKeyDown={(e) => e.stopPropagation()}
+                onClick={(e) => { e.stopPropagation(); onDecide(item, 'rejected'); }}>Reject</Button>
+            </>
+          )}
         </>
       }
-      actions={decidable && !readOnly ? (
-        <>
-          <IconButton
-            icon={Check}
-            label="Approve"
-            accent="emerald"
-            onClick={(e) => {
-              e.stopPropagation();
-              patchIn('approvals', item.id, decide(item.record, { approverId: meId, verdict: 'approved', comment: 'Approved from the workspace.', now: now.toISOString() }));
-            }}
-          />
-          <IconButton
-            icon={X}
-            label="Reject"
-            accent="red"
-            onClick={(e) => {
-              e.stopPropagation();
-              patchIn('approvals', item.id, decide(item.record, { approverId: meId, verdict: 'rejected', comment: 'Rejected from the workspace.', now: now.toISOString() }));
-            }}
-          />
-        </>
-      ) : null}
     >
       {/* The service type, said out loud, then the queue it sits in. Both used
           to be encoded only in the rail colour and a joined sentence. */}
@@ -2174,7 +2419,16 @@ function WorkRow({ item, data, meId, now, onOpen }) {
           c.soft, c.fgOnSoft)}>
           {item.typeLabel || meta.type}
         </span>
-        <CompanyCell org={item.org} self={item.access?.self} mark={false} className="flex-shrink-0 max-w-[12rem]" />
+        {multiCompany
+          ? <CompanyCell org={item.org} self={item.access?.self} mark={false} className="flex-shrink-0 max-w-[12rem]" />
+          : (!item.access?.self && item.org && (
+            /* A customer's organisation, said in words. The plan follows in
+               the subtitle; together they are what sets this row's clock. */
+            <span className={cx('inline-flex items-center gap-1 flex-shrink-0 max-w-[12rem]', t.textSecondary)}>
+              <Building2 size={ICON.xs} className="flex-shrink-0" />
+              <span className="truncate">{item.org.name}</span>
+            </span>
+          ))}
         {item.queueName && (
           <span className={cx('inline-flex items-center gap-1 flex-shrink-0', t.textSecondary)}>
             <Tag size={ICON.xs} className="flex-shrink-0" />
@@ -2647,13 +2901,17 @@ function assetView(asset, models) {
 }
 
 /**
- * WHAT ELSE THIS RECORD IS TIED TO.
+ * WHAT ELSE THIS RECORD IS TIED TO — and every row is a link that opens IN THE
+ * FRAME. A problem, a change, an approval, an asset, a task or another ticket
+ * opens as its own card where this one was, and the frame's back link returns.
+ * Five of these six used to `navigate()` to the record's module, where Close
+ * did not come back (audit 2026-11-27, §4.1).
  *
  * `bare` drops the `Section` heading so the ticket card can head this block the
  * way it heads Conversation and Time — a GroupLabel and a rule. The task card,
  * whose body is a column of full Sections, leaves it off and gets the heading.
  */
-function LinkedItems({ links, data, onOpenTicket, bare = false }) {
+function LinkedItems({ links, data, bare = false }) {
   const list = links || [];
   if (!list.length) return null;
 
@@ -2696,6 +2954,16 @@ function LinkedItems({ links, data, onOpenTicket, bare = false }) {
         const typeLabel = view?.label || meta.label;
         const label = view?.title || record.title || record.subject || link.id;
         const keyLabel = record.key || record.assetTag || null;
+        /* HOW IT IS DOING. Most records say it in `status`; an approval says it
+         * in `state`, and has a stage. Reading `status` off one found nothing,
+         * so the row fell back to its own type and printed "Approval" beside
+         * "Approval" — the one linked record whose standing decides whether
+         * the ticket can move, and the only one that did not show it. */
+        const standing = link.type === 'approval' ? record.state : record.status;
+        const stages = link.type === 'approval' ? (record.stages || []) : [];
+        const stageNote = stages.length && record.state === 'awaiting'
+          ? `stage ${Math.min((Number(record.currentStage) || 0) + 1, stages.length)} of ${stages.length}${stages[record.currentStage]?.name ? `, ${stages[record.currentStage].name}` : ''}`
+          : null;
         return (
           <ListRow
             key={`${link.type}-${link.id}-${i}`}
@@ -2706,14 +2974,9 @@ function LinkedItems({ links, data, onOpenTicket, bare = false }) {
              * "Problem · PRB-204 · Resolved" beside a Resolved pill is the word
              * twice on one row. The subtitle says WHAT it is; the pill says HOW
              * IT IS DOING. */
-            subtitle={joinDots([typeLabel, keyLabel])}
-            onClick={() => {
-              if (link.type === 'ticket') { onOpenTicket(link.id); return; }
-              if (link.type === 'task') { navigate('workspace', 'task', link.id); return; }
-              if (link.type === 'asset') { navigate(meta.section, view.tab, link.id); return; }
-              navigate(meta.section, link.type === 'approval' ? 'request' : 'detail', link.id);
-            }}
-            meta={record.status ? <StatusPill status={record.status} /> : <Chip accent={view?.accent || meta.accent}>{typeLabel}</Chip>}
+            subtitle={joinDots([typeLabel, keyLabel, stageNote])}
+            onClick={() => openCard(meta.card, link.id)}
+            meta={standing ? <StatusPill status={standing} /> : <Chip accent={view?.accent || meta.accent}>{typeLabel}</Chip>}
           />
         );
       })}
@@ -2783,7 +3046,9 @@ function IntakeAnswers({ ticket, data }) {
             icon={atom.format === 'guide' ? LayoutGrid : BookOpen}
             label={atom.title}
             hint={atom.summary}
-            onClick={() => { setOpen(false); navigate('knowledge', null, id); }}
+            /* The atom, by id, in the frame — the same card the catalog and
+               the course open. It used to leave for the Knowledge page. */
+            onClick={() => { setOpen(false); openCard('knowledge', id); }}
           />
         ))}
         <div className={cx('px-3 pb-2 pt-1 text-[11px] leading-relaxed', t.textMuted)}>
@@ -2819,33 +3084,56 @@ function CommentBubble({ comment, data, now }) {
 }
 
 function Composer({ onSend, accent = 'rose' }) {
+  const { t } = useTheme();
   const [body, setBody] = useState('');
   const [internal, setInternal] = useState(false);
+  // The DS Textarea does not expose a ref; hold the wrapper and query it, as
+  // SlashEditor does, rather than add a primitive.
+  const wrapRef = useRef(null);
+  /* Choosing who the message is for is the start of writing it, so the cursor
+   * goes to the box. An internal note used to cost four clicks from the list —
+   * row, tile, box, send — and the third was only ever a way to start typing. */
+  const choose = (v) => {
+    setInternal(v === 'internal');
+    window.requestAnimationFrame(() => wrapRef.current?.querySelector('textarea')?.focus());
+  };
+  const send = () => {
+    if (!body.trim()) return;
+    onSend(body.trim(), internal);
+    setBody('');
+  };
   return (
     <Card className={cx(DENSITY.cardPad, 'space-y-2')}>
       <TileGroup
         value={internal ? 'internal' : 'public'}
-        onChange={(v) => setInternal(v === 'internal')}
+        onChange={choose}
         columns={2}
         options={[
           { value: 'public', label: 'Public reply', hint: 'The requester sees this', icon: Globe, accent: 'emerald' },
           { value: 'internal', label: 'Internal note', hint: 'Staff only', icon: Lock, accent: 'amber' },
         ]}
       />
-      <Textarea
-        rows={3}
-        accent={internal ? 'amber' : accent}
-        value={body}
-        onChange={(e) => setBody(e.target.value)}
-        placeholder={internal ? 'What should the next agent know?' : 'Write a reply the requester will read…'}
-      />
+      <div ref={wrapRef}>
+        <Textarea
+          rows={3}
+          accent={internal ? 'amber' : accent}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          /* ⌘↵ / Ctrl↵ sends, as it does in every mail client — the hands are
+             already on the keys, and the button is often below the fold of a
+             long thread. */
+          onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); send(); } }}
+          placeholder={internal ? 'What should the next agent know?' : 'Write a reply the requester will read…'}
+        />
+      </div>
       <div className="flex items-center justify-end gap-2">
+        <span className={cx('text-[11px]', t.textMuted)}>⌘↵ sends</span>
         <Button
           variant="solid"
           accent={internal ? 'amber' : accent}
           icon={Send}
           disabled={!body.trim()}
-          onClick={() => { onSend(body.trim(), internal); setBody(''); }}
+          onClick={send}
         >
           {internal ? 'Add note' : 'Send reply'}
         </Button>
@@ -2926,8 +3214,21 @@ function PeoplePicker({ label, people, value, onChange, allowNone = true, pillLa
  * Ticket detail
  * ==================================================================== */
 
+/**
+ * The ticket card, as the card frame mounts it: `?card=ticket:<id>` over any
+ * page. It finds its own record — by id, or by key, because a pasted link is as
+ * likely to say TKT-4804 as tkt-4804 — and says so when there is none.
+ */
+export function TicketCard({ id, onClose }) {
+  const data = useDeskData();
+  const ticket = (data.tickets || []).find(x => x.id === id || x.key === id) || null;
+  if (!ticket) return <CardMissing kind="ticket" id={id} />;
+  return <TicketModal ticket={ticket} data={data} meId={data.currentUser?.id || null} now={NOW} onClose={onClose} />;
+}
+
 function TicketModal({ ticket, data, meId, now, onClose }) {
   const { t } = useTheme();
+  const multiCompany = useMultiCompany();
   const requester = resolveRequester(data, ticket);
   const sla = slaFor(ticket, data.slaPolicies, data.organizations, now);
   const queue = (data.queues || []).find(q => q.id === ticket.queueId) || null;
@@ -3028,13 +3329,15 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
       links: [...(current.links || []), { type: 'task', id }],
       updatedAt: now.toISOString(),
     }));
-    navigate('workspace', 'task', id);
+    /* The new task opens where the ticket was; the frame's back link returns. */
+    openCard('task', id);
   };
 
   const done = DONE_GROUPS.includes(statusMeta(ticket.status).group);
 
   return (
     <Modal
+      record
       open
       onClose={onClose}
       accent="rose"
@@ -3047,7 +3350,9 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
          the bottom of a long thread. Nothing below may say any of it again. */
       subtitle={joinDots([
         ticket.key,
-        org?.name,
+        /* One company on the desk: our own name on our own ticket says nothing.
+         * A customer's ticket always names the customer's organisation. */
+        multiCompany || !access.self ? org?.name : null,
         queue?.name || 'General queue',
         `via ${source.label.toLowerCase()}`,
         `opened ${fmtStamp(ticket.createdAt, now)}`,
@@ -3091,9 +3396,17 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
         <div className="flex items-center gap-2 flex-wrap">
           <StatusPill status={ticket.status} />
           <PriorityFlag priority={ticket.priority} />
-          <Chip accent={access.self ? 'slate' : 'green'} icon={access.self ? Building2 : Globe}>
-            {access.self ? 'Our own' : 'Client'}
-          </Chip>
+          {/* Whose desk the record sits on is a multi-company question. With
+              one company the requester line below already says Customer or
+              Employee, which is the same fact in the reader's own terms. */}
+          {multiCompany && access.self && <Chip accent="slate" icon={Building2}>Our own</Chip>}
+          {/* A client company is a record, so the chip that names it is a link
+              to its card — the ticket used to name a company it could not reach. */}
+          {multiCompany && !access.self && org && (
+            <button onClick={() => openCard('company', org.id)} className="inline-flex" title={`Open ${org.name}`}>
+              <Chip accent="green" icon={Globe} className="hover:underline">Client</Chip>
+            </button>
+          )}
           <AccessChip access={access} />
           {labels.length > 0 && <ChipGroup items={labels} accent="rose" icon={Tag} max={4} />}
           <span className="ml-auto flex items-center gap-1.5">
@@ -3258,7 +3571,7 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
               </Button>
             )}
           </div>
-          <LinkedItems bare links={ticket.links} data={data} onOpenTicket={(id) => navigate('workspace', 'ticket', id)} />
+          <LinkedItems bare links={ticket.links} data={data} />
         </div>
       )}
 
@@ -3470,7 +3783,7 @@ function SubtaskList({ task, project, data, accent, meId, now }) {
                 icon={CornerDownRight}
                 label="Open subtask"
                 accent={accent}
-                onClick={() => navigate('workspace', 'task', child.id)}
+                onClick={() => openCard('task', child.id)}
               />
             </div>
           );
@@ -3622,6 +3935,24 @@ function ChecklistSection({ task, accent, now }) {
   );
 }
 
+/**
+ * THE OLD TASK CARD, KEPT ALIVE AS A HEDGE.
+ *
+ * `task` is ONE card kind and its card is `TaskCard` in Projects.jsx, which
+ * serves project work items and personal tasks alike — the desk opens that one
+ * (`openCard('task', id)`) and builds none of its own. This is the modal the
+ * desk used to mount, exported under the card contract (`{ id, onClose }`, finds
+ * its own record) so the build has a task card at every stage. Nothing mounts
+ * it today. Delete it, `TaskModal` and the three task-only blocks above it once
+ * the shared card has landed.
+ */
+export function LegacyTaskCard({ id, onClose }) {
+  const data = useDeskData();
+  const task = (data.tasks || []).find(x => x.id === id) || null;
+  if (!task) return <CardMissing kind="task" id={id} />;
+  return <TaskModal task={task} data={data} meId={data.currentUser?.id || null} now={NOW} onClose={onClose} />;
+}
+
 function TaskModal({ task, data, meId, now, onClose }) {
   const { t } = useTheme();
   const projectId = task.projectId || task.project || null;
@@ -3653,6 +3984,7 @@ function TaskModal({ task, data, meId, now, onClose }) {
 
   return (
     <Modal
+      record
       open
       onClose={onClose}
       accent={accent}
@@ -3691,7 +4023,17 @@ function TaskModal({ task, data, meId, now, onClose }) {
         <StatusBadge info={info} />
         <PriorityFlag priority={task.priority || 'medium'} />
         {task.milestone && <Chip accent="amber" icon={Target}>Milestone</Chip>}
-        {project && <Chip accent="violet" icon={Briefcase}>{project.name || project.title}</Chip>}
+        {/* The project and the parent task are records, so they are links. */}
+        {project && (
+          <button onClick={() => openCard('project', project.id)} className="inline-flex min-w-0" title={`Open ${project.name || project.title}`}>
+            <Chip accent="violet" icon={Briefcase} className="hover:underline">{project.name || project.title}</Chip>
+          </button>
+        )}
+        {parent && (
+          <button onClick={() => openCard('task', parent.id)} className="inline-flex min-w-0" title={`Open ${parent.title}`}>
+            <Chip accent={accent} icon={CornerDownRight} className="hover:underline">{parent.title}</Chip>
+          </button>
+        )}
         <Chip accent={due && parseDate(due) && parseDate(due).getTime() < now.getTime() && !doneGroup ? 'red' : 'gray'} icon={Clock}>
           {due ? relativeDay(due, now) : 'No due date'}
         </Chip>
@@ -3762,7 +4104,7 @@ function TaskModal({ task, data, meId, now, onClose }) {
         <SubtaskList task={task} project={project} data={data} accent={accent} meId={meId} now={now} />
         <ChecklistSection task={task} accent={accent} now={now} />
 
-        <LinkedItems links={task.links} data={data} onOpenTicket={(id) => navigate('workspace', 'ticket', id)} />
+        <LinkedItems links={task.links} data={data} />
       </div>
     </Modal>
   );
@@ -3899,6 +4241,47 @@ function fulfilmentLabel(data, subform) {
   return l ? `Provisions a seat of ${[l.vendor, l.product || l.name].filter(Boolean).join(' ')}` : null;
 }
 
+/**
+ * Who a ticket is for, when it is for a customer — the contact and, through the
+ * contact, their organisation. A pill and a menu like the card's own pickers,
+ * so the dialog never needs a second dialog.
+ */
+function ContactPicker({ contacts, organizations, value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const current = contacts.find(c => c.id === value) || null;
+  const orgOf = (c) => organizations.find(o => o.id === c.orgId) || null;
+  return (
+    <div className="relative">
+      <FilterPill
+        icon={Building2}
+        label={current ? joinDots([current.name, orgOf(current)?.name]) : 'Choose a contact'}
+        active={!!current}
+        open={open}
+        onClick={() => setOpen(o => !o)}
+      />
+      <Menu open={open} onClose={() => setOpen(false)} width="w-96">
+        <MenuLabel>Customer contacts</MenuLabel>
+        <div className="max-h-64 overflow-auto">
+          {contacts.map(c => (
+            <MenuItem
+              key={c.id}
+              icon={c.vip ? Crown : User}
+              accent="green"
+              label={c.name}
+              hint={joinDots([orgOf(c)?.name, orgOf(c)?.plan ? `${orgOf(c).plan} plan` : null, c.title])}
+              selected={value === c.id}
+              onClick={() => { onChange(c.id); setOpen(false); }}
+            />
+          ))}
+        </div>
+      </Menu>
+    </div>
+  );
+}
+
+/** How a ticket logged by hand reached the desk. The portal writes its own. */
+const HAND_SOURCES = ['phone', 'email', 'chat'];
+
 function NewRecordModal({ kind, data, meId, onClose, onCreated }) {
   const { t } = useTheme();
   const isTicket = kind === 'ticket';
@@ -3908,7 +4291,36 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated }) {
   const [priority, setPriority] = useState('medium');
   const [queueId, setQueueId] = useState(null);
   const [dueAt, setDueAt] = useState('');
+  /* WHO IT IS FOR. The desk could only raise a ticket in the agent's own name —
+   * `requesterId = me`, the operator's own company, `isExternal: false` — so an
+   * agent taking a customer's call had nowhere to log it, and none of the
+   * eleven seeded customer tickets could have been created from this screen.
+   * That is the external customer-service product missing its front door. */
+  const [audience, setAudience] = useState('internal');
+  const [contactId, setContactId] = useState(null);
+  const [source, setSource] = useState('phone');
   const generalQueue = (data.queues || []).find(q => q.isDefault) || null;
+
+  const forCustomer = isTicket && audience === 'customer';
+  /* Every contact whose organisation this desk may raise work for. With the
+   * multi-company layer on, that is the grant: a company that shares its
+   * tickets at Read is one we open and do not write to, so its people are not
+   * offered. With it off, every customer is simply a customer. */
+  const contacts = useMemo(
+    () => (data.contacts || [])
+      .filter(c => GRANT_RANK[accessFor(data, c.orgId, 'ticket').level] >= GRANT_RANK.work)
+      .sort((x, y) => (x.name || '').localeCompare(y.name || '')),
+    [data],
+  );
+  const contact = forCustomer ? contacts.find(c => c.id === contactId) || null : null;
+  const contactOrg = contact ? companyOf(data, contact.orgId) : null;
+  /* The clock the customer's plan promises, resolved the way intake resolves
+   * it, so the dialog can say which one before the ticket exists. */
+  const ticketOrgId = forCustomer ? (contact?.orgId || null) : selfOrgId();
+  const sla = ticketOrgId
+    ? resolveSlaPolicy({ orgId: ticketOrgId, slaPolicyId: null }, data.slaPolicies, data.organizations)?.policy || null
+    : null;
+  const ready = !!title.trim() && (!forCustomer || !!contact);
 
   const create = () => {
     const at = NOW.toISOString();
@@ -3916,27 +4328,31 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated }) {
       const id = uid('tkt');
       addTo('tickets', {
         id,
-        key: `TKT-${String(Math.floor(Math.random() * 9000) + 1000)}`,
+        key: nextTicketKey(data.tickets),
         title: title.trim(),
         description: body.trim(),
         status: 'open',
         priority,
         queueId: queueId || generalQueue?.id || null,
         assigneeId: null,
-        isExternal: false,
-        requesterId: meId,
-      /* EVERY RECORD LANDS IN EXACTLY ONE COMPANY. A staff request is not a
-       * ticket with no company — it is one of the operator's own, and writing
-       * null here is the old `isExternal` flag coming back as an absence. */
-        orgId: selfOrgId(),
-        source: 'portal',
+        /* The flag is derived everywhere new — it is written here only because
+         * four older readers still take it from the record, and it must agree
+         * with the company two lines down (test/smoke.js guards that). */
+        isExternal: forCustomer,
+        ...(forCustomer ? { contactId: contact.id } : { requesterId: meId }),
+        /* EVERY RECORD LANDS IN EXACTLY ONE COMPANY. A staff request is the
+         * operator's own; a customer's ticket is their organisation's. */
+        orgId: ticketOrgId,
+        source: forCustomer ? source : 'portal',
         subformId: null,
         catalogItemId: null,
         labels: [],
         cc: [],
         comments: [],
         links: [],
-        slaPolicyId: null,
+        /* Stamped, as intake stamps it: the policy the desk would resolve
+         * anyway, on the record, so the clock cannot move under the ticket. */
+        slaPolicyId: sla?.id || null,
         firstResponseAt: null,
         /* Written even though it is empty: an absent key and "not resolved yet"
          * are different claims, and the SLA reads this field. */
@@ -3983,12 +4399,15 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated }) {
       title={isTicket ? 'New ticket' : 'New task'}
       footer={
         <>
-          <span className={cx('text-xs', t.textMuted)}>
-            {isTicket ? 'Raised as an internal request in your name' : 'Assigned to you'}
+          <span className={cx('text-xs min-w-0 truncate', t.textMuted)}>
+            {!isTicket ? 'Assigned to you'
+              : !forCustomer ? 'Raised as an internal request in your name'
+                : contact ? `Raised for ${contact.name} at ${contactOrg?.name || 'their organisation'}`
+                  : 'Choose who this ticket is for'}
           </span>
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-shrink-0">
             <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button variant="grad" module={MODULE} icon={Plus} disabled={!title.trim()} onClick={create}>
+            <Button variant="grad" module={MODULE} icon={Plus} disabled={!ready} onClick={create}>
               Create {isTicket ? 'ticket' : 'task'}
             </Button>
           </div>
@@ -3996,6 +4415,53 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated }) {
       }
     >
       <div className="space-y-4">
+        {isTicket && (
+          <Field label="Who is it for">
+            <TileGroup
+              value={audience}
+              onChange={setAudience}
+              columns={2}
+              accent={accent}
+              options={[
+                { value: 'internal', label: 'One of us', hint: 'An internal request, in your name', icon: User, accent: 'blue' },
+                { value: 'customer', label: 'A customer', hint: 'A contact and their organisation', icon: Building2, accent: 'green' },
+              ]}
+            />
+          </Field>
+        )}
+
+        {forCustomer && (
+          <>
+            <Field
+              label="Customer contact"
+              required
+              hint={contact
+                ? joinDots([
+                  contactOrg?.name,
+                  contactOrg?.plan ? `${contactOrg.plan} plan` : null,
+                  sla ? `timed by ${sla.name}` : 'no policy will time this ticket',
+                ])
+                : 'The ticket takes the contact’s organisation, and the clock their plan promises.'}
+            >
+              <ContactPicker
+                contacts={contacts}
+                organizations={data.organizations || []}
+                value={contactId}
+                onChange={setContactId}
+              />
+            </Field>
+            <Field label="How it reached you">
+              <TileGroup
+                value={source}
+                onChange={setSource}
+                columns={3}
+                accent={accent}
+                options={HAND_SOURCES.map(key => ({ value: key, label: SOURCE_META[key].label, icon: SOURCE_META[key].icon }))}
+              />
+            </Field>
+          </>
+        )}
+
         <Field label="Title" required>
           <Input accent={accent} value={title} onChange={(e) => setTitle(e.target.value)} autoFocus
             placeholder={isTicket ? 'What does the requester need?' : 'What are you going to do?'} />
@@ -4031,7 +4497,7 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated }) {
             )}
             <Field label="Description">
               <Textarea accent={accent} rows={4} value={body} onChange={(e) => setBody(e.target.value)}
-                placeholder="What is happening, and what have you already tried?" />
+                placeholder={forCustomer ? 'What did they report, in their words?' : 'What is happening, and what have you already tried?'} />
             </Field>
           </>
         ) : (
