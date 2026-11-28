@@ -10,7 +10,7 @@ import {
   Button, Chip, ChipGroup, StatusPill, PriorityFlag,
   Avatar, AvatarStack, EmptyState, Card, Section, GroupLabel, ListRow,
   Banner, Divider,
-  Field, Input, Textarea, Select, Checkbox, TileGroup, SearchInput,
+  Field, Input, Textarea, NoteField, Select, Checkbox, TileGroup, SearchInput,
   Modal,
   SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
@@ -19,9 +19,10 @@ import { useStore, addTo, patchIn, removeFrom, uid, NOW, nowISO } from '@/store/
 import { navigate, openCard } from '@/lib/router.js';
 import { useMultiCompany, ownRecords } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
+import { PersonLink } from '@/components/PersonLink.jsx';
 import {
   joinDots, CardStrip, LifecycleTrack, StripNote, Blocked, TilePicker, PeoplePicker,
-  CardBlock, useEditing, useReveal, EditButton, ReadText, Figure, RecordRow, LinkChip, InlinePicker, RecordFooter,
+  CardBlock, useEditing, useReveal, EditButton, STOP_EDITING, ReadText, Figure, RecordRow, RowPerson, LinkChip, InlinePicker, RecordFooter,
 } from '@/service/recordCard.jsx';
 import { nextChangeKey, defaultChangeWindow, changeBase } from '@/service/changeRecord.js';
 
@@ -301,12 +302,17 @@ function ticketIsOpen(t) {
   return !['resolved', 'closed', 'cancelled'].includes(t.status);
 }
 
-function requesterNameOf(ticket, people) {
+/** Who raised a ticket — with their id where there is one, because a person with an id is a link. */
+function requesterOf(ticket, people) {
   const contact = people.contacts.find(c => c.id === ticket.contactId);
-  if (contact) return contact.name;
+  if (contact) return { id: contact.id, name: contact.name };
   const person = people.directory.find(p => p.id === (ticket.requesterId || ticket.requestedById));
-  if (person) return person.name;
-  return ticket.requesterName || null;
+  if (person) return { id: person.id, name: person.name };
+  return ticket.requesterName ? { id: null, name: ticket.requesterName } : null;
+}
+
+function requesterNameOf(ticket, people) {
+  return requesterOf(ticket, people)?.name || null;
 }
 
 /**
@@ -754,11 +760,12 @@ function ProblemCardBody({ record, onClose }) {
       onClose={onClose}
       title={problem.title}
       /* Identity in one line, in the header that never scrolls away. */
-      subtitle={joinDots([
-        problem.key,
-        owner ? `Owned by ${owner.name}` : 'Unassigned',
-        impact.firstSeen ? `first seen ${fmtDate(impact.firstSeen)}` : null,
-      ])}
+      subtitle={
+        <>
+          {problem.key} · {owner ? <>Owned by <PersonLink key={owner.id} id={owner.id} /></> : 'Unassigned'}
+          {impact.firstSeen ? ` · first seen ${fmtDate(impact.firstSeen)}` : ''}
+        </>
+      }
       bodyClassName="p-0"
       footer={
         <RecordFooter
@@ -799,7 +806,7 @@ function ProblemCardBody({ record, onClose }) {
           <div className="flex items-center gap-2 flex-wrap">
             <span className={cx('text-xs', t.textMuted)}>Owner</span>
             {owner
-              ? <><Avatar name={owner.name} size="sm" /><span className={cx('text-xs', t.text)}>{owner.name}</span></>
+              ? <><Avatar name={owner.name} size="sm" /><PersonLink key={owner.id} id={owner.id} className="text-xs" /></>
               : <Chip accent="amber">Nobody owns the diagnosis</Chip>}
             <PeoplePicker
               label="Owner"
@@ -991,12 +998,7 @@ function IncidentsBlock({ problem, impact, people }) {
               accent={TICKET_HUE}
               icon={Inbox}
               title={ticketTitleOf(ticket)}
-              subtitle={joinDots([
-                ticketRefOf(ticket),
-                requesterNameOf(ticket, people),
-                affiliationOf(ticket, people)?.name,
-                fmtDate(ticketDateOf(ticket)),
-              ]) || 'No requester recorded'}
+              subtitle={<IncidentLine ticket={ticket} people={people} />}
               meta={
                 <>
                   {ticket.priority && <PriorityFlag priority={ticket.priority} withLabel={false} />}
@@ -1025,6 +1027,19 @@ function IncidentsBlock({ problem, impact, people }) {
         </p>
       )}
     </CardBlock>
+  );
+}
+
+/** The line under an incident: its key, who raised it (a link to that person), their company, the day. */
+function IncidentLine({ ticket, people }) {
+  const who = requesterOf(ticket, people);
+  const rest = joinDots([affiliationOf(ticket, people)?.name, fmtDate(ticketDateOf(ticket))]);
+  return (
+    <>
+      {ticketRefOf(ticket)}
+      {who && <> · {who.id ? <RowPerson id={who.id} name={who.name} /> : who.name}</>}
+      {rest && ` · ${rest}`}
+    </>
   );
 }
 
@@ -1313,7 +1328,7 @@ function RcaBlock({ problem, refused, onPatch, onWorkaroundChange }) {
     <CardBlock
       title="Root cause analysis"
       note={problem.rca ? `${RCA_TECHNIQUE[problem.rca.technique] || 'Investigation'} recorded` : null}
-      action={<EditButton editing={editing} label="Edit the analysis" accent={HUE} onToggle={() => setEditing(v => !v)} />}
+      action={<EditButton editing={editing} label="Edit the analysis" doneLabel={STOP_EDITING} accent={HUE} onToggle={() => setEditing(v => !v)} />}
     >
       {RCA_FIELDS.map(f => (
         <div key={f.id} id={f.id === 'workaround' ? WORKAROUND_ANCHOR : undefined}>
@@ -1361,14 +1376,17 @@ function RcaField({ field, editing, value, error, onChange }) {
       </div>
       {editing ? (
         <Field hint={field.hint} error={error}>
-          <Textarea
+          {/* Written, then SAVED. The analysis used to commit itself a keystroke
+              at a time — and one character in Workaround was enough to unlock
+              "Publish as known error". */}
+          <NoteField
             accent={field.accent}
             rows={3}
             aria-label={field.label}
             value={value}
             placeholder={field.placeholder}
-            onChange={(e) => onChange(e.target.value)}
-            className={error ? danger.borderStrong : undefined}
+            saveLabel={`Save ${field.label.toLowerCase()}`}
+            onSave={onChange}
           />
         </Field>
       ) : (

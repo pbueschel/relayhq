@@ -5,6 +5,7 @@ import {
   Button, IconButton, Chip, GroupLabel, Divider, ListRow, Input, SearchInput, TileGroup,
   FilterPill, Menu, MenuItem, MenuLabel,
 } from '@/ds';
+import { PersonLink } from '@/components/PersonLink.jsx';
 
 /**
  * THE RECORD CARD'S PARTS — what the change card and the problem card are both
@@ -211,15 +212,46 @@ export function useReveal() {
   return ref;
 }
 
-/** Read, then edit: the one switch a block uses to open its own fields. */
-export function EditButton({ editing, onToggle, label = 'Edit', accent = 'gray' }) {
+/**
+ * Read, then edit: the one switch a block uses to open its own fields.
+ *
+ * `doneLabel` is what it says while the fields are open. A block whose fields
+ * save as they change says "Done". A block that holds NOTES does not: a note is
+ * saved by its own button (Phil, 2026-11-28), so this switch only leaves the
+ * editor — and "Done" there would read as "saved" over text that is not.
+ */
+export function EditButton({ editing, onToggle, label = 'Edit', doneLabel = 'Done', accent = 'gray' }) {
   return (
     <Button variant={editing ? 'solid' : 'soft'} accent={editing ? accent : 'gray'} size="sm"
       icon={editing ? Check : Pencil} aria-pressed={editing} onClick={onToggle}>
-      {editing ? 'Done' : label}
+      {editing ? doneLabel : label}
     </Button>
   );
 }
+
+/** What the switch says over a block of notes: it leaves the editor, it does not save. */
+export const STOP_EDITING = 'Stop editing';
+
+/**
+ * A person named INSIDE A ROW. The name is the link to their card (PersonLink),
+ * and the row is a link to something else — so a key pressed on the name must
+ * not also open the row. PersonLink already keeps its click to itself.
+ */
+export function RowPerson({ id, name }) {
+  return (
+    <span onKeyDown={(e) => e.stopPropagation()}>
+      <PersonLink key={id} id={id} name={name} />
+    </span>
+  );
+}
+
+/* WHY EVERY PersonLink ON THESE CARDS IS KEYED BY ITS ID. PersonLink looks its
+ * person up with a store selector that closes over `id`, and the store hook
+ * caches a selection per state object — it answers the store's change with the
+ * selector from the PREVIOUS render. So when a card reassigns its owner, the
+ * link went on naming (and opening) the person it named before: the avatar
+ * beside it said Mike Chen and the link said Priya Raman. A key remounts the
+ * link with the id, which is correct whatever the hook does. */
 
 /** Prose as the reader meets it; a field only once they ask to write. */
 export function ReadText({ value, empty = 'Not recorded.', className }) {
