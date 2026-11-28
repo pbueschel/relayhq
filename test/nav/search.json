@@ -1,0 +1,1364 @@
+{
+ "cluster": "search",
+ "generated_by": "bun scripts/search-map.js — do not edit by hand",
+ "how_to_run": "bun scripts/nav-replay.js --strict --out <file> --shots <dir> test/nav/search.json && bun scripts/search-map.js --check <file>",
+ "destinations": [
+  {
+   "id": "search.name.ticket",
+   "module": "search",
+   "name": "Ticket by title",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:Checkout returns 502 during Saturday peak traffic",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=ticket:tkt-4801",
+   "expect_dialogs": 1,
+   "card": "ticket:tkt-4801",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('ticket', 'tkt-4801') over #/assets/hardware. Until TicketCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.key.ticket",
+   "module": "search",
+   "name": "Ticket by key",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:TKT-4801",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=ticket:tkt-4801",
+   "expect_dialogs": 1,
+   "card": "ticket:tkt-4801",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('ticket', 'tkt-4801') over #/assets/hardware. Until TicketCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.name.task",
+   "module": "search",
+   "name": "Task by title",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:Submit Q3 expense report",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=task:tsk-me-02",
+   "expect_dialogs": 1,
+   "card": "task:tsk-me-02",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('task', 'tsk-me-02') over #/assets/hardware. Until TaskCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.name.approval",
+   "module": "search",
+   "name": "Approval by subject",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:TKT-4814 · Figma Enterprise — 8 seats, $6,400 annual",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=approval:apr-2",
+   "expect_dialogs": 1,
+   "card": "approval:apr-2",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('approval', 'apr-2') over #/assets/hardware. Until ApprovalCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.name.change",
+   "module": "search",
+   "name": "Change by title",
+   "kind": "record",
+   "start": "#/workspace/tickets",
+   "path": [
+    "aria:Global search",
+    "type:Add a read replica in us-east-2 for reporting queries",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Everything",
+   "expect_hash": "#/workspace/tickets?card=change:chg-1046",
+   "expect_dialogs": 1,
+   "card": "change:chg-1046",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('change', 'chg-1046') over #/workspace/tickets. Until ChangeCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.key.change",
+   "module": "search",
+   "name": "Change by key",
+   "kind": "record",
+   "start": "#/workspace/tickets",
+   "path": [
+    "aria:Global search",
+    "type:CHG-1046",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Everything",
+   "expect_hash": "#/workspace/tickets?card=change:chg-1046",
+   "expect_dialogs": 1,
+   "card": "change:chg-1046",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('change', 'chg-1046') over #/workspace/tickets. Until ChangeCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.name.problem",
+   "module": "search",
+   "name": "Problem by title",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:Checkout service returns 502 under sustained peak load",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=problem:prb-checkout-502",
+   "expect_dialogs": 1,
+   "card": "problem:prb-checkout-502",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('problem', 'prb-checkout-502') over #/assets/hardware. Until ProblemCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.key.problem",
+   "module": "search",
+   "name": "Problem by the key printed on it — PRB-201 used to find nothing",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:PRB-201",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=problem:prb-checkout-502",
+   "expect_dialogs": 1,
+   "card": "problem:prb-checkout-502",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('problem', 'prb-checkout-502') over #/assets/hardware. Until ProblemCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.name.project",
+   "module": "search",
+   "name": "Project by name",
+   "kind": "record",
+   "start": "#/changes/list",
+   "path": [
+    "aria:Global search",
+    "type:Chicago Office Move",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Calendar",
+   "expect_hash": "#/changes/list?card=project:prj-office-move",
+   "expect_dialogs": 1,
+   "card": "project:prj-office-move",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('project', 'prj-office-move') over #/changes/list. Until ProjectCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.key.project",
+   "module": "search",
+   "name": "Project by key",
+   "kind": "record",
+   "start": "#/changes/list",
+   "path": [
+    "aria:Global search",
+    "type:MOVE",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Calendar",
+   "expect_hash": "#/changes/list?card=project:prj-office-move",
+   "expect_dialogs": 1,
+   "card": "project:prj-office-move",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('project', 'prj-office-move') over #/changes/list. Until ProjectCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.name.asset",
+   "module": "search",
+   "name": "Hardware by the title its row prints — tag and model",
+   "kind": "record",
+   "start": "#/workspace/tickets",
+   "path": [
+    "aria:Global search",
+    "type:NW-LT-0142 · Apple MacBook Pro 16\" (M3 Max)",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Everything",
+   "expect_hash": "#/workspace/tickets?card=asset:ast-lt-0142",
+   "expect_dialogs": 1,
+   "card": "asset:ast-lt-0142",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('asset', 'ast-lt-0142') over #/workspace/tickets. Until AssetCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.key.asset-tag",
+   "module": "search",
+   "name": "Hardware by asset tag",
+   "kind": "record",
+   "start": "#/workspace/tickets",
+   "path": [
+    "aria:Global search",
+    "type:NW-LT-0142",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Everything",
+   "expect_hash": "#/workspace/tickets?card=asset:ast-lt-0142",
+   "expect_dialogs": 1,
+   "card": "asset:ast-lt-0142",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('asset', 'ast-lt-0142') over #/workspace/tickets. Until AssetCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.key.asset-serial",
+   "module": "search",
+   "name": "Hardware by serial number",
+   "kind": "record",
+   "start": "#/workspace/tickets",
+   "path": [
+    "aria:Global search",
+    "type:C02XK9QLMD6T",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Everything",
+   "expect_hash": "#/workspace/tickets?card=asset:ast-lt-0142",
+   "expect_dialogs": 1,
+   "card": "asset:ast-lt-0142",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('asset', 'ast-lt-0142') over #/workspace/tickets. Until AssetCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.name.licence",
+   "module": "search",
+   "name": "Software licence by product — \"Microsoft 365\" used to find no asset",
+   "kind": "record",
+   "start": "#/workspace/tickets",
+   "path": [
+    "aria:Global search",
+    "type:Microsoft 365 E3",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Everything",
+   "expect_hash": "#/workspace/tickets?card=asset:lic-ms365-e3",
+   "expect_dialogs": 1,
+   "card": "asset:lic-ms365-e3",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('asset', 'lic-ms365-e3') over #/workspace/tickets. Until AssetCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.name.location",
+   "module": "search",
+   "name": "Location by name",
+   "kind": "record",
+   "start": "#/workspace/tickets",
+   "path": [
+    "aria:Global search",
+    "type:Austin Support Center",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Everything",
+   "expect_hash": "#/workspace/tickets?card=location:loc-aus",
+   "expect_dialogs": 1,
+   "card": "location:loc-aus",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('location', 'loc-aus') over #/workspace/tickets. Until LocationCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.name.contract",
+   "module": "search",
+   "name": "Contract by name — contracts were not indexed",
+   "kind": "record",
+   "start": "#/workspace/tickets",
+   "path": [
+    "aria:Global search",
+    "type:AppleCare for Enterprise",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Everything",
+   "expect_hash": "#/workspace/tickets?card=contract:ctr-applecare",
+   "expect_dialogs": 1,
+   "card": "contract:ctr-applecare",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('contract', 'ctr-applecare') over #/workspace/tickets. Until ContractCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.name.catalogitem",
+   "module": "search",
+   "name": "Catalog item by name — used to land on \"No such company\"",
+   "kind": "record",
+   "start": "#/design",
+   "path": [
+    "aria:Global search",
+    "type:VPN will not connect",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "RelayHQ Design System",
+   "expect_hash": "#/design?card=catalogitem:cat-i-vpn-not-connecting",
+   "expect_dialogs": 1,
+   "card": "catalogitem:cat-i-vpn-not-connecting",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('catalogitem', 'cat-i-vpn-not-connecting') over #/design. Until CatalogItemCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.name.serviceitem",
+   "module": "search",
+   "name": "Service item by name — used to land on the list",
+   "kind": "record",
+   "start": "#/design",
+   "path": [
+    "aria:Global search",
+    "type:New laptop",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "RelayHQ Design System",
+   "expect_hash": "#/design?card=serviceitem:svc-new-laptop",
+   "expect_dialogs": 1,
+   "card": "serviceitem:svc-new-laptop",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('serviceitem', 'svc-new-laptop') over #/design. Until ServiceItemCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.name.knowledge",
+   "module": "search",
+   "name": "Knowledge atom by title",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:Reset your Northwind password",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=knowledge:kb-reset-password",
+   "expect_dialogs": 1,
+   "card": "knowledge:kb-reset-password",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('knowledge', 'kb-reset-password') over #/assets/hardware. Until KnowledgeCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.name.form",
+   "module": "search",
+   "name": "Request form by name — the 38 were not indexed",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:Report a sign-in problem",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=form:sf-report-signin",
+   "expect_dialogs": 1,
+   "card": "form:sf-report-signin",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('form', 'sf-report-signin') over #/assets/hardware. Until RequestFormCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.name.portalform",
+   "module": "search",
+   "name": "Portal by name — used to land on the list",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:Employee Help Centre",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=portalform:form-employee-help",
+   "expect_dialogs": 1,
+   "card": "portalform:form-employee-help",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('portalform', 'form-employee-help') over #/assets/hardware. Until PortalFormCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.name.course",
+   "module": "search",
+   "name": "Course by title",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:Change management at Northwind",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=course:crs-change-management",
+   "expect_dialogs": 1,
+   "card": "course:crs-change-management",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('course', 'crs-change-management') over #/assets/hardware. Until CourseCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.name.curriculum",
+   "module": "search",
+   "name": "Curriculum by name — curricula were not indexed",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:Storefront Administrator (Academy)",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=curriculum:cur-customer-admin",
+   "expect_dialogs": 1,
+   "card": "curriculum:cur-customer-admin",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('curriculum', 'cur-customer-admin') over #/assets/hardware. Until CurriculumCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.name.learner",
+   "module": "search",
+   "name": "A member of staff who is a learner, by name",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:Sam Whitfield",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=learner:usr-sam",
+   "expect_dialogs": 1,
+   "card": "learner:usr-sam",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('learner', 'usr-sam') over #/assets/hardware. Until LearnerCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.key.learner",
+   "module": "search",
+   "name": "A learner by e-mail address",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:sam.w@northwind.example",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=learner:usr-sam",
+   "expect_dialogs": 1,
+   "card": "learner:usr-sam",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('learner', 'usr-sam') over #/assets/hardware. Until LearnerCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.name.contact",
+   "module": "search",
+   "name": "A customer contact opens their learner card — used to land on My Workspace with nothing open",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:Dana Whitmore",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=learner:con-1",
+   "expect_dialogs": 1,
+   "card": "learner:con-1",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('learner', 'con-1') over #/assets/hardware. Until LearnerCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.name.queue",
+   "module": "search",
+   "name": "Queue by name — queues were not indexed",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:Customer Support",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=queue:queue-support",
+   "expect_dialogs": 1,
+   "card": "queue:queue-support",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('queue', 'queue-support') over #/assets/hardware. Until QueueCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.name.rule",
+   "module": "search",
+   "name": "Business rule by name",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:Laptop repairs get a loaner task",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=rule:rule-laptop-repair-loaner",
+   "expect_dialogs": 1,
+   "card": "rule:rule-laptop-repair-loaner",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('rule', 'rule-laptop-repair-loaner') over #/assets/hardware. Until RuleCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.name.policy",
+   "module": "search",
+   "name": "Approval policy by name",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:Privileged access grant",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=policy:pol-access-grant",
+   "expect_dialogs": 1,
+   "card": "policy:pol-access-grant",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('policy', 'pol-access-grant') over #/assets/hardware. Until PolicyCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.name.sla",
+   "module": "search",
+   "name": "SLA by name",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:Internal staff requests",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=sla:sla-internal",
+   "expect_dialogs": 1,
+   "card": "sla:sla-internal",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('sla', 'sla-internal') over #/assets/hardware. Until SlaCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.key.run",
+   "module": "search",
+   "name": "Automation run by id",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:run-8841",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=run:run-8841",
+   "expect_dialogs": 1,
+   "card": "run:run-8841",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('run', 'run-8841') over #/assets/hardware. Until RunCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.over.rules",
+   "module": "search",
+   "name": "A ticket opens over Business Rules",
+   "kind": "record",
+   "start": "#/rules/queues",
+   "path": [
+    "aria:Global search",
+    "type:TKT-4813",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Approval policies",
+   "expect_hash": "#/rules/queues?card=ticket:tkt-4813",
+   "expect_dialogs": 1,
+   "card": "ticket:tkt-4813",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('ticket', 'tkt-4813') over #/rules/queues. Until TicketCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.over.library",
+   "module": "search",
+   "name": "A change opens over the Library",
+   "kind": "record",
+   "start": "#/library/knowledge",
+   "path": [
+    "aria:Global search",
+    "type:CHG-1041",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Set up multi-factor authentication",
+   "expect_hash": "#/library/knowledge?card=change:chg-1041",
+   "expect_dialogs": 1,
+   "card": "change:chg-1041",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('change', 'chg-1041') over #/library/knowledge. Until ChangeCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.over.changes",
+   "module": "search",
+   "name": "A knowledge atom opens over Changes",
+   "kind": "record",
+   "start": "#/changes/list",
+   "path": [
+    "aria:Global search",
+    "type:The change process at Northwind",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Calendar",
+   "expect_hash": "#/changes/list?card=knowledge:kb-change-process",
+   "expect_dialogs": 1,
+   "card": "knowledge:kb-change-process",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('knowledge', 'kb-change-process') over #/changes/list. Until KnowledgeCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.rank.project-over-ticket",
+   "module": "search",
+   "name": "\"CRM Migration\" + Enter opens the project, not the ticket that mentions it",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:CRM Migration",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=project:prj-crm-migration",
+   "expect_dialogs": 1,
+   "card": "project:prj-crm-migration",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('project', 'prj-crm-migration') over #/assets/hardware. Until ProjectCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.rank.location-over-task",
+   "module": "search",
+   "name": "\"Chicago HQ\" + Enter opens the location, not a task",
+   "kind": "record",
+   "start": "#/design",
+   "path": [
+    "aria:Global search",
+    "type:Chicago HQ",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "RelayHQ Design System",
+   "expect_hash": "#/design?card=location:loc-chi",
+   "expect_dialogs": 1,
+   "card": "location:loc-chi",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('location', 'loc-chi') over #/design. Until LocationCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.rank.change-over-approval",
+   "module": "search",
+   "name": "\"CHG-1045\" + Enter opens the change, not its approval",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:CHG-1045",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=change:chg-1045",
+   "expect_dialogs": 1,
+   "card": "change:chg-1045",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('change', 'chg-1045') over #/assets/hardware. Until ChangeCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.rank.typed-plainly",
+   "module": "search",
+   "name": "A name is found as a keyboard types it: \"enterprise - 24x7\"",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:enterprise - 24x7",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=sla:sla-enterprise",
+   "expect_dialogs": 1,
+   "card": "sla:sla-enterprise",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('sla', 'sla-enterprise') over #/assets/hardware. Until SlaCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.click.row",
+   "module": "search",
+   "name": "Clicking a result row with the mouse opens the card",
+   "kind": "record",
+   "start": "#/design",
+   "path": [
+    "aria:Global search",
+    "type:Chicago HQ",
+    "Chicago HQ"
+   ],
+   "clicks": 2,
+   "lands_in": "card",
+   "expect_text": "RelayHQ Design System",
+   "expect_hash": "#/design?card=location:loc-chi",
+   "expect_dialogs": 1,
+   "card": "location:loc-chi",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('location', 'loc-chi') over #/design. Until LocationCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.palette.record",
+   "module": "search",
+   "name": "⌘K to a record, keyboard only",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "key:Meta+k",
+    "type:PRB-201",
+    "key:Enter"
+   ],
+   "clicks": 0,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=problem:prb-checkout-502",
+   "expect_dialogs": 1,
+   "card": "problem:prb-checkout-502",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('problem', 'prb-checkout-502') over #/assets/hardware. Until ProblemCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.palette.over-a-card",
+   "module": "search",
+   "name": "⌘K while a card is open swaps the card and keeps the page",
+   "kind": "record",
+   "start": "#/assets/hardware?card=problem:prb-checkout-502",
+   "path": [
+    "key:Meta+k",
+    "type:CHG-1046",
+    "key:Enter"
+   ],
+   "clicks": 0,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=change:chg-1046",
+   "expect_dialogs": 1,
+   "card": "change:chg-1046",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "One card on screen: the palette closes, the change replaces the problem, the path is still #/assets/hardware."
+  },
+  {
+   "id": "search.palette.click-over-a-card",
+   "module": "search",
+   "name": "⌘K over a card, result picked with a held press",
+   "kind": "record",
+   "start": "#/assets/hardware?card=problem:prb-checkout-502",
+   "path": [
+    "key:Meta+k",
+    "type:CHG-1046",
+    "Add a read replica in us-east-2 for reporting queries"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=change:chg-1046",
+   "expect_dialogs": 1,
+   "card": "change:chg-1046",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "hold_ms": 120,
+   "notes": "A 120 ms press inside the palette must not be read as a press outside the card beneath it (the fault class of audit faults 3 and 5)."
+  },
+  {
+   "id": "search.place.workflow",
+   "module": "search",
+   "name": "A workflow opens its canvas — used to land on the list",
+   "kind": "view",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:SLA breach escalation sweep",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "other-module",
+   "expect_text": "SLA breach escalation sweep",
+   "expect_hash": "#/automations/flow/auto-breach-escalate",
+   "expect_dialogs": 0,
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "A place, not a record: the result navigates."
+  },
+  {
+   "id": "search.place.category",
+   "module": "search",
+   "name": "A catalog category is a place in the tree",
+   "kind": "view",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:Devices & Hardware",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "other-module",
+   "expect_hash": "#/catalog/products/cat-p-devices",
+   "expect_dialogs": 0,
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "No expect_text on purpose: #/catalog/products/<nodeId> is the address fixed in the playbook, and until the Products & Services rebuild reads it the page says \"No such company\". The address is what this probe holds."
+  },
+  {
+   "id": "search.place.subcategory",
+   "module": "search",
+   "name": "A sub-category is a place in the tree",
+   "kind": "view",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:Laptops & desktops",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "other-module",
+   "expect_hash": "#/catalog/products/cat-s-computers",
+   "expect_dialogs": 0,
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "As search.place.category."
+  },
+  {
+   "id": "search.place.module",
+   "module": "search",
+   "name": "The top bar goes to a module by name",
+   "kind": "view",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:Design System",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "other-module",
+   "expect_text": "RelayHQ Design System",
+   "expect_hash": "#/design",
+   "expect_dialogs": 0,
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "A place, not a record: the result navigates."
+  },
+  {
+   "id": "search.palette.module",
+   "module": "search",
+   "name": "⌘K \"Go to\" a module",
+   "kind": "view",
+   "start": "#/assets/hardware",
+   "path": [
+    "key:Meta+k",
+    "type:Automations",
+    "key:Enter"
+   ],
+   "clicks": 0,
+   "lands_in": "other-module",
+   "expect_text": "SLA breach escalation sweep",
+   "expect_hash": "#/automations",
+   "expect_dialogs": 0,
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "A place, not a record: the result navigates."
+  },
+  {
+   "id": "search.palette.menu",
+   "module": "search",
+   "name": "⌘K \"Go to\" a menu inside a module",
+   "kind": "view",
+   "start": "#/workspace/tickets",
+   "path": [
+    "key:Meta+k",
+    "type:Contracts",
+    "key:Enter"
+   ],
+   "clicks": 0,
+   "lands_in": "other-module",
+   "expect_text": "AppleCare for Enterprise",
+   "expect_hash": "#/assets/contracts",
+   "expect_dialogs": 0,
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "A place, not a record: the result navigates."
+  },
+  {
+   "id": "search.palette.go-to",
+   "module": "search",
+   "name": "The empty palette is the sidebar, as a \"Go to\" list",
+   "kind": "view",
+   "start": "#/workspace/tickets",
+   "path": [
+    "⌘K"
+   ],
+   "clicks": 1,
+   "lands_in": "menu",
+   "expect_text": "Go to",
+   "expect_hash": "#/workspace/tickets",
+   "expect_dialogs": 1,
+   "expect_follows_sidebar": true,
+   "requires": [],
+   "probe": true,
+   "eval": "({ rows: [...document.querySelectorAll('[role=dialog] [role=option]')].map(b => b.innerText.split('\\n')[0]), sidebar: [...document.querySelectorAll('nav[aria-label=Main] button[title]')].map(b => b.title).filter(t => !/sidebar|mode/i.test(t)) })",
+   "notes": "The rows are the sidebar items in order, then Customer Portal and Design System. The replayer reports the palette as a card because it is role=dialog."
+  },
+  {
+   "id": "search.rows.kind",
+   "module": "search",
+   "name": "Every row says what kind it is — one name, an article and a course",
+   "kind": "view",
+   "start": "#/design",
+   "path": [
+    "aria:Global search",
+    "type:Writing to customers"
+   ],
+   "clicks": 1,
+   "lands_in": "menu",
+   "expect_text": "The four-part reply, the words to drop, ",
+   "expect_hash": "#/design",
+   "expect_dialogs": 0,
+   "expect_rows": [
+    "Writing to customers | ",
+    " | Article",
+    " | Course"
+   ],
+   "requires": [
+    "typing"
+   ],
+   "probe": true,
+   "eval": "[...document.querySelectorAll('[role=option]')].slice(0, 12).map(b => b.innerText.replace(/\\n/g, ' | '))",
+   "notes": "Two records share this name. The rows read \"… | Article\" and \"… | Course\". expect_text is the article's summary, which the styleguide does not print."
+  },
+  {
+   "id": "search.rows.path",
+   "module": "search",
+   "name": "A name that is not unique shows its path — 41 nodes are called \"Not listed\"",
+   "kind": "view",
+   "start": "#/design",
+   "path": [
+    "aria:Global search",
+    "type:Not listed"
+   ],
+   "clicks": 1,
+   "lands_in": "menu",
+   "expect_text": "Devices & Hardware › Laptops & desktops",
+   "expect_hash": "#/design",
+   "expect_dialogs": 0,
+   "expect_rows": [
+    "Not listed | Devices & Hardware › Laptops & desktops | Catalog item"
+   ],
+   "requires": [
+    "typing"
+   ],
+   "probe": true,
+   "eval": "[...document.querySelectorAll('[role=option]')].slice(0, 12).map(b => b.innerText.replace(/\\n/g, ' | '))",
+   "notes": "Each \"Not listed\" row carries the branch it sits on."
+  },
+  {
+   "id": "search.rows.asset-title",
+   "module": "search",
+   "name": "An asset row is titled by tag and model — all 60 used to be blank",
+   "kind": "view",
+   "start": "#/design",
+   "path": [
+    "aria:Global search",
+    "type:NW-LT-0142"
+   ],
+   "clicks": 1,
+   "lands_in": "menu",
+   "expect_text": "NW-LT-0142 · Apple MacBook Pro 16\" (M3 Max)",
+   "expect_hash": "#/design",
+   "expect_dialogs": 0,
+   "expect_rows": [
+    "NW-LT-0142 · Apple MacBook Pro 16\" (M3 Max) | ",
+    " | Hardware"
+   ],
+   "requires": [
+    "typing"
+   ],
+   "probe": true,
+   "eval": "[...document.querySelectorAll('[role=option]')].slice(0, 12).map(b => b.innerText.replace(/\\n/g, ' | '))",
+   "notes": "Searched from the styleguide, so the title on screen is the result row."
+  },
+  {
+   "id": "search.rows.limit",
+   "module": "search",
+   "name": "A broad search lists the best rows and counts the rest",
+   "kind": "view",
+   "start": "#/design",
+   "path": [
+    "aria:Global search",
+    "type:a"
+   ],
+   "clicks": 1,
+   "lands_in": "menu",
+   "expect_text": "keep typing to narrow it down",
+   "expect_hash": "#/design",
+   "expect_dialogs": 0,
+   "requires": [
+    "typing"
+   ],
+   "probe": true,
+   "eval": "[...document.querySelectorAll('[role=option]')].slice(0, 12).map(b => b.innerText.replace(/\\n/g, ' | '))",
+   "notes": "One letter matches most of the store; the list is capped and says so."
+  },
+  {
+   "id": "search.rows.none",
+   "module": "search",
+   "name": "Nothing matches",
+   "kind": "view",
+   "start": "#/design",
+   "path": [
+    "aria:Global search",
+    "type:zzqx"
+   ],
+   "clicks": 1,
+   "lands_in": "menu",
+   "expect_text": "No matches for",
+   "expect_hash": "#/design",
+   "expect_dialogs": 0,
+   "requires": [
+    "typing"
+   ],
+   "probe": true,
+   "eval": "[...document.querySelectorAll('[role=option]')].slice(0, 12).map(b => b.innerText.replace(/\\n/g, ' | '))",
+   "notes": "The empty state."
+  },
+  {
+   "id": "search.rows.single-company",
+   "module": "search",
+   "name": "Single-company build: a proposal key finds nothing",
+   "kind": "view",
+   "start": "#/design",
+   "path": [
+    "aria:Global search",
+    "type:PRO-1001"
+   ],
+   "clicks": 1,
+   "lands_in": "menu",
+   "expect_text": "No matches for",
+   "expect_hash": "#/design",
+   "expect_dialogs": 0,
+   "requires": [
+    "typing"
+   ],
+   "probe": true,
+   "eval": "[...document.querySelectorAll('[role=option]')].slice(0, 12).map(b => b.innerText.replace(/\\n/g, ' | '))",
+   "notes": "Companies and proposals are indexed only when multi-company is on. test/search.js proves the ?mc=1 half; the replayer cannot start from ?mc=1 without misreading the start module."
+  }
+ ]
+}
