@@ -844,11 +844,12 @@ function usePopup() {
 }
 
 /**
- * The panel. It opens under its anchor, or above it when there is no room
- * beneath — a picker in the last block of a card would otherwise open off the
- * bottom of the window. A fixed panel does not follow its anchor, so it
- * re-measures on anything that can move it; the scroll listener captures,
- * because a pane's own scroll does not bubble.
+ * The panel. It opens under its anchor when it fits there, above it when it
+ * fits there instead, and otherwise on whichever side has more room — held to
+ * that room and scrolling inside it, so a long list can never run off the edge
+ * of the window where its last entries could not be reached. A fixed panel
+ * does not follow its anchor, so it re-measures on anything that can move it;
+ * the scroll listener captures, because a pane's own scroll does not bubble.
  */
 function FloatMenu({ open, anchorRef, align = 'left', width = 224, children }) {
   const { t } = useTheme();
@@ -859,13 +860,16 @@ function FloatMenu({ open, anchorRef, align = 'left', width = 224, children }) {
     const el = anchorRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    const h = panelRef.current ? panelRef.current.offsetHeight : 0;
+    /* scrollHeight, not offsetHeight: what the list WANTS, whatever it is held to. */
+    const wants = panelRef.current ? panelRef.current.scrollHeight + 2 : 0;
     const wanted = align === 'right' ? r.right - width : r.left;
     const left = Math.round(Math.min(Math.max(8, wanted), Math.max(8, window.innerWidth - width - 8)));
-    const below = r.bottom + 4;
-    const above = r.top - 4 - h;
-    const top = Math.round(below + h > window.innerHeight - 8 && above >= 8 ? above : below);
-    setPos(prev => (prev && prev.left === left && prev.top === top ? prev : { left, top }));
+    const roomBelow = window.innerHeight - 8 - (r.bottom + 4);
+    const roomAbove = r.top - 4 - 8;
+    const under = wants <= roomBelow || (wants > roomAbove && roomBelow >= roomAbove);
+    const max = Math.round(Math.max(96, under ? roomBelow : roomAbove));
+    const top = Math.round(under ? r.bottom + 4 : r.top - 4 - Math.min(wants, max));
+    setPos(prev => (prev && prev.left === left && prev.top === top && prev.max === max ? prev : { left, top, max }));
   }, [anchorRef, align, width]);
 
   /* Every render while open, not once: the first pass has no height to flip
@@ -890,8 +894,8 @@ function FloatMenu({ open, anchorRef, align = 'left', width = 224, children }) {
       role="menu"
       /* Transparent until it is placed, NOT hidden: a field inside it asks for
          focus as it mounts, and a hidden element cannot take focus. */
-      style={{ left: pos ? pos.left : 0, top: pos ? pos.top : 0, width, opacity: pos ? 1 : 0 }}
-      className={cx('fixed rounded-xl border shadow-2xl overflow-auto max-h-[70vh] z-50 py-1', t.modal, t.borderLight)}
+      style={{ left: pos ? pos.left : 0, top: pos ? pos.top : 0, width, maxHeight: pos ? pos.max : undefined, opacity: pos ? 1 : 0 }}
+      className={cx('fixed rounded-xl border shadow-2xl overflow-auto z-50 py-1', t.modal, t.borderLight)}
     >
       {children}
     </div>
@@ -3465,11 +3469,19 @@ function DependencySection({ project, task, siblings, picker, setPicker }) {
             <p className={cx('px-3 pb-1 text-[11px]', t.textMuted)}>
               {project.personal ? 'Pick one of your tasks' : 'Pick a task in this project'}
             </p>
-            {candidates.map(other => (
-              <MenuItem key={other.id} icon={Circle} iconClass={a(statusMetaOf(project, other.status).hue).fg}
-                label={other.title} hint={statusMetaOf(project, other.status).label}
-                onClick={() => add(picker, other.id)} />
-            ))}
+            {/* One line each. A two-line menu row put a dozen tasks past the
+                bottom of the window. */}
+            {candidates.map(other => {
+              const st = statusMetaOf(project, other.status);
+              return (
+                <button key={other.id} role="menuitem" onClick={() => add(picker, other.id)}
+                  className={cx('w-full flex items-center gap-2 px-3 py-1.5 text-left', t.bgHover)}>
+                  <Circle size={ICON.sm} className={cx('flex-shrink-0', a(st.hue).fg)} />
+                  <span className={cx('flex-1 min-w-0 text-xs truncate', t.text)}>{other.title}</span>
+                  <span className={cx('text-[10px] flex-shrink-0', t.textMuted)}>{st.label}</span>
+                </button>
+              );
+            })}
             {!candidates.length && <p className={cx('px-3 py-2 text-xs', t.textMuted)}>There is no other task to link.</p>}
           </FloatMenu>
         </div>
