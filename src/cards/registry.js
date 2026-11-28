@@ -37,7 +37,23 @@ const view = {
   proposals: () => import('@/views/Proposals.jsx'),
 };
 
-/* kind → { file, name (the named export), collection (where its record lives), noun, title(record) } */
+/* Two kinds of record do not live in a flat collection, so they say how to be found. */
+const findCatalogNode = (state, id) => {
+  const walk = (nodes) => {
+    for (const n of nodes || []) {
+      if (n.id === id) return n;
+      const hit = walk(n.children);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  return walk(state.catalog);
+};
+const findPerson = (state, id) =>
+  [...(state.directory || []), ...(state.agents || []), ...(state.contacts || [])].find(p => p.id === id)
+  || (state.currentUser?.id === id ? state.currentUser : null);
+
+/* kind → { file, name (the named export), collection (where its record lives) or find(state, id), noun, title(record) } */
 export const CARD_KINDS = {
   ticket:      { file: view.workspace,   name: 'TicketCard',      collection: 'tickets',          noun: 'ticket',          title: r => r.key || r.id },
   task:        { file: view.projects,    name: 'TaskCard',        collection: 'tasks',            noun: 'task',            title: r => r.title },
@@ -48,14 +64,14 @@ export const CARD_KINDS = {
   asset:       { file: view.assets,      name: 'AssetCard',       collection: 'assets',           noun: 'asset',           title: r => r.assetTag || r.product || r.name || r.id },
   location:    { file: view.assets,      name: 'LocationCard',    collection: 'locations',        noun: 'location',        title: r => r.name },
   contract:    { file: view.assets,      name: 'ContractCard',    collection: 'contracts',        noun: 'contract',        title: r => r.name || r.id },
-  catalogitem: { file: view.catalog,     name: 'CatalogItemCard', collection: null,               noun: 'catalog item',    title: r => r.name },
+  catalogitem: { file: view.catalog,     name: 'CatalogItemCard', find: findCatalogNode,          noun: 'catalog item',    title: r => r.name },
   serviceitem: { file: view.services,    name: 'ServiceItemCard', collection: 'serviceItems',     noun: 'service',         title: r => r.name },
   knowledge:   { file: view.knowledge,   name: 'KnowledgeCard',   collection: 'knowledge',        noun: 'knowledge atom',  title: r => r.title },
   form:        { file: view.forms,       name: 'RequestFormCard', collection: 'subforms',         noun: 'request form',    title: r => r.name },
   portalform:  { file: view.forms,       name: 'PortalFormCard',  collection: 'forms',            noun: 'portal',          title: r => r.name },
   course:      { file: view.learning,    name: 'CourseCard',      collection: 'courses',          noun: 'course',          title: r => r.title },
   curriculum:  { file: view.learning,    name: 'CurriculumCard',  collection: 'curricula',        noun: 'curriculum',      title: r => r.title || r.name },
-  learner:     { file: view.learning,    name: 'LearnerCard',     collection: null,               noun: 'learner',         title: r => r.name },
+  learner:     { file: view.learning,    name: 'LearnerCard',     find: findPerson,               noun: 'learner',         title: r => r.name },
   queue:       { file: view.rules,       name: 'QueueCard',       collection: 'queues',           noun: 'queue',           title: r => r.name },
   rule:        { file: view.rules,       name: 'RuleCard',        collection: 'rules',            noun: 'rule',            title: r => r.name },
   policy:      { file: view.rules,       name: 'PolicyCard',      collection: 'approvalPolicies', noun: 'approval policy', title: r => r.name },
@@ -73,11 +89,20 @@ export async function loadCard(kind) {
   return mod[def.name] || null;
 }
 
+/** Find a record of a kind by id (or key) — for search, links and titles. */
+export function findRecord(state, kind, id) {
+  const def = CARD_KINDS[kind];
+  if (!def) return null;
+  if (def.find) return def.find(state, id);
+  return def.collection ? (state[def.collection] || []).find(r => r.id === id || r.key === id) || null : null;
+}
+
 /** A short name for a record — what the frame's back link and search say. */
 export function cardTitle(state, kind, id) {
   const def = CARD_KINDS[kind];
   if (!def) return id;
-  const rec = def.collection ? (state[def.collection] || []).find(r => r.id === id || r.key === id) : null;
+  const rec = def.find ? def.find(state, id)
+    : def.collection ? (state[def.collection] || []).find(r => r.id === id || r.key === id) : null;
   if (!rec) return id;
   try { return String(def.title(rec) || id); } catch { return id; }
 }
