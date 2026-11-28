@@ -558,7 +558,7 @@ function Shot({ children, label }) {
 function StepRule({ nav }) {
   return (
     <Step
-      num="01" accent="teal" eyebrow="The iPhone philosophy"
+      num="01" accent="teal" eyebrow="Three clicks, no more"
       title="Three clicks from the nav bar to any record"
       body="Pick a place in the nav bar. Pick from its menu, if it has one. Pick the item. What opens is a card — the whole record, over the page you were already on. Simplicity is our gift to the end user."
       points={[
