@@ -1,7 +1,7 @@
 import {
   Inbox, CheckSquare, Briefcase, Folder, Layers, Circle, FileQuestion, BookOpen, LayoutGrid,
   GraduationCap, BookMarked, Monitor, Key, MapPin, FileSignature, GitBranch, AlertOctagon,
-  Workflow, History, Stamp, UserCheck, ShoppingBag, Globe, Filter, Timer, Building2, Receipt,
+  Workflow, History, Stamp, User, ShoppingBag, Globe, Filter, Timer, Building2, Receipt,
 } from 'lucide-react';
 import { ownRecords } from './tenancy.js';
 
@@ -45,7 +45,7 @@ const KIND_ORDER = [
   'module', 'menu',
   'ticket', 'task', 'approval', 'change', 'problem', 'project',
   'catalogitem', 'category', 'subcategory', 'serviceitem',
-  'knowledge', 'form', 'portalform', 'course', 'curriculum', 'learner',
+  'knowledge', 'form', 'portalform', 'course', 'curriculum', 'person',
   'asset', 'location', 'contract',
   'queue', 'rule', 'policy', 'sla', 'workflow', 'run',
   'company', 'proposal',
@@ -87,6 +87,12 @@ export const MODULE_MENUS = {
     { value: 'queues', label: 'Queues' }, { value: 'routing', label: 'Routing' },
     { value: 'rules', label: 'Rules' }, { value: 'approvals', label: 'Approval policies' },
     { value: 'sla', label: 'SLA' },
+  ],
+  /* Users (2026-11-28). "Internal users" and "External users" are found as
+   * typed because a menu is also matched with its module's name after it. */
+  users: [
+    { value: 'internal', label: 'Internal' }, { value: 'external', label: 'External' },
+    { value: 'sync', label: 'Identity sync', aka: ['SAML', 'SCIM'] },
   ],
 };
 
@@ -333,22 +339,21 @@ function recordEntries(state) {
       card: ['curriculum', c.id] });
   }
 
-  /* People. The one card a person has is the learner card, so a person is
-   * listed when they are a learner — staff and customer contacts alike. A
-   * contact with no enrolment is not listed: there would be nothing true to
-   * open (the old result navigated to an address nothing reads). */
-  const courseCount = new Map();
-  for (const e of state.enrollments || []) courseCount.set(e.learnerId, (courseCount.get(e.learnerId) || 0) + 1);
-  for (const p of [...(state.directory || []), ...(state.contacts || [])]) {
-    const n = courseCount.get(p.id);
-    if (!n) continue;
-    const customer = contacts.has(p.id);
-    add({ kind: 'learner', label: 'Learner', icon: UserCheck, accent: 'enrollment', rid: p.id,
-      title: p.name,
-      subtitle: dots(customer ? 'Customer' : null, p.title, customer ? orgs.get(p.orgId)?.name : p.department,
-        `${n} course${n === 1 ? '' : 's'}`),
-      names: [p.name], keys: [p.email],
-      card: ['learner', p.id] });
+  /* People. A person is a record (Phil, 2026-11-28): every member of staff and
+   * every customer contact is found by name and by e-mail, and opens the person
+   * card. One row per person — a learner is not a second row, the person card
+   * is where their learning is reached. Before this only someone who happened
+   * to be enrolled in a course could be found at all. */
+  const listed = new Set();
+  for (const p of [...(state.directory || []), ...(state.agents || []), ...(state.contacts || [])]) {
+    if (!p || !p.id || listed.has(p.id)) continue;
+    listed.add(p.id);
+    const external = contacts.has(p.id);
+    const belongsTo = external ? orgs.get(p.orgId)?.name : p.department;
+    add({ kind: 'person', label: external ? 'External user' : 'Internal user', icon: User, accent: 'contact', rid: p.id,
+      title: p.name, subtitle: dots(p.title, belongsTo),
+      names: [p.name], keys: [p.email], text: [p.title, belongsTo],
+      card: ['person', p.id] });
   }
 
   /* The estate. In single-company mode a client's own units and contracts are

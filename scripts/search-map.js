@@ -213,9 +213,14 @@ record('search.name.form', 'Request form by name — the 38 were not indexed', b
 record('search.name.portalform', 'Portal by name — used to land on the list', by('forms', 'form-employee-help').name, 'portalform:form-employee-help', PAGE.assets);
 record('search.name.course', 'Course by title', by('courses', 'crs-change-management').title, 'course:crs-change-management', PAGE.assets);
 record('search.name.curriculum', 'Curriculum by name — curricula were not indexed', by('curricula', 'cur-customer-admin').name, 'curriculum:cur-customer-admin', PAGE.assets);
-record('search.name.learner', 'A member of staff who is a learner, by name', by('directory', 'usr-sam').name, 'learner:usr-sam', PAGE.assets);
-record('search.key.learner', 'A learner by e-mail address', by('directory', 'usr-sam').email, 'learner:usr-sam', PAGE.assets);
-record('search.name.contact', 'A customer contact opens their learner card — used to land on My Workspace with nothing open', by('contacts', 'con-1').name, 'learner:con-1', PAGE.assets);
+/* A person is a record (2026-11-28): everybody is found and opens the person card. */
+record('search.name.person', 'A member of staff by name', by('directory', 'usr-sam').name, 'person:usr-sam', PAGE.assets);
+record('search.key.person', 'A person by e-mail address', by('directory', 'usr-sam').email, 'person:usr-sam', PAGE.assets);
+record('search.name.person-unenrolled', 'Staff with no enrolment are found too — "Sarah Johnson" used to find nothing', by('directory', 'usr-sarah').name, 'person:usr-sarah', PAGE.assets);
+record('search.name.contact', 'A customer contact opens their person card — used to land on My Workspace with nothing open', by('contacts', 'con-1').name, 'person:con-1', PAGE.assets);
+record('search.click.person', 'Pressing a person\'s name in the results opens their card over the page', by('contacts', 'con-2').name, 'person:con-2', PAGE.design, {
+  path: ['aria:Global search', `type:${by('contacts', 'con-2').name}`, by('contacts', 'con-2').name], clicks: 2,
+});
 record('search.name.queue', 'Queue by name — queues were not indexed', by('queues', 'queue-support').name, 'queue:queue-support', PAGE.assets);
 record('search.name.rule', 'Business rule by name', by('rules', 'rule-laptop-repair-loaner').name, 'rule:rule-laptop-repair-loaner', PAGE.assets);
 record('search.name.policy', 'Approval policy by name', by('approvalPolicies', 'pol-access-grant').name, 'policy:pol-access-grant', PAGE.assets);
@@ -297,6 +302,9 @@ rows('search.rows.path', 'A name that is not unique shows its path — 41 nodes 
 rows('search.rows.asset-title', 'An asset row is titled by tag and model — all 60 used to be blank', 'NW-LT-0142',
   'NW-LT-0142 · Apple MacBook Pro 16" (M3 Max)', PAGE.design, 'Searched from the styleguide, so the title on screen is the result row.',
   ['NW-LT-0142 · Apple MacBook Pro 16" (M3 Max) | ', ' | Hardware']);
+rows('search.rows.person', 'A person is one row, labelled Internal or External with their title and organisation', 'Dana Whitmore',
+  'IT Director · Lumen Retail Group', PAGE.design, 'One row for the person — no second "learner" row — then the tickets that mention them.',
+  ['Dana Whitmore | IT Director · Lumen Retail Group | External user']);
 rows('search.rows.limit', 'A broad search lists the best rows and counts the rest', 'a', 'keep typing to narrow it down', PAGE.design,
   'One letter matches most of the store; the list is capped and says so.');
 rows('search.rows.none', 'Nothing matches', 'zzqx', 'No matches for', PAGE.design, 'The empty state.');
@@ -308,6 +316,17 @@ if (problems.length) {
   process.exit(1);
 }
 
+const kinds = new Set(out.filter(p => p.card).map(p => p.card.split(':')[0]));
+/* Not replayed, each for a stated reason — anything else missing is a gap, and fails the write. */
+const NOT_REPLAYED = {
+  learner: 'a learner is found as the person they are',
+  company: 'multi-company only — test/search.js',
+  proposal: 'multi-company only — test/search.js',
+};
+const unprobed = Object.keys(CARD_KINDS).filter(k => !kinds.has(k));
+const gap = unprobed.filter(k => !NOT_REPLAYED[k]);
+if (gap.length) { console.error(`search-map: no probe for card kind ${gap.join(', ')} — add one or say why not`); process.exit(1); }
+
 mkdirSync(join(ROOT, 'test/nav'), { recursive: true });
 writeFileSync(MAP, JSON.stringify({
   cluster: 'search',
@@ -315,7 +334,5 @@ writeFileSync(MAP, JSON.stringify({
   how_to_run: 'bun scripts/nav-replay.js --strict --out <file> --shots <dir> test/nav/search.json && bun scripts/search-map.js --check <file>',
   destinations: out,
 }, null, 1) + '\n');
-const kinds = new Set(out.filter(p => p.card).map(p => p.card.split(':')[0]));
-const unprobed = Object.keys(CARD_KINDS).filter(k => !kinds.has(k));
 console.log(`search-map: wrote ${out.length} probes to test/nav/search.json — ${kinds.size} of ${Object.keys(CARD_KINDS).length} card kinds`
-  + (unprobed.length ? ` (not replayed: ${unprobed.join(', ')} — multi-company only, see test/search.js)` : ''));
+  + (unprobed.length ? ` (not replayed: ${unprobed.map(k => `${k} — ${NOT_REPLAYED[k]}`).join('; ')})` : ''));
