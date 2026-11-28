@@ -778,3 +778,34 @@ records. This settles W14.3: Knowledge's atom page is a record and becomes a car
 **Why a browser gate, not another source grep.** The old guards asserted spellings (`size="modalXl"`,
 no `ChangeDetail`). A page can be built under any name; what Phil sees is whether clicking a row
 opens a card, so that is what is asserted.
+
+## 2026-11-27 — Three clicks are counted from the nav bar, and an atom opens in place
+
+**Context.** Phil asked for the demo's navigation to be audited before any infrastructure is built,
+holding the whole platform to the simplicity of Products & Services: "Category, Sub-category, Item,
+then the Form and Knowledge atoms… Everything should be accessible within three clicks."
+
+**Decision (Phil's words, 2026-11-27).** "Ideally we are moving towards a system that allows us these
+three clicks from navigation bar item, menu selection if required, then selecting an item from the
+list, which would show us the atom in the pop-up card style that we have with tickets that is so well
+defined. We should not bring the user out of the current page to show them an atom of a menu they
+have already entered."
+
+**What this changes.** The 2026-10-26 rule counted from the module's own list and stopped when a card
+opened. The count now starts at the nav bar: the nav item is click one, a menu is click two *only if
+the module needs one*, the item is click three. And there is a second rule the earlier one did not
+have: opening an atom or a linked record never takes the user to another module — it opens as a card
+over the page they are on.
+
+**Why a new gate will be needed.** All six gates were green on `66d2192` while a replay of 562 click
+paths with real mouse presses found eleven faults, four of which only exist for a real press
+(`docs/design/2026-11-27-navigation-audit.md` §5). `card-check` clicks by script and proves 16 paths.
+
+**Not decided here.** How to get there. Thirteen recommendations (E16 in `plan.md`) are proposed and
+await Phil's response in the review artifact. Three would reverse or touch earlier entries in this
+file and are not decisions until he answers them: the tier count (2026-08-23 — the class tier, which
+this restatement reads against), the portal home (2026-08-17), and the separate Service Catalog
+(W8.5).
+
+**Rejected.** Reading "three clicks" as the existing gate already satisfied — it never counted the
+nav click, anything inside the card, or the three exempt modules.

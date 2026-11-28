@@ -1,0 +1,1351 @@
+{
+  "cluster": "portal",
+  "modules": [
+    {
+      "module": "portal",
+      "file": "src/views/Portal.jsx",
+      "landing": "#/portal",
+      "levels": [
+        {
+          "n": 1,
+          "what": "which portal / audience (4 published forms: Employee Help Centre, Technology, Northwind Storefront Support, New Hire Onboarding)",
+          "control": "URL slug #/portal/<slug>, or the portal picker menu in the bar",
+          "optional": true
+        },
+        {
+          "n": 2,
+          "what": "door or tab: Get Help / Service Catalog open the drill card; My requests / Academy swap the page",
+          "control": "door card, SubTabs"
+        },
+        {
+          "n": 3,
+          "what": "product (Get Help) · service category · course · a request or approval row",
+          "control": "option row in the card, card on the page, list row"
+        },
+        {
+          "n": 4,
+          "what": "sub-category (Get Help) · service item · lesson",
+          "control": "option row, lesson row"
+        },
+        {
+          "n": 5,
+          "what": "item (Get Help only) — lists its answers, then its request forms",
+          "control": "option row"
+        },
+        {
+          "n": 6,
+          "what": "the answer (article or guide) OR the request form — each replaces the item level",
+          "control": "answer row, form row, footer button"
+        },
+        {
+          "n": 7,
+          "what": "receipt, or \"Glad that sorted it\"",
+          "control": "footer button"
+        }
+      ],
+      "control_types": [
+        "SubTabs strip in the bar (Get Help · Service Catalog · My requests · Academy)",
+        "door card (opens the drill card)",
+        "hero search with a suggestion popover",
+        "drill card (LeafCard): full-width option rows, breadcrumb trail, footer Back + one primary, X top-left",
+        "DS Modal card for a request or an approval: X top-right, Close in the footer",
+        "page with a sticky Back bar and breadcrumbs (Academy only)",
+        "Menu (portal picker, identity switcher)",
+        "icon-only buttons (theme, exit, card close, guide arrows and dots)",
+        "guide carousel",
+        "footer link list (repeats the four tabs)",
+        "native <select>, inputs and chips inside a request form"
+      ],
+      "routes": [
+        {
+          "shape": "#/portal",
+          "opens": "the first published form (Employee Help Centre), Get Help tab, default requester",
+          "evidence": "src/views/Portal.jsx:603-605 · src/App.jsx:131-137"
+        },
+        {
+          "shape": "#/portal/<slug|formId>",
+          "opens": "that published form: /help, /technology, /support, /onboarding. The only route read in the file is r.sub.",
+          "evidence": "src/views/Portal.jsx:599-612"
+        },
+        {
+          "shape": "#/portal?form=<id> and #/portal?subform=<id>",
+          "opens": "NOTHING — Forms' two \"Preview in portal\" buttons send these (src/views/Forms.jsx:527, :927) and Portal.jsx never reads r.params, so both land on the first published form. plan.md W9.9 is still true.",
+          "evidence": "src/views/Portal.jsx:599-612 (grep \"r\\.params\" src/views/Portal.jsx → 0 hits)"
+        }
+      ],
+      "not_addressable": [
+        "which tab is showing (Get Help / Service Catalog / My requests / Academy) — useState, Portal.jsx:614",
+        "every level of the drill card: door, product, sub-category, item, answer, request form, receipt — the stack is useState, Portal.jsx:633",
+        "a search and its suggestions — Portal.jsx:615",
+        "an open request card — Portal.jsx:641",
+        "an open approval card — Portal.jsx:645",
+        "an Academy course and a lesson — Portal.jsx:637-638",
+        "who the portal is being read as — Portal.jsx:679",
+        "Consequences: the browser Back button from five levels into a card leaves the portal (or changes portal) instead of stepping up; a reload returns to the front door as the default person; no answer, form, request, approval or lesson can be sent as a link. Read from the effect at :608-612 and not run: after using the portal picker, browser Back to bare #/portal would leave the picked portal on screen, because the effect returns early when there is no slug."
+      ],
+      "destinations": [
+        {
+          "id": "portal.view.home",
+          "name": "Get Help home — hero search, the two doors, the requester's own work",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [],
+          "clicks": 0,
+          "lands_in": "page",
+          "expect_text": "How can we help?",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1590-1622",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). The landing. The eval measures where the fold falls: my arithmetic from the Tailwind classes puts the approval row at about 838-896px of 900 and every request row below it, but that is computed, not rendered.",
+          "eval": "(() => { const pos = t => { const e = [...document.querySelectorAll('button')].find(b => b.innerText.includes(t)); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; }; return { viewportHeight: innerHeight, doorCard: pos('Something is wrong'), approvalRow: pos('TKT-4823'), openRequestRow: pos('Cannot sign in to the reporting console'), closedRequestRow: pos('Sponsorship deposit') }; })()"
+        },
+        {
+          "id": "portal.view.portal-external",
+          "name": "External customer portal, by URL",
+          "kind": "view",
+          "start": "#/portal/support",
+          "path": [],
+          "clicks": 0,
+          "lands_in": "page",
+          "expect_text": "Storefront support",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:608-612",
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group, the default external requester (Portal.jsx:688). #/portal/<slug> is the ONLY portal state with a URL. The audience decides the catalog (1 product, 30 topics), the service catalog (1 category, 3 items), the roster and the Academy (2 courses)."
+        },
+        {
+          "id": "portal.view.portal-technology",
+          "name": "Technology portal (second internal form), by URL",
+          "kind": "view",
+          "start": "#/portal/technology",
+          "path": [],
+          "clicks": 0,
+          "lands_in": "page",
+          "expect_text": "Something wrong with your kit",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:608-612",
+          "notes": "Audience: internal — Technology form (4 products, 175 topics), read as Sarah Johnson. Same shell as Employee Help Centre."
+        },
+        {
+          "id": "portal.view.portal-onboarding",
+          "name": "New Hire Onboarding portal (third internal form), by URL",
+          "kind": "view",
+          "start": "#/portal/onboarding",
+          "path": [],
+          "clicks": 0,
+          "lands_in": "page",
+          "expect_text": "Bringing someone new in?",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:608-612",
+          "notes": "Audience: internal — New Hire Onboarding form (3 products, 100 topics), read as Sarah Johnson. The fifth form, Partner Portal (/partners), is unpublished and cannot be opened or previewed at all: an unknown or unpublished slug silently shows the first form."
+        },
+        {
+          "id": "portal.view.switch-portal",
+          "name": "Switch portal / audience with the portal picker in the bar",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "Employee Help Centre",
+            "Northwind Storefront Support"
+          ],
+          "clicks": 2,
+          "lands_in": "page",
+          "expect_text": "Storefront support",
+          "requires": [],
+          "probe": false,
+          "evidence": "src/views/Portal.jsx:1989-2013 · onPick 1571-1576",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). NOT REPLAYABLE BY TEXT: the picker trigger's only text is the current form's name, which is also printed in the brand block at the left of the same bar (Portal.jsx:1894), and that block is a different button (home). replay.js sorts equal-length matches in DOM order and would press the brand block. The trigger has no aria-label or title. Selector if wanted: the first header button[aria-expanded]. Hidden below 1024px (hidden lg:block, :1992) with no other control for it. Use the deep link instead — see portal.view.portal-external."
+        },
+        {
+          "id": "portal.view.switch-identity",
+          "name": "Read the portal as someone else (identity switcher)",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "aria:Reading as Sarah Johnson",
+            "Jennifer Lopez"
+          ],
+          "clicks": 2,
+          "lands_in": "page",
+          "expect_text": "2 approvals",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1934-1987 · onPerson 1557 · roster 721-728",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). Opens a menu (click 1), picks a person (click 2); the page returns to the front door as that person. Lists only people who have raised a request in this audience: 8 of the 17 directory staff internally, 6 contacts externally. Hidden below 1280px (hidden xl:block, :1961). No URL: a reload snaps back to Sarah Johnson."
+        },
+        {
+          "id": "portal.view.services-tab",
+          "name": "Service Catalog tab — a page with a category grid",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "Service Catalog"
+          ],
+          "clicks": 1,
+          "lands_in": "page",
+          "expect_text": "Everything you can order",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1624-1647 · tab 1456",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). The label \"Service Catalog\" is on three controls on the landing: this tab, the door card (which opens the card instead) and the footer link. replay.js resolves the tie in DOM order, which is the tab. The spec deletes this tab and keeps the door (docs/design/specs/2026-08-25-portal.md:219)."
+        },
+        {
+          "id": "portal.view.my-requests",
+          "name": "My requests tab",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "My requests (2)"
+          ],
+          "clicks": 1,
+          "lands_in": "list",
+          "expect_text": "Everything Sarah Johnson has raised through this portal.",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1649-1660 · RequestsScreen 4122",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). Label is the tab's rendered text, \"My requests\" plus its count \"(2)\", so the tab is pressed and not the footer link of the same name (which is below the fold). If the count renders without a space, \"My requests\" also works but presses the footer link and reports a scroll."
+        },
+        {
+          "id": "portal.view.academy-internal",
+          "name": "Academy tab, as an employee",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "Academy (1)"
+          ],
+          "clicks": 1,
+          "lands_in": "list",
+          "expect_text": "1 course is open to customers.",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1028-1035 · AcademyScreen 4624",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). The employee's Academy lists ONE course, and it is a customer course (Storefront Administrator certification): the list is filtered to course.audience === 'external'. 7 of the 9 published courses are internal and never appear here. Measured: bun /private/tmp/claude-501/-Users-philbueschel/896d63c8-07e3-4fbe-be44-440cec4c6cb7/scratchpad/nav/work-tmp/portal/m-tickets-approvals-courses.js"
+        },
+        {
+          "id": "portal.config.theme",
+          "name": "Light / dark mode",
+          "kind": "config",
+          "start": "#/portal",
+          "path": [
+            "aria:Switch to dark mode"
+          ],
+          "clicks": 1,
+          "lands_in": "inline",
+          "expect_text": "",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1907",
+          "notes": "Icon-only. Nothing textual changes, so there is no expect_text; the eval reads the colour scheme. Assumes the headless default (light).",
+          "eval": "document.documentElement.style.colorScheme"
+        },
+        {
+          "id": "portal.view.help-door",
+          "name": "Get Help door — the card opens on the list of products",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "“Something is wrong"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "Where do you need help?",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1085 · root level 1778-1785 · DoorCard 2351",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). Label is the door card's quoted question because its title \"Get Help\" is also the tab's text. It chooses between the two doors and opens the card; the catalog itself is not narrowed yet."
+        },
+        {
+          "id": "portal.view.help-product",
+          "name": "A product (drill tier 1)",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "“Something is wrong",
+            "Network & Security"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "Narrow it down.",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1803-1810 · LeafHelpBrowse 2779",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). Card header reads \"Step 2 of 3\"."
+        },
+        {
+          "id": "portal.view.help-subcategory",
+          "name": "A sub-category (drill tier 2)",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "“Something is wrong",
+            "Network & Security",
+            "Sign-in & passwords"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "Choose the thing you need.",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1803-1810",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). Card header reads \"Step 3 of 3\"."
+        },
+        {
+          "id": "portal.record.help-item",
+          "name": "An item (drill tier 3) — lists its answers above its request forms",
+          "kind": "record",
+          "start": "#/portal",
+          "path": [
+            "“Something is wrong",
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in"
+          ],
+          "clicks": 4,
+          "lands_in": "card",
+          "expect_text": "Try these before you raise anything",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1811-1822 · LeafHelpItem 3227-3289",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). FOUR clicks to the item. On arrival it shows both attachments as rows — 2 answers (\"Answers first\") then 1 form (\"Still stuck?\") — in one scroll. Neither the article text nor the form's fields are on screen yet; each is one more click and each REPLACES this level. The eval measures whether the form row is visible without scrolling the card.",
+          "eval": "(() => { const d = [...document.querySelectorAll('[role=dialog]')].pop(); if (!d) return 'no dialog'; const row = [...d.querySelectorAll('button')].find(b => b.innerText.trim().startsWith('Report a sign-in problem')); const body = d.querySelector('.overflow-auto'); if (!row || !body) return 'row or body not found'; const r = row.getBoundingClientRect(), b = body.getBoundingClientRect(); return { formRowBottom: Math.round(r.bottom), cardBodyBottom: Math.round(b.bottom), formRowVisibleOnArrival: r.bottom <= b.bottom, cardBodyScrolls: body.scrollHeight > body.clientHeight + 4, hash: location.hash }; })()"
+        },
+        {
+          "id": "portal.atom.help-guide",
+          "name": "Knowledge answer (guide) opened from the item",
+          "kind": "atom",
+          "start": "#/portal",
+          "path": [
+            "“Something is wrong",
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Reset your Northwind password"
+          ],
+          "clicks": 5,
+          "lands_in": "card",
+          "expect_text": "Did this resolve your issue?",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1122 · LeafReading 3477 · resolve prompt 3170-3185",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). FIVE clicks from the landing to an answer. Opening it writes a read record (recordRead, :1108). location.hash is still #/portal — nothing in the drill is addressable."
+        },
+        {
+          "id": "portal.atom.help-article",
+          "name": "Knowledge answer (article) opened from the item",
+          "kind": "atom",
+          "start": "#/portal",
+          "path": [
+            "“Something is wrong",
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Why accounts lock"
+          ],
+          "clicks": 5,
+          "lands_in": "card",
+          "expect_text": "A locked account is almost never a deleted account",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1122 · ArticleBody 3552",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). Five clicks."
+        },
+        {
+          "id": "portal.facet.guide-next-screen",
+          "name": "Next screen of a guide",
+          "kind": "facet",
+          "start": "#/portal",
+          "path": [
+            "“Something is wrong",
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Reset your Northwind password",
+            "aria:Next screen"
+          ],
+          "clicks": 6,
+          "lands_in": "inline",
+          "expect_text": "2 / 5",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:3761-3767",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). Icon-only arrow; the dots, either half of the picture and the arrow keys do the same (:3749-3752, :3795-3812, :3687-3692). Reader-driven, no timer."
+        },
+        {
+          "id": "portal.facet.guide-read-as-text",
+          "name": "Guide as a text list",
+          "kind": "facet",
+          "start": "#/portal",
+          "path": [
+            "“Something is wrong",
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Reset your Northwind password",
+            "Read as text"
+          ],
+          "clicks": 6,
+          "lands_in": "inline",
+          "expect_text": "Back to the screens",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:3603-3611",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689)."
+        },
+        {
+          "id": "portal.action.answer-resolved",
+          "name": "Resolve prompt — \"Yes, all done\"",
+          "kind": "action",
+          "start": "#/portal",
+          "path": [
+            "“Something is wrong",
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Reset your Northwind password",
+            "Yes, all done"
+          ],
+          "clicks": 6,
+          "lands_in": "card",
+          "expect_text": "Glad that sorted it.",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1156 · LeafResolved 3837 · footer 3202-3209",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). Six clicks. Terminal level: Back returns to the item, Done closes the card."
+        },
+        {
+          "id": "portal.action.answer-not-resolved",
+          "name": "Resolve prompt — \"No, I need help\" (back to the item, forms called out)",
+          "kind": "action",
+          "start": "#/portal",
+          "path": [
+            "“Something is wrong",
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Reset your Northwind password",
+            "No, I need help"
+          ],
+          "clicks": 6,
+          "lands_in": "card",
+          "expect_text": "Pick the one that fits",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1152-1155 · banner 3268-3270",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). Six clicks. Jumps back down to the item level rather than opening the form, even when the item has exactly one form — so the designed answer-first route costs one more click to reach the form (see portal.atom.help-form-after-answer)."
+        },
+        {
+          "id": "portal.atom.help-form",
+          "name": "Request form opened straight from the item",
+          "kind": "atom",
+          "start": "#/portal",
+          "path": [
+            "“Something is wrong",
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Report a sign-in problem"
+          ],
+          "clicks": 5,
+          "lands_in": "card",
+          "expect_text": "This goes to IT Support",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1123-1126 · LeafIntakeRow 3329 · LeafIntake 3863 · footer primary 1533-1534",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). Five clicks to the first field. From the item it is ONE click, by either of two controls that do the same thing: the form row, or the footer button, which carries the form's submit wording (\"Report the problem\") and only exists when the item has exactly one form. No field is focused on arrival."
+        },
+        {
+          "id": "portal.atom.help-form-after-answer",
+          "name": "Request form reached the designed way — read the answer first",
+          "kind": "atom",
+          "start": "#/portal",
+          "path": [
+            "“Something is wrong",
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Reset your Northwind password",
+            "No, I need help",
+            "Report a sign-in problem"
+          ],
+          "clicks": 7,
+          "lands_in": "card",
+          "expect_text": "This goes to IT Support",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1152-1155 · 1123-1126",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). SEVEN clicks: door, product, sub-category, item, answer, \"No, I need help\", form."
+        },
+        {
+          "id": "portal.create.help-request-receipt",
+          "name": "Submit a request and reach its receipt",
+          "kind": "create",
+          "start": "#/portal",
+          "path": [
+            "“Something is wrong",
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Report a sign-in problem",
+            "select:VPN",
+            "select:Password rejected",
+            "Report the problem"
+          ],
+          "clicks": 10,
+          "lands_in": "card",
+          "expect_text": "We have it.",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1160-1389 · LeafReceipt 4040 · receipt footer 3187-3199",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). MUTATES the store (replay.js clears storage per probe, so order does not matter). TEN clicks: 5 to the form, 2 native selects at 2 each, 1 submit. The receipt should name TKT-4824 on a pristine seed. Measured: all 38 seeded request forms have 2 to 6 always-required fields and 37 of them include a required native select (bun /private/tmp/claude-501/-Users-philbueschel/896d63c8-07e3-4fbe-be44-440cec4c6cb7/scratchpad/nav/work-tmp/portal/m-subform-required.js), so no request in the portal is submitted without at least 3 further clicks between reaching its form and pressing Submit. Marked \"typing\" by the team convention for form input; no keystrokes are needed, only native selects."
+        },
+        {
+          "id": "portal.view.receipt-to-my-requests",
+          "name": "From the receipt to My requests",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "“Something is wrong",
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Report a sign-in problem",
+            "select:VPN",
+            "select:Password rejected",
+            "Report the problem",
+            "See my requests"
+          ],
+          "clicks": 11,
+          "lands_in": "list",
+          "expect_text": "3 requests on the go",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:3190 · handler 1742",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). MUTATES the store (replay.js clears storage per probe, so order does not matter). Lands on the LIST, not on the request just raised — the reference number on the receipt is not a link, so seeing the new request costs one further click on its row. Marked \"typing\" by the team convention for form input; no keystrokes are needed, only native selects."
+        },
+        {
+          "id": "portal.exit.receipt-to-agent-workspace",
+          "name": "From the receipt into the agent workspace (leaves the portal)",
+          "kind": "exit",
+          "start": "#/portal",
+          "path": [
+            "“Something is wrong",
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Report a sign-in problem",
+            "select:VPN",
+            "select:Password rejected",
+            "Report the problem",
+            "Open it in the agent workspace"
+          ],
+          "clicks": 11,
+          "lands_in": "other-module",
+          "expect_text": "My Workspace",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:3192-3195",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). MUTATES the store (replay.js clears storage per probe, so order does not matter). navigate('workspace','tickets',<id>). A button on the END USER's receipt that opens the internal desk; it is shown to external customers too. Whether the workspace opens the ticket card from that route is nav-work's to confirm (Workspace.jsx:1739 reads route.id). replay.js may report \"card\" if it does. Marked \"typing\" by the team convention for form input; no keystrokes are needed, only native selects."
+        },
+        {
+          "id": "portal.record.help-not-listed",
+          "name": "\"Not listed\" escape hatch at product level",
+          "kind": "record",
+          "start": "#/portal",
+          "path": [
+            "“Something is wrong",
+            "Devices & Hardware",
+            "Not listed",
+            "Not listed"
+          ],
+          "clicks": 4,
+          "lands_in": "card",
+          "expect_text": "Laptop repair or replacement",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1803-1822 · src/store/seed/catalog.js (cat-s-devices-not-listed › cat-i-devices-not-listed)",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). Four clicks, two of them on the words \"Not listed\": a sub-category called Not listed holding one item called Not listed. It ends on a specific form (Laptop repair or replacement), not a general one. The second click's label ties with the card title; replay.js skips the title because it is not clickable."
+        },
+        {
+          "id": "portal.record.help-dead-end",
+          "name": "An item with no answer and no form (dead end)",
+          "kind": "record",
+          "start": "#/portal",
+          "path": [
+            "“Something is wrong",
+            "Applications & Software",
+            "Not listed",
+            "Not listed"
+          ],
+          "clicks": 4,
+          "lands_in": "card",
+          "expect_text": "No request form attached",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:3284-3286",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). Four clicks to a card whose only control is Back. This one is the escape hatch itself. Measured on this portal: 47 of 197 items have neither an answer nor a form, including 13 of the 30 \"Not listed\" items and 2 of the 5 product-level ones (Applications & Software, Microsoft 365). bun /private/tmp/claude-501/-Users-philbueschel/896d63c8-07e3-4fbe-be44-440cec4c6cb7/scratchpad/nav/work-tmp/portal/m-search-deadends.js. Known as W9.1."
+        },
+        {
+          "id": "portal.view.drill-back-one-level",
+          "name": "Back — one level up inside the card",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "“Something is wrong",
+            "Network & Security",
+            "Back"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "Where do you need help?",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1131-1134 · footer 3211-3220",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). Footer Back steps up exactly one level; at the first level it is labelled \"Back to browse\" and closes the card. The header X, Escape and a backdrop click close the WHOLE drill from any depth (:1062-1064, :480, :3064)."
+        },
+        {
+          "id": "portal.view.drill-breadcrumb-jump",
+          "name": "Breadcrumb — jump two levels up from the item",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "“Something is wrong",
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Network & Security"
+          ],
+          "clicks": 5,
+          "lands_in": "card",
+          "expect_text": "Narrow it down.",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1135 · trail 3037, 3109-3113",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). Any crumb except the last one jumps to that level."
+        },
+        {
+          "id": "portal.view.drill-breadcrumb-parent-inert",
+          "name": "Breadcrumb — the immediate parent crumb does nothing",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "“Something is wrong",
+            "Network & Security",
+            "Sign-in & passwords",
+            "Network & Security"
+          ],
+          "clicks": 4,
+          "lands_in": "card",
+          "expect_text": "Choose the thing you need.",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:3037, 3109-3113 · src/ds/nav.jsx:297-304",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). A DEFECT PROBE: \"reached\" here means the fourth click changed nothing. The card passes the trail minus the current level to <Breadcrumbs>, which treats the last crumb it is given as the current page — plain text, aria-current=\"page\", click ignored. So the parent level is never reachable from the trail, and at \"Step 2 of 3\" the trail's only crumb is dead. If the crumb worked, the text would be \"Narrow it down.\" instead. The eval lists the crumbs.",
+          "eval": "[...document.querySelectorAll('[role=dialog] nav[aria-label=Breadcrumb] button')].map(b => b.innerText + (b.getAttribute('aria-current') ? ' [aria-current=' + b.getAttribute('aria-current') + ']' : ''))"
+        },
+        {
+          "id": "portal.atom.search-to-answer",
+          "name": "Search suggestion straight to an answer",
+          "kind": "atom",
+          "start": "#/portal",
+          "path": [
+            "aria:Search help articles",
+            "type:password",
+            "Reset your Northwind password"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "Did this resolve your issue?",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:862-898 · onAtom 1600-1603 · SearchSuggestions 2500",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). The shortcut past the whole drill: 2 clicks plus typing. The card opens with the full path assembled, but under a different item from the one a driller would use — \"password\" hosts this answer at Applications & Software › Salesforce & CRM › Cannot sign in to Salesforce (helpHost, :841-852). Opened this way the card has no door level to go back to. Search is scoped to the active tab (:868) and needs 2+ characters."
+        },
+        {
+          "id": "portal.record.search-to-item",
+          "name": "Search suggestion to an item (\"Where to report it\")",
+          "kind": "record",
+          "start": "#/portal",
+          "path": [
+            "aria:Search help articles",
+            "type:vpn",
+            "VPN will not connect"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "The client hangs at connecting",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:885-897 · onThing 1604 · openHelpNode 1086",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). 2 clicks plus typing. This item has no answer attached, so \"vpn\" suggests no answer at all."
+        },
+        {
+          "id": "portal.view.service-door",
+          "name": "Service Catalog door — the card opens on the categories",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "“I want something"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "What kind of thing do you need?",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1085 · root level 1772-1777",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689)."
+        },
+        {
+          "id": "portal.view.service-category",
+          "name": "A service category",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "“I want something",
+            "Hardware"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "Choose what to order",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1786-1792 · LeafServiceItems 2910",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). Card header reads \"Step 2 of 2\"; the door level is never labelled \"Step 1 of 2\"."
+        },
+        {
+          "id": "portal.record.service-item",
+          "name": "A service item — cost, delivery, approval, fulfilment, then knowledge, then the form",
+          "kind": "record",
+          "start": "#/portal",
+          "path": [
+            "“I want something",
+            "Hardware",
+            "Headset"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "Order a headset",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1793-1802 · LeafServiceItem 3363-3442",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). THREE clicks — the service door meets the yardstick because it has two tiers, not three. The request form is named in the body but that block is not clickable (:3425-3431); the only way into the form is the footer button \"Request this\"."
+        },
+        {
+          "id": "portal.atom.service-knowledge",
+          "name": "Knowledge attached to a service item (\"Before you order\")",
+          "kind": "atom",
+          "start": "#/portal",
+          "path": [
+            "“I want something",
+            "Hardware",
+            "New laptop",
+            "Set up your new laptop on day one"
+          ],
+          "clicks": 4,
+          "lands_in": "card",
+          "expect_text": "Did this resolve your issue?",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:3406-3416 · 1122",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). Four clicks. The same resolve prompt as a fault answer rides the footer here, where it does not fit: \"Yes, all done\" ends on \"Glad that sorted it\" and leaves the order behind."
+        },
+        {
+          "id": "portal.atom.service-form",
+          "name": "Order form for a service item",
+          "kind": "atom",
+          "start": "#/portal",
+          "path": [
+            "“I want something",
+            "Hardware",
+            "Headset",
+            "Request this"
+          ],
+          "clicks": 4,
+          "lands_in": "card",
+          "expect_text": "This goes to IT Support",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1531-1532 · LeafIntake 3863",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). Four clicks to the first field; one click from the item."
+        },
+        {
+          "id": "portal.create.service-order-receipt",
+          "name": "Order something and reach the receipt",
+          "kind": "create",
+          "start": "#/portal",
+          "path": [
+            "“I want something",
+            "Hardware",
+            "Headset",
+            "Request this",
+            "select:Over-ear, both ears",
+            "select:USB-C",
+            "select:Chicago HQ",
+            "Order headset"
+          ],
+          "clicks": 11,
+          "lands_in": "card",
+          "expect_text": "We have it.",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1160-1389 · LeafReceipt 4040",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). MUTATES the store (replay.js clears storage per probe, so order does not matter). ELEVEN clicks: 4 to the form, 3 native selects at 2 each, 1 submit. Headset has no approval; an item that declares one (15 of the 23 service items do) shows who it waits on in the receipt. Marked \"typing\" by the team convention for form input; no keystrokes are needed, only native selects."
+        },
+        {
+          "id": "portal.view.service-category-from-tab",
+          "name": "A service category opened from the tab's grid",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "Service Catalog",
+            "Hardware"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "Choose what to order",
+          "requires": [
+            "scroll"
+          ],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1641-1645 · openCategory 1087",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). Same destination as portal.view.service-category, by the second route. Opened this way the card starts AT the category, so Back is \"Back to browse\" and closes it; through the door there is a level above to step back to."
+        },
+        {
+          "id": "portal.record.ext-item",
+          "name": "External customer: an item",
+          "kind": "record",
+          "start": "#/portal/support",
+          "path": [
+            "“Something is wrong",
+            "Northwind Storefront",
+            "Problems & feedback",
+            "Checkout failing for shoppers"
+          ],
+          "clicks": 4,
+          "lands_in": "card",
+          "expect_text": "Try these before you raise anything",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1811-1822",
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group, the default external requester (Portal.jsx:688). Four clicks, one of them wasted: this portal has exactly one product, so the first drill level offers a single row."
+        },
+        {
+          "id": "portal.atom.ext-answer",
+          "name": "External customer: the knowledge answer",
+          "kind": "atom",
+          "start": "#/portal/support",
+          "path": [
+            "“Something is wrong",
+            "Northwind Storefront",
+            "Problems & feedback",
+            "Checkout failing for shoppers",
+            "Connect a payment provider"
+          ],
+          "clicks": 5,
+          "lands_in": "card",
+          "expect_text": "Did this resolve your issue?",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1122",
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group, the default external requester (Portal.jsx:688). Five clicks."
+        },
+        {
+          "id": "portal.atom.ext-form",
+          "name": "External customer: the request form",
+          "kind": "atom",
+          "start": "#/portal/support",
+          "path": [
+            "“Something is wrong",
+            "Northwind Storefront",
+            "Problems & feedback",
+            "Checkout failing for shoppers",
+            "Report a Storefront bug"
+          ],
+          "clicks": 5,
+          "lands_in": "card",
+          "expect_text": "This goes to Customer Support",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1123-1126",
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group, the default external requester (Portal.jsx:688). Five clicks."
+        },
+        {
+          "id": "portal.create.ext-request-receipt",
+          "name": "External customer: submit and reach the receipt",
+          "kind": "create",
+          "start": "#/portal/support",
+          "path": [
+            "“Something is wrong",
+            "Northwind Storefront",
+            "Problems & feedback",
+            "Checkout failing for shoppers",
+            "Report a Storefront bug",
+            "select:Checkout",
+            "aria:What you did",
+            "type:Shoppers get a 502 at the payment step",
+            "Report the bug"
+          ],
+          "clicks": 9,
+          "lands_in": "card",
+          "expect_text": "We have it.",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1160-1389",
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group, the default external requester (Portal.jsx:688). MUTATES the store (replay.js clears storage per probe, so order does not matter). NINE clicks: 5 to the form, 1 select at 2, 1 into the required text box, 1 submit."
+        },
+        {
+          "id": "portal.record.ext-service-item",
+          "name": "External customer: a service item",
+          "kind": "record",
+          "start": "#/portal/support",
+          "path": [
+            "“I want something",
+            "Customer Services",
+            "Additional Storefront seats"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "Add Storefront seats",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1793-1802",
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group, the default external requester (Portal.jsx:688). Three clicks, one of them wasted: one category, so the first level offers a single row."
+        },
+        {
+          "id": "portal.record.ext-ticket",
+          "name": "External customer: one of my requests, from the home page",
+          "kind": "record",
+          "start": "#/portal/support",
+          "path": [
+            "Checkout returns 502"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "Send reply",
+          "requires": [
+            "scroll"
+          ],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1612-1620 · TicketModal 4433 · mount 1835-1848",
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group, the default external requester (Portal.jsx:688). One click; the row is under the hero and doors."
+        },
+        {
+          "id": "portal.record.ext-colleague-ticket",
+          "name": "External customer: a colleague's request on the same account",
+          "kind": "record",
+          "start": "#/portal/support",
+          "path": [
+            "My requests (2)",
+            "Store 214 register"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "Ravi Menon",
+          "requires": [
+            "specific-record-state"
+          ],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:4152-4165 · orgTickets 926-929",
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group, the default external requester (Portal.jsx:688). \"Also open at Lumen Retail Group\" exists only on the My requests tab and only for a contact whose colleagues have raised something (Dana: 2; Cole Brennan: 0). The home page never shows it."
+        },
+        {
+          "id": "portal.view.academy-external",
+          "name": "Academy tab, as a customer",
+          "kind": "view",
+          "start": "#/portal/support",
+          "path": [
+            "Academy (2)"
+          ],
+          "clicks": 1,
+          "lands_in": "list",
+          "expect_text": "2 courses are open to customers.",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1662-1699 · AcademyScreen 4624",
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group, the default external requester (Portal.jsx:688). A page, not a card. The curriculum panel names its courses as chips that cannot be clicked (:4650-4659); the same titles are clickable cards just below."
+        },
+        {
+          "id": "portal.record.academy-course",
+          "name": "Learner: open a course",
+          "kind": "record",
+          "start": "#/portal/support",
+          "path": [
+            "Academy (2)",
+            "Northwind Storefront: launch in a week"
+          ],
+          "clicks": 2,
+          "lands_in": "page",
+          "expect_text": "Stand up the storefront",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1676-1689 · CourseCard 4681 · CourseScreen 4731",
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group, the default external requester (Portal.jsx:688). The course REPLACES the course list — a page with a Back bar, not a pop-up card. Owed and tracked as W15.6. The title also appears on a non-clickable chip above the card; replay.js skips it."
+        },
+        {
+          "id": "portal.child.academy-lesson",
+          "name": "Learner: open a lesson",
+          "kind": "child",
+          "start": "#/portal/support",
+          "path": [
+            "Academy (2)",
+            "Northwind Storefront: launch in a week",
+            "Launch your first Northwind storefront"
+          ],
+          "clicks": 3,
+          "lands_in": "page",
+          "expect_text": "Lesson from",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1663-1675 · LessonRow 4789 · ReadingScreen 3511 · read recorded 1687",
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group, the default external requester (Portal.jsx:688). Three clicks. The lesson replaces the course page. There is no next-lesson control: the next lesson costs \"Back to the course\" plus its row. Knowledge-check rows on the course page are not clickable (:4769-4779), and one lesson in this course is an inert \"Not available in this portal\" row (:4809-4815)."
+        },
+        {
+          "id": "portal.facet.academy-lesson-play",
+          "name": "Learner: play the lesson (advance the guide)",
+          "kind": "facet",
+          "start": "#/portal/support",
+          "path": [
+            "Academy (2)",
+            "Northwind Storefront: launch in a week",
+            "Launch your first Northwind storefront",
+            "aria:Next screen"
+          ],
+          "clicks": 4,
+          "lands_in": "inline",
+          "expect_text": "2 / 6",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:3761-3767",
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group, the default external requester (Portal.jsx:688). Four clicks to the second screen."
+        },
+        {
+          "id": "portal.record.ticket-from-home",
+          "name": "One of my requests, straight from the home page",
+          "kind": "record",
+          "start": "#/portal",
+          "path": [
+            "Cannot sign in to the reporting console"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "Send reply",
+          "requires": [
+            "scroll"
+          ],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1612-1620 · MyWork 2062-2117 · TicketModal 4433",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). One click, after scrolling: the row sits under the hero, the doors and the approvals block. This is how a request is \"found again later\"."
+        },
+        {
+          "id": "portal.record.ticket-from-tab",
+          "name": "One of my requests, from the My requests tab",
+          "kind": "record",
+          "start": "#/portal",
+          "path": [
+            "My requests (2)",
+            "Cannot sign in to the reporting console"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "Send reply",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1649-1660 · RequestRow 4172",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). Two clicks, no scrolling. The tab lists open and closed together under the title \"2 requests on the go\"; the home page splits them and says \"1 request on the go\"."
+        },
+        {
+          "id": "portal.record.closed-ticket",
+          "name": "A closed request",
+          "kind": "record",
+          "start": "#/portal",
+          "path": [
+            "Sponsorship deposit for the Retail Ops Summit"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "Reply and reopen",
+          "requires": [
+            "scroll",
+            "specific-record-state"
+          ],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:2104-2113 · reopen 4469",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). One click after scrolling to the \"Closed\" block on the home page."
+        },
+        {
+          "id": "portal.action.ticket-reply",
+          "name": "Reply on a request",
+          "kind": "action",
+          "start": "#/portal",
+          "path": [
+            "My requests (2)",
+            "Cannot sign in to the reporting console",
+            "aria:Anything that helps",
+            "type:Still failing after the cache clear",
+            "Send reply"
+          ],
+          "clicks": 4,
+          "lands_in": "card",
+          "expect_text": "Still failing after the cache clear",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:4460-4473 · reply box 4585-4594",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). MUTATES the store (replay.js clears storage per probe, so order does not matter). Four clicks plus typing. The Reply box has no label element of its own; it is targeted by its placeholder."
+        },
+        {
+          "id": "portal.record.approval",
+          "name": "An approval waiting on me",
+          "kind": "record",
+          "start": "#/portal",
+          "path": [
+            "TKT-4823"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "You are being asked to approve this",
+          "requires": [
+            "specific-record-state"
+          ],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:2081-2090 · ApprovalRow 2234 · ApprovalDecisionCard 2133 · mount 1850-1857",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). One click — this is also the gate's own portal probe (test/record-rule.js:42). The \"Waiting on you\" block exists only on the Get Help home page, sits at the fold by computed layout (the portal.view.home eval measures it), and is not on the My requests tab, not on the Service Catalog tab and not counted in the bar."
+        },
+        {
+          "id": "portal.action.approve",
+          "name": "Approve it",
+          "kind": "action",
+          "start": "#/portal",
+          "path": [
+            "TKT-4823",
+            "Approve"
+          ],
+          "clicks": 2,
+          "lands_in": "page",
+          "expect_text": "",
+          "requires": [
+            "specific-record-state"
+          ],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:2153-2157 · buttons 2173-2178",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). MUTATES the store (replay.js clears storage per probe, so order does not matter). Two clicks. NO expect_text because nothing is rendered afterwards: the card closes and the row disappears, with no confirmation, no undo and no record of what I decided anywhere in the portal. The eval checks the row is gone.",
+          "eval": "({ approvalRowGone: !document.body.innerText.includes('TKT-4823'), dialogsOpen: document.querySelectorAll('[role=dialog]').length })"
+        },
+        {
+          "id": "portal.action.decline-as-another-approver",
+          "name": "Decline, as an approver who is not the default identity",
+          "kind": "action",
+          "start": "#/portal",
+          "path": [
+            "aria:Reading as Sarah Johnson",
+            "Jennifer Lopez",
+            "TKT-4815",
+            "Decline"
+          ],
+          "clicks": 4,
+          "lands_in": "page",
+          "expect_text": "1 approval",
+          "requires": [
+            "specific-record-state"
+          ],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:2173-2175 · canDecide 911-914",
+          "notes": "Audience: internal, read as Jennifer Lopez (2 approvals waiting). MUTATES the store (replay.js clears storage per probe, so order does not matter). Four clicks, two of them the identity switch a demo needs. Measured: 5 approvals are awaiting in the seed and 6 people can decide one, but only 3 of those 6 are in the switcher (Sarah Johnson, Jennifer Lopez, Priya Raman). Alex Rivera — the admin app's own signed-in user, with 2 waiting — Michael Garcia and Emma Williams have never raised a request, so they are not offered and 2 of the 5 approvals cannot be shown in the portal at all. bun /private/tmp/claude-501/-Users-philbueschel/896d63c8-07e3-4fbe-be44-440cec4c6cb7/scratchpad/nav/work-tmp/portal/m-approver-reach.js"
+        },
+        {
+          "id": "portal.exit.workspace",
+          "name": "Leave the portal for the admin app",
+          "kind": "exit",
+          "start": "#/portal",
+          "path": [
+            "aria:Back to the RelayHQ workspace"
+          ],
+          "clicks": 1,
+          "lands_in": "other-module",
+          "expect_text": "My Workspace",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Portal.jsx:1908",
+          "notes": "Audience: internal — Employee Help Centre (first published form), read as Sarah Johnson, the default internal requester (Portal.jsx:689). The ONLY standing control that leaves the portal: one icon-only button with a log-out glyph, labelled on hover. It always goes to #/workspace, never back to the module the demo came from, and it is under the overlay whenever a card is open (two clicks then: close, exit). The portal has no sidebar and no command palette (src/App.jsx:131-137)."
+        }
+      ],
+      "exits": [
+        {
+          "to": "workspace",
+          "from_where": "icon-only log-out glyph in the portal bar (\"Back to the RelayHQ workspace\")",
+          "evidence": "src/views/Portal.jsx:1908"
+        },
+        {
+          "to": "workspace (a ticket)",
+          "from_where": "\"Open it in the agent workspace\" in the footer of every receipt, for internal and external requesters alike",
+          "evidence": "src/views/Portal.jsx:3192-3195"
+        },
+        {
+          "to": "forms",
+          "from_where": "\"Open Forms\" in the empty state shown only when no form is published — unreachable with the seed (4 published)",
+          "evidence": "src/views/Portal.jsx:1439"
+        }
+      ],
+      "dead_ends": [
+        {
+          "what": "47 of the 197 items on #/portal have no answer and no form: the drill ends, four clicks in, on \"No request form attached\" with Back as the only control. 13 of the 30 \"Not listed\" items are among them, including the product-level escape hatch under Applications & Software and Microsoft 365. /technology 46 of 175, /onboarding 6 of 100, /support 0 of 30. Measured: bun /private/tmp/claude-501/-Users-philbueschel/896d63c8-07e3-4fbe-be44-440cec4c6cb7/scratchpad/nav/work-tmp/portal/m-search-deadends.js. Tracked as W9.1.",
+          "evidence": "src/views/Portal.jsx:3284-3286"
+        },
+        {
+          "what": "The immediate parent crumb in the drill card is rendered as the current page and ignores clicks; at \"Step 2 of 3\" the only crumb is dead.",
+          "evidence": "src/views/Portal.jsx:3037, 3109-3113 · src/ds/nav.jsx:297-304"
+        },
+        {
+          "what": "Academy: knowledge-check rows are not clickable, so no check can be taken; curriculum course chips are not clickable; a lesson this portal may not show stays as an inert \"Not available in this portal\" row (3 of the 7 lessons of the one course an employee is offered).",
+          "evidence": "src/views/Portal.jsx:4769-4779, 4650-4659, 4809-4815"
+        },
+        {
+          "what": "A learner cannot see progress or what they are enrolled in: myLearning, myProblems and myChanges are computed and rendered nowhere.",
+          "evidence": "src/views/Portal.jsx:995-1055"
+        },
+        {
+          "what": "Service item: the \"The request\" block looks like a row and is not clickable; the form opens only from the footer button.",
+          "evidence": "src/views/Portal.jsx:3418-3432"
+        },
+        {
+          "what": "File fields in a request form are an inert box reading \"Attachments are collected here.\"",
+          "evidence": "src/views/Portal.jsx:3935-3943"
+        },
+        {
+          "what": "After Approve or Decline nothing is shown and nothing can be undone; decided approvals are not listed anywhere in the portal.",
+          "evidence": "src/views/Portal.jsx:2153-2157"
+        },
+        {
+          "what": "The receipt's reference number is not a link to the request it names.",
+          "evidence": "src/views/Portal.jsx:4068"
+        },
+        {
+          "what": "\"Preview in portal\" from Forms ignores which form or request form was asked for, and an unpublished form cannot be opened at all.",
+          "evidence": "src/views/Forms.jsx:527, 927 · src/views/Portal.jsx:603-612"
+        }
+      ],
+      "over_three": [
+        "portal.record.help-item",
+        "portal.atom.help-guide",
+        "portal.atom.help-article",
+        "portal.facet.guide-next-screen",
+        "portal.facet.guide-read-as-text",
+        "portal.action.answer-resolved",
+        "portal.action.answer-not-resolved",
+        "portal.atom.help-form",
+        "portal.atom.help-form-after-answer",
+        "portal.create.help-request-receipt",
+        "portal.view.receipt-to-my-requests",
+        "portal.exit.receipt-to-agent-workspace",
+        "portal.record.help-not-listed",
+        "portal.record.help-dead-end",
+        "portal.view.drill-breadcrumb-jump",
+        "portal.view.drill-breadcrumb-parent-inert",
+        "portal.atom.service-knowledge",
+        "portal.atom.service-form",
+        "portal.create.service-order-receipt",
+        "portal.record.ext-item",
+        "portal.atom.ext-answer",
+        "portal.atom.ext-form",
+        "portal.create.ext-request-receipt",
+        "portal.facet.academy-lesson-play",
+        "portal.action.ticket-reply",
+        "portal.action.decline-as-another-approver"
+      ],
+      "inconsistencies": [
+        "\"Get Help\" and \"Service Catalog\" each name two different controls on the landing — a tab that swaps the page and a door that opens the card — plus a third copy in the footer. The spec keeps the doors and deletes the tabs (docs/design/specs/2026-08-25-portal.md:219).",
+        "Four ways of moving in one module: tabs swap the page; doors and rows drill inside a card; requests and approvals open a different card (DS Modal); the Academy replaces the page and has its own Back bar.",
+        "Close is top-LEFT in the drill card (Portal.jsx:3092-3094) and top-RIGHT in the request and approval cards (src/ds/overlays.jsx:68-80).",
+        "Back means three things: footer \"Back\" (one level) in the drill card; top-left \"Back\" in the Academy bar; \"Close\" / \"Not now\" in the request and approval cards.",
+        "The drill card's breadcrumb cannot reach the parent level; the Academy's breadcrumb can (Portal.jsx:1665-1668).",
+        "The card has a door level to step back to only when entered through a door. Entered from a search suggestion or from the Service Catalog tab's grid, the first Back closes it.",
+        "Escape, the X and a backdrop click close the whole drill from any depth and throw away a half-filled request form without asking (Portal.jsx:1062-1064); Back out of the form and in again also empties it (:1123-1126).",
+        "The comment at Portal.jsx:1561-1563 says the tab strip dismisses an open card, but the card's overlay (z-50, :3065) covers the bar (z-30, :1874): a press on a tab while a card is open only closes the card.",
+        "An item with one form offers two controls for the same action (the form row and a footer button with the same wording); an item with two or more offers only rows; a service item offers only the footer button.",
+        "The home page says \"1 request on the go\" and lists closed ones apart (Portal.jsx:2094, 2104); the My requests tab says \"2 requests on the go\" for the same person and mixes them (:4131). The home row says \"waiting on an approval\"; the tab row never does (:2098 vs :4145).",
+        "The resolve prompt \"Did this resolve your issue?\" also rides the footer of \"Before you order\" reading in the Service Catalog (Portal.jsx:3170).",
+        "Step labels: Get Help shows \"Step 2 of 3\" and \"Step 3 of 3\" but never a step 1; Service Catalog shows only \"Step 2 of 2\" (Portal.jsx:1486-1495).",
+        "The exit is drawn as a log-out glyph in what is presented as the customer's own chrome; the portal picker, the identity switcher and \"Open it in the agent workspace\" are demo controls with nothing marking them as such.",
+        "By reading only, not verified in a browser: both menus toggle on click but dismiss on mousedown-outside (src/ds/ThemeContext.jsx:60-76), so pressing the trigger of an open menu probably closes and reopens it; and Cmd-K in the portal flips App's palette state with no palette mounted (src/App.jsx:115-124, 170), so the palette may be open on returning to the admin app."
+      ],
+      "fit": {
+        "matches_method": "partly",
+        "why": "It is one drill with a trail and a Back, and the item does list its answers and forms on arrival, but the item is four clicks from the landing and the answer or the form five, the door is a click taken before the first tier, the first tier of the external portal has a single option, and requests, approvals and the Academy each move a different way.",
+        "recommendation": "Make the door the first tier instead of a step before it: list each door's first level inside its door card on the landing (its products or service categories — and where a portal has only one, that one's children), so the first click already narrows and every audience reaches an item, with its answers and forms listed, in three clicks: Product › Sub-category › Item. This puts first-tier names back on the home page, which the 2026-08-17 ruling took off it as a third route into the drill (docs/decisions.md:475-494); here they are the two doors themselves rather than a third route, but that ruling is Phil's to revisit.",
+        "holds_for_three_products": "Internal ITSM: five products on the Get Help door, item in 3 (today 4). External customer service: one product, so the door lists its five sub-categories and the item is 2 clicks (today 4). Training: not helped — Academy › Course › Lesson is already 3, but it moves by page rather than by card and an employee is offered none of the 7 internal courses, which this change does not touch."
+      }
+    }
+  ],
+  "top_findings": [
+    {
+      "severity": "high",
+      "title": "The end user's answer is five clicks away and a submitted request ten",
+      "detail": "From #/portal: item 4 clicks, answer 5, first form field 5 (7 by the designed answer-first route), receipt 10: all 38 seeded forms have 2 to 6 always-required fields and 37 include a native select. Two of those clicks narrow little or nothing: the door (a choice of two, taken before the first tier) and, on the external portal, a product level with a single option (likewise its one service category). The decision log counts this drill as \"three taps\" (docs/decisions.md:551-553). The Service Catalog door reaches its item in 3 because it has two tiers.",
+      "evidence": "src/views/Portal.jsx:1085, 1778-1822 · measured: bun /private/tmp/claude-501/-Users-philbueschel/896d63c8-07e3-4fbe-be44-440cec4c6cb7/scratchpad/nav/work-tmp/portal/m-subform-required.js"
+    },
+    {
+      "severity": "high",
+      "title": "The internal learner has no courses in the portal",
+      "detail": "The Academy lists only courses whose audience is external. 7 of the 9 published courses and 25 of the 37 enrolments are internal and unreachable from the one surface an end user sees; an employee's Academy tab shows a single customer course with 3 of its 7 lessons greyed out. The spec expects 7 here (docs/design/specs/2026-08-25-portal.md:1346). Of the three products, training is served for customers only.",
+      "evidence": "src/views/Portal.jsx:1028-1035 · measured: bun /private/tmp/claude-501/-Users-philbueschel/896d63c8-07e3-4fbe-be44-440cec4c6cb7/scratchpad/nav/work-tmp/portal/m-tickets-approvals-courses.js and m-enrolments.js"
+    },
+    {
+      "severity": "high",
+      "title": "Nothing below the portal's name has a URL",
+      "detail": "The only route read is #/portal/<slug>. Tab, door, every drill level, answer, form, receipt, request, approval, course, lesson and identity are component state. Browser Back from inside a card leaves the portal; reload loses the place; a demo cannot link to an answer or a request. It breaks the router's own stated purpose (\"every screen linkable\", src/lib/router.js:6-9). Forms' \"Preview in portal\" buttons are still dead for the same reason (W9.9 confirmed).",
+      "evidence": "src/views/Portal.jsx:599-645 · src/views/Forms.jsx:527, 927"
+    },
+    {
+      "severity": "medium",
+      "title": "A quarter of the drill ends in a card with nothing to do",
+      "detail": "47 of 197 items on the default portal have no answer and no form, so four clicks end on \"No request form attached\". 13 of the 30 \"Not listed\" escape hatches are among them. Known as W9.1; re-measured today.",
+      "evidence": "src/views/Portal.jsx:3284-3286 · measured: bun /private/tmp/claude-501/-Users-philbueschel/896d63c8-07e3-4fbe-be44-440cec4c6cb7/scratchpad/nav/work-tmp/portal/m-search-deadends.js"
+    },
+    {
+      "severity": "medium",
+      "title": "The breadcrumb cannot go up one level",
+      "detail": "The drill card hands <Breadcrumbs> the trail without the current level, and the component treats the last crumb it receives as the current page: plain text, aria-current=\"page\", click ignored. The parent is therefore the one level the trail cannot reach, and at the first drill level the trail is a single dead crumb. Footer Back still works. Probe portal.view.drill-breadcrumb-parent-inert demonstrates it.",
+      "evidence": "src/views/Portal.jsx:3037, 3109-3113 · src/ds/nav.jsx:297-304"
+    },
+    {
+      "severity": "medium",
+      "title": "Approvals have no place of their own, and half the approvers cannot be shown",
+      "detail": "\"Waiting on you\" is a block on the Get Help home page only — at the fold of a 900px screen by computed layout (the portal.view.home eval measures it), absent from My requests, uncounted in the bar. The identity switcher lists only people who have raised a request, so 3 of the 6 people with something to decide (including Alex Rivera, the admin app's own user) cannot be selected and 2 of the 5 waiting approvals cannot be demonstrated here. Deciding shows no confirmation.",
+      "evidence": "src/views/Portal.jsx:721-728, 911-914, 2081-2090, 2153-2157 · measured: bun /private/tmp/claude-501/-Users-philbueschel/896d63c8-07e3-4fbe-be44-440cec4c6cb7/scratchpad/nav/work-tmp/portal/m-approver-reach.js"
+    },
+    {
+      "severity": "medium",
+      "title": "The Academy is the one part of the portal that is not a card",
+      "detail": "A course replaces the course list and a lesson replaces the course, each as a page with its own Back bar; there is no next-lesson control, knowledge checks are not clickable and progress is computed but never shown. The gate passes the portal on the approval card alone. Already owed as W15.6 — mapped here for depth, not as news.",
+      "evidence": "src/views/Portal.jsx:1662-1699, 4769-4779 · test/record-rule.js:42"
+    },
+    {
+      "severity": "medium",
+      "title": "One unlabelled icon is the way out, and it does not go back where you came from",
+      "detail": "Getting in is easy: sidebar \"Customer Portal\", Forms \"Open portal\", Knowledge \"Open customer portal\", the landing page. Getting out is a single icon-only log-out glyph that always lands on #/workspace, is covered whenever a card is open, and sits beside two other demo-only controls in what is presented as the customer's chrome. Every receipt, external ones included, also carries \"Open it in the agent workspace\".",
+      "evidence": "src/views/Portal.jsx:1908, 3192-3195 · src/App.jsx:131-137"
+    },
+    {
+      "severity": "low",
+      "title": "Same words, different controls",
+      "detail": "\"Get Help\" and \"Service Catalog\" are each a tab, a door and a footer link, and the tab and the door do different things. The portal picker has no label of its own — it shows the current portal's name, identical to the brand block beside the logo — which is why portal.view.switch-portal could not be written as a replayable path. Close is top-left in one card and top-right in the other.",
+      "evidence": "src/views/Portal.jsx:1454-1457, 1894, 1989-1997, 2339-2340, 3092-3094"
+    }
+  ]
+}

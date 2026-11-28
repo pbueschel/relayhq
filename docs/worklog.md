@@ -574,3 +574,66 @@ of what had already been built.
   plan.md's Held section. The multi-company canvas is specified and undrawn (W14.8); its 26
   artboards live in the session scratchpad and **will not survive it** unless moved into
   `docs/design/specs/`.
+
+---
+
+## 2026-10-26 — The record rule became data (backfilled 2026-11-27)
+
+**Backfilled from commits `cd56c19` and `66d2192`; no entry was written at the time.** Phil reviewed
+the 08-27 build as not holding to the workspace's design in Knowledge, Learning and Forms. The rule
+moved from prose into `test/record-rule.js`, read by smoke and by a new browser gate,
+`test/card-check.js`; two exceptions were granted (Products & Services, Automations); E15 was opened
+in `plan.md`; the Knowledge card mockup went up for Phil's review and has not been answered. Decision
+recorded in `docs/decisions.md` the same day.
+
+---
+
+## 2026-11-27 — Navigation audit: three clicks from the nav bar, and what a real mouse found
+
+**An analysis session. No file under `src/` or `test/` changed.** Phil asked for the demo's
+navigation to be measured against the simplicity of Products & Services before any infrastructure
+is built, and restated the rule partway through: nav bar item → menu if required → item from the
+list → the pop-up card, and never off the page to show an atom (`docs/decisions.md`, 2026-11-27).
+
+- **Changed:**
+  - **The audit** — `docs/design/2026-11-27-navigation-audit.md`, with its evidence in
+    `docs/design/nav-audit/`: eight code maps (596 destinations across 16 modules, plus 23 shell
+    paths), a rulings sheet, and the replay result for every path.
+  - **Two tools** — `scripts/nav-replay.js` replays a map's click paths in one headless Chrome with
+    real mouse presses, a fresh load and cleared storage per path; `scripts/nav-aggregate.js` turns
+    a replay into the audit's table. Neither is a gate yet.
+  - **`CLAUDE.md`** carries the restated rule. **`plan.md`** gains E16 (thirteen proposed items) and
+    has W9.2, W9.7, W9.12 and W12.5 ticked as found already built; W13.7 is annotated as only partly
+    met.
+  - **A private review artifact for Phil** with the thirteen recommendations and a twelve-module
+    target map, each answerable in place. URL in `plan.md` Held.
+
+- **How it was done.** Nine agents: eight each read one cluster of modules and wrote every
+  destination as a replayable click path; one compiled the standing rulings. The lead then replayed
+  all of it serially. 554 of 562 replayable paths reached their destination; the eight that did not
+  are seven real faults and one undiagnosed.
+
+- **What it found.** 74.5% of destinations are within three clicks of the nav bar. Of 76 mapped ways
+  of opening a record, 49 give a card in place, 25 replace the page and 2 land elsewhere. 45 paths
+  end in a different module from where they began. The address's second segment means six things;
+  search opens the right record for 201 of the 517 it indexes. The yardstick itself is half built:
+  a catalog item's knowledge row leaves the module and its request-form row cannot be opened.
+
+- **The gates were green throughout** (smoke 2096 · engines 136 · build · render-check 30 ·
+  width-check 12 · card-check 11 passed, 5 owed) **while replay found eleven faults.** Four only
+  exist for a real press, which `card-check`'s `element.click()` never makes: the Reuse map blanks
+  the whole app (`a` the atom shadows `a()` the accent helper, `Knowledge.jsx:527`, and there is no
+  error boundary); a task inside a project will not open (`Projects.jsx:1011` passes the task id as
+  `params`); a CAB vote and a Delegate both close their card, and at a person's press length
+  (120 ms) neither is recorded. A first pass with instant presses recorded both and hid that — the
+  press length is now a probe option.
+
+- **Next:** read Phil's answers from the artifact (`ArtifactData`, collection `responses`) and turn
+  the approved ones into E16 work. Proposed first step is W16.12 (the eleven fixes) with W16.1 (the
+  replay as a gate).
+
+- **Held/blocked:** every E16 item waits on Phil's answer; three of them (R6 tier count, R9 portal
+  home, R5 Service Catalog nav) reverse or touch earlier decisions. Four commits are now unpushed —
+  pushing deploys, and waits for his word. One portal path (`portal.action.ticket-reply`) did not
+  replay and was not diagnosed. `docs/design/nav-audit/rulings.md` §6 lists twenty record-keeping
+  gaps; only the four plan ticks and the 10-26 backfill above were closed this session.

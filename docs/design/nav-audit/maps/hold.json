@@ -1,0 +1,7 @@
+{ "cluster": "hold", "destinations": [
+  {"id":"h.cab.vote-held-press","module":"changes","kind":"action","name":"CAB vote with a human-length press (120ms), then reopen the change","start":"#/changes","hold_ms":120,"path":["CHG-1045","Cast your vote","Approve","CHG-1045"],"clicks":4,
+   "eval":"(() => { const d=[...document.querySelectorAll('[role=dialog]')].pop(); const t=d?d.innerText:''; return { cardOpen: !!d, approvals: (t.match(/\\d of \\d approv[^\\n]*/i)||[])[0] || null, hasCastYourVote: /Cast your vote/i.test(t), hash: location.hash }; })()"},
+  {"id":"h.delegate.held-press","module":"approvals","kind":"action","name":"Delegate with a human-length press (120ms)","start":"#/approvals","hold_ms":120,"path":["TKT-4814","Delegate","Emma Williams"],"clicks":3,
+   "eval":"(() => ({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, banner: /was delegated into this stage/i.test(document.body.innerText) }))()"},
+  {"id":"h.ticket.held-press-control","module":"workspace","kind":"record","name":"Control: a ticket opens with a human-length press","start":"#/workspace","hold_ms":120,"path":["Quarterly access review export"],"clicks":1,"expect_text":"Conversation"}
+]}

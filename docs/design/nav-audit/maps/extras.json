@@ -1,0 +1,64 @@
+{
+ "cluster": "extras",
+ "destinations": [
+  {
+   "id": "x.cab.vote-after-approve",
+   "module": "changes",
+   "kind": "action",
+   "name": "CAB vote: reopen the change after pressing Approve",
+   "start": "#/changes",
+   "path": [
+    "CHG-1045",
+    "Cast your vote",
+    "Approve",
+    "CHG-1045"
+   ],
+   "clicks": 4,
+   "eval": "(() => { const d=[...document.querySelectorAll('[role=dialog]')].pop(); const t=d?d.innerText:''; return { cardOpen: !!d, approvals: (t.match(/\\d of \\d approv[^\\n]*/i)||[])[0] || null, hasCastYourVote: /Cast your vote/i.test(t), hash: location.hash }; })()"
+  },
+  {
+   "id": "x.cab.vote-before",
+   "module": "changes",
+   "kind": "facet",
+   "name": "CAB vote: state before voting",
+   "start": "#/changes",
+   "path": [
+    "CHG-1045"
+   ],
+   "clicks": 1,
+   "eval": "(() => { const d=[...document.querySelectorAll('[role=dialog]')].pop(); const t=d?d.innerText:''; return { approvals: (t.match(/\\d of \\d approv[^\\n]*/i)||[])[0] || null, hasCastYourVote: /Cast your vote/i.test(t) }; })()"
+  },
+  {
+   "id": "x.projects.task-by-typed-url",
+   "module": "projects",
+   "kind": "record",
+   "name": "Project task card by its documented address",
+   "start": "#/projects/prj-mobile-release/list/tsk-mob-01",
+   "path": [],
+   "clicks": 0,
+   "expect_text": "Work item"
+  },
+  {
+   "id": "x.sidebar.fit",
+   "module": "workspace",
+   "kind": "view",
+   "name": "Sidebar fit at 1440x900",
+   "start": "#/workspace",
+   "path": [],
+   "eval": "(() => { const nav = document.querySelector('nav[aria-label=\"Main\"]'); const sc = nav.querySelector('.overflow-y-auto'); const btns = [...sc.querySelectorAll('button')]; const scr = sc.getBoundingClientRect(); return { items: btns.length, hiddenBelowFold: btns.filter(b => b.getBoundingClientRect().bottom > scr.bottom + 1).map(b => b.innerText.trim()), minViewportHeightToShowAll: innerHeight + (sc.scrollHeight - sc.clientHeight) }; })()"
+  },
+  {
+   "id": "x.catalog.company-switch",
+   "module": "catalog",
+   "kind": "view",
+   "name": "Client catalog: switch back to Northwind with the company chip",
+   "start": "#/catalog/org-halcyon",
+   "path": [
+    "Halcyon Clinical",
+    "Northwind Systems"
+   ],
+   "clicks": 2,
+   "eval": "({ hash: location.hash })"
+  }
+ ]
+}

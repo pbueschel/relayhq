@@ -144,16 +144,19 @@ whole thing is live on GitHub Pages with verification gates in CI.
   `publishedAtom()` and `audienceMatch()` run. No existing subform fits any of them: the nearest candidates either book a
   physical repair (`sf-laptop-repair`) or raise a purchase order (`sf-software-request`) for what is a software
   fault. The fallback must be audience-aware, or an external item without an intake would be offered an internal form.
-- [ ] W9.2 — `PRODUCT_ICON` entry for `cat-p-applications` in `src/views/Portal.jsx` — **AC:** the Application &
+- [x] W9.2 — `PRODUCT_ICON` entry for `cat-p-applications` in `src/views/Portal.jsx` — **AC:** the Application &
   Software product renders its own glyph, not the generic Folder. Blocked behind W9.0; the glyph cannot render
   while the product is unreachable.
+  **Found done 2026-11-27 — `[CAT.P_APPLICATIONS]: AppWindow` at `src/views/Portal.jsx:144`. It was never ticked.**
 - [x] W9.3 — `LessonRecord` keyed by `knowledgeId` with `source: 'course' | 'deflection' | 'agent_context'` — **AC:** reading an article for deflection counts toward training; the Learning rollup shows where completion came from
   **DONE 2026-08-26 — `lessonRecords` is a collection; 169 seeded records, the 123 course reads DERIVED from `ENROLLMENTS.completedLessonIds`. Reading in the portal writes `source: deflection` and is never announced.**
 - [ ] W9.4 — Catalog-derived coverage matrix and "generate starter curriculum" — **AC:** shows which catalog items have no atom, and can seed a course from the gaps
 - [ ] W9.5 — Move `prerequisiteIds` off the knowledge atom onto the lesson placement — **AC:** the same atom can be a prerequisite in one course and not another
-- [ ] W9.7 — Smoke guard: every root product is reachable from at least one published form — **AC:** the
+- [x] W9.7 — Smoke guard: every root product is reachable from at least one published form — **AC:** the
   guard exists in `test/smoke.js` and fails when a product is dropped from every form's `productIds`.
   This is the unwritten half of W9.0's acceptance criteria.
+  **Found done 2026-11-27 — the guard is at `test/smoke.js:827`, commented "GUARD — W9.7". W9.0's note above
+  ("`grep productIds test/smoke.js` returns nothing") is stale.**
 - [x] W9.8 — **A missing `audience` reads as visible to everyone.** 37 of 226 catalog items carry no
   `audience` key. `Catalog.jsx:869` renders the control as `node.audience || 'internal'` so the editor
   says Internal; `Portal.jsx:178` returns `true` for a missing value so the runtime shows the item to
@@ -181,7 +184,9 @@ whole thing is live on GitHub Pages with verification gates in CI.
   plus 1 approval, 2 tasks and 1 automation run that do not exist. Note also that 3 of the 5
   `start_approval` actions key on `answers.*` paths, and **0 of 23 tickets carry an `answers` key**.
   **DONE 2026-08-26 — the executor lifted to `src/lib/rules.js` with one spelling; portal submissions run the pass and carry the trace. Scoped to NEW records: the 23 seeded tickets are deliberately not reclassified.**
-- [ ] W9.12 — **`asset.catalogItemIds` has no editor.** It is authored only in
+- [x] W9.12 — **Found done 2026-11-27:** `CatalogLinkModal` (`src/views/Assets.jsx:1247`) edits the link from
+  the asset and the licence card, two clicks in; replayed in Chrome (`assets.edit.catalog-links`). Original text:
+  **`asset.catalogItemIds` has no editor.** It is authored only in
   `src/store/seed/assets.js`; `Assets.jsx:855` renders it read-only and the Catalog panel tells the
   user links are edited "on the asset record, in the Assets module", which is a screen that does not
   exist. **AC:** the link is editable from at least one side.
@@ -206,9 +211,11 @@ specs produced by product teams. **Nothing in this epic is built.** See `docs/de
 - [ ] W12.4 — **Forms publish as versions and show a delta** — **AC:** publishing promotes v(n) and
   refusing it never takes v(n−1) down; the screen renders what a stranger gains and loses, not the
   absolute state; blockers are addressed to the owner who can clear them.
-- [ ] W12.5 — **Audience label `Customers` → `External`** in `AUDIENCE` (`Catalog.jsx:53`) — **AC:**
+- [x] W12.5 — **Audience label `Customers` → `External`** in `AUDIENCE` (`Catalog.jsx:53`) — **AC:**
   one-word change; the stored value was always `external`. *Customer* becomes a derived state computed
   from a purchase, never a field.
+  **Found done 2026-11-27 in Products & Services (`Catalog.jsx:69`). NOT done in Service Catalog, which still
+  labels the same audience "Customers" (`ServiceCatalog.jsx:76`) — carried into E16.**
 - [ ] W12.6 — **Knowledge + Learning merge into `Library`, with `Studio` as the authoring side** —
   **AC:** one module in the Content nav group; Approvals stops being a module and becomes a Workspace
   lens; nav goes from 15 items to 12.
@@ -268,6 +275,9 @@ drawn screens and none of the 42 screen specs**.
   produces a work item and a seat can be added or released. `src/views/Assets.jsx:984` — 0
   `addTo`/`removeFrom` calls today. (J=7.)
   **DONE 2026-08-26 — Assets gained create/delete: a seat can be added and an allocation released.**
+  **Re-measured 2026-11-27: the AC's "a renewal decision produces a work item" was never built — a contract
+  card's only control is Done — and there is no create flow for an asset, licence, location or contract. The
+  tick stands for seats only; the rest is carried into E16 (Assets).**
 - [ ] W13.8 — **`ticket.assetId` and `change.assetIds[]`** — **AC:** TKT-4813 "MacBook Pro screen
   flickers when docked" reaches the MacBook, its warranty and its AppleCare contract; a change can
   name the units it touches. `LINK_META` (`src/views/Workspace.jsx:107-113`) gains an `asset` entry.
@@ -388,7 +398,75 @@ the card before code.
 - [ ] W15.6 — **Probe the portal's own records** (My requests → request card, Academy → course)
   in card-check; only the approval card is probed today.
 
+### E16 — Phase 3: three clicks from the nav bar, one card frame (2026-11-27)
+
+Phil restated the navigation rule (`docs/decisions.md`, 2026-11-27): **nav bar item → menu selection
+if required → item from the list → the pop-up card**, and nothing opened from where you are takes you
+off the page. Nine agents mapped 596 destinations; each click path was replayed in Chrome with real
+mouse presses. Evidence and the full findings: `docs/design/2026-11-27-navigation-audit.md`.
+
+**Every item below is a RECOMMENDATION awaiting Phil's response in the review artifact (see Held).
+None is started, and none starts until he has answered it.** `R` numbers are the artifact's.
+Proposed order: W16.12 + W16.1 → W16.2 + W16.3 proved on W16.7 → W16.4 + W16.5 → modules one at a
+time (mockup before code) → W16.9 → W16.13's freeze → infrastructure.
+
+- [ ] W16.1 (R1) — **The rule is the gate, counted from the nav bar** — **AC:** `scripts/nav-replay.js`
+  runs under the gate command and in CI over the full map in `docs/design/nav-audit/maps/`; misses are
+  listed against work items and the list only shrinks; counting starts at the sidebar click.
+- [ ] W16.2 (R2) — **One card frame** — **AC:** every record kind registers one card; a row, chip,
+  link or search result opens it over the current page; a card opened from a card swaps in with a
+  one-step back link; no replayed path ends in another module and none stacks a dialog on a dialog.
+  Carries W15.2–W15.5.
+- [ ] W16.3 (R3) — **One address** — **AC:** `#/module/menu` for the page, `?card=kind:id` for the
+  card; `sub` is only ever a menu; one kind→card table replaces the five in `search.js`,
+  `ActivityFeed`, Approvals, Workspace and Changes; every search result opens its record. Carries W9.9.
+- [ ] W16.4 (R4) — **One menu row per module** — **AC:** the header's centred control is the only
+  thing that changes which list is shown; view toggles live in the filter row; every menu is in the
+  address; a stat tile shows the count its list will.
+- [ ] W16.5 (R5) — **Sidebar 17 → 11, all visible at 1440×900** — **AC:** Approvals is a Workspace
+  menu; Knowledge + Learning + Forms are Library; Service Catalog is the Services menu of Products &
+  Services; the portal opens from the top bar; Design System from the account menu; Assets sits under
+  Service. Supersedes W12.6's count. Touches W8.5 (the record types stay separate).
+- [ ] W16.6 (R6) — **Products & Services stays Category › Sub-category › Item; W12.1 withdrawn** —
+  **AC:** the decision is recorded, W12.1 closed as withdrawn, and the screen uses those three words.
+  **Reverses `docs/decisions.md` 2026-08-23 — needs Phil's explicit word.**
+- [ ] W16.7 (R7) — **Both atoms open from the item, in place** — **AC:** on a Products & Services
+  item the Knowledge row and the Request form row each open that atom's card over the catalog; the
+  same two cards open from a service item, a ticket, a lesson and a portal form. Carries W15.2, W15.4.
+- [ ] W16.8 (R8) — **Library: Curriculum › Course › Lesson** — **AC:** a course is a card listing
+  lessons under module headings; a lesson opens the atom card showing the lesson; a learner has a
+  record; training rows in My Workspace open the lesson, not the builder. Carries W15.3, W12.6.
+- [ ] W16.9 (R9) — **Portal: an item in three clicks** — **AC:** each door shows its first tier on
+  the home; every step below the brand has an address; the Academy lists the signed-in person's
+  courses. **Touches `docs/decisions.md` 2026-08-17.** Carries W15.6, W9.1.
+- [ ] W16.10 (R10) — **Business Rules: every row opens a card** — **AC:** one row behaviour across
+  all five menus; the card is one scroll with no inner tabs; every queue, rule, policy and SLA has
+  an address.
+- [ ] W16.11 (R11) — **Search finds every record kind that has a card** — **AC:** companies,
+  proposals, contracts, request forms, curricula, queues, rules and policies are indexed by name and
+  key; assets show a title; exact matches sort first.
+- [ ] W16.12 (R12) — **Fix the eleven faults replay found** — **AC:** each row of §5 of the audit has
+  a replay path that passes: Reuse map blank page · task inside a project · CAB vote · change action
+  menu clipped · Delegate · six search routes · Preview in portal · Open the contract · client-catalog
+  company switch · Revert all · ⌘K left open.
+- [ ] W16.13 (R13) — **Clean the record and agree the freeze** — **AC:** the gaps listed in
+  `docs/design/nav-audit/rulings.md` §6 are closed or dated; the superseded "records are pages" line
+  is struck from `docs/playbooks/user-journeys.md`; the freeze list (addresses, card kinds, tiers,
+  module map, portal identity) is in `docs/decisions.md`. Carries W14.7.
+
 ## Held — awaiting Phil's go-ahead
+
+- **The navigation review artifact** (2026-11-27, private, built for Phil at his request). Thirteen
+  recommendations and a twelve-module target map, each with Approve / Change it / Not now and a note.
+  His answers save to the artifact's own store (collection `responses`, one document per `R…` /
+  `M-…` / `ORDER` id) — read them back with the `ArtifactData` tool at the start of the next session.
+  Not cleared for sharing; the URL is not to be sent onward:
+  `https://claude.ai/artifact/Ua2eNVrheDKn1B6JkTaRwb`
+  **What unblocks E16:** his responses there. Nothing in E16 starts before them. The repo copy of the
+  content is `docs/design/2026-11-27-navigation-audit.md`.
+- **Three local commits are still unpushed** (`3d7ece4`, `cd56c19`, `66d2192`), plus this session's.
+  E14, E15 and the record-rule gate are not on GitHub. Pushing `main` deploys to Pages, so it waits
+  for Phil's word — asked in the artifact under R13.
 
 - **The mockup artifact** (private, 20 screens + 6 lifecycle plans) is built and shared with Phil in
   this session only. It is not cleared for wider sharing and its URL should not be sent onward:

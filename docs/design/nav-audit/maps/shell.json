@@ -1,0 +1,706 @@
+{
+  "cluster": "shell",
+  "method": {
+    "how": "Read-only pass over src/ on 2026-11-27. Every navigate( call site and every route read was read in place. Search routes were not eyeballed: searchAll() was imported with bun and each result's `to` was pushed through a copy of router.js buildHref()/read() and then through each target view's own resolver expression. No browser was run by me; every destination below is a prediction from code for the lead to replay.",
+    "commands": [
+      "grep -rnE \"navigate\\(|useNavigate|buildHref|location\\.hash|window\\.location|href=\" src/views src/components src/ds src/lib src/store | grep -v '^src/lib/router.js'   -> 162 lines (incl. comments); no <a href>, no direct location.hash writes outside router.js",
+      "grep -rnE \"useRoute|route\\.(sub|id|params|section|segments|href)\" src/views src/components",
+      "grep -c params src/views/Portal.jsx   -> 0",
+      "grep -n \"searchAll\\|TARGET_ROUTE\" test/*.js   -> 0 matches (no gate covers a search route or an activity-chip route)",
+      "bun -e: buildSeed() collection counts; searchAll() over 7 one-letter queries to enumerate every indexed record; per-kind route resolution tally"
+    ],
+    "seed_counts": {"tickets": 23, "approvals": 7, "changes": 9, "problems": 5, "tasks": 53, "projects": 4, "catalog_nodes": 268, "catalog_by_type": {"product": 6, "subcategory": 35, "item": 227}, "serviceItems": 23, "knowledge": 31, "courses": 9, "forms": 5, "assets": 60, "assets_by_kind": {"hardware": 46, "software": 14}, "locations": 9, "automations": 5, "contacts": 6, "organizations": 5, "proposals": 4, "contracts": 16, "curricula": 3, "subforms": 38, "queues": 8, "rules": 12, "approvalPolicies": 7, "slaPolicies": 4, "serviceCategories": 6, "directory": 17, "agents": 14, "enrollments": 37, "assetModels": 11, "timeEntries": 17, "automationRuns": 11, "jobFunctions": 11, "childNodes": 4, "lessonRecords": 169, "activity": 69},
+    "corrections_to_the_task_brief": [
+      "The sidebar has 17 items in 6 groups, not 16 (App.jsx:55-107: 2+3+2+5+3+2). The code comment at App.jsx:54 says 14. VIEWS has 18 keys (17 + home).",
+      "There is no `#/v2/` route. v2 is a PATH (/relayhq/v2/), not a hash segment — see shell_findings 'v1 and v2'. A hash of `#/v2/anything` is an unknown section and silently renders My Workspace."
+    ]
+  },
+
+  "route_grammar": [
+    {
+      "module": "home", "file": "src/views/Landing.jsx",
+      "sub_means": "not read", "id_means": "not read", "params": "not read",
+      "record_addressable": [],
+      "accepts_two_segment_id": null,
+      "evidence": "src/lib/router.js:25 (empty hash -> section 'home'); src/App.jsx:141-149; Landing.jsx has no useRoute and takes no route prop"
+    },
+    {
+      "module": "workspace", "file": "src/views/Workspace.jsx",
+      "sub_means": "THREE things at once: a lens name (all|tickets|tasks|approvals|learning|time), a record KIND (ticket|tickets|task|tasks), or a bare record id when it is none of those",
+      "id_means": "ticket id or key, or task id",
+      "params": "not read",
+      "record_addressable": ["ticket card: #/workspace/ticket/<id>, #/workspace/tickets/<id>, #/workspace/<id>", "task card: #/workspace/task/<id>, #/workspace/tasks/<id>", "lens: #/workspace/<lens>"],
+      "not_addressable": ["filters, company scope chip, group-by", "new-ticket / new-task flows", "a time entry", "a contact (search emits #/workspace/contacts/<id>; nothing reads it)", "approval and learning rows — they navigate out of the module"],
+      "accepts_two_segment_id": true,
+      "evidence": "src/views/Workspace.jsx:150-164 (the three accepted spellings, documented), :1598-1600 (lens from sub), :1737-1745 (openId = route.id || un-named sub)"
+    },
+    {
+      "module": "projects", "file": "src/views/Projects.jsx",
+      "sub_means": "a PROJECT ID (or the literal 'personal-tasks')",
+      "id_means": "a VIEW name inside the project (list|board|calendar|timeline) — not a record id",
+      "params": "?view=grid|company selects the landing drawing (the only params reader in the app)",
+      "record_addressable": ["project page: #/projects/<projectId>", "project view: #/projects/<projectId>/<view>", "task card inside a project: #/projects/<projectId>/<view>/<taskId> — a FOURTH segment read from route.segments[3], used by no other module", "landing drawing: #/projects?view=company"],
+      "not_addressable": ["a task opened from the landing list (local state, Projects.jsx:1012)", "project settings"],
+      "accepts_two_segment_id": true,
+      "evidence": "src/views/Projects.jsx:993-994 (projectId = route.sub), :1007 (segments[3]), :1024 (view = route.id), :1038 (route.params.view), :1113"
+    },
+    {
+      "module": "approvals", "file": "src/views/Approvals.jsx",
+      "sub_means": "a lens (mine|open|approved|rejected|all), or a record id when it is not a lens",
+      "id_means": "approval id",
+      "params": "not read",
+      "record_addressable": ["approval card: #/approvals/<lens>/<id>, #/approvals/<id>, #/approvals/request/<id> ('request' is not a lens; it is ignored)", "lens: #/approvals/<lens>"],
+      "accepts_two_segment_id": true,
+      "evidence": "src/views/Approvals.jsx:201-208, :550-554"
+    },
+    {
+      "module": "changes", "file": "src/views/Changes.jsx",
+      "sub_means": "a view (list|board|calendar). Anything else falls back to 'list'",
+      "id_means": "change id — read ONLY from the third segment",
+      "params": "not read",
+      "record_addressable": ["change card: #/changes/<view>/<id> (also #/changes/detail/<id>, 'detail' silently becomes list)", "view: #/changes/<view>"],
+      "not_addressable": ["#/changes/<id> — the id lands in sub, is not a view, and is discarded", "filters", "CAB vote / nested modals"],
+      "accepts_two_segment_id": false,
+      "evidence": "src/views/Changes.jsx:889-893, :911-913, :1029-1039"
+    },
+    {
+      "module": "problems", "file": "src/views/Problems.jsx",
+      "sub_means": "a record id (or key). The lens is local state and is NOT in the URL — #/problems/known does not select the Known errors lens",
+      "id_means": "problem id or key",
+      "params": "not read",
+      "record_addressable": ["problem card: #/problems/<id>, #/problems/<anything>/<id>, by id or by key (PRB-201)"],
+      "not_addressable": ["the lens (useState('open'), Problems.jsx:369)", "filters"],
+      "accepts_two_segment_id": true,
+      "evidence": "src/views/Problems.jsx:116-123, :369, :381-385"
+    },
+    {
+      "module": "companies", "file": "src/views/Companies.jsx",
+      "sub_means": "an organization id",
+      "id_means": "an organization id (either segment is accepted)",
+      "params": "not read",
+      "record_addressable": ["company card: #/companies/<orgId>"],
+      "not_addressable": ["the tree/other view switch (useState('tree'), :222)", "the Add a company card", "a section inside the card"],
+      "accepts_two_segment_id": true,
+      "evidence": "src/views/Companies.jsx:321-325, :388, :406"
+    },
+    {
+      "module": "proposals", "file": "src/views/Proposals.jsx",
+      "sub_means": "the literal 'sellable' (second tab) OR a PROPOSAL ID / key — written into sub on purpose: navigate('proposals', p.id)",
+      "id_means": "an ORGANIZATION id, and only under 'sellable'",
+      "params": "not read",
+      "record_addressable": ["proposal card: #/proposals/<proposalId|key>", "shelf for one client: #/proposals/sellable/<orgId>"],
+      "not_addressable": ["a shelf row opened as a card (local state shelfPick, :333)", "the composer"],
+      "accepts_two_segment_id": true,
+      "evidence": "src/views/Proposals.jsx:315-329, :480-481, :521, :554"
+    },
+    {
+      "module": "catalog", "file": "src/views/Catalog.jsx",
+      "sub_means": "the literal 'node' (operator tree), the literal 'release' (release tab), or — anything else — an ORGANIZATION id that switches the whole module to that company's catalog",
+      "id_means": "catalog node id (product, subcategory or item)",
+      "params": "not read",
+      "record_addressable": ["node selected in the tree: #/catalog/node/<nodeId>", "release view: #/catalog/release", "a company's catalog: #/catalog/<orgId>", "node in a company's catalog: #/catalog/<orgId>/<nodeId>"],
+      "not_addressable": ["#/catalog/<nodeId> — read as an org id; renders the bare empty state 'No such company' (Catalog.jsx:2093)", "attach / create-and-link dialogs"],
+      "accepts_two_segment_id": false,
+      "evidence": "src/views/Catalog.jsx:301-309, :352-356, :372, :590, :634, :2035, :2093"
+    },
+    {
+      "module": "servicecatalog", "file": "src/views/ServiceCatalog.jsx",
+      "sub_means": "a tab (items|fulfilment|categories) copied ONCE into local state; switching tabs in the page never writes the URL back",
+      "id_means": "service item id — opens the item editor once (guarded by a ref)",
+      "params": "not read",
+      "record_addressable": ["item editor: #/servicecatalog/<tab>/<itemId> — works only if typed by hand; no control in the app produces this shape"],
+      "not_addressable": ["#/servicecatalog/<itemId> (id lands in sub, ignored)", "a category editor", "the tab after any click (onChange={setTab}, :667)", "closing the editor leaves the item id in the URL (no navigate( call exists in this file)"],
+      "accepts_two_segment_id": false,
+      "evidence": "src/views/ServiceCatalog.jsx:103-105, :413, :423-438, :667, :791"
+    },
+    {
+      "module": "knowledge", "file": "src/views/Knowledge.jsx",
+      "sub_means": "a lens (all|articles|guides|drafts), or an atom id when it is not a lens",
+      "id_means": "knowledge atom id",
+      "params": "not read",
+      "record_addressable": ["atom (a PAGE that replaces the list — known W15.2): #/knowledge/<id>, #/knowledge/<lens>/<id>", "lens: #/knowledge/<lens>"],
+      "accepts_two_segment_id": true,
+      "evidence": "src/views/Knowledge.jsx:50-56, :246-252"
+    },
+    {
+      "module": "learning", "file": "src/views/Learning.jsx",
+      "sub_means": "a tab (curricula|courses|learners|my)",
+      "id_means": "curriculum id under 'curricula', course id under 'courses'; ignored under 'learners' and 'my'",
+      "params": "not read",
+      "record_addressable": ["curriculum page: #/learning/curricula/<id>", "course builder page: #/learning/courses/<id>", "tab: #/learning/<tab>"],
+      "not_addressable": ["a lesson inside a course", "a learner / an enrollment (#/learning/learners/<id> lands on the tab only)", "#/learning/<courseId> (falls to the Curricula tab)"],
+      "accepts_two_segment_id": false,
+      "evidence": "src/views/Learning.jsx:58-64, :530-538"
+    },
+    {
+      "module": "forms", "file": "src/views/Forms.jsx",
+      "sub_means": "a lens: 'requests', anything else means 'portal'",
+      "id_means": "a SUBFORM (request form) id, and only under 'requests'",
+      "params": "not read",
+      "record_addressable": ["request-form builder page: #/forms/requests/<subformId>", "lens: #/forms/requests | #/forms/portal"],
+      "not_addressable": ["a portal form (the `forms` collection) — it opens from local state editingForm (:252); no URL opens one, so search's #/forms/<formId> and the activity feed's #/forms/portal/<formId> both land on the list"],
+      "accepts_two_segment_id": false,
+      "evidence": "src/views/Forms.jsx:247-252, :362, :390, :823"
+    },
+    {
+      "module": "rules", "file": "src/views/BusinessRules.jsx",
+      "sub_means": "a tab (queues|routing|rules|approvals|sla)",
+      "id_means": "never read",
+      "params": "not read",
+      "record_addressable": ["tab only: #/rules/<tab>"],
+      "not_addressable": ["every record in the module: a queue, a rule, an approval policy, an SLA policy"],
+      "accepts_two_segment_id": false,
+      "evidence": "src/views/BusinessRules.jsx:60-66, :290, :315 (the file reads route.sub once and never route.id)"
+    },
+    {
+      "module": "automations", "file": "src/views/Automations.jsx",
+      "sub_means": "the literal 'flow' and nothing else",
+      "id_means": "automation id, honoured only when sub === 'flow'",
+      "params": "not read",
+      "record_addressable": ["editor canvas: #/automations/flow/<id>"],
+      "not_addressable": ["#/automations/<id> (lands on the list)", "a node, a run"],
+      "accepts_two_segment_id": false,
+      "evidence": "src/views/Automations.jsx:738-747, :982"
+    },
+    {
+      "module": "assets", "file": "src/views/Assets.jsx",
+      "sub_means": "a tab (hardware|software|locations|contracts|compliance)",
+      "id_means": "a record id looked up in THAT tab's collection only (a licence id under 'hardware' opens nothing)",
+      "params": "not read",
+      "record_addressable": ["hardware card: #/assets/hardware/<id>", "licence card: #/assets/software/<id>", "location card: #/assets/locations/<id>", "contract card: #/assets/contracts/<id>", "tab: #/assets/<tab>"],
+      "not_addressable": ["#/assets/<id> (falls to the Hardware tab, nothing open)", "filters"],
+      "accepts_two_segment_id": false,
+      "evidence": "src/views/Assets.jsx:70-76, :370-371, :403-421, :671, :1614, :2149, :2429"
+    },
+    {
+      "module": "portal", "file": "src/views/Portal.jsx",
+      "sub_means": "a published portal form's slug or id — i.e. which BRAND of portal (help | technology | support | onboarding)",
+      "id_means": "not read",
+      "params": "NOT READ — although Forms.jsx sends ?form=<id> (:527) and ?subform=<id> (:927). `params` occurs 0 times in Portal.jsx",
+      "record_addressable": ["a portal brand: #/portal/<slug>"],
+      "not_addressable": ["the tab (Get Help / Service Catalog / My requests / Academy — useState('help'), :614)", "every level of the drill card (stack state, :633)", "a request, an approval, a course, a lesson", "a specific request form preview"],
+      "accepts_two_segment_id": true,
+      "evidence": "src/views/Portal.jsx:603-612, :614, :633-641, :1575"
+    },
+    {
+      "module": "design", "file": "src/views/DesignSystem.jsx",
+      "sub_means": "not read", "id_means": "not read", "params": "not read",
+      "record_addressable": [],
+      "not_addressable": ["the six section tabs (useState('foundations'), :40) — #/design/rules does not open the Rules tab CLAUDE.md points readers at"],
+      "accepts_two_segment_id": null,
+      "evidence": "src/views/DesignSystem.jsx:39-62 (component takes no props, no useRoute)"
+    }
+  ],
+
+  "grammar_summary": {
+    "documented_shape": "#/section/sub?k=v (src/lib/router.js:11); read() also exposes id = segments[2] (:27) and the raw segments (:28)",
+    "root_cause": "buildHref() drops falsy segments (router.js:60: [section, sub, id].filter(Boolean)), so navigate(section, null, id) is written as #/section/<id> and read back with the id in `sub`. Whether a link works therefore depends on whether the receiving view happens to tolerate an id in the sub slot.",
+    "sub_has_six_meanings": [
+      "a tab / lens / view name — workspace, approvals, changes, knowledge, learning, forms, rules, assets, servicecatalog",
+      "a record KIND — workspace (ticket | task)",
+      "a record id — problems, companies, proposals, projects (by design); approvals, knowledge, workspace (tolerated)",
+      "an organization id acting as a scope — catalog",
+      "a fixed keyword — automations 'flow'; catalog 'node' / 'release'; proposals 'sellable'",
+      "a brand slug — portal"
+    ],
+    "id_has_four_meanings": ["a record id (most modules)", "a VIEW name — projects", "an organization id — proposals (under 'sellable')", "nothing — rules, portal, design, home"],
+    "tolerates_hash_section_id": ["workspace", "approvals", "problems", "knowledge", "companies", "proposals", "projects"],
+    "breaks_on_hash_section_id": ["changes (list, nothing open)", "catalog (reads the id as a company -> 'No such company')", "servicecatalog (list)", "forms (list)", "automations (list)", "assets (Hardware tab)", "learning (Curricula tab)"],
+    "extra_segments_and_params": "Projects alone uses a 4th segment (segments[3] = task id). Projects alone reads params (?view=). Forms writes two params that no view reads.",
+    "five_separate_kind_to_route_tables": [
+      {"where": "src/lib/search.js:34-130", "ticket": "workspace/tickets", "change": "changes/(null)", "approval": "approvals/(null)", "knowledge": "knowledge/(null)", "catalog node": "catalog/(null)", "automation": "automations/(null)"},
+      {"where": "src/components/ActivityFeed.jsx:124-148", "ticket": "workspace/ticket", "change": "changes/list", "approval": "approvals/(null)", "knowledge": "knowledge/(null)", "catalog node": "catalog/node", "automation": "automations/flow"},
+      {"where": "src/views/Approvals.jsx:180-190", "ticket": "workspace/ticket", "change": "changes/list", "knowledge": "knowledge/all"},
+      {"where": "src/views/Workspace.jsx:126-133 + :2711-2714", "change": "changes/detail", "problem": "problems/detail", "approval": "approvals/request"},
+      {"where": "src/views/Changes.jsx:866-873", "ticket": "workspace/ticket", "problem": "problems/(null)", "change": "changes/list"}
+    ],
+    "the_trap_is_documented_nine_times_and_fixed_per_site": ["src/components/ActivityFeed.jsx:106-121", "src/views/Workspace.jsx:150-157", "src/views/Problems.jsx:381-383", "src/views/Problems.jsx:1138-1139 (now stale: Workspace accepts both spellings)", "src/views/Approvals.jsx:551-553", "src/views/Knowledge.jsx:246-247", "src/views/Knowledge.jsx:717-719", "src/views/Companies.jsx:321-323", "src/views/Proposals.jsx:315-317"]
+  },
+
+  "edges": [
+    {"from": "search (top bar + ⌘K)", "to": "workspace", "route": "#/workspace/tickets/<ticketId>", "control": "result row, group 'Tickets'", "evidence": "src/lib/search.js:38 -> src/views/Workspace.jsx:158, :1737-1744", "lands_correctly": true, "why": "'tickets' is in TICKET_SUBS and the id is in the third segment; ticket card opens over the desk (23/23 seed tickets resolve)"},
+    {"from": "search (top bar + ⌘K)", "to": "approvals", "route": "#/approvals/<approvalId>", "control": "result row, group 'Approvals'", "evidence": "src/lib/search.js:44 -> src/views/Approvals.jsx:554", "lands_correctly": true, "why": "Approvals accepts an id in sub (7/7)"},
+    {"from": "search (top bar + ⌘K)", "to": "changes", "route": "#/changes/<changeId>", "control": "result row, group 'Changes'", "evidence": "src/lib/search.js:50 -> src/views/Changes.jsx:911-912", "lands_correctly": false, "why": "Changes reads the id only from route.id; the id sits in sub, is not a view name, and is dropped. Lands on the Changes list with no card (9/9)"},
+    {"from": "search (top bar + ⌘K)", "to": "problems", "route": "#/problems/<problemId>", "control": "result row, group 'Problems'", "evidence": "src/lib/search.js:56 -> src/views/Problems.jsx:384", "lands_correctly": true, "why": "Problems accepts either segment (5/5)"},
+    {"from": "search (top bar + ⌘K)", "to": "workspace", "route": "#/workspace/tasks/<taskId>", "control": "result row, group 'Tasks'", "evidence": "src/lib/search.js:63 -> src/views/Workspace.jsx:159, :1745", "lands_correctly": true, "why": "task card opens (53/53). A PROJECT task opens in the Workspace card, not inside its project (#/projects/<p>/list/<task> exists but search does not use it)"},
+    {"from": "search (top bar + ⌘K)", "to": "projects", "route": "#/projects/<projectId>", "control": "result row, group 'Projects'", "evidence": "src/lib/search.js:69 -> src/views/Projects.jsx:993-994", "lands_correctly": true, "why": "sub is the project id by design; opens the project page (4/4)"},
+    {"from": "search (top bar + ⌘K)", "to": "catalog", "route": "#/catalog/<nodeId>", "control": "result row, group 'Catalog'", "evidence": "src/lib/search.js:77 -> src/views/Catalog.jsx:306-308, :2093", "lands_correctly": false, "why": "Catalog treats any sub other than 'node'/'release' as an ORGANIZATION id, mounts CompanyCatalog with the node id as orgId, finds no such org and returns a bare EmptyState 'No such company' — no module header, no tree (268/268 nodes)"},
+    {"from": "search (top bar + ⌘K)", "to": "servicecatalog", "route": "#/servicecatalog/<itemId>", "control": "result row, group 'Service catalog'", "evidence": "src/lib/search.js:85 -> src/views/ServiceCatalog.jsx:426, :432-438", "lands_correctly": false, "why": "the editor opens from route.id only; the id is in sub and matches no tab. Lands on the Items list, nothing open (23/23)"},
+    {"from": "search (top bar + ⌘K)", "to": "knowledge", "route": "#/knowledge/<atomId>", "control": "result row, group 'Knowledge'", "evidence": "src/lib/search.js:91 -> src/views/Knowledge.jsx:249", "lands_correctly": true, "why": "accepts an id in sub (31/31). Opens as a page, not a card (W15.2, known)"},
+    {"from": "search (top bar + ⌘K)", "to": "learning", "route": "#/learning/courses/<courseId>", "control": "result row, group 'Learning'", "evidence": "src/lib/search.js:97 -> src/views/Learning.jsx:537", "lands_correctly": true, "why": "opens the course builder page (9/9)"},
+    {"from": "search (top bar + ⌘K)", "to": "forms", "route": "#/forms/<formId>", "control": "result row, group 'Forms'", "evidence": "src/lib/search.js:103 -> src/views/Forms.jsx:247-252", "lands_correctly": false, "why": "search indexes PORTAL forms, and a portal form has no route at all (it opens from local state). Lands on the Portal-forms lens list (5/5)"},
+    {"from": "search (top bar + ⌘K)", "to": "assets", "route": "#/assets/<hardware|software>/<assetId>", "control": "result row, group 'Assets'", "evidence": "src/lib/search.js:106-110 -> src/views/Assets.jsx:370-371, :671, :1614", "lands_correctly": true, "why": "card opens in the right tab (46 hardware + 14 software). BUT the result row has no title: search reads a.name and 0 of 60 assets carry a name — see search.field_gaps"},
+    {"from": "search (top bar + ⌘K)", "to": "assets", "route": "#/assets/locations/<locationId>", "control": "result row, group 'Locations'", "evidence": "src/lib/search.js:116 -> src/views/Assets.jsx:2149", "lands_correctly": true, "why": "location card opens (9/9)"},
+    {"from": "search (top bar + ⌘K)", "to": "automations", "route": "#/automations/<automationId>", "control": "result row, group 'Automations'", "evidence": "src/lib/search.js:122 -> src/views/Automations.jsx:738", "lands_correctly": false, "why": "the editor opens only when sub === 'flow'. Lands on the workflow list (5/5)"},
+    {"from": "search (top bar + ⌘K)", "to": "workspace", "route": "#/workspace/contacts/<contactId>", "control": "result row, group 'Contacts'", "evidence": "src/lib/search.js:128 -> src/views/Workspace.jsx:1737-1745", "lands_correctly": false, "why": "'contacts' is not a lens or a kind; the id is looked up in tickets and tasks only. Lands on the desk with nothing open — and no contact record screen exists anywhere in the admin app to land on (6/6)"},
+    {"from": "⌘K 'Go to'", "to": "all 17 sidebar modules", "route": "#/<module>", "control": "'Go to' row in the command palette (shown before typing; filtered by module label)", "evidence": "src/components/CommandPalette.jsx:22-26", "lands_correctly": true, "why": "module roots"},
+
+    {"from": "workspace", "to": "approvals", "route": "#/approvals/request/<approvalId>", "control": "an approval row in the Workspace list (same list as tickets and tasks)", "evidence": "src/views/Workspace.jsx:1750", "lands_correctly": true, "why": "Approvals reads route.id (Approvals.jsx:554); 'request' is not a lens, the list behind is 'Awaiting me'. Note the inconsistency: ticket and task rows open a card over the Workspace list, approval rows leave the module"},
+    {"from": "workspace", "to": "learning", "route": "#/learning/courses/<courseId>", "control": "a learning row in the Workspace list", "evidence": "src/views/Workspace.jsx:1753", "lands_correctly": true, "why": "Learning opens the course (Learning.jsx:537) — but as the course BUILDER (authoring page), which is an odd landing for 'my training'"},
+    {"from": "workspace", "to": "learning", "route": "#/learning/my", "control": "a learning row with no courseId", "evidence": "src/views/Workspace.jsx:1754", "lands_correctly": true, "why": "'my' is a tab (Learning.jsx:62)"},
+    {"from": "workspace", "to": "assets", "route": "#/assets/<hardware|software>/<assetId>", "control": "asset row under 'Linked items' in the ticket / task card", "evidence": "src/views/Workspace.jsx:2713 (+ :2637-2646)", "lands_correctly": true, "why": "tab is derived from the asset's kind, so the id is looked up in the right collection"},
+    {"from": "workspace", "to": "problems", "route": "#/problems/detail/<problemId>", "control": "problem row under 'Linked items'", "evidence": "src/views/Workspace.jsx:2714", "lands_correctly": true, "why": "Problems reads route.id (Problems.jsx:384). 'detail' means nothing to Problems and is ignored"},
+    {"from": "workspace", "to": "changes", "route": "#/changes/detail/<changeId>", "control": "change row under 'Linked items'", "evidence": "src/views/Workspace.jsx:2714", "lands_correctly": true, "why": "Changes reads route.id (:912); 'detail' is not a view so it silently becomes 'list' (:911). Works by accident of the fallback"},
+    {"from": "workspace", "to": "approvals", "route": "#/approvals/request/<approvalId>", "control": "approval row under 'Linked items'", "evidence": "src/views/Workspace.jsx:2714", "lands_correctly": true, "why": "as above"},
+    {"from": "workspace", "to": "knowledge", "route": "#/knowledge/<atomId>", "control": "menu item inside the 'N answers filed under <item>' pill on the ticket card", "evidence": "src/views/Workspace.jsx:2786", "lands_correctly": true, "why": "Knowledge accepts an id in sub. Replaces the ticket with a full page; closing it ('Library') returns to Knowledge, not to the ticket"},
+
+    {"from": "approvals", "to": "workspace", "route": "#/workspace/ticket/<ticketId>", "control": "target chip on an approval row / card", "evidence": "src/views/Approvals.jsx:1127 (+ :180)", "lands_correctly": true, "why": "5 of 7 seed approvals target a ticket"},
+    {"from": "approvals", "to": "changes", "route": "#/changes/list/<changeId>", "control": "target chip on an approval row / card", "evidence": "src/views/Approvals.jsx:1127 (+ :183)", "lands_correctly": true, "why": "2 of 7 seed approvals target a change"},
+    {"from": "approvals", "to": "problems | projects | assets | learning | knowledge | forms", "route": "per TARGETS: problems/<id>, projects/<id>, assets/hardware/<id>, learning/courses/<id>, knowledge/all/<id>, forms/requests/<id>, workspace/task/<id>", "control": "target chip, for target types no seed approval uses", "evidence": "src/views/Approvals.jsx:184-190", "lands_correctly": "unknown", "reachable_with_seed": false, "why": "by inspection six of seven shapes are ones the target honours; `asset: ['assets','hardware']` cannot open a software licence because the Hardware tab is handed hardware only (Assets.jsx:403-406)"},
+
+    {"from": "changes", "to": "approvals", "route": "#/approvals/<approvalId>", "control": "'Open the approval' in the change card's pencil menu", "evidence": "src/views/Changes.jsx:1567", "lands_correctly": true, "why": "Approvals accepts an id in sub (:554)"},
+    {"from": "changes", "to": "approvals", "route": "#/approvals/<approvalId>", "control": "'Approvals' button on the Change Advisory Board panel", "evidence": "src/views/Changes.jsx:2016", "lands_correctly": true, "why": "same"},
+    {"from": "changes", "to": "workspace", "route": "#/workspace/ticket/<ticketId>", "control": "a ticket row in the change card's 'Linked records' panel", "evidence": "src/views/Changes.jsx:2629 (+ :868)", "lands_correctly": true, "why": ""},
+    {"from": "changes", "to": "problems", "route": "#/problems/<problemId>", "control": "a problem row in 'Linked records'", "evidence": "src/views/Changes.jsx:2629 (+ :870)", "lands_correctly": true, "why": ""},
+
+    {"from": "problems", "to": "workspace", "route": "#/workspace/ticket/<ticketId>", "control": "icon 'Open incident' on an incident row in the problem card — hidden until hover/focus (opacity-0 group-hover)", "evidence": "src/views/Problems.jsx:1137-1141", "lands_correctly": true, "why": ""},
+    {"from": "problems", "to": "changes", "route": "#/changes/list/<changeId>", "control": "the linked change row under 'Permanent fix'", "evidence": "src/views/Problems.jsx:1179", "lands_correctly": true, "why": ""},
+    {"from": "problems", "to": "knowledge", "route": "#/knowledge/<atomId>", "control": "icon 'Open atom' on a workaround atom row — hidden until hover/focus", "evidence": "src/views/Problems.jsx:1255-1256", "lands_correctly": true, "why": ""},
+    {"from": "problems", "to": "changes", "route": "#/changes/list", "control": "'Open Change Management' in the empty state of the 'Link the permanent fix' picker", "evidence": "src/views/Problems.jsx:1412", "lands_correctly": true, "why": "module list, as labelled"},
+
+    {"from": "companies", "to": "workspace", "route": "#/workspace/ticket/<ticketId>", "control": "target chip in the company card's 'What changed here' feed (ActivityFeed)", "evidence": "src/components/ActivityFeed.jsx:457 (+ :124), mounted at src/views/Companies.jsx:871", "lands_correctly": true, "why": "every one of the 5 seed company cards shows ticket chips"},
+    {"from": "companies", "to": "workspace", "route": "#/workspace/task/<taskId>", "control": "target chip (task / project task) in the same feed", "evidence": "src/components/ActivityFeed.jsx:457 (+ :126-127)", "lands_correctly": true, "why": "seed: Northwind Systems' card only"},
+    {"from": "companies", "to": "assets", "route": "#/assets/hardware/<assetId>", "control": "target chip (hardware) in the same feed", "evidence": "src/components/ActivityFeed.jsx:457 (+ :138)", "lands_correctly": true, "why": "seed: Northwind Systems' card only (NW-LT-0190)"},
+    {"from": "companies", "to": "projects | assets(contracts)", "route": "#/projects/<id>, #/assets/contracts/<id>", "control": "target chip in the same feed", "evidence": "src/components/ActivityFeed.jsx:131, :141; src/views/Companies.jsx:871 (limit={6}, no 'show more': ActivityFeed.jsx:302)", "lands_correctly": "unknown", "reachable_with_seed": false, "why": "the routes are right, but with seed data no project or contract entry falls inside any card's six newest lines. 'organization' and 'proposal' entries have no TARGET_ROUTE entry at all, so a company card can never link to its own proposals"},
+    {"from": "activity feed (latent)", "to": "learning", "route": "#/learning/learners/<enrollmentId>", "control": "target chip for an enrollment entry", "evidence": "src/components/ActivityFeed.jsx:137 -> src/views/Learning.jsx:535-538", "lands_correctly": false, "reachable_with_seed": false, "why": "Learners ignores route.id; lands on the tab. Not reachable today: the feed is mounted only in the company card, whose trail is limited to 7 collections (Companies.jsx:1040)"},
+    {"from": "activity feed (latent)", "to": "forms", "route": "#/forms/portal/<formId>", "control": "target chip for a portal-form entry", "evidence": "src/components/ActivityFeed.jsx:143 -> src/views/Forms.jsx:247-252", "lands_correctly": false, "reachable_with_seed": false, "why": "a portal form has no route; lands on the list. Not reachable today for the same reason"},
+
+    {"from": "proposals", "to": "assets", "route": "#/assets/contracts", "control": "'Open the contract' in an accepted proposal's card", "evidence": "src/views/Proposals.jsx:701, :781-784", "lands_correctly": false, "why": "lands on the Contracts tab LIST; the contract is not opened. `contract.id` is in scope at :701 and Assets honours #/assets/contracts/<id> (Assets.jsx:2429) — the id is simply not passed. Seed: PRO-1001 (accepted, ctr-fernbrook-2026)"},
+
+    {"from": "catalog", "to": "knowledge", "route": "#/knowledge/drafts/<newAtomId>", "control": "after 'create and link' a new article/guide on a catalog item", "evidence": "src/views/Catalog.jsx:439", "lands_correctly": true, "why": "'drafts' is a lens, id in third segment"},
+    {"from": "catalog", "to": "forms", "route": "#/forms/requests/<newSubformId>", "control": "after 'create and link' a new request form on a catalog item", "evidence": "src/views/Catalog.jsx:460", "lands_correctly": true, "why": "Forms.jsx:247-250"},
+    {"from": "catalog", "to": "knowledge", "route": "#/knowledge/<atomId>", "control": "a knowledge row on an item (the row opens the atom)", "evidence": "src/views/Catalog.jsx:1396", "lands_correctly": true, "why": ""},
+    {"from": "catalog", "to": "assets", "route": "#/assets/<hardware|software>/<assetId>", "control": "an asset row on an item", "evidence": "src/views/Catalog.jsx:1468, :1483", "lands_correctly": true, "why": "kind is derived from the asset"},
+    {"from": "catalog (company scope)", "to": "companies", "route": "#/companies/<orgId>", "control": "the header tabs 'Tickets N' / 'Projects N' / 'Estate N' / 'Sharing' on a company's catalog", "evidence": "src/views/Catalog.jsx:2117-2123, :2134", "lands_correctly": false, "why": "four different tabs, one destination: every tab except 'Catalog' goes to the same company card and the tab that was clicked is discarded. The card states counts in sentences (Companies.jsx:956-997) and lists no tickets, projects or estate. Only 'Sharing' describes where it lands. Seed: visible for org-lumen and org-halcyon"},
+
+    {"from": "knowledge", "to": "catalog", "route": "#/catalog/node/<nodeId>", "control": "a 'Deflection' reuse row on the atom page", "evidence": "src/views/Knowledge.jsx:717-720", "lands_correctly": true, "why": ""},
+    {"from": "knowledge", "to": "learning", "route": "#/learning/courses/<courseId>", "control": "a 'Training' reuse row on the atom page", "evidence": "src/views/Knowledge.jsx:733", "lands_correctly": true, "why": ""},
+    {"from": "knowledge", "to": "portal", "route": "#/portal", "control": "'Open customer portal' under 'Published externally' on the atom page", "evidence": "src/views/Knowledge.jsx:755", "lands_correctly": true, "why": "module root, as the sidebar does. Caveat: the default portal is the INTERNAL 'Employee Help Centre' (first published form), not an external portal, and the atom is not opened there"},
+
+    {"from": "learning", "to": "knowledge", "route": "#/knowledge/all/<atomId>", "control": "'Library' on a lesson panel in the course builder", "evidence": "src/views/Learning.jsx:1717-1718", "lands_correctly": true, "why": ""},
+    {"from": "learning", "to": "knowledge", "route": "#/knowledge/all/<atomId>", "control": "'Library' in the lesson reader's footer", "evidence": "src/views/Learning.jsx:2869-2870", "lands_correctly": true, "why": ""},
+
+    {"from": "forms", "to": "portal", "route": "#/portal", "control": "'Open portal' header action", "evidence": "src/views/Forms.jsx:383", "lands_correctly": true, "why": "module root"},
+    {"from": "forms", "to": "portal", "route": "#/portal?form=<formId>", "control": "'Preview in portal' on a portal-form row", "evidence": "src/views/Forms.jsx:525-530 -> src/views/Portal.jsx:603-612", "lands_correctly": false, "why": "Portal never reads route.params (0 occurrences). It always opens the first published form, 'Employee Help Centre'. Right for that one row by coincidence; wrong for Technology, Northwind Storefront Support and New Hire Onboarding; and the unpublished Partner Portal cannot be previewed at all (filtered at :603). The working shape already exists: #/portal/<slug>"},
+    {"from": "forms", "to": "portal", "route": "#/portal?subform=<subformId>", "control": "'Preview in portal' in the request-form builder header", "evidence": "src/views/Forms.jsx:927-929 -> src/views/Portal.jsx:603-612", "lands_correctly": false, "why": "same: the param is ignored. Lands on the portal's front door with no request form open; the author has to find the form through the drill"},
+
+    {"from": "assets", "to": "catalog", "route": "#/catalog/node/<nodeId>", "control": "a catalog-item chip on an asset card ('Open <name> in the catalog')", "evidence": "src/views/Assets.jsx:1212-1215", "lands_correctly": true, "why": ""},
+    {"from": "assets", "to": "workspace", "route": "#/workspace/ticket/<ticketId>", "control": "a ticket row under 'Work about this record' on an asset card", "evidence": "src/views/Assets.jsx:1351, :1363", "lands_correctly": true, "why": ""},
+    {"from": "assets", "to": "changes", "route": "#/changes/list/<changeId>", "control": "a change row under 'Work about this record'", "evidence": "src/views/Assets.jsx:1374", "lands_correctly": true, "why": ""},
+    {"from": "assets", "to": "workspace", "route": "#/workspace/ticket/<newTicketId>", "control": "automatic jump after adding seats to a licence (the act raises a ticket)", "evidence": "src/views/Assets.jsx:2090-2093", "lands_correctly": true, "why": ""},
+
+    {"from": "rules", "to": "catalog", "route": "#/catalog", "control": "'Open the catalog' in the Routing tab's empty state", "evidence": "src/views/BusinessRules.jsx:757-761", "lands_correctly": true, "reachable_with_seed": false, "why": "renders only when routing has zero rows; 175 seed items carry subformIds, so the button never appears"},
+
+    {"from": "portal", "to": "workspace", "route": "#/workspace", "control": "icon-only button (log-out glyph), aria-label 'Back to the RelayHQ workspace', in the portal bar", "evidence": "src/views/Portal.jsx:1908", "lands_correctly": true, "why": "always #/workspace, whatever module the reader came from"},
+    {"from": "portal", "to": "workspace", "route": "#/workspace/tickets/<ticketId>", "control": "'Open it in the agent workspace' on a request receipt", "evidence": "src/views/Portal.jsx:3192-3194", "lands_correctly": true, "why": "ticket card opens"},
+    {"from": "portal", "to": "forms", "route": "#/forms", "control": "'Open Forms' on the 'Nothing published yet' screen", "evidence": "src/views/Portal.jsx:1439", "lands_correctly": true, "reachable_with_seed": false, "why": "only when no form is published; the seed publishes 4"},
+
+    {"from": "home (landing page)", "to": "workspace", "route": "#/workspace", "control": "'Open the demo' (top nav and footer)", "evidence": "src/views/Landing.jsx:156, :590", "lands_correctly": true, "why": ""},
+    {"from": "home (landing page)", "to": "portal", "route": "#/portal", "control": "'Start with the portal' (hero), 'Portal' (top nav), 'Open the portal' (feature), 'Customer portal' (footer)", "evidence": "src/views/Landing.jsx:281, :38, :395, :588", "lands_correctly": true, "why": ""},
+    {"from": "home (landing page)", "to": "servicecatalog", "route": "#/servicecatalog", "control": "'Service catalog' (top nav) and a module tile", "evidence": "src/views/Landing.jsx:39, :50", "lands_correctly": true, "why": "lands on the ADMIN editor for the service catalog, not the orderable catalog a visitor would expect (that is the portal's 'Service Catalog' tab)"},
+    {"from": "home (landing page)", "to": "learning", "route": "#/learning", "control": "'Academy' (top nav) and the 'Learning' tile", "evidence": "src/views/Landing.jsx:40, :52", "lands_correctly": true, "why": "module root. Label mismatch: 'Academy' is the name of the PORTAL tab (Portal.jsx:1461); this lands on the admin Learning module's Curricula tab"},
+    {"from": "home (landing page)", "to": "rules | automations | knowledge | design", "route": "#/rules, #/automations, #/knowledge, #/design", "control": "'Open business rules', 'Open automations', 'Open knowledge', footer 'Design system'", "evidence": "src/views/Landing.jsx:431, :530, :471, :589", "lands_correctly": true, "why": ""},
+    {"from": "home (landing page)", "to": "12 modules", "route": "#/<module>", "control": "the 'Twelve modules' tile grid: Workspace, Approvals, Changes, Problems, Projects, Catalog, Service catalog, Knowledge, Learning, Forms, Automations, Assets", "evidence": "src/views/Landing.jsx:43-56, :559", "lands_correctly": true, "why": "no tile for Companies, Proposals, Business Rules, Customer Portal, Design System. Companies and Proposals are linked from nowhere on the landing page"}
+  ],
+
+  "broken_links": [
+    {
+      "rank": 1,
+      "edge": "search -> Products & Services node",
+      "route_emitted": "#/catalog/<nodeId>",
+      "route_that_works": "#/catalog/node/<nodeId>",
+      "what_the_user_sees": "A blank main area with the single line 'No such company'. No header, no tree. The catalog — the module Phil holds up as the yardstick — is the one module global search cannot open.",
+      "records_affected": 268,
+      "surfaces": ["top bar search", "⌘K"],
+      "evidence": "src/lib/search.js:72-78; src/views/Catalog.jsx:306-308, :2093",
+      "fix_size": "one token: ['catalog', 'node', node.id]"
+    },
+    {
+      "rank": 2,
+      "edge": "search -> change / service item / automation / portal form",
+      "route_emitted": "#/changes/<id>, #/servicecatalog/<id>, #/automations/<id>, #/forms/<id>",
+      "route_that_works": "#/changes/list/<id>, #/servicecatalog/items/<id>, #/automations/flow/<id>; a portal form has NO working route",
+      "what_the_user_sees": "The module's list with nothing open. The result row named a record; the user has to find it again by eye.",
+      "records_affected": 42,
+      "breakdown": {"changes": 9, "serviceItems": 23, "automations": 5, "forms": 5},
+      "surfaces": ["top bar search", "⌘K"],
+      "evidence": "src/lib/search.js:50, :85, :103, :122; src/views/Changes.jsx:911-912; src/views/ServiceCatalog.jsx:432-438; src/views/Forms.jsx:247-252; src/views/Automations.jsx:738"
+    },
+    {
+      "rank": 3,
+      "edge": "Forms -> 'Preview in portal' (a portal form, and a request form)",
+      "route_emitted": "#/portal?form=<formId>, #/portal?subform=<subformId>",
+      "route_that_works": "#/portal/<slug> for a brand; nothing for a request form",
+      "what_the_user_sees": "Always the Employee Help Centre front door, whichever form was previewed. An author previewing 'Northwind Storefront Support' (external) is shown the internal staff portal and has no cue that it is the wrong one.",
+      "records_affected": "4 of 5 portal forms (3 published wrong, 1 unpublished impossible) and all 38 request forms",
+      "surfaces": ["Forms list row", "request-form builder header"],
+      "evidence": "src/views/Forms.jsx:527, :927; src/views/Portal.jsx:603-612 (reads route.sub only; `params` occurs 0 times in the file)"
+    },
+    {
+      "rank": 4,
+      "edge": "search -> contact",
+      "route_emitted": "#/workspace/contacts/<contactId>",
+      "route_that_works": "none — no contact record screen exists in the admin app",
+      "what_the_user_sees": "My Workspace, unchanged. The result is a dead end by construction.",
+      "records_affected": 6,
+      "surfaces": ["top bar search", "⌘K"],
+      "evidence": "src/lib/search.js:125-130; src/views/Workspace.jsx:1737-1745"
+    },
+    {
+      "rank": 5,
+      "edge": "Proposals -> 'Open the contract'",
+      "route_emitted": "#/assets/contracts",
+      "route_that_works": "#/assets/contracts/<contractId>",
+      "what_the_user_sees": "The Contracts list (16 rows) instead of the one contract the button names.",
+      "records_affected": "every accepted proposal with a contract (seed: PRO-1001)",
+      "evidence": "src/views/Proposals.jsx:701, :782; src/views/Assets.jsx:2429"
+    },
+    {
+      "rank": 6,
+      "edge": "Company catalog -> 'Tickets N' / 'Projects N' / 'Estate N' tabs",
+      "route_emitted": "#/companies/<orgId>",
+      "route_that_works": "none — there is no per-company list of tickets, projects or estate to land on",
+      "what_the_user_sees": "The company card (sharing grid) whichever tab was pressed. Three tabs that look like a company desk are one link.",
+      "records_affected": "the two companies that hold a catalog (org-lumen, org-halcyon)",
+      "evidence": "src/views/Catalog.jsx:2117-2134"
+    },
+    {
+      "rank": 7,
+      "edge": "LATENT, not reachable today: activity chip -> enrollment, activity chip -> portal form",
+      "route_emitted": "#/learning/learners/<id>, #/forms/portal/<id>",
+      "what_the_user_sees": "would land on the tab / the list",
+      "reachable_today": false,
+      "evidence": "src/components/ActivityFeed.jsx:137, :143; mounted only at src/views/Companies.jsx:871"
+    }
+  ],
+  "broken_links_count": {"reachable_today": 10, "of_which_search_kinds": 6, "of_which_in_app_call_sites": 4, "latent": 2, "note": "10 = 6 search kinds (changes, catalog, service catalog, forms, automations, contacts) + Forms preview x2 + Proposals contract + company-catalog tabs. Each search kind is broken identically in the top bar and in ⌘K because both call searchAll()."},
+
+  "search": {
+    "one_index_two_surfaces": "src/lib/search.js searchAll() is called by TopBar.jsx:44 and CommandPalette.jsx:26. The palette prepends 'Go to' rows for the 17 sidebar modules (CommandPalette.jsx:22-25); the top bar does not.",
+    "indexed": [
+      {"kind": "Tickets", "collection": "tickets", "count": 23, "fields": "title, id", "route": "#/workspace/tickets/<id>", "lands_on": "ticket card over the Workspace list", "correct": true},
+      {"kind": "Approvals", "collection": "approvals", "count": 7, "fields": "subject, id", "route": "#/approvals/<id>", "lands_on": "approval card", "correct": true},
+      {"kind": "Changes", "collection": "changes", "count": 9, "fields": "title, id", "route": "#/changes/<id>", "lands_on": "the Changes list — record NOT opened", "correct": false},
+      {"kind": "Problems", "collection": "problems", "count": 5, "fields": "title, id (not key)", "route": "#/problems/<id>", "lands_on": "problem card", "correct": true},
+      {"kind": "Tasks", "collection": "tasks", "count": 53, "fields": "title, id, assigneeId", "route": "#/workspace/tasks/<id>", "lands_on": "task card over the Workspace list (also for project tasks)", "correct": true},
+      {"kind": "Projects", "collection": "projects", "count": 4, "fields": "name, description", "route": "#/projects/<id>", "lands_on": "project page", "correct": true},
+      {"kind": "Catalog", "collection": "catalog (walked: 6 products, 35 subcategories, 227 items)", "count": 268, "fields": "name", "route": "#/catalog/<nodeId>", "lands_on": "EmptyState 'No such company'", "correct": false},
+      {"kind": "Service catalog", "collection": "serviceItems", "count": 23, "fields": "name, shortDescription", "route": "#/servicecatalog/<id>", "lands_on": "the Items list — record NOT opened", "correct": false},
+      {"kind": "Knowledge", "collection": "knowledge", "count": 31, "fields": "title, summary, tags", "route": "#/knowledge/<id>", "lands_on": "atom page (replaces the list — W15.2)", "correct": true},
+      {"kind": "Learning", "collection": "courses", "count": 9, "fields": "title, summary", "route": "#/learning/courses/<id>", "lands_on": "course builder page", "correct": true},
+      {"kind": "Forms", "collection": "forms (portal forms only)", "count": 5, "fields": "name, description", "route": "#/forms/<id>", "lands_on": "the Portal-forms list — record NOT opened", "correct": false},
+      {"kind": "Assets", "collection": "assets", "count": 60, "fields": "name (absent on all 60), serial, assetTag, vendor, manufacturer (absent)", "route": "#/assets/<hardware|software>/<id>", "lands_on": "asset / licence card", "correct": true, "caveat": "result row has no title"},
+      {"kind": "Locations", "collection": "locations", "count": 9, "fields": "name, address", "route": "#/assets/locations/<id>", "lands_on": "location card", "correct": true},
+      {"kind": "Automations", "collection": "automations", "count": 5, "fields": "name, description", "route": "#/automations/<id>", "lands_on": "the workflow list — record NOT opened", "correct": false},
+      {"kind": "Contacts", "collection": "contacts", "count": 6, "fields": "name, email", "route": "#/workspace/contacts/<id>", "lands_on": "My Workspace, nothing open — no contact screen exists", "correct": false}
+    ],
+    "totals": {"kinds_indexed": 15, "kinds_that_open_the_record": 9, "kinds_that_do_not": 6, "records_indexed": 517, "records_whose_result_does_not_open_them": 316, "share": "61%"},
+    "not_indexed": [
+      {"collection": "organizations", "count": 5, "note": "COMPANIES. 'Lumen Retail' -> No matches. 'Lumen' finds two contacts by e-mail domain and nothing else"},
+      {"collection": "proposals", "count": 4, "note": "'PRO-1001' -> No matches"},
+      {"collection": "contracts", "count": 16, "note": "'AppleCare' -> No matches"},
+      {"collection": "curricula", "count": 3, "note": "courses are indexed, the curricula above them are not"},
+      {"collection": "subforms", "count": 38, "note": "REQUEST FORMS — the 'Form atom' of Phil's own example. Only the 5 portal forms are indexed, and those do not open"},
+      {"collection": "serviceCategories", "count": 6},
+      {"collection": "queues", "count": 8, "note": "'Tier 1' -> No matches"},
+      {"collection": "rules", "count": 12},
+      {"collection": "approvalPolicies", "count": 7},
+      {"collection": "slaPolicies", "count": 4},
+      {"collection": "directory / agents", "count": "17 / 14", "note": "staff. 'Sarah Johnson' -> No matches. External contacts are indexed, internal people are not"},
+      {"collection": "enrollments", "count": 37},
+      {"collection": "assetModels", "count": 11, "note": "the model is where a hardware unit's NAME lives, so 'MacBook' finds a ticket and no asset"},
+      {"collection": "timeEntries, automationRuns, jobFunctions, childNodes, lessonRecords, activity", "count": "17, 11, 11, 4, 169, 69", "note": "supporting records; reasonable to leave out"}
+    ],
+    "field_gaps_in_indexed_kinds": [
+      {"gap": "Asset results have no title", "detail": "search.js:107-110 reads a.name; 0 of 60 seed assets have a name (hardware is named by tag + model, a licence by product + vendor). The row renders an icon, an empty first line and the tag/vendor as subtitle. 'Microsoft 365' and 'MacBook' return no asset; only tag, serial and vendor match.", "evidence": "src/lib/search.js:106-111; src/views/Workspace.jsx:2628-2636 documents the same trap"},
+      {"gap": "A problem cannot be found by the key printed on it", "detail": "search.js:54 matches title and id. Problem ids are slugs (prb-checkout-502) while the key shown everywhere is PRB-201. 'PRB-201' -> No matches. Tickets and changes are found by key only because their id is the key lower-cased.", "evidence": "src/lib/search.js:53-58"},
+      {"gap": "Ticket results have no subtitle and cannot be found by requester or queue", "detail": "search.js:35-37 reads tk.requesterName and tk.queue; 0 of 23 seed tickets carry either (they hold contactId / queueId).", "evidence": "src/lib/search.js:34-39"},
+      {"gap": "No ranking", "detail": "Results are emitted in a fixed group order and Enter opens results[0]. Typing the exact name of a record often opens something else: 'CRM Migration' -> a ticket, not the project of that name; 'Chicago HQ' -> a task, not the location; 'CHG-1045' -> the approval, not the change.", "evidence": "src/lib/search.js:34-130 (push order); src/components/TopBar.jsx:57; src/components/CommandPalette.jsx:49"}
+    ],
+    "clicks_to_any_record": {
+      "top_bar": "1 click (into the field) + typing + Enter when the record is the first hit; otherwise 2 clicks (field, then the row) or arrow keys. No shortcut focuses the top-bar field.",
+      "command_palette": "0 clicks: ⌘K (or Ctrl+K) + typing + Enter. 1 click if opened from the '⌘K' chip inside the search field; 2 if the row is then clicked.",
+      "to_any_module": "0 clicks: ⌘K, type the module's name, Enter ('Go to' rows sort first).",
+      "where_available": "Admin screens only. The portal and the landing page render neither the top bar nor the palette (src/App.jsx:131-149).",
+      "but": "That count holds for 9 kinds. For changes, service items, automations and portal forms add at least 1 more click to re-find the row in the list search dropped you on; for a catalog node the user lands on an error state and must click the sidebar and walk the tree (1 + up to 3); a contact, a company, a proposal, a contract, a curriculum and a request form cannot be reached by search at all."
+    }
+  },
+
+  "isolation": [
+    {"module": "workspace", "outbound": 6, "inbound": 8, "sidebar_only": false, "outbound_to": ["approvals", "learning", "assets", "problems", "changes", "knowledge"], "inbound_from": ["portal x2", "changes", "problems", "approvals", "assets x2", "companies"], "evidence": "out: Workspace.jsx:1750, :1753, :1754, :2713, :2714, :2786"},
+    {"module": "projects", "outbound": 0, "inbound": 0, "sidebar_only": true, "note": "12 navigate( calls, all 'projects'. Two LATENT inbound edges exist (an approval whose target is a project, Approvals.jsx:186; a project chip in a company card's feed) but neither is reachable with seed data. Search does open a project.", "evidence": "src/views/Projects.jsx:1011-3712"},
+    {"module": "approvals", "outbound": 1, "inbound": 4, "sidebar_only": false, "outbound_to": ["workspace", "changes"], "inbound_from": ["changes x2", "workspace x2"], "evidence": "out: Approvals.jsx:1127"},
+    {"module": "changes", "outbound": 3, "inbound": 5, "sidebar_only": false, "outbound_to": ["approvals x2", "workspace / problems"], "inbound_from": ["problems x2", "workspace", "approvals", "assets"], "evidence": "out: Changes.jsx:1567, :2016, :2629"},
+    {"module": "problems", "outbound": 4, "inbound": 2, "sidebar_only": false, "outbound_to": ["workspace", "changes x2", "knowledge"], "inbound_from": ["changes", "workspace"], "note": "two of the four exits are hover-only icons", "evidence": "out: Problems.jsx:1141, :1179, :1256, :1412"},
+    {"module": "companies", "outbound": 1, "inbound": 1, "sidebar_only": false, "outbound_to": ["workspace", "assets"], "inbound_from": ["catalog (company scope tabs)"], "note": "Companies.jsx itself contains zero outbound navigate( calls; its only exits are the activity chips in the card. Not indexed by search.", "evidence": "out: ActivityFeed.jsx:457 via Companies.jsx:871; in: Catalog.jsx:2134"},
+    {"module": "proposals", "outbound": 1, "inbound": 0, "sidebar_only": true, "outbound_to": ["assets (contracts list)"], "note": "THE MOST ISOLATED RECORD MODULE: no in-app inbound edge, not indexed by search, not on the landing page. Reachable only from the sidebar and ⌘K 'Go to'. A company card does not link to that company's proposals.", "evidence": "out: Proposals.jsx:782"},
+    {"module": "catalog", "outbound": 5, "inbound": 2, "sidebar_only": false, "outbound_to": ["knowledge x2", "forms", "assets", "companies"], "inbound_from": ["knowledge", "assets"], "note": "a third inbound edge (Business Rules) is unreachable with seed data", "evidence": "out: Catalog.jsx:439, :460, :1396, :1483, :2134"},
+    {"module": "servicecatalog", "outbound": 0, "inbound": 0, "sidebar_only": true, "note": "zero navigate( calls in the file — it cannot even write its own URL. Search finds its items but cannot open them. It references subforms, knowledge, approval policies and asset models (ServiceCatalog.jsx:403-410) and links to none of them.", "evidence": "grep -c 'navigate(' src/views/ServiceCatalog.jsx -> 0"},
+    {"module": "knowledge", "outbound": 3, "inbound": 6, "sidebar_only": false, "outbound_to": ["catalog", "learning", "portal"], "inbound_from": ["problems", "catalog x2", "workspace", "learning x2"], "evidence": "out: Knowledge.jsx:720, :733, :755"},
+    {"module": "learning", "outbound": 2, "inbound": 3, "sidebar_only": false, "outbound_to": ["knowledge x2"], "inbound_from": ["knowledge", "workspace x2"], "evidence": "out: Learning.jsx:1718, :2870"},
+    {"module": "forms", "outbound": 3, "inbound": 1, "sidebar_only": false, "outbound_to": ["portal x3"], "inbound_from": ["catalog (create-and-link only)"], "note": "two of the three exits are the broken previews", "evidence": "out: Forms.jsx:383, :527, :927"},
+    {"module": "rules", "outbound": 0, "inbound": 0, "sidebar_only": true, "note": "one outbound call site exists (BusinessRules.jsx:761) inside an empty state that cannot render with seed data, so effectively zero. Queues, routing, approval policies and SLAs are named on tickets, forms and approvals all over the app and none of those names is a link here. No record in this module has a URL. Nothing indexed.", "evidence": "src/views/BusinessRules.jsx:290, :761"},
+    {"module": "automations", "outbound": 0, "inbound": 0, "sidebar_only": true, "note": "5 navigate( calls, all 'automations'. Search finds workflows but lands on the list.", "evidence": "src/views/Automations.jsx:982-1459"},
+    {"module": "assets", "outbound": 4, "inbound": 4, "sidebar_only": false, "outbound_to": ["catalog", "workspace x2", "changes"], "inbound_from": ["proposals", "catalog", "workspace", "companies"], "evidence": "out: Assets.jsx:1213, :1363, :1374, :2093"},
+    {"module": "portal", "outbound": 2, "inbound": 4, "sidebar_only": false, "outbound_to": ["workspace x2"], "inbound_from": ["knowledge", "forms x3"], "note": "a third outbound call site (:1439) cannot render with seed data", "evidence": "out: Portal.jsx:1908, :3193"},
+    {"module": "design", "outbound": 0, "inbound": 0, "sidebar_only": true, "note": "no records, no navigate( calls. Linked from the landing page footer only.", "evidence": "src/views/DesignSystem.jsx:39-65"}
+  ],
+  "isolation_summary": {
+    "counting_rule": "one edge = one navigate( call site whose target section differs from the file's own module and which can render with seed data. Sidebar, top-bar search, ⌘K and the landing page are excluded from both columns. The shared ActivityFeed chip counts once, for Companies, which is its only mount.",
+    "sidebar_only_modules": ["projects", "proposals", "servicecatalog", "rules", "automations", "design"],
+    "zero_in_and_zero_out": ["projects", "servicecatalog", "rules", "automations", "design"],
+    "w13_9_remeasured": {
+      "plan_text": "plan.md:275-279 named Projects, Learning, Automations, Assets, ServiceCatalog, DesignSystem",
+      "still_exitless": ["Projects (12 navigate( calls, all 'projects' — was 7)", "Automations (5, all 'automations')", "ServiceCatalog (0 navigate( calls at all)", "DesignSystem (0)"],
+      "now_have_exits": ["Learning — 2 (both to Knowledge)", "Assets — 4 (catalog, workspace x2, changes); 23 navigate( call sites in total, was 18"],
+      "business_rules": "unchanged in substance: its only exit is still inside an EmptyState (now :761, was :800) and its only inbound edge is still the landing page"
+    }
+  },
+
+  "where_am_i": {
+    "present": [
+      {"signal": "sidebar highlight", "detail": "tint + aria-current='page' on the item whose id equals route.section", "evidence": "src/App.jsx:230-242"},
+      {"signal": "top-bar breadcrumb", "detail": "exactly two static words: Group › Module. It never shows the tab, the lens or the open record, and it is two <span>s — not clickable", "evidence": "src/components/TopBar.jsx:18-31, :41, :68-72"},
+      {"signal": "module header title + derived subtitle", "detail": "every module; the subtitle reports the count on screen", "evidence": "e.g. src/views/Changes.jsx:981, src/views/Companies.jsx:338-339"},
+      {"signal": "<Breadcrumbs> component (clickable trail)", "detail": "used in 4 places only: the catalog item pane and the company-catalog branch, the knowledge atom page, the request-form builder, and the portal card", "evidence": "src/views/Catalog.jsx:1023, :2362; src/views/Knowledge.jsx:599; src/views/Forms.jsx:936; src/views/Portal.jsx:2659, :3111"},
+      {"signal": "a trail written into a card's subtitle", "detail": "two cards only: 'Companies › <name>' and 'Changes › Standard change › CHG-1041'", "evidence": "src/views/Companies.jsx:723; src/views/Changes.jsx:1550"},
+      {"signal": "named back button on full-page records", "detail": "'Library' (atom), 'All curricula', 'All courses', 'All workflows', 'Projects' (hidden below 1400px)", "evidence": "src/views/Knowledge.jsx:587; src/views/Learning.jsx:815, :1277; src/views/Automations.jsx:1361; src/views/Projects.jsx:1790-1793"}
+    ],
+    "absent": [
+      {"where": "the breadcrumb, for anything below the module", "detail": "on #/assets/contracts/<id> it still reads 'Configure › Assets'; on a project page 'Work › Projects'"},
+      {"where": "browser tab title and history", "detail": "<title> is the constant 'RelayHQ' (index.html:6); no document.title write exists in src/. Every history entry and every bookmark reads the same"},
+      {"where": "the portal", "detail": "no top bar, no sidebar; nothing says this is a preview inside RelayHQ. Tabs and the whole drill are local state, so the URL never changes below #/portal/<slug>"},
+      {"where": "ticket, task, problem, approval, asset, proposal cards", "detail": "title is the record; no module trail (compare Changes and Companies, which have one)"},
+      {"where": "unknown routes", "detail": "VIEWS[section] || Workspace (src/App.jsx:126): a mistyped or stale section renders My Workspace with the crumb 'RelayHQ › Workspace' (TopBar.jsx:41) and no sidebar highlight. There is no not-found screen"},
+      {"where": "Workspace header", "detail": "the title slot is a company-scope chip; the module's name appears only on the rail and the crumb (Workspace.jsx:1890-1894)"},
+      {"where": "Service Catalog, Business Rules, Design System", "detail": "tab state never reaches the URL (Service Catalog, Design System) or records have no URL (Business Rules), so a reload or a shared link loses the place"}
+    ]
+  },
+
+  "shell_findings": [
+    {
+      "severity": "high",
+      "title": "There is no route grammar — `sub` means six different things, and the router silently rewrites one shape into another",
+      "detail": "buildHref() drops empty segments, so navigate(section, null, id) is emitted as #/section/<id> and read back with the id in `sub`. Seven modules were patched one by one to tolerate that; seven were not (changes, catalog, servicecatalog, forms, automations, assets, learning). The trap is explained in nine separate code comments and re-solved at each site, and five independent kind->route tables (search, activity feed, approvals, workspace links, change links) disagree with each other about how to open a ticket, a change, an approval and an atom. Recommendation: one shape for every module — #/<module>/<view>/<recordId>, where <view> is always a tab/lens name and the module's default view has a real name — plus ONE exported recordRoute(kind, id) table in src/lib/router.js that search.js, ActivityFeed, Approvals TARGETS, Workspace LINK_META and Changes resolveLink all call. Then add a smoke guard that resolves every kind's route against its view. That is the Products & Services method applied to the URL: one kind of step.",
+      "evidence": "src/lib/router.js:60; src/components/ActivityFeed.jsx:106-121; src/lib/search.js:34-130; src/views/Approvals.jsx:180-190; src/views/Workspace.jsx:126-133, :2711-2714; src/views/Changes.jsx:866-873"
+    },
+    {
+      "severity": "high",
+      "title": "Global search does not open the record for 6 of its 15 kinds — 316 of 517 indexed records (61%)",
+      "detail": "Catalog nodes (268) land on an error state, 'No such company'. Changes (9), service items (23), automations (5) and portal forms (5) land on the module list with nothing open. Contacts (6) land on My Workspace because no contact screen exists. The same is true in the top bar and in ⌘K, which share one index. No gate exercises a search route: `grep searchAll test/*.js` returns nothing, and render-check visits fixed routes, not result routes.",
+      "evidence": "src/lib/search.js:50, :77, :85, :103, :122, :128; per-kind tally in search.indexed"
+    },
+    {
+      "severity": "high",
+      "title": "Whole record types are missing from search, including Companies, Proposals and request forms",
+      "detail": "Not indexed: organizations (5), proposals (4), contracts (16), curricula (3), request forms / subforms (38), queues (8), rules (12), approval policies (7), SLA policies (4), staff (17). Of Phil's own example — Category, Sub-category, Item, then the Form and Knowledge atoms — the Form atom is not searchable and the three catalog tiers are searchable but do not open. Inside indexed kinds: asset rows render with no title (0 of 60 assets have the `name` the index reads), and a problem cannot be found by the PRB- key printed on it.",
+      "evidence": "src/lib/search.js:34-130 vs src/store/seed/index.js:31-91; search.not_indexed; search.field_gaps_in_indexed_kinds"
+    },
+    {
+      "severity": "medium",
+      "title": "Six modules can only be entered from the sidebar; five of them also have no exit",
+      "detail": "Projects, Proposals, Service Catalog, Business Rules, Automations and Design System have no reachable inbound edge from any other module. Projects, Service Catalog, Business Rules, Automations and Design System also have no reachable outbound edge. Four of the six modules plan.md W13.9 named are still exit-less today (Projects, Automations, ServiceCatalog, DesignSystem); Learning and Assets were fixed. Proposals is the most cut off: not linked from any module, not in search, not on the landing page — and the company card, which is where a proposal's client lives, cannot link to it (the activity feed has no route for 'proposal' or 'organization').",
+      "evidence": "isolation[]; plan.md:275-279; src/components/ActivityFeed.jsx:124-148"
+    },
+    {
+      "severity": "medium",
+      "title": "Two modules are both 'the catalog', and the names change from surface to surface",
+      "detail": "Sidebar: 'Products & Services' (id catalog) directly above 'Service Catalog' (id servicecatalog) — same group, same amber accent, same tint. The first is called 'Products & Services' in its header, 'Catalog' in its company-scope header, 'Catalog' on the landing page and 'Catalog' as a search group; the second is 'Service Catalog' in the sidebar, 'Service catalog' in search and on the landing page, and 'Service Catalog' is ALSO the name of a tab in the portal. A search for 'VPN' returns one hit under 'Catalog' and one under 'Service catalog'. Elsewhere: sidebar 'Changes' / header 'Change Management'; sidebar 'Problems' / header 'Problem Management'; sidebar 'Learning' / landing 'Academy' / portal tab 'Academy' / in-app button 'Library' (which goes to Knowledge).",
+      "evidence": "src/App.jsx:85-86; src/views/Catalog.jsx:640, :2101, :2132; src/views/Landing.jsx:40, :49-50; src/lib/search.js:74, :84; src/views/Portal.jsx:573, :1461; src/views/Changes.jsx:981; src/views/Problems.jsx:454; src/views/Learning.jsx:1718"
+    },
+    {
+      "severity": "medium",
+      "title": "'Customer Portal' under 'Preview' opens the internal Employee Help Centre, drops the whole shell, and its only way back is an unlabeled log-out icon",
+      "detail": "The sidebar item reads 'Customer Portal'; the default brand is the first published form, 'Employee Help Centre' (internal audience). The portal renders with no sidebar and no top bar (App.jsx:131-137), so there is no search, no ⌘K and no breadcrumb. The one exit is an icon-only button with a log-out glyph (aria-label 'Back to the RelayHQ workspace') that always goes to #/workspace, not to where the reader came from (Forms and Knowledge both send people here). The group label 'Preview' also holds 'Design System', an internal styleguide — a product surface and a developer reference filed together. Nothing below the brand is addressable: tab, drill level, request, course are all local state, so no portal screen other than a brand's front door can be linked or reloaded.",
+      "evidence": "src/App.jsx:100-106, :131-137; src/views/Portal.jsx:603-614, :633, :1908; seed forms order (form-employee-help first)"
+    },
+    {
+      "severity": "medium",
+      "title": "The breadcrumb is two static words and is not a control; unknown routes fall through to My Workspace",
+      "detail": "The top bar prints Group › Module from a hand-kept map (a third copy of the sidebar's structure, after NAV_GROUPS and the landing page's MODULES — its own comment records that it already drifted once). It never names the tab or the record and cannot be clicked, although Projects.jsx:1766-1767 hides the project page's back button below 1400px on the stated ground that 'the top bar's breadcrumb already goes back'. It does not: below 1400px the sidebar is the only way from a project back to the project list. Any unknown section renders My Workspace with the crumb 'RelayHQ › Workspace' and no highlighted sidebar item — there is no not-found state. The browser tab title is always 'RelayHQ'.",
+      "evidence": "src/components/TopBar.jsx:18-31, :41, :68-72; src/views/Projects.jsx:1763-1793; src/App.jsx:126; index.html:6"
+    },
+    {
+      "severity": "medium",
+      "title": "Assets sits under 'Configure' beside Business Rules and Automations, but it is a register of records",
+      "detail": "Configure holds two settings modules and one records module: Assets has 60 units and licences, 16 contracts and 9 locations, each opening as a card, each linked from tickets, changes, catalog items and company cards (4 inbound, 4 outbound edges — the same connectivity as Changes). A client's signed agreement is also filed here: Proposals' 'Open the contract' goes to Configure › Assets › Contracts. By what it holds and what links to it, Assets belongs with the record modules (Service, or Clients for contracts), not with configuration.",
+      "evidence": "src/App.jsx:92-99; src/views/Proposals.jsx:782; isolation[module=assets]"
+    },
+    {
+      "severity": "low",
+      "title": "Landing page: one click into the app, one into the portal, and no way back",
+      "detail": "The empty hash renders the pitch with no shell. 'Open the demo' -> #/workspace (1 click). 'Start with the portal' -> #/portal (1 click). A tile grid headed 'Twelve modules, all of them working' reaches 12 of the 17 sidebar modules in one click; Companies and Proposals are linked from nowhere on the page. Nothing in the app links back to the landing page: the sidebar brand block is a <div>, not a button, and navigate('') is called only from Landing.jsx itself.",
+      "evidence": "src/lib/router.js:23-25; src/App.jsx:141-149, :197-207; src/views/Landing.jsx:43-56, :143, :156, :281, :549"
+    },
+    {
+      "severity": "low",
+      "title": "v1 and v2: for a user there is no difference, and no way to tell which one they are in",
+      "detail": "/relayhq/ and /relayhq/v2/ are two builds of the same commit that differ only in Vite's base path (deploy.yml:35-42, vite.config.js:13). The hash routes are identical, no code branches on the base, and nothing on screen names the version. Because both are served from one origin and the store persists under one key ('relayhq.demo.v1'), they also share demo data: an edit made at one URL is there at the other, and 'Reset demo data' resets both. plan.md W14.7 is still open and still accurate. Separately, `#/v2/...` is not a route: it is an unknown section and shows My Workspace.",
+      "evidence": "vite.config.js:6-13; .github/workflows/deploy.yml:35-46; src/store/store.js:115-151; plan.md:351-354; src/App.jsx:126"
+    },
+    {
+      "severity": "low",
+      "title": "The sidebar is 17 items in 6 groups and resets the module on every click",
+      "detail": "Counted from NAV_GROUPS: Work 2, Service 3, Clients 2, Content 5, Configure 3, Preview 2 = 17 (the code comment says 14, the audit brief says 16). The lead's own browser measurement (results/measure-shell.json, not re-measured by me) shows the list overflowing by 84px at 1440x900 with 'Customer Portal' and 'Design System' below the fold. Every item calls navigate(item.id) with no sub, so clicking the module you are already in is the one universal 'back to the top' — and also discards the tab you were on. Approvals has two homes: a sidebar module under Service and a lens in My Workspace whose rows navigate to the module.",
+      "evidence": "src/App.jsx:54-107, :236; src/views/Workspace.jsx:90, :1750"
+    },
+    {
+      "severity": "low",
+      "title": "⌘K pressed on the portal or the landing page opens the palette later, on arrival in the admin shell (predicted from code, not yet seen in a browser)",
+      "detail": "The key listener is registered before App's early returns, so it runs on #/portal and #/ where the palette is not rendered. It flips paletteOpen to true invisibly; the next navigation into the admin shell mounts the palette already open. Destination shell.palette.leak replays it.",
+      "evidence": "src/App.jsx:115-124 (listener), :131-149 (early returns), :170 (palette rendered only in the admin branch)"
+    }
+  ],
+
+  "destinations": [
+    {
+      "id": "shell.landing.open-demo", "module": "shell", "name": "Landing page into the app", "kind": "exit",
+      "start": "#/", "path": ["Open the demo"], "clicks": 1, "lands_in": "other-module",
+      "expect_text": "My Workspace", "requires": [], "probe": true,
+      "evidence": "src/views/Landing.jsx:156", "notes": "Expected final hash #/workspace. 'My Workspace' is the sidebar label; the landing page says only 'Workspace'."
+    },
+    {
+      "id": "shell.landing.start-portal", "module": "shell", "name": "Landing page into the portal", "kind": "exit",
+      "start": "#/", "path": ["Start with the portal"], "clicks": 1, "lands_in": "other-module",
+      "expect_text": "How can we help?", "requires": [], "probe": true,
+      "evidence": "src/views/Landing.jsx:281; src/views/Portal.jsx:2280", "notes": "Expected final hash #/portal. The headline is the default (internal) brand's, Employee Help Centre."
+    },
+    {
+      "id": "shell.portal.back-to-admin", "module": "shell", "name": "Portal back to the admin shell", "kind": "exit",
+      "start": "#/portal", "path": ["aria:Back to the RelayHQ workspace"], "clicks": 1, "lands_in": "other-module",
+      "expect_text": "My Workspace", "requires": [], "probe": true,
+      "evidence": "src/views/Portal.jsx:1908", "notes": "Icon-only (log-out glyph). Expected final hash #/workspace."
+    },
+    {
+      "id": "shell.topbar.ticket-enter", "module": "shell", "name": "Top-bar search to a ticket, Enter", "kind": "record",
+      "start": "#/changes", "path": ["aria:Global search", "type:Checkout returns 502", "key:Enter"], "clicks": 1, "lands_in": "card",
+      "expect_text": "Conversation", "requires": ["typing", "keyboard"], "probe": true,
+      "evidence": "src/components/TopBar.jsx:57, :89-90; src/lib/search.js:38; src/views/Workspace.jsx:3195", "notes": "Expected final hash #/workspace/tickets/tkt-4801. One result for this query, so Enter opens it."
+    },
+    {
+      "id": "shell.topbar.ticket-click", "module": "shell", "name": "Top-bar search to a ticket, click the row", "kind": "record",
+      "start": "#/changes", "path": ["aria:Global search", "type:Checkout returns 502", "Checkout returns 502 during Saturday peak traffic"], "clicks": 2, "lands_in": "card",
+      "expect_text": "Conversation", "requires": ["typing"], "probe": true,
+      "evidence": "src/components/TopBar.jsx:116-119, :157-161", "notes": "The result row is in the header dropdown, outside <main> and not a dialog."
+    },
+    {
+      "id": "shell.palette.problem", "module": "shell", "name": "⌘K to a problem, keyboard only", "kind": "record",
+      "start": "#/assets", "path": ["key:Meta+k", "type:Checkout service returns 502", "key:Enter"], "clicks": 0, "lands_in": "card",
+      "expect_text": "Owned by", "requires": ["typing", "keyboard"], "probe": true,
+      "evidence": "src/App.jsx:115-124; src/components/CommandPalette.jsx:43-50; src/lib/search.js:56; src/views/Problems.jsx:683", "notes": "Expected final hash #/problems/prb-checkout-502. The palette itself is role=dialog while open; it closes on Enter."
+    },
+    {
+      "id": "shell.palette.goto-module", "module": "shell", "name": "⌘K 'Go to' a module", "kind": "view",
+      "start": "#/workspace", "path": ["key:Meta+k", "type:Proposals", "key:Enter"], "clicks": 0, "lands_in": "other-module",
+      "expect_text": "PRO-1001", "requires": ["typing", "keyboard"], "probe": true,
+      "evidence": "src/components/CommandPalette.jsx:22-26", "notes": "Expected final hash #/proposals. 'Go to' rows sort ahead of record hits; searchAll returns nothing for 'Proposals' because proposals are not indexed."
+    },
+    {
+      "id": "shell.palette.open-by-chip", "module": "shell", "name": "Open the palette from the ⌘K chip", "kind": "view",
+      "start": "#/workspace", "path": ["⌘K"], "clicks": 1, "lands_in": "menu",
+      "expect_text": "17 results", "requires": [], "probe": true,
+      "evidence": "src/components/TopBar.jsx:97-104; src/components/CommandPalette.jsx:94", "notes": "An empty palette lists the 17 sidebar modules. The replayer will report it as a card because the palette is role=dialog."
+    },
+    {
+      "id": "shell.search.broken.catalog-node", "module": "shell", "name": "BROKEN — search to a catalog item lands on 'No such company'", "kind": "record",
+      "start": "#/workspace", "path": ["aria:Global search", "type:VPN will not connect", "key:Enter"], "clicks": 1, "lands_in": "other-module",
+      "expect_text": "No such company", "requires": ["typing", "keyboard"], "probe": true,
+      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, hasCatalogHeader: document.querySelector('main').innerText.includes('Products & Services'), mainText: document.querySelector('main').innerText.slice(0, 80) })",
+      "evidence": "src/lib/search.js:77; src/views/Catalog.jsx:306-308, :2093", "notes": "expect_text is what the WRONG landing shows. Expected hash #/catalog/cat-i-vpn-not-connecting; expected hasCatalogHeader false. The working address is #/catalog/node/cat-i-vpn-not-connecting."
+    },
+    {
+      "id": "shell.search.broken.change", "module": "shell", "name": "BROKEN — search to a change lands on the list, no card", "kind": "record",
+      "start": "#/workspace", "path": ["aria:Global search", "type:Quarterly TLS", "key:Enter"], "clicks": 1, "lands_in": "other-module",
+      "expect_text": "Change Management", "requires": ["typing", "keyboard"], "probe": true,
+      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, cardOpen: document.body.innerText.includes('What is changing') })",
+      "evidence": "src/lib/search.js:50; src/views/Changes.jsx:911-912", "notes": "Expected hash #/changes/chg-1041, dialogs 0, cardOpen false. #/changes/list/chg-1041 opens the card."
+    },
+    {
+      "id": "shell.search.broken.service-item", "module": "shell", "name": "BROKEN — search to a service item lands on the list, no editor", "kind": "record",
+      "start": "#/workspace", "path": ["aria:Global search", "type:New laptop", "key:Enter"], "clicks": 1, "lands_in": "other-module",
+      "expect_text": "Provisions", "requires": ["typing", "keyboard"], "probe": true,
+      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, editorOpen: document.body.innerText.includes('What it is') })",
+      "evidence": "src/lib/search.js:85; src/views/ServiceCatalog.jsx:432-438", "notes": "Expected hash #/servicecatalog/svc-new-laptop, dialogs 0, editorOpen false. 'Provisions' is a lens label on the list. Two hits for this query; the service item sorts first."
+    },
+    {
+      "id": "shell.search.broken.automation", "module": "shell", "name": "BROKEN — search to an automation lands on the list, no canvas", "kind": "record",
+      "start": "#/workspace", "path": ["aria:Global search", "type:SLA breach escalation sweep", "key:Enter"], "clicks": 1, "lands_in": "other-module",
+      "expect_text": "Recent executions", "requires": ["typing", "keyboard"], "probe": true,
+      "eval": "({ hash: location.hash, editorOpen: document.body.innerText.includes('All workflows') })",
+      "evidence": "src/lib/search.js:122; src/views/Automations.jsx:738, :933, :1361", "notes": "Expected hash #/automations/auto-breach-escalate, editorOpen false. #/automations/flow/auto-breach-escalate opens the canvas."
+    },
+    {
+      "id": "shell.search.broken.form", "module": "shell", "name": "BROKEN — search to a portal form lands on the list, no editor", "kind": "record",
+      "start": "#/workspace", "path": ["aria:Global search", "type:Employee Help Centre", "key:Enter"], "clicks": 1, "lands_in": "other-module",
+      "expect_text": "New form", "requires": ["typing", "keyboard"], "probe": true,
+      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, editorOpen: document.body.innerText.includes('Headline visitors see') })",
+      "evidence": "src/lib/search.js:103; src/views/Forms.jsx:247-252, :381, :663", "notes": "Expected hash #/forms/form-employee-help, dialogs 0, editorOpen false. No URL opens a portal form."
+    },
+    {
+      "id": "shell.search.broken.contact", "module": "shell", "name": "BROKEN — search to a contact lands on My Workspace, nothing open", "kind": "record",
+      "start": "#/workspace", "path": ["aria:Global search", "type:Dana Whitmore", "key:Enter"], "clicks": 1, "lands_in": "list",
+      "expect_text": "Everything", "requires": ["typing", "keyboard"], "probe": true,
+      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+      "evidence": "src/lib/search.js:128; src/views/Workspace.jsx:1737-1745", "notes": "Expected hash #/workspace/contacts/con-1, dialogs 0. 'Everything' is the Workspace's default lens label — the desk is unchanged."
+    },
+    {
+      "id": "shell.search.gap.company", "module": "shell", "name": "GAP — a company's name returns nothing", "kind": "record",
+      "start": "#/workspace", "path": ["aria:Global search", "type:Lumen Retail"], "clicks": 1, "lands_in": "menu",
+      "expect_text": "No matches for", "requires": ["typing"], "probe": true,
+      "evidence": "src/lib/search.js:34-130 (organizations never read); src/components/TopBar.jsx:112", "notes": "Lumen Retail Group is one of the 5 seed companies."
+    },
+    {
+      "id": "shell.search.gap.problem-key", "module": "shell", "name": "GAP — a problem's printed key returns nothing", "kind": "record",
+      "start": "#/workspace", "path": ["aria:Global search", "type:PRB-201"], "clicks": 1, "lands_in": "menu",
+      "expect_text": "No matches for", "requires": ["typing"], "probe": true,
+      "evidence": "src/lib/search.js:53-58", "notes": "PRB-201 is the key of prb-checkout-502; search matches title and id only."
+    },
+    {
+      "id": "shell.search.asset-blank-title", "module": "shell", "name": "Asset result row has no title", "kind": "record",
+      "start": "#/workspace", "path": ["aria:Global search", "type:NW-LT-0142"], "clicks": 1, "lands_in": "menu",
+      "expect_text": "NW-LT-0142", "requires": ["typing"], "probe": true,
+      "eval": "[...document.querySelectorAll('header button')].filter(b => b.innerText.includes('NW-LT-0142')).map(b => JSON.stringify(b.innerText))",
+      "evidence": "src/lib/search.js:106-111; src/components/TopBar.jsx:166-169", "notes": "Expected: one row whose only text is the tag (the subtitle). The title line is empty because a.name is undefined on every asset. Pressing Enter would open the card correctly at #/assets/hardware/ast-lt-0142."
+    },
+    {
+      "id": "shell.url.broken.portal-form-param", "module": "shell", "name": "BROKEN — Forms' 'Preview in portal' address opens the wrong portal", "kind": "exit",
+      "start": "#/portal?form=form-storefront-support", "path": [], "clicks": 0, "lands_in": "page",
+      "expect_text": "How can we help?", "requires": [], "probe": true,
+      "eval": "({ hash: location.hash, showsStorefront: document.body.innerText.includes('Storefront support') })",
+      "evidence": "src/views/Forms.jsx:527; src/views/Portal.jsx:603-612", "notes": "This is the exact hash Forms emits for the 'Northwind Storefront Support' row. expect_text is the WRONG portal's headline (Employee Help Centre). Expected showsStorefront false. The row cannot be clicked by label because all five rows carry the same 'Preview in portal' text."
+    },
+    {
+      "id": "shell.url.portal-slug-control", "module": "shell", "name": "Control — the slug shape does select the brand", "kind": "view",
+      "start": "#/portal/support", "path": [], "clicks": 0, "lands_in": "page",
+      "expect_text": "Storefront support", "requires": [], "probe": true,
+      "evidence": "src/views/Portal.jsx:607-612", "notes": "The working address for the same form."
+    },
+    {
+      "id": "shell.url.unknown-section", "module": "shell", "name": "An unknown section (#/v2/changes) silently shows My Workspace", "kind": "view",
+      "start": "#/v2/changes", "path": [], "clicks": 0, "lands_in": "list",
+      "expect_text": "Everything", "requires": [], "probe": true,
+      "eval": "({ hash: location.hash, showsChanges: document.body.innerText.includes('Change Management'), crumb: document.querySelector('nav[aria-label=Breadcrumb]').innerText.replace(/\\s+/g, ' '), highlighted: [...document.querySelectorAll('nav[aria-label=Main] [aria-current=page]')].map(e => e.innerText) })",
+      "evidence": "src/App.jsx:126; src/components/TopBar.jsx:41", "notes": "Expected showsChanges false, crumb 'RelayHQ › Workspace', highlighted [] — the Workspace renders with no sidebar item lit and no error."
+    },
+    {
+      "id": "shell.proposals.broken.open-contract", "module": "shell", "name": "BROKEN — 'Open the contract' lands on the Contracts list", "kind": "exit",
+      "start": "#/proposals/pro-1001", "path": ["Open the contract"], "clicks": 1, "lands_in": "other-module",
+      "expect_text": "Contracts", "requires": ["specific-record-state"], "probe": true,
+      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+      "evidence": "src/views/Proposals.jsx:701, :781-784; src/views/Assets.jsx:2429", "notes": "Expected hash #/assets/contracts and dialogs 0 — no contract card. #/assets/contracts/ctr-fernbrook-2026 would open it. Only an accepted proposal with a contract shows the button (seed: PRO-1001). The button may be in the card footer; if the replayer cannot find it, the claim still stands from the code."
+    },
+    {
+      "id": "shell.catalog.company-tabs", "module": "shell", "name": "Company catalog 'Tickets' tab lands on the company card", "kind": "exit",
+      "start": "#/catalog/org-lumen", "path": ["Tickets"], "clicks": 1, "lands_in": "card",
+      "expect_text": "What that lets us see right now", "requires": [], "probe": true,
+      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+      "evidence": "src/views/Catalog.jsx:2117-2134; src/views/Companies.jsx:846", "notes": "Expected hash #/companies/org-lumen. The same destination as the 'Projects', 'Estate' and 'Sharing' tabs beside it; no list of the company's tickets is shown."
+    },
+    {
+      "id": "shell.palette.leak", "module": "shell", "name": "⌘K pressed in the portal opens the palette on return to the admin shell", "kind": "action",
+      "start": "#/portal", "path": ["key:Meta+k", "aria:Back to the RelayHQ workspace"], "clicks": 1, "lands_in": "menu",
+      "expect_text": "17 results", "requires": ["keyboard"], "probe": true,
+      "evidence": "src/App.jsx:115-124, :131-137, :170", "notes": "PREDICTED FROM CODE, not observed. If the palette is not open on arrival the finding is wrong and should be dropped."
+    }
+  ]
+}

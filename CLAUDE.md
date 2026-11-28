@@ -70,6 +70,16 @@ now the rule: every sidebar module is either held to it (with a click path `card
 Chrome) or a named exception Phil granted — today **Products & Services** (a tree editor) and
 **Automations** (a canvas). Never add an exception or a `KNOWN_VIOLATIONS` entry without Phil.
 
+**Restated 2026-11-27 — counted from the nav bar, and in place.** Phil: *"three clicks from
+navigation bar item, menu selection if required, then selecting an item from the list, which would
+show us the atom in the pop-up card style that we have with tickets… We should not bring the user out
+of the current page to show them an atom of a menu they have already entered."* Two rules:
+(1) nav item → a menu only if the module needs one → item → the card; (2) anything opened from where
+you are — an atom, a linked record — opens as a card over the current page, **never by navigating to
+another module**. `card-check` measures neither half yet (it counts from the module's list and clicks
+by script). `scripts/nav-replay.js` does, with a real mouse; wiring it in is W16.1. Until then: do not
+add a cross-module `navigate()` to show a record, and read E16 in `plan.md` before touching navigation.
+
 ## Verification gates
 
 All of these must pass before any work is called done, and CI runs all of them:

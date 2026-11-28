@@ -1,0 +1,1952 @@
+{
+  "cluster": "clients",
+  "modules": [
+    {
+      "module": "projects",
+      "file": "src/views/Projects.jsx",
+      "landing": "#/projects",
+      "levels": [
+        {
+          "n": 1,
+          "what": "landing drawing: List / Grid / By company",
+          "control": "ViewSwitcher (URL ?view=)",
+          "optional": true
+        },
+        {
+          "n": 2,
+          "what": "a project - opens as a PAGE that replaces the list; or expands in place from its chevron",
+          "control": "name link / arrow icon button (page) or disclosure chevron (inline)"
+        },
+        {
+          "n": 3,
+          "what": "project drawing: List / Board / Calendar / Timeline",
+          "control": "ViewSwitcher (URL segment)",
+          "optional": true
+        },
+        {
+          "n": 4,
+          "what": "a task (work item, subtask or milestone)",
+          "control": "list row / calendar chip / timeline bar / board card -> pop-up card"
+        },
+        {
+          "n": 5,
+          "what": "what is inside the task: identity strip, description, facts, the work beneath, what it waits on",
+          "control": "scroll within card; subtask and dependency links swap the card in place"
+        },
+        {
+          "n": 3,
+          "what": "BRANCH - project settings: Statuses / Custom fields / Members",
+          "control": "icon-only gear -> modal -> SubTabs",
+          "optional": true
+        }
+      ],
+      "control_types": [
+        "ViewSwitcher (landing)",
+        "ViewSwitcher (project)",
+        "FilterBar multi-select",
+        "ScopedSearch",
+        "disclosure chevron (inline expand)",
+        "name link -> page",
+        "icon-only button (arrow, gear, complete circle)",
+        "header dropdown menu (Group-by, Columns)",
+        "list row -> card",
+        "board card (pointer events, not a button)",
+        "calendar chip",
+        "timeline bar",
+        "pop-up card (TaskModal)",
+        "card-swap link (subtask, dependency)",
+        "nested modal (dependency picker, confirm-delete with typed name)",
+        "SubTabs inside a modal (settings)",
+        "inline cell menu",
+        "inline add input (placeholder only)",
+        "slash command typed into the description",
+        "native select"
+      ],
+      "routes": [
+        {
+          "shape": "#/projects",
+          "opens": "landing, List drawing, first project expanded",
+          "evidence": "src/views/Projects.jsx:993"
+        },
+        {
+          "shape": "#/projects?view=grid|company",
+          "opens": "landing in Grid or By-company drawing (route.params.view, read only when no project is selected)",
+          "evidence": "src/views/Projects.jsx:1038"
+        },
+        {
+          "shape": "#/projects/<projectId>",
+          "opens": "project page, List drawing (route.sub = project id; route.id defaults to 'list')",
+          "evidence": "src/views/Projects.jsx:994"
+        },
+        {
+          "shape": "#/projects/<projectId>/<list|board|calendar|timeline>",
+          "opens": "project page in that drawing (route.id; not validated - any other word renders a header and an empty body)",
+          "evidence": "src/views/Projects.jsx:1024"
+        },
+        {
+          "shape": "#/projects/<projectId>/<view>/<taskId>",
+          "opens": "task card over that drawing (route.segments[3])",
+          "evidence": "src/views/Projects.jsx:1007"
+        },
+        {
+          "shape": "#/projects/personal-tasks[/<view>[/<taskId>]]",
+          "opens": "the synthetic personal list 'My Tasks'",
+          "evidence": "src/views/Projects.jsx:71"
+        }
+      ],
+      "not_addressable": [
+        "Task card opened from the landing's inline expansion - setOpenTaskId only, the hash stays #/projects (Projects.jsx:1039, 1012). The same task opened inside its project has a URL.",
+        "Which landing rows are expanded, and which status groups are collapsed (useState, :1115, :1517, :2028)",
+        "Landing filters (Company, Delivery, Status, Members, Health) and scoped search (:1114, :1120)",
+        "Group-by (Status/Assignee/Priority), Columns visibility, Show subtasks, project search (:1707-1711)",
+        "Calendar month cursor (:2362)",
+        "Project settings modal and its tab (:1709, :3366)",
+        "New project modal (:990)",
+        "Dependency picker and every confirm-delete dialog"
+      ],
+      "destinations": [
+        {
+          "id": "projects.view.list",
+          "name": "Landing: project list, first project auto-expanded to its status groups",
+          "kind": "view",
+          "start": "#/projects",
+          "path": [],
+          "clicks": 0,
+          "lands_in": "list",
+          "expect_text": "4 projects and your personal list",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:1115",
+          "notes": "5 rows: CRM Migration (expanded: Backlog 4, Discovery 1, Build 2, Validation 2 + 2 nested subtasks, Signed off 1, Closed 0), Mobile App Release 4.2, Chicago Office Move, Northwind Academy Launch, My Tasks. Subtitle reads '4 projects and your personal list · 44 tasks open · 6 overdue'."
+        },
+        {
+          "id": "projects.view.grid",
+          "name": "Landing drawn as a grid of project cards",
+          "kind": "view",
+          "start": "#/projects",
+          "path": [
+            "Grid"
+          ],
+          "clicks": 1,
+          "lands_in": "list",
+          "expect_text": "2 of 12 done",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:1331",
+          "notes": "URL becomes #/projects?view=grid. Each card names its first overdue task and first milestone as chips; those chips are not links (:1654-1656)."
+        },
+        {
+          "id": "projects.view.by-company",
+          "name": "Landing rolled up per company",
+          "kind": "view",
+          "start": "#/projects",
+          "path": [
+            "By company"
+          ],
+          "clicks": 1,
+          "lands_in": "list",
+          "expect_text": "Our own work",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:1337",
+          "notes": "URL #/projects?view=company. Project rows are buttons to the project page (:1415); the company header itself is not a link to the company card."
+        },
+        {
+          "id": "projects.view.filter",
+          "name": "Landing narrowed by a filter (Delivery = Client engagement)",
+          "kind": "view",
+          "start": "#/projects",
+          "path": [
+            "Delivery",
+            "Client engagement"
+          ],
+          "clicks": 2,
+          "lands_in": "list",
+          "expect_text": "1 of 5 shown",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:1220",
+          "notes": "Five filters: Company, Delivery, Status, Members, Health. Not in the URL."
+        },
+        {
+          "id": "projects.view.inline-expand",
+          "name": "Expand another project's tasks in place on the landing",
+          "kind": "view",
+          "start": "#/projects",
+          "path": [
+            "aria:Expand tasks"
+          ],
+          "clicks": 1,
+          "lands_in": "inline",
+          "expect_text": "Fix crash on cold start",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:1457",
+          "notes": "Icon-only chevron; the first collapsed row is Mobile App Release 4.2. Several rows can be open at once. Only projects[0] starts expanded."
+        },
+        {
+          "id": "projects.record.project",
+          "name": "A project (Mobile App Release 4.2)",
+          "kind": "record",
+          "start": "#/projects",
+          "path": [
+            "Mobile App Release 4.2"
+          ],
+          "clicks": 1,
+          "lands_in": "page",
+          "expect_text": "Group · Status",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:1470",
+          "notes": "Replaces the list with ProjectWorkspace (:1021-1042); hash #/projects/prj-mobile-release/list. No dialog opens. Three controls reach it (name text :1470, arrow icon 'Open project' :1501, By-company row :1415); the row body is not a click target."
+        },
+        {
+          "id": "projects.record.personal-list",
+          "name": "The personal list (My Tasks)",
+          "kind": "record",
+          "start": "#/projects",
+          "path": [
+            "My Tasks"
+          ],
+          "clicks": 1,
+          "lands_in": "page",
+          "expect_text": "New task",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:227",
+          "notes": "Synthetic project id 'personal-tasks'. No settings gear, no custom fields, no Milestone toggle (:1794, :2747, :2927)."
+        },
+        {
+          "id": "projects.view.back-to-list",
+          "name": "Step back from a project to the project list",
+          "kind": "view",
+          "start": "#/projects",
+          "path": [
+            "Mobile App Release 4.2",
+            "Projects"
+          ],
+          "clicks": 2,
+          "lands_in": "list",
+          "expect_text": "4 projects and your personal list",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:1792",
+          "notes": "The in-header 'Projects' back button is `hidden min-[1400px]:flex` - present at 1440, absent at 1280/1366. The top-bar breadcrumb 'Work › Projects' is three <span>s with no handler (src/components/TopBar.jsx:68-72), although the comment at Projects.jsx:1740 says the parent is 'one click away in the top bar's breadcrumb'. Below 1400px the only way back is the sidebar item."
+        },
+        {
+          "id": "projects.view.board",
+          "name": "Project drawn as a board",
+          "kind": "view",
+          "start": "#/projects",
+          "path": [
+            "Mobile App Release 4.2",
+            "Board"
+          ],
+          "clicks": 2,
+          "lands_in": "page",
+          "expect_text": "Nothing here",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:1858",
+          "notes": "Hash .../board. Columns follow Group-by. 'Nothing here' is the empty Closed column."
+        },
+        {
+          "id": "projects.view.calendar",
+          "name": "Project drawn as a month calendar",
+          "kind": "view",
+          "start": "#/projects",
+          "path": [
+            "Mobile App Release 4.2",
+            "Calendar"
+          ],
+          "clicks": 2,
+          "lands_in": "page",
+          "expect_text": "August 2026",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:1864",
+          "notes": "Hash .../calendar. A day shows at most 3 chips; a 4th and later are summarised as '+N' text that is not clickable (:2414-2417). No seeded day has more than 3."
+        },
+        {
+          "id": "projects.view.timeline",
+          "name": "Project drawn as a timeline with dependency arrows",
+          "kind": "view",
+          "start": "#/projects",
+          "path": [
+            "Mobile App Release 4.2",
+            "Timeline"
+          ],
+          "clicks": 2,
+          "lands_in": "page",
+          "expect_text": "S 2 M 3 T 4 W 5",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:1867",
+          "notes": "Hash .../timeline. The timeline has no heading or text of its own; expect_text is the day axis (Aug 1 is the first cell, then S 2, M 3 ...). If that string does not survive innerText whitespace, assert on location.hash ending /timeline instead."
+        },
+        {
+          "id": "projects.view.group-by",
+          "name": "Regroup a project's tasks (by Assignee)",
+          "kind": "view",
+          "start": "#/projects",
+          "path": [
+            "Mobile App Release 4.2",
+            "Group · Status",
+            "Assignee"
+          ],
+          "clicks": 3,
+          "lands_in": "page",
+          "expect_text": "Priya Raman",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:1961",
+          "notes": "Drives List sections and Board columns. Not in the URL; resets on leaving the project."
+        },
+        {
+          "id": "projects.config.columns",
+          "name": "Choose List columns (core + custom fields + Show subtasks)",
+          "kind": "config",
+          "start": "#/projects",
+          "path": [
+            "Mobile App Release 4.2",
+            "Columns"
+          ],
+          "clicks": 2,
+          "lands_in": "menu",
+          "expect_text": "Show subtasks",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:1982",
+          "notes": "List drawing only (:1818). Button reads 'Columns · Estimate' at rest. A third click toggles one column. Component state, not saved."
+        },
+        {
+          "id": "projects.child.task-on-landing",
+          "name": "A task in the auto-expanded first project (the record-rule probe)",
+          "kind": "child",
+          "start": "#/projects",
+          "path": [
+            "Retire legacy API keys"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "Work item · CRM Migration · Backlog",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:1596",
+          "notes": "This row is TASK tsk-crm-05 of project CRM Migration, not a project. It is on screen only because projects[0] is expanded by default (:1115; CRM Migration is PROJECTS[0], src/store/seed/work.js:93). The card opens through setOpenTaskId (:1039) so the hash stays #/projects - this card has no address."
+        },
+        {
+          "id": "projects.child.task-in-project",
+          "name": "A task in any other project",
+          "kind": "child",
+          "start": "#/projects",
+          "path": [
+            "Mobile App Release 4.2",
+            "Fix crash on cold start"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "Work item · Mobile App Release 4.2 · Halcyon Clinical · QA",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:2130",
+          "notes": "Hash #/projects/prj-mobile-release/list/tsk-mob-01 (:1011). Same count via the landing chevron (aria:Expand tasks, then the task), but that route gives a card with no URL. 4 of the 5 lists are 2 clicks to a task."
+        },
+        {
+          "id": "projects.child.subtask",
+          "name": "A subtask, from its parent's card",
+          "kind": "child",
+          "start": "#/projects",
+          "path": [
+            "Field mapping workshop with Sales Ops",
+            "Map opportunity stages to the new pipeline"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "subtask of Field mapping workshop with Sales Ops",
+          "requires": [
+            "scroll"
+          ],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:3194",
+          "notes": "The link swaps the parent card for the subtask card (same dialog, not nested). Subtasks are also listed nested on the landing and in List, so 1 click direct (:1607, :2166). The subtask card names its parent as plain text in the subtitle (:2803) - there is no control back up to the parent."
+        },
+        {
+          "id": "projects.child.milestone",
+          "name": "A milestone",
+          "kind": "child",
+          "start": "#/projects",
+          "path": [
+            "Cutover weekend complete"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "Milestone · CRM Migration · Backlog",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:2799",
+          "notes": "A milestone is a task with milestone:true, marked by an amber diamond glyph in rows. There is no milestone list, lens or filter - 1 click here only because it sits in the auto-expanded project; 2 clicks elsewhere. 3 milestones are seeded (one each in CRM, Mobile, Academy)."
+        },
+        {
+          "id": "projects.child.dependency",
+          "name": "A task's dependency (follow 'Waiting on' to the blocking task)",
+          "kind": "child",
+          "start": "#/projects",
+          "path": [
+            "Cutover weekend complete",
+            "Data migration dry run #2"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "Work item · CRM Migration · Build",
+          "requires": [
+            "scroll"
+          ],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:3116",
+          "notes": "'What it waits on' is the last block of the card. The link swaps the card; from the landing there is no history, so the way back is the derived reverse row ('Blocks -> Cutover weekend complete') on the second card. 3 clicks for a project that is not auto-expanded."
+        },
+        {
+          "id": "projects.child.task-from-board",
+          "name": "A task opened from a board card",
+          "kind": "child",
+          "start": "#/projects",
+          "path": [
+            "Mobile App Release 4.2",
+            "Board",
+            "Fix crash on cold start"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "Work item · Mobile App Release 4.2 · Halcyon Clinical · QA",
+          "requires": [],
+          "probe": false,
+          "evidence": "src/views/Projects.jsx:2302",
+          "notes": "NOT REPLAYABLE BY replay.js, though a person can do it: BoardCard is a <div> with onPointerDown/Move/Up and class cursor-grab - no onClick, no role, no tabIndex (:2302-2310), and the card opens from onPointerUp when the pointer has not moved 6px (:2213-2218). replay.js clickable() will report not-clickable. It is also unreachable by keyboard."
+        },
+        {
+          "id": "projects.child.task-from-calendar",
+          "name": "A task opened from a calendar chip",
+          "kind": "child",
+          "start": "#/projects",
+          "path": [
+            "Mobile App Release 4.2",
+            "Calendar",
+            "Fix crash on cold start"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "Work item · Mobile App Release 4.2 · Halcyon Clinical · QA",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:2455",
+          "notes": "Chip sits on 14 Aug 2026. Hash .../calendar/tsk-mob-01."
+        },
+        {
+          "id": "projects.child.task-from-timeline",
+          "name": "A task opened from the timeline",
+          "kind": "child",
+          "start": "#/projects",
+          "path": [
+            "Mobile App Release 4.2",
+            "Timeline",
+            "Fix crash on cold start"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "Work item · Mobile App Release 4.2 · Halcyon Clinical · QA",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:2566",
+          "notes": "Both the label column (:2566) and the bar (:2659) are buttons to the same card."
+        },
+        {
+          "id": "projects.facet.task-identity",
+          "name": "Task card block 1: what it is (kind, status, priority, delivery, company, tags, blocked banner)",
+          "kind": "facet",
+          "start": "#/projects",
+          "path": [
+            "Retire legacy API keys"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "Project task",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:2840",
+          "notes": "On arrival. The company chip and the course chip (:2846-2848) are not links."
+        },
+        {
+          "id": "projects.facet.task-description",
+          "name": "Task card block 2: description ('What this is')",
+          "kind": "facet",
+          "start": "#/projects",
+          "path": [
+            "Retire legacy API keys"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "What this is",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:2860",
+          "notes": "On arrival. A textarea; typing '/' at a line start opens a command menu (/checklist /todo /waiting /blocking /milestone, :147-157) - a typing-only second route to five actions."
+        },
+        {
+          "id": "projects.facet.task-facts",
+          "name": "Task card block 3: Facts (name, status, assignee, priority, dates, estimate, effort, milestone, the project's custom fields, watchers)",
+          "kind": "facet",
+          "start": "#/projects",
+          "path": [
+            "Retire legacy API keys"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "Created Aug 4, 2026",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:2874",
+          "notes": "On arrival. There is no read mode: every fact is a live input that writes on change, no Save (:2882-2952). The project's custom fields appear here as inputs."
+        },
+        {
+          "id": "projects.facet.task-work-beneath",
+          "name": "Task card block 4: the work beneath (subtasks and checklists)",
+          "kind": "facet",
+          "start": "#/projects",
+          "path": [
+            "Retire legacy API keys"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "No checks yet.",
+          "requires": [
+            "scroll"
+          ],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:2996",
+          "notes": "Below the fold of the card."
+        },
+        {
+          "id": "projects.facet.task-dependencies",
+          "name": "Task card block 5: what it waits on (dependencies, both directions)",
+          "kind": "facet",
+          "start": "#/projects",
+          "path": [
+            "Retire legacy API keys"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "Nothing blocks this, and it blocks nothing.",
+          "requires": [
+            "scroll"
+          ],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:3076",
+          "notes": "Last block. A dependency can be removed only from the task that stores it; the mirrored row on the other task has no X (:3123, :3135)."
+        },
+        {
+          "id": "projects.create.project",
+          "name": "New project form",
+          "kind": "create",
+          "start": "#/projects",
+          "path": [
+            "New project"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "Create project",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:3664",
+          "notes": "Name, description, due date, company (native select), workflow template tiles, member toggles."
+        },
+        {
+          "id": "projects.create.project-commit",
+          "name": "Create a project and land in it",
+          "kind": "create",
+          "start": "#/projects",
+          "path": [
+            "New project",
+            "type:Warehouse pilot",
+            "Create project"
+          ],
+          "clicks": 2,
+          "lands_in": "page",
+          "expect_text": "Internal · owner Alex Rivera · no work items",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:3712",
+          "notes": "MUTATES. Navigates to #/projects/<new id>/list."
+        },
+        {
+          "id": "projects.create.task-header",
+          "name": "New task from the project header",
+          "kind": "create",
+          "start": "#/projects",
+          "path": [
+            "Mobile App Release 4.2",
+            "New task"
+          ],
+          "clicks": 2,
+          "lands_in": "inline",
+          "expect_text": "13 work items",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:1759",
+          "notes": "MUTATES. Writes a row literally titled 'New task' into the first not-started status and opens nothing - naming it takes a third click (open its card) plus typing. Every other 'New ...' primary in this cluster opens a card first."
+        },
+        {
+          "id": "projects.create.task-inline",
+          "name": "Add a task by typing into a group's inline row",
+          "kind": "create",
+          "start": "#/projects",
+          "path": [
+            "aria:Add a task in Backlog",
+            "type:Write the cutover runbook",
+            "key:Enter"
+          ],
+          "clicks": 1,
+          "lands_in": "inline",
+          "expect_text": "Write the cutover runbook",
+          "requires": [
+            "typing",
+            "keyboard"
+          ],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:722",
+          "notes": "MUTATES. The input has only a placeholder ('Add a task in Backlog…') - no label, aria-label or title (:734-740); the replayer finds it by placeholder. Same component adds subtasks, checklist items and select options."
+        },
+        {
+          "id": "projects.create.checklist",
+          "name": "Add a checklist to a task",
+          "kind": "create",
+          "start": "#/projects",
+          "path": [
+            "Train Sales on the new pipeline view",
+            "Checklist"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "0/0",
+          "requires": [
+            "scroll"
+          ],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:3235",
+          "notes": "MUTATES."
+        },
+        {
+          "id": "projects.create.dependency-picker",
+          "name": "Dependency picker ('This task is waiting on…')",
+          "kind": "create",
+          "start": "#/projects",
+          "path": [
+            "Retire legacy API keys",
+            "Waiting on"
+          ],
+          "clicks": 2,
+          "lands_in": "nested-card",
+          "expect_text": "Pick a task in this project",
+          "requires": [
+            "scroll"
+          ],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:3142",
+          "notes": "A dialog on a dialog (z-[110]). A third click on a task commits. Only tasks of the same project are offered (:3083)."
+        },
+        {
+          "id": "projects.action.add-dependency-other-project",
+          "name": "Add a dependency to a task outside the auto-expanded project",
+          "kind": "action",
+          "start": "#/projects",
+          "path": [
+            "Mobile App Release 4.2",
+            "Android 16 target SDK upgrade",
+            "Blocking",
+            "Release notes and support macros for 4.2"
+          ],
+          "clicks": 4,
+          "lands_in": "card",
+          "expect_text": "Blocks Release notes and support macros for 4.2",
+          "requires": [
+            "scroll"
+          ],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:3105",
+          "notes": "MUTATES. project -> task -> Blocking -> pick. 3 clicks only for a task in CRM Migration."
+        },
+        {
+          "id": "projects.edit.inline-cell-menu",
+          "name": "Edit a task in the list without opening it (status cell menu)",
+          "kind": "edit",
+          "start": "#/projects",
+          "path": [
+            "Mobile App Release 4.2",
+            "aria:Change status"
+          ],
+          "clicks": 2,
+          "lands_in": "menu",
+          "expect_text": "Not started",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:756",
+          "notes": "Every List cell is its own editor: status, assignee, priority, due date and each custom field (:2137-2163). A third click picks the value. The menu is position:absolute inside the list Card, which is overflow-x-auto (:2048) - the clipping case the comment at :1909 describes; not verified in a browser."
+        },
+        {
+          "id": "projects.action.mark-complete",
+          "name": "Mark a task complete",
+          "kind": "action",
+          "start": "#/projects",
+          "path": [
+            "Train Sales on the new pipeline view",
+            "Mark complete"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "Reopen",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:2827",
+          "notes": "MUTATES. Also 1 click with no card: the circle icon on any row (aria-label 'Mark complete', :1589, :2124)."
+        },
+        {
+          "id": "projects.action.delete-task-confirm",
+          "name": "Delete a task (confirmation)",
+          "kind": "action",
+          "start": "#/projects",
+          "path": [
+            "Retire legacy API keys",
+            "Delete"
+          ],
+          "clicks": 2,
+          "lands_in": "nested-card",
+          "expect_text": "Confirm deletion",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:2809",
+          "notes": "Committing needs the task title typed exactly, then 'Delete task': 3 clicks + typing."
+        },
+        {
+          "id": "projects.config.statuses",
+          "name": "Project settings: status configuration",
+          "kind": "config",
+          "start": "#/projects",
+          "path": [
+            "Mobile App Release 4.2",
+            "aria:Project settings"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "Mobile App Release 4.2 settings",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:1795",
+          "notes": "The only entrance is an icon-only gear at the far right of band 1. Hidden for My Tasks. Opens on Statuses; label, hue and group are live inputs. No URL."
+        },
+        {
+          "id": "projects.config.custom-fields",
+          "name": "Project settings: custom-field configuration",
+          "kind": "config",
+          "start": "#/projects",
+          "path": [
+            "Chicago Office Move",
+            "aria:Project settings",
+            "Custom fields"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "Rendered as USD.",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:3556",
+          "notes": "Third level is a SubTabs inside the modal. Chicago Office Move is used because its currency field prints a line no other screen has."
+        },
+        {
+          "id": "projects.config.members",
+          "name": "Project settings: members",
+          "kind": "config",
+          "start": "#/projects",
+          "path": [
+            "Mobile App Release 4.2",
+            "aria:Project settings",
+            "Members"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "Creative Director",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:3416",
+          "notes": "Toggles write immediately."
+        },
+        {
+          "id": "projects.config.add-custom-field",
+          "name": "Add a custom field to a project",
+          "kind": "config",
+          "start": "#/projects",
+          "path": [
+            "Chicago Office Move",
+            "aria:Project settings",
+            "Custom fields",
+            "Field"
+          ],
+          "clicks": 4,
+          "lands_in": "card",
+          "expect_text": "(7)",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:3568",
+          "notes": "MUTATES. Adds a text field named 'New field'; renaming is typing, changing its type is a native select. Deleting a field is 4 clicks to the confirm + typed name + 1 = 5. Adding a status is 3 clicks; deleting one is 3 + typed name + 1 = 4."
+        },
+        {
+          "id": "projects.action.delete-project",
+          "name": "Delete a project (confirmation)",
+          "kind": "action",
+          "start": "#/projects",
+          "path": [
+            "Mobile App Release 4.2",
+            "aria:Project settings",
+            "Delete project"
+          ],
+          "clicks": 3,
+          "lands_in": "nested-card",
+          "expect_text": "Confirm deletion",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Projects.jsx:3482",
+          "notes": "Path stops at the confirmation on purpose. Committing is a 4th click ('Delete project' inside the confirm) after typing the project name exactly, and removes the project with its 12 tasks - so the committed depth is 4 clicks + typing."
+        }
+      ],
+      "exits": [],
+      "dead_ends": [
+        {
+          "what": "No control in this module leaves it. All 12 navigate() calls in the file target 'projects' (grep -c 'navigate(' src/views/Projects.jsx -> 12). The curriculum chip on a course-build project, the course chip on a task and every company chip are plain chips.",
+          "evidence": "src/views/Projects.jsx:1778"
+        },
+        {
+          "what": "A subtask's card names its parent as subtitle text only; there is no control back up to the parent task.",
+          "evidence": "src/views/Projects.jsx:2803"
+        },
+        {
+          "what": "Top-bar breadcrumb 'Work › Projects' is inert text; the in-header back button is hidden below a 1400px viewport.",
+          "evidence": "src/components/TopBar.jsx:68"
+        },
+        {
+          "what": "Calendar overflow '+N' is text, so a 4th task on one day cannot be opened from the calendar.",
+          "evidence": "src/views/Projects.jsx:2414"
+        },
+        {
+          "what": "Grid cards name the overdue task and the milestone as chips that do not open them.",
+          "evidence": "src/views/Projects.jsx:1654"
+        },
+        {
+          "what": "A hand-built link with an unknown view word (e.g. #/projects/prj-mobile-release/tsk-mob-01) renders the header over an empty body - the view segment is not validated.",
+          "evidence": "src/views/Projects.jsx:1851"
+        }
+      ],
+      "over_three": [
+        "projects.action.add-dependency-other-project",
+        "projects.config.add-custom-field"
+      ],
+      "inconsistencies": [
+        "A project opens as a page that replaces the list (:1021); every other record in this cluster opens as a pop-up card. test/record-rule.js:30 holds Projects to the rule by clicking a task, so the project itself is neither probed nor a granted exception.",
+        "One task, two behaviours: opened from the landing its card has no URL (:1039); opened inside its project it does (:1011).",
+        "One task, two cards: global search and activity chips send a project task to Workspace's card (#/workspace/tasks/<id>, src/lib/search.js:63; src/components/ActivityFeed.jsx:127), not to this module's TaskModal. Nothing outside Projects.jsx links to #/projects/<p>/<v>/<task>, and Workspace.jsx contains no navigate('projects', ...).",
+        "The landing ViewSwitcher is in the URL (?view=, :1113); Group-by, Columns and all filters are not; Companies' ViewSwitcher is not in the URL at all.",
+        "Row targets differ inside one module: on the landing only the project NAME and an arrow icon navigate while the row body is inert; in By-company the whole row is a button; task rows open from the title text only.",
+        "'New task' writes a record called 'New task' and opens nothing (:1759); 'New project', 'New proposal' and 'Add a company' open a card first.",
+        "Board cards open on pointer-up from a <div> (:2302); List, Calendar and Timeline use <button>.",
+        "Three ways to complete a task (row circle, card footer, board drop into a Done column) and two ways to add a dependency (buttons, or typing /waiting in the description).",
+        "Group collapse chevrons carry aria-expanded but no aria-label (:1542, :2060) - icon-only controls with no name.",
+        "Viewport-conditional chrome in band 1: member stack and back button at >=1400px, curriculum chip at >=1500px, hours at >=1180px (:1774-1793). At 1440 the Academy project's curriculum chip is not rendered.",
+        "List drawing at 1440: the grid template sums to about 1392px (16rem + 30rem core + 35rem custom fields + gaps, :2038) inside a max-w-6xl (1152px) card, so the last custom-field columns need a horizontal scroll. Derived from class values, not measured."
+      ],
+      "fit": {
+        "matches_method": "partly",
+        "why": "Every task is within 3 clicks, but the ladder is four levels (drawing › project › drawing › task) walked with five kinds of step, the project replaces the list instead of opening over it, and configuration sits a further 3-5 clicks behind an unlabeled icon.",
+        "recommendation": "Make the landing's in-place expansion the project: clicking a project name expands that row at #/projects/<id> (one open at a time) instead of swapping to a separate page, and List/Board/Calendar/Timeline, Group-by and a labelled Settings control move onto the expanded project's own bar - so Project › Status group › Task card is the single ladder for every project, every task card has an address, and record-rule.js can probe a project that is not first in the seed.",
+        "holds_for_three_products": "Yes - an internal project, a client engagement (company chip and grant) and a course build (curriculum chip) are the same Project › group › task tree; only the chips on the row differ."
+      }
+    },
+    {
+      "module": "proposals",
+      "file": "src/views/Proposals.jsx",
+      "landing": "#/proposals",
+      "levels": [
+        {
+          "n": 1,
+          "what": "space: Proposals | What clients can be sold (the shelf)",
+          "control": "SubTabs in band 1 (URL segment)",
+          "optional": true
+        },
+        {
+          "n": 2,
+          "what": "shelf only: which company's shelf",
+          "control": "a second SubTabs, in the filter bar (URL segment)",
+          "optional": true
+        },
+        {
+          "n": 3,
+          "what": "a proposal, or a shelf item",
+          "control": "list row -> pop-up card (proposal: URL; shelf item: no URL)"
+        },
+        {
+          "n": 4,
+          "what": "what is inside: decision, lines, totals, gate, what acceptance wrote, facts - or the three price options",
+          "control": "scroll within card; inline decision panel; option rows"
+        }
+      ],
+      "control_types": [
+        "SubTabs (space)",
+        "SubTabs in the filter bar (company)",
+        "FilterBar multi-select",
+        "ScopedSearch",
+        "Stat tile switch (readiness strip)",
+        "list row -> card",
+        "pop-up card (proposal, price, offer, compose)",
+        "inline panel inside the card (decision note, add-a-line picker)",
+        "text disclosure (Not offered)",
+        "radio-style option rows",
+        "icon-only buttons (quantity, remove line)",
+        "native select"
+      ],
+      "routes": [
+        {
+          "shape": "#/proposals",
+          "opens": "proposal list",
+          "evidence": "src/views/Proposals.jsx:318"
+        },
+        {
+          "shape": "#/proposals/<proposalId or KEY>",
+          "opens": "proposal card over the list (route.sub; matches p.id or p.key, so pro-1001 and PRO-1001 both work)",
+          "evidence": "src/views/Proposals.jsx:326"
+        },
+        {
+          "shape": "#/proposals/sellable",
+          "opens": "the shelf for the first client by name (Fernbrook Studios)",
+          "evidence": "src/views/Proposals.jsx:323"
+        },
+        {
+          "shape": "#/proposals/sellable/<orgId>",
+          "opens": "the shelf for that company (route.id)",
+          "evidence": "src/views/Proposals.jsx:320"
+        }
+      ],
+      "not_addressable": [
+        "The module reads the `route` prop from App.jsx:165; it does not call useRoute() and reads no query params.",
+        "Price card over a shelf row - a record card with no URL (shelfPick state, :333)",
+        "'Offer another item' card and 'New proposal' card (:332-333)",
+        "Readiness-tile switch, filters and search (:330-331)",
+        "'Not offered' disclosure (:1115)",
+        "The accept / decline step inside the proposal card (decision state, :692) and the add-a-line picker (:694)"
+      ],
+      "destinations": [
+        {
+          "id": "proposals.view.list",
+          "name": "Proposal list with the readiness strip",
+          "kind": "view",
+          "start": "#/proposals",
+          "path": [],
+          "clicks": 0,
+          "lands_in": "list",
+          "expect_text": "4 proposals · 2 still open",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:528",
+          "notes": "Rows in order: PRO-1001 (Accepted), PRO-1003 (Sent), PRO-1004 (Declined), PRO-1002 (Draft)."
+        },
+        {
+          "id": "proposals.view.readiness-tile",
+          "name": "List narrowed by a readiness tile",
+          "kind": "view",
+          "start": "#/proposals",
+          "path": [
+            "Client with no owner"
+          ],
+          "clicks": 1,
+          "lands_in": "list",
+          "expect_text": "1 of 4 shown",
+          "requires": [
+            "specific-record-state"
+          ],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:633",
+          "notes": "A tile is a switch only when its count is above 0. In the seed 3 of the 5 tiles are 0 and render as the same <button> with no handler."
+        },
+        {
+          "id": "proposals.view.filter",
+          "name": "List narrowed by a filter (Company = Parkway Logistics)",
+          "kind": "view",
+          "start": "#/proposals",
+          "path": [
+            "Company",
+            "Parkway Logistics"
+          ],
+          "clicks": 2,
+          "lands_in": "list",
+          "expect_text": "1 of 4 shown",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:392",
+          "notes": "Filters: Company, Status, Owner. Not in the URL."
+        },
+        {
+          "id": "proposals.record.proposal",
+          "name": "A proposal",
+          "kind": "record",
+          "start": "#/proposals",
+          "path": [
+            "PRO-1001"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "What was offered",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:554",
+          "notes": "Hash #/proposals/pro-1001. The whole row is the target."
+        },
+        {
+          "id": "proposals.facet.decision-banner",
+          "name": "Proposal card: the recorded decision",
+          "kind": "facet",
+          "start": "#/proposals",
+          "path": [
+            "PRO-1001"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "Accepted by Cole Brennan",
+          "requires": [
+            "specific-record-state"
+          ],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:797",
+          "notes": "Only on a decided proposal. On arrival."
+        },
+        {
+          "id": "proposals.facet.line-items",
+          "name": "Proposal card: line items ('What was offered')",
+          "kind": "facet",
+          "start": "#/proposals",
+          "path": [
+            "PRO-1001"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "3 lines, each naming a service in the catalog",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:836",
+          "notes": "On arrival. A line references a serviceItems row by id but is not a link (LineRow has no onClick, :968-1026) - the service item it names cannot be opened from here."
+        },
+        {
+          "id": "proposals.facet.totals",
+          "name": "Proposal card: totals (today / every month / over 12 months)",
+          "kind": "facet",
+          "start": "#/proposals",
+          "path": [
+            "PRO-1001"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "Every month",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:902",
+          "notes": "On arrival; the same totals are pinned in the footer."
+        },
+        {
+          "id": "proposals.facet.gate",
+          "name": "Proposal card: the send gate (five checks)",
+          "kind": "facet",
+          "start": "#/proposals",
+          "path": [
+            "PRO-1002"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "Nothing is blocking this",
+          "requires": [
+            "specific-record-state"
+          ],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:916",
+          "notes": "Draft and Sent only. When a check fails it prints an instruction ('Name an owner for ...', 'Name the person who decides.', '... has an open billing dispute. Settle it ...') with no control and no link (:1050-1068)."
+        },
+        {
+          "id": "proposals.facet.acceptance-wrote",
+          "name": "Proposal card: what accepting produced (the contract)",
+          "kind": "facet",
+          "start": "#/proposals",
+          "path": [
+            "PRO-1001"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "What acceptance wrote",
+          "requires": [
+            "scroll",
+            "specific-record-state"
+          ],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:921",
+          "notes": "Accepted only. The contract is drawn as a ListRow with no onClick (:924-930) - it looks like every other clickable row in the module and does nothing."
+        },
+        {
+          "id": "proposals.facet.facts",
+          "name": "Proposal card: Facts (company, plan, sent to, owner, sent, decided)",
+          "kind": "facet",
+          "start": "#/proposals",
+          "path": [
+            "PRO-1001"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "Sent to",
+          "requires": [
+            "scroll"
+          ],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:943",
+          "notes": "Read-only. Company, signer and owner are text - none links to the company card, and none can be changed after the draft is created."
+        },
+        {
+          "id": "proposals.create.proposal",
+          "name": "New proposal form",
+          "kind": "create",
+          "start": "#/proposals",
+          "path": [
+            "New proposal"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "Create the draft",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:1452",
+          "notes": "Company (native select, defaults to Fernbrook Studios), title, signer (native select)."
+        },
+        {
+          "id": "proposals.create.proposal-draft",
+          "name": "Create a draft and land in its card",
+          "kind": "create",
+          "start": "#/proposals",
+          "path": [
+            "New proposal",
+            "type:Launch support renewal",
+            "Create the draft"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "Nothing on this document yet",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:1478",
+          "notes": "MUTATES. Opens #/proposals/<new id>. From here a usable proposal is: Add a line (3) -> pick an item (4) -> Send (5)."
+        },
+        {
+          "id": "proposals.edit.add-line",
+          "name": "Add a line to a draft from the client's shelf",
+          "kind": "edit",
+          "start": "#/proposals",
+          "path": [
+            "PRO-1002",
+            "Add a line",
+            "Premium support"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "$1,200 a month",
+          "requires": [
+            "specific-record-state"
+          ],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:860",
+          "notes": "MUTATES. Draft only. The picker expands inline inside the card."
+        },
+        {
+          "id": "proposals.edit.line-quantity",
+          "name": "Change a line's quantity",
+          "kind": "edit",
+          "start": "#/proposals",
+          "path": [
+            "PRO-1002",
+            "aria:One more"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "$4,500 each",
+          "requires": [
+            "specific-record-state"
+          ],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:988",
+          "notes": "MUTATES. Draft only. Quantity and remove are icon-only buttons (aria-labels 'One fewer', 'One more', 'Remove this line')."
+        },
+        {
+          "id": "proposals.action.send",
+          "name": "Send a draft",
+          "kind": "action",
+          "start": "#/proposals",
+          "path": [
+            "PRO-1002",
+            "Send to Owen Fitzgerald"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "They accepted",
+          "requires": [
+            "specific-record-state"
+          ],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:750",
+          "notes": "MUTATES. No confirmation; stamps every price and makes the lines read-only."
+        },
+        {
+          "id": "proposals.action.decline-panel",
+          "name": "Decline a sent proposal (reason panel)",
+          "kind": "action",
+          "start": "#/proposals",
+          "path": [
+            "PRO-1003",
+            "They declined"
+          ],
+          "clicks": 2,
+          "lands_in": "inline",
+          "expect_text": "Record why they declined",
+          "requires": [
+            "specific-record-state"
+          ],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:761",
+          "notes": "Committing needs a typed reason, then 'Record the decline': 3 clicks + typing. PRO-1003 is the only Sent proposal in the seed."
+        },
+        {
+          "id": "proposals.action.accept",
+          "name": "Accept a sent proposal (writes a contract)",
+          "kind": "action",
+          "start": "#/proposals",
+          "path": [
+            "PRO-1003",
+            "They accepted",
+            "Record the acceptance"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "What acceptance wrote",
+          "requires": [
+            "specific-record-state"
+          ],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:1624",
+          "notes": "MUTATES. Adds a contracts row and two activity lines. To then SEE that contract: 'Open the contract' (4) lands on the Assets contracts list, and the row there is click 5."
+        },
+        {
+          "id": "proposals.view.shelf",
+          "name": "What clients can be sold (the shelf)",
+          "kind": "view",
+          "start": "#/proposals",
+          "path": [
+            "What clients can be sold"
+          ],
+          "clicks": 1,
+          "lands_in": "list",
+          "expect_text": "items are offered to Fernbrook Studios",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:480",
+          "notes": "Hash #/proposals/sellable/org-fernbrook - the first client by name, whichever proposal you were last looking at, until another company is picked in the same visit (fallbackOrg, :322). The tab count is that company's row count."
+        },
+        {
+          "id": "proposals.view.shelf-company",
+          "name": "The shelf for a chosen company",
+          "kind": "view",
+          "start": "#/proposals",
+          "path": [
+            "What clients can be sold",
+            "Halcyon Clinical"
+          ],
+          "clicks": 2,
+          "lands_in": "list",
+          "expect_text": "items are offered to Halcyon Clinical",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:516",
+          "notes": "Hash #/proposals/sellable/org-halcyon. The company picker is a second SubTabs sitting in the filter bar."
+        },
+        {
+          "id": "proposals.view.shelf-not-offered",
+          "name": "Items a company is not offered",
+          "kind": "view",
+          "start": "#/proposals",
+          "path": [
+            "What clients can be sold",
+            "Not offered"
+          ],
+          "clicks": 2,
+          "lands_in": "inline",
+          "expect_text": "of Northwind's 23 items are not offered to Fernbrook Studios",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:1148",
+          "notes": "A small uppercase text button ('NOT OFFERED · 18 ▸') styled like a group label. Each revealed row has an 'Offer it' button (third click, MUTATES)."
+        },
+        {
+          "id": "proposals.record.shelf-item",
+          "name": "A shelf item's price card",
+          "kind": "record",
+          "start": "#/proposals",
+          "path": [
+            "What clients can be sold",
+            "Premium support"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "Save this price",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:1250",
+          "notes": "No URL. 3 clicks for any company other than the first. The card edits the price only; it does not link to the service item it prices."
+        },
+        {
+          "id": "proposals.edit.client-price",
+          "name": "Set a company-specific price for one item",
+          "kind": "edit",
+          "start": "#/proposals",
+          "path": [
+            "What clients can be sold",
+            "Premium support",
+            "A price for Fernbrook Studios",
+            "Save this price"
+          ],
+          "clicks": 4,
+          "lands_in": "list",
+          "expect_text": "Alex Rivera set this on",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:1279",
+          "notes": "MUTATES. 4 clicks for the default company (the amount is pre-filled with Northwind's price), 5 for any other company, plus typing to change the number."
+        },
+        {
+          "id": "proposals.create.offer-item",
+          "name": "Offer another item to a company",
+          "kind": "create",
+          "start": "#/proposals",
+          "path": [
+            "What clients can be sold",
+            "Offer another item"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "of Northwind's items are not offered to them yet",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:1403",
+          "notes": "Third click 'Offer it' writes the row (MUTATES). Same list as the 'Not offered' disclosure - two controls on one screen for one job."
+        },
+        {
+          "id": "proposals.action.stop-offering",
+          "name": "Stop offering an item (the control; it has no confirmation)",
+          "kind": "action",
+          "start": "#/proposals",
+          "path": [
+            "What clients can be sold",
+            "Additional Storefront seats"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "Stop offering it",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:1300",
+          "notes": "Path stops one click short on purpose: the next click ('Stop offering it') removes the shelf row and any price override on it immediately - there is no confirmation step to stop at (:1300, :1694). Action depth is 3 clicks."
+        },
+        {
+          "id": "proposals.exit.contracts-list",
+          "name": "Follow an accepted proposal to Assets (lands on the contracts list)",
+          "kind": "exit",
+          "start": "#/proposals",
+          "path": [
+            "PRO-1001",
+            "Open the contract"
+          ],
+          "clicks": 2,
+          "lands_in": "other-module",
+          "expect_text": "All agreements",
+          "requires": [
+            "specific-record-state"
+          ],
+          "probe": true,
+          "evidence": "src/views/Proposals.jsx:782",
+          "notes": "navigate('assets','contracts') - the contract id is dropped, so the user lands on a list of 16 agreements, not on the one this proposal wrote."
+        },
+        {
+          "id": "proposals.exit.contract-card",
+          "name": "The contract an accepted proposal wrote",
+          "kind": "exit",
+          "start": "#/proposals",
+          "path": [
+            "PRO-1001",
+            "Open the contract",
+            "Fernbrook Studios — Premium support"
+          ],
+          "clicks": 3,
+          "lands_in": "other-module",
+          "expect_text": "Written by PRO-1001",
+          "requires": [
+            "specific-record-state"
+          ],
+          "probe": true,
+          "evidence": "src/views/Assets.jsx:2497",
+          "notes": "Would be 2 clicks if the button passed the id: Assets already opens #/assets/contracts/<id> as a card (Assets.jsx:2521-2523). The contract card names the proposal in its notes as text only - there is no way back to the proposal."
+        }
+      ],
+      "exits": [
+        {
+          "to": "assets",
+          "from_where": "'Open the contract' in the footer of an accepted proposal's card - lands on the contracts LIST",
+          "evidence": "src/views/Proposals.jsx:782"
+        }
+      ],
+      "dead_ends": [
+        {
+          "what": "The contract row inside 'What acceptance wrote' is a ListRow with no onClick.",
+          "evidence": "src/views/Proposals.jsx:924"
+        },
+        {
+          "what": "Proposal lines and shelf rows name a service item but do not link to it; 'Included in <agreement>' on a shelf row is text.",
+          "evidence": "src/views/Proposals.jsx:968"
+        },
+        {
+          "what": "Gate instructions cannot be acted on anywhere: 'Name an owner for Fernbrook Studios' needs organizations.csm, which is only settable in Add a company (Companies.jsx:1132) and read-only on the company card (Companies.jsx:777); 'Name the person who decides' needs proposal.contactId, only settable in New proposal (:1503); the billing-dispute line does not link to the ticket.",
+          "evidence": "src/views/Proposals.jsx:1060"
+        },
+        {
+          "what": "Readiness tiles at 0 are <button>s with onClick undefined.",
+          "evidence": "src/views/Proposals.jsx:633"
+        },
+        {
+          "what": "A blocked shelf row says 'Publish it, or stop offering it' / '<policy> applies to this item' with no link to the catalog item or the policy.",
+          "evidence": "src/views/Proposals.jsx:276"
+        },
+        {
+          "what": "Nothing links INTO this module: grep for navigate('proposals' outside Proposals.jsx returns nothing, and proposals are not in the global search index (src/lib/search.js has no proposals loop).",
+          "evidence": "src/lib/search.js:28"
+        }
+      ],
+      "over_three": [
+        "proposals.edit.client-price"
+      ],
+      "inconsistencies": [
+        "Two SubTabs on one screen doing different jobs: band 1 switches space, the filter bar picks the company (:470, :517). The same 'which company' choice is a dropdown chip in Products & Services (Catalog.jsx:1911), a multi-select filter in Projects (Projects.jsx:1214) and a table row in Companies.",
+        "The proposal card has an address; the price card, the offer card and the new-proposal card do not.",
+        "Confirmation is uneven: accept is a note panel then a commit; send is one click; 'Stop offering it' deletes immediately; Projects requires the record's name to be typed.",
+        "A zero readiness tile here is a dead button; a zero tile on the Companies cell strip is live (Companies.jsx:475).",
+        "'Open the contract' goes to a list while every other cross-module link in the app that names a record carries its id (ActivityFeed.jsx:457, Assets.jsx:2497).",
+        "Opening the shelf always starts at Fernbrook Studios, even from Halcyon's proposal; the proposal card's 'Add a line' reads that same shelf but offers no link to it."
+      ],
+      "fit": {
+        "matches_method": "partly",
+        "why": "A proposal is one click to a card that shows its decision, lines, totals and gate on arrival, but nothing it references can be followed - lines and the contract row are inert and the one exit drops the id - and the shelf needs 4-5 clicks to change a single price.",
+        "recommendation": "Carry the id on every reference the card prints: make the contract row in 'What acceptance wrote' the link to #/assets/contracts/<contractId> (Assets already opens it as a card) and each line in 'What was offered' a link to its service item, and retire the footer button that lands on the list.",
+        "holds_for_three_products": "Yes - lines reference the same serviceItems that internal requests order, the contract is what external-CS time and training delivery charge against, and by-id links copy nothing (Rule 0)."
+      }
+    },
+    {
+      "module": "companies",
+      "file": "src/views/Companies.jsx",
+      "landing": "#/companies",
+      "levels": [
+        {
+          "n": 1,
+          "what": "drawing: Tree / Flat / By plan",
+          "control": "ViewSwitcher (component state, no URL)",
+          "optional": true
+        },
+        {
+          "n": 2,
+          "what": "a company",
+          "control": "table row -> pop-up card (URL)"
+        },
+        {
+          "n": 3,
+          "what": "what is on the card: who they are, the grant grid, what that lets us see, what changed",
+          "control": "scroll within card"
+        }
+      ],
+      "control_types": [
+        "ViewSwitcher",
+        "FilterBar multi-select",
+        "ScopedSearch",
+        "Stat tile switch (cell strip)",
+        "table row -> card",
+        "pop-up card",
+        "segmented rung ladder (writes on click)",
+        "native select",
+        "two-step footer confirm",
+        "activity chip link"
+      ],
+      "routes": [
+        {
+          "shape": "#/companies",
+          "opens": "company table",
+          "evidence": "src/views/Companies.jsx:324"
+        },
+        {
+          "shape": "#/companies/<orgId>",
+          "opens": "company card over the table (openId = route.id || route.sub, so #/companies/<anything>/<orgId> also opens it)",
+          "evidence": "src/views/Companies.jsx:324"
+        }
+      ],
+      "not_addressable": [
+        "The module reads the `route` prop from App.jsx:165; it does not call useRoute() and reads no query params.",
+        "Tree / Flat / By plan (useState, :222) - Projects' equivalent ViewSwitcher is in the URL",
+        "Cell-strip tile, filters and search (:223-224)",
+        "Add a company card (:225)",
+        "The armed 'Stop sharing' state and the chosen 'Agreed by' contact inside the card (:669-673)"
+      ],
+      "destinations": [
+        {
+          "id": "companies.view.tree",
+          "name": "Company table as a one-level tree",
+          "kind": "view",
+          "start": "#/companies",
+          "path": [],
+          "clicks": 0,
+          "lands_in": "list",
+          "expect_text": "Northwind Systems and 4 companies below it",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Companies.jsx:197",
+          "notes": "Northwind Systems, then Fernbrook Studios, Halcyon Clinical, Lumen Retail Group, Parkway Logistics indented beneath it, then a totals row."
+        },
+        {
+          "id": "companies.view.flat",
+          "name": "Company table, flat by name",
+          "kind": "view",
+          "start": "#/companies",
+          "path": [
+            "Flat"
+          ],
+          "clicks": 1,
+          "lands_in": "list",
+          "expect_text": "5 companies",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Companies.jsx:182",
+          "notes": "WEAK expect_text: no text distinguishes Flat from Tree - only row order and the indent. Assert aria-pressed=true on the Flat button if it matters."
+        },
+        {
+          "id": "companies.view.by-plan",
+          "name": "Company table grouped by plan",
+          "kind": "view",
+          "start": "#/companies",
+          "path": [
+            "By plan"
+          ],
+          "clicks": 1,
+          "lands_in": "list",
+          "expect_text": "Not on a plan",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Companies.jsx:185",
+          "notes": "Groups: Enterprise, Business, Starter, Not on a plan (the operator)."
+        },
+        {
+          "id": "companies.view.cell-tile",
+          "name": "Table narrowed by a grant-cell tile (Count only)",
+          "kind": "view",
+          "start": "#/companies",
+          "path": [
+            "Count only"
+          ],
+          "clicks": 1,
+          "lands_in": "list",
+          "expect_text": "1 of 5 shown",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Companies.jsx:455",
+          "notes": "Five tiles: Work 6, Read 4, Count only 1, Not shared 5, No granting contact 0. All five are live switches, the zero one included."
+        },
+        {
+          "id": "companies.view.filter",
+          "name": "Table narrowed by a filter (Health = At risk)",
+          "kind": "view",
+          "start": "#/companies",
+          "path": [
+            "Health",
+            "At risk"
+          ],
+          "clicks": 2,
+          "lands_in": "list",
+          "expect_text": "1 of 5 shown",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Companies.jsx:233",
+          "notes": "Filters: Plan, Health, Level, Grant, Account manager."
+        },
+        {
+          "id": "companies.record.company",
+          "name": "A client company",
+          "kind": "record",
+          "start": "#/companies",
+          "path": [
+            "Halcyon Clinical"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "can see of Halcyon Clinical",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Companies.jsx:388",
+          "notes": "Hash #/companies/org-halcyon. Whole row is the target. Card subtitle is the string 'Companies › Halcyon Clinical' (text, not a breadcrumb control)."
+        },
+        {
+          "id": "companies.record.operator",
+          "name": "The operator's own company",
+          "kind": "record",
+          "start": "#/companies",
+          "path": [
+            "Northwind Systems"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "The operator has no grant row",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Companies.jsx:793",
+          "notes": "No grant grid and no visibility block. 'What changed here' shows 6 of 23 entries and prints '17 earlier entries not shown.' with no control to show them (ActivityFeed.jsx:337)."
+        },
+        {
+          "id": "companies.child.child-companies",
+          "name": "Child companies of the operator",
+          "kind": "child",
+          "start": "#/companies",
+          "path": [],
+          "clicks": 0,
+          "lands_in": "list",
+          "expect_text": "No parent · 4 companies below",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Companies.jsx:157",
+          "notes": "The hierarchy is one level and is drawn only on the landing. The operator's card states '4 companies below' as a count and lists none; a child's card says 'Company of Northwind Systems' as text. There is no card-to-card step up or down."
+        },
+        {
+          "id": "companies.facet.identity",
+          "name": "Company card: who they are (domain, health, plan, seats, since, account manager, agreements, proposals)",
+          "kind": "facet",
+          "start": "#/companies",
+          "path": [
+            "Halcyon Clinical"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "halcyonclinical.example",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Companies.jsx:756",
+          "notes": "On arrival. All read-only: plan, seats, account manager and health cannot be edited after the company is created. 'Agreements 1' and 'Proposals 1' are numbers, not links."
+        },
+        {
+          "id": "companies.facet.people",
+          "name": "Company card: its people",
+          "kind": "facet",
+          "start": "#/companies",
+          "path": [
+            "Halcyon Clinical"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "Mei Tanaka · Clinical Systems",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Companies.jsx:782",
+          "notes": "On arrival. One sentence of names and titles; a contact cannot be opened from here (contacts open in Workspace, src/lib/search.js:128)."
+        },
+        {
+          "id": "companies.facet.grant-grid",
+          "name": "Company card: the grant grid (4 record types x 4 rungs)",
+          "kind": "facet",
+          "start": "#/companies",
+          "path": [
+            "Halcyon Clinical"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "4 of 4 cells open",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Companies.jsx:807",
+          "notes": "On arrival, second block. Rows: Tickets, Projects, Estate, Catalog & config; rungs: Not shared / Count / Read / Work."
+        },
+        {
+          "id": "companies.facet.visibility",
+          "name": "Company card: what the grants let us see right now",
+          "kind": "facet",
+          "start": "#/companies",
+          "path": [
+            "Halcyon Clinical"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "What that lets us see right now",
+          "requires": [
+            "scroll"
+          ],
+          "probe": true,
+          "evidence": "src/views/Companies.jsx:846",
+          "notes": "Four sentences with real counts ('3 requests · 3 open', '1 engagement', '3 records of hardware...', 'They hold ...'). None is a link to those records."
+        },
+        {
+          "id": "companies.facet.activity",
+          "name": "Company card: activity block ('What changed here')",
+          "kind": "facet",
+          "start": "#/companies",
+          "path": [
+            "Halcyon Clinical"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "What changed here",
+          "requires": [
+            "scroll"
+          ],
+          "probe": true,
+          "evidence": "src/views/Companies.jsx:862",
+          "notes": "Last block; newest 6 entries, no 'show more'. Halcyon has 4."
+        },
+        {
+          "id": "companies.action.change-grant",
+          "name": "Change a grant rung (Parkway Logistics: Tickets Read -> Work)",
+          "kind": "action",
+          "start": "#/companies",
+          "path": [
+            "Parkway Logistics",
+            "Work"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "changed Tickets · Read → Work",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Companies.jsx:687",
+          "notes": "MUTATES, on one click with no confirm and no undo. It changes what Workspace, Projects, Assets and the catalog render for that company (render-check's #/workspace/ticket/tkt-4808 assertion depends on Parkway's tickets being at Read)."
+        },
+        {
+          "id": "companies.edit.agreed-by",
+          "name": "Choose which contact a grant change is recorded against",
+          "kind": "edit",
+          "start": "#/companies",
+          "path": [
+            "Halcyon Clinical",
+            "select:Mei Tanaka"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "Agreed by Mei Tanaka",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Companies.jsx:832",
+          "notes": "Native select; card-local state that applies to the next rung clicked."
+        },
+        {
+          "id": "companies.action.stop-sharing-arm",
+          "name": "Stop sharing everything (confirmation)",
+          "kind": "action",
+          "start": "#/companies",
+          "path": [
+            "Halcyon Clinical",
+            "Stop sharing everything"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "Keep the grant",
+          "requires": [
+            "specific-record-state"
+          ],
+          "probe": true,
+          "evidence": "src/views/Companies.jsx:744",
+          "notes": "Path stops at the confirmation on purpose. Only on a client with at least one open cell. The footer swaps to 'Keep the grant' / 'Stop sharing · 4 cells'; that 3rd click closes all four cells and removes Halcyon's tickets, project and estate from every other module."
+        },
+        {
+          "id": "companies.create.company",
+          "name": "Add a company form",
+          "kind": "create",
+          "start": "#/companies",
+          "path": [
+            "Add a company"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "Companies › Add a company",
+          "requires": [],
+          "probe": true,
+          "evidence": "src/views/Companies.jsx:1085",
+          "notes": "Company name, domain, plan, seats, first contact, account manager."
+        },
+        {
+          "id": "companies.create.company-commit",
+          "name": "Create a company and land in its card",
+          "kind": "create",
+          "start": "#/companies",
+          "path": [
+            "Add a company",
+            "type:Quillfeather Press",
+            "aria:Cole Brennan",
+            "type:Ada Quill",
+            "Add Quillfeather Press"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "can see of Quillfeather Press",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "evidence": "src/views/Companies.jsx:1102",
+          "notes": "MUTATES. The middle click only focuses the contact-name field (found by its placeholder). This is the one place a company's plan, seats and account manager can be set."
+        },
+        {
+          "id": "companies.exit.activity-target",
+          "name": "Leave through an activity chip (to the ticket it names)",
+          "kind": "exit",
+          "start": "#/companies",
+          "path": [
+            "Halcyon Clinical",
+            "TKT-4804"
+          ],
+          "clicks": 2,
+          "lands_in": "other-module",
+          "expect_text": "Opened the ticket",
+          "requires": [
+            "scroll",
+            "specific-record-state"
+          ],
+          "probe": true,
+          "evidence": "src/components/ActivityFeed.jsx:457",
+          "notes": "The ONLY way out of a company card, and only when the trail holds an entry whose type has a route (tickets, tasks, projects, assets, contracts - ActivityFeed.jsx:123-148). 'proposal', 'organization' and 'service' entries render as plain chips."
+        }
+      ],
+      "exits": [
+        {
+          "to": "workspace",
+          "from_where": "target chip of a ticket or task entry in the card's 'What changed here' feed (all four entries on Halcyon's card are tickets)",
+          "evidence": "src/components/ActivityFeed.jsx:124"
+        },
+        {
+          "to": "assets",
+          "from_where": "target chip of a hardware, software or contract entry in the same feed (in the seed only Northwind's own card shows one: NW-LT-0190)",
+          "evidence": "src/components/ActivityFeed.jsx:138"
+        }
+      ],
+      "dead_ends": [
+        {
+          "what": "The card has no structural exit. Companies.jsx contains three navigate() calls, all to 'companies' (:388 open, :406 close, :414 after add). The counts of requests, engagements, estate records, agreements and proposals, and the name of the product a company holds, are all text.",
+          "evidence": "src/views/Companies.jsx:956"
+        },
+        {
+          "what": "Company -> its catalog does not exist, while catalog -> company does: in a client's catalog the desk tabs 'Tickets N', 'Projects N', 'Estate N' and 'Sharing' ALL run navigate('companies', orgId) - four labels, one destination - and closing the card lands on the Companies list, not back in the catalog.",
+          "evidence": "src/views/Catalog.jsx:2134"
+        },
+        {
+          "what": "Plan, seats, account manager, domain and health are read-only on the card; only Add a company can set them.",
+          "evidence": "src/views/Companies.jsx:773"
+        },
+        {
+          "what": "The activity block is cut to 6 with '<n> earlier entries not shown.' and no way to see them.",
+          "evidence": "src/components/ActivityFeed.jsx:337"
+        },
+        {
+          "what": "Companies are not in the global search index or the command palette (src/lib/search.js has no organizations loop; contacts are indexed).",
+          "evidence": "src/lib/search.js:125"
+        }
+      ],
+      "over_three": [],
+      "inconsistencies": [
+        "ViewSwitcher state is not in the URL here (:222) but is in Projects (?view=).",
+        "A rung writes on a single click; 'Stop sharing everything' is a two-step footer confirm; neither uses the typed-name ConfirmDelete that Projects uses.",
+        "The card subtitle imitates a breadcrumb ('Companies › Halcyon Clinical') but is plain text; Projects and Proposals put a fact line there.",
+        "The return leg to a company's catalog costs: close the card (the modal overlay swallows the first press), sidebar Products & Services, the company chip, the company - and that menu item is inert for Parkway Logistics and Fernbrook Studios, whose Catalog & config cell is Not shared (Catalog.jsx:1943-1954)."
+      ],
+      "fit": {
+        "matches_method": "yes",
+        "why": "One kind of step - row to card - and everything attached to a company (grants, what they let us see, what changed) is on the card on arrival; the gap is that the card describes the company's records as counts and links to none of them.",
+        "recommendation": "Make the card the hub it already describes: turn each row of 'What that lets us see right now' and the Agreements / Proposals facts into a link to that company's records, starting with the two that already have addresses - Catalog & config -> #/catalog/<orgId> and the shelf -> #/proposals/sellable/<orgId> - which also makes the catalog's 'Sharing' tab a true round trip.",
+        "holds_for_three_products": "Yes - the same four grant rows gate internal ITSM (tickets, estate), external customer service (tickets, proposals, agreements) and training (catalog and help-centre content, learners), so one link per row serves all three."
+      }
+    }
+  ],
+  "top_findings": [
+    {
+      "severity": "high",
+      "title": "Projects passes the record rule by an accident of ordering; the project itself is a page",
+      "detail": "The probe label 'Retire legacy API keys' is task tsk-crm-05, on screen only because the landing pre-expands projects[0]. Its card opens with no URL. A project opens by navigating to a page that replaces the list, so the same probe with a project name would fail card-check with 'no card opened'. For the other four lists a task is 2 clicks, not 1. The project page is not among the exceptions Phil granted.",
+      "evidence": "src/views/Projects.jsx:1115"
+    },
+    {
+      "severity": "high",
+      "title": "The company card is a cul-de-sac, so the company <-> catalog round trip is one-way",
+      "detail": "Catalog -> company is 1 click (and four differently-labelled tabs all do it). Company -> catalog has no control at all: the card prints tickets, engagements, estate, agreements, proposals and the product held as text. Nothing links into Proposals from anywhere, and the only inbound link to a company is that catalog tab.",
+      "evidence": "src/views/Catalog.jsx:2134"
+    },
+    {
+      "severity": "high",
+      "title": "Accepting a proposal produces a contract the user then has to hunt for",
+      "detail": "'Open the contract' calls navigate('assets','contracts') without the id, landing on 16 agreements; the contract row inside the proposal card is inert. Accept -> see the contract is 5 clicks; it would be 4 with the id, which Assets already routes. The contract names the proposal back only as text.",
+      "evidence": "src/views/Proposals.jsx:782"
+    },
+    {
+      "severity": "medium",
+      "title": "Projects is four levels deep with five kinds of step, and configuration hides behind an icon",
+      "detail": "Drawing › project › drawing › task, walked by view switch, page navigation, disclosure, card and card-swap. Statuses, custom fields and members live behind an unlabeled gear: 2 clicks to statuses, 3 to custom fields, 4 to add a field, 5 to delete one. Two destinations exceed 3 clicks, and deleting a project is a 4th click past its confirmation.",
+      "evidence": "src/views/Projects.jsx:1795"
+    },
+    {
+      "severity": "medium",
+      "title": "The same record has a different address, or a different card, depending on where you came from",
+      "detail": "A task opened from the Projects landing has no URL; inside its project it does. A project task reached from global search or an activity chip opens Workspace's task card instead of the Projects card, and that card has no link to the project. The proposal card is addressable; the shelf's price card is not.",
+      "evidence": "src/lib/search.js:63"
+    },
+    {
+      "severity": "medium",
+      "title": "Proposals issues instructions no screen can carry out",
+      "detail": "The gate and the readiness strip say 'Name an owner for Fernbrook Studios', 'Name the person who decides' and 'Settle the billing dispute'. The owner is the company's account manager, which is read-only after creation; the signer is fixed at draft creation; the dispute ticket is not linked.",
+      "evidence": "src/views/Proposals.jsx:1060"
+    },
+    {
+      "severity": "medium",
+      "title": "Companies and proposals cannot be found by search",
+      "detail": "The shared index behind the top bar and the command palette covers tickets, approvals, changes, problems, tasks, projects, catalog, service catalog, knowledge, courses, forms, assets, locations, automations and contacts - not organizations, not proposals. The palette offers only the module names.",
+      "evidence": "src/lib/search.js:28"
+    },
+    {
+      "severity": "medium",
+      "title": "Four modules, four different ways to choose a company",
+      "detail": "Companies uses table rows, Proposals a second SubTabs in the filter bar, Products & Services a dropdown chip in the header lead, Projects a multi-select filter plus a By-company drawing. The company is the natural first narrowing step of the whole Clients space and no two modules take it the same way.",
+      "evidence": "src/views/Proposals.jsx:516"
+    },
+    {
+      "severity": "low",
+      "title": "Stepping back is unreliable in Projects",
+      "detail": "The top-bar breadcrumb is inert text although the code comment says it goes back; the in-header back button is hidden below 1400px; a subtask's card names its parent without linking to it; dependency and subtask links swap the card with no history when opened from the landing.",
+      "evidence": "src/components/TopBar.jsx:68"
+    },
+    {
+      "severity": "low",
+      "title": "Board cards are not controls",
+      "detail": "They are <div>s that open on pointer-up with a grab cursor - no button role, no tab stop - so a task cannot be opened from the board by keyboard or by an element-level click, while List, Calendar and Timeline use buttons.",
+      "evidence": "src/views/Projects.jsx:2302"
+    },
+    {
+      "severity": "low",
+      "title": "No knowledge or form atom is reachable from any Clients module",
+      "detail": "A course-build project shows its curriculum, a task shows its course and a proposal line references a service item that owns a request form, but each is a chip or a text row. The 'then the Form and Knowledge atoms' step of the method has no equivalent here.",
+      "evidence": "src/views/Projects.jsx:2846"
+    }
+  ]
+}
