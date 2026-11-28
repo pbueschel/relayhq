@@ -1274,7 +1274,8 @@
      "probe": true,
      "evidence": "src/views/BusinessRules.jsx",
      "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
-     "notes": "On a list row the name opens the PERSON, not the row: the address is card=person, not card=queue. Was a chip that opened nothing."
+     "notes": "On a list row the name opens the PERSON, not the row: the address is card=person, not card=queue. Was a chip that opened nothing.",
+     "expect_card_text": "Where this came from"
     },
     {
      "id": "rules.person.queue-member",
@@ -1294,7 +1295,8 @@
      "probe": true,
      "evidence": "src/views/BusinessRules.jsx",
      "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
-     "notes": "The members are listed above the picker as links. In the picker below, a name is the checkbox's own label and ticks the box (rules.edit.queue-member)."
+     "notes": "The members are listed above the picker as links. In the picker below, a name is the checkbox's own label and ticks the box (rules.edit.queue-member).",
+     "expect_card_text": "Where this came from"
     },
     {
      "id": "rules.person.rule-row-assignee",
@@ -1312,7 +1314,8 @@
      "probe": true,
      "evidence": "src/views/BusinessRules.jsx",
      "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
-     "notes": "The chip still reads \"Assign → Lisa Park\"; the name is what opens."
+     "notes": "The chip still reads \"Assign → Lisa Park\"; the name is what opens.",
+     "expect_card_text": "Where this came from"
     },
     {
      "id": "rules.person.rule-assignee",
@@ -1333,7 +1336,8 @@
      "probe": true,
      "evidence": "src/views/BusinessRules.jsx",
      "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
-     "notes": "Beside the \"Assign person\" select, whose options cannot be links."
+     "notes": "Beside the \"Assign person\" select, whose options cannot be links.",
+     "expect_card_text": "Where this came from"
     },
     {
      "id": "rules.person.policy-row-approver",
@@ -1351,7 +1355,8 @@
      "probe": true,
      "evidence": "src/views/BusinessRules.jsx",
      "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
-     "notes": "Only a NAMED approver is a person. \"Requester's manager\", a role or a department head is a lookup and stays a description."
+     "notes": "Only a NAMED approver is a person. \"Requester's manager\", a role or a department head is a lookup and stays a description.",
+     "expect_card_text": "Where this came from"
     },
     {
      "id": "rules.person.policy-approver",
@@ -1372,7 +1377,8 @@
      "probe": true,
      "evidence": "src/views/BusinessRules.jsx",
      "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
-     "notes": "Beside the stage's approver select."
+     "notes": "Beside the stage's approver select.",
+     "expect_card_text": "Where this came from"
     },
     {
      "id": "rules.person.policy-requester",
@@ -1393,7 +1399,8 @@
      "probe": true,
      "evidence": "src/views/BusinessRules.jsx",
      "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
-     "notes": "The card's Test block: the requester, their manager, and everyone the policy resolves to are links."
+     "notes": "The card's Test block: the requester, their manager, and everyone the policy resolves to are links.",
+     "expect_card_text": "Where this came from"
     },
     {
      "id": "rules.person.tester-assignee",
@@ -1415,7 +1422,8 @@
      "probe": true,
      "evidence": "src/views/BusinessRules.jsx",
      "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
-     "notes": "Four from the landing, like the rest of the whole-run tester."
+     "notes": "Four from the landing, like the rest of the whole-run tester.",
+     "expect_card_text": "Where this came from"
     }
    ],
    "round_two": "Phil, 2026-11-28. A person is a record: every person this module prints with an id is the shared PersonLink (rules.person.*). Each path asserts the address ?card=person:<id> with ONE dialog (eval) and, as expect_text, a line of the page beneath — the path does not move and the list is still there. This module has no note field: the description of a rule, queue, policy or SLA is a property and still writes as it is typed, so there are no note paths."

@@ -1179,7 +1179,8 @@
      "expect_text": null,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
-     "notes": "NEW. The address must be #/changes?card=person:usr-priya. PersonCard arrives with the Users branch, so no expect_text yet."
+     "notes": "NEW. The address must be #/changes?card=person:usr-priya. PersonCard arrives with the Users branch, so no expect_text yet.",
+     "expect_card_text": "Where this came from"
     },
     {
      "id": "changes.link.person-cab",
@@ -1195,7 +1196,8 @@
      "expect_text": null,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
-     "notes": "NEW. Address must be #/changes?card=person:usr-emma."
+     "notes": "NEW. Address must be #/changes?card=person:usr-emma.",
+     "expect_card_text": "Where this came from"
     },
     {
      "id": "changes.link.person-after-reassign",
@@ -1214,7 +1216,8 @@
      "hold_ms": 120,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
-     "notes": "NEW. MUTATES. Regression: the shared link kept naming and opening the previous person after a reassignment. The address must be ?card=person:usr-mike."
+     "notes": "NEW. MUTATES. Regression: the shared link kept naming and opening the previous person after a reassignment. The address must be ?card=person:usr-mike.",
+     "expect_card_text": "Where this came from"
     },
     {
      "id": "changes.link.person-holder",
@@ -1230,7 +1233,8 @@
      "expect_text": null,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
-     "notes": "NEW. The name sits inside the asset row: the address must be ?card=person:usr-mike, not ?card=asset:…"
+     "notes": "NEW. The name sits inside the asset row: the address must be ?card=person:usr-mike, not ?card=asset:…",
+     "expect_card_text": "Where this came from"
     },
     {
      "id": "changes.create",
@@ -2143,7 +2147,8 @@
      "expect_text": null,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
-     "notes": "NEW. Address must be #/problems?card=person:usr-priya."
+     "notes": "NEW. Address must be #/problems?card=person:usr-priya.",
+     "expect_card_text": "Where this came from"
     },
     {
      "id": "problems.link.person-after-reassign",
@@ -2162,7 +2167,8 @@
      "hold_ms": 120,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
-     "notes": "NEW. MUTATES. Regression: the avatar said Mike Chen and the link still said, and opened, Priya Raman. The address must be ?card=person:usr-mike."
+     "notes": "NEW. MUTATES. Regression: the avatar said Mike Chen and the link still said, and opened, Priya Raman. The address must be ?card=person:usr-mike.",
+     "expect_card_text": "Where this came from"
     },
     {
      "id": "problems.link.person-requester",
@@ -2178,7 +2184,8 @@
      "expect_text": null,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
-     "notes": "NEW. A customer contact: the address must be ?card=person:con-…, not ?card=ticket:…"
+     "notes": "NEW. A customer contact: the address must be ?card=person:con-…, not ?card=ticket:…",
+     "expect_card_text": "Where this came from"
     },
     {
      "id": "problems.create",

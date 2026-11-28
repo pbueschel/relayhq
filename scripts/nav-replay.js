@@ -419,6 +419,14 @@ async function replay(p) {
    * dialogs are open. A link that should open a card over the page asserts both. */
   if (p.expect_hash && !st.hash.includes(p.expect_hash)) { res.verdict = 'wrong-address'; res.why = `ended on ${st.hash}, expected it to contain ${p.expect_hash}`; }
   if (p.expect_dialogs != null && st.dialogs !== p.expect_dialogs) { res.verdict = 'wrong-dialog-count'; res.why = `${st.dialogs} dialogs open, expected ${p.expect_dialogs}`; }
+  /* `expect_card_text` must be INSIDE the dialog on top — `expect_text` is satisfied by the page
+   * beneath, so on its own it cannot tell a card that opened from the frame saying it has no card
+   * for that kind. Every path that presses a person's name asserts the person card this way. */
+  if (p.expect_card_text) {
+    const probe = `(() => { const d = [...document.querySelectorAll('[role=dialog]')].pop(); return !!d && (d.innerText || '').includes(${JSON.stringify(p.expect_card_text)}); })()`;
+    await waitFor(probe, 1500);
+    if (!(await evaluate(probe))) { res.verdict = 'card-text-absent'; res.why = `the card on top does not say "${p.expect_card_text}"`; }
+  }
   if (p.eval) { try { res.evalResult = await evaluate(p.eval); } catch (e) { res.evalResult = 'eval threw: ' + e.message; } }
   if (opt.shots) {
     const shot = await send('Page.captureScreenshot', { format: 'png' });

@@ -1216,7 +1216,8 @@
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
      "notes": "openCard('person', 'usr-mike'). The address and the one open dialog are asserted (expect_hash, expect_dialogs); the expected text is the list beneath, unchanged. PersonCard arrives with the Users branch — until then the frame says it is not built; add text from that card then.",
      "expect_hash": "#/assets?card=person:usr-mike",
-     "expect_dialogs": 1
+     "expect_dialogs": 1,
+     "expect_card_text": "Where this came from"
     },
     {
      "id": "assets.child.person-and-back",
@@ -1254,7 +1255,8 @@
      "eval": "({ hash: location.hash, assetCardOpened: /movements on record/.test((document.querySelector('[role=dialog]') || document.body).innerText) })",
      "notes": "Inside a clickable row the name does not trigger the row: the address must be the person, not the unit (expect_hash), and the eval reports assetCardOpened false.",
      "expect_hash": "#/assets?card=person:usr-mike",
-     "expect_dialogs": 1
+     "expect_dialogs": 1,
+     "expect_card_text": "Where this came from"
     },
     {
      "id": "assets.address.card",

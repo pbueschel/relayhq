@@ -577,10 +577,21 @@ function PeopleMenu({ audience, db, menu }) {
         subtitle={subsetLabel(rows.length, people.length, resting)}
         nav={menu}
         actions={
-          <Button variant="outline" size="sm" icon={Upload} onClick={() => setImporting(true)}>Import CSV</Button>
+          /* Band 1's side tracks are about 150px at a 1024px window and a button's label wraps
+           * rather than overflows — two labelled buttons made the header a third control row
+           * there (width-check). The import sheds its label first; the menu and the primary
+           * action keep theirs. */
+          <>
+            <span className="inline-flex min-[1200px]:hidden">
+              <IconButton icon={Upload} label="Import CSV" onClick={() => setImporting(true)} />
+            </span>
+            <span className="hidden min-[1200px]:inline-flex">
+              <Button variant="outline" size="sm" icon={Upload} className="whitespace-nowrap" onClick={() => setImporting(true)}>Import CSV</Button>
+            </span>
+          </>
         }
         primary={
-          <Button variant="grad" module={MODULE} size="sm" icon={UserPlus}
+          <Button variant="grad" module={MODULE} size="sm" icon={UserPlus} className="whitespace-nowrap"
             onClick={() => openCard('person', external ? NEW_CONTACT : NEW_STAFF)}>
             {external ? 'Add contact' : 'Add person'}
           </Button>

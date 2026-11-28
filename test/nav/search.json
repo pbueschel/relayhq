@@ -601,7 +601,8 @@
    ],
    "probe": true,
    "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-   "notes": "openCard('person', 'usr-sam') over #/assets/hardware. Until PersonCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+   "notes": "openCard('person', 'usr-sam') over #/assets/hardware. Until PersonCard is built the host says \"cannot be opened here yet\"; the address is the same either way.",
+   "expect_card_text": "Where this came from"
   },
   {
    "id": "search.key.person",
@@ -626,7 +627,8 @@
    ],
    "probe": true,
    "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-   "notes": "openCard('person', 'usr-sam') over #/assets/hardware. Until PersonCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+   "notes": "openCard('person', 'usr-sam') over #/assets/hardware. Until PersonCard is built the host says \"cannot be opened here yet\"; the address is the same either way.",
+   "expect_card_text": "Where this came from"
   },
   {
    "id": "search.name.person-unenrolled",
@@ -651,7 +653,8 @@
    ],
    "probe": true,
    "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-   "notes": "openCard('person', 'usr-sarah') over #/assets/hardware. Until PersonCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+   "notes": "openCard('person', 'usr-sarah') over #/assets/hardware. Until PersonCard is built the host says \"cannot be opened here yet\"; the address is the same either way.",
+   "expect_card_text": "Where this came from"
   },
   {
    "id": "search.name.contact",
@@ -676,7 +679,8 @@
    ],
    "probe": true,
    "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-   "notes": "openCard('person', 'con-1') over #/assets/hardware. Until PersonCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+   "notes": "openCard('person', 'con-1') over #/assets/hardware. Until PersonCard is built the host says \"cannot be opened here yet\"; the address is the same either way.",
+   "expect_card_text": "Where this came from"
   },
   {
    "id": "search.click.person",
@@ -701,7 +705,8 @@
    ],
    "probe": true,
    "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-   "notes": "openCard('person', 'con-2') over #/design. Until PersonCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+   "notes": "openCard('person', 'con-2') over #/design. Until PersonCard is built the host says \"cannot be opened here yet\"; the address is the same either way.",
+   "expect_card_text": "Where this came from"
   },
   {
    "id": "search.name.queue",

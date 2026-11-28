@@ -601,7 +601,8 @@
      "expect_text": "",
      "probe": true,
      "notes": "Round two (2026-11-28): a person's name is a link wherever the id is held. No seeded node has an owner of its own, so the path makes one — a new category belongs to whoever created it. `eval` asserts the address (?card=person:usr-admin), one dialog, and that the pane beneath still shows the same node. MUTATES.",
-     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, pane_beneath: ((document.querySelector('main h3') || {}).innerText || '').trim() })"
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, pane_beneath: ((document.querySelector('main h3') || {}).innerText || '').trim() })",
+     "expect_card_text": "Where this came from"
     },
     {
      "id": "catalog.menu.services",
@@ -902,7 +903,8 @@
      "expect_text": "",
      "probe": true,
      "notes": "The release said when it was published and not by whom; the id was always stored. `eval` asserts ?card=person:usr-lisa over #/catalog/release.",
-     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, page_beneath: document.body.innerText.includes('What pressing Publish writes') })"
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, page_beneath: document.body.innerText.includes('What pressing Publish writes') })",
+     "expect_card_text": "Where this came from"
     },
     {
      "id": "catalog.company.card.person",
@@ -921,7 +923,8 @@
       "scroll"
      ],
      "hold_ms": 120,
-     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+     "expect_card_text": "Where this came from"
     },
     {
      "id": "catalog.gate.release",

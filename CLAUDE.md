@@ -112,13 +112,18 @@ same profile will hang the run. There is no `timeout` binary on macOS; both use 
 The landing page shows REAL screenshots of the app, generated into `public/shots/`:
 
 ```
-bun run build && bun scripts/gen-shots.js     # RUN THIS ALONE — drives Chrome
+bun run build && bun scripts/chrome-lock.js bun scripts/gen-shots.js     # RUN THIS ALONE — drives Chrome
+bun scripts/gen-shots.js --list                                          # which screens, at which addresses
 ```
 
 They used to be hand-built markup that looked like the app, and they drifted every time it moved.
-**Regenerate them after any visible change to the portal, business rules or automations**, or the pitch
-page starts depicting a product that no longer exists. Both themes are captured because the page follows
-the reader's. Nothing enforces this — it is a habit, and the reason it is written down.
+**Regenerate them after any visible change to a screen the pitch shows** — since 2026-11-28 that is
+eleven: the desk and a ticket card, a Products & Services item and its knowledge card, Library and a
+course card, the portal, Users and a person card, a rule card, an automation. Otherwise the pitch
+page depicts a product that no longer exists. Both themes are captured because the page follows the
+reader's. The script fails by name if a card did not open or a picture came back blank, and smoke
+holds the page's list and the script's to the same eleven — but nothing notices a picture that is
+merely out of date. That part is a habit, and the reason it is written down.
 
 `width-check` exists because the other gates are blind to layout: `render-check` never passes
 `--window-size`, so it runs at Chrome's 800×600 default and only ever sees one width. The header
