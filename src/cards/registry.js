@@ -40,7 +40,7 @@ const view = {
 /* kind → { file, name (the named export), collection (where its record lives), noun, title(record) } */
 export const CARD_KINDS = {
   ticket:      { file: view.workspace,   name: 'TicketCard',      collection: 'tickets',          noun: 'ticket',          title: r => r.key || r.id },
-  task:        { file: view.workspace,   name: 'TaskCard',        collection: 'tasks',            noun: 'task',            title: r => r.title },
+  task:        { file: view.projects,    name: 'TaskCard',        collection: 'tasks',            noun: 'task',            title: r => r.title },
   approval:    { file: view.approvals,   name: 'ApprovalCard',    collection: 'approvals',        noun: 'approval',        title: r => r.subject || r.id },
   project:     { file: view.projects,    name: 'ProjectCard',     collection: 'projects',         noun: 'project',         title: r => r.name },
   change:      { file: view.changes,     name: 'ChangeCard',      collection: 'changes',          noun: 'change',          title: r => r.key || r.id },
