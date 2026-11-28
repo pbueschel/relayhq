@@ -169,7 +169,8 @@ const ROUTES = [
      not the board behind it. "The work beneath" heads the block that merges
      subtasks and checks and exists nowhere else in the module. */
   ['#/projects/prj-mobile-release/list/tsk-mob-01', 'The work beneath'],
-  ['#/approvals',   'Approvals'],
+  ['#/workspace/approvals', 'Approvals'],
+  ['#/approvals',   'Approvals'],          // the old address forwards into My Workspace
   ['#/changes',     'Changes'],
   /* THE CHANGE RECORD IS A POP-UP CARD. It was the last three-panel record page
      in the app — a full-page takeover whose body was `@3xl:grid-cols-3`. The
@@ -179,9 +180,17 @@ const ROUTES = [
   ['#/changes/list/chg-1046', 'What is changing'],
   ['#/problems',    'Problems'],
   ['#/catalog',     'Catalog'],
-  ['#/knowledge',   'Knowledge'],
-  ['#/learning',    'Learning'],
-  ['#/forms',       'Forms'],
+  ['#/library/knowledge', '31 atoms'],
+  ['#/library/knowledge?card=knowledge:kb-reset-password', 'one atom, never a copy'],
+  ['#/knowledge',   'Library'],            // the old address forwards into Library
+  ['#/library/courses', 'Library'],
+  ['#/library/curricula', 'Library'],
+  ['#/library/learners', 'Library'],
+  ['#/learning',    'Library'],            // the old address forwards into Library
+  ['#/library/forms', '38 request forms'],
+  ['#/library/forms?card=form:sf-report-signin', 'As a requester sees it'],
+  ['#/library/forms?card=portalform:form-employee-help', 'What a visitor meets'],
+  ['#/catalog/services', 'Products & Services'],
   ['#/rules',       'Business Rules'],
   ['#/automations', 'Automations'],
   ['#/assets',      'Assets'],

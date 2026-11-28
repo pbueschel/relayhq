@@ -213,7 +213,7 @@ const FLOOR = 120;
 /* `#/proposals/sellable/...` earns its place: it is the one header in the app
  * whose band 2 carries a company chooser as well as the scoped search, so it
  * has the most to fit and the most to lose at 1024. */
-const ROUTES = ['#/workspace', '#/assets', '#/approvals', '#/knowledge', '#/companies', '#/proposals',
+const ROUTES = ['#/workspace', '#/assets', '#/workspace/approvals', '#/library/knowledge', '#/library/forms', '#/library/courses', '#/catalog/services', '#/companies', '#/proposals',
   '#/proposals/sellable/org-halcyon', '#/catalog/org-halcyon', '#/catalog', '#/catalog/release',
   /* A project's band 1 carries the most trailing content in the app — a member
      stack, a curriculum, a grant that constrains, the effort roll-up, a back

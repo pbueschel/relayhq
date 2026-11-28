@@ -59,10 +59,10 @@ const VIEWS = {
 /**
  * Sidebar structure — every item is a place where things are listed.
  *
- * Phase 3 (audit 2026-11-27, R5) folds seventeen items toward nine. A module
- * leaves this list in the same change that gives it its new home, never before:
- * Approvals when My Workspace hosts its card, Knowledge + Learning + Forms when
- * Library exists, Service Catalog when Products & Services has its Services menu.
+ * Phase 3 (audit 2026-11-27, R5) folded seventeen items to nine: Approvals is a
+ * menu of My Workspace; Knowledge, Learning and Forms are Library; Service Catalog
+ * is the Services menu of Products & Services. Their old sections stay routable
+ * (VIEWS below) only as forwarders, so an old link still lands.
  *
  * `when: 'multiCompany'` hides a group in the single-company evaluation build
  * (src/lib/tenancy.js). The modules stay routable for the gates that prove them.
@@ -78,7 +78,6 @@ export const NAV_GROUPS = [
   {
     label: 'Service',
     items: [
-      { id: 'approvals', label: 'Approvals', icon: Stamp,         accent: 'amber', tint: 'rules' },
       { id: 'changes',   label: 'Changes',   icon: GitBranch,     accent: 'orange', tint: 'rules' },
       { id: 'problems',  label: 'Problems',  icon: AlertOctagon,  accent: 'fuchsia', tint: 'rules' },
       { id: 'assets',    label: 'Assets',    icon: Server,        accent: 'cyan', tint: 'assets' },
@@ -98,11 +97,8 @@ export const NAV_GROUPS = [
   {
     label: 'Content',
     items: [
-      { id: 'catalog',   label: 'Products & Services', icon: Package,        accent: 'amber', tint: 'catalog' },
-      { id: 'servicecatalog', label: 'Service Catalog', icon: ShoppingBag,   accent: 'amber', tint: 'catalog' },
-      { id: 'knowledge', label: 'Knowledge',           icon: BookOpen,       accent: 'blue', tint: 'knowledge' },
-      { id: 'learning',  label: 'Learning',            icon: GraduationCap,  accent: 'indigo', tint: 'learning' },
-      { id: 'forms',     label: 'Forms',               icon: FileText,       accent: 'purple', tint: 'catalog' },
+      { id: 'catalog', label: 'Products & Services', icon: Package,  accent: 'amber', tint: 'catalog' },
+      { id: 'library', label: 'Library',             icon: BookOpen, accent: 'blue',  tint: 'knowledge' },
     ],
   },
   {

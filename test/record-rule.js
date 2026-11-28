@@ -26,29 +26,35 @@ export const MAX_CLICKS = 3;
  * the module means a page replaced the list.
  */
 export const RECORD_MODULES = {
-  workspace:      { list: '#/workspace',      path: ['Quarterly access review export'] },
-  projects:       { list: '#/projects',       path: ['Retire legacy API keys'] },
-  approvals:      { list: '#/approvals',      path: ['TKT-4814'] },
-  changes:        { list: '#/changes',        path: ['CHG-1046'] },
-  problems:       { list: '#/problems',       path: ['PRB-202'] },
-  companies:      { list: '#/companies',      path: ['Halcyon Clinical'] },
-  proposals:      { list: '#/proposals',      path: ['PRO-1001'] },
-  servicecatalog: { list: '#/servicecatalog', path: ['New laptop'] },
-  knowledge:      { list: '#/knowledge',      path: ['Reset your Northwind password'] },
-  learning:       { list: '#/learning',       path: ['Support Agent'] },
-  forms:          { list: '#/forms',          path: ['Employee Help Centre'] },
-  rules:          { list: '#/rules',          path: ['IT Support'] },
-  assets:         { list: '#/assets',         path: ['NW-LT-0142'] },
-  portal:         { list: '#/portal',         path: ['TKT-4823'] },
+  workspace:      { list: '#/workspace',         path: ['Quarterly access review export'] },
+  projects:       { list: '#/projects',          path: ['Retire legacy API keys'] },
+  changes:        { list: '#/changes',           path: ['CHG-1046'] },
+  problems:       { list: '#/problems',          path: ['PRB-202'] },
+  companies:      { list: '#/companies',         path: ['Halcyon Clinical'] },
+  proposals:      { list: '#/proposals',         path: ['PRO-1001'] },
+  library:        { list: '#/library/knowledge', path: ['Reset your Northwind password'] },
+  rules:          { list: '#/rules',             path: ['IT Support'] },
+  assets:         { list: '#/assets',            path: ['NW-LT-0142'] },
+  portal:         { list: '#/portal',            path: ['TKT-4823'] },
 };
 
 /**
- * Extra probes inside a module — a second tab, a nested record — held to the
+ * Extra probes inside a module — a second menu, a nested record — held to the
  * same rule. Keyed `module:what`.
+ *
+ * Since phase 3 (2026-11-28) Approvals is a menu of My Workspace, Knowledge,
+ * Learning and Forms are menus of Library, and Service Catalog is the Services
+ * menu of Products & Services — so what were modules here are probes now. The
+ * Products & Services TREE is the exception Phil granted; its Services menu is
+ * an ordinary list and is held.
  */
 export const EXTRA_PROBES = {
-  'forms:request-form': { list: '#/forms', path: ['Request forms', 'Report a sign-in problem'] },
-  'learning:course':    { list: '#/learning', path: ['Courses', 'Support Foundations'] },
+  'workspace:approval':   { list: '#/workspace/approvals', path: ['TKT-4814'] },
+  'library:request-form': { list: '#/library/forms',       path: ['Report a sign-in problem'] },
+  'library:portal':       { list: '#/library/forms',       path: ['Portals', 'Employee Help Centre'] },
+  'library:course':       { list: '#/library/courses',     path: ['Support Foundations'] },
+  'library:curriculum':   { list: '#/library/curricula',   path: ['Support Agent'] },
+  'catalog:service':      { list: '#/catalog/services',    path: ['New laptop'] },
 };
 
 /** Granted by Phil. Never add one without his say-so. */
@@ -73,10 +79,4 @@ export const EXCEPTIONS = {
  * until it is removed from this list — so a fix cannot land without the ratchet
  * tightening. Never add to this list to get a new screen past the gate.
  */
-export const KNOWN_VIOLATIONS = {
-  knowledge:            'W15.2',
-  learning:             'W15.3',
-  'learning:course':    'W15.3',
-  forms:                'W15.4',
-  'forms:request-form': 'W15.4',
-};
+export const KNOWN_VIOLATIONS = {};
