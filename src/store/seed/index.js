@@ -8,6 +8,7 @@
 
 import { emptyState } from '../schema.js';
 import { CURRENT_USER, AGENTS, DIRECTORY, CONTACTS, ORGANIZATIONS, JOB_FUNCTIONS } from './people.js';
+import { IDENTITY_PROVIDERS, IDENTITY_CHANGES, SYNC_RUNS, PEOPLE_IMPORTS } from './identity.js';
 import { SELF_ORG_ID, stampOrgIds } from './companies.js';
 import { PROPOSALS } from './proposals.js';
 import { CHILD_NODES } from './childnodes.js';
@@ -34,6 +35,14 @@ export function buildSeed() {
   s.contacts = CONTACTS;
   s.organizations = ORGANIZATIONS;
   s.jobFunctions = JOB_FUNCTIONS;
+
+  /* Where people come from. Every person row already carries its own source;
+   * these are the provider, the changes waiting at it, the sync log and the
+   * bulk imports those rows point at. Nothing here reaches a network. */
+  s.identityProviders = IDENTITY_PROVIDERS;
+  s.identityChanges = IDENTITY_CHANGES;
+  s.syncRuns = SYNC_RUNS;
+  s.peopleImports = PEOPLE_IMPORTS;
 
   s.catalog = CATALOG;
   s.knowledge = KNOWLEDGE;

@@ -10,19 +10,122 @@
  *
  * The demo company is Northwind Systems, a mid-size SaaS company that runs
  * RelayHQ for both its own employees and its customers.
+ *
+ * A PERSON IS A RECORD (2026-11-28), and a record says where it came from.
+ * Every row below is stamped by `provenance()` with a `status` and a `source`
+ * — entered by hand, bulk-imported, or synced from an identity provider — plus
+ * the import or the provider it points at. The table that decides it is at the
+ * foot of this file; the provider and the imports themselves are in identity.js.
  */
 
-export const CURRENT_USER = {
+import { IDP, IMP } from './ids.js';
+
+/* ------------------------------------------------------------------ *
+ * WHERE EACH PERSON'S RECORD CAME FROM
+ *
+ * Phil, 2026-11-28: a person's card shows "the information that has been
+ * manually/bulk imported or synced over from an IDP". So every person carries:
+ *
+ *   status      'active' | 'suspended' | 'deprovisioned'
+ *   source      'manual' | 'import' | 'idp' — who keeps the record NOW
+ *   createdAt   when the record first existed here
+ *   createdById who typed it in, when it was entered by hand
+ *   importId    the bulk import it arrived in (kept after a directory takes over)
+ *   idpId       the identity provider it is synced from
+ *   externalId  that provider's own id for the person
+ *   linkedAt    when the provider first claimed the record
+ *   syncedAt    the last sync that confirmed it
+ *
+ * THE HISTORY THESE ROWS TELL, so the three sources are not decoration. The
+ * desk opened in 2021 with a roster file: fifteen people, one import. Priya
+ * Raman was typed in a year later. In March 2026 the staff directory was
+ * connected, and the first sync MATCHED the thirteen roster people who work in
+ * RelayHQ — agents, the admin, the managers — by email and took them over: they
+ * keep `importId` as their origin and gain an `idpId` as their keeper. Sarah
+ * Johnson and Tom Alvarez raise requests but are not in a group the directory
+ * provisions, so they are still exactly as the roster left them. Sam Whitfield
+ * joined after the connection and was CREATED by a sync; he has no import.
+ *
+ * Customers have no directory behind them. Four contacts were typed in by the
+ * person who brought their company on; two arrived in a file of customers'
+ * administrators.
+ *
+ * This sits ABOVE the rosters because they are stamped as the module loads.
+ * ------------------------------------------------------------------ */
+
+/** The day the directory was connected and the first sync matched people by email. */
+export const DIRECTORY_LINKED_AT = '2026-03-02T10:15:00';
+/** The day a sync created Sam Whitfield — the one seeded person the directory made. */
+export const SAM_CREATED_AT = '2026-07-27T06:00:00';
+/** The last scheduled sync before the demo clock. Every synced person was confirmed by it. */
+export const LAST_SYNC_AT = '2026-08-16T06:00:00';
+
+/** The staff directory's own id for each person it provisions. */
+const EXTERNAL_ID = {
+  'usr-admin': 'nwd-00102', 'usr-emma': 'nwd-00104', 'usr-james': 'nwd-00109',
+  'usr-patti': 'nwd-00277', 'usr-mike': 'nwd-00118', 'usr-lisa': 'nwd-00131',
+  'usr-devon': 'nwd-00163', 'usr-nadia': 'nwd-00164', 'usr-sam': 'nwd-00412',
+  'usr-michael': 'nwd-00170', 'usr-linda': 'nwd-00214', 'usr-robert': 'nwd-00172',
+  'usr-david': 'nwd-00121', 'usr-jen': 'nwd-00119',
+};
+
+/** People typed in, one at a time: when, and by whom. */
+const ENTERED_BY_HAND = {
+  'usr-priya': { at: '2022-07-25', byId: 'usr-emma' },
+  'con-1': { at: '2023-04-11', byId: 'usr-lisa' },
+  'con-3': { at: '2024-09-02', byId: 'usr-devon' },
+  'con-4': { at: '2022-01-20', byId: 'usr-lisa' },
+  'con-6': { at: '2026-02-14', byId: 'usr-admin' },
+};
+
+/** People who arrived in a file. The import rows themselves are in identity.js. */
+const ROSTER = { importId: IMP.STAFF_ROSTER, at: '2021-09-06' };
+const ADMINS = { importId: IMP.CUSTOMER_ADMINS, at: '2025-10-07' };
+const IMPORTED_IN = {
+  'usr-admin': ROSTER, 'usr-emma': ROSTER, 'usr-james': ROSTER, 'usr-patti': ROSTER,
+  'usr-mike': ROSTER, 'usr-lisa': ROSTER, 'usr-devon': ROSTER, 'usr-nadia': ROSTER,
+  'usr-michael': ROSTER, 'usr-linda': ROSTER, 'usr-robert': ROSTER, 'usr-david': ROSTER,
+  'usr-jen': ROSTER, 'usr-sarah': ROSTER, 'usr-tom': ROSTER,
+  'con-2': ADMINS, 'con-5': ADMINS,
+};
+
+/** Work numbers on record for staff. Most have none — it is a field RelayHQ keeps. */
+const STAFF_PHONE = { 'usr-priya': '+1 (512) 555-0143', 'usr-tom': '+1 (415) 555-0107' };
+
+/** Stamp one person with their status and where their record came from. */
+function provenance(person) {
+  const id = person.id;
+  const externalId = EXTERNAL_ID[id] || null;
+  const hand = ENTERED_BY_HAND[id] || null;
+  const file = IMPORTED_IN[id] || null;
+  const linkedAt = !externalId ? null : (file ? DIRECTORY_LINKED_AT : SAM_CREATED_AT);
+  return {
+    ...person,
+    phone: person.phone ?? STAFF_PHONE[id] ?? null,
+    status: 'active',
+    source: externalId ? 'idp' : file ? 'import' : 'manual',
+    createdAt: file?.at || hand?.at || (linkedAt ? linkedAt.slice(0, 10) : null),
+    createdById: hand?.byId || null,
+    importId: file?.importId || null,
+    idpId: externalId ? IDP.NORTHWIND : null,
+    externalId,
+    linkedAt,
+    syncedAt: externalId ? LAST_SYNC_AT : null,
+    notes: '',
+  };
+}
+
+export const CURRENT_USER = provenance({
   id: 'usr-admin',
   name: 'Alex Rivera',
   email: 'alex.rivera@northwind.example',
   title: 'Service Operations Lead',
   department: 'Operations',
   role: 'admin',
-};
+});
 
 /** Staff who can be assigned work. */
-export const AGENTS = [
+const AGENT_ROWS = [
   { id: 'usr-admin',  name: 'Alex Rivera',     email: 'alex.rivera@northwind.example',  title: 'Service Operations Lead', department: 'Operations', role: 'admin',   jobFunction: 'service-ops' },
   { id: 'usr-emma',   name: 'Emma Williams',   email: 'emma.w@northwind.example',       title: 'IT Manager',              department: 'IT',         role: 'agent',   jobFunction: 'it-support' },
   { id: 'usr-james',  name: 'James Brown',     email: 'james.b@northwind.example',      title: 'Procurement Specialist',  department: 'Operations', role: 'agent',   jobFunction: 'procurement' },
@@ -38,6 +141,10 @@ export const AGENTS = [
   { id: 'usr-david',  name: 'David Wong',      email: 'david.w@northwind.example',      title: 'VP Marketing',            department: 'Marketing',  role: 'manager', jobFunction: 'marketing' },
   { id: 'usr-jen',    name: 'Jennifer Lopez',  email: 'jennifer.l@northwind.example',   title: 'Creative Director',       department: 'Product',    role: 'manager', jobFunction: 'product' },
 ];
+
+/* `agents` and `directory` hold the SAME person twice (test/smoke.js asserts the
+ * overlap), so both are stamped by the same function and cannot disagree. */
+export const AGENTS = AGENT_ROWS.map(provenance);
 
 /** Reporting lines. A lookup so the roster above stays readable. */
 const MANAGERS = {
@@ -71,11 +178,11 @@ const LOCATION_OF = {
  * against — the single most common dynamic approver in every ITSM product.
  */
 export const DIRECTORY = [
-  ...AGENTS.map(a => ({ ...a, kind: 'employee' })),
+  ...AGENT_ROWS.map(a => ({ ...a, kind: 'employee' })),
   { id: 'usr-sarah', name: 'Sarah Johnson', email: 'sarah.j@northwind.example', title: 'Senior Marketing Manager', department: 'Marketing', kind: 'employee', jobFunction: 'marketing' },
   { id: 'usr-tom',   name: 'Tom Alvarez',   email: 'tom.a@northwind.example',   title: 'Account Executive',        department: 'Sales',     kind: 'employee', jobFunction: 'sales' },
   { id: 'usr-priya', name: 'Priya Raman',   email: 'priya.r@northwind.example', title: 'Engineer',                 department: 'Product',   kind: 'employee', jobFunction: 'product' },
-].map(p => ({
+].map(p => provenance({
   ...p,
   managerId: MANAGERS[p.id] || null,
   locationId: LOCATION_OF[p.id] || 'loc-chi',
@@ -272,7 +379,7 @@ export function childrenOf(parentId) {
   return ORGANIZATIONS.filter(o => o.parentId === parentId);
 }
 
-export const CONTACTS = [
+const CONTACT_ROWS = [
   { id: 'con-1', name: 'Dana Whitmore',  email: 'dana.w@lumenretail.example',   orgId: 'org-lumen',    title: 'IT Director',        phone: '+1 (312) 555-0148', vip: true,  timezone: 'CST' },
   { id: 'con-2', name: 'Ravi Menon',     email: 'ravi.m@lumenretail.example',   orgId: 'org-lumen',    title: 'Store Systems Lead', phone: '+1 (312) 555-0192', vip: false, timezone: 'CST' },
   { id: 'con-3', name: 'Beatriz Salas',  email: 'bea.s@parkwaylog.example',     orgId: 'org-parkway',  title: 'Operations Manager', phone: '+1 (214) 555-0110', vip: false, timezone: 'CST' },
@@ -280,6 +387,8 @@ export const CONTACTS = [
   { id: 'con-5', name: 'Mei Tanaka',     email: 'mei.t@halcyonclinical.example',    orgId: 'org-halcyon',    title: 'Clinical Systems',   phone: '+1 (617) 555-0133', vip: false, timezone: 'EST' },
   { id: 'con-6', name: 'Cole Brennan',   email: 'cole@fernbrook.example',       orgId: 'org-fernbrook',title: 'Founder',            phone: '+1 (503) 555-0125', vip: false, timezone: 'PST' },
 ];
+
+export const CONTACTS = CONTACT_ROWS.map(provenance);
 
 export function contactById(id) {
   return CONTACTS.find(c => c.id === id) || null;

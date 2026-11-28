@@ -383,6 +383,23 @@ export const CON = {
 };
 
 /* ------------------------------------------------------------------ *
+ * Identity — where a person's record came from.
+ *
+ * A person is entered by hand, arrives in a bulk import, or is synced from an
+ * identity provider. The provider and the imports are records in identity.js,
+ * and every person in people.js points at the one it came from, so both ids
+ * cross a domain and belong here (hard rule 6).
+ * ------------------------------------------------------------------ */
+export const IDP = {
+  NORTHWIND: 'idp-northwind',   // "Northwind directory" — the staff directory, SAML + SCIM
+};
+
+export const IMP = {
+  STAFF_ROSTER:    'imp-staff-roster',     // the roster the desk opened with
+  CUSTOMER_ADMINS: 'imp-customer-admins',  // customers' administrators, added in one file
+};
+
+/* ------------------------------------------------------------------ *
  * Asset MODELS and software LICENCES.
  *
  * These are cross-domain now: a service-request subform declares the hardware
