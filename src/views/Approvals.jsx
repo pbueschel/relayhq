@@ -1914,7 +1914,7 @@ function standingSentence(request, meId, people) {
     return {
       hue: mineAlready.verdict === 'approved' ? 'emerald' : 'red',
       icon: CheckCheck,
-      text: `You already ${mineAlready.verdict} this stage · it still needs ${stageNeed(stage)} of ${stage.approverIds.length}`,
+      text: `You already ${mineAlready.verdict} this stage · it still needs ${stageNeed(stage)} of its ${stage.approverIds.length} approvers`,
     };
   }
   const waiting = (stage?.approverIds || []).map(id => people.get(id)?.name || id).join(', ') || 'nobody';
