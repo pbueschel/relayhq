@@ -5,9 +5,10 @@ import {
   MousePointerClick, GitBranch, Shuffle, Merge, Filter, Timer, Repeat, Flag, Tag, Bell,
   CheckSquare, Monitor, MessageSquare, Globe, Braces, Code, CircleSlash, StickyNote,
   X, AlertCircle, Check, ChevronDown, ChevronUp, History, Zap, Layers, Circle, Split,
+  ArrowUpRight, Undo2, FileText, Hourglass,
 } from 'lucide-react';
 import {
-  useTheme, cx, ICON, DENSITY, statusMeta, priorityMeta,
+  useTheme, cx, ICON, DENSITY, statusMeta, priorityMeta, entityHue,
   Button, IconButton, IconTile, Chip, ChipGroup, StatusPill, Avatar,
   EmptyState, Card, Section, GroupLabel, ListRow, Banner, Divider,
   Field, Input, Textarea, Select, Checkbox, Toggle, TileGroup, SearchInput,
@@ -15,9 +16,11 @@ import {
   SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
-import { useStore, patchIn, addTo, removeFrom, uid, NOW } from '@/store/store.js';
+import { useStore, getState, patchIn, addTo, removeFrom, setCollection, uid, NOW, nowISO } from '@/store/store.js';
 import { Q, USR } from '@/store/seed/ids.js';
-import { navigate } from '@/lib/router.js';
+import { navigate, openCard, useRoute } from '@/lib/router.js';
+import { CARD_KINDS, findRecord } from '@/cards/registry.js';
+import { CardMissing } from '@/cards/CardHost.jsx';
 import {
   FIELDS, FIELD_BY_ID, OPERATORS, ALL_OPERATORS, operatorsFor, fieldLabel,
   isNullary, evaluate, summarize, readPath, defaultRowFor, emptyGroup, countRows,
@@ -43,6 +46,19 @@ import {
  * approvals, create tasks and enrol people in courses. That is the point: one
  * automation spans internal service management, external customer service and
  * training, because they are one substrate.
+ *
+ * ONE NAME FOR ONE THING (navigation audit, 2026-11-27). The module is
+ * Automations; the thing you build in it is a WORKFLOW; one firing of a
+ * workflow is a RUN; a workflow is Active or PAUSED; the button that opens the
+ * node palette says ADD NODE. The screen used to say "automation" and
+ * "workflow", "run" and "execution", "Paused" and "Disabled", and three
+ * different things on the three palette buttons. (A NODE can still be
+ * disabled — that is a different object in a different state.)
+ *
+ * THE CANVAS IS A PAGE, A RUN IS A RECORD. The canvas is the exception Phil
+ * granted on 2026-10-26 and it lives at #/automations/flow/<id>. A run is held
+ * to the rule like every other record: it opens as `RunCard` over whatever page
+ * you are on, with openCard('run', id).
  */
 
 /* ==================================================================== *
@@ -186,7 +202,7 @@ const NODE_TYPES = {
     outputs: () => MAIN_OUT,
     describe: () => 'Runs when triggered by hand',
     fields: [],
-    output: () => ({ manual: { startedBy: 'Alex Rivera' } }),
+    output: () => ({ manual: { startedBy: currentUserName() } }),
   },
 
   /* ---------------- logic ---------------- */
@@ -196,7 +212,7 @@ const NODE_TYPES = {
     outputs: () => [{ id: 'true', label: 'true', hue: 'emerald' }, { id: 'false', label: 'false', hue: 'red' }],
     describe: (n) => summarize(n.config?.conditions),
     fields: [{ key: 'conditions', label: 'Conditions', type: 'conditions' }],
-    output: (n, ctx) => ({ matched: evaluate(n.config?.conditions, ctx), ...pick(ctx, ['ticket', 'org', 'answers']) }),
+    output: (n, ctx) => ({ matched: evaluate(n.config?.conditions, ctx) }),
   },
   'logic.switch': {
     label: 'Switch', category: 'logic', icon: Shuffle, hue: 'violet',
@@ -262,7 +278,7 @@ const NODE_TYPES = {
       { key: 'assigneeId', label: 'Assign to', type: 'ref', from: 'people' },
       { key: 'note', label: 'Internal note', type: 'textarea' },
     ],
-    output: (n, ctx) => ({ ticket: { key: ctx?.ticket?.key || 'TIC-0000', queueId: n.config?.queueId || Q.GENERAL, assigneeId: n.config?.assigneeId || null } }),
+    output: (n) => ({ ticket: { queueId: n.config?.queueId || Q.GENERAL, assigneeId: n.config?.assigneeId || null } }),
   },
   'action.setPriority': {
     label: 'Set Priority', category: 'action', icon: Flag, hue: 'orange',
@@ -273,7 +289,7 @@ const NODE_TYPES = {
       { key: 'priority', label: 'Priority', type: 'select', options: ['urgent', 'high', 'medium', 'low'] },
       { key: 'reason', label: 'Reason', type: 'text' },
     ],
-    output: (n, ctx) => ({ ticket: { key: ctx?.ticket?.key || 'TIC-0000', priority: n.config?.priority || 'medium' } }),
+    output: (n, ctx) => ({ ticket: { priority: n.config?.priority || 'medium' }, reason: resolveExpr(n.config?.reason, ctx) || undefined }),
   },
   'action.addLabel': {
     label: 'Add Label', category: 'action', icon: Tag, hue: 'purple',
@@ -281,7 +297,7 @@ const NODE_TYPES = {
     outputs: () => MAIN_OUT,
     describe: (n) => listValues(n.config?.labels, 'No labels set'),
     fields: [{ key: 'labels', label: 'Labels', type: 'tags' }],
-    output: (n, ctx) => ({ ticket: { key: ctx?.ticket?.key || 'TIC-0000', labels: [...(ctx?.ticket?.labels || []), ...(n.config?.labels || [])] } }),
+    output: (n, ctx) => ({ ticket: { labels: [...(ctx?.ticket?.labels || []), ...(n.config?.labels || [])] } }),
   },
   'action.notify': {
     label: 'Send Notification', category: 'action', icon: Bell, hue: 'sky',
@@ -294,7 +310,15 @@ const NODE_TYPES = {
       { key: 'subject', label: 'Subject', type: 'text', expr: true },
       { key: 'message', label: 'Message', type: 'textarea', expr: true },
     ],
-    output: (n) => ({ notification: { channel: n.config?.channel || 'email', to: n.config?.target || '', delivered: true } }),
+    output: (n, ctx) => ({
+      notification: {
+        channel: n.config?.channel || 'email',
+        to: resolveExpr(n.config?.target, ctx) || '',
+        subject: resolveExpr(n.config?.subject, ctx) || undefined,
+        message: resolveExpr(n.config?.message, ctx) || undefined,
+        delivered: true,
+      },
+    }),
   },
   'action.startApproval': {
     label: 'Start Approval', category: 'action', icon: Stamp, hue: 'amber',
@@ -321,7 +345,7 @@ const NODE_TYPES = {
       { key: 'dueDays', label: 'Due in (days)', type: 'number' },
       { key: 'priority', label: 'Priority', type: 'select', options: ['urgent', 'high', 'medium', 'low'] },
     ],
-    output: (n) => ({ task: { title: renderExpr(n.config?.title) || 'Untitled task', queueId: n.config?.queueId || Q.GENERAL, dueInDays: n.config?.dueDays ?? 7 } }),
+    output: (n, ctx) => ({ task: { title: resolveExpr(n.config?.title, ctx) || 'Untitled task', queueId: n.config?.queueId || Q.GENERAL, dueInDays: n.config?.dueDays ?? 7 } }),
   },
   'action.updateAsset': {
     label: 'Update Asset', category: 'action', icon: Monitor, hue: 'cyan',
@@ -333,7 +357,7 @@ const NODE_TYPES = {
       { key: 'field', label: 'Field', type: 'select', options: ['status', 'assignedToId', 'locationId', 'renewalDate'] },
       { key: 'value', label: 'Value', type: 'text', expr: true },
     ],
-    output: (n) => ({ asset: { field: n.config?.field || 'status', value: renderExpr(n.config?.value) || 'updated' } }),
+    output: (n, ctx) => ({ asset: { field: n.config?.field || 'status', value: resolveExpr(n.config?.value, ctx) || 'updated' } }),
   },
   'action.enrollCourse': {
     label: 'Enroll In Course', category: 'action', icon: GraduationCap, hue: 'indigo',
@@ -357,7 +381,7 @@ const NODE_TYPES = {
       { key: 'visibility', label: 'Visibility', type: 'select', options: ['internal', 'public'] },
       { key: 'body', label: 'Comment', type: 'textarea', expr: true },
     ],
-    output: (n) => ({ comment: { visibility: n.config?.visibility || 'internal', body: renderExpr(n.config?.body) || '' } }),
+    output: (n, ctx) => ({ comment: { visibility: n.config?.visibility || 'internal', body: resolveExpr(n.config?.body, ctx) || '' } }),
   },
   'action.http': {
     label: 'HTTP Request', category: 'action', icon: Globe, hue: 'green',
@@ -382,9 +406,9 @@ const NODE_TYPES = {
       { key: 'fields', label: 'Fields', type: 'kv' },
       { key: 'keepOnly', label: 'Keep only these fields', type: 'toggle' },
     ],
-    output: (n) => {
+    output: (n, ctx) => {
       const out = {};
-      for (const f of n.config?.fields || []) if (f && f.name) out[f.name] = renderExpr(f.value);
+      for (const f of n.config?.fields || []) if (f && f.name) out[f.name] = resolveExpr(f.value, ctx);
       return { set: out };
     },
   },
@@ -517,6 +541,22 @@ function renderExpr(value) {
   return value.replace(/\{\{\s*([^{}]*?)\s*\}\}/g, (_, inner) => `‹${String(inner).replace(/^\$json\./, '')}›`);
 }
 
+/**
+ * Fill an expression in from the item, for a RUN. The settings pane previews a
+ * template symbolically ("‹asset.name›") because there is no item yet; a step
+ * that has run was handed one, so what it returned says the actual name. A
+ * path the item does not carry, and anything outside `$json`, stays symbolic.
+ */
+function resolveExpr(value, item) {
+  if (typeof value !== 'string') return value;
+  return value.replace(/\{\{\s*([^{}]*?)\s*\}\}/g, (_, inner) => {
+    const raw = String(inner);
+    const path = raw.replace(/^\$json\./, '');
+    const hit = raw.startsWith('$json.') ? readPath(item, path) : undefined;
+    return hit === undefined || hit === null || typeof hit === 'object' ? `‹${path}›` : String(hit);
+  });
+}
+
 function shortUrl(url) {
   const s = String(url || '');
   if (!s) return 'no URL set';
@@ -557,6 +597,79 @@ function clockTime(iso) {
 function clamp(n, lo, hi) {
   return Math.min(hi, Math.max(lo, n));
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "16 Aug, 08:41" — the day and the minute a run started, without the year. */
+function stampOf(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'an unknown time';
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}, ${clockTime(iso)}`;
+}
+
+function joinDots(parts) {
+  return parts.filter(Boolean).join(' · ');
+}
+
+/** Whoever is signed in — a run started by hand is theirs. */
+function currentUserName() {
+  return getState().currentUser?.name || 'an agent';
+}
+
+function isPlain(v) {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
+/** What an item looks like once a node's return value has been laid over it. */
+function overlay(base, patch) {
+  const out = { ...(base || {}) };
+  for (const [k, v] of Object.entries(patch || {})) {
+    if (v === undefined) continue;
+    out[k] = isPlain(v) && isPlain(out[k]) ? overlay(out[k], v) : v;
+  }
+  return out;
+}
+
+/**
+ * JSON, but a small object or list stays on ONE line. `JSON.stringify(v, null, 2)`
+ * spends a line on every key, which turned a five-field ticket into a column a
+ * reader has to scroll; a run card prints a dozen of these.
+ *
+ * `width` is the longest line a pane of the run card shows without wrapping.
+ * A nested value is kept on its line only if the WHOLE line — indent, key and
+ * value — fits; one that wraps anyway is worse than one that was expanded.
+ */
+function compactJson(value, indent = 0, width = 58, lead = 0) {
+  if (value === undefined) return 'undefined';
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  const list = Array.isArray(value);
+  const entries = list ? value.map(v => [null, v]) : Object.entries(value).filter(([, v]) => v !== undefined);
+  if (!entries.length) return list ? '[]' : '{}';
+  const key = (k) => (k === null ? '' : `${JSON.stringify(k)}: `);
+  if (indent > 0) {
+    const parts = entries.map(([k, v]) => key(k) + oneLine(v));
+    const flat = list ? `[${parts.join(', ')}]` : `{ ${parts.join(', ')} }`;
+    // +1 for the comma that follows it.
+    if (indent * 2 + lead + flat.length + 1 <= width) return flat;
+  }
+  const pad = '  '.repeat(indent);
+  const inner = entries
+    .map(([k, v]) => `${pad}  ${key(k)}${compactJson(v, indent + 1, width, key(k).length)}`)
+    .join(',\n');
+  return list ? `[\n${inner}\n${pad}]` : `{\n${inner}\n${pad}}`;
+}
+
+/** A value on a single line, spaced so it still reads as key: value pairs. */
+function oneLine(value) {
+  if (value === undefined) return 'undefined';
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return value.length ? `[${value.map(oneLine).join(', ')}]` : '[]';
+  const entries = Object.entries(value).filter(([, v]) => v !== undefined);
+  return entries.length ? `{ ${entries.map(([k, v]) => `${JSON.stringify(k)}: ${oneLine(v)}`).join(', ')} }` : '{}';
+}
+
+/** A visible keyboard focus for the controls this file draws by hand. */
+const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-500';
 
 /**
  * Capture the pointer on the canvas root so a fast drag that leaves the pane
@@ -614,12 +727,98 @@ function describeNode(node, lookup) {
 }
 
 /* ==================================================================== *
+ * Names are links
+ *
+ * A node names a queue, an approval policy, a course, a curriculum or a request
+ * form; a run names the ticket or the licence it acted on. Each of those is a
+ * record with a card of its own, so wherever this module prints one it prints a
+ * link that opens the card over the page you are on. The module used to have no
+ * outbound edge at all: every name was a value in a select or a word in a
+ * sentence. People stay text — a person has no card.
+ * ==================================================================== */
+
+/** Which card a `ref` field's pick list opens. `people` is absent on purpose. */
+const REF_KIND = {
+  queues: 'queue',
+  policies: 'policy',
+  courses: 'course',
+  curricula: 'curriculum',
+  subforms: 'form',
+};
+
+/** The config keys that name a record, and the kind of record each one names. */
+const NAMED_BY_NODE = [
+  ['queueId', 'queue'],
+  ['policyId', 'policy'],
+  ['courseId', 'course'],
+  ['curriculumId', 'curriculum'],
+  ['subformId', 'form'],
+];
+
+/** The records a node names right now — frozen onto a step when the node runs. */
+function refsOfNode(node) {
+  return NAMED_BY_NODE
+    .filter(([key]) => node?.config?.[key])
+    .map(([key, kind]) => ({ kind, id: node.config[key] }));
+}
+
+/** How a kind of record is drawn as a link: its entity colour and its mark. */
+const KIND_LOOK = {
+  ticket: { entity: 'ticket', icon: Inbox },
+  queue: { entity: 'queue', icon: Inbox },
+  policy: { entity: 'approval', icon: Stamp },
+  approval: { entity: 'approval', icon: Stamp },
+  course: { entity: 'course', icon: GraduationCap },
+  curriculum: { entity: 'curriculum', icon: GraduationCap },
+  form: { entity: 'subform', icon: FileText },
+  asset: { entity: 'hardware', icon: Monitor },
+};
+
+/** What to call a record on its link: "TKT-4805 · Bulk catalog import stalls…". */
+function recordLabel(state, kind, id) {
+  const rec = findRecord(state, kind, id);
+  if (!rec) return null;
+  const mark = rec.key || rec.assetTag || '';
+  const name = rec.title || rec.name || rec.product || rec.subject || '';
+  return mark && name ? `${mark} · ${name}` : (mark || name || id);
+}
+
+/**
+ * One named record, as a link that opens its card over the current page.
+ * A record that is no longer in the store is printed as plain text — a link
+ * that could only open "no such record" is worse than none.
+ */
+function RecordLink({ kind, id, prefix }) {
+  const { t, a } = useTheme();
+  const label = useStore(s => recordLabel(s, kind, id));
+  const look = KIND_LOOK[kind] || { entity: kind, icon: Circle };
+  const c = a(entityHue(look.entity));
+  const noun = CARD_KINDS[kind]?.noun || 'record';
+  const Glyph = look.icon;
+  if (!label) {
+    return <span className={cx('text-xs', t.textMuted)}>{id} (no longer here)</span>;
+  }
+  return (
+    <button
+      onClick={() => openCard(kind, id)}
+      title={`Open this ${noun}`}
+      className={cx('inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium max-w-full text-left transition-colors',
+        c.soft, c.softHover, c.fgOnSoft, FOCUS)}
+    >
+      <Glyph size={ICON.xs} className="flex-shrink-0" />
+      <span className="truncate">{prefix ? `${prefix} ${label}` : label}</span>
+      <ArrowUpRight size={ICON.xs} className="flex-shrink-0" />
+    </button>
+  );
+}
+
+/* ==================================================================== *
  * The run planner
  *
  * Pure: takes a graph and returns the ordered steps a run would produce.
- * IF and Filter nodes are evaluated with the real condition engine against the
- * automation's sample item, so the branch the demo takes is the branch the
- * rules actually select.
+ * IF and Switch nodes are evaluated with the real condition engine against the
+ * item as it reaches them — the workflow's sample with every upstream change
+ * laid over it — so the branch the demo takes is the branch the rules select.
  * ==================================================================== */
 
 function outgoing(connections, nodeId, ports) {
@@ -633,11 +832,23 @@ function hashMs(id) {
   return 80 + (h % 420);
 }
 
+/**
+ * EVERY STEP CARRIES WHAT IT WAS HANDED AND WHAT IT RETURNED. `input` is the
+ * item as it reached the node — the sample, with everything upstream already
+ * laid over it — and `output` is what the node returned. They are stored on the
+ * run when it is saved, which is what lets RunCard show a past step as what
+ * happened rather than as the node's settings today.
+ *
+ * A step is `success`, `error`, `skipped` (its branch was not taken, or it was
+ * disabled), `waiting` (it ran and is held), or `pending` (not reached, because
+ * something upstream is waiting).
+ */
 function planRun(automation, startId) {
   const all = (automation?.nodes || []).filter(n => n.type !== 'util.sticky');
   const byId = new Map(all.map(n => [n.id, n]));
   const conns = automation?.connections || [];
-  const ctx = automation?.sample || { __now: '2026-08-16T09:00:00' };
+  const { __now, ...sample } = automation?.sample || {};
+  const now = __now || '2026-08-16T09:00:00';
 
   const start = startId ? byId.get(startId) : all.find(n => categoryOf(n) === 'trigger');
   if (!start) {
@@ -646,22 +857,78 @@ function planRun(automation, startId) {
 
   const steps = [];
   const seen = new Set();
+  const left = new Map();      // nodeId → the item as it left that node
+  const held = new Set();      // nodes that ran and are waiting
   const queue = [{ id: start.id, items: 1 }];
   let stopped = false;
+  let deferrals = 0;
+
+  /** Can any of these nodes still run — is one reachable from what is queued? */
+  const stillComing = (targets) => {
+    const stack = queue.map(q => q.id).filter(id => !seen.has(id));
+    const walked = new Set(stack);
+    while (stack.length) {
+      const id = stack.pop();
+      if (targets.has(id)) return true;
+      for (const c of outgoing(conns, id)) {
+        if (walked.has(c.to) || seen.has(c.to)) continue;
+        walked.add(c.to);
+        stack.push(c.to);
+      }
+    }
+    return false;
+  };
 
   while (queue.length) {
     const cur = queue.shift();
     if (seen.has(cur.id)) continue;
     const node = byId.get(cur.id);
     if (!node) continue;
+
+    const inbound = [...new Set(conns.filter(c => c.to === node.id).map(c => c.from))];
+    const arrived = inbound.filter(id => left.has(id));
+
+    /* A MERGE WAITS FOR ITS BRANCHES. The walk is breadth-first, so a merge is
+     * reached as soon as its FIRST branch finishes; it goes back to the end of
+     * the queue while another branch is still on its way. It used to run at
+     * once, on half its input, ahead of the node feeding its other side. The
+     * counter stops two merges that wait on each other from trading places
+     * for ever. */
+    const merging = node.type === 'logic.merge' && node.id !== start.id && arrived.length < inbound.length;
+    if (merging && deferrals <= queue.length && stillComing(new Set(inbound.filter(id => !left.has(id))))) {
+      deferrals += 1;
+      queue.push(cur);
+      continue;
+    }
+    deferrals = 0;
     seen.add(cur.id);
+    /* The first node has nothing upstream. A trigger is handed the event that
+     * fired it; a partial run starts in the middle and is handed the sample. */
+    const input = arrived.length
+      ? arrived.map(id => left.get(id)).reduce(overlay, {})
+      : categoryOf(node) === 'trigger'
+        ? { event: 'manual', startedBy: currentUserName() }
+        : sample;
+    const base = { nodeId: node.id, name: node.name, type: node.type, input, refs: refsOfNode(node) };
 
     if (node.disabled) {
-      steps.push({
-        nodeId: node.id, name: node.name, status: 'skipped', ms: 0, items: 0,
-        note: 'Disabled — items passed straight through.', output: null,
-      });
+      steps.push({ ...base, status: 'skipped', ms: 0, items: 0, note: 'Disabled — items passed straight through.', output: null });
+      left.set(node.id, input);
       for (const c of outgoing(conns, node.id)) queue.push({ id: c.to, items: cur.items });
+      continue;
+    }
+
+    /* Nothing else is coming. In a full run that means the other branch was not
+     * taken, and the merge goes on with what it has. A PARTIAL run started
+     * inside one branch never ran the other at all, so the merge is left
+     * waiting rather than pretending the other half arrived. */
+    if (merging && startId) {
+      const missing = inbound.filter(id => !left.has(id)).map(id => `“${byId.get(id)?.name || id}”`);
+      steps.push({
+        ...base, status: 'waiting', ms: 0, items: 0, output: null,
+        note: `Waiting for the other branch — ${missing.join(' and ')} did not run in this partial run.`,
+      });
+      held.add(node.id);
       continue;
     }
 
@@ -669,6 +936,7 @@ function planRun(automation, startId) {
     const items = demo.items != null ? demo.items : cur.items;
     const ms = demo.ms != null ? demo.ms : hashMs(node.id);
     const failed = demo.outcome === 'error';
+    const ctx = { ...input, __now: now };
 
     let ports = outputsOf(node).map(o => o.id);
     let branch = null;
@@ -686,14 +954,14 @@ function planRun(automation, startId) {
 
     let output = null;
     try {
-      output = nodeMeta(node).output(node, ctx, items) || {};
+      // A trigger returns the item itself, so it is given the sample to return.
+      output = nodeMeta(node).output(node, categoryOf(node) === 'trigger' ? { ...sample, __now: now } : ctx, items) || {};
     } catch {
       output = {};
     }
 
     steps.push({
-      nodeId: node.id,
-      name: node.name,
+      ...base,
       status: failed ? 'error' : 'success',
       ms,
       items: failed ? 0 : items,
@@ -703,19 +971,67 @@ function planRun(automation, startId) {
     });
 
     if (failed) { stopped = true; continue; }
+    /* The item that enters the flow is the whole sample with the trigger's own
+     * return value laid over it — a trigger reports a few fields, but the
+     * sample is what the workflow is being tested WITH, and a condition
+     * further along may read any of it. */
+    left.set(node.id, overlay(categoryOf(node) === 'trigger' ? sample : input, output));
     for (const c of outgoing(conns, node.id, ports)) queue.push({ id: c.to, items });
+  }
+
+  /* Everything downstream of a waiting step has not been reached yet. That is a
+   * different fact from "its branch was not taken", and the run card says so. */
+  const unreached = new Set();
+  const walk = [...held];
+  while (walk.length) {
+    for (const c of outgoing(conns, walk.shift())) {
+      if (seen.has(c.to) || unreached.has(c.to)) continue;
+      unreached.add(c.to);
+      walk.push(c.to);
+    }
   }
 
   for (const node of all) {
     if (seen.has(node.id)) continue;
+    const pending = unreached.has(node.id);
     steps.push({
-      nodeId: node.id, name: node.name, status: 'skipped', ms: 0, items: 0,
-      note: stopped ? 'Branch never ran — an upstream node errored.' : 'Branch not taken on this run.',
-      output: null,
+      nodeId: node.id, name: node.name, type: node.type, ms: 0, items: 0, output: null,
+      status: pending ? 'pending' : 'skipped',
+      note: pending ? 'Not reached yet — an upstream step is still waiting.'
+        : stopped ? 'Never ran — an upstream node errored.'
+        : startId ? 'Not part of this partial run.'
+        : 'Branch not taken on this run.',
     });
   }
 
   return { ok: true, steps, stopped };
+}
+
+/** Where a run ended, from its steps: one error fails it, one held step holds it. */
+function outcomeOf(steps) {
+  if (steps.some(s => s.status === 'error')) return 'error';
+  if (steps.some(s => s.status === 'waiting')) return 'waiting';
+  return 'success';
+}
+
+/**
+ * A run's id is what its card and its address say, so a run made here continues
+ * the sequence the stored ones use ("run-8842") instead of taking a random id.
+ */
+function nextRunId(runs) {
+  const top = (runs || []).reduce((n, r) => {
+    const m = /^run-(\d+)$/.exec(String(r.id));
+    return m ? Math.max(n, Number(m[1])) : n;
+  }, 8000);
+  return `run-${top + 1}`;
+}
+
+/** The record a workflow's sample is a snapshot of, if it is one — a test run acted on it. */
+function recordsOfSample(sample) {
+  const out = [];
+  if (sample?.ticket?.id) out.push({ kind: 'ticket', id: sample.ticket.id });
+  if (sample?.asset?.id) out.push({ kind: 'asset', id: sample.asset.id });
+  return out;
 }
 
 /* ==================================================================== *
@@ -741,11 +1057,34 @@ export default function Automations({ route }) {
     [data.automations, selectedId],
   );
 
+  /* AN OLD ADDRESS KEEPS WORKING. Search and the activity feed used to send a
+   * workflow as #/automations/<id>; the canvas only ever opened at
+   * #/automations/flow/<id>, so the hit landed on the list. The address is
+   * REPLACED rather than pushed, or Back would return to the old one and be
+   * bounced forward again. */
+  const legacyId = route?.sub && route.sub !== 'flow' && data.automations.some(a => a.id === route.sub)
+    ? route.sub : null;
+  useEffect(() => {
+    if (!legacyId) return;
+    // Whatever followed the path — a card open over the page — comes along.
+    const query = window.location.hash.split('?')[1];
+    window.location.replace(`#/automations/flow/${encodeURIComponent(legacyId)}${query ? `?${query}` : ''}`);
+  }, [legacyId]);
+
   if (selectedId && selected) {
     return <AutomationEditor automation={selected} runs={data.runs} lookup={lookup} />;
   }
 
-  return <AutomationList automations={data.automations} runs={data.runs} lookup={lookup} />;
+  return (
+    <AutomationList
+      automations={data.automations}
+      runs={data.runs}
+      lookup={lookup}
+      /* An address that names a workflow that is not here says so, instead of
+       * showing the list as if nothing had been asked for. */
+      missingId={selectedId && !selected ? selectedId : null}
+    />
+  );
 }
 
 /* ==================================================================== *
@@ -767,10 +1106,24 @@ function triggerTypeOf(automation) {
 function lastRunState(automation, runsBy) {
   const last = (runsBy.get(automation.id) || [])[0];
   if (!last) return 'never';
-  return last.status === 'error' ? 'errored' : 'succeeded';
+  if (last.status === 'error') return 'errored';
+  // Held on an approval or a merge: neither finished nor failed, so it is not
+  // filed under either.
+  if (last.status === 'waiting') return 'waiting';
+  return 'succeeded';
 }
 
-function AutomationList({ automations, runs, lookup }) {
+/**
+ * Deleting a workflow deletes its runs with it. The confirmation has always
+ * said so; the runs used to stay behind, listed under "Recent runs" by the id
+ * of a workflow that no longer existed.
+ */
+function deleteWorkflow(id) {
+  setCollection('automationRuns', (list = []) => list.filter(r => r.automationId !== id));
+  removeFrom('automations', id);
+}
+
+function AutomationList({ automations, runs, lookup, missingId }) {
   const { t } = useTheme();
   /* One header state: the multi-select filter values and the in-page query. The
    * filter bar is always on screen, so nothing tracks whether it is showing. The
@@ -803,7 +1156,7 @@ function AutomationList({ automations, runs, lookup }) {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return automations.filter(a => {
-      if (!passes(filters.status, a.active ? 'active' : 'disabled')) return false;
+      if (!passes(filters.status, a.active ? 'active' : 'paused')) return false;
       if (!passes(filters.trigger, triggerTypeOf(a))) return false;
       if (!passes(filters.lastRun, lastRunState(a, runsBy))) return false;
       // Search narrows whatever the filters left rather than replacing them.
@@ -823,7 +1176,7 @@ function AutomationList({ automations, runs, lookup }) {
    * option that told you how many survive the filters you already set reads as
    * choices vanishing as you work. */
   const FILTER_DEFS = useMemo(() => {
-    const byStatus = optionCounts(automations, a => (a.active ? 'active' : 'disabled'));
+    const byStatus = optionCounts(automations, a => (a.active ? 'active' : 'paused'));
     const byTrigger = optionCounts(automations, a => triggerTypeOf(a));
     const byLastRun = optionCounts(automations, a => lastRunState(a, runsBy));
     const triggerTypes = [...new Set(automations.map(triggerTypeOf).filter(Boolean))];
@@ -832,7 +1185,8 @@ function AutomationList({ automations, runs, lookup }) {
         id: 'status', label: 'Status', icon: Power,
         options: [
           { value: 'active', label: 'Active', count: byStatus.get('active') || 0 },
-          { value: 'disabled', label: 'Disabled', count: byStatus.get('disabled') || 0 },
+          // The row chip, the row action and the canvas switch all say Paused.
+          { value: 'paused', label: 'Paused', count: byStatus.get('paused') || 0 },
         ],
       },
       {
@@ -848,13 +1202,14 @@ function AutomationList({ automations, runs, lookup }) {
         options: [
           { value: 'succeeded', label: 'Succeeded', count: byLastRun.get('succeeded') || 0 },
           { value: 'errored', label: 'Errored', count: byLastRun.get('errored') || 0 },
+          { value: 'waiting', label: 'Waiting', count: byLastRun.get('waiting') || 0 },
           { value: 'never', label: 'Never run', count: byLastRun.get('never') || 0 },
         ],
       },
     ];
   }, [automations, runsBy]);
 
-  // The execution list follows the filter. Filtering the workflows above while
+  // The run list follows the filter. Filtering the workflows above while
   // still listing every workflow's runs below reads as a bug.
   const scoped = activeFilters > 0 || query.trim().length > 0;
   const recent = useMemo(() => {
@@ -881,7 +1236,7 @@ function AutomationList({ automations, runs, lookup }) {
         )}
         primary={
           <Button variant="grad" module="automations" icon={Plus} onClick={() => setCreating(true)}>
-            New automation
+            New workflow
           </Button>
         }
         filterBar={
@@ -897,7 +1252,7 @@ function AutomationList({ automations, runs, lookup }) {
                 onChange={setQuery}
                 /* Names its own scope so it can never be read as the global ⌘K
                  * field in the bar above. */
-                scope={`${automations.length} automations`}
+                scope={`${automations.length} workflows`}
                 accent="sky"
               />
             }
@@ -907,13 +1262,19 @@ function AutomationList({ automations, runs, lookup }) {
 
       <PageBody>
         <div className="space-y-4">
+          {missingId && (
+            <Banner accent="amber" icon={AlertCircle} title="That workflow is not here">
+              Nothing is called <strong className={t.text}>{missingId}</strong>. It may have been deleted, or the link is wrong.
+            </Banner>
+          )}
+
           {filtered.length === 0 ? (
             <EmptyState
               icon={Workflow}
               title="No workflows match"
               action={scoped
                 ? <Button variant="soft" accent="sky" onClick={clearFilters}>Clear filters</Button>
-                : <Button variant="grad" module="automations" icon={Plus} onClick={() => setCreating(true)}>New automation</Button>}
+                : <Button variant="grad" module="automations" icon={Plus} onClick={() => setCreating(true)}>New workflow</Button>}
             />
           ) : (
             <div className={DENSITY.rowGap}>
@@ -929,17 +1290,20 @@ function AutomationList({ automations, runs, lookup }) {
             </div>
           )}
 
+          {/* A RUN IS A RECORD, SO EACH LINE OPENS ITS CARD. These eight lines
+              used to look like rows and open nothing: the same run was three
+              clicks away, inside the canvas, behind a tab. */}
           <Section
-            title="Recent executions"
-            hint={scoped ? 'Runs from the workflows matching this filter.' : undefined}
+            title="Recent runs"
+            hint={scoped ? 'Runs of the workflows matching this filter.' : undefined}
           >
-            <Card>
+            <Card className="overflow-hidden">
               <div className={cx('divide-y', t.divideSoft)}>
                 {recent.map(r => (
-                  <RunLine key={r.id} run={r} automations={automations} />
+                  <RunLine key={r.id} run={r} workflow={automations.find(a => a.id === r.automationId)?.name || 'A deleted workflow'} />
                 ))}
                 {recent.length === 0 && (
-                  <p className={cx('text-sm p-4', t.textMuted)}>No executions recorded for these workflows.</p>
+                  <p className={cx('text-sm p-4', t.textMuted)}>No runs recorded for these workflows.</p>
                 )}
               </div>
             </Card>
@@ -947,16 +1311,16 @@ function AutomationList({ automations, runs, lookup }) {
         </div>
       </PageBody>
 
-      <NewAutomationModal open={creating} onClose={() => setCreating(false)} />
+      <NewWorkflowModal open={creating} onClose={() => setCreating(false)} />
 
       <ConfirmDelete
         open={!!deleting}
         name={deleting?.name || ''}
-        kind="automation"
-        cascadeNote="Its execution history is deleted with it."
+        kind="workflow"
+        cascadeNote="Its run history is deleted with it."
         onCancel={() => setDeleting(null)}
         onConfirm={() => {
-          removeFrom('automations', deleting.id);
+          deleteWorkflow(deleting.id);
           setDeleting(null);
         }}
       />
@@ -989,25 +1353,31 @@ function AutomationRow({ automation, runs, lookup, onDelete }) {
             {automation.active ? 'Active' : 'Paused'}
           </Chip>
           <Avatar name={lookup.person(automation.ownerId)} size="sm" />
-        </>
-      }
-      actions={
-        <>
-          <IconButton
-            icon={Power}
-            label={automation.active ? 'Pause workflow' : 'Activate workflow'}
-            accent={automation.active ? 'gray' : 'emerald'}
-            onClick={(e) => {
-              e.stopPropagation();
-              patchIn('automations', automation.id, { active: !automation.active });
-            }}
-          />
-          <IconButton
-            icon={Copy}
-            label="Duplicate"
-            onClick={(e) => { e.stopPropagation(); duplicateAutomation(automation); }}
-          />
-          <IconButton icon={Trash2} label="Delete" accent="red" onClick={(e) => { e.stopPropagation(); onDelete(); }} />
+          {/* THE ROW'S ACTIONS ARE ALWAYS ON SCREEN. They sat in ListRow's
+              `actions` slot, which is invisible until the row is hovered — so
+              on a touch screen, or to anyone who had not yet moved the mouse
+              over a row, a workflow could not be paused from its own list. */}
+          <Divider vertical className="h-5 self-center" />
+          {/* The row is itself a button, and it acts on Enter and Space from
+              anything inside it. A key pressed on one of these three must stay
+              here, or the keyboard opens the canvas instead of pausing. */}
+          <span className="flex items-center gap-0.5" onKeyDown={(e) => e.stopPropagation()}>
+            <IconButton
+              icon={Power}
+              label={automation.active ? 'Pause workflow' : 'Activate workflow'}
+              accent={automation.active ? 'gray' : 'emerald'}
+              onClick={(e) => {
+                e.stopPropagation();
+                patchIn('automations', automation.id, { active: !automation.active });
+              }}
+            />
+            <IconButton
+              icon={Copy}
+              label="Duplicate workflow"
+              onClick={(e) => { e.stopPropagation(); duplicateAutomation(automation); }}
+            />
+            <IconButton icon={Trash2} label="Delete workflow" accent="red" onClick={(e) => { e.stopPropagation(); onDelete(); }} />
+          </span>
         </>
       }
     >
@@ -1019,29 +1389,64 @@ function AutomationRow({ automation, runs, lookup, onDelete }) {
         )}
         <ChipGroup accent="sky" max={3} items={nodes.filter(n => categoryOf(n) !== 'trigger').map(n => n.name)} />
         <span className={cx('text-[11px]', t.textMuted)}>
-          {plural(nodes.length, 'node')} · {plural((automation.connections || []).length, 'connection')} · last run {relTime(last?.startedAt || automation.stats?.lastRunAt)}
+          {joinDots([
+            plural(nodes.length, 'node'),
+            plural((automation.connections || []).length, 'connection'),
+            `last run ${relTime(last?.startedAt || automation.stats?.lastRunAt)}`,
+            (automation.tags || []).length ? `tagged ${automation.tags.join(', ')}` : null,
+          ])}
         </span>
       </div>
     </ListRow>
   );
 }
 
-function RunLine({ run, automations }) {
+/** How a run was started, in a word and a mark. */
+const RUN_MODES = {
+  trigger: { label: 'Trigger', icon: Zap },
+  schedule: { label: 'Schedule', icon: Clock },
+  manual: { label: 'Manual', icon: MousePointerClick },
+};
+
+function runMode(run) {
+  return RUN_MODES[run?.mode] || { label: run?.mode || 'Run', icon: Zap };
+}
+
+/**
+ * One run in a list — on the landing and in the canvas's History pane alike.
+ * It is a row, so it opens: the whole line is one button and the run's card
+ * comes up over whichever of the two pages you are on.
+ *
+ * `workflow` is passed on the landing, where runs of every workflow are mixed.
+ * Inside a canvas every run is this workflow's, so the line leads with what
+ * started it instead.
+ */
+function RunLine({ run, workflow }) {
   const { t } = useTheme();
-  const auto = automations.find(a => a.id === run.automationId);
+  const mode = runMode(run);
   return (
-    <div className="flex items-center gap-3 px-4 py-2">
+    <button
+      onClick={() => openCard('run', run.id)}
+      className={cx('w-full flex items-center gap-3 px-4 py-2 text-left transition-colors', t.bgHover, FOCUS)}
+    >
       <StatusPill status={run.status} />
-      <div className="min-w-0 flex-1">
-        <p className={cx('text-sm truncate', t.text)}>{auto?.name || run.automationId}</p>
-        <p className={cx('text-xs truncate', t.textMuted)}>{run.trigger}</p>
-      </div>
-      <Chip accent="gray">{run.mode}</Chip>
-      <span className={cx('text-xs tabular-nums', t.textMuted)}>{plural(run.items, 'item')}</span>
-      <span className={cx('text-xs tabular-nums', t.textMuted)}>{fmtMs(run.durationMs)}</span>
-      <span className={cx('text-xs tabular-nums w-20 text-right', t.textMuted)}>{relTime(run.startedAt)}</span>
-    </div>
+      <span className="min-w-0 flex-1">
+        <span className={cx('text-sm block truncate', t.text)}>{workflow || run.trigger}</span>
+        <span className={cx('text-xs block truncate', t.textMuted)}>
+          {workflow ? run.trigger : `${stampOf(run.startedAt)} · ${plural((run.steps || []).filter(ran).length, 'step')} ran`}
+        </span>
+      </span>
+      <Chip accent="gray" icon={mode.icon}>{mode.label}</Chip>
+      <span className={cx('text-xs tabular-nums w-14 text-right hidden sm:inline', t.textMuted)}>{plural(run.items, 'item')}</span>
+      <span className={cx('text-xs tabular-nums w-14 text-right', t.textMuted)}>{fmtMs(run.durationMs)}</span>
+      <span className={cx('text-xs tabular-nums w-16 text-right', t.textMuted)}>{relTime(run.startedAt)}</span>
+    </button>
   );
+}
+
+/** A step that actually executed — as opposed to one skipped, held or not reached. */
+function ran(step) {
+  return step.status === 'success' || step.status === 'error';
 }
 
 const BLANK_TEMPLATES = [
@@ -1053,7 +1458,7 @@ const BLANK_TEMPLATES = [
   { value: 'manual', label: 'Manually', hint: 'for testing', type: 'trigger.manual', icon: MousePointerClick },
 ];
 
-function NewAutomationModal({ open, onClose }) {
+function NewWorkflowModal({ open, onClose }) {
   const { t } = useTheme();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -1075,8 +1480,8 @@ function NewAutomationModal({ open, onClose }) {
       ownerId: USR.ADMIN,
       audience: 'both',
       tags: [],
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: nowISO(),
+      updatedAt: nowISO(),
       stats: { runs7d: 0, errors7d: 0, avgMs: 0, lastRunAt: null },
       sample: { __now: '2026-08-16T09:00:00' },
       nodes: [{ id: triggerId, type: template.type, name: NODE_TYPES[template.type].label, x: 120, y: 200, config: {} }],
@@ -1092,11 +1497,11 @@ function NewAutomationModal({ open, onClose }) {
       onClose={onClose}
       accent="sky"
       icon={Workflow}
-      title="New automation"
+      title="New workflow"
       subtitle="Pick what starts it."
       footer={
         <>
-          <span className={cx('text-xs', t.textMuted)}>Created inactive.</span>
+          <span className={cx('text-xs', t.textMuted)}>Created paused.</span>
           <div className="flex gap-2">
             <Button variant="outline" onClick={onClose}>Cancel</Button>
             <Button variant="grad" module="automations" icon={Check} onClick={create}>Create workflow</Button>
@@ -1132,8 +1537,8 @@ function duplicateAutomation(automation) {
     id,
     name: `${automation.name} (copy)`,
     active: false,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    createdAt: nowISO(),
+    updatedAt: nowISO(),
     stats: { runs7d: 0, errors7d: 0, avgMs: 0, lastRunAt: null },
     nodes: (automation.nodes || []).map(n => ({ ...n })),
     connections: (automation.connections || []).map(c => ({ ...c })),
@@ -1154,17 +1559,26 @@ function AutomationEditor({ automation, runs, lookup }) {
   const [pendingLink, setPendingLink] = useState(null);
   const [run, setRun] = useState(null);
   const [logOpen, setLogOpen] = useState(true);
-  const [logTab, setLogTab] = useState('run');
+  /* THE LOG OPENS ON WHAT IS ALREADY THERE. It used to open on "This run",
+   * which is empty until a test is run, so the workflow's past runs — the
+   * thing most people open a log to read — sat one tab away. */
+  const [logTab, setLogTab] = useState('history');
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [undo, setUndo] = useState(null);
   const nodesRef = useRef(nodes);
   nodesRef.current = nodes;
+  const connectionsRef = useRef(connections);
+  connectionsRef.current = connections;
+  const savedRuns = useRef(new Set());
 
   useEffect(() => {
     setNodes(automation.nodes || EMPTY);
     setConnections(automation.connections || EMPTY);
     setSelection({ kind: null, id: null });
     setRun(null);
+    setUndo(null);
+    setLogTab('history');
   }, [automation.id]);
 
   const history = useMemo(
@@ -1175,12 +1589,12 @@ function AutomationEditor({ automation, runs, lookup }) {
 
   const commitNodes = useCallback((next) => {
     setNodes(next);
-    patchIn('automations', automation.id, { nodes: next, updatedAt: new Date().toISOString() });
+    patchIn('automations', automation.id, { nodes: next, updatedAt: nowISO() });
   }, [automation.id]);
 
   const commitConnections = useCallback((next) => {
     setConnections(next);
-    patchIn('automations', automation.id, { connections: next, updatedAt: new Date().toISOString() });
+    patchIn('automations', automation.id, { connections: next, updatedAt: nowISO() });
   }, [automation.id]);
 
   /* --- node operations --- */
@@ -1202,18 +1616,45 @@ function AutomationEditor({ automation, runs, lookup }) {
   const endDrag = useCallback((id, x, y) => {
     const next = nodesRef.current.map(n => (n.id === id ? { ...n, x, y } : n));
     setNodes(next);
-    patchIn('automations', automation.id, { nodes: next, updatedAt: new Date().toISOString() });
+    patchIn('automations', automation.id, { nodes: next, updatedAt: nowISO() });
   }, [automation.id]);
 
+  /**
+   * DELETING A NODE CAN BE UNDONE. It was one click with no confirmation and
+   * no way back, on the same screen where deleting the workflow asks for its
+   * name to be typed. A confirmation on every node would make the canvas
+   * tiresome to edit, so the delete stays one click and the canvas offers to
+   * put the node — and the connections that went with it — back.
+   */
   const deleteNode = useCallback((id) => {
-    commitNodes(nodesRef.current.filter(n => n.id !== id));
-    setConnections(list => {
-      const next = list.filter(c => c.from !== id && c.to !== id);
-      patchIn('automations', automation.id, { connections: next });
-      return next;
-    });
+    const list = nodesRef.current;
+    const index = list.findIndex(n => n.id === id);
+    if (index === -1) return;
+    const wires = connectionsRef.current;
+    const cut = wires.filter(c => c.from === id || c.to === id);
+    commitNodes(list.filter(n => n.id !== id));
+    if (cut.length) commitConnections(wires.filter(c => c.from !== id && c.to !== id));
     setSelection({ kind: null, id: null });
-  }, [automation.id, commitNodes]);
+    setUndo({ node: list[index], index, connections: cut });
+  }, [commitNodes, commitConnections]);
+
+  const restoreNode = useCallback(() => {
+    if (!undo) return;
+    const list = nodesRef.current;
+    if (!list.some(n => n.id === undo.node.id)) {
+      const next = [...list];
+      next.splice(Math.min(undo.index, next.length), 0, undo.node);
+      commitNodes(next);
+      // Only the connections whose other end still exists can come back.
+      const alive = new Set(next.map(n => n.id));
+      const wires = connectionsRef.current;
+      const back = undo.connections.filter(c => alive.has(c.from) && alive.has(c.to) && !wires.some(w => w.id === c.id));
+      if (back.length) commitConnections([...wires, ...back]);
+    }
+    setSelection({ kind: 'node', id: undo.node.id });
+    setPanel('config');
+    setUndo(null);
+  }, [undo, commitNodes, commitConnections]);
 
   const duplicateNode = useCallback((id) => {
     const src = nodesRef.current.find(n => n.id === id);
@@ -1264,46 +1705,64 @@ function AutomationEditor({ automation, runs, lookup }) {
     setSelection({ kind: null, id: null });
   }, [connections, commitConnections]);
 
-  /* --- execution --- */
+  const openPalette = useCallback(() => { setPendingLink(null); setPanel('palette'); }, []);
+
+  /* --- running --- */
 
   const startRun = useCallback((fromNodeId) => {
     const plan = planRun({ ...automation, nodes, connections }, fromNodeId);
     if (!plan.ok) {
-      setRun({ id: uid('run'), error: plan.reason, steps: [], cursor: 0, playing: false, startedAt: new Date().toISOString(), partial: false });
+      setRun({ id: nextRunId(runs), error: plan.reason, steps: [], cursor: 0, playing: false, startedAt: nowISO(), partial: false });
       setLogOpen(true);
       setLogTab('run');
       return;
     }
+    const from = fromNodeId ? nodes.find(n => n.id === fromNodeId) : null;
     setRun({
-      id: uid('run'),
+      id: nextRunId(runs),
       steps: plan.steps,
       cursor: 0,
       playing: true,
-      startedAt: new Date().toISOString(),
+      startedAt: nowISO(),
       partial: !!fromNodeId,
+      fromName: from?.name || null,
       saved: false,
     });
     setLogOpen(true);
     setLogTab('run');
-  }, [automation, nodes, connections]);
+  }, [automation, nodes, connections, runs]);
 
   useEffect(() => {
     if (!run || !run.playing) return undefined;
     if (run.cursor >= run.steps.length) {
       const failedStep = run.steps.find(s => s.status === 'error');
+      /* THE RUN IS SAVED WITH EVERYTHING EACH STEP SAW. It used to keep a name,
+       * a status and a duration per step and drop the data, so a test run could
+       * be read step by step only until the page was reloaded. */
       const record = {
-        id: uid('run'),
+        id: run.id,
         automationId: automation.id,
-        status: failedStep ? 'error' : 'success',
+        status: outcomeOf(run.steps),
         mode: 'manual',
-        trigger: run.partial ? 'Partial test run from a node' : 'Manual test run — Alex Rivera',
+        trigger: run.partial
+          ? `Partial run from “${run.fromName || 'a node'}” — ${currentUserName()}`
+          : `Manual test run — ${currentUserName()}`,
         startedAt: run.startedAt,
         durationMs: run.steps.reduce((n, s) => n + (s.ms || 0), 0),
         items: run.steps.reduce((n, s) => Math.max(n, s.items || 0), 0),
         error: failedStep?.error,
-        steps: run.steps.map(s => ({ nodeId: s.nodeId, name: s.name, status: s.status, ms: s.ms, items: s.items, error: s.error })),
+        records: recordsOfSample(automation.sample),
+        steps: run.steps.map(s => ({
+          nodeId: s.nodeId, name: s.name, type: s.type, status: s.status, ms: s.ms, items: s.items,
+          branch: s.branch || undefined, error: s.error, note: s.note,
+          input: s.input, output: s.output || undefined, refs: s.refs,
+        })),
       };
-      if (!run.saved) addTo('automationRuns', record);
+      // The effect can fire twice for one run; the run must be written once.
+      if (!savedRuns.current.has(run.id)) {
+        savedRuns.current.add(run.id);
+        addTo('automationRuns', record);
+      }
       setRun(r => (r ? { ...r, playing: false, saved: true } : r));
       return undefined;
     }
@@ -1311,7 +1770,7 @@ function AutomationEditor({ automation, runs, lookup }) {
     const delay = clamp(90 + (step?.ms || 0) / 3, 90, 620);
     const timer = setTimeout(() => setRun(r => (r ? { ...r, cursor: r.cursor + 1 } : r)), delay);
     return () => clearTimeout(timer);
-  }, [run, automation.id]);
+  }, [run, automation.id, automation.sample]);
 
   const nodeStates = useMemo(() => {
     const map = new Map();
@@ -1319,7 +1778,7 @@ function AutomationEditor({ automation, runs, lookup }) {
     run.steps.forEach((s, i) => {
       const status = i < run.cursor ? s.status
         : i === run.cursor && run.playing ? 'running'
-        : 'waiting';
+        : 'queued';
       map.set(s.nodeId, { status, ms: s.ms, items: s.items });
     });
     return map;
@@ -1328,7 +1787,7 @@ function AutomationEditor({ automation, runs, lookup }) {
   const activeConnections = useMemo(() => {
     const done = new Set();
     if (run) {
-      run.steps.forEach((s, i) => { if (i < run.cursor && s.status !== 'skipped') done.add(s.nodeId); });
+      run.steps.forEach((s, i) => { if (i < run.cursor && ran(s)) done.add(s.nodeId); });
     }
     return new Set(connections.filter(c => done.has(c.from) && done.has(c.to)).map(c => c.id));
   }, [run, connections]);
@@ -1342,6 +1801,15 @@ function AutomationEditor({ automation, runs, lookup }) {
           is nothing to filter here — the workflow IS the selection — so the
           filter bar the list carries is absent and this header is one band tall. */}
       <ModuleHeader
+        /* THE WAY BACK IS ON THE LEFT, WITH THE TITLE. It was a ghost button at
+           the head of the right-hand cluster, between the run controls and the
+           tags — the one place on a header nobody looks for "back". */
+        lead={
+          <Button variant="ghost" size="sm" icon={ArrowLeft} className="flex-shrink-0 whitespace-nowrap -ml-1"
+            onClick={() => navigate('automations')}>
+            All workflows
+          </Button>
+        }
         icon={Workflow}
         module="automations"
         accent="sky"
@@ -1351,36 +1819,40 @@ function AutomationEditor({ automation, runs, lookup }) {
           plural(nodes.filter(n => n.type !== 'util.sticky').length, 'node'),
           `updated ${relTime(automation.updatedAt)}`,
         ].filter(Boolean).join(' · ')}
+        /* NOTHING IN THIS BAND MAY WRAP. With the tag chips in the cluster it
+           was wider than its track, so "Add node" and "Test workflow" each broke
+           onto two lines and grew taller than the header. The tags moved to the
+           workflow's row on the list, where there is a line for them. */
         primary={
-          <Button variant="grad" module="automations" icon={Play} onClick={() => startRun(null)}>
+          <Button variant="grad" module="automations" icon={Play} className="whitespace-nowrap flex-shrink-0" onClick={() => startRun(null)}>
             Test workflow
           </Button>
         }
         actions={
           <>
-            <Button variant="ghost" icon={ArrowLeft} onClick={() => navigate('automations')}>
-              All workflows
-            </Button>
-            <ChipGroup accent="sky" max={2} items={automation.tags || []} />
-            <Button variant="soft" accent="sky" icon={Plus} onClick={() => { setPendingLink(null); setPanel('palette'); }}>
+            <Button variant="soft" accent="sky" icon={Plus} className="whitespace-nowrap flex-shrink-0" onClick={openPalette}>
               Add node
             </Button>
             <Divider vertical className="h-5" />
-            {/* Label ahead of the switch: the DS toggle's knob travels past the
-                right edge of its track, so a trailing label collides with it. */}
-            <span className={cx('text-xs font-medium', automation.active ? '' : t.textMuted)}>
-              {automation.active ? 'Active' : 'Paused'}
-            </span>
-            <Toggle
-              accent="emerald"
-              checked={!!automation.active}
-              onChange={(v) => patchIn('automations', automation.id, { active: v })}
-            />
+            {/* A <label>, so the switch has a name: it used to be a bare
+                role=switch beside a separate word. The word goes ahead of the
+                switch because the DS toggle's knob travels past the right edge
+                of its track, so a trailing label collides with it. */}
+            <label className="flex items-center gap-2 cursor-pointer flex-shrink-0">
+              <span className={cx('text-xs font-medium', automation.active ? t.text : t.textMuted)}>
+                {automation.active ? 'Active' : 'Paused'}
+              </span>
+              <Toggle
+                accent="emerald"
+                checked={!!automation.active}
+                onChange={(v) => patchIn('automations', automation.id, { active: v })}
+              />
+            </label>
             <div className="relative">
               <IconButton icon={Layers} label="Workflow actions" onClick={() => setMenuOpen(v => !v)} />
               <Menu open={menuOpen} onClose={() => setMenuOpen(false)} align="right" width="w-52">
                 <MenuLabel>Workflow</MenuLabel>
-                <MenuItem icon={Copy} label="Duplicate" onClick={() => { setMenuOpen(false); duplicateAutomation(automation); }} />
+                <MenuItem icon={Copy} label="Duplicate workflow" onClick={() => { setMenuOpen(false); duplicateAutomation(automation); }} />
                 <MenuItem icon={StickyNote} label="Add sticky note" onClick={() => { setMenuOpen(false); addNode('util.sticky', { x: 80, y: 80 }); }} />
                 <MenuDivider />
                 <MenuItem icon={Trash2} label="Delete workflow" accent="red" onClick={() => { setMenuOpen(false); setDeleting(true); }} />
@@ -1400,6 +1872,9 @@ function AutomationEditor({ automation, runs, lookup }) {
             selection={selection}
             nodeStates={nodeStates}
             activeConnections={activeConnections}
+            undo={undo}
+            onUndo={restoreNode}
+            onDismissUndo={() => setUndo(null)}
             onSelect={setSelection}
             onDragNode={dragNode}
             onDragEnd={endDrag}
@@ -1413,7 +1888,6 @@ function AutomationEditor({ automation, runs, lookup }) {
               setPendingLink({ from, port, at });
               setPanel('palette');
             }}
-            onOpenPalette={() => { setPendingLink(null); setPanel('palette'); }}
           />
           <ExecutionLog
             open={logOpen}
@@ -1444,7 +1918,9 @@ function AutomationEditor({ automation, runs, lookup }) {
               onPatch={(patch) => selectedNode && patchNode(selectedNode.id, patch)}
               onConfig={(key, value) => selectedNode && patchNode(selectedNode.id, { config: { ...(selectedNode.config || {}), [key]: value } })}
               onDelete={() => selectedNode && deleteNode(selectedNode.id)}
-              onOpenPalette={() => { setPendingLink(null); setPanel('palette'); }}
+              onDuplicate={() => selectedNode && duplicateNode(selectedNode.id)}
+              onRunFrom={() => selectedNode && startRun(selectedNode.id)}
+              onOpenPalette={openPalette}
             />
           )}
         </aside>
@@ -1453,10 +1929,10 @@ function AutomationEditor({ automation, runs, lookup }) {
       <ConfirmDelete
         open={deleting}
         name={automation.name}
-        kind="automation"
-        cascadeNote="Its execution history is deleted with it."
+        kind="workflow"
+        cascadeNote="Its run history is deleted with it."
         onCancel={() => setDeleting(false)}
-        onConfirm={() => { removeFrom('automations', automation.id); setDeleting(false); navigate('automations'); }}
+        onConfirm={() => { deleteWorkflow(automation.id); setDeleting(false); navigate('automations'); }}
       />
     </div>
   );
@@ -1485,8 +1961,9 @@ function defaultConfigFor(type) {
 
 function Canvas({
   fitKey, nodes, connections, lookup, selection, nodeStates, activeConnections,
+  undo, onUndo, onDismissUndo,
   onSelect, onDragNode, onDragEnd, onConnect, onDeleteConnection, onDeleteNode,
-  onDuplicateNode, onToggleNode, onRunFrom, onAddFromPort, onOpenPalette,
+  onDuplicateNode, onToggleNode, onRunFrom, onAddFromPort,
 }) {
   const { t, a } = useTheme();
   const rootRef = useRef(null);
@@ -1704,9 +2181,10 @@ function Canvas({
             key={`add-${node.id}-${port.id}`}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => { e.stopPropagation(); onAddFromPort(node.id, port.id, point); }}
-            title="Add the next node"
+            title={`Add node after ${node.name}`}
+            aria-label={`Add node after ${node.name}${port.label ? ` (${port.label})` : ''}`}
             className={cx('absolute z-10 w-5 h-5 rounded-md border flex items-center justify-center shadow-sm',
-              t.floatBg, t.floatBorder, t.textSecondary)}
+              t.floatBg, t.floatBorder, t.textSecondary, FOCUS)}
             style={{ left: point.x + 26, top: point.y - 10 }}
           >
             <Plus size={ICON.sm} />
@@ -1740,13 +2218,37 @@ function Canvas({
         <span className={cx('px-1.5 text-[11px] tabular-nums', t.textMuted)}>{Math.round(view.z * 100)}%</span>
       </div>
 
-      <div className="absolute top-3 right-3 flex items-center gap-1">
-        <Button size="sm" variant="soft" accent="sky" icon={Plus} onClick={onOpenPalette}>Node</Button>
-      </div>
+      {/* The palette has ONE button on the canvas page — "Add node", in the header
+          directly above this corner — plus the same words in the empty pane. A
+          third button used to sit here, forty pixels below the first, labelled
+          "Node". */}
+
+      {undo && (
+        /* Centred by a full-width row rather than by left-1/2: an absolutely
+           positioned box that starts at the midline is only offered half the
+           canvas to lay out in, and the notice wrapped inside it. The row lets
+           presses through to the canvas everywhere but on the notice itself. */
+        <div className="absolute top-3 inset-x-3 z-30 flex justify-center pointer-events-none">
+          <div
+            role="status"
+            aria-live="polite"
+            className={cx('pointer-events-auto flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-xl border shadow-lg max-w-full', t.floatBg, t.floatBorder)}
+          >
+            <span className={cx('text-xs truncate', t.textSecondary)}>
+              Deleted <strong className={t.text}>{undo.node.name || 'a node'}</strong>
+              {undo.connections.length > 0 && ` and ${plural(undo.connections.length, 'connection')}`}
+            </span>
+            <Button size="xs" variant="soft" accent="sky" icon={Undo2} className="whitespace-nowrap flex-shrink-0" onClick={onUndo}>
+              Undo delete
+            </Button>
+            <IconButton icon={X} label="Dismiss" size={ICON.sm} onClick={onDismissUndo} />
+          </div>
+        </div>
+      )}
 
       {flowNodes.length === 0 && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <EmptyState icon={Workflow} title="Empty canvas" hint="Add a trigger node to start the workflow." />
+          <EmptyState icon={Workflow} title="Empty canvas" hint="Use Add node to give the workflow a trigger." />
         </div>
       )}
     </div>
@@ -1795,7 +2297,7 @@ function FlowNode({
   const catColor = a(cat.hue);
   const sky = a('sky');
   const state = runState?.status;
-  const stateHue = state && state !== 'waiting' ? statusMeta(state).hue : null;
+  const stateHue = state && state !== 'queued' ? statusMeta(state).hue : null;
   const stateColor = stateHue ? a(stateHue) : null;
   const outs = outputsOf(node);
   const ins = inputsOf(node);
@@ -1809,8 +2311,11 @@ function FlowNode({
       style={{ left: node.x, top: node.y, width: NODE_W }}
       onPointerDown={onPointerDown}
     >
-      {/* hover toolbar */}
-      <div className="absolute -top-8 right-0 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity z-20">
+      {/* The toolbar shows for the SELECTED node as well as the hovered one, so
+          pressing a node is enough to reach it; the same four actions are in
+          the settings pane, in words. */}
+      <div className={cx('absolute -top-8 right-0 flex items-center gap-0.5 group-hover:opacity-100 focus-within:opacity-100 transition-opacity z-20',
+        selected ? 'opacity-100' : 'opacity-0')}>
         <div className={cx('flex items-center gap-0.5 p-0.5 rounded-lg border shadow-sm', t.floatBg, t.floatBorder)}>
           <IconButton icon={Play} label="Run from here" size={ICON.sm} accent="sky"
             onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onRunFrom(); }} />
@@ -1888,7 +2393,7 @@ function FlowNode({
         );
       })}
 
-      {state && state !== 'waiting' && <NodeRunBadge runState={runState} />}
+      {state && state !== 'queued' && <NodeRunBadge runState={runState} />}
     </div>
   );
 }
@@ -1953,7 +2458,7 @@ function NodePalette({ pendingLink, onPick, onClose }) {
       <div className={cx('flex items-center gap-2 border-b flex-shrink-0', DENSITY.sectionPad, t.border)}>
         <IconButton icon={ArrowLeft} label="Back to settings" onClick={onClose} />
         <div className="min-w-0 flex-1">
-          <p className={cx('text-sm font-semibold', t.text)}>Add a node</p>
+          <p className={cx('text-sm font-semibold', t.text)}>Add node</p>
           {pendingLink && (
             <p className={cx('text-[11px] truncate', t.textMuted)}>Connects to the output you dragged from.</p>
           )}
@@ -2008,7 +2513,7 @@ function PaletteItem({ item, onPick }) {
  * CONFIG PANEL
  * ==================================================================== */
 
-function ConfigPanel({ node, step, lookup, onPatch, onConfig, onDelete, onOpenPalette }) {
+function ConfigPanel({ node, step, lookup, onPatch, onConfig, onDelete, onDuplicate, onRunFrom, onOpenPalette }) {
   const { t } = useTheme();
 
   if (!node) {
@@ -2022,7 +2527,7 @@ function ConfigPanel({ node, step, lookup, onPatch, onConfig, onDelete, onOpenPa
           <EmptyState
             icon={Workflow}
             title="Pick a node"
-            action={<Button variant="soft" accent="sky" icon={Plus} onClick={onOpenPalette}>Add a node</Button>}
+            action={<Button variant="soft" accent="sky" icon={Plus} onClick={onOpenPalette}>Add node</Button>}
           />
         </div>
       </div>
@@ -2048,12 +2553,21 @@ function ConfigPanel({ node, step, lookup, onPatch, onConfig, onDelete, onOpenPa
           <Input accent="sky" value={node.name || ''} onChange={(e) => onPatch({ name: e.target.value })} />
         </Field>
 
-        <div className={cx('flex items-center justify-between rounded-lg border px-3 py-2', t.bgCard, t.borderLight)}>
-          <span className={cx('text-sm', t.textSecondary)}>{node.disabled ? 'Node disabled' : 'Node enabled'}</span>
-          <span className="flex items-center gap-2">
+        {/* EVERYTHING THE HOVER TOOLBAR DOES, IN WORDS. "Run from here" and
+            "Duplicate" used to exist only on a toolbar that is invisible until a
+            node is hovered. */}
+        <div className={cx('rounded-lg border px-3 py-2 space-y-2', t.bgCard, t.borderLight)}>
+          <label className="flex items-center justify-between gap-3 cursor-pointer">
+            <span className={cx('text-sm', t.textSecondary)}>{node.disabled ? 'Node disabled' : 'Node enabled'}</span>
             <Toggle accent="emerald" checked={!node.disabled} onChange={(v) => onPatch({ disabled: !v })} />
-            <IconButton icon={Trash2} label="Delete node" accent="red" onClick={onDelete} />
-          </span>
+          </label>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {node.type !== 'util.sticky' && (
+              <Button size="xs" variant="soft" accent="sky" icon={Play} onClick={onRunFrom}>Run from here</Button>
+            )}
+            <Button size="xs" variant="outline" icon={Copy} aria-label="Duplicate node" onClick={onDuplicate}>Duplicate</Button>
+            <Button size="xs" variant="soft" accent="red" icon={Trash2} aria-label="Delete node" onClick={onDelete}>Delete</Button>
+          </div>
         </div>
 
         {/* Never a silent default: if the system will do something implicit, say so. */}
@@ -2175,6 +2689,7 @@ function ConfigField({ spec, value, lookup, onChange }) {
 
   if (spec.type === 'ref') {
     const options = lookup.options(spec.from);
+    const kind = REF_KIND[spec.from];
     return (
       <Field label={spec.label} hint={options.length === 0 ? 'Nothing to pick from yet.' : spec.hint}>
         <Select
@@ -2184,6 +2699,13 @@ function ConfigField({ spec, value, lookup, onChange }) {
           onChange={(e) => onChange(e.target.value || undefined)}
           options={withCurrent(options, value)}
         />
+        {/* The select only NAMES the queue, policy, course or form. This opens it,
+            over the canvas, without leaving the workflow. */}
+        {kind && value && (
+          <div className="mt-1.5 flex">
+            <RecordLink kind={kind} id={value} prefix="Open" />
+          </div>
+        )}
       </Field>
     );
   }
@@ -2529,13 +3051,11 @@ function FieldPicker({ value, onChange }) {
 }
 
 /* ==================================================================== *
- * EXECUTION LOG
+ * RUN LOG — the pane under the canvas
  * ==================================================================== */
 
 function ExecutionLog({ open, onToggle, tab, onTab, run, history, onSelectNode }) {
   const { t, a } = useTheme();
-  const [pastId, setPastId] = useState(null);
-  const past = history.find(r => r.id === pastId) || null;
 
   const summary = useMemo(() => {
     if (!run || !run.steps?.length) return null;
@@ -2543,6 +3063,7 @@ function ExecutionLog({ open, onToggle, tab, onTab, run, history, onSelectNode }
     return {
       ms: done.reduce((n, s) => n + (s.ms || 0), 0),
       errors: done.filter(s => s.status === 'error').length,
+      held: done.filter(s => s.status === 'waiting').length,
       items: done.reduce((n, s) => Math.max(n, s.items || 0), 0),
       total: run.steps.length,
       done: done.length,
@@ -2557,15 +3078,15 @@ function ExecutionLog({ open, onToggle, tab, onTab, run, history, onSelectNode }
           value={tab}
           onChange={onTab}
           items={[
-            { value: 'run', label: 'This run', icon: Zap, accent: 'sky' },
             { value: 'history', label: 'History', icon: History, accent: 'violet', count: history.length },
+            { value: 'run', label: 'This run', icon: Zap, accent: 'sky' },
           ]}
         />
         <div className="flex-1" />
         {run?.error && <span className={cx('text-xs', a('red').fg)}>{run.error}</span>}
         {summary && (
           <div className="flex items-center gap-2">
-            <StatusPill status={run.playing ? 'running' : summary.errors ? 'error' : 'success'} />
+            <StatusPill status={run.playing ? 'running' : summary.errors ? 'error' : summary.held ? 'waiting' : 'success'} />
             <span className={cx('text-xs tabular-nums', t.textMuted)}>
               {summary.done}/{summary.total} nodes · {plural(summary.items, 'item')} · {fmtMs(summary.ms)}
             </span>
@@ -2578,34 +3099,22 @@ function ExecutionLog({ open, onToggle, tab, onTab, run, history, onSelectNode }
           {tab === 'run' ? (
             <RunBreakdown run={run} onSelectNode={onSelectNode} />
           ) : (
-            <>
-              <div className={cx('w-72 flex-shrink-0 border-r overflow-auto', t.border)}>
-                {history.length === 0 && <p className={cx('text-xs p-3', t.textMuted)}>No executions recorded yet.</p>}
-                {history.map(r => (
-                  <button
-                    key={r.id}
-                    onClick={() => setPastId(r.id)}
-                    className={cx('w-full flex items-center gap-2 px-3 py-2 text-left border-b transition-colors',
-                      t.borderLight, pastId === r.id ? t.bgActive : t.bgHover)}
-                  >
-                    <StatusPill status={r.status} />
-                    <span className="min-w-0 flex-1">
-                      <span className={cx('text-xs block truncate', t.text)}>{r.trigger}</span>
-                      <span className={cx('text-[10px] block', t.textMuted)}>
-                        {relTime(r.startedAt)} · {clockTime(r.startedAt)} · {fmtMs(r.durationMs)}
-                      </span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <div className="flex-1 min-w-0 overflow-auto">
-                {past ? (
-                  <PastRunSteps run={past} onSelectNode={onSelectNode} />
-                ) : (
-                  <p className={cx('text-xs p-3', t.textMuted)}>Pick an execution to see its node-by-node breakdown.</p>
-                )}
-              </div>
-            </>
+            /* HISTORY IS A LIST OF RECORDS. Each line opens that run's card over
+               the canvas. This pane used to be a list beside a second pane of
+               the picked run's steps, whose rows then opened the node's
+               SETTINGS: three clicks to a run and a fourth to a step that
+               showed nothing about the run. */
+            <div className="flex-1 min-w-0 overflow-auto">
+              {history.length === 0 ? (
+                <p className={cx('text-xs p-3', t.textMuted)}>
+                  No runs recorded yet. Press <strong className={t.text}>Test workflow</strong> to make the first one.
+                </p>
+              ) : (
+                <div className={cx('divide-y', t.divideSoft)}>
+                  {history.map(r => <RunLine key={r.id} run={r} />)}
+                </div>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -2634,7 +3143,7 @@ function RunBreakdown({ run, onSelectNode }) {
 
   const shown = run.steps.map((s, i) => ({
     ...s,
-    live: i < run.cursor ? s.status : i === run.cursor && run.playing ? 'running' : 'waiting',
+    live: i < run.cursor ? s.status : i === run.cursor && run.playing ? 'running' : 'queued',
   }));
   const open = shown.find(s => s.nodeId === openId) || null;
 
@@ -2646,23 +3155,31 @@ function RunBreakdown({ run, onSelectNode }) {
             <button
               key={s.nodeId}
               onClick={() => { setOpenId(s.nodeId); onSelectNode(s.nodeId); }}
-              className={cx('w-full flex items-center gap-2 px-3 py-1.5 text-left transition-colors',
+              className={cx('w-full flex items-center gap-2 px-3 py-1.5 text-left transition-colors', FOCUS,
                 openId === s.nodeId ? t.bgActive : t.bgHover)}
             >
-              <StatusPill status={s.live} />
+              {s.live === 'queued' ? <Chip accent="gray">Queued</Chip> : <StatusPill status={s.live} />}
               <span className={cx('text-xs flex-1 min-w-0 truncate', t.text)}>{s.name}</span>
               {s.branch && <Chip accent="violet">{s.branch}</Chip>}
               <span className={cx('text-[10px] tabular-nums w-16 text-right', t.textMuted)}>
-                {s.live === 'waiting' ? '—' : plural(s.items, 'item')}
+                {s.live === 'queued' ? '—' : plural(s.items, 'item')}
               </span>
               <span className={cx('text-[10px] tabular-nums w-14 text-right', t.textMuted)}>
-                {s.live === 'waiting' ? '—' : fmtMs(s.ms)}
+                {s.live === 'queued' ? '—' : fmtMs(s.ms)}
               </span>
             </button>
           ))}
         </div>
       </div>
       <div className={cx('w-80 flex-shrink-0 border-l overflow-auto p-2', t.border)}>
+        {/* Once the run has finished it is a record like any other, and this is
+            the way to it: the same card the History list opens. */}
+        {run.saved && (
+          <Button size="xs" variant="soft" accent="sky" icon={ArrowUpRight} className="mb-2"
+            onClick={() => openCard('run', run.id)}>
+            Open this run
+          </Button>
+        )}
         {open ? (
           <>
             <div className="flex items-center justify-between mb-1.5">
@@ -2683,36 +3200,292 @@ function RunBreakdown({ run, onSelectNode }) {
   );
 }
 
-function PastRunSteps({ run, onSelectNode }) {
-  const { t, a } = useTheme();
+/* ==================================================================== *
+ * RUN CARD — one run of a workflow, as a record
+ *
+ * Opened with openCard('run', id) from the landing's "Recent runs", from the
+ * History list under a canvas, and from anywhere else that names a run. It is
+ * the ticket card's anatomy: a tinted header that says which run this is, a
+ * strip that says where it ended, the things it is attached to as links, then
+ * the steps in the order they ran — each with the item it was handed and what
+ * it returned — and one action in the footer.
+ *
+ * IT SHOWS WHAT HAPPENED, not what the workflow looks like today. Everything
+ * here is read off the stored run: a step's name, its node type, the records
+ * the node named and its data were all frozen when the step ran.
+ * ==================================================================== */
+
+/** The state of a step that did not execute, said as a heading for the group. */
+const IDLE_HEADING = {
+  skipped: 'Did not run',
+  pending: 'Not reached yet',
+};
+
+export function RunCard({ id, onClose }) {
+  const { t } = useTheme();
+  const route = useRoute();
+  const data = useStore(s => ({
+    runs: s.automationRuns || EMPTY,
+    automations: s.automations || EMPTY,
+    approvals: s.approvals || EMPTY,
+  }));
+
+  const run = data.runs.find(r => r.id === id) || null;
+  if (!run) return <CardMissing kind="run" id={id} />;
+
+  const workflow = data.automations.find(a => a.id === run.automationId) || null;
+  const steps = run.steps || EMPTY;
+  const mode = runMode(run);
+  const records = run.records || EMPTY;
+
+  /* Steps that ran, or ran and are held, are shown in full and in order. The
+   * ones that never executed are gathered by their reason — eight identical
+   * "branch not taken" blocks would bury the three steps that did something. */
+  const shown = steps.filter(s => ran(s) || s.status === 'waiting');
+  const idle = [];
+  for (const s of steps) {
+    if (ran(s) || s.status === 'waiting') continue;
+    const key = `${s.status}|${s.note || ''}`;
+    let group = idle.find(g => g.key === key);
+    if (!group) { group = { key, status: s.status, note: s.note, names: [] }; idle.push(group); }
+    group.names.push(s.name);
+  }
+
+  const failed = steps.find(s => s.status === 'error') || null;
+  const held = steps.find(s => s.status === 'waiting') || null;
+  const executed = steps.filter(ran).length;
+
+  /* The approval a step started is a record too. A run does not store its id —
+   * approvals are another domain's — so it is found the way a person would
+   * find it: the approval under this policy, raised on the ticket this run
+   * acted on. */
+  const ticketIds = records.filter(r => r.kind === 'ticket').map(r => r.id);
+  const approvalFor = (step) => {
+    const policy = (step.refs || []).find(r => r.kind === 'policy');
+    if (!policy || !ticketIds.length) return null;
+    return data.approvals.find(ap => ap.policyId === policy.id && ticketIds.includes(ap.targetId)) || null;
+  };
+
+  /* The canvas is a page — the exception Phil granted — so going to the workflow
+   * is a change of page, not a card. If the card is already open over that
+   * canvas, the way to the workflow is to close the card. */
+  const onCanvas = !!workflow && route.section === 'automations' && route.sub === 'flow' && route.id === workflow.id;
+  const openWorkflow = () => (onCanvas ? onClose() : navigate('automations', 'flow', workflow.id));
+
   return (
-    <div>
-      <div className={cx('flex items-center gap-2 px-3 py-2 border-b', t.borderLight)}>
-        <StatusPill status={run.status} />
-        <span className={cx('text-xs flex-1 min-w-0 truncate', t.text)}>{run.trigger}</span>
-        <Chip accent="gray">{run.mode}</Chip>
-        <span className={cx('text-[11px] tabular-nums', t.textMuted)}>{fmtMs(run.durationMs)}</span>
+    <Modal
+      record
+      open
+      onClose={onClose}
+      accent="sky"
+      size="modalXl"
+      icon={Workflow}
+      title={workflow?.name || 'A workflow that has been deleted'}
+      /* Everything that merely identifies the run, in the one line that stays on
+         screen while the steps scroll beneath it. */
+      subtitle={joinDots([
+        `Run ${String(run.id).replace(/^run-/, '')}`,
+        `started ${stampOf(run.startedAt)}`,
+        // Past a week relTime() answers with the date, which the stamp has just said.
+        /ago$|^just now$/.test(relTime(run.startedAt)) ? relTime(run.startedAt) : null,
+      ])}
+      bodyClassName="p-0"
+      footer={
+        <>
+          {/* How long it took is said here and nowhere else on the card. */}
+          <span className={cx('text-xs truncate', t.textMuted)}>
+            {run.status === 'waiting' ? `${fmtMs(run.durationMs)} of work before it was held` : `Took ${fmtMs(run.durationMs)}`}
+          </span>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={onClose}>Close</Button>
+            {workflow && (
+              <Button variant="grad" module="automations" icon={Workflow} onClick={openWorkflow}>
+                {onCanvas ? 'Back to the canvas' : 'Open the workflow'}
+              </Button>
+            )}
+          </div>
+        </>
+      }
+    >
+      {/* ---------- 1 · WHERE IT ENDED, AND WHAT IT IS ATTACHED TO ---------- */}
+      <div className={cx('px-5 py-3 border-b space-y-2.5', t.border, t.bgSubtle)}>
+        <div className="flex items-center gap-2 flex-wrap">
+          <StatusPill status={run.status} />
+          <Chip accent="gray" icon={mode.icon}>{mode.label}</Chip>
+          <span className={cx('text-xs tabular-nums', t.textSecondary)}>
+            {executed} of {plural(steps.length, 'step')} ran · {plural(run.items, 'item')}
+          </span>
+        </div>
+
+        <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 items-start">
+          <dt className={cx('text-xs pt-0.5', t.textMuted)}>Started by</dt>
+          <dd className={cx('text-sm', t.text)}>{run.trigger}</dd>
+
+          {records.length > 0 && (
+            <>
+              <dt className={cx('text-xs pt-0.5', t.textMuted)}>Acted on</dt>
+              <dd className="flex items-center gap-1.5 flex-wrap min-w-0">
+                {records.map(r => <RecordLink key={`${r.kind}:${r.id}`} kind={r.kind} id={r.id} />)}
+              </dd>
+            </>
+          )}
+
+          <dt className={cx('text-xs pt-0.5', t.textMuted)}>Workflow</dt>
+          <dd className="min-w-0">
+            {workflow ? (
+              <WorkflowLink name={workflow.name} onCanvas={onCanvas} onClick={openWorkflow} />
+            ) : (
+              <span className={cx('text-sm', t.textMuted)}>Deleted since this run — its steps are kept below as they ran.</span>
+            )}
+          </dd>
+        </dl>
       </div>
-      {run.error && (
-        <div className="p-2">
-          <Banner accent="red" icon={AlertCircle}>{run.error}</Banner>
+
+      {/* ---------- 2 · WHY IT STOPPED, if it did ---------- */}
+      {(failed || held) && (
+        <div className={cx('px-5 py-3 border-b space-y-2', t.border)}>
+          {failed && (
+            <Banner accent="red" icon={AlertCircle} title={`Failed at “${failed.name}”`}>
+              {failed.error || run.error || 'The step returned an error.'}
+            </Banner>
+          )}
+          {held && (
+            <Banner accent="amber" icon={Hourglass} title={`Waiting at “${held.name}”`}>
+              {held.note || 'This step has not finished.'}
+            </Banner>
+          )}
         </div>
       )}
-      <div className={cx('divide-y', t.divideSoft)}>
-        {(run.steps || []).map(s => (
-          <button
+
+      {/* ---------- 3 · WHAT EACH STEP WAS HANDED, AND WHAT IT RETURNED ---------- */}
+      <div className="px-5 py-4 space-y-3">
+        <div className="flex items-center gap-2">
+          <GroupLabel>Steps</GroupLabel>
+          <span className={cx('text-xs', t.textMuted)}>in the order they ran</span>
+          <Divider className="flex-1" />
+        </div>
+
+        {shown.map((s, i) => (
+          <RunStep
             key={s.nodeId}
-            onClick={() => onSelectNode(s.nodeId)}
-            className={cx('w-full flex items-center gap-2 px-3 py-1.5 text-left', t.bgHover)}
-          >
-            <StatusPill status={s.status} />
-            <span className={cx('text-xs flex-1 min-w-0 truncate', t.text)}>{s.name}</span>
-            {s.error && <span className={cx('text-[10px] truncate max-w-[16rem]', a('red').fg)}>{s.error}</span>}
-            <span className={cx('text-[10px] tabular-nums w-16 text-right', t.textMuted)}>{plural(s.items, 'item')}</span>
-            <span className={cx('text-[10px] tabular-nums w-14 text-right', t.textMuted)}>{fmtMs(s.ms)}</span>
-          </button>
+            step={s}
+            index={i + 1}
+            approval={approvalFor(s)}
+            /* A run saved before steps kept their own type falls back to the
+               node as it is today; a current one never needs to. */
+            type={s.type || workflow?.nodes?.find(n => n.id === s.nodeId)?.type}
+          />
+        ))}
+
+        {shown.length === 0 && (
+          <p className={cx('text-sm', t.textMuted)}>No step of this run executed.</p>
+        )}
+
+        {idle.map(g => (
+          <div key={g.key} className={cx('rounded-xl border border-dashed px-3 py-2', t.borderLight)}>
+            <div className="flex items-center gap-2 flex-wrap">
+              <StatusPill status={g.status} />
+              <span className={cx('text-xs font-medium', t.textSecondary)}>
+                {IDLE_HEADING[g.status] || 'Did not run'} · {plural(g.names.length, 'step')}
+              </span>
+              {g.note && <span className={cx('text-xs', t.textMuted)}>{g.note}</span>}
+            </div>
+            <p className={cx('text-xs mt-1 leading-relaxed', t.textMuted)}>{g.names.join(' · ')}</p>
+          </div>
         ))}
       </div>
+    </Modal>
+  );
+}
+
+/** The workflow a run belongs to. A link to a page — the canvas — not to a card. */
+function WorkflowLink({ name, onCanvas, onClick }) {
+  const { a } = useTheme();
+  const c = a('sky');
+  return (
+    <button
+      onClick={onClick}
+      title={onCanvas ? 'Close this card and return to the canvas' : 'Open this workflow on its canvas'}
+      className={cx('inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium max-w-full text-left transition-colors',
+        c.soft, c.softHover, c.fgOnSoft, FOCUS)}
+    >
+      <Workflow size={ICON.xs} className="flex-shrink-0" />
+      <span className="truncate">{name}</span>
+      <ArrowUpRight size={ICON.xs} className="flex-shrink-0" />
+    </button>
+  );
+}
+
+/** One step that ran: what it was, how it ended, what it named, and its data. */
+function RunStep({ step, index, approval, type }) {
+  const { t } = useTheme();
+  const meta = NODE_TYPES[type] || FALLBACK_META;
+  const cat = CATEGORIES[meta.category] || CATEGORIES.utility;
+  const refs = step.refs || EMPTY;
+  const done = ran(step);
+
+  return (
+    <div className={cx('rounded-xl border p-3', t.bgCard, t.borderLight)}>
+      <div className="flex items-center gap-2.5">
+        <span className={cx('text-xs tabular-nums w-4 text-right flex-shrink-0', t.textMuted)}>{index}</span>
+        <IconTile icon={meta.icon} accent={meta.hue} size="sm" />
+        <div className="min-w-0 flex-1">
+          <p className={cx('text-sm font-medium truncate', t.text)}>{step.name}</p>
+          <p className={cx('text-[11px] truncate', t.textMuted)}>{cat.label} · {meta.label}</p>
+        </div>
+        {step.branch && <Chip accent="violet" icon={GitBranch}>took {step.branch}</Chip>}
+        <StatusPill status={step.status} />
+        {done && (
+          <span className={cx('text-xs tabular-nums flex-shrink-0', t.textMuted)}>
+            {plural(step.items, 'item')} · {fmtMs(step.ms)}
+          </span>
+        )}
+      </div>
+
+      {(refs.length > 0 || approval) && (
+        <div className="flex items-center gap-1.5 flex-wrap mt-2 pl-[1.625rem]">
+          {refs.map(r => <RecordLink key={`${r.kind}:${r.id}`} kind={r.kind} id={r.id} />)}
+          {approval && <RecordLink kind="approval" id={approval.id} />}
+        </div>
+      )}
+
+      {step.error && (
+        <Banner accent="red" icon={AlertCircle} className="mt-2">{step.error}</Banner>
+      )}
+      {!step.error && step.note && (
+        <p className={cx('text-xs mt-2 pl-[1.625rem]', t.textSecondary)}>{step.note}</p>
+      )}
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+        <StepData label="Input" hint="what the step was handed" value={step.input} />
+        <StepData
+          label="Output"
+          hint={done ? 'what it returned' : 'nothing yet'}
+          value={step.output}
+          empty={step.status === 'waiting' ? 'Nothing returned yet — the step is still waiting.' : 'Nothing was returned.'}
+        />
+      </div>
+    </div>
+  );
+}
+
+function StepData({ label, hint, value, empty = 'Nothing was stored for this step.' }) {
+  const { t } = useTheme();
+  const has = value !== undefined && value !== null;
+  return (
+    <div className="min-w-0">
+      <p className="flex items-baseline gap-1.5 mb-1">
+        <span className={cx('text-[11px] font-semibold uppercase tracking-wider', t.textMuted)}>{label}</span>
+        <span className={cx('text-[11px]', t.textMuted)}>{hint}</span>
+      </p>
+      {has ? (
+        <pre className={cx('text-[11px] leading-relaxed font-mono rounded-lg border p-2 whitespace-pre-wrap break-words',
+          t.bgInput, t.borderLight, t.textSecondary)}>
+          {compactJson(value)}
+        </pre>
+      ) : (
+        <p className={cx('text-xs rounded-lg border border-dashed p-2', t.borderLight, t.textMuted)}>{empty}</p>
+      )}
     </div>
   );
 }

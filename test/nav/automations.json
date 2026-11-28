@@ -1,0 +1,927 @@
+{
+ "cluster": "automations",
+ "note": "Phase 3 map for Automations (2026-11-27). Rewritten from the automations module of docs/design/nav-audit/maps/estate.json for the UI as built. kind \"page\" = the canvas, the exception Phil granted; kind \"link\" = a record reached from a card or a node, whose own card belongs to another module.",
+ "modules": [
+  {
+   "module": "automations",
+   "file": "src/views/Automations.jsx",
+   "landing": "#/automations",
+   "destinations": [
+    {
+     "id": "automations.view.list",
+     "name": "Workflow list (the landing)",
+     "kind": "view",
+     "start": "#/automations",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "list",
+     "expect_text": "5 workflows",
+     "requires": [],
+     "probe": true,
+     "notes": "Subtitle: \"5 workflows · 5 active · 989 runs and 12 errors in the last 7 days\"."
+    },
+    {
+     "id": "automations.view.recent-executions",
+     "name": "Recent runs across all workflows",
+     "kind": "view",
+     "start": "#/automations",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "list",
+     "expect_text": "Recent runs",
+     "requires": [],
+     "probe": true,
+     "notes": "Was \"Recent executions\". The eight newest of twelve runs; every line is now a button that opens the run card."
+    },
+    {
+     "id": "automations.view.filter",
+     "name": "Workflows whose last run errored",
+     "kind": "view",
+     "start": "#/automations",
+     "path": [
+      "Last run",
+      "Errored"
+     ],
+     "clicks": 2,
+     "lands_in": "menu",
+     "expect_text": "1 of 5 shown",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "automations.view.filter-waiting",
+     "name": "Workflows whose last run is waiting",
+     "kind": "view",
+     "start": "#/automations",
+     "path": [
+      "Last run",
+      "Waiting"
+     ],
+     "clicks": 2,
+     "lands_in": "menu",
+     "expect_text": "1 of 5 shown",
+     "requires": [],
+     "probe": true,
+     "notes": "New state: a run held on an approval or a merge is neither succeeded nor errored."
+    },
+    {
+     "id": "automations.view.filter-paused",
+     "name": "The Status filter says Paused, as the row chip does",
+     "kind": "view",
+     "start": "#/automations",
+     "path": [
+      "Status"
+     ],
+     "clicks": 1,
+     "lands_in": "menu",
+     "expect_text": "Paused",
+     "requires": [],
+     "probe": true,
+     "notes": "The option read \"Disabled\" while the row chip read \"Paused\". All five seeded workflows are active, so the option is opened rather than chosen."
+    },
+    {
+     "id": "automations.record.run",
+     "name": "One run, from Recent runs on the landing",
+     "kind": "record",
+     "start": "#/automations",
+     "path": [
+      "TKT-4805 created"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Assigned to the team lead so it is never left in the pool.",
+     "requires": [],
+     "probe": true,
+     "notes": "Was automations.child.run at three clicks, inside the canvas. openCard(\"run\", \"run-8841\"); the path stays #/automations."
+    },
+    {
+     "id": "automations.record.run-error",
+     "name": "A failed run and its error",
+     "kind": "record",
+     "start": "#/automations",
+     "path": [
+      "Schedule — 08:45 sweep"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "PagerDuty returned 429 Too Many Requests (rate limit: 120/min)",
+     "requires": [],
+     "probe": true,
+     "notes": "Was automations.child.run-error at three clicks."
+    },
+    {
+     "id": "automations.record.run-waiting",
+     "name": "A run held at a merge",
+     "kind": "record",
+     "start": "#/automations",
+     "path": [
+      "Partial run from"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Waiting at “Wait for both tracks”",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "automations.child.run-step",
+     "name": "One step of a past run, with what it was handed and what it returned",
+     "kind": "child",
+     "start": "#/automations",
+     "path": [
+      "TKT-4805 created"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "\"priority\": \"urgent\"",
+     "requires": [],
+     "probe": true,
+     "notes": "Was four clicks and landed on the node's SETTINGS. Step input and output are on the card on arrival; the fourth click is gone."
+    },
+    {
+     "id": "automations.record.run-by-address",
+     "name": "A run opened from its address",
+     "kind": "record",
+     "start": "#/automations?card=run:run-8836",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "Failed at “Page duty engineer (PagerDuty)”",
+     "requires": [],
+     "probe": true,
+     "notes": "A run had no URL. It is ?card=run:<id> over any page."
+    },
+    {
+     "id": "automations.record.run-missing",
+     "name": "A run that does not exist",
+     "kind": "record",
+     "start": "#/automations?card=run:run-0000",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "No such automation run",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "automations.link.run-ticket",
+     "name": "The ticket a run acted on",
+     "kind": "link",
+     "start": "#/automations",
+     "path": [
+      "TKT-4805 created",
+      "TKT-4805 · Bulk catalog import"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "location.hash",
+     "post_merge_expect": "Bulk catalog import stalls at 40% for files over 20,000 rows",
+     "notes": "openCard(\"ticket\", \"tkt-4805\") — the card replaces the run card and the frame offers one step back. On this branch TicketCard is not built, so the host shows \"cannot be opened here yet\"; no expect_text until the Workspace branch is merged."
+    },
+    {
+     "id": "automations.link.run-step-queue",
+     "name": "The queue a step named",
+     "kind": "link",
+     "start": "#/automations",
+     "path": [
+      "TKT-4805 created",
+      "Customer Support"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "location.hash",
+     "post_merge_expect": "Customer Support",
+     "notes": "openCard(\"queue\", \"queue-support\"). QueueCard is the Business Rules branch's."
+    },
+    {
+     "id": "automations.link.run-workflow",
+     "name": "From a run to its workflow",
+     "kind": "view",
+     "start": "#/automations",
+     "path": [
+      "TKT-4805 created",
+      "Open the workflow"
+     ],
+     "clicks": 2,
+     "lands_in": "canvas",
+     "expect_text": "All workflows",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "A navigate(), deliberately: the canvas is a page (granted exception), not a card."
+    },
+    {
+     "id": "automations.link.run-approval",
+     "name": "The approval a waiting run is held on",
+     "kind": "link",
+     "start": "#/automations",
+     "path": [
+      "New hire onboarding",
+      "TKT-4815 submitted",
+      "TKT-4815 · New hire onboarding"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "location.hash",
+     "post_merge_expect": "New hire onboarding — Aisha Rahman",
+     "notes": "run-8749 is the ninth newest run, so it is reached through its workflow's History. The approval is found by policy and ticket, not stored on the run."
+    },
+    {
+     "id": "automations.link.run-asset",
+     "name": "The licence a renewal run acted on",
+     "kind": "link",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "Schedule — Monday 07:00 CT",
+      "Creative Cloud All Apps"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "location.hash",
+     "post_merge_expect": "Creative Cloud All Apps",
+     "notes": "openCard(\"asset\", \"lic-adobe-cc\") over the canvas."
+    },
+    {
+     "id": "automations.record.run-end-to-end",
+     "name": "A run that crosses all three products",
+     "kind": "record",
+     "start": "#/automations",
+     "path": [
+      "New hire onboarding",
+      "New hire form submitted"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "\"curriculum\": \"Support Agent\"",
+     "requires": [],
+     "probe": true,
+     "notes": "run-8655: request form, approval, three provisioning tasks, then enrolment in the Support Agent curriculum. Older than the eight on the landing, so it is reached through its workflow's History — two clicks, over the canvas."
+    },
+    {
+     "id": "automations.link.run-course",
+     "name": "The course a run enrolled someone in",
+     "kind": "link",
+     "start": "#/automations",
+     "path": [
+      "New hire onboarding",
+      "New hire form submitted",
+      "Support Foundations"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "location.hash",
+     "post_merge_expect": "Support Foundations: your first week on the queue",
+     "notes": "openCard(\"course\", \"crs-support-foundations\") from the last step of the run. The link is at the foot of a long card and is scrolled to."
+    },
+    {
+     "id": "automations.record.workflow",
+     "name": "One workflow, on the canvas",
+     "kind": "page",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts"
+     ],
+     "clicks": 1,
+     "lands_in": "canvas",
+     "expect_text": "All workflows",
+     "requires": [],
+     "probe": true,
+     "notes": "kind is \"page\", not \"record\": the canvas is the exception Phil granted on 2026-10-26 and stays a page at #/automations/flow/<id>. This name is not printed in Recent runs (its run is the tenth newest), so the label is unambiguous."
+    },
+    {
+     "id": "automations.view.back-to-list",
+     "name": "Back to the list from the canvas",
+     "kind": "view",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "All workflows"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "Recent runs",
+     "requires": [],
+     "probe": true,
+     "notes": "Now the first thing on the LEFT of the header, ahead of the title. Was a ghost button in the right-hand cluster."
+    },
+    {
+     "id": "automations.view.run-history",
+     "name": "Past runs of a workflow",
+     "kind": "view",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts"
+     ],
+     "clicks": 1,
+     "lands_in": "canvas",
+     "expect_text": "Schedule — Monday 07:00 CT",
+     "requires": [],
+     "probe": true,
+     "notes": "Was two clicks: the log pane now opens on History instead of an empty \"This run\"."
+    },
+    {
+     "id": "automations.record.run-from-history",
+     "name": "One run, from the History list under the canvas",
+     "kind": "record",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "Schedule — Monday 07:00 CT"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Renewal review — Creative Cloud All Apps (Adobe)",
+     "requires": [],
+     "probe": true,
+     "notes": "The card opens over the canvas: #/automations/flow/auto-renewal-alert?card=run:run-8731. Was three clicks to a pane, not a card."
+    },
+    {
+     "id": "automations.facet.execution-log",
+     "name": "The live-run tab of the log",
+     "kind": "facet",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "This run"
+     ],
+     "clicks": 2,
+     "lands_in": "canvas",
+     "expect_text": "to run it.",
+     "requires": [],
+     "probe": true,
+     "notes": "Empty until a test is run. No longer the tab the pane opens on."
+    },
+    {
+     "id": "automations.facet.node-config",
+     "name": "A node's settings",
+     "kind": "facet",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "Open renewal review"
+     ],
+     "clicks": 2,
+     "lands_in": "canvas",
+     "expect_text": "Opens a task in a queue with an owner and a due date",
+     "requires": [],
+     "probe": true,
+     "notes": "Selection is on pointer-down."
+    },
+    {
+     "id": "automations.link.node-queue",
+     "name": "The queue a node names, opened from its settings",
+     "kind": "link",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "Open renewal review",
+      "Open Procurement"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "",
+     "requires": [],
+     "probe": true,
+     "eval": "location.hash",
+     "post_merge_expect": "Procurement",
+     "notes": "New. Beside every select that names a queue, approval policy, course, curriculum or request form there is now a link that opens it over the canvas. openCard(\"queue\", \"queue-procurement\")."
+    },
+    {
+     "id": "automations.link.node-policy",
+     "name": "The approval policy a node names",
+     "kind": "link",
+     "start": "#/automations",
+     "path": [
+      "New hire onboarding",
+      "Hiring manager approval",
+      "Open New hire onboarding"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "",
+     "requires": [],
+     "probe": true,
+     "eval": "location.hash",
+     "post_merge_expect": "New hire onboarding",
+     "notes": "openCard(\"policy\", \"pol-new-hire\")."
+    },
+    {
+     "id": "automations.link.node-course",
+     "name": "The course a node names",
+     "kind": "link",
+     "start": "#/automations",
+     "path": [
+      "New hire onboarding",
+      "Enrol in role curriculum",
+      "Open Support Foundations"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "",
+     "requires": [],
+     "probe": true,
+     "eval": "location.hash",
+     "post_merge_expect": "Support Foundations",
+     "notes": "openCard(\"course\", \"crs-support-foundations\"). The same node also links its curriculum."
+    },
+    {
+     "id": "automations.link.node-form",
+     "name": "The request form a trigger names",
+     "kind": "link",
+     "start": "#/automations",
+     "path": [
+      "New hire onboarding",
+      "Form Submitted — New Hire",
+      "Open New hire"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "",
+     "requires": [],
+     "probe": true,
+     "eval": "location.hash",
+     "post_merge_expect": "New hire",
+     "notes": "openCard(\"form\", \"sf-new-hire\")."
+    },
+    {
+     "id": "automations.facet.expression",
+     "name": "An expression in a node field",
+     "kind": "facet",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "Open renewal review"
+     ],
+     "clicks": 2,
+     "lands_in": "canvas",
+     "expect_text": "‹asset.name›",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "automations.facet.conditions",
+     "name": "The condition builder of an IF or Filter node",
+     "kind": "facet",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "Renewal due within 60 days"
+     ],
+     "clicks": 2,
+     "lands_in": "canvas",
+     "expect_text": "Keep items where",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "automations.edit.code-node",
+     "name": "The code of a Code node",
+     "kind": "edit",
+     "start": "#/automations",
+     "path": [
+      "SLA breach escalation sweep",
+      "Compute time to breach"
+     ],
+     "clicks": 2,
+     "lands_in": "canvas",
+     "expect_text": "Return the items you want to pass on.",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "automations.edit.sticky-note",
+     "name": "A sticky note on the canvas",
+     "kind": "edit",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "60 days is the notice period"
+     ],
+     "clicks": 2,
+     "lands_in": "canvas",
+     "expect_text": "A note on the canvas",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "automations.view.zoom",
+     "name": "Canvas zoom",
+     "kind": "view",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "aria:Reset to 100%"
+     ],
+     "clicks": 2,
+     "lands_in": "canvas",
+     "expect_text": "100%",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "automations.action.test-run",
+     "name": "Run the workflow",
+     "kind": "action",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "Test workflow"
+     ],
+     "clicks": 2,
+     "lands_in": "canvas",
+     "expect_text": "/6 nodes",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "automations.child.live-run-step",
+     "name": "One step of the run just made, with its output",
+     "kind": "child",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "Test workflow",
+      "Open renewal review"
+     ],
+     "clicks": 3,
+     "lands_in": "canvas",
+     "expect_text": "dueInDays",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "automations.action.run-from-here",
+     "name": "Run from the selected node",
+     "kind": "action",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "Open renewal review",
+      "Run from here"
+     ],
+     "clicks": 3,
+     "lands_in": "canvas",
+     "expect_text": "/6 nodes",
+     "requires": [],
+     "probe": true,
+     "notes": "Was automations.action.node-hover-toolbar, not replayable: it existed only on a toolbar invisible until hover. Now a worded button in the settings pane, and the toolbar shows for the selected node."
+    },
+    {
+     "id": "automations.record.live-run",
+     "name": "The run just made, as a card",
+     "kind": "action",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "Test workflow",
+      "Open this run"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Manual test run",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "A test run is saved with every step's input and output, so it reads the same as a seeded run and survives a reload."
+    },
+    {
+     "id": "automations.create.new-dialog",
+     "name": "New workflow",
+     "kind": "create",
+     "start": "#/automations",
+     "path": [
+      "New workflow"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Pick what starts it.",
+     "requires": [],
+     "probe": true,
+     "notes": "Was \"New automation\", committing with \"Create workflow\"."
+    },
+    {
+     "id": "automations.create.new-workflow",
+     "name": "A new workflow, created and open on the canvas",
+     "kind": "create",
+     "start": "#/automations",
+     "path": [
+      "New workflow",
+      "Create workflow"
+     ],
+     "clicks": 2,
+     "lands_in": "canvas",
+     "expect_text": "Untitled workflow",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "automations.create.node-palette",
+     "name": "The node palette",
+     "kind": "create",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "Add node"
+     ],
+     "clicks": 2,
+     "lands_in": "canvas",
+     "expect_text": "What starts the workflow",
+     "requires": [],
+     "probe": true,
+     "notes": "One label now. The canvas-corner \"Node\" button is gone and the empty pane says \"Add node\" too."
+    },
+    {
+     "id": "automations.create.add-node",
+     "name": "A new node on the canvas",
+     "kind": "create",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "Add node",
+      "Send Notification"
+     ],
+     "clicks": 3,
+     "lands_in": "canvas",
+     "expect_text": "slack → #general",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "automations.create.add-next-node",
+     "name": "The palette, primed to connect to a node's free output",
+     "kind": "create",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "aria:Add node after"
+     ],
+     "clicks": 2,
+     "lands_in": "canvas",
+     "expect_text": "Connects to the output you dragged from.",
+     "requires": [],
+     "probe": true,
+     "notes": "The plus on a free output now has an aria-label (\"Add node after <name>\"); it had a title only."
+    },
+    {
+     "id": "automations.action.row-hover-actions",
+     "name": "Pause a workflow from the list",
+     "kind": "action",
+     "start": "#/automations",
+     "path": [
+      "aria:Pause workflow"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "Paused",
+     "requires": [],
+     "probe": true,
+     "notes": "Was not replayable: the row actions were opacity-0 until hover. They are always on screen now."
+    },
+    {
+     "id": "automations.action.row-duplicate",
+     "name": "Duplicate a workflow from the list",
+     "kind": "action",
+     "start": "#/automations",
+     "path": [
+      "aria:Duplicate workflow"
+     ],
+     "clicks": 1,
+     "lands_in": "canvas",
+     "expect_text": "(copy)",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "automations.action.row-delete",
+     "name": "Delete a workflow from the list",
+     "kind": "action",
+     "start": "#/automations",
+     "path": [
+      "aria:Delete workflow",
+      "type:Triage — VIP and Enterprise fast path",
+      "Delete workflow"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "4 workflows",
+     "requires": [
+      "typing"
+     ],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "Two clicks and the name typed. Its runs are deleted with it, as the confirmation says."
+    },
+    {
+     "id": "automations.action.toggle-active",
+     "name": "Pause the workflow from the canvas",
+     "kind": "action",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "Active"
+     ],
+     "clicks": 2,
+     "lands_in": "canvas",
+     "expect_text": "Paused",
+     "requires": [],
+     "probe": true,
+     "notes": "Was not replayable: the switch had no accessible name. The word and the switch are one <label> now."
+    },
+    {
+     "id": "automations.action.workflow-menu",
+     "name": "Workflow actions menu",
+     "kind": "action",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "aria:Workflow actions"
+     ],
+     "clicks": 2,
+     "lands_in": "menu",
+     "expect_text": "Add sticky note",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "automations.action.duplicate",
+     "name": "Duplicate a workflow from the canvas",
+     "kind": "action",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "aria:Workflow actions",
+      "Duplicate workflow"
+     ],
+     "clicks": 3,
+     "lands_in": "canvas",
+     "expect_text": "(copy)",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "automations.action.delete-workflow",
+     "name": "Delete a workflow from the canvas",
+     "kind": "action",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "aria:Workflow actions",
+      "Delete workflow",
+      "type:Licence and contract renewal alerts",
+      "Delete workflow"
+     ],
+     "clicks": 4,
+     "lands_in": "list",
+     "expect_text": "4 workflows",
+     "requires": [
+      "typing"
+     ],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "Menu item and confirm button now both say \"Delete workflow\". The list path (automations.action.row-delete) is two clicks."
+    },
+    {
+     "id": "automations.action.delete-node",
+     "name": "Delete a node",
+     "kind": "action",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "Open renewal review",
+      "Delete"
+     ],
+     "clicks": 3,
+     "lands_in": "canvas",
+     "expect_text": "Undo delete",
+     "requires": [],
+     "probe": true,
+     "eval": "document.querySelector('[data-module-header] p').textContent.match(/\\d+ nodes/)[0]",
+     "notes": "Still one click, and the canvas now offers to put the node and its connections back."
+    },
+    {
+     "id": "automations.action.undo-delete-node",
+     "name": "Undo a node delete",
+     "kind": "action",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "Open renewal review",
+      "Delete",
+      "Undo delete"
+     ],
+     "clicks": 4,
+     "lands_in": "canvas",
+     "expect_text": "Opens a task in a queue with an owner and a due date",
+     "requires": [],
+     "probe": true,
+     "eval": "document.querySelector('[data-module-header] p').textContent.match(/\\d+ nodes/)[0]",
+     "notes": "New. The node comes back selected, with its two connections; the eval reads the node count back off the header (6)."
+    },
+    {
+     "id": "automations.action.connect-nodes",
+     "name": "Connect two existing nodes",
+     "kind": "action",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "aria:Drag to connect"
+     ],
+     "clicks": 2,
+     "lands_in": "canvas",
+     "expect_text": "",
+     "requires": [
+      "drag"
+     ],
+     "probe": false,
+     "notes": "Drag-only from an output port to an input port. Not replayed."
+    },
+    {
+     "id": "automations.action.delete-connection",
+     "name": "Delete a connection",
+     "kind": "action",
+     "start": "#/automations",
+     "path": [
+      "Licence and contract renewal alerts",
+      "<connector line: no text, no label>",
+      "aria:Delete connection"
+     ],
+     "clicks": 3,
+     "lands_in": "canvas",
+     "expect_text": "",
+     "requires": [
+      "specific-record-state"
+     ],
+     "probe": false,
+     "notes": "The trash button exists only while a connector is selected, and a connector is selected by pressing a transparent SVG path."
+    },
+    {
+     "id": "automations.record.via-global-search",
+     "name": "A workflow reached by Cmd-K",
+     "kind": "page",
+     "start": "#/assets",
+     "path": [
+      "key:Meta+k",
+      "type:Licence and contract renewal alerts",
+      "key:Enter"
+     ],
+     "clicks": 0,
+     "lands_in": "canvas",
+     "expect_text": "All workflows",
+     "requires": [
+      "keyboard",
+      "typing"
+     ],
+     "probe": true,
+     "notes": "Used to land on the list. Search now sends #/automations/flow/<id>."
+    },
+    {
+     "id": "automations.view.legacy-address",
+     "name": "The old workflow address",
+     "kind": "page",
+     "start": "#/automations/auto-renewal-alert",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "canvas",
+     "expect_text": "All workflows",
+     "requires": [],
+     "probe": true,
+     "eval": "location.hash",
+     "notes": "#/automations/<id> is replaced with #/automations/flow/<id> rather than falling back to the list."
+    },
+    {
+     "id": "automations.view.unknown-workflow",
+     "name": "An address for a workflow that is not there",
+     "kind": "view",
+     "start": "#/automations/flow/auto-nope",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "list",
+     "expect_text": "That workflow is not here",
+     "requires": [],
+     "probe": true
+    }
+   ]
+  }
+ ]
+}

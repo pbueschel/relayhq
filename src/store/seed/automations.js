@@ -7,9 +7,11 @@
  *     id, name, description, active, ownerId, audience, tags,
  *     createdAt, updatedAt,
  *     stats:  { runs7d, errors7d, avgMs, lastRunAt },
- *     sample: the item that "Test workflow" runs with — a real-looking $json,
- *             plus `__now` so date operators in the condition engine resolve
- *             against the demo clock rather than the wall clock,
+ *     sample: the item that "Test workflow" runs with — a snapshot of a REAL
+ *             record where one exists (its `id` comes from ./ids.js, so a test
+ *             run can link to the record it ran on), plus `__now` so date
+ *             operators in the condition engine resolve against the demo clock
+ *             rather than the wall clock,
  *     nodes:  [ { id, type, name, x, y, config, disabled?, demo? } ],
  *     connections: [ { id, from, fromPort, to, toPort } ],
  *   }
@@ -28,7 +30,7 @@
  * Cross-domain ids come from ./ids.js. Never spell another domain's id here.
  */
 
-import { AUTO, Q, USR, SF, POL, CRS, CUR, SLA, ORG } from './ids.js';
+import { AUTO, Q, USR, SF, POL, CRS, CUR, SLA, ORG, TKT, LIC } from './ids.js';
 
 /* ==================================================================== *
  * 1. TRIAGE — the flow every support team writes first.
@@ -53,17 +55,18 @@ const TRIAGE = {
   sample: {
     __now: '2026-08-16T09:00:00',
     ticket: {
-      key: 'TIC-4821',
-      title: 'Checkout returns a 500 on the payment step',
-      description: 'Customers on the hosted checkout see a 500 after entering card details. Started around 07:20 CT.',
-      priority: 'high',
+      id: TKT.HALCYON_IMPORT,
+      key: 'TKT-4805',
+      title: 'Bulk catalog import stalls at 40% for files over 20,000 rows',
+      description: 'The import stops at about 40% with no error. Splitting the file in three works.',
+      priority: 'medium',
       status: 'open',
       source: 'portal',
       queueId: Q.SUPPORT,
-      labels: ['storefront', 'payments'],
+      labels: ['import', 'enterprise'],
     },
-    requester: { name: 'Dana Whitmore', email: 'dana.w@lumenretail.example', vip: true, isExternal: true, department: 'Customer' },
-    org: { id: ORG.LUMEN, name: 'Lumen Retail Group', plan: 'Enterprise', slaId: SLA.ENTERPRISE },
+    requester: { name: 'Mei Tanaka', email: 'mei.t@halcyonclinical.example', vip: false, isExternal: true, department: 'Customer' },
+    org: { id: ORG.HALCYON, name: 'Halcyon Clinical', plan: 'Enterprise', slaId: SLA.ENTERPRISE },
   },
   nodes: [
     {
@@ -168,10 +171,12 @@ const ONBOARDING = {
   stats: { runs7d: 6, errors7d: 0, avgMs: 3120, lastRunAt: '2026-08-14T13:02:44' },
   sample: {
     __now: '2026-08-16T09:00:00',
-    ticket: { key: 'REQ-2290', title: 'New hire — Rosa Delgado (Support Agent)', status: 'open', subformId: SF.NEW_HIRE, queueId: Q.PEOPLE, labels: ['onboarding'] },
+    // No ticket key: Sam joined on 4 August and the request that brought him in
+    // is not in the seed, so the sample names the person and not a record.
+    ticket: { title: 'New hire — Sam Whitfield (Support Agent)', status: 'open', subformId: SF.NEW_HIRE, queueId: Q.PEOPLE, labels: ['onboarding'] },
     requester: { name: 'Lisa Park', email: 'lisa.p@northwind.example', department: 'Support', vip: false, isExternal: false },
-    answers: { startDate: '2026-09-01', amount: 2450, quantity: 1, accessLevel: 'write' },
-    hire: { name: 'Rosa Delgado', title: 'Support Agent', department: 'Support', manager: 'Lisa Park', site: 'Austin' },
+    answers: { startDate: '2026-08-04', amount: 2450, quantity: 1, accessLevel: 'write' },
+    hire: { name: 'Sam Whitfield', title: 'Support Agent', department: 'Support', manager: 'Lisa Park', site: 'Austin' },
   },
   nodes: [
     {
@@ -328,13 +333,13 @@ const RENEWAL_ALERT = {
   sample: {
     __now: '2026-08-16T09:00:00',
     asset: {
-      id: 'AST-0142',
-      name: 'Figma Organization — 60 seats',
+      id: LIC.ADOBE_CC,
+      name: 'Creative Cloud All Apps — 12 seats',
       kind: 'software',
-      cost: 32400,
-      renewalDate: '2026-09-24',
+      cost: 8640,
+      renewalDate: '2026-10-09',
       ownerName: 'Mike Chen',
-      vendor: 'Figma',
+      vendor: 'Adobe',
     },
     org: { name: 'Northwind Systems', plan: 'Enterprise' },
   },
@@ -371,7 +376,7 @@ const RENEWAL_ALERT = {
           ],
         },
       },
-      demo: { items: 7, ms: 210 },
+      demo: { items: 1, ms: 210 },
     },
     {
       id: 'ren-loop',
@@ -379,7 +384,7 @@ const RENEWAL_ALERT = {
       name: 'For each renewing asset',
       x: 600, y: 240,
       config: { batchSize: 1 },
-      demo: { items: 7, ms: 34 },
+      demo: { items: 1, ms: 34 },
     },
     {
       id: 'ren-task',
@@ -387,7 +392,7 @@ const RENEWAL_ALERT = {
       name: 'Open renewal review',
       x: 880, y: 150,
       config: { title: 'Renewal review — {{ $json.asset.name }} ({{ $json.asset.vendor }})', queueId: Q.PROCUREMENT, assigneeId: USR.JAMES, dueDays: 14, priority: 'medium' },
-      demo: { items: 7, ms: 480 },
+      demo: { items: 1, ms: 480 },
     },
     {
       id: 'ren-notify',
@@ -400,7 +405,7 @@ const RENEWAL_ALERT = {
         subject: '{{ $json.asset.name }} renews on {{ $json.asset.renewalDate }}',
         message: 'Procurement has opened a review. Reply on the task if the seat count should change before we renew.',
       },
-      demo: { items: 7, ms: 720 },
+      demo: { items: 1, ms: 163 },
     },
     {
       id: 'ren-digest',
@@ -440,10 +445,11 @@ const CSAT_FOLLOWUP = {
   stats: { runs7d: 96, errors7d: 1, avgMs: 1480, lastRunAt: '2026-08-15T18:12:03' },
   sample: {
     __now: '2026-08-16T09:00:00',
-    ticket: { key: 'TIC-4776', title: 'Webhook retries stopped after the 3.2 release', status: 'resolved', queueId: Q.SUPPORT, resolvedBy: 'Devon Okafor', labels: ['api', 'webhooks'] },
-    requester: { name: 'Ravi Menon', email: 'ravi.m@parkwaylogistics.example', vip: false, isExternal: true },
-    org: { id: ORG.PARKWAY, name: 'Parkway Logistics', plan: 'Business', slaId: SLA.BUSINESS },
-    answers: { csatScore: 2, csatComment: 'Fix worked, but I chased it for three days before anyone replied.' },
+    ticket: { id: TKT.FERNBROOK_STRIPE, key: 'TKT-4806', title: 'How do I connect Stripe to my storefront?', status: 'resolved', queueId: Q.SUPPORT, resolvedBy: 'Nadia Haddad', labels: ['self-serve', 'deflectable'] },
+    requester: { name: 'Cole Brennan', email: 'cole@fernbrook.example', vip: false, isExternal: true },
+    org: { id: ORG.FERNBROOK, name: 'Fernbrook Studios', plan: 'Starter', slaId: SLA.STARTER },
+    // A test value, not Cole's answer: it is here so a test run takes the low-score branch.
+    answers: { csatScore: 2, csatComment: 'Sample reply — used to test the low-score branch.' },
   },
   nodes: [
     {
@@ -556,10 +562,11 @@ const BREACH_ESCALATE = {
   stats: { runs7d: 672, errors7d: 9, avgMs: 2260, lastRunAt: '2026-08-16T08:45:00' },
   sample: {
     __now: '2026-08-16T09:00:00',
-    ticket: { key: 'TIC-4802', title: 'Bulk catalog import stalls at 40%', status: 'in_progress', priority: 'high', queueId: Q.SUPPORT, labels: ['import', 'enterprise'] },
-    requester: { name: 'Owen Fitzgerald', email: 'owen.f@halcyon.example', vip: false, isExternal: true },
-    org: { id: ORG.HALCYON, name: 'Halcyon Clinical', plan: 'Enterprise', slaId: SLA.ENTERPRISE },
-    sla: { policyId: SLA.ENTERPRISE, target: 'Resolution', minutesToBreach: 18, state: 'at_risk' },
+    ticket: { id: TKT.LUMEN_CHECKOUT_502, key: 'TKT-4801', title: 'Checkout returns 502 during Saturday peak traffic', status: 'in_progress', priority: 'urgent', queueId: Q.ENGINEERING, labels: ['vip', 'possible-incident', 'checkout'] },
+    requester: { name: 'Dana Whitmore', email: 'dana.w@lumenretail.example', vip: true, isExternal: true },
+    org: { id: ORG.LUMEN, name: 'Lumen Retail Group', plan: 'Enterprise', slaId: SLA.ENTERPRISE },
+    // The resolution target passed at 02:18, so at the 08:45 sweep it is 387 minutes over.
+    sla: { policyId: SLA.ENTERPRISE, target: 'Resolution', minutesToBreach: -387, state: 'breached' },
   },
   nodes: [
     {
@@ -671,223 +678,412 @@ const BREACH_ESCALATE = {
 
 export const AUTOMATIONS = [TRIAGE, ONBOARDING, RENEWAL_ALERT, CSAT_FOLLOWUP, BREACH_ESCALATE];
 
+
 /* ==================================================================== *
  * RUN HISTORY
  *
- * Eleven runs across the last week of the demo clock (2026-08-16). Mixed
- * outcomes, real node timings, real item counts — because an execution list
- * where everything succeeded teaches nobody how to read the panel.
+ * Twelve runs: eleven across the last week of the demo clock (2026-08-16) and
+ * one from the week before. Mixed outcomes, real node timings, real item
+ * counts — because a run list where everything succeeded teaches nobody how to
+ * read one.
+ *
+ * SHAPE (the contract with RunCard in src/views/Automations.jsx)
+ * --------------------------------------------------------------
+ *   run := {
+ *     id, automationId, status ('success' | 'error' | 'waiting'), mode
+ *     ('trigger' | 'schedule' | 'manual'), trigger (the sentence that says what
+ *     started it), startedAt, durationMs, items, error?,
+ *     records: [ { kind, id } ]   the records this run acted on — card kinds
+ *                                 from src/cards/registry.js, ids from ./ids.js,
+ *     steps:   [ { nodeId, name, type, status, ms, items, branch?, error?, note?,
+ *                  input, output, refs } ],
+ *   }
+ *
+ * EVERY STEP THAT RAN STORES WHAT IT WAS HANDED AND WHAT IT RETURNED. A run used
+ * to keep a name, a status and a duration per step and nothing else, so opening
+ * a past step could only show the node's settings as they are today — not what
+ * happened. `input` is the item as it reached the node; `output` is what the
+ * node returned. `type` and `refs` (the queue, policy, course or form the node
+ * named when it ran) are stored on the step too, so a run still reads true after
+ * the workflow has been edited.
+ *
+ * A RUN NAMES ONLY RECORDS THAT EXIST. The trigger sentences used to quote
+ * ticket keys no ticket carried ("TIC-4821"). Where a run acted on one record it
+ * now points at the real one; where it swept a batch it says how many and names
+ * none. The ids and the times of the runs the activity log already cites
+ * (activity.js: run-8720, -8731, -8749, -8762, -8774, -8788, -8829, -8836) are
+ * unchanged.
  * ==================================================================== */
 
+/** The records a node names in its settings — what `refs` freezes on a step. */
+const NAMED_BY_NODE = [
+  ['queueId', 'queue'],
+  ['policyId', 'policy'],
+  ['courseId', 'course'],
+  ['curriculumId', 'curriculum'],
+  ['subformId', 'form'],
+];
+
+function refsOf(node) {
+  return NAMED_BY_NODE
+    .filter(([key]) => node.config && node.config[key])
+    .map(([key, kind]) => ({ kind, id: node.config[key] }));
+}
+
+function isPlain(v) {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
+/** What the item looks like once a node's return value has been laid over it. */
+function overlay(base, patch) {
+  const out = { ...base };
+  for (const [k, v] of Object.entries(patch || {})) {
+    out[k] = isPlain(v) && isPlain(out[k]) ? overlay(out[k], v) : v;
+  }
+  return out;
+}
+
+/**
+ * Build one stored run. `rows` are the steps in the order they ran, written as
+ * [nodeId, status, ms, items, returned, extra]. The builder fills in the node's
+ * name and type, and works out each step's INPUT from the graph: the item as it
+ * left whichever upstream nodes had already run. The first step has nothing
+ * upstream, so it is handed `event` — the thing that fired the run.
+ */
+function run(automation, head, event, rows) {
+  const nodes = new Map(automation.nodes.map(n => [n.id, n]));
+  const left = new Map();   // nodeId → the item as it left that node
+  const steps = rows.map(([nodeId, status, ms, items, returned, extra]) => {
+    const node = nodes.get(nodeId);
+    const step = { nodeId, name: node.name, type: node.type, status, ms, items, ...(extra || {}) };
+    // Skipped and not-yet-reached steps were never handed anything.
+    if (status === 'skipped' || status === 'pending') return step;
+    const upstream = automation.connections
+      .filter(c => c.to === nodeId && left.has(c.from))
+      .map(c => left.get(c.from));
+    step.input = upstream.length ? upstream.reduce(overlay, {}) : event;
+    step.refs = refsOf(node);
+    if (status === 'success') {
+      step.output = returned || {};
+      // A trigger's return value IS the item; every later node lays its own over it.
+      left.set(nodeId, upstream.length ? overlay(step.input, step.output) : step.output);
+    } else if (status === 'error') {
+      step.output = { error: step.error };
+    }
+    return step;
+  });
+  return { automationId: automation.id, records: [], ...head, steps };
+}
+
+const NOT_TAKEN = { note: 'Branch not taken on this run.' };
+const AFTER_ERROR = { note: 'Never ran — an upstream node errored.' };
+const NOT_REACHED = { note: 'Not reached yet — an upstream step is still waiting.' };
+const NOT_IN_PARTIAL = { note: 'Not part of this partial run.' };
+
+/* The items the single-record runs carried. Each is what the trigger handed on. */
+
+const ITEM_4805 = {
+  ticket: { key: 'TKT-4805', title: 'Bulk catalog import stalls at 40% for files over 20,000 rows', priority: 'medium', queue: 'Customer Support', assignee: null },
+  requester: { name: 'Mei Tanaka', vip: false },
+  org: { name: 'Halcyon Clinical', plan: 'Enterprise' },
+};
+
+const ITEM_4803 = {
+  ticket: { key: 'TKT-4803', title: 'Duplicate charge on August invoice INV-20418', priority: 'medium', queue: 'Customer Support', assignee: null },
+  requester: { name: 'Beatriz Salas', vip: false },
+  org: { name: 'Parkway Logistics', plan: 'Business' },
+};
+
+const ITEM_4806 = {
+  ticket: { key: 'TKT-4806', title: 'How do I connect Stripe to my storefront?', status: 'resolved', queue: 'Customer Support', resolvedBy: 'Nadia Haddad' },
+  requester: { name: 'Cole Brennan', email: 'cole@fernbrook.example' },
+  org: { name: 'Fernbrook Studios', plan: 'Starter' },
+};
+
+const ITEM_4815 = {
+  ticket: { key: 'TKT-4815', title: 'New hire: Aisha Rahman starts 1 September — full onboarding', queue: 'People Ops' },
+  requester: { name: 'Mike Chen', department: 'Product' },
+  answers: { startDate: '2026-09-01', role: 'Product Designer', location: 'New York' },
+  hire: { name: 'Aisha Rahman', title: 'Product Designer', site: 'New York' },
+};
+
+const ITEM_SAM = {
+  ticket: { title: 'New hire — Sam Whitfield (Support Agent)', queue: 'People Ops' },
+  requester: { name: 'Lisa Park', department: 'Support' },
+  hire: { name: 'Sam Whitfield', title: 'Support Agent', startDate: '2026-08-04', site: 'Austin' },
+};
+
 export const AUTOMATION_RUNS = [
-  {
+  /* ---- Triage: the Halcyon import ticket, 72 seconds after it was raised.
+   *      Lisa handed it on to Sam three minutes later (activity.js, 08:44). ---- */
+  run(TRIAGE, {
     id: 'run-8841',
-    automationId: AUTO.TRIAGE,
     status: 'success',
     mode: 'trigger',
-    trigger: 'TIC-4821 created — Lumen Retail Group (Enterprise)',
+    trigger: 'TKT-4805 created — Halcyon Clinical (Enterprise)',
     startedAt: '2026-08-16T08:41:12',
     durationMs: 758,
     items: 1,
-    steps: [
-      { nodeId: 'tri-trigger', name: 'Ticket Created', status: 'success', ms: 14, items: 1 },
-      { nodeId: 'tri-if', name: 'VIP or Enterprise?', status: 'success', ms: 26, items: 1, branch: 'true' },
-      { nodeId: 'tri-priority', name: 'Raise to urgent', status: 'success', ms: 118, items: 1 },
-      { nodeId: 'tri-queue', name: 'Pin to Customer Support', status: 'success', ms: 96, items: 1 },
-      { nodeId: 'tri-notify', name: 'Page the on-call lead', status: 'success', ms: 504, items: 1 },
-    ],
-  },
-  {
+    records: [{ kind: 'ticket', id: TKT.HALCYON_IMPORT }],
+  }, { event: 'ticket.created', ticket: 'TKT-4805', queue: 'Customer Support', channel: 'portal' }, [
+    ['tri-trigger', 'success', 14, 1, ITEM_4805],
+    ['tri-if', 'success', 26, 1, { matched: true, because: 'org.plan is Enterprise' }, { branch: 'true' }],
+    ['tri-priority', 'success', 118, 1, { ticket: { priority: 'urgent' }, reason: 'VIP / Enterprise fast path — Halcyon Clinical' }],
+    ['tri-queue', 'success', 96, 1, { ticket: { queue: 'Customer Support', assignee: 'Lisa Park' }, note: 'Assigned to the team lead so it is never left in the pool.' }],
+    ['tri-notify', 'success', 504, 1, { notification: { channel: 'slack', to: '#support-escalations', message: 'Urgent Enterprise ticket TKT-4805 — Bulk catalog import stalls at 40% for files over 20,000 rows', delivered: true } }],
+    ['tri-general', 'skipped', 0, 0, null, NOT_TAKEN],
+  ]),
+
+  /* ---- The sweep that carries the demo's deliberate failure. One ticket was
+   *      past its target; the PagerDuty leg was rate-limited while the approval
+   *      branch beside it still completed. ---- */
+  run(BREACH_ESCALATE, {
     id: 'run-8836',
-    automationId: AUTO.BREACH_ESCALATE,
     status: 'error',
     mode: 'schedule',
     trigger: 'Schedule — 08:45 sweep',
     startedAt: '2026-08-16T08:45:00',
     durationMs: 2477,
-    items: 3,
+    items: 1,
     error: 'PagerDuty returned 429 Too Many Requests',
-    steps: [
-      { nodeId: 'brc-cron', name: 'Every 15 minutes', status: 'success', ms: 7, items: 1 },
-      { nodeId: 'brc-code', name: 'Compute time to breach', status: 'success', ms: 88, items: 46 },
-      { nodeId: 'brc-filter', name: 'SLA at risk (under 30 min)', status: 'success', ms: 132, items: 3 },
-      { nodeId: 'brc-notify', name: 'Alert the queue channel', status: 'success', ms: 388, items: 3 },
-      { nodeId: 'brc-approval', name: 'Out-of-hours override', status: 'success', ms: 522, items: 3 },
-      { nodeId: 'brc-priority', name: 'Raise to urgent', status: 'success', ms: 104, items: 3 },
-      { nodeId: 'brc-page', name: 'Page duty engineer (PagerDuty)', status: 'error', ms: 1240, items: 0, error: 'PagerDuty returned 429 Too Many Requests (rate limit: 120/min)' },
-      { nodeId: 'brc-comment', name: 'Log the escalation', status: 'success', ms: 96, items: 3 },
-    ],
-  },
-  {
+    records: [{ kind: 'ticket', id: TKT.LUMEN_CHECKOUT_502 }],
+  }, { event: 'schedule', cron: '*/15 * * * *', timezone: 'America/Chicago' }, [
+    ['brc-cron', 'success', 7, 1, { firedAt: '2026-08-16T08:45:00' }],
+    ['brc-code', 'success', 88, 46, { openTickets: 46, computed: 'sla.minutesToBreach' }],
+    ['brc-filter', 'success', 132, 1, {
+      kept: 1,
+      dropped: 45,
+      ticket: { key: 'TKT-4801', title: 'Checkout returns 502 during Saturday peak traffic', priority: 'urgent' },
+      org: { name: 'Lumen Retail Group', plan: 'Enterprise' },
+      sla: { target: 'Resolution', minutesToBreach: -387, state: 'breached' },
+    }],
+    ['brc-notify', 'success', 388, 1, { notification: { channel: 'slack', to: '#sla-watch', message: 'TKT-4801 breaches in -387 min — Lumen Retail Group (Enterprise)', delivered: true } }],
+    ['brc-approval', 'success', 522, 1, { approval: { policy: 'Emergency change — on-call', state: 'awaiting', dueInDays: 1 } }],
+    ['brc-priority', 'success', 104, 1, { ticket: { priority: 'urgent' }, changed: false, reason: 'SLA breach in under 30 minutes' }],
+    ['brc-page', 'error', 1240, 0, null, { error: 'PagerDuty returned 429 Too Many Requests (rate limit: 120/min)' }],
+    ['brc-comment', 'success', 96, 1, { comment: { visibility: 'internal', body: 'Escalated automatically — -387 minutes to breach on the Enterprise target.' } }],
+  ]),
+
+  /* ---- A day's worth of resolved tickets coming off the one-day wait together. ---- */
+  run(CSAT_FOLLOWUP, {
     id: 'run-8829',
-    automationId: AUTO.CSAT_FOLLOWUP,
     status: 'success',
     mode: 'trigger',
-    trigger: 'TIC-4776 resolved — Parkway Logistics',
+    trigger: 'Nine resolved tickets came off their one-day wait',
     startedAt: '2026-08-15T18:12:03',
     durationMs: 1462,
-    items: 1,
-    steps: [
-      { nodeId: 'csat-resolved', name: 'Ticket resolved', status: 'success', ms: 11, items: 1 },
-      { nodeId: 'csat-wait', name: 'Wait 1 day', status: 'success', ms: 6, items: 1 },
-      { nodeId: 'csat-survey', name: 'Send the CSAT survey', status: 'success', ms: 560, items: 1 },
-      { nodeId: 'csat-if', name: 'Score 3 or lower?', status: 'success', ms: 18, items: 1, branch: 'true' },
-      { nodeId: 'csat-task', name: 'Coaching review with the agent', status: 'success', ms: 164, items: 1 },
-      { nodeId: 'csat-comment', name: 'Log the verbatim on the ticket', status: 'success', ms: 92, items: 1 },
-    ],
-  },
-  {
+    items: 9,
+  }, { event: 'ticket.updated', field: 'status', to: 'resolved', tickets: 9 }, [
+    ['csat-resolved', 'success', 11, 9, { tickets: 9, queue: 'Customer Support', resolvedOn: '2026-08-14' }],
+    ['csat-wait', 'success', 6, 9, { waited: '1 day' }],
+    ['csat-survey', 'success', 560, 9, { notification: { channel: 'email', sent: 9, delivered: 9 }, replies: 2 }],
+    ['csat-if', 'success', 18, 2, { scored: 2, threeOrLower: 1, higher: 1 }],
+    ['csat-task', 'success', 164, 1, { task: { title: 'CSAT 2/5 — coaching review with the resolving agent', queue: 'Customer Support', assignee: 'Lisa Park', dueInDays: 3, priority: 'high' } }],
+    ['csat-comment', 'success', 92, 1, { comment: { visibility: 'internal', body: 'CSAT 2/5 — the customer waited too long for the second reply.' } }],
+    ['csat-noop', 'success', 4, 1, { noop: true }],
+  ]),
+
+  /* ---- Triage's other branch: Business plan, no VIP, so it goes to General.
+   *      Nadia picked it up from there ninety minutes later. ---- */
+  run(TRIAGE, {
     id: 'run-8815',
-    automationId: AUTO.TRIAGE,
     status: 'success',
     mode: 'trigger',
-    trigger: 'TIC-4808 created — Fernbrook Foods (Starter)',
-    startedAt: '2026-08-15T11:07:44',
-    durationMs: 191,
+    trigger: 'TKT-4803 created — Parkway Logistics (Business)',
+    startedAt: '2026-08-15T13:30:41',
+    durationMs: 125,
     items: 1,
-    steps: [
-      { nodeId: 'tri-trigger', name: 'Ticket Created', status: 'success', ms: 13, items: 1 },
-      { nodeId: 'tri-if', name: 'VIP or Enterprise?', status: 'success', ms: 24, items: 1, branch: 'false' },
-      { nodeId: 'tri-general', name: 'Assign to General', status: 'success', ms: 88, items: 1 },
-      { nodeId: 'tri-priority', name: 'Raise to urgent', status: 'skipped', ms: 0, items: 0 },
-      { nodeId: 'tri-queue', name: 'Pin to Customer Support', status: 'skipped', ms: 0, items: 0 },
-      { nodeId: 'tri-notify', name: 'Page the on-call lead', status: 'skipped', ms: 0, items: 0 },
-    ],
-  },
-  {
-    id: 'run-8802',
-    automationId: AUTO.CSAT_FOLLOWUP,
-    status: 'error',
-    mode: 'trigger',
-    trigger: 'TIC-4751 resolved — Halcyon Clinical',
-    startedAt: '2026-08-14T16:38:20',
-    durationMs: 812,
-    items: 1,
-    error: 'Mail relay rejected the recipient address',
-    steps: [
-      { nodeId: 'csat-resolved', name: 'Ticket resolved', status: 'success', ms: 10, items: 1 },
-      { nodeId: 'csat-wait', name: 'Wait 1 day', status: 'success', ms: 5, items: 1 },
-      { nodeId: 'csat-survey', name: 'Send the CSAT survey', status: 'error', ms: 797, items: 0, error: 'SMTP 550 — recipient mailbox unavailable (contact record has no verified email)' },
-      { nodeId: 'csat-if', name: 'Score 3 or lower?', status: 'skipped', ms: 0, items: 0 },
-      { nodeId: 'csat-task', name: 'Coaching review with the agent', status: 'skipped', ms: 0, items: 0 },
-      { nodeId: 'csat-comment', name: 'Log the verbatim on the ticket', status: 'skipped', ms: 0, items: 0 },
-      { nodeId: 'csat-noop', name: 'No follow-up needed', status: 'skipped', ms: 0, items: 0 },
-    ],
-  },
-  {
+    records: [{ kind: 'ticket', id: TKT.PARKWAY_DUP_CHARGE }],
+  }, { event: 'ticket.created', ticket: 'TKT-4803', queue: 'Customer Support', channel: 'portal' }, [
+    ['tri-trigger', 'success', 13, 1, ITEM_4803],
+    ['tri-if', 'success', 24, 1, { matched: false, because: 'not a VIP contact, and org.plan is Business' }, { branch: 'false' }],
+    ['tri-general', 'success', 88, 1, { ticket: { queue: 'General' }, note: 'Human triage within one business hour.' }],
+    ['tri-priority', 'skipped', 0, 0, null, NOT_TAKEN],
+    ['tri-queue', 'skipped', 0, 0, null, NOT_TAKEN],
+    ['tri-notify', 'skipped', 0, 0, null, NOT_TAKEN],
+  ]),
+
+  /* ---- A partial run. Patricia started the Facilities step by hand so the
+   *      desk and badge would be ready, while the hiring-manager approval that
+   *      holds the other track was still undecided. The merge is still waiting. ---- */
+  run(ONBOARDING, {
     id: 'run-8788',
-    automationId: AUTO.ONBOARDING,
-    status: 'success',
-    mode: 'trigger',
-    trigger: 'REQ-2290 — Rosa Delgado (Support Agent)',
+    status: 'waiting',
+    mode: 'manual',
+    trigger: 'Partial run from “Desk, badge and parking” — Patricia Davis',
     startedAt: '2026-08-14T13:02:44',
-    durationMs: 3196,
+    durationMs: 152,
     items: 1,
-    steps: [
-      { nodeId: 'onb-form', name: 'Form Submitted — New Hire', status: 'success', ms: 18, items: 1 },
-      { nodeId: 'onb-approval', name: 'Hiring manager approval', status: 'success', ms: 640, items: 1 },
-      { nodeId: 'onb-switch', name: 'Route by department', status: 'success', ms: 22, items: 1, branch: 'support' },
-      { nodeId: 'onb-support', name: 'Build support workstation', status: 'success', ms: 138, items: 1 },
-      { nodeId: 'onb-people', name: 'Welcome pack and payroll', status: 'success', ms: 146, items: 1 },
-      { nodeId: 'onb-facilities', name: 'Desk, badge and parking', status: 'success', ms: 152, items: 1 },
-      { nodeId: 'onb-merge', name: 'Wait for both tracks', status: 'success', ms: 12, items: 2 },
-      { nodeId: 'onb-course', name: 'Enrol in role curriculum', status: 'success', ms: 288, items: 1 },
-    ],
-  },
-  {
+    records: [{ kind: 'ticket', id: TKT.NW_NEW_HIRE }],
+  }, ITEM_4815, [
+    ['onb-facilities', 'success', 152, 1, { task: { title: 'Desk, badge and parking at New York', queue: 'Facilities', assignee: 'Linda Martinez', dueInDays: 7, priority: 'medium' } }],
+    ['onb-merge', 'waiting', 0, 0, null, { note: 'Waiting for the other track — “Welcome pack and payroll” has not run. It sits behind the hiring-manager approval.' }],
+    ['onb-course', 'pending', 0, 0, null, NOT_REACHED],
+    ['onb-form', 'skipped', 0, 0, null, NOT_IN_PARTIAL],
+    ['onb-approval', 'skipped', 0, 0, null, NOT_IN_PARTIAL],
+    ['onb-switch', 'skipped', 0, 0, null, NOT_IN_PARTIAL],
+    ['onb-eng', 'skipped', 0, 0, null, NOT_IN_PARTIAL],
+    ['onb-sales', 'skipped', 0, 0, null, NOT_IN_PARTIAL],
+    ['onb-support', 'skipped', 0, 0, null, NOT_IN_PARTIAL],
+    ['onb-other', 'skipped', 0, 0, null, NOT_IN_PARTIAL],
+    ['onb-people', 'skipped', 0, 0, null, NOT_IN_PARTIAL],
+  ]),
+
+  /* ---- A clean sweep: 41 open tickets, nothing inside the warning band. ---- */
+  run(BREACH_ESCALATE, {
     id: 'run-8774',
-    automationId: AUTO.BREACH_ESCALATE,
     status: 'success',
     mode: 'schedule',
     trigger: 'Schedule — 09:15 sweep',
     startedAt: '2026-08-13T09:15:00',
-    durationMs: 604,
+    durationMs: 204,
     items: 0,
-    steps: [
-      { nodeId: 'brc-cron', name: 'Every 15 minutes', status: 'success', ms: 6, items: 1 },
-      { nodeId: 'brc-code', name: 'Compute time to breach', status: 'success', ms: 79, items: 38 },
-      { nodeId: 'brc-filter', name: 'SLA at risk (under 30 min)', status: 'success', ms: 119, items: 0 },
-      { nodeId: 'brc-notify', name: 'Alert the queue channel', status: 'skipped', ms: 0, items: 0 },
-      { nodeId: 'brc-approval', name: 'Out-of-hours override', status: 'skipped', ms: 0, items: 0 },
-      { nodeId: 'brc-priority', name: 'Raise to urgent', status: 'skipped', ms: 0, items: 0 },
-      { nodeId: 'brc-page', name: 'Page duty engineer (PagerDuty)', status: 'skipped', ms: 0, items: 0 },
-      { nodeId: 'brc-comment', name: 'Log the escalation', status: 'skipped', ms: 0, items: 0 },
-    ],
-  },
-  {
+  }, { event: 'schedule', cron: '*/15 * * * *', timezone: 'America/Chicago' }, [
+    ['brc-cron', 'success', 6, 1, { firedAt: '2026-08-13T09:15:00' }],
+    ['brc-code', 'success', 79, 41, { openTickets: 41, computed: 'sla.minutesToBreach' }],
+    ['brc-filter', 'success', 119, 0, { kept: 0, dropped: 41 }],
+    ['brc-notify', 'skipped', 0, 0, null, { note: 'Nothing was inside the warning band.' }],
+    ['brc-approval', 'skipped', 0, 0, null, { note: 'Nothing was inside the warning band.' }],
+    ['brc-priority', 'skipped', 0, 0, null, { note: 'Nothing was inside the warning band.' }],
+    ['brc-page', 'skipped', 0, 0, null, { note: 'Nothing was inside the warning band.' }],
+    ['brc-comment', 'skipped', 0, 0, null, { note: 'Nothing was inside the warning band.' }],
+  ]),
+
+  /* ---- Six tickets that arrived overnight, routed in one batch. Both outputs
+   *      of the IF fired; the page for the two fast-path tickets timed out. ---- */
+  run(TRIAGE, {
     id: 'run-8762',
-    automationId: AUTO.TRIAGE,
     status: 'error',
     mode: 'trigger',
-    trigger: 'TIC-4744 created — Lumen Retail Group (Enterprise)',
+    trigger: 'Six tickets created overnight, routed in one batch',
     startedAt: '2026-08-12T22:04:31',
     durationMs: 1904,
-    items: 1,
+    items: 6,
     error: 'Slack webhook timed out',
-    steps: [
-      { nodeId: 'tri-trigger', name: 'Ticket Created', status: 'success', ms: 15, items: 1 },
-      { nodeId: 'tri-if', name: 'VIP or Enterprise?', status: 'success', ms: 27, items: 1, branch: 'true' },
-      { nodeId: 'tri-priority', name: 'Raise to urgent', status: 'success', ms: 121, items: 1 },
-      { nodeId: 'tri-queue', name: 'Pin to Customer Support', status: 'success', ms: 99, items: 1 },
-      { nodeId: 'tri-notify', name: 'Page the on-call lead', status: 'error', ms: 1642, items: 0, error: 'Slack webhook timed out after 1500ms — message queued for retry' },
-    ],
-  },
-  {
-    id: 'run-8749',
-    automationId: AUTO.ONBOARDING,
-    status: 'success',
+  }, { event: 'ticket.created', tickets: 6, queue: 'Customer Support' }, [
+    ['tri-trigger', 'success', 15, 6, { tickets: 6, queue: 'Customer Support' }],
+    ['tri-if', 'success', 27, 6, { matched: 2, notMatched: 4 }],
+    ['tri-priority', 'success', 121, 2, { raisedToUrgent: 2, reason: 'VIP / Enterprise fast path' }],
+    ['tri-queue', 'success', 99, 2, { pinned: 2, queue: 'Customer Support', assignee: 'Lisa Park' }],
+    ['tri-notify', 'error', 1642, 0, null, { error: 'Slack webhook timed out after 1500ms — message queued for retry' }],
+    ['tri-general', 'success', 88, 4, { movedToGeneral: 4, note: 'Human triage within one business hour.' }],
+  ]),
+
+  /* ---- The survey for the Fernbrook ticket Nadia resolved bounced. ---- */
+  run(CSAT_FOLLOWUP, {
+    id: 'run-8802',
+    status: 'error',
     mode: 'trigger',
-    trigger: 'REQ-2281 — Marcus Hale (Account Executive)',
-    startedAt: '2026-08-11T10:26:09',
-    durationMs: 3402,
+    trigger: 'TKT-4806 resolved — Fernbrook Studios (Starter)',
+    startedAt: '2026-08-11T11:44:20',
+    durationMs: 812,
     items: 1,
-    steps: [
-      { nodeId: 'onb-form', name: 'Form Submitted — New Hire', status: 'success', ms: 21, items: 1 },
-      { nodeId: 'onb-approval', name: 'Hiring manager approval', status: 'success', ms: 812, items: 1 },
-      { nodeId: 'onb-switch', name: 'Route by department', status: 'success', ms: 20, items: 1, branch: 'sales' },
-      { nodeId: 'onb-sales', name: 'Build sales laptop + CRM seat', status: 'success', ms: 132, items: 1 },
-      { nodeId: 'onb-people', name: 'Welcome pack and payroll', status: 'success', ms: 151, items: 1 },
-      { nodeId: 'onb-facilities', name: 'Desk, badge and parking', status: 'success', ms: 149, items: 1 },
-      { nodeId: 'onb-merge', name: 'Wait for both tracks', status: 'success', ms: 11, items: 2 },
-      { nodeId: 'onb-course', name: 'Enrol in role curriculum', status: 'success', ms: 301, items: 1 },
-    ],
-  },
-  {
+    error: 'Mail relay rejected the recipient address',
+    records: [{ kind: 'ticket', id: TKT.FERNBROOK_STRIPE }],
+  }, { event: 'ticket.updated', ticket: 'TKT-4806', field: 'status', to: 'resolved' }, [
+    ['csat-resolved', 'success', 10, 1, ITEM_4806],
+    ['csat-wait', 'success', 5, 1, { waited: '1 day', resumedAt: '2026-08-12T11:44:20' }],
+    ['csat-survey', 'error', 797, 0, null, { error: 'SMTP 550 — recipient mailbox unavailable (the address on the contact record bounced)' }],
+    ['csat-if', 'skipped', 0, 0, null, AFTER_ERROR],
+    ['csat-task', 'skipped', 0, 0, null, AFTER_ERROR],
+    ['csat-comment', 'skipped', 0, 0, null, AFTER_ERROR],
+    ['csat-noop', 'skipped', 0, 0, null, AFTER_ERROR],
+  ]),
+
+  /* ---- The real onboarding in the seed, and it is stuck where it should be:
+   *      the approval is blocking and the hiring manager has not decided. ---- */
+  run(ONBOARDING, {
+    id: 'run-8749',
+    status: 'waiting',
+    mode: 'trigger',
+    trigger: 'TKT-4815 submitted — New hire: Aisha Rahman',
+    startedAt: '2026-08-11T10:26:09',
+    durationMs: 21,
+    items: 1,
+    records: [{ kind: 'ticket', id: TKT.NW_NEW_HIRE }],
+  }, { event: 'form.submitted', form: 'New hire', ticket: 'TKT-4815' }, [
+    ['onb-form', 'success', 21, 1, ITEM_4815],
+    ['onb-approval', 'waiting', 0, 1, null, { note: 'Waiting for the hiring manager. This approval is blocking: nothing is provisioned until it is decided.' }],
+    ['onb-switch', 'pending', 0, 0, null, NOT_REACHED],
+    ['onb-eng', 'pending', 0, 0, null, NOT_REACHED],
+    ['onb-sales', 'pending', 0, 0, null, NOT_REACHED],
+    ['onb-support', 'pending', 0, 0, null, NOT_REACHED],
+    ['onb-other', 'pending', 0, 0, null, NOT_REACHED],
+    ['onb-facilities', 'pending', 0, 0, null, NOT_REACHED],
+    ['onb-people', 'pending', 0, 0, null, NOT_REACHED],
+    ['onb-merge', 'pending', 0, 0, null, NOT_REACHED],
+    ['onb-course', 'pending', 0, 0, null, NOT_REACHED],
+  ]),
+
+  /* ---- The weekly renewal check. Fourteen licences, one inside 60 days. ---- */
+  run(RENEWAL_ALERT, {
     id: 'run-8731',
-    automationId: AUTO.RENEWAL_ALERT,
     status: 'success',
     mode: 'schedule',
     trigger: 'Schedule — Monday 07:00 CT',
     startedAt: '2026-08-10T07:00:09',
-    durationMs: 5211,
-    items: 7,
-    steps: [
-      { nodeId: 'ren-cron', name: 'Every Monday 07:00', status: 'success', ms: 8, items: 1 },
-      { nodeId: 'ren-filter', name: 'Renewal due within 60 days', status: 'success', ms: 210, items: 7 },
-      { nodeId: 'ren-loop', name: 'For each renewing asset', status: 'success', ms: 34, items: 7 },
-      { nodeId: 'ren-task', name: 'Open renewal review', status: 'success', ms: 3480, items: 7 },
-      { nodeId: 'ren-notify', name: 'Email the asset owner', status: 'success', ms: 1163, items: 7 },
-      { nodeId: 'ren-digest', name: 'Post the weekly digest', status: 'success', ms: 316, items: 1 },
-    ],
-  },
-  {
+    durationMs: 1211,
+    items: 1,
+    records: [{ kind: 'asset', id: LIC.ADOBE_CC }],
+  }, { event: 'schedule', cron: '0 7 * * 1', timezone: 'America/Chicago' }, [
+    ['ren-cron', 'success', 8, 1, { firedAt: '2026-08-10T07:00:09' }],
+    ['ren-filter', 'success', 210, 1, {
+      checked: 14,
+      kept: 1,
+      asset: { name: 'Creative Cloud All Apps', vendor: 'Adobe', seats: 12, cost: 8640, renewalDate: '2026-10-09', ownerName: 'Mike Chen' },
+    }],
+    ['ren-loop', 'success', 34, 1, { batch: 1, of: 1 }],
+    ['ren-task', 'success', 480, 1, { task: { title: 'Renewal review — Creative Cloud All Apps (Adobe)', queue: 'Procurement', assignee: 'James Brown', dueInDays: 14, priority: 'medium' } }],
+    ['ren-notify', 'success', 163, 1, { notification: { channel: 'email', to: 'Mike Chen', subject: 'Creative Cloud All Apps renews on 2026-10-09', delivered: true } }],
+    ['ren-digest', 'success', 316, 1, { notification: { channel: 'slack', to: '#procurement', message: '1 renewal inside 60 days this week. Total annualised value 8640.', delivered: true } }],
+  ]),
+
+  /* ---- The one run in the seed that goes end to end across all three
+   *      products: a request form, an approval, three provisioning tasks, and
+   *      the training platform enrolling the new starter in his curriculum.
+   *      It is Sam Whitfield's — the learner the demo follows — and the five
+   *      enrolments it ends with are in learning.js, dated the same morning.
+   *      The request itself is older than anything the ticket seed keeps, so
+   *      the run names the person and no ticket. ---- */
+  run(ONBOARDING, {
+    id: 'run-8655',
+    status: 'success',
+    mode: 'trigger',
+    trigger: 'New hire form submitted — Sam Whitfield (Support Agent)',
+    startedAt: '2026-08-04T08:02:11',
+    durationMs: 3196,
+    items: 1,
+  }, { event: 'form.submitted', form: 'New hire' }, [
+    ['onb-form', 'success', 18, 1, ITEM_SAM],
+    ['onb-approval', 'success', 640, 1, { approval: { policy: 'New hire onboarding', decision: 'approved' } }],
+    ['onb-switch', 'success', 22, 1, { routedOn: 'requester.department', value: 'Support' }, { branch: 'support' }],
+    ['onb-support', 'success', 138, 1, { task: { title: 'Build support workstation + Storefront sandbox for Sam Whitfield', queue: 'IT Support', assignee: 'Devon Okafor', dueInDays: 5, priority: 'high' } }],
+    ['onb-people', 'success', 146, 1, { task: { title: 'Welcome pack, payroll and benefits enrolment for Sam Whitfield', queue: 'People Ops', assignee: 'Patricia Davis', dueInDays: 3, priority: 'high' } }],
+    ['onb-facilities', 'success', 152, 1, { task: { title: 'Desk, badge and parking at Austin', queue: 'Facilities', assignee: 'Linda Martinez', dueInDays: 7, priority: 'medium' } }],
+    ['onb-merge', 'success', 12, 2, { merged: 2, mode: 'append' }],
+    ['onb-course', 'success', 288, 1, { enrollment: { learner: 'Sam Whitfield', curriculum: 'Support Agent', courses: 5, status: 'enrolled' } }],
+    ['onb-eng', 'skipped', 0, 0, null, NOT_TAKEN],
+    ['onb-sales', 'skipped', 0, 0, null, NOT_TAKEN],
+    ['onb-other', 'skipped', 0, 0, null, NOT_TAKEN],
+  ]),
+
+  /* ---- Run by hand on a Sunday: two Enterprise tickets were inside the band. ---- */
+  run(BREACH_ESCALATE, {
     id: 'run-8720',
-    automationId: AUTO.BREACH_ESCALATE,
     status: 'success',
     mode: 'manual',
-    trigger: 'Manual test run — Alex Rivera',
+    trigger: 'Manual run — Alex Rivera',
     startedAt: '2026-08-09T15:48:52',
     durationMs: 1188,
     items: 2,
-    steps: [
-      { nodeId: 'brc-cron', name: 'Every 15 minutes', status: 'success', ms: 5, items: 1 },
-      { nodeId: 'brc-code', name: 'Compute time to breach', status: 'success', ms: 91, items: 41 },
-      { nodeId: 'brc-filter', name: 'SLA at risk (under 30 min)', status: 'success', ms: 128, items: 2 },
-      { nodeId: 'brc-notify', name: 'Alert the queue channel', status: 'success', ms: 371, items: 2 },
-      { nodeId: 'brc-approval', name: 'Out-of-hours override', status: 'success', ms: 498, items: 2 },
-      { nodeId: 'brc-priority', name: 'Raise to urgent', status: 'success', ms: 95, items: 2 },
-      { nodeId: 'brc-page', name: 'Page duty engineer (PagerDuty)', status: 'success', ms: 540, items: 2 },
-      { nodeId: 'brc-comment', name: 'Log the escalation', status: 'success', ms: 88, items: 2 },
-    ],
-  },
+  }, { event: 'manual', startedBy: 'Alex Rivera' }, [
+    ['brc-cron', 'success', 5, 1, { firedAt: '2026-08-09T15:48:52' }],
+    ['brc-code', 'success', 91, 39, { openTickets: 39, computed: 'sla.minutesToBreach' }],
+    ['brc-filter', 'success', 128, 2, { kept: 2, dropped: 37, plans: ['Enterprise', 'Enterprise'] }],
+    ['brc-notify', 'success', 371, 2, { notification: { channel: 'slack', to: '#sla-watch', sent: 2, delivered: 2 } }],
+    ['brc-approval', 'success', 498, 2, { approvals: { policy: 'Emergency change — on-call', started: 2, state: 'awaiting' } }],
+    ['brc-priority', 'success', 95, 2, { raisedToUrgent: 2, reason: 'SLA breach in under 30 minutes' }],
+    ['brc-page', 'success', 540, 2, { response: { status: 202, service: 'PagerDuty' }, paged: 'weekend on-call lead' }],
+    ['brc-comment', 'success', 88, 2, { comments: 2, visibility: 'internal' }],
+  ]),
 ];

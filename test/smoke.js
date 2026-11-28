@@ -749,6 +749,72 @@ for (const ap of seed.approvals || []) {
 }
 
 /* ------------------------------------------------------------------ *
+ * GUARD — an automation run can be read, and names only what exists.
+ *
+ * A run is a record with a card (`RunCard`). Two things made the old ones
+ * unreadable, and nothing checked either. A step stored a name, a status and a
+ * duration and no data, so opening one could only show the node's settings.
+ * And every trigger sentence quoted a ticket no ticket carried — "TIC-4821
+ * created" — so the record a run acted on could never be opened: eleven runs,
+ * seven invented keys, in a seed whose tickets are TKT-48xx.
+ * ------------------------------------------------------------------ */
+{
+  const { findRecord } = await import('../src/cards/registry.js');
+  const exists = (kind, id) => !!findRecord(seed, kind, id);
+  const KEY = /\b[A-Z]{2,4}-\d{3,}\b/g;
+  const keysInSeed = new Set(['tickets', 'changes', 'problems', 'proposals']
+    .flatMap(c => (seed[c] || []).map(r => r.key)).filter(Boolean));
+  const runProblems = [];
+  for (const r of seed.automationRuns || []) {
+    const flow = (seed.automations || []).find(a => a.id === r.automationId);
+    if (!flow) { runProblems.push(`${r.id}: its workflow ${r.automationId} does not exist`); continue; }
+    for (const rec of r.records || []) {
+      if (!exists(rec.kind, rec.id)) runProblems.push(`${r.id}: acted on ${rec.kind} ${rec.id}, which does not exist`);
+    }
+    for (const key of String(r.trigger || '').match(KEY) || []) {
+      if (!keysInSeed.has(key)) runProblems.push(`${r.id}: its trigger names ${key}, which no record carries`);
+    }
+    const nodeIds = new Set(flow.nodes.map(n => n.id));
+    for (const s of r.steps || []) {
+      if (!nodeIds.has(s.nodeId)) runProblems.push(`${r.id}: step ${s.nodeId} is not a node of ${flow.id}`);
+      if (!s.type) runProblems.push(`${r.id}/${s.nodeId}: no node type stored`);
+      const handed = ['success', 'error', 'waiting'].includes(s.status);
+      if (handed && (s.input === undefined || s.input === null)) runProblems.push(`${r.id}/${s.nodeId}: ran with no stored input`);
+      if (s.status === 'success' && (s.output === undefined || s.output === null)) runProblems.push(`${r.id}/${s.nodeId}: succeeded with no stored output`);
+      for (const ref of s.refs || []) {
+        if (!exists(ref.kind, ref.id)) runProblems.push(`${r.id}/${s.nodeId}: names ${ref.kind} ${ref.id}, which does not exist`);
+      }
+    }
+  }
+  ok('every seeded automation run resolves, and every step that ran stores what it was handed and what it returned',
+    (seed.automationRuns || []).length >= 10 && runProblems.length === 0, runProblems.slice(0, 4).join(' | '));
+
+  /* The sample a workflow is tested with is a snapshot of a real record where it
+   * names one, so a test run can link to it. */
+  const sampleProblems = [];
+  for (const a of seed.automations || []) {
+    const tk = a.sample?.ticket;
+    if (tk?.key) {
+      const real = (seed.tickets || []).find(x => x.id === tk.id);
+      if (!real || real.key !== tk.key) sampleProblems.push(`${a.id}: sample ticket ${tk.key} is not a ticket in the seed`);
+    }
+    if (a.sample?.asset?.id && !exists('asset', a.sample.asset.id)) sampleProblems.push(`${a.id}: sample asset ${a.sample.asset.id} does not exist`);
+  }
+  ok('a workflow sample that names a record names a real one', sampleProblems.length === 0, sampleProblems.join(' | '));
+
+  /* ONE NAME FOR ONE THING, and a run is a card. */
+  const autoSrc = stripComments(files.find(f => f.rel === 'src/views/Automations.jsx')?.text || '');
+  ok('Automations.jsx exports RunCard, marked as a record card',
+    /export function RunCard\(\{ id, onClose \}\)/.test(autoSrc) && /<Modal\s+record\b/.test(autoSrc));
+  ok('a run row opens the run card, on the landing and under the canvas alike',
+    /openCard\('run', run\.id\)/.test(autoSrc) && !/function PastRunSteps\(/.test(autoSrc),
+    'RunLine must call openCard; the second pane of steps under the canvas is gone');
+  const strayNames = autoSrc.match(/(New|Create|Delete|Duplicate) automation|kind="automation"|Recent executions|label: 'Disabled'|>Add a node<|>Node</g);
+  ok('Automations says workflow, run, Paused and Add node — never a second name for the same thing',
+    !strayNames, strayNames && strayNames.join(', '));
+}
+
+/* ------------------------------------------------------------------ *
  * GUARD — every intake declares what it raises, and can be fulfilled.
  *
  * The Incident / Service Request split used to be inferred at render time from
