@@ -1054,6 +1054,26 @@ for (const t of seed.tickets || []) {
   ok('a board card is a real button', /const Tag = preview \? 'div' : 'button'/.test(body('BoardCard')) && /onClick=\{preview \? undefined : onOpen\}/.test(body('BoardCard')),
     'it was a <div> that opened on pointer-up — unreachable by keyboard');
 
+  /* ROUND TWO (Phil, 2026-11-28). Notes are submitted, never saved as they are
+   * typed: the one write of a task's notes and of a project's description is a
+   * NoteField's onSave. And a person's name is a link to their card. */
+  ok('Projects.jsx submits prose through the shared NoteField', /<NoteField\b/.test(code) && !/<SlashEditor\b/.test(code));
+  for (const [what, write] of [['a task\'s notes', /(.{0,40})patchTask\(task\.id, \{ description:/g], ['a project\'s description', /(.{0,40})patchProject\(\{ description:/g]]) {
+    const writes = [...code.matchAll(write)];
+    ok(`${what} are written by Save note and nowhere else`,
+      writes.length === 1 && /onSave=\{\(text\) => \{ $/.test(writes[0][1]),
+      writes.map(m => m[0].trim()).join(' | ') || 'no write found');
+  }
+  const links = code.match(/<PersonLink\b[^>]*>/g) || [];
+  ok('Projects.jsx prints a person as a link to their card', links.length >= 6,
+    'assignee, owner, members, who raised it, watchers, a group that is a person');
+  /* A link whose id changes in place — a reassign — must remount: the store
+   * answers a selector once per state, before the component holding the new id
+   * has rendered, and the link went on naming and opening the previous person. */
+  ok('every person link in Projects.jsx is keyed by the person it names',
+    links.every(tag => /\bkey=\{(\w+(?:\.\w+)*)\} id=\{\1\}/.test(tag)),
+    links.filter(tag => !/\bkey=\{(\w+(?:\.\w+)*)\} id=\{\1\}/.test(tag)).join(' | '));
+
   /* Single-company mode: the company drawing and the company filter are behind the flag. */
   ok('Projects.jsx reads single-company mode', /useMultiCompany\(\)/.test(code));
   ok('the By-company drawing and the Company filter are multi-company only',

@@ -13,7 +13,7 @@ import {
   Button, IconButton, IconTile, Chip, ChipGroup, PriorityFlag,
   Avatar, EmptyState, Card, GroupLabel, Banner, Divider,
   Monogram,
-  Field, Input, Textarea, Select, Checkbox, Toggle, TileGroup,
+  Field, Input, Textarea, NoteField, Select, Checkbox, Toggle, TileGroup,
   Modal, ConfirmDelete, Menu, MenuItem, MenuDivider, MenuLabel, FilterPill, useCardNav,
   SubTabs, ViewSwitcher, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
@@ -22,6 +22,7 @@ import { useStore, setCollection, addTo, patchIn, removeFrom, uid, NOW, selfOrgI
 import { useRoute, navigate, openCard } from '@/lib/router.js';
 import { useMultiCompany } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
+import { PersonLink } from '@/components/PersonLink.jsx';
 import { PERSONAL_STATUSES } from '@/store/seed/work.js';
 import { canSee, seesRows, RUNG, TYPE_LABEL } from '@/lib/grants.js';
 
@@ -934,32 +935,65 @@ function StatusCell({ project, task, onChange }) {
   );
 }
 
-function AssigneeCell({ task, people, memberIds, onChange }) {
+/**
+ * A PERSON, IN A CELL. The name is a link to the person's card — a person is a
+ * record like any other a row names (Phil, 2026-11-28) — and the chevron beside
+ * it is the picker that changes who it is. They are two controls because a
+ * link cannot sit inside a button, and the cell used to be one button. With
+ * nobody chosen there is no name to link, so the whole cell is the picker.
+ */
+function PersonPick({ label, menuLabel, value, people, options, onChange, full, clearable = true, noneLabel = '—', clearLabel = 'Clear' }) {
   const pop = usePopup();
-  const person = people.find(p => p.id === task.assigneeId);
-  const options = memberIds.length ? memberIds : people.map(p => p.id);
+  const { t } = useTheme();
+  const person = people.find(p => p.id === value);
   return (
     <div className="relative min-w-0" ref={pop.ref}>
-      <CellButton onClick={pop.toggle} active={pop.open} muted={!person} title="Assign">
-        {person ? <Avatar name={person.name} size="sm" /> : <User size={ICON.sm} />}
-        <span className="truncate">{person ? person.name.split(' ')[0] : 'Unassigned'}</span>
-      </CellButton>
+      {person ? (
+        <div className="flex items-center gap-1.5 pl-1.5 min-w-0">
+          <Avatar name={person.name} size="sm" />
+          {/* key: a link whose person changes is a NEW link. The shared control
+              looks its person up through a store selector that is answered
+              once per store state — before this cell has re-rendered — so
+              without the key it went on naming, and opening, whoever was
+              assigned a moment ago. Every PersonLink in this file is keyed. */}
+          <PersonLink key={person.id} id={person.id} className="text-xs whitespace-nowrap">
+            {full ? person.name : person.name.split(' ')[0]}
+          </PersonLink>
+          <button onClick={pop.toggle} title={label} aria-label={label} aria-expanded={pop.open}
+            className={cx('ml-auto p-1 rounded-md flex-shrink-0', t.bgHover, t.textMuted)}>
+            <ChevronDown size={ICON.sm} className={pop.open ? 'rotate-180' : undefined} />
+          </button>
+        </div>
+      ) : (
+        <CellButton onClick={pop.toggle} active={pop.open} muted title={label}>
+          <User size={ICON.sm} />
+          <span className="truncate">{noneLabel}</span>
+        </CellButton>
+      )}
       <FloatMenu open={pop.open} anchorRef={pop.ref} width={240}>
-        <MenuLabel>Assignee</MenuLabel>
+        <MenuLabel>{menuLabel || label}</MenuLabel>
         {options.map(id => {
           const p = people.find(x => x.id === id);
           if (!p) return null;
           return (
-            <MenuItem key={id} icon={User} label={p.name} hint={p.title}
-              selected={id === task.assigneeId}
+            <MenuItem key={id} icon={User} label={p.name} hint={p.title} selected={id === value}
               onClick={() => { onChange(id); pop.close(); }} />
           );
         })}
-        <MenuDivider />
-        <MenuItem icon={X} label="Unassigned" selected={!task.assigneeId}
-          onClick={() => { onChange(null); pop.close(); }} />
+        {clearable && <MenuDivider />}
+        {clearable && (
+          <MenuItem icon={X} label={clearLabel} selected={!value} onClick={() => { onChange(null); pop.close(); }} />
+        )}
       </FloatMenu>
     </div>
+  );
+}
+
+function AssigneeCell({ task, people, memberIds, onChange }) {
+  return (
+    <PersonPick label="Assign" menuLabel="Assignee" value={task.assigneeId} people={people}
+      options={memberIds.length ? memberIds : people.map(p => p.id)}
+      noneLabel="Unassigned" clearLabel="Unassigned" onChange={onChange} />
   );
 }
 
@@ -1095,27 +1129,9 @@ function SelectCell({ field, value, onChange }) {
 
 /** `full` prints the whole name — a fact in a card has the room a list column does not. */
 function PersonCell({ field, value, people, memberIds, onChange, full, clearable = true }) {
-  const pop = usePopup();
-  const person = people.find(p => p.id === value);
-  const options = memberIds.length ? memberIds : people.map(p => p.id);
   return (
-    <div className="relative min-w-0" ref={pop.ref}>
-      <CellButton onClick={pop.toggle} active={pop.open} muted={!person} title={field.label}>
-        {person ? <Avatar name={person.name} size="sm" /> : <User size={ICON.sm} />}
-        <span className="truncate">{person ? (full ? person.name : person.name.split(' ')[0]) : '—'}</span>
-      </CellButton>
-      <FloatMenu open={pop.open} anchorRef={pop.ref} width={240}>
-        <MenuLabel>{field.label}</MenuLabel>
-        {options.map(id => {
-          const p = people.find(x => x.id === id);
-          if (!p) return null;
-          return <MenuItem key={id} icon={User} label={p.name} hint={p.title} selected={id === value}
-            onClick={() => { onChange(id); pop.close(); }} />;
-        })}
-        {clearable && <MenuDivider />}
-        {clearable && <MenuItem icon={X} label="Clear" onClick={() => { onChange(null); pop.close(); }} />}
-      </FloatMenu>
-    </div>
+    <PersonPick label={field.label} value={value} people={people} full={full} clearable={clearable}
+      options={memberIds.length ? memberIds : people.map(p => p.id)} onChange={onChange} />
   );
 }
 
@@ -1511,7 +1527,7 @@ export default function Projects({ route: routeProp }) {
           filtered.length,
           rows.length,
           current
-            ? projectLine(current, people)
+            ? <ProjectLine entry={current} people={people} />
             /* The numbers lead. The menu is the widest thing in band 1, so at
                a laptop width this line is cut short — and what it is cut down
                to should be the part that changes. */
@@ -1718,6 +1734,25 @@ function projectLine(entry, people, brief) {
       : null,
     brief ? null : effortSentence(entry.effort),
   ]);
+}
+
+/**
+ * The same sentence where a link can live — a heading, a subtitle. The owner is
+ * a person, and a person's name is a link to their card. `projectLine` stays
+ * for the one place the sentence sits inside a button, where a link cannot.
+ */
+function ProjectLine({ entry, people, brief }) {
+  const owner = (people || []).find(p => p.id === entry.project.ownerId);
+  const parts = [
+    KIND[entry.kind].label,
+    entry.kind === 'engagement' ? entry.org?.name : null,
+    owner ? <>owner <PersonLink key={owner.id} id={owner.id} /></> : null,
+    !brief && entry.project.dueDate
+      ? `${entry.kind === 'engagement' ? 'ships' : 'target'} ${fmtDay(entry.project.dueDate)}`
+      : null,
+    brief ? null : effortSentence(entry.effort),
+  ].filter(Boolean);
+  return parts.map((part, i) => <React.Fragment key={i}>{i > 0 ? ' · ' : ''}{part}</React.Fragment>);
 }
 
 /**
@@ -2067,7 +2102,7 @@ function GroupHeader({ group, people, collapsed, onToggle, count }) {
         <>
           {/* Whose it is and who owns it. The hours and the date are drawn to
               the right of this, so the sentence does not say them again. */}
-          <span className={cx('flex-1 min-w-0 text-[11px] truncate', t.textMuted)}>{projectLine(entry, people, true)}</span>
+          <span className={cx('flex-1 min-w-0 text-[11px] truncate', t.textMuted)}><ProjectLine entry={entry} people={people} brief /></span>
           {overdue > 0 && <span className={cx('text-[11px] font-medium flex-shrink-0', a('red').fg)}>{overdue} overdue</span>}
           <EffortMeter effort={entry.effort} hue={group.hue} compact className="flex-shrink-0" />
           <DueDateLabel value={entry.project.dueDate} empty="" className="flex-shrink-0"
@@ -2093,7 +2128,9 @@ function GroupHeaderLabel({ group, people }) {
     return (
       <span className="flex items-center gap-1.5 min-w-0">
         {person ? <Avatar name={person.name} size="sm" /> : <User size={ICON.sm} className={t.textMuted} />}
-        <span className={cx('text-xs font-medium truncate', t.text)}>{group.label}</span>
+        {person
+          ? <PersonLink key={person.id} id={person.id} className="text-xs font-medium whitespace-nowrap" />
+          : <span className={cx('text-xs font-medium truncate', t.text)}>{group.label}</span>}
       </span>
     );
   }
@@ -3025,8 +3062,8 @@ export function TaskCard({ id, onClose }) {
 
   const [depPicker, setDepPicker] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  /* null while the notes are being read; the working text while they are edited. */
-  const [draft, setDraft] = useState(null);
+  /* The notes are read first. This is whether their editor is open. */
+  const [editing, setEditing] = useState(false);
   const [gone, setGone] = useState(false);
 
   const task = tasks.find(x => x.id === id) || null;
@@ -3058,7 +3095,7 @@ export function TaskCard({ id, onClose }) {
   const cl = checklistProgress(task);
   const fields = personalTask ? [] : (project.fields || []);
   const links = task.links || [];
-  const editing = draft !== null;
+  const watchers = (task.watcherIds || []).map(wid => people.find(p => p.id === wid)).filter(Boolean);
 
   /* WHOSE ENGAGEMENT THIS ITEM SERVES. The item's own company is the
    * operator's — the labour is ours even when the engagement is not — so the
@@ -3191,7 +3228,7 @@ export function TaskCard({ id, onClose }) {
               <span className="ml-auto flex items-center gap-1.5">
                 <span className={cx('text-xs', t.textMuted)}>Assigned</span>
                 {assignee
-                  ? <><Avatar name={assignee.name} size="md" /><span className={cx('text-xs', t.text)}>{assignee.name}</span></>
+                  ? <><Avatar name={assignee.name} size="md" /><PersonLink key={assignee.id} id={assignee.id} className="text-xs" /></>
                   : <Chip accent="amber">Unassigned</Chip>}
               </span>
             </div>
@@ -3231,26 +3268,28 @@ export function TaskCard({ id, onClose }) {
             )}
           </div>
 
-          {/* ---------- 2 · WHAT THIS IS ---------- */}
+          {/* ---------- 2 · WHAT THIS IS ----------
+              NOTES ARE SUBMITTED, NEVER SAVED AS YOU TYPE (Phil, 2026-11-28).
+              They are read first; Edit notes opens the shared NoteField in
+              place, and nothing reaches the task until Save note. */}
           <Block
             title="What this is"
-            action={editing ? (
-              <>
-                <Button size="xs" variant="ghost" onClick={() => setDraft(null)}>Cancel</Button>
-                <Button size="xs" variant="solid" accent={hue} icon={Check}
-                  onClick={() => { patchTask(task.id, { description: draft }); setDraft(null); }}>
-                  Save notes
-                </Button>
-              </>
-            ) : (
-              <Button size="xs" variant="soft" accent={hue} icon={Pencil} onClick={() => setDraft(task.description || '')}>
+            action={editing ? null : (
+              <Button size="xs" variant="soft" accent={hue} icon={Pencil} onClick={() => setEditing(true)}>
                 Edit notes
               </Button>
             )}
           >
-            {editing
-              ? <SlashEditor value={draft} accent={hue} onChange={setDraft} onCommand={runCommand} personal={personalTask} />
-              : <Markup text={task.description} accent={hue} />}
+            {editing ? (
+              <NoteEditor
+                value={task.description} accent={hue} label="Notes"
+                placeholder="Describe the work. Type / at the start of a line for commands…"
+                commands={SLASH_COMMANDS.filter(cmd => !(personalTask && cmd.id === 'milestone'))}
+                onCommand={runCommand}
+                onSave={(text) => { patchTask(task.id, { description: text }); setEditing(false); }}
+                onIdle={() => setEditing(false)}
+              />
+            ) : <Markup text={task.description} accent={hue} />}
           </Block>
 
           {/* ---------- 3 · THE WORK BENEATH ----------
@@ -3327,19 +3366,17 @@ export function TaskCard({ id, onClose }) {
               ))}
               <Fact icon={Eye} label="Watchers" span>
                 <span className="flex items-center gap-2 flex-wrap">
-                  <ChipGroup
-                    accent={hue} icon={Eye} max={4}
-                    items={(task.watcherIds || []).map(wid => people.find(p => p.id === wid)).filter(Boolean)}
-                    render={(pp) => pp.name}
-                    empty={<span className={t.textMuted}>Nobody is watching this.</span>}
-                  />
+                  {watchers.map(w => (
+                    <Chip key={w.id} accent={hue} icon={Eye}><PersonLink key={w.id} id={w.id} /></Chip>
+                  ))}
+                  {!watchers.length && <span className={t.textMuted}>Nobody is watching this.</span>}
                   <WatcherMenu task={task} people={people} memberIds={memberIds} accent={hue} />
                 </span>
               </Fact>
             </div>
 
             <div className={cx('text-[11px] flex items-center gap-x-3 gap-y-1 flex-wrap', t.textMuted)}>
-              {creator && <span>Raised by {creator.name}</span>}
+              {creator && <span>Raised by <PersonLink key={creator.id} id={creator.id} /></span>}
               <span>Created {fmtDayYear(task.createdAt)}</span>
               <span>Updated {fmtDayYear(task.updatedAt)}</span>
               {task.completedAt && <span className={a('emerald').fg}>Completed {fmtDayYear(task.completedAt)}</span>}
@@ -3639,75 +3676,96 @@ function ChecklistSection({ task }) {
 }
 
 /**
- * Slash-command notes editor.
+ * THE NOTES EDITOR — the shared NoteField, opened in place.
  *
- * Typing "/" at the start of a line opens the command list. Insert commands
- * write a block the notes render (heading, bullet, to-do, numbered, quote,
- * divider); action commands (checklist, dependencies, milestone) hand off to
- * the task through onCommand, so one editor drives both.
+ * Phil, 2026-11-28: "Comments/Notes should have a save/submit button." The
+ * Save / Cancel rule is NoteField's and nothing here re-implements it: the
+ * draft is NoteField's, "Not saved yet · Cancel · Save note" is NoteField's,
+ * and the one write is `onSave`. Leaving the card with unsaved text discards it.
+ *
+ * What this adds is the slash commands, hosted INSIDE that rule. Typing "/" at
+ * the start of a line opens the list. A block command (heading, bullet, to-do,
+ * numbered, quote, divider) is put into the draft the way typing would put it
+ * there — it is unsaved text like any other, and Cancel takes it back. An
+ * action command (checklist, dependencies, milestone) is not text: it acts on
+ * the task at once, as the same buttons elsewhere on the card do.
+ *
+ * `onIdle` is how the reader gets the rendered notes back: the editor closes
+ * when there is nothing in it to lose — it was saved, it was cancelled, or the
+ * field was left untouched.
  */
-function SlashEditor({ value, onChange, onCommand, accent = HUE_PROJECT, personal }) {
+function NoteEditor({ value, onSave, onIdle, onCommand, commands: offered = [], accent = HUE_PROJECT, label, placeholder, rows = 6 }) {
   const { t } = useTheme();
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState('');
-  const ref = useRef(null);
+  const field = useRef(null);
+  const placed = useRef(false);
+  const stored = value || '';
 
-  const commands = SLASH_COMMANDS
-    .filter(cmd => !(personal && cmd.id === 'milestone'))
-    .filter(cmd => !filter || cmd.label.toLowerCase().includes(filter.toLowerCase()) || cmd.id.includes(filter.toLowerCase()));
+  const commands = offered.filter(cmd =>
+    !filter || cmd.label.toLowerCase().includes(filter.toLowerCase()) || cmd.id.includes(filter.toLowerCase()));
 
-  const handleChange = (e) => {
-    const next = e.target.value;
-    const caret = e.target.selectionStart;
-    const before = next.slice(0, caret);
-    const match = before.match(/(?:^|\n)\/(\w*)$/);
-    if (match) {
-      setFilter(match[1]);
-      setOpen(true);
-    } else {
-      setOpen(false);
-      setFilter('');
-    }
-    onChange(next);
+  /* NoteField owns the draft, so text reaches it the way a keystroke does: set
+   * the field's own value and tell React it changed. */
+  const write = (next, caret) => {
+    const el = field.current;
+    if (!el) return;
+    Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set.call(el, next);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.focus();
+    el.setSelectionRange(caret, caret);
   };
 
-  const runCommand = (cmd) => {
-    const el = ref.current;
-    const caret = el ? el.selectionStart : value.length;
-    const before = value.slice(0, caret).replace(/(?:^|\n)\/(\w*)$/, (m) => m.startsWith('\n') ? '\n' : '');
-    const after = value.slice(caret);
-    if (cmd.insert) {
-      onChange(before + cmd.insert + after);
-    } else {
-      onChange(before + after);
-      onCommand(cmd.id);
-    }
+  const watch = (e) => {
+    if (!offered.length) return;
+    const match = e.target.value.slice(0, e.target.selectionStart).match(/(?:^|\n)\/(\w*)$/);
+    setFilter(match ? match[1] : '');
+    setOpen(!!match);
+  };
+
+  const run = (cmd) => {
+    const el = field.current;
+    if (!el) return;
+    const caret = el.selectionStart;
+    const before = el.value.slice(0, caret).replace(/(?:^|\n)\/(\w*)$/, (m) => (m.startsWith('\n') ? '\n' : ''));
+    const text = before + (cmd.insert || '');
+    write(text + el.value.slice(caret), text.length);
+    if (!cmd.insert && onCommand) onCommand(cmd.id);
     setOpen(false);
     setFilter('');
   };
 
+  /* After a press inside the editor — Cancel is one — close it if the field is
+   * back to what is stored and the caret is no longer in it. */
+  const settle = () => window.requestAnimationFrame(() => {
+    const el = field.current;
+    if (el && el.value === stored && document.activeElement !== el) onIdle();
+  });
+
   return (
-    <div className="relative">
-      <Textarea
-        ref={ref}
-        accent={accent}
-        rows={6}
-        value={value}
-        aria-label="Notes"
-        autoFocus
-        onChange={handleChange}
-        onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); } }}
-        placeholder="Describe the work. Type / at the start of a line for commands…"
-        className="font-mono text-xs"
+    <div className="relative" onClick={settle}>
+      <NoteField
+        ref={field} value={stored} onSave={onSave} accent={accent} rows={rows}
+        aria-label={label} placeholder={placeholder} autoFocus
+        /* The caret starts after what is already written, not before it. */
+        onFocus={(e) => {
+          if (placed.current) return;
+          placed.current = true;
+          e.target.setSelectionRange(e.target.value.length, e.target.value.length);
+        }}
+        onInput={watch}
+        onBlur={(e) => { if (e.target.value === stored) onIdle(); }}
       />
-      <p className={cx('text-[11px] mt-1', t.textMuted)}>
-        Type <span className={cx('font-mono px-1 rounded', t.bgSubtle, t.text)}>/</span> at the start of a line for headings, lists, checks and dependencies.
-      </p>
+      {offered.length > 0 && (
+        <p className={cx('text-[11px] mt-1', t.textMuted)}>
+          Type <span className={cx('font-mono px-1 rounded', t.bgSubtle, t.text)}>/</span> at the start of a line for headings, lists, checks and dependencies.
+        </p>
+      )}
       <Menu open={open} onClose={() => setOpen(false)} width="w-72">
         <MenuLabel>Commands</MenuLabel>
         {commands.map(cmd => (
           <MenuItem key={cmd.id} icon={cmd.icon} label={`/${cmd.id}`} hint={`${cmd.label} — ${cmd.hint}`}
-            onClick={() => runCommand(cmd)} />
+            onClick={() => run(cmd)} />
         ))}
         {!commands.length && <MenuItem label="No matching command" onClick={() => setOpen(false)} />}
       </Menu>
@@ -3773,8 +3831,8 @@ export function ProjectCard({ id, onClose }) {
   const curricula = useStore(s => s.curricula);
 
   const [editing, setEditing] = useState(null);
-  /* null while the description is being read; the working text while it is edited. */
-  const [draft, setDraft] = useState(null);
+  /* The description is read first. This is whether its editor is open. */
+  const [describing, setDescribing] = useState(false);
   const [confirmField, setConfirmField] = useState(null);
   const [confirmStatus, setConfirmStatus] = useState(null);
   const [confirmProject, setConfirmProject] = useState(false);
@@ -3916,7 +3974,7 @@ export function ProjectCard({ id, onClose }) {
               <span className="ml-auto flex items-center gap-1.5">
                 <span className={cx('text-xs', t.textMuted)}>Owner</span>
                 {owner
-                  ? <><Avatar name={owner.name} size="md" /><span className={cx('text-xs', t.text)}>{owner.name}</span></>
+                  ? <><Avatar name={owner.name} size="md" /><PersonLink key={owner.id} id={owner.id} className="text-xs" /></>
                   : <Chip accent="amber">No owner</Chip>}
               </span>
             </div>
@@ -3936,29 +3994,29 @@ export function ProjectCard({ id, onClose }) {
             </div>
           </div>
 
-          {/* ---------- 1 · WHAT THIS IS ---------- */}
+          {/* ---------- 1 · WHAT THIS IS ----------
+              Prose a person composes, so it is submitted like a task's notes:
+              the same NoteField, the same Save note and Cancel. */}
           <Block
             title="What this is"
-            action={draft !== null ? (
-              <>
-                <Button size="xs" variant="ghost" onClick={() => setDraft(null)}>Cancel</Button>
-                <Button size="xs" variant="solid" accent={HUE_PROJECT} icon={Check}
-                  onClick={() => { patchProject({ description: draft.trim() }); setDraft(null); }}>
-                  Save description
-                </Button>
-              </>
-            ) : (
-              <Button size="xs" variant="soft" accent={HUE_PROJECT} icon={Pencil} onClick={() => setDraft(project.description || '')}>
+            action={describing ? null : (
+              <Button size="xs" variant="soft" accent={HUE_PROJECT} icon={Pencil} onClick={() => setDescribing(true)}>
                 Edit description
               </Button>
             )}
           >
-            {draft !== null
-              ? <Textarea accent={HUE_PROJECT} rows={3} value={draft} aria-label="Description" autoFocus
-                  onChange={(e) => setDraft(e.target.value)} placeholder="What does done look like?" />
-              : <p className={cx('text-sm leading-relaxed', project.description ? t.text : t.textMuted)}>
-                  {project.description || 'Nothing written yet.'}
-                </p>}
+            {describing ? (
+              <NoteEditor
+                value={project.description} accent={HUE_PROJECT} rows={3} label="Description"
+                placeholder="What does done look like?"
+                onSave={(text) => { patchProject({ description: text.trim() }); setDescribing(false); }}
+                onIdle={() => setDescribing(false)}
+              />
+            ) : (
+              <p className={cx('text-sm leading-relaxed', project.description ? t.text : t.textMuted)}>
+                {project.description || 'Nothing written yet.'}
+              </p>
+            )}
           </Block>
 
           {/* ---------- 2 · WHERE IT STANDS ---------- */}
@@ -4097,7 +4155,7 @@ export function ProjectCard({ id, onClose }) {
                       <Avatar name={p.name} size="md" />
                       <div className="min-w-0">
                         <p className={cx('text-xs truncate', t.text)}>
-                          {p.name}{p.id === project.ownerId ? ' · owner' : ''}
+                          <PersonLink key={p.id} id={p.id} />{p.id === project.ownerId ? ' · owner' : ''}
                         </p>
                         <p className={cx('text-[10px] truncate', t.textMuted)}>{p.title}</p>
                       </div>
