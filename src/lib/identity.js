@@ -506,8 +506,8 @@ export function planImport(state, parsed, audience) {
     const existing = personByEmail(state, email);
     if (existing && isContact(existing) !== external) {
       row.reason = external
-        ? `${existing.name} is a member of staff, not a customer`
-        : `${existing.name} is a customer contact, not staff`;
+        ? 'Already here as a member of staff, not a customer'
+        : 'Already here as a customer contact, not staff';
       continue;
     }
 

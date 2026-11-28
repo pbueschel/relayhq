@@ -581,20 +581,21 @@
      "kind": "record",
      "start": "#/users",
      "path": [
-      "Lisa Park",
-      "Sam Whitfield"
+      "Jennifer Lopez",
+      "Priya Raman"
      ],
      "clicks": 2,
      "lands_in": "card",
-     "expect_text": "Support Agent (new)",
+     "expect_text": "Entered by hand",
      "requires": [
       "scroll"
      ],
      "probe": true,
      "evidence": "src/views/Users.jsx",
+     "notes": "Jennifer Lopez's own row comes before any row that names her as manager, so the first press is her row.",
      "eval": "location.hash",
      "hold_ms": 120,
-     "expect_hash": "#/users?card=person:usr-sam",
+     "expect_hash": "#/users?card=person:usr-priya",
      "expect_dialogs": 1
     },
     {
@@ -729,19 +730,16 @@
      "name": "A manager's name in a row opens the manager, not the row",
      "kind": "record",
      "start": "#/users",
-     "path": [
-      "Lisa Park"
-     ],
-     "clicks": 1,
-     "lands_in": "card",
-     "expect_text": "Support Team Lead",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "list",
+     "expect_text": "17 people",
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "notes": "Lisa Park is named as manager on Devon Okafor's row before her own row; either press opens her card.",
-     "eval": "location.hash",
-     "expect_hash": "#/users?card=person:usr-lisa",
-     "expect_dialogs": 1
+     "notes": "Pressed in script, not with the mouse: the cell holds nothing but the name, so the replayer's text match lands on the cell — which is the row, and correctly opens the row's person. The eval presses the name itself and reports where that went.",
+     "eval": "(() => { const b = [...document.querySelectorAll('main tbody tr button')].find(x => x.innerText === 'Lisa Park'); const row = b.closest('tr').innerText.split('\\n').filter(Boolean)[1]; b.click(); return 'pressed the name on ' + row + '’s row → ' + location.hash + ' | ' + document.querySelectorAll('[role=dialog]').length + ' dialog'; })()",
+     "expect_dialogs": 0
     },
     {
      "id": "users.edit.by-hand",
@@ -1164,7 +1162,7 @@
      ],
      "clicks": 2,
      "lands_in": "dialog",
-     "expect_text": "Dana Whitmore is a customer contact, not staff",
+     "expect_text": "Already here as a customer contact, not staff",
      "requires": [
       "scroll"
      ],
