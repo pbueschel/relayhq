@@ -55,6 +55,10 @@ export const EXTRA_PROBES = {
   'library:course':       { list: '#/library/courses',     path: ['Support Foundations'] },
   'library:curriculum':   { list: '#/library/curricula',   path: ['Support Agent'] },
   'catalog:service':      { list: '#/catalog/services',    path: ['New laptop'] },
+  'library:learner':      { list: '#/library/learners',    path: ['Sam Whitfield'] },
+  'rules:rule':           { list: '#/rules',               path: ['Rules', 'Escalate VIP customers on arrival'] },
+  'rules:policy':         { list: '#/rules',               path: ['Approval policies', 'Spend over $500'] },
+  'rules:sla':            { list: '#/rules',               path: ['SLA', 'Enterprise — 24×7'] },
 };
 
 /** Granted by Phil. Never add one without his say-so. */

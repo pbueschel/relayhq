@@ -179,13 +179,16 @@ const ROUTES = [
      produced nowhere else in the module. */
   ['#/changes/list/chg-1046', 'What is changing'],
   ['#/problems',    'Problems'],
-  ['#/catalog',     'Catalog'],
+  ['#/catalog',     'Sub-category'],
   ['#/library/knowledge', '31 atoms'],
   ['#/library/knowledge?card=knowledge:kb-reset-password', 'one atom, never a copy'],
   ['#/knowledge',   'Library'],            // the old address forwards into Library
-  ['#/library/courses', 'Library'],
-  ['#/library/curricula', 'Library'],
-  ['#/library/learners', 'Library'],
+  ['#/library/courses', 'New course'],
+  ['#/library/curricula', 'New curriculum'],
+  ['#/library/learners', 'certificates issued'],
+  ['#/library/courses?card=course:crs-support-foundations', 'Checks and certification'],
+  ['#/library/curricula?card=curriculum:cur-support-agent', 'Team readiness'],
+  ['#/library/learners?card=learner:usr-sam', 'Reading record'],
   ['#/learning',    'Library'],            // the old address forwards into Library
   ['#/library/forms', '38 request forms'],
   ['#/library/forms?card=form:sf-report-signin', 'As a requester sees it'],
