@@ -686,6 +686,51 @@ for (const f of files) {
     'every module view opens with the shared header');
 }
 
+/* ------------------------------------------------------------------ *
+ * GUARD — the landing pitch keeps its three promises (plan.md W8.10;
+ * CLAUDE.md "Landing-page shots").
+ *
+ * 1. ITS PICTURES ARE CAPTURES. Hand-built markup that looked like the app
+ *    drifted from it for three design passes before anyone noticed. So every
+ *    picture is a shot in scripts/gen-shots.js, the two lists are the same
+ *    list, and the page draws no other image.
+ * 2. ITS FIGURES ARE COUNTED. A number typed into a sentence is right on the
+ *    day it is typed. The walkthrough's sentences may hold a quantity only as
+ *    `${n.…}` — a digit inside a quoted string is a figure nobody computed.
+ * 3. IT RESPECTS REDUCED MOTION, and keeps the half of the headline that
+ *    test/render-check.js asserts on.
+ * ------------------------------------------------------------------ */
+{
+  const landing = stripComments(files.find(f => f.rel === 'src/views/Landing.jsx')?.text || '');
+  const genShots = readFileSync(join(ROOT, 'scripts', 'gen-shots.js'), 'utf8');
+  ok('Landing.jsx and scripts/gen-shots.js found', landing.length > 0 && genShots.length > 0);
+
+  const shown = [...landing.matchAll(/\{\s*name:\s*'([a-z-]+)'\s*,\s*label:\s*'[^']*'\s*,\s*alt:\s*'([^']*)'/g)];
+  const shownIds = [...new Set(shown.map(m => m[1]))].sort();
+  const taken = [...new Set([...genShots.matchAll(/\{\s*id:\s*'([a-z-]+)',\s*route:/g)].map(m => m[1]))].sort();
+  ok('the landing page shows captures', shownIds.length >= 3, `${shownIds.length} shots named`);
+  ok('every picture on the landing page is a shot gen-shots takes', shownIds.every(id => taken.includes(id)),
+    `not taken: ${shownIds.filter(id => !taken.includes(id)).join(', ')}`);
+  ok('gen-shots takes no shot the landing page does not show', taken.every(id => shownIds.includes(id)),
+    `not shown: ${taken.filter(id => !shownIds.includes(id)).join(', ')}`);
+  ok('every landing shot says what it is a picture of', shown.every(m => m[2].trim().length >= 12),
+    shown.filter(m => m[2].trim().length < 12).map(m => m[1]).join(', '));
+  ok('the landing page draws no image but a shot', (landing.match(/<img\b/g) || []).length === 1,
+    'one <img>, inside ShotImage — anything else is a hand-built picture');
+
+  const typed = [];
+  for (const block of landing.matchAll(/points=\{\[([\s\S]*?)\]\}/g)) {
+    for (const lit of block[1].matchAll(/'((?:[^'\\]|\\.)*)'/g)) if (/\d/.test(lit[1])) typed.push(lit[1].slice(0, 60));
+  }
+  for (const m of landing.matchAll(/\bbody="([^"]*)"/g)) if (/\d/.test(m[1])) typed.push(m[1].slice(0, 60));
+  ok('no figure on the landing walkthrough is typed', typed.length === 0, typed.join(' | '));
+  ok('the landing walkthrough has steps to check', (landing.match(/points=\{\[/g) || []).length >= 5);
+
+  ok('the landing headline honours reduced motion', /const reduced = usePrefersReducedMotion\(\)/.test(landing)
+    && /reduced \? 'Everything'/.test(landing));
+  ok('the landing headline still says what render-check looks for', /Service Management/.test(landing));
+}
+
 /* THE LIBRARY'S TWO ATOMS ARE CARDS (audit 2026-11-27 R5/R7; plan.md W15.2, W15.4).
  *
  * Knowledge and Forms shipped as full pages in the 08-27 build because the
