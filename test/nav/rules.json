@@ -1,0 +1,1265 @@
+{
+ "cluster": "rules",
+ "written": "2026-11-27",
+ "rewrites": "docs/design/nav-audit/maps/service.json › rules (39 destinations, frozen 2026-11-27)",
+ "modules": [
+  {
+   "module": "rules",
+   "file": "src/views/BusinessRules.jsx",
+   "landing": "#/rules",
+   "menu": "#/rules/<queues|routing|rules|approvals|sla>",
+   "cards": {
+    "queue": "QueueCard",
+    "rule": "RuleCard",
+    "policy": "PolicyCard",
+    "sla": "SlaCard"
+   },
+   "counting": "clicks are from the landing #/rules, as the audit counted; from the nav bar add one",
+   "destinations": [
+    {
+     "id": "rules.view.queues",
+     "name": "Queues",
+     "kind": "view",
+     "start": "#/rules",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "list",
+     "expect_text": "forms routed",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": "The sidebar item lands on Queues, the first entry of the menu."
+    },
+    {
+     "id": "rules.view.routing",
+     "name": "Routing (derived from catalog items and their request forms)",
+     "kind": "view",
+     "start": "#/rules",
+     "path": [
+      "Routing"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "fall to the default queue",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": "#/rules/routing. 201 rows plus the unattached forms; every row now opens its request form."
+    },
+    {
+     "id": "rules.view.rules",
+     "name": "Rules",
+     "kind": "view",
+     "start": "#/rules",
+     "path": [
+      "Rules"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "12 rules · 11 enabled · 1 off",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": "#/rules/rules."
+    },
+    {
+     "id": "rules.view.policies",
+     "name": "Approval policies",
+     "kind": "view",
+     "start": "#/rules",
+     "path": [
+      "Approval policies"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "7 policies · 13 stages · 3 multi-stage",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": "#/rules/approvals."
+    },
+    {
+     "id": "rules.view.sla",
+     "name": "SLA policies",
+     "kind": "view",
+     "start": "#/rules",
+     "path": [
+      "SLA"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "4 SLA policies",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": "#/rules/sla. Targets are still readable on the row, at one click."
+    },
+    {
+     "id": "rules.view.queues-filter",
+     "name": "Queues filtered by audience",
+     "kind": "view",
+     "start": "#/rules",
+     "path": [
+      "Audience",
+      "Customers"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "1 of 8 shown",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": ""
+    },
+    {
+     "id": "rules.view.routing-filter",
+     "name": "Routes that land in one queue",
+     "kind": "view",
+     "start": "#/rules",
+     "path": [
+      "Routing",
+      "Destination",
+      "Finance"
+     ],
+     "clicks": 3,
+     "lands_in": "list",
+     "expect_text": "of 201 shown",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": ""
+    },
+    {
+     "id": "rules.record.queue",
+     "name": "A queue (card)",
+     "kind": "record",
+     "start": "#/rules",
+     "path": [
+      "IT Support"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "What lands here",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash",
+     "notes": "Row click → ?card=queue:queue-it. The click test/record-rule.js probes."
+    },
+    {
+     "id": "rules.record.route",
+     "name": "A route — opens the request form whose routing field it is",
+     "kind": "record",
+     "start": "#/rules",
+     "path": [
+      "Routing",
+      "Network & Security › Sign-in & passwords › Multi-factor code not arriving"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Reset multi-factor authentication",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
+     "notes": "Was a dead end: 201 rows opened nothing. Now openCard('form', subformId) — the request-form card is built by the Library agent, so on this branch alone the host shows its \"cannot be opened here yet\" frame; the address and the dialog are what this probe proves. expect_text is the form name, which is also on the row behind the card."
+    },
+    {
+     "id": "rules.record.route-unattached",
+     "name": "A form not attached to a catalog item",
+     "kind": "record",
+     "start": "#/rules",
+     "path": [
+      "Routing",
+      "Borrow a loaner laptop"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Borrow a loaner laptop",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
+     "notes": "The 20 service-catalog forms under the routes. Same row, same behaviour."
+    },
+    {
+     "id": "rules.record.rule",
+     "name": "A rule (card)",
+     "kind": "record",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Escalate VIP customers on arrival"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Why this exists",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash",
+     "notes": "?card=rule:rule-vip-escalation. One scroll: why → when → then → test. No inner tabs."
+    },
+    {
+     "id": "rules.record.policy",
+     "name": "An approval policy (card)",
+     "kind": "record",
+     "start": "#/rules",
+     "path": [
+      "Approval policies",
+      "Spend over $500"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "What this protects",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash",
+     "notes": "Was icon-only (a pencil). The row opens it now."
+    },
+    {
+     "id": "rules.record.sla",
+     "name": "An SLA policy (card)",
+     "kind": "record",
+     "start": "#/rules",
+     "path": [
+      "SLA",
+      "Enterprise — 24×7"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Per-priority targets",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash",
+     "notes": "Was icon-only (a pencil). The row opens it now."
+    },
+    {
+     "id": "rules.address.queue",
+     "name": "A queue by its address",
+     "kind": "record",
+     "start": "#/rules?card=queue:queue-it",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "What lands here",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": ""
+    },
+    {
+     "id": "rules.address.rule",
+     "name": "A rule by its address",
+     "kind": "record",
+     "start": "#/rules/rules?card=rule:rule-vip-escalation",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "Why this exists",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": ""
+    },
+    {
+     "id": "rules.address.policy",
+     "name": "An approval policy by its address",
+     "kind": "record",
+     "start": "#/rules/approvals?card=policy:pol-spend-500",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "What this protects",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": ""
+    },
+    {
+     "id": "rules.address.sla",
+     "name": "An SLA policy by its address",
+     "kind": "record",
+     "start": "#/rules/sla?card=sla:sla-enterprise",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "On this clock now",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": ""
+    },
+    {
+     "id": "rules.address.elsewhere",
+     "name": "A policy opened over another module's page",
+     "kind": "record",
+     "start": "#/changes?card=policy:pol-normal-change",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "What this protects",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash",
+     "notes": "What the change card could not do: link to \"the policy\". The card opens over Changes and the path does not move."
+    },
+    {
+     "id": "rules.address.missing",
+     "name": "An address that names no record",
+     "kind": "record",
+     "start": "#/rules/rules?card=rule:rule-that-was-deleted",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "No such rule",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": ""
+    },
+    {
+     "id": "rules.action.close",
+     "name": "Close a card — back on the list it was opened from",
+     "kind": "action",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Escalate VIP customers on arrival",
+      "Close"
+     ],
+     "clicks": 3,
+     "lands_in": "list",
+     "expect_text": "12 rules · 11 enabled · 1 off",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
+     "notes": ""
+    },
+    {
+     "id": "rules.facet.rule-conditions",
+     "name": "A rule's condition builder — on the card as it opens",
+     "kind": "facet",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Escalate VIP customers on arrival"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "of these must be true",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": "Was 3 clicks (a Conditions pane). Now on arrival."
+    },
+    {
+     "id": "rules.edit.rule-condition",
+     "name": "Change one condition in one rule — and it is saved",
+     "kind": "edit",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Escalate VIP customers on arrival",
+      "ANY"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "or Requester is a customer",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "JSON.parse(localStorage.getItem('relayhq.demo.v1')).state.rules[0].conditions.match",
+     "notes": "MUTATES. menu → rule row → the condition row: 3 clicks from the landing (4 from the nav bar), written to the store with no Save. Before: 4 to change, 5 to save. expect_text is the summary sentence, which the list row BEHIND the card also shows once the store has changed; eval reads the persisted store."
+    },
+    {
+     "id": "rules.edit.rule-condition-operator",
+     "name": "Change a condition's operator through its select",
+     "kind": "edit",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Escalate VIP customers on arrival",
+      "select:is false"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "Requester is VIP is false",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "JSON.parse(localStorage.getItem('relayhq.demo.v1')).state.rules[0].conditions.rows[0].op",
+     "notes": "MUTATES. A native select is two presses (open, choose): click 3 opens it on the condition row, click 4 chooses. Before: 5 to change, 6 to save."
+    },
+    {
+     "id": "rules.facet.rule-actions",
+     "name": "A rule's actions — on the card as it opens",
+     "kind": "facet",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Escalate VIP customers on arrival"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "step 5",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": "Was 3 clicks (an Actions pane)."
+    },
+    {
+     "id": "rules.create.rule-action",
+     "name": "Add an action to a rule",
+     "kind": "child",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Escalate VIP customers on arrival",
+      "Create task"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "step 6",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "JSON.parse(localStorage.getItem('relayhq.demo.v1')).state.rules[0].actions.length",
+     "notes": "MUTATES. Was 5 clicks and a sixth to save; the palette is on the card now."
+    },
+    {
+     "id": "rules.action.rule-test-run",
+     "name": "Run the tester for one rule",
+     "kind": "action",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Escalate VIP customers on arrival",
+      "Run test"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "The record after",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": "Was 4 clicks and not replayable — the pane and its button were both called \"Test\"."
+    },
+    {
+     "id": "rules.facet.tester-trace",
+     "name": "Why a rule did or did not fire (trace)",
+     "kind": "facet",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Escalate VIP customers on arrival",
+      "Run test"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "actual:",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": "On a rule's own card the trace is open when the test has run. Was 4 clicks."
+    },
+    {
+     "id": "rules.link.rule-queue",
+     "name": "From a rule to the queue it assigns",
+     "kind": "link",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Escalate VIP customers on arrival",
+      "Customer Support"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "What lands here",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash",
+     "notes": "The queue named by the \"Assign queue\" step opens in the frame. Was a select with no link."
+    },
+    {
+     "id": "rules.link.back",
+     "name": "One step back to the card this one was opened from",
+     "kind": "link",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Escalate VIP customers on arrival",
+      "Customer Support",
+      "aria:Back to Escalate VIP customers on arrival"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "Why this exists",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash",
+     "notes": ""
+    },
+    {
+     "id": "rules.link.rule-policy",
+     "name": "From a rule to the approval policy it starts",
+     "kind": "link",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Flag high-value software requests for Finance",
+      "Spend over $500"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "What this protects",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash",
+     "notes": ""
+    },
+    {
+     "id": "rules.link.rule-form",
+     "name": "From a rule to a request form its conditions name",
+     "kind": "link",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "New-hire requests go to People Ops",
+      "New hire onboarding"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
+     "notes": "A condition value lives in a select, which cannot be a link, so the When block lists the records its conditions name beneath the builder. No expect_text: the request-form card is the Library agent's; the address and the one dialog (eval) are the proof. Three things on this card are called \"New hire onboarding\" — the form, the policy and the automation; the form is first on the card."
+    },
+    {
+     "id": "rules.action.rule-toggle",
+     "name": "Enable or disable a rule from its row",
+     "kind": "action",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "On"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "12 rules · 10 enabled · 2 off",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": "MUTATES. The switch says On / Off in words now, so it has a name. Always on screen — no hover."
+    },
+    {
+     "id": "rules.action.rule-disable",
+     "name": "Enable or disable a rule from its card",
+     "kind": "action",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Escalate VIP customers on arrival",
+      "Disable rule"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Disabled — saved but never runs",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "JSON.parse(localStorage.getItem('relayhq.demo.v1')).state.rules[0].enabled",
+     "notes": "MUTATES. The card's one footer action. Saves at once, like the row switch."
+    },
+    {
+     "id": "rules.action.rule-reorder",
+     "name": "Change the order rules run in",
+     "kind": "action",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "aria:Move down"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "Enterprise plan goes to the senior queue",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "JSON.parse(localStorage.getItem('relayhq.demo.v1')).state.rules[0].id",
+     "notes": "MUTATES. Also on the card (\"Runs 1st of 12\", Run earlier / Run later)."
+    },
+    {
+     "id": "rules.action.delete-rule",
+     "name": "Delete a rule (confirm)",
+     "kind": "action",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Auto-close resolved tickets after five days",
+      "Delete rule"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "This cannot be undone",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": "Was HOVER-ONLY on the row. Now a labelled button on the card; the confirmation takes the card's footer, not a second dialog."
+    },
+    {
+     "id": "rules.action.delete-rule-confirmed",
+     "name": "Delete a rule — typed and confirmed",
+     "kind": "action",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Auto-close resolved tickets after five days",
+      "Delete rule",
+      "type:Auto-close resolved tickets after five days",
+      "Delete rule"
+     ],
+     "clicks": 4,
+     "lands_in": "list",
+     "expect_text": "11 rules · 11 enabled · 0 off",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
+     "notes": "DESTRUCTIVE — storage is cleared per probe."
+    },
+    {
+     "id": "rules.create.rule",
+     "name": "New rule",
+     "kind": "create",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "New rule"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Nothing is saved until you create the rule",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash",
+     "notes": "?card=rule:new — a draft; the same one-scroll card."
+    },
+    {
+     "id": "rules.create.rule-created",
+     "name": "New rule — named and created",
+     "kind": "create",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "New rule",
+      "type:Page the duty manager",
+      "Create rule"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "13 rules · 11 enabled · 2 off",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash",
+     "notes": "MUTATES. Created switched off; the card stays open on the new record's own address."
+    },
+    {
+     "id": "rules.action.tester-open",
+     "name": "Rule tester (all rules)",
+     "kind": "action",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Test rules"
+     ],
+     "clicks": 2,
+     "lands_in": "inline",
+     "expect_text": "Runs all 12 rules in order",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": ""
+    },
+    {
+     "id": "rules.action.tester-run",
+     "name": "Run the tester (all rules)",
+     "kind": "action",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Test rules",
+      "Run test"
+     ],
+     "clicks": 3,
+     "lands_in": "inline",
+     "expect_text": "The record after",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": "The sample editor starts folded, so the result is on screen."
+    },
+    {
+     "id": "rules.facet.tester-trace-all",
+     "name": "Why a rule fired, in the whole-run tester",
+     "kind": "facet",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Test rules",
+      "Run test",
+      "Escalate VIP customers on arrival"
+     ],
+     "clicks": 4,
+     "lands_in": "inline",
+     "expect_text": "actual:",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": "Still 4 from the landing here; the same trace is 3 on the rule's own card (rules.facet.tester-trace)."
+    },
+    {
+     "id": "rules.link.tester-queue",
+     "name": "Tester outcome → the queue the record lands in",
+     "kind": "link",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Test rules",
+      "Run test",
+      "Customer Support"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "What lands here",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash",
+     "notes": "Outcome chips were chips only. The queue, each approval started and a notified queue are links."
+    },
+    {
+     "id": "rules.link.tester-rule",
+     "name": "Tester result → that rule's card",
+     "kind": "link",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Test rules",
+      "Run test",
+      "Escalate VIP customers on arrival",
+      "Open this rule"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_text": "Why this exists",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash",
+     "notes": ""
+    },
+    {
+     "id": "rules.edit.queue-details",
+     "name": "Edit a queue's name, address, audience and colour",
+     "kind": "edit",
+     "start": "#/rules",
+     "path": [
+      "IT Support",
+      "Edit details"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Intake address",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": ""
+    },
+    {
+     "id": "rules.edit.queue-member",
+     "name": "Add or remove a queue member",
+     "kind": "edit",
+     "start": "#/rules",
+     "path": [
+      "IT Support",
+      "Lisa Park"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "4 members",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "JSON.parse(localStorage.getItem('relayhq.demo.v1')).state.queues[1].memberIds.length",
+     "notes": "MUTATES. Was 3 clicks and not replayable — the checkbox had no name. It is a labelled checkbox now, and it saves."
+    },
+    {
+     "id": "rules.link.queue-form",
+     "name": "From a queue to a request form routed to it",
+     "kind": "link",
+     "start": "#/rules",
+     "path": [
+      "IT Support",
+      "Report a sign-in problem"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Report a sign-in problem",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
+     "notes": "Was a chip that linked nowhere. The form card is the Library agent's; this proves the address and the dialog."
+    },
+    {
+     "id": "rules.link.queue-rule",
+     "name": "From a queue to a rule that assigns it",
+     "kind": "link",
+     "start": "#/rules",
+     "path": [
+      "IT Support",
+      "Admin access always goes through the system owner"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Why this exists",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash",
+     "notes": ""
+    },
+    {
+     "id": "rules.link.queue-policy",
+     "name": "From a queue to an approval policy that asks it",
+     "kind": "link",
+     "start": "#/rules",
+     "path": [
+      "IT Support",
+      "Privileged access grant"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "What this protects",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash",
+     "notes": ""
+    },
+    {
+     "id": "rules.link.queue-ticket",
+     "name": "From a queue to a ticket waiting in it",
+     "kind": "link",
+     "start": "#/rules",
+     "path": [
+      "IT Support",
+      "Cannot sign in to the reporting console after MFA reset"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
+     "notes": "The ticket card is the Workspace agent's; this proves the address and the dialog. The path stays #/rules. No expect_text: on this branch alone the host shows its \"cannot be opened here yet\" frame for another agent's card, so the address and the one dialog (eval) are the proof. Tighten to the record's title after the merge."
+    },
+    {
+     "id": "rules.create.queue",
+     "name": "New queue",
+     "kind": "create",
+     "start": "#/rules",
+     "path": [
+      "New queue"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Nothing is saved until you create the queue",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash",
+     "notes": ""
+    },
+    {
+     "id": "rules.action.delete-queue",
+     "name": "Delete a queue (confirm)",
+     "kind": "action",
+     "start": "#/rules",
+     "path": [
+      "IT Support",
+      "Delete queue"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "This cannot be undone",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": "Was HOVER-ONLY and the only way. Do not complete on IT Support. The default queue has no Delete."
+    },
+    {
+     "id": "rules.facet.policy-when",
+     "name": "When an approval policy applies (condition builder)",
+     "kind": "facet",
+     "start": "#/rules",
+     "path": [
+      "Approval policies",
+      "Spend over $500"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "of these must be true",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": "Was 3 clicks (an \"Applies when\" pane). Called \"When\" on both cards now — it is the same builder."
+    },
+    {
+     "id": "rules.facet.policy-stages",
+     "name": "An approval policy's stages",
+     "kind": "facet",
+     "start": "#/rules",
+     "path": [
+      "Approval policies",
+      "Spend over $500"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "If nobody decides in time",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": "Was 3 clicks (a Stages pane)."
+    },
+    {
+     "id": "rules.edit.policy-approver",
+     "name": "Edit one stage of an approval policy — remove an approver",
+     "kind": "edit",
+     "start": "#/rules",
+     "path": [
+      "Approval policies",
+      "Spend over $500",
+      "aria:Remove approver"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "No approvers. This stage will resolve to nobody.",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "JSON.parse(localStorage.getItem('relayhq.demo.v1')).state.approvalPolicies[0].stages[0].approvers.length",
+     "notes": "MUTATES. menu → policy row → the stage control: 3 clicks, saved. Was 4 to change and 5 to save. The control sits below the card's fold at 1440×900, so this path needs the replayer of 5ea9b61 or later (a press must land on the control)."
+    },
+    {
+     "id": "rules.edit.policy-stage",
+     "name": "Change a stage's decision rule",
+     "kind": "edit",
+     "start": "#/rules",
+     "path": [
+      "Approval policies",
+      "Spend over $500",
+      "select:Any one approves"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "First decision wins",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "JSON.parse(localStorage.getItem('relayhq.demo.v1')).state.approvalPolicies[0].stages[0].rule",
+     "notes": "MUTATES. A stage's decision rule is a native select: click 3 opens it, click 4 chooses, and it is saved. Was 5 to change and 6 to save."
+    },
+    {
+     "id": "rules.facet.policy-preview",
+     "name": "Preview who a policy would ask",
+     "kind": "facet",
+     "start": "#/rules",
+     "path": [
+      "Approval policies",
+      "Spend over $500"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Preview as requester",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": "Was 3 clicks (a Preview pane). It is the card's Test block."
+    },
+    {
+     "id": "rules.action.policy-disable",
+     "name": "Enable or disable an approval policy",
+     "kind": "action",
+     "start": "#/rules",
+     "path": [
+      "Approval policies",
+      "Spend over $500",
+      "Disable policy"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Disabled — never matches",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "JSON.parse(localStorage.getItem('relayhq.demo.v1')).state.approvalPolicies[0].enabled",
+     "notes": "MUTATES. Was a toggle inside the Setup pane, saved on a fourth click."
+    },
+    {
+     "id": "rules.create.policy",
+     "name": "New approval policy",
+     "kind": "create",
+     "start": "#/rules",
+     "path": [
+      "Approval policies",
+      "New policy"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "New approval policy",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash",
+     "notes": ""
+    },
+    {
+     "id": "rules.action.delete-policy",
+     "name": "Delete an approval policy (confirm)",
+     "kind": "action",
+     "start": "#/rules",
+     "path": [
+      "Approval policies",
+      "Spend over $500",
+      "Delete policy"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "This cannot be undone",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": "Do not complete."
+    },
+    {
+     "id": "rules.link.policy-rule",
+     "name": "From a policy to a rule that starts it",
+     "kind": "link",
+     "start": "#/rules",
+     "path": [
+      "Approval policies",
+      "Spend over $500",
+      "Flag high-value software requests for Finance"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Why this exists",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash",
+     "notes": ""
+    },
+    {
+     "id": "rules.link.policy-form",
+     "name": "From a policy to a request form that requires it",
+     "kind": "link",
+     "start": "#/rules",
+     "path": [
+      "Approval policies",
+      "Spend over $500",
+      "Expense pre-approval"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
+     "notes": "No expect_text: the request-form card is the Library agent's, so on this branch alone the host shows its \"cannot be opened here yet\" frame; the address and the one dialog (eval) are the proof. Tighten to the form's name after the merge."
+    },
+    {
+     "id": "rules.link.policy-queue",
+     "name": "From a policy stage to the queue it asks",
+     "kind": "link",
+     "start": "#/rules",
+     "path": [
+      "Approval policies",
+      "Spend over $5,000",
+      "Anyone in Finance"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "What lands here",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash",
+     "notes": ""
+    },
+    {
+     "id": "rules.link.policy-approval",
+     "name": "From a policy to an approval running under it",
+     "kind": "link",
+     "start": "#/rules",
+     "path": [
+      "Approval policies",
+      "Spend over $5,000",
+      "TKT-4814 · Figma Enterprise"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
+     "notes": "The approval card is the Workspace agent's; this proves the address and the dialog. No expect_text: on this branch alone the host shows its \"cannot be opened here yet\" frame for another agent's card, so the address and the one dialog (eval) are the proof. Tighten to the record's title after the merge."
+    },
+    {
+     "id": "rules.edit.sla-clock",
+     "name": "Switch an SLA between calendar and business hours",
+     "kind": "edit",
+     "start": "#/rules",
+     "path": [
+      "SLA",
+      "Enterprise — 24×7",
+      "Calendar hours — counts weekends"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "The clock pauses outside",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "JSON.parse(localStorage.getItem('relayhq.demo.v1')).state.slaPolicies[0].clock",
+     "notes": "MUTATES. Saved on the press."
+    },
+    {
+     "id": "rules.edit.sla-target",
+     "name": "Edit an SLA target — and it is saved",
+     "kind": "edit",
+     "start": "#/rules",
+     "path": [
+      "SLA",
+      "Enterprise — 24×7",
+      "aria:First response target (hours)",
+      "type:2"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "First response 12h",
+     "requires": [
+      "typing"
+     ],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "JSON.parse(localStorage.getItem('relayhq.demo.v1')).state.slaPolicies[0].firstResponseHours",
+     "notes": "MUTATES. Was 4 clicks and not replayable — the inputs had no names. The field is click 3 and typing saves."
+    },
+    {
+     "id": "rules.link.sla-ticket",
+     "name": "From an SLA to a ticket on its clock",
+     "kind": "link",
+     "start": "#/rules",
+     "path": [
+      "SLA",
+      "Enterprise — 24×7",
+      "Checkout returns 502 during Saturday peak traffic"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
+     "notes": "The ticket card is the Workspace agent's; this proves the address and the dialog. No expect_text: on this branch alone the host shows its \"cannot be opened here yet\" frame for another agent's card, so the address and the one dialog (eval) are the proof. Tighten to the record's title after the merge."
+    },
+    {
+     "id": "rules.create.sla",
+     "name": "New SLA policy",
+     "kind": "create",
+     "start": "#/rules",
+     "path": [
+      "SLA",
+      "New SLA policy"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Nothing is saved until you create the policy",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "eval": "location.hash",
+     "notes": ""
+    },
+    {
+     "id": "rules.action.delete-sla",
+     "name": "Delete an SLA policy (confirm)",
+     "kind": "action",
+     "start": "#/rules",
+     "path": [
+      "SLA",
+      "Enterprise — 24×7",
+      "Delete SLA"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "This cannot be undone",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/BusinessRules.jsx",
+     "notes": "Do not complete."
+    }
+   ]
+  }
+ ]
+}
