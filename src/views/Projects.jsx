@@ -1553,7 +1553,7 @@ export default function Projects({ route: routeProp }) {
                        global field in the bar above. */
                     scope={`${rows.length} tasks`}
                     accent={hue}
-                    width="w-[150px]"
+                    width="w-[140px]"
                   />
                 }
               >
@@ -1697,17 +1697,20 @@ function entryFor(project, tasks, tenancy) {
   };
 }
 
-/** The identity sentence a project carries wherever it is named. */
-function projectLine(entry, people) {
+/**
+ * The identity sentence a project carries wherever it is named. `brief` is for
+ * a row that draws the hours and the date beside the sentence: said once.
+ */
+function projectLine(entry, people, brief) {
   const owner = (people || []).find(p => p.id === entry.project.ownerId);
   return line([
     KIND[entry.kind].label,
     entry.kind === 'engagement' ? entry.org?.name : null,
     owner ? `owner ${owner.name}` : null,
-    entry.project.dueDate
+    !brief && entry.project.dueDate
       ? `${entry.kind === 'engagement' ? 'ships' : 'target'} ${fmtDay(entry.project.dueDate)}`
       : null,
-    effortSentence(entry.effort),
+    brief ? null : effortSentence(entry.effort),
   ]);
 }
 
@@ -1758,7 +1761,7 @@ function CompanyRollup({ entries, people }) {
               <p className={cx('text-xs', t.textMuted)}>
                 {line([
                   `${g.rows.length} ${g.rows.length === 1 ? 'project' : 'projects'}`,
-                  effortSentence(g.effort),
+                  `${g.effort.items} work ${g.effort.items === 1 ? 'item' : 'items'}`,
                 ])}
               </p>
             </div>
@@ -1779,7 +1782,7 @@ function CompanyRollup({ entries, people }) {
                 <IconTile icon={e.project.personal ? User : Briefcase} accent={e.project.personal ? HUE_TASK : HUE_PROJECT} size="sm" />
                 <span className="min-w-0 flex-1">
                   <span className={cx('block text-xs font-medium truncate', t.text)}>{e.project.name}</span>
-                  <span className={cx('block text-[11px] truncate', t.textMuted)}>{projectLine(e, people)}</span>
+                  <span className={cx('block text-[11px] truncate', t.textMuted)}>{projectLine(e, people, true)}</span>
                 </span>
                 <EffortMeter effort={e.effort} width="w-20" />
                 {/* Overdue means the PROJECT's own date has passed with work
@@ -2045,7 +2048,6 @@ function GroupHeader({ group, people, collapsed, onToggle, count }) {
   const { t, a } = useTheme();
   const entry = group.entry || null;
   const overdue = entry ? entry.rows.filter(ts => isOverdue(entry.project, ts)).length : 0;
-  const owner = entry ? people.find(p => p.id === entry.project.ownerId) : null;
   return (
     <div className={cx('flex items-center gap-2 px-3 py-1.5', t.bgSubtle)}>
       <button onClick={onToggle} aria-expanded={!collapsed}
@@ -2059,13 +2061,7 @@ function GroupHeader({ group, people, collapsed, onToggle, count }) {
         <>
           {/* Whose it is and who owns it. The hours and the date are drawn to
               the right of this, so the sentence does not say them again. */}
-          <span className={cx('flex-1 min-w-0 text-[11px] truncate', t.textMuted)}>
-            {line([
-              KIND[entry.kind].label,
-              entry.kind === 'engagement' ? entry.org?.name : null,
-              owner ? `owner ${owner.name}` : null,
-            ])}
-          </span>
+          <span className={cx('flex-1 min-w-0 text-[11px] truncate', t.textMuted)}>{projectLine(entry, people, true)}</span>
           {overdue > 0 && <span className={cx('text-[11px] font-medium flex-shrink-0', a('red').fg)}>{overdue} overdue</span>}
           <EffortMeter effort={entry.effort} hue={group.hue} compact className="flex-shrink-0" />
           <DueDateLabel value={entry.project.dueDate} empty="" className="flex-shrink-0"
@@ -2589,13 +2585,24 @@ function TimelineView({ lens, rows, people }) {
   const days = [];
   for (let i = 0; i < totalDays; i++) days.push(addDays(range.start, i));
 
+  /* OPEN ON TODAY. The chart starts on the first day anything started, which
+   * with every project on it is months back: the first screen was an empty
+   * grid and one finished bar. Today sits a third of the way in, so what is
+   * late is to its left and what is coming is to its right. The task names
+   * stay put while the days scroll under them. */
+  const scroller = useRef(null);
+  useEffect(() => {
+    const el = scroller.current;
+    if (el) el.scrollLeft = Math.max(0, Math.round(todayX - (el.clientWidth - TL_LABEL) / 3));
+  }, [todayX, lens.all, lens.project]);
+
   return (
     <div className="space-y-3">
-      <Card className="overflow-x-auto">
+      <Card className="overflow-x-auto" ref={scroller}>
         <div style={{ width: TL_LABEL + width }}>
           {/* axis */}
           <div className={cx('flex border-b sticky top-0 z-10', t.border, t.bgCard)}>
-            <div className={cx('flex-shrink-0 px-3 py-1.5 border-r', t.borderLight)} style={{ width: TL_LABEL }}>
+            <div className={cx('flex-shrink-0 px-3 py-1.5 border-r sticky left-0 z-20', t.borderLight, t.bgCard)} style={{ width: TL_LABEL }}>
               <GroupLabel>Task</GroupLabel>
             </div>
             <div className="relative" style={{ width }}>
@@ -2622,7 +2629,7 @@ function TimelineView({ lens, rows, people }) {
 
           {/* rows */}
           <div className="flex">
-            <div className="flex-shrink-0" style={{ width: TL_LABEL }}>
+            <div className={cx('flex-shrink-0 sticky left-0 z-10', t.bgCard)} style={{ width: TL_LABEL }}>
               {ordered.map(({ task, depth }) => (
                 <button key={task.id} onClick={() => openCard('task', task.id)}
                   style={{ height: TL_ROW, paddingLeft: 12 + depth * 16 }}
