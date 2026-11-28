@@ -225,7 +225,9 @@
      "requires": [],
      "probe": true,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-     "notes": "The address becomes #/assets?card=asset:ast-lt-0142 — the path does not change."
+     "notes": "The address becomes #/assets?card=asset:ast-lt-0142 — the path does not change.",
+     "expect_hash": "#/assets?card=asset:ast-lt-0142",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.record.licence",
@@ -241,7 +243,9 @@
      "expect_text": "Over-deployed by 6 seats",
      "requires": [],
      "probe": true,
-     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "expect_hash": "#/assets/software?card=asset:lic-figma",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.record.location",
@@ -257,7 +261,9 @@
      "expect_text": "hot-desking on 4",
      "requires": [],
      "probe": true,
-     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "expect_hash": "#/assets/locations?card=location:loc-chi",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.record.contract-renewing",
@@ -273,7 +279,9 @@
      "expect_text": "Notice deadline",
      "requires": [],
      "probe": true,
-     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "expect_hash": "#/assets/contracts?card=contract:ctr-salesforce",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.record.contract-of-asset",
@@ -291,7 +299,9 @@
       "scroll"
      ],
      "probe": true,
-     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "expect_hash": "#/assets/contracts?card=contract:ctr-applecare",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.record.licence-from-compliance",
@@ -308,7 +318,9 @@
      "requires": [],
      "probe": true,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-     "notes": "The card opens over the report: #/assets/compliance?card=asset:lic-figma. It used to re-route to the Software tab."
+     "notes": "The card opens over the report: #/assets/compliance?card=asset:lic-figma. It used to re-route to the Software tab.",
+     "expect_hash": "#/assets/compliance?card=asset:lic-figma",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.record.unit-from-compliance",
@@ -326,7 +338,9 @@
       "scroll"
      ],
      "probe": true,
-     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "expect_hash": "#/assets/compliance?card=asset:ast-lt-0138",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.record.via-global-search",
@@ -502,7 +516,9 @@
      "requires": [],
      "probe": true,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-     "notes": "This path did not exist: the contract was an inert chip, printed twice."
+     "notes": "This path did not exist: the contract was an inert chip, printed twice.",
+     "expect_hash": "#/assets?card=contract:ctr-applecare",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.child.site-from-asset",
@@ -518,7 +534,9 @@
      "expect_text": "What sits here",
      "requires": [],
      "probe": true,
-     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "expect_hash": "#/assets?card=location:loc-nyc",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.child.dependent-unit",
@@ -537,7 +555,9 @@
      ],
      "probe": true,
      "eval": "({ hash: location.hash, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
-     "notes": "The eval reports the frame’s one-step back link: NW-SW-0008."
+     "notes": "The eval reports the frame’s one-step back link: NW-SW-0008.",
+     "expect_hash": "#/assets?card=asset:ast-sv-0009",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.child.step-back",
@@ -556,7 +576,9 @@
       "scroll"
      ],
      "probe": true,
-     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "expect_hash": "#/assets?card=asset:ast-sw-0008",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.child.contract-covered-unit",
@@ -576,7 +598,9 @@
      ],
      "probe": true,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-     "notes": "Stays on #/assets/contracts. It used to re-route to the Hardware tab, and Close landed there."
+     "notes": "Stays on #/assets/contracts. It used to re-route to the Hardware tab, and Close landed there.",
+     "expect_hash": "#/assets/contracts?card=asset:ast-lt-0142",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.child.licence-from-contract",
@@ -593,7 +617,9 @@
      "expect_text": "Who holds a seat",
      "requires": [],
      "probe": true,
-     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "expect_hash": "#/assets/contracts?card=asset:lic-salesforce",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.record.contract-from-licence",
@@ -613,7 +639,9 @@
      ],
      "probe": true,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-     "notes": "Kind is 'child' now: it is a hop from a card, three clicks. The link is the Contract fact, the same place the asset card puts it; the footer's 'Open contract' button is gone."
+     "notes": "Kind is 'child' now: it is a hop from a card, three clicks. The link is the Contract fact, the same place the asset card puts it; the footer's 'Open contract' button is gone.",
+     "expect_hash": "#/assets/software?card=contract:ctr-salesforce",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.child.location-unit",
@@ -630,7 +658,9 @@
      "expect_text": "movements on record",
      "requires": [],
      "probe": true,
-     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "expect_hash": "#/assets/locations?card=asset:ast-mn-0213",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.child.parent-site",
@@ -647,7 +677,9 @@
      "expect_text": "Sites beneath it",
      "requires": [],
      "probe": true,
-     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "expect_hash": "#/assets/locations?card=location:loc-region-midwest",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.child.site-beneath",
@@ -664,7 +696,9 @@
      "expect_text": "1400 Busse Rd",
      "requires": [],
      "probe": true,
-     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "expect_hash": "#/assets/locations?card=location:loc-dc1",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.child.allocation-site",
@@ -683,7 +717,9 @@
       "scroll"
      ],
      "probe": true,
-     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "expect_hash": "#/assets/software?card=location:loc-nyc",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.exit.catalog-item",
@@ -700,7 +736,9 @@
      "requires": [],
      "probe": true,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-     "notes": "openCard('catalogitem', 'cat-i-laptop-issue'). The expected text is the item's own description, which only its card prints."
+     "notes": "openCard('catalogitem', 'cat-i-laptop-issue'). The expected text is the item's own description, which only its card prints.",
+     "expect_hash": "#/assets?card=catalogitem:cat-i-laptop-issue",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.exit.change",
@@ -717,7 +755,9 @@
      "requires": [],
      "probe": true,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-     "notes": "openCard('change', 'chg-1048')."
+     "notes": "openCard('change', 'chg-1048').",
+     "expect_hash": "#/assets?card=change:chg-1048",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.exit.ticket",
@@ -736,7 +776,9 @@
      ],
      "probe": true,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-     "notes": "openCard('ticket', 'tkt-4813')."
+     "notes": "openCard('ticket', 'tkt-4813').",
+     "expect_hash": "#/assets?card=ticket:tkt-4813",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.action.reassign",
@@ -870,7 +912,9 @@
      "probe": true,
      "hold_ms": 120,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-     "notes": "The commit no longer navigates to Workspace; the ticket is a link on the card. A seat purchase is still a TICKET (2026-11-28): only the renewal decision became a task."
+     "notes": "The commit no longer navigates to Workspace; the ticket is a link on the card. A seat purchase is still a TICKET (2026-11-28): only the renewal decision became a task.",
+     "expect_hash": "#/assets/software?card=ticket:",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.action.allocate-seat",
@@ -982,7 +1026,9 @@
      "probe": true,
      "hold_ms": 120,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-     "notes": "openCard('task', …) — the path ends on the task card, over #/assets/contracts. The expected text is the task's description, which the agreement card does not print."
+     "notes": "openCard('task', …) — the path ends on the task card, over #/assets/contracts. The expected text is the task's description, which the agreement card does not print.",
+     "expect_hash": "#/assets/contracts?card=task:",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.action.renewal-redecide",
@@ -1022,7 +1068,9 @@
      "requires": [],
      "probe": true,
      "hold_ms": 120,
-     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "expect_hash": "#/assets/contracts?card=task:",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.action.renewal-manual",
@@ -1062,7 +1110,9 @@
      "probe": true,
      "hold_ms": 120,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-     "notes": "The task links every unit and licence the agreement covers, so each of them reads it back."
+     "notes": "The task links every unit and licence the agreement covers, so each of them reads it back.",
+     "expect_hash": "#/assets/contracts?card=asset:ast-sw-0007",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.view.renewal-on-list",
@@ -1164,7 +1214,9 @@
      "requires": [],
      "probe": true,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-     "notes": "openCard('person', 'usr-mike'): the eval must report #/assets?card=person:usr-mike. PersonCard arrives with the Users branch — until then the frame says it is not built. The expected text is the list beneath, unchanged; assets.child.person-and-back is the assertion that a card really opened."
+     "notes": "openCard('person', 'usr-mike'). The address and the one open dialog are asserted (expect_hash, expect_dialogs); the expected text is the list beneath, unchanged. PersonCard arrives with the Users branch — until then the frame says it is not built; add text from that card then.",
+     "expect_hash": "#/assets?card=person:usr-mike",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.child.person-and-back",
@@ -1182,7 +1234,9 @@
      "requires": [],
      "probe": true,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-     "notes": "The back link only exists if the name opened a card in the frame from the unit’s card, so this path breaks if the name is plain text again."
+     "notes": "The back link only exists if the name opened a card in the frame from the unit’s card, so this path breaks if the name is plain text again.",
+     "expect_hash": "#/assets?card=asset:ast-lt-0142",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.child.person-from-row",
@@ -1198,7 +1252,9 @@
      "requires": [],
      "probe": true,
      "eval": "({ hash: location.hash, assetCardOpened: /movements on record/.test((document.querySelector('[role=dialog]') || document.body).innerText) })",
-     "notes": "The eval must report ?card=person:usr-mike and assetCardOpened false: inside a clickable row the name does not trigger the row."
+     "notes": "Inside a clickable row the name does not trigger the row: the address must be the person, not the unit (expect_hash), and the eval reports assetCardOpened false.",
+     "expect_hash": "#/assets?card=person:usr-mike",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.address.card",
@@ -1248,7 +1304,9 @@
      "expect_text": "movements on record",
      "requires": [],
      "probe": true,
-     "eval": "location.hash"
+     "eval": "location.hash",
+     "expect_hash": "#/assets/hardware?card=asset:ast-lt-0142",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.legacy.software",
@@ -1261,7 +1319,9 @@
      "expect_text": "Over-deployed by 6 seats",
      "requires": [],
      "probe": true,
-     "eval": "location.hash"
+     "eval": "location.hash",
+     "expect_hash": "#/assets/software?card=asset:lic-figma",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.legacy.location",
@@ -1274,7 +1334,9 @@
      "expect_text": "hot-desking on 4",
      "requires": [],
      "probe": true,
-     "eval": "location.hash"
+     "eval": "location.hash",
+     "expect_hash": "#/assets/locations?card=location:loc-chi",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.legacy.contract",
@@ -1287,7 +1349,9 @@
      "expect_text": "Notice deadline",
      "requires": [],
      "probe": true,
-     "eval": "location.hash"
+     "eval": "location.hash",
+     "expect_hash": "#/assets/contracts?card=contract:ctr-salesforce",
+     "expect_dialogs": 1
     },
     {
      "id": "assets.legacy.bare-id",
@@ -1300,7 +1364,9 @@
      "expect_text": "movements on record",
      "requires": [],
      "probe": true,
-     "eval": "location.hash"
+     "eval": "location.hash",
+     "expect_hash": "#/assets/hardware?card=asset:ast-lt-0142",
+     "expect_dialogs": 1
     }
    ]
   }
