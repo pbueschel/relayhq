@@ -709,7 +709,7 @@
   {
    "id": "projects.person.after-reassign",
    "module": "projects",
-   "kind": "record",
+   "kind": "action",
    "name": "After a reassign the link opens the NEW person",
    "start": "#/projects",
    "path": [
