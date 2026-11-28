@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { buildSeed } from '../src/store/seed/index.js';
 import { searchAll, searchIndex, placeEntries, MODULE_MENUS, TIER } from '../src/lib/search.js';
-import { CARD_KINDS } from '../src/cards/registry.js';
+import { CARD_KINDS, findRecord } from '../src/cards/registry.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
@@ -90,6 +90,11 @@ for (const [mode, state] of [['single-company', single], ['multi-company', multi
 
   const unknownKind = index.filter(e => e.card && !CARD_KINDS[e.card[0]]);
   ok(`${mode}: every card names a kind in the registry`, unknownKind.length === 0, unknownKind.slice(0, 5).map(e => e.id));
+
+  /* …and a record the registry itself can find — the lookup the card frame uses
+   * for its back link, so search and the frame cannot disagree about what exists. */
+  const lost = index.filter(e => e.card && CARD_KINDS[e.card[0]] && !findRecord(state, e.card[0], e.card[1]));
+  ok(`${mode}: the registry finds the record behind every card result`, lost.length === 0, lost.slice(0, 5).map(e => e.id));
 
   /* The only routes a result may carry: a place in the catalog tree, a workflow's canvas. */
   const branchIds = new Set(catalogBranches(state).map(n => n.id));
