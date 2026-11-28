@@ -36,6 +36,7 @@ export const RECORD_MODULES = {
   rules:          { list: '#/rules',             path: ['IT Support'] },
   assets:         { list: '#/assets',            path: ['NW-LT-0142'] },
   portal:         { list: '#/portal',            path: ['TKT-4823'] },
+  users:          { list: '#/users',             path: ['Sarah Johnson'] },
 };
 
 /**
