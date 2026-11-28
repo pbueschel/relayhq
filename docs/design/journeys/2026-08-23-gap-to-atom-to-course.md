@@ -2,7 +2,7 @@
 
 *2026-08-23. Library + Studio: the content and learning lifecycle. Six journeys, one of them a
 TRIPLE. Written to `journeys/CONTRACT.md`; every count comes from `measure/00-reconciled.md` or
-from a command recorded here, and every `file:line` was opened with `sed -n 'Np'` while writing.*
+from a command recorded here, and every `file:line` was opened with `sed -n 'Np'` while writing.* **Superseded on these points — noted 2026-11-28. Everything else stands as written on 2026-08-23/24, and no count in this file has been re-measured.** (1) findings that a record in a modal is a defect "against the settled records-are-pages rule": that rule was superseded on 2026-08-25 — a record is a pop-up card (`CLAUDE.md`, "The record is a pop-up card. Never a three-panel page."; `docs/decisions.md` 2026-08-25 and 2026-11-27). (2) findings that the `class` and `category` tiers do not exist: `plan.md` W12.1 was withdrawn on 2026-11-27 — Products & Services stays Category › Sub-category › Item (`docs/decisions.md` 2026-11-28; `docs/design/2026-11-27-navigation-audit.md` §6 R6; `plan.md` W16.6). Each such finding carries a note beginning "Superseded on this point". A `SCREEN` line that cites a screen spec cites it as written; the specs now carry their own notes.
 
 **Module vocabulary.** `Library` and `Studio` are the post-W12.6 halves of what ships today as
 `src/views/Knowledge.jsx` + `src/views/Learning.jsx` — Library is the reader/curator side, Studio
@@ -559,7 +559,7 @@ STEP 3
   SEES     Why accounts lock, and how to get back in · article · 4 min · Working the queue ·
            step 4 of 8. The article, in reference voice, addressed to whoever is holding the problem.
   BREAKS   Two, and together they are the missing screen. **The one surface where a person actually
-           reads a lesson is a modal**, against the settled records-are-pages rule
+           reads a lesson is a modal**, against the settled records-are-pages rule [Superseded on this point — noted 2026-11-28. "Records are pages, not modals" stopped being the rule on 2026-08-25; a record opening as a pop-up card is now the rule (CLAUDE.md, "The record is a pop-up card. Never a three-panel page."). The modal is not a defect on that ground; anything else reported here stands on its own.]
            (`src/views/Learning.jsx:2681`). **And there is nothing above the atom to frame it**:
            `module.lessonIds` is a bare id list (`src/store/seed/learning.js:203`), so the
            reference-voice article is all Sam gets, with nothing telling a new agent why he is
@@ -1137,7 +1137,7 @@ Every BREAKS line above, deduplicated. Format: `- **<name>** — <what the perso
 - **The clock is frozen a week before today** — `NOW` is pinned to 2026-08-16, so an enrolment two days late reads "due in 5 days". `src/store/store.js:189`. Hit by: JD4.
 - **The enrolment row is dropped by any queue filter** — `learningItem` sets `queueId: null`, so scoping the Workspace to a queue removes the learner's own training. `src/views/Workspace.jsx:542`. Hit by: JD4.
 - **Two prerequisite systems exist and only the weaker one runs** — 13 atoms carry `prerequisiteIds` and nothing reads it; one pair is declared three times and enforced once. `src/views/Learning.jsx:231`. Hit by: JD4.
-- **The learner's screen is a modal** — the one surface where a person actually reads a lesson is a `<Modal size="modalXl">`, against the settled records-are-pages rule. `src/views/Learning.jsx:2681`. Hit by: JD4, JD5.
+- **The learner's screen is a modal** — the one surface where a person actually reads a lesson is a `<Modal size="modalXl">`, against the settled records-are-pages rule. `src/views/Learning.jsx:2681`. Hit by: JD4, JD5. [Superseded on this point — noted 2026-11-28. "Records are pages, not modals" stopped being the rule on 2026-08-25; a record opening as a pop-up card is now the rule (CLAUDE.md, "The record is a pop-up card. Never a three-panel page."). The modal is not a defect on that ground; anything else reported here stands on its own.]
 - **`attempts` is written once as 0, displayed, and never incremented** — a learner who failed twice reads "0 attempts". `src/views/Learning.jsx:986`. Hit by: JD4.
 - **A course closes on lessons alone and invents a score of 100** — `finished` is computed from lessons only, so a free-navigation course can be passed without opening a quiz. `src/views/Learning.jsx:380`. Hit by: JD4, JD5.
 - **Who assigned the work is discarded** — the assign path writes `assignedById: null` and the field is rendered nowhere. `src/views/Learning.jsx:976`. Hit by: JD4.
@@ -1173,7 +1173,7 @@ Every BREAKS line above, deduplicated. Format: `- **<name>** — <what the perso
 
 ### Specced but not built
 
-- **Coverage, ordered by demand** — `docs/design/specs/2026-08-23-library.md#1`. Needs `node.ownerId` (W12.2), `node.coverageDecision`, and the readiness strip at category tier (W12.3). Blocked on the class tier for its breadcrumb (W12.1).
+- **Coverage, ordered by demand** — `docs/design/specs/2026-08-23-library.md#1`. Needs `node.ownerId` (W12.2), `node.coverageDecision`, and the readiness strip at category tier (W12.3). Blocked on the class tier for its breadcrumb (W12.1). [Superseded on this point — noted 2026-11-28. Plan item W12.1 — the class tier, and the five-tier address with it — was withdrawn on 2026-11-27: Products & Services stays Category › Sub-category › Item (docs/decisions.md 2026-11-28; docs/design/2026-11-27-navigation-audit.md §6 R6; plan.md W16.6). The absent tiers are no longer a gap.]
 - **The atom being written** — `docs/design/specs/2026-08-23-library.md#2`. Needs the address block on the atom's own node card, so an author who starts in the Library can place their own work.
 - **Promote a version, read the delta** — `docs/design/specs/2026-08-23-library.md#3`. Needs `atom.version`, an `in_review` state (`src/ds/tokens.js:256-258` has three, not four), a reviewer derived from the node owner, and `DeltaPanel`.
 - **Compose from the catalog** — `docs/design/specs/2026-08-23-library.md#4`. Needs the placement object (`module.lessons[]` with `role` and `framing`) and an `AttachDrawer` scoped by catalog address, with a status filter and a permanent create row. W9.5 in `plan.md:145` moves `prerequisiteIds` onto the placement; this is the same change.

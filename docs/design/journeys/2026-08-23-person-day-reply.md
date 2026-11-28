@@ -3,7 +3,7 @@
 Authored 2026-08-23 against the seed at `src/store/seed/` and the views at `src/views/`. Cluster H of
 eight. Every count below is either quoted verbatim from
 `measure/00-reconciled.md` or re-derived here with the command printed beside it. Every `file:line`
-in a BREAKS line was opened with `sed -n 'Np'` before it was written down.
+in a BREAKS line was opened with `sed -n 'Np'` before it was written down. **Superseded on these points — noted 2026-11-28. Everything else stands as written on 2026-08-23/24, and no count in this file has been re-measured.** (1) findings that a record in a modal is a defect "against the settled records-are-pages rule": that rule was superseded on 2026-08-25 — a record is a pop-up card (`CLAUDE.md`, "The record is a pop-up card. Never a three-panel page."; `docs/decisions.md` 2026-08-25 and 2026-11-27); the same applies to steps that need the Work Record's three panes. (2) findings that the `class` and `category` tiers do not exist: `plan.md` W12.1 was withdrawn on 2026-11-27 — Products & Services stays Category › Sub-category › Item (`docs/decisions.md` 2026-11-28; `docs/design/2026-11-27-navigation-audit.md` §6 R6; `plan.md` W16.6). Each such finding carries a note beginning "Superseded on this point". A `SCREEN` line that cites a screen spec cites it as written; the specs now carry their own notes.
 
 Two clocks are named explicitly throughout, because they disagree: the **app clock** is frozen at
 `2026-08-16T09:00:00` (`src/store/store.js:189`) and **today** is 2026-08-23. No countdown appears
@@ -241,7 +241,7 @@ STEP 2
            has 6 roots, all `type:'product'`, and `CHILD_TYPE = { product:'subcategory',
            subcategory:'item' }` (`src/views/Catalog.jsx:49`), so the real address is three tiers and
            `Technology › …` is unrenderable. Cluster E owns the tier (W12.1); this journey prints the
-           three tiers that exist and no more.
+           three tiers that exist and no more. [Superseded on this point — noted 2026-11-28. Plan item W12.1 — the class tier, and the five-tier address with it — was withdrawn on 2026-11-27: Products & Services stays Category › Sub-category › Item (docs/decisions.md 2026-11-28; docs/design/2026-11-27-navigation-audit.md §6 R6; plan.md W16.6). The absent tiers are no longer a gap.]
 
 HAND-OFF  Products → Portal, carried by `form.productIds[]` (`form-employee-help` → `cat-p-devices`)
           plus `item.knowledgeIds` → `kb-laptop-setup`. Works: `form.productIds` roots the drill
@@ -369,7 +369,7 @@ STEP 7
            surface consumes any of it.
   BREAKS   The record is a modal, against the settled rule that records are pages.
            `src/views/Workspace.jsx:1541` with `size="modalXl"` at `:1545`. It is one of 12
-           record-detail modals in the product.
+           record-detail modals in the product. [Superseded on this point — noted 2026-11-28. "Records are pages, not modals" stopped being the rule on 2026-08-25; a record opening as a pop-up card is now the rule (CLAUDE.md, "The record is a pop-up card. Never a three-panel page."). The modal is not a defect on that ground; anything else reported here stands on its own.]
   BREAKS   The SLA panel prints a clock it does not compute. `src/views/Workspace.jsx:1303` renders
            "business-hours clock" whenever `policy.clock !== 'calendar'`, while `addHours`
            (`:157-159`) adds plain milliseconds. `sla-enterprise` is `calendar` so TKT-4805 is right by
@@ -698,7 +698,7 @@ STEP 1
            the record does not have.
   BREAKS   The record is a modal (`src/views/Workspace.jsx:1541`, `size="modalXl"` at `:1545`), so the
            three working columns the Work Record spec needs — record, guidance, conversation — cannot
-           fit; `test/width-check.js` proves the header at 1024px, which is narrower than three panes.
+           fit; `test/width-check.js` proves the header at 1024px, which is narrower than three panes. [Superseded on this point — noted 2026-11-28. The three-pane Work Record is superseded and the record stays a pop-up card (rule of 2026-08-25 — CLAUDE.md, "The record is a pop-up card. Never a three-panel page."): "One card carries everything."]
 
 HAND-OFF  Workspace → Problems, carried by `ticket.links[{type:'problem', id:'prb-sync-334'}]`
           (`src/store/seed/service.js:97`) and back by `problem.linkedTicketIds: ['tkt-4802']`
@@ -1592,7 +1592,7 @@ Deduplicated across the six journeys. Format is uniform so the map can merge it.
 - **nine rows and no total** — one person's work spans four collections and two more modules, and no surface adds them up; the nearest thing to a person index is filed under Learning, knows only enrolments, and cannot be linked to. `src/views/Learning.jsx:2107`, `:2114`. Hit by: JH2.
 - **intake answers never reach the desk** — the requester sees her own answers back in the portal and the agent working the ticket sees only the form's name. `src/views/Workspace.jsx:1242`, `src/views/Portal.jsx:3650-3665`; `grep -n answers src/views/Workspace.jsx` → one hit, a write at `:2212`. Hit by: JH1, JH6.
 - **ticket address never read** — 18 of 23 tickets carry a `catalogItemId` reaching 25 atom references and the Work Record reads it nowhere, so the guidance column has data and no surface. `src/views/Workspace.jsx:2330` (the only hit, a write of `null`). Hit by: JH1, JH3.
-- **work record is a modal** — three working columns cannot fit `size="modalXl"` at the 1024px width the header is proved at, so the guidance pane the record exists for has nowhere to go. `src/views/Workspace.jsx:1541`, `:1545`. Hit by: JH1, JH3.
+- **work record is a modal** — three working columns cannot fit `size="modalXl"` at the 1024px width the header is proved at, so the guidance pane the record exists for has nowhere to go. `src/views/Workspace.jsx:1541`, `:1545`. Hit by: JH1, JH3. [Superseded on this point — noted 2026-11-28. The three-pane Work Record is superseded and the record stays a pop-up card (rule of 2026-08-25 — CLAUDE.md, "The record is a pop-up card. Never a three-panel page."): "One card carries everything."]
 - **composer cannot cite an atom** — the reply composer takes `{onSend, accent}` only, so the only way an atom's content reaches a customer is the agent retyping it, which is the copy Rule 0 forbids. `src/views/Workspace.jsx:1389`. Hit by: JH1, JH3.
 - **public reply stamps first response, internal note does not** — **this works and no gate asserts it.** `src/views/Workspace.jsx:1505`; `test/smoke.js` has 842 assertions and none on it. Hit by: JH1, JH3.
 - **requester cannot reply** — the customer's view of their own ticket is a read-only modal with one Close button; `grep -c Composer src/views/Portal.jsx` returns 0. `src/views/Portal.jsx:3613`. Hit by: JH1, JH3.
@@ -1634,7 +1634,7 @@ Deduplicated across the six journeys. Format is uniform so the map can merge it.
 - **catalog-side asset row is inert and unnamed** — a plain `<div>` with no `onClick`, titled `labelOf(asset, asset.id)` against 0 of 52 assets carrying a name, so both lines of every row read the same id. `src/views/Catalog.jsx:1273`, `:1277` (contrast `:1197`, which navigates). Hit by: JH1.
 - **catalog copy names an editor that does not exist** — "Links are edited on the asset record, in the Assets module", pointing at a module with zero create or delete paths. `src/views/Catalog.jsx:1166`. Hit by: JH1.
 - **no catalog node has an owner** — a misaddressed ticket has no addressee, because the owner lookup on every one of 267 nodes resolves to nothing. `src/views/Catalog.jsx:929`. Hit by: JH1.
-- **class tier does not exist** — every spec breadcrumb opens with a tier the data does not have, so a five-tier address is unrenderable and the real address is three tiers. `src/views/Catalog.jsx:49`; inherited from cluster E / W12.1. Hit by: JH1.
+- **class tier does not exist** — every spec breadcrumb opens with a tier the data does not have, so a five-tier address is unrenderable and the real address is three tiers. `src/views/Catalog.jsx:49`; inherited from cluster E / W12.1. Hit by: JH1. [Superseded on this point — noted 2026-11-28. Plan item W12.1 — the class tier, and the five-tier address with it — was withdrawn on 2026-11-27: Products & Services stays Category › Sub-category › Item (docs/decisions.md 2026-11-28; docs/design/2026-11-27-navigation-audit.md §6 R6; plan.md W16.6). The absent tiers are no longer a gap.]
 - **Austin has three spellings and one id** — the location record says "Austin Support Center", the intake offers "Austin Support Centre" as a free string that can never become `loc-aus`, and the Workspace carries a third spelling as unreachable fallback. `src/store/seed/assets.js:108`, `src/store/seed/forms.js:34`, `src/views/Workspace.jsx:101`; 94 lines across 30 files still say `centre`, including `src/ds/nav.jsx:285`. Hit by: JH1, JH6.
 - **portal slice has no enrolments and no SLA** — the portal subscribes to 18 store keys and neither `enrollments` nor `slaPolicies` is among them, so the learner leg and the clock are not merely unrendered, they are unreachable. `src/views/Portal.jsx:455-462`. Hit by: JH3, JH5.
 - **no learner surface in the portal** — Mei Tanaka is two of seven lessons into a certified external course and the portal shows her the page a brand-new visitor sees; the module quiz is a non-interactive `<div>`. `grep -c enrollment src/views/Portal.jsx` → **0**; `src/store/seed/learning.js:1141-1145`. Hit by: JH5.
@@ -1683,7 +1683,7 @@ Deduplicated across the six journeys. Format is uniform so the map can merge it.
   JH1 and JH3 need all three: the record with the address and the intake answers, the guidance column
   reading `item.knowledgeIds` through `ticket.catalogItemId`, and the one conversation thread with a
   visibility rail per message and a citation chip on the composer. It also needs the record to stop
-  being a modal (`src/views/Workspace.jsx:1541`).
+  being a modal (`src/views/Workspace.jsx:1541`). [Superseded on this point — noted 2026-11-28. The three-pane Work Record is superseded and the record stays a pop-up card (rule of 2026-08-25 — CLAUDE.md, "The record is a pop-up card. Never a three-panel page."): "One card carries everything."]
 - **The Day** — `docs/design/specs/2026-08-23-workspace.md#2. The Day`. JH4 needs the readiness strip
   wired back to the six counts already derived at `:741`, and the `DayCanvas` named at spec line 104.
 - **The Gate** — `docs/design/specs/2026-08-23-workspace.md#3. The Gate`. JH5's internal leg and JH6's
@@ -1700,7 +1700,7 @@ Deduplicated across the six journeys. Format is uniform so the map can merge it.
   **`ReadinessStrip`** for the five counts on a person; **`AttachDrawer`** for the reply's citation
   picker; **`TraceRail`** for a cited atom's provenance and for the day's placement trace.
   A journey may assume them; a build plan may not.
-- **W12.1's class tier**, without which every full breadcrumb printed in a spec is unrenderable.
+- **W12.1's class tier**, without which every full breadcrumb printed in a spec is unrenderable. [Superseded on this point — noted 2026-11-28. Plan item W12.1 — the class tier, and the five-tier address with it — was withdrawn on 2026-11-27: Products & Services stays Category › Sub-category › Item (docs/decisions.md 2026-11-28; docs/design/2026-11-27-navigation-audit.md §6 R6; plan.md W16.6). The absent tiers are no longer a gap.]
 - **W12.8's spelling**, which this file follows (*center*) against 94 lines of `src/` that do not.
 
 ### Not yet designed anywhere

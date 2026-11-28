@@ -2,7 +2,7 @@
 
 *2026-08-23/24. The index over the eight cluster files in this directory. Every count below was
 made by reading those files or by re-deriving it from the seed; the command is given wherever a
-number could be doubted.*
+number could be doubted.* **Superseded on these points — noted 2026-11-28. Everything else stands as written on 2026-08-23/24, and no count in this file has been re-measured.** (1) findings that a record in a modal is a defect "against the settled records-are-pages rule": that rule was superseded on 2026-08-25 — a record is a pop-up card (`CLAUDE.md`, "The record is a pop-up card. Never a three-panel page."; `docs/decisions.md` 2026-08-25 and 2026-11-27). (2) findings that the `class` and `category` tiers do not exist: `plan.md` W12.1 was withdrawn on 2026-11-27 — Products & Services stays Category › Sub-category › Item (`docs/decisions.md` 2026-11-28; `docs/design/2026-11-27-navigation-audit.md` §6 R6; `plan.md` W16.6). (3) the finding that modules have "no in-page exit": since 2026-11-27 a linked record opens as a card over the current page and never by navigating to another module (`CLAUDE.md`, "Restated 2026-11-27"). Each such finding carries a note beginning "Superseded on this point". A `SCREEN` line that cites a screen spec cites it as written; the specs now carry their own notes.
 
 The eight cluster files are the evidence. **This file is the thing to act on**, and the two ranked
 backlogs in §5 are the point of the whole exercise.
@@ -77,7 +77,7 @@ follow them.** Measured directly from the code:
 
 > **6 of the 15 shipped modules have no in-page exit at all** — Projects, Learning, Automations,
 > Assets, ServiceCatalog and DesignSystem. Every `navigate(` call in those files targets the module
-> itself. Leaving requires the sidebar or ⌘K.
+> itself. Leaving requires the sidebar or ⌘K. [Superseded on this point — noted 2026-11-28. Since 2026-11-27 a linked record opens as a card over the page the reader is on, "never by navigating to another module" (CLAUDE.md, "Restated 2026-11-27"). A module whose navigate() calls all stay inside it is no longer a defect in itself; the defect is a reference that cannot be opened in place. The same applies to the rows of §5b that rank this finding.]
 
 So the honest reading of the matrix is: **the journeys cross boundaries the product does not.**
 Two rows make this concrete rather than abstract:
@@ -183,7 +183,7 @@ rather than a module bug). `J` = journeys hit. `CL` = clusters that independentl
 | 5 | 8 | 4 | **The clock is frozen a week before today** | `NOW` is pinned to `2026-08-16`. Every warranty countdown, renewal band and notice deadline is 7 days stale. | `src/store/store.js:189` | new |
 | 6 | 7 | 3 | **Assets can create and delete nothing** | The estate module has 0 `addTo`/`removeFrom` calls. A renewal decision produces no work, and a seat cannot be added or released. | `src/views/Assets.jsx:984` | new |
 | 7 | 6 | 3 | **No ticket can point at an asset** | TKT-4813 "MacBook Pro screen flickers when docked" cannot reach the MacBook, its warranty or its AppleCare contract. | `src/views/Workspace.jsx:107-113` | new |
-| 8 | 5 | 3 | **The work record is a modal** | Against the settled records-are-pages rule. 12 record types open as modals, so a record and its context cannot be on screen together. | `src/views/Workspace.jsx:1541` | new |
+| 8 | 5 | 3 | **The work record is a modal** | Against the settled records-are-pages rule. 12 record types open as modals, so a record and its context cannot be on screen together. [Superseded on this point — noted 2026-11-28. "Records are pages, not modals" stopped being the rule on 2026-08-25; a record opening as a pop-up card is now the rule (CLAUDE.md, "The record is a pop-up card. Never a three-panel page."). The modal is not a defect on that ground; anything else reported here stands on its own.] | `src/views/Workspace.jsx:1541` | new |
 | 9 | 5 | 2 | **No rule executor on any real path** | `runRules` has exactly one caller — the tester. 11 enabled rules with 47 actions have never touched a record. | `src/views/BusinessRules.jsx:204` | **W9.11** |
 | 10 | 5 | 2 | **The portal has no identity** | The internal requester is hardcoded to Sarah Johnson and the external one to Dana Whitmore, so **a Starter founder's ticket is filed against an Enterprise org and gets an Enterprise clock**. | `src/views/Portal.jsx:590` | new |
 | 11 | 4 | 4 | **Prerequisites gate nothing** | Two prerequisite systems exist; only the weaker-scoped one runs. 13 atoms carry `prerequisiteIds` that stop nobody. | `src/views/Learning.jsx:231` | **W9.5** |
@@ -216,7 +216,7 @@ cross-module edges, the best join map in the repo — is imported by nothing.
 
 | # | J | CL | Capability | Cite | Existing item |
 |---|---|---|---|---|---|
-| 1 | 9 | 5 | **The `class` and `category` tiers do not exist.** Every breadcrumb in all 42 specs is five crumbs; the seed has three (`product → subcategory → item`) and `CHILD_TYPE` is a 1:1 map | `src/views/Catalog.jsx:49` | **W12.1** |
+| 1 | 9 | 5 | **The `class` and `category` tiers do not exist.** Every breadcrumb in all 42 specs is five crumbs; the seed has three (`product → subcategory → item`) and `CHILD_TYPE` is a 1:1 map [Superseded on this point — noted 2026-11-28. Plan item W12.1 — the class tier, and the five-tier address with it — was withdrawn on 2026-11-27: Products & Services stays Category › Sub-category › Item (docs/decisions.md 2026-11-28; docs/design/2026-11-27-navigation-audit.md §6 R6; plan.md W16.6). The absent tiers are no longer a gap.] | `src/views/Catalog.jsx:49` | **W12.1** |
 | 2 | 9 | 3 | **0 of the 6 shared DS components exist** — `NodeCard`, `ReadinessStrip`, `AttachDrawer`, `DeltaPanel`, `SelectionBar`, `TraceRail`. One private local in `Portal.jsx` | `src/views/Portal.jsx:2078` | **W12.7** |
 | 3 | 7 | 2 | **Business Rules has no in-page exit** — its one outbound edge is inside an EmptyState; its one inbound edge is the marketing page | `src/views/BusinessRules.jsx:800` | new |
 | 4 | 6 | 1 | **Projects has no in-page exit** — all 7 `navigate(` calls target `'projects'` (e.g. `:1034`) | `src/views/Projects.jsx` | new |

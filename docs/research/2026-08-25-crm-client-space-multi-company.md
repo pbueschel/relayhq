@@ -1,7 +1,7 @@
 # CRM / Client space and multi-company mode
 
 **2026-08-25.** Phil asked what a CRM/client space that acts as an ingestion point to projects would
-look like, and noted it would require a multi-company mode.
+look like, and noted it would require a multi-company mode. **Superseded on one point, and switched off on another — noted 2026-11-28; the rest stands as the synthesis of 2026-08-25.** (1) *`plan.md` W12.1*, which this brief treats as shipping (the note on class and company, the hue note, open question 6): the class tier was withdrawn on 2026-11-27 with `plan.md` W12.1 — Products & Services stays Category › Sub-category › Item (`docs/decisions.md` 2026-11-28; `docs/design/2026-11-27-navigation-audit.md` §6 R6; `plan.md` W16.6). (2) *Multi-company mode* is switched off, not deleted, in the evaluation build of 2026-11-27 — `settings.multiCompany` is `false` in the seed and `?mc=1` before the hash turns it back on (`src/lib/tenancy.js`; `docs/playbooks/phase3-build.md` §4). The brief is not superseded on that; it describes the layer that is switched off. The two passages that rest on W12.1 carry a note beginning "Superseded on this point".
 
 **Recommendation: build reading (b) — one firm working across N client companies, seeing all of them —
 as a scope on the existing `organizations` collection. Start with four references and a type on
@@ -466,7 +466,7 @@ Rule 0 breach on day one, and the 29-of-31 assertion dies with it. The portal al
 orthogonal thing: `audienceMatch()` gates one shared tree and company scope is its sibling, computed in
 the same filter chain. The 2026-08-23 decision already drew this line for class (*"Class is an
 admin-side grouping"*); company is stronger — it is never a level a user navigates. **W12.1 ships
-unchanged and does not wait on this.**
+unchanged and does not wait on this.** [Superseded on this point — noted 2026-11-28. The class tier was withdrawn on 2026-11-27 together with plan item W12.1: Products & Services stays Category › Sub-category › Item (docs/decisions.md 2026-11-28; docs/design/2026-11-27-navigation-audit.md §6 R6; plan.md W16.6).]
 
 **One hue note, flagged rather than proposed.** `plan.md`'s Held section carries an open naming
 question: *"`slate` is proposed and `slate` is already `release` + `organization`, so every hue in the
@@ -1048,7 +1048,7 @@ The 2026-08-16 research carries a **MUST** for `Brand` *above* Product as a navi
 `brandIds` on atoms. This brief says company is never a navigable level. If Northwind is one brand
 serving N clients, one field does both. If Northwind ever runs two brands across the same client base,
 they are two independent set-valued grants and the atom carries both.
-**Unblocks:** whether stage 3 adds one field or two, and whether W12.1's tree gains a root above class.
+**Unblocks:** whether stage 3 adds one field or two, and whether W12.1's tree gains a root above class. [Superseded on this point — noted 2026-11-28. The class tier was withdrawn on 2026-11-27 together with plan item W12.1: Products & Services stays Category › Sub-category › Item (docs/decisions.md 2026-11-28; docs/design/2026-11-27-navigation-audit.md §6 R6; plan.md W16.6).]
 
 **7. Offboarding: when a client relationship ends, what happens?**
 Not asked anywhere yet, and it arrives with the *second* client, not the last one. Records retained or

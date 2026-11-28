@@ -2,7 +2,7 @@
 
 *2026-08-23. The runtime spine: a request arriving with an address, acquiring a classification,
 being committed to a person and a clock, worked with guidance drawn from its address, answered,
-and verdicted. Written against the seed and the shipped views, not against the docs.*
+and verdicted. Written against the seed and the shipped views, not against the docs.* **Superseded on these points — noted 2026-11-28. Everything else stands as written on 2026-08-23/24, and no count in this file has been re-measured.** Findings that a record in a modal is a defect "against the settled records-are-pages rule": that rule was superseded on 2026-08-25 — a record is a pop-up card (`CLAUDE.md`, "The record is a pop-up card. Never a three-panel page."; `docs/decisions.md` 2026-08-25 and 2026-11-27); the same applies to the Work Record "as a three-pane page". Each such finding carries a note beginning "Superseded on this point". A `SCREEN` line that cites a screen spec cites it as written; the specs now carry their own notes.
 
 ---
 
@@ -295,7 +295,7 @@ STEP 8
            them back to Priya (`src/views/Portal.jsx:3650-3665`). The person who filed it can read
            her own answers; the person fixing it cannot. `src/views/Workspace.jsx:2212`. And the
            whole record — conversation, links, resolve — sits inside `<Modal size="modalXl">`
-           against the settled records-are-pages rule: `src/views/Workspace.jsx:1541`.
+           against the settled records-are-pages rule: `src/views/Workspace.jsx:1541`. [Superseded on this point — noted 2026-11-28. "Records are pages, not modals" stopped being the rule on 2026-08-25; a record opening as a pop-up card is now the rule (CLAUDE.md, "The record is a pop-up card. Never a three-panel page."). The modal is not a defect on that ground; anything else reported here stands on its own.]
 
 STEP 9
   MODULE   Workspace
@@ -1169,7 +1169,7 @@ ENDS      Mei has an answer, TKT-4805 reads Resolved on Sam's list, and the cloc
 - **the reply cannot cite an atom** — the composer is a bare `Textarea`, so the only way to give a customer the guide is to retype it, which breaks Rule 0 by hand. `src/views/Workspace.jsx:1408`. Hit by: JA2, JA6.
 - **the requester's reply is rendered without an author** — each public comment shows a timestamp and a body, so the answer arrives from nobody. `src/views/Portal.jsx:3673`. Hit by: JA1, JA2.
 - **the requester has no composer** — the record is a modal whose only footer control is Close: no reply, no clock, no rating, no reopen. `src/views/Portal.jsx:3633`. Hit by: JA1, JA2.
-- **records are modals on both sides** — the whole ticket, its conversation and its resolve button live inside `<Modal size="modalXl">` for the agent and `<Modal size="modalMd">` for the requester, against the settled records-are-pages rule. `src/views/Workspace.jsx:1541`, `src/views/Portal.jsx:3621`. Hit by: JA1, JA6.
+- **records are modals on both sides** — the whole ticket, its conversation and its resolve button live inside `<Modal size="modalXl">` for the agent and `<Modal size="modalMd">` for the requester, against the settled records-are-pages rule. `src/views/Workspace.jsx:1541`, `src/views/Portal.jsx:3621`. Hit by: JA1, JA6. [Superseded on this point — noted 2026-11-28. "Records are pages, not modals" stopped being the rule on 2026-08-25; a record opening as a pop-up card is now the rule (CLAUDE.md, "The record is a pop-up card. Never a three-panel page."). The modal is not a defect on that ground; anything else reported here stands on its own.]
 - **resolving writes one field** — no `resolvedAt`, no `resolvedById`, no resolution, no rating; 0 of 23 tickets carry any of the four. `src/views/Workspace.jsx:1563`. Hit by: JA1, JA6.
 - **the verdict recomputes from updatedAt** — because `resolvedAt` does not exist, `slaFor` substitutes `updatedAt` as the met-at, so one later comment flips an on-time close to Missed. `src/views/Workspace.jsx:253`. Hit by: JA1, JA6.
 - **the readiness strip has a third name on the work record** — the spec calls the five-count strip a "resolution strip" where the critique allows exactly two nouns, READINESS STRIP and THE GATE. `docs/design/specs/2026-08-23-workspace.md:274` against `docs/design/2026-08-23-critiques.md:22`. Hit by: JA6.
@@ -1213,7 +1213,7 @@ ENDS      Mei has an answer, TKT-4805 reads Resolved on Sam's list, and the cloc
 ### Specced but not built — cite the spec, build the screen
 
 - **The Triage Bench** with the five-row derived strip and the `explain()` trace rail — `docs/design/specs/2026-08-23-workspace.md#1. Triage Bench`. The five counts are fixed at `docs/design/2026-08-23-critiques.md:22`.
-- **The Work Record as a three-pane page** with the guidance column and the citation chip — `docs/design/specs/2026-08-23-workspace.md#4. The Work Record`, especially `:262` and `:272`, and the action row at `:267`.
+- **The Work Record as a three-pane page** with the guidance column and the citation chip — `docs/design/specs/2026-08-23-workspace.md#4. The Work Record`, especially `:262` and `:272`, and the action row at `:267`. [Superseded on this point — noted 2026-11-28. The three-pane Work Record is superseded and the record stays a pop-up card (rule of 2026-08-25 — CLAUDE.md, "The record is a pop-up card. Never a three-panel page."): "One card carries everything."]
 - **Close and Verdict** — `resolvedAt`, clocks frozen against it, CSAT, a reopen window, and the requester's own reply control — `docs/design/specs/2026-08-23-workspace.md#5. Close and Verdict`. Use *the gate*, not "resolution strip".
 - **The address override with a required reason and an activity write** — `docs/design/specs/2026-08-23-workspace.md#1. Triage Bench`, and the annotation at `:82` naming the override composer as the audit substrate's first writer.
 - **The pattern offer made from the record** rather than from another module — `docs/design/specs/2026-08-23-workspace.md#5. Close and Verdict`, PANE 3.
