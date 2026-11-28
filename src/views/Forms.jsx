@@ -471,9 +471,14 @@ export function FormsPanel({ menu }) {
           : subsetLabel(shownPortals.length, forms.length, `${forms.length} portals · ${live} published`)}
         /* The Library menu — the one menu this module has. */
         nav={menu}
+        /* BAND 1'S SIDE TRACKS ARE 150px AT A 1024px WINDOW, and a button's label
+         * wraps rather than overflows: "New request form" needed ~172px, broke
+         * onto two lines there and made the header a third control row
+         * (width-check). The view control already says which kind of form this
+         * is, so the label does not have to — and it may never wrap. */
         primary={onRequests
-          ? <Button variant="grad" module="forms" icon={Plus} onClick={createSubform}>New request form</Button>
-          : <Button variant="grad" module="forms" icon={Plus} onClick={createPortal}>New portal</Button>}
+          ? <Button variant="grad" module="forms" icon={Plus} className="whitespace-nowrap" title="New request form" onClick={createSubform}>New form</Button>
+          : <Button variant="grad" module="forms" icon={Plus} className="whitespace-nowrap" title="New portal" onClick={createPortal}>New portal</Button>}
         filterBar={
           <FilterBar
             accent="purple"
