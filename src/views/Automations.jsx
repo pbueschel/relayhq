@@ -19,7 +19,7 @@ import {
 import { useStore, getState, patchIn, addTo, removeFrom, setCollection, uid, NOW, nowISO } from '@/store/store.js';
 import { Q, USR } from '@/store/seed/ids.js';
 import { navigate, openCard, useRoute } from '@/lib/router.js';
-import { CARD_KINDS } from '@/cards/registry.js';
+import { CARD_KINDS, findRecord } from '@/cards/registry.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
 import {
   FIELDS, FIELD_BY_ID, OPERATORS, ALL_OPERATORS, operatorsFor, fieldLabel,
@@ -776,10 +776,7 @@ const KIND_LOOK = {
 
 /** What to call a record on its link: "TKT-4805 · Bulk catalog import stalls…". */
 function recordLabel(state, kind, id) {
-  const def = CARD_KINDS[kind];
-  // A kind says where its record lives: a flat collection, or a finder of its own.
-  const rec = def?.find ? def.find(state, id)
-    : def?.collection ? (state[def.collection] || []).find(r => r && r.id === id) : null;
+  const rec = findRecord(state, kind, id);
   if (!rec) return null;
   const mark = rec.key || rec.assetTag || '';
   const name = rec.title || rec.name || rec.product || rec.subject || '';
@@ -3289,7 +3286,8 @@ export function RunCard({ id, onClose }) {
       subtitle={joinDots([
         `Run ${String(run.id).replace(/^run-/, '')}`,
         `started ${stampOf(run.startedAt)}`,
-        relTime(run.startedAt),
+        // Past a week relTime() answers with the date, which the stamp has just said.
+        /ago$|^just now$/.test(relTime(run.startedAt)) ? relTime(run.startedAt) : null,
       ])}
       bodyClassName="p-0"
       footer={

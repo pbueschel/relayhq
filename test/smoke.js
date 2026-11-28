@@ -710,12 +710,8 @@ for (const ap of seed.approvals || []) {
  * seven invented keys, in a seed whose tickets are TKT-48xx.
  * ------------------------------------------------------------------ */
 {
-  const { CARD_KINDS } = await import('../src/cards/registry.js');
-  const exists = (kind, id) => {
-    const def = CARD_KINDS[kind];
-    return !!def && (def.find ? !!def.find(seed, id)
-      : (seed[def.collection] || []).some(r => r.id === id));
-  };
+  const { findRecord } = await import('../src/cards/registry.js');
+  const exists = (kind, id) => !!findRecord(seed, kind, id);
   const KEY = /\b[A-Z]{2,4}-\d{3,}\b/g;
   const keysInSeed = new Set(['tickets', 'changes', 'problems', 'proposals']
     .flatMap(c => (seed[c] || []).map(r => r.key)).filter(Boolean));
