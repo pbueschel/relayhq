@@ -1,0 +1,557 @@
+{
+  "cluster": "library",
+  "about": "The living navigation map for Learning inside the Library (Courses, Curricula, Learners), written for the UI as built on 2026-11-27. The frozen audit record is docs/design/nav-audit/maps/library.json. Replay: bun scripts/nav-replay.js --strict --shots <dir> test/nav/learning.json",
+  "modules": [
+    {
+      "module": "learning",
+      "file": "src/views/Learning.jsx",
+      "landing": "#/library",
+      "landing_note": "The sidebar opens #/library, which shows the Knowledge menu; Courses, Curricula and Learners are one menu click from it. Until the Knowledge panel lands, #/library draws the legacy Knowledge page, which does not carry the Library menu — so every path here starts on one of this module's own three pages. A record destination that has to prove 'landing, menu, row' starts on a SIBLING menu page and clicks the menu first: after the merge its start can become #/library with the path unchanged.",
+      "levels": [
+        { "n": 1, "what": "menu — Courses · Curricula · Learners", "control": "the Library menu, centred in the header band; in the address as #/library/<menu>" },
+        { "n": 2, "what": "course, curriculum or learner", "control": "list row -> its card over the list (?card=course:<id> | curriculum:<id> | learner:<personId>)" },
+        { "n": 3, "what": "lesson", "control": "a lesson row inside the course card -> the atom's own card (?card=knowledge:<atomId>), by reference" }
+      ],
+      "routes": [
+        { "shape": "#/library/courses | #/library/curricula | #/library/learners", "opens": "that list" },
+        { "shape": "?card=course:<courseId>", "opens": "the course card over whatever page is showing" },
+        { "shape": "?card=curriculum:<curriculumId>", "opens": "the curriculum card" },
+        { "shape": "?card=learner:<personId>", "opens": "the learner card — a directory person or a customer contact" },
+        { "shape": "#/learning, #/learning/<curricula|courses|learners>[/<id>]", "opens": "replaced with the Library page and the record's card (old addresses)" },
+        { "shape": "#/learning/my", "opens": "replaced with #/workspace/learning — My learning is My Workspace's Learning menu" }
+      ],
+      "destinations": [
+        {
+          "id": "learning.view.curricula", "name": "Curricula list", "kind": "view",
+          "start": "#/library/curricula", "path": [], "clicks": 0, "lands_in": "list",
+          "expect_text": "3 curricula covering 9 courses", "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › CurriculaPanel"
+        },
+        {
+          "id": "learning.view.courses", "name": "Courses list, by the menu", "kind": "view",
+          "start": "#/library/curricula", "path": ["aria:Courses"], "clicks": 1, "lands_in": "list",
+          "expect_text": "9 courses · 29 distinct atoms in use", "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › CoursesPanel"
+        },
+        {
+          "id": "learning.view.learners", "name": "Learners list, by the menu", "kind": "view",
+          "start": "#/library/curricula", "path": ["aria:Learners"], "clicks": 1, "lands_in": "list",
+          "expect_text": "23 people · 15 enrolled · 4 overdue", "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › LearnersPanel",
+          "notes": "Everybody who can learn — 17 employees and 6 customer contacts — not only the 15 somebody has enrolled."
+        },
+        {
+          "id": "learning.view.filter", "name": "Filter curricula by audience", "kind": "view",
+          "start": "#/library/curricula", "path": ["Audience", "External customers"], "clicks": 2, "lands_in": "list",
+          "expect_text": "1 of 3 shown", "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › CurriculaPanel"
+        },
+        {
+          "id": "learning.view.course-filter", "name": "Filter courses by audience", "kind": "view",
+          "start": "#/library/courses", "path": ["Audience", "External customers"], "clicks": 2, "lands_in": "list",
+          "expect_text": "2 of 9 shown", "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › CoursesPanel"
+        },
+        {
+          "id": "learning.view.learner-filter", "name": "Filter learners by progress", "kind": "view",
+          "start": "#/library/learners", "path": ["Progress", "Overdue"], "clicks": 2, "lands_in": "list",
+          "expect_text": "4 of 23 shown", "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › LearnersPanel"
+        },
+        {
+          "id": "learning.view.learner-not-enrolled", "name": "Who has no course yet", "kind": "view",
+          "start": "#/library/learners", "path": ["Progress", "Not enrolled"], "clicks": 2, "lands_in": "list",
+          "expect_text": "8 of 23 shown", "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › LearnersPanel"
+        },
+
+        {
+          "id": "learning.record.course", "name": "A course, from the landing: menu, row", "kind": "record",
+          "start": "#/library/curricula", "path": ["aria:Courses", "Support Foundations"], "clicks": 2, "lands_in": "card",
+          "expect_text": "Checks and certification", "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › CourseCard",
+          "notes": "Was a full page (the course builder). Starts on a sibling menu page to stand in for the #/library landing."
+        },
+        {
+          "id": "learning.record.curriculum", "name": "A curriculum, from the landing: menu, row", "kind": "record",
+          "start": "#/library/courses", "path": ["aria:Curricula", "Support Agent"], "clicks": 2, "lands_in": "card",
+          "expect_text": "Courses, in order", "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › CurriculumCard",
+          "notes": "Was a full page."
+        },
+        {
+          "id": "learning.record.learner", "name": "A learner, from the landing: menu, row", "kind": "record",
+          "start": "#/library/courses", "path": ["aria:Learners", "Sam Whitfield"], "clicks": 2, "lands_in": "card",
+          "expect_text": "Reading record", "requires": ["scroll"], "probe": true,
+          "evidence": "src/views/Learning.jsx › LearnerCard",
+          "notes": "New: a learner had no record. Replaces learning.record.learner-progress, which expanded the row in place."
+        },
+        {
+          "id": "learning.record.learner-external", "name": "A customer is a learner too", "kind": "record",
+          "start": "#/library/learners", "path": ["Dana Whitmore"], "clicks": 1, "lands_in": "card",
+          "expect_text": "Northwind Storefront Launch", "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › LearnerRecord",
+          "notes": "A customer contact's card: their academy enrolments and the certificate the launch course issued."
+        },
+        {
+          "id": "learning.record.course-via-curriculum", "name": "A course, opened from its curriculum's card", "kind": "record",
+          "start": "#/library/curricula", "path": ["Support Agent", "1. Support Foundations"], "clicks": 2, "lands_in": "card",
+          "expect_text": "Checks and certification", "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › CurriculumCourseRow",
+          "notes": "A card from a card: the course card replaces the curriculum card and the frame offers one step back. The page behind never changes."
+        },
+        {
+          "id": "learning.view.back-to-curriculum", "name": "One step back from the course to its curriculum", "kind": "view",
+          "start": "#/library/curricula", "path": ["Support Agent", "1. Support Foundations", "aria:Back to Support Agent"], "clicks": 3, "lands_in": "card",
+          "expect_text": "Team readiness", "requires": [], "probe": true,
+          "evidence": "src/cards/CardHost.jsx (the frame's back link)",
+          "notes": "Replaces learning.view.back-from-course, whose only way back was 'All courses' — the curriculum was gone from the screen and the address."
+        },
+        {
+          "id": "learning.record.curriculum-via-course", "name": "A curriculum, from the chip on a course card", "kind": "record",
+          "start": "#/library/courses", "path": ["Support Foundations", "aria:Open the Support Agent curriculum"], "clicks": 2, "lands_in": "card",
+          "expect_text": "Courses, in order", "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › CourseRecord",
+          "notes": "Replaces learning.record.curriculum-via-rollup (the readiness rollup cards on the Learners tab are gone)."
+        },
+        {
+          "id": "learning.record.learner-via-curriculum", "name": "A learner, from a curriculum's team list", "kind": "record",
+          "start": "#/library/curricula", "path": ["Support Agent", "Sam Whitfield"], "clicks": 2, "lands_in": "card",
+          "expect_text": "Reading record", "requires": ["scroll"], "probe": true,
+          "evidence": "src/views/Learning.jsx › TeamRow",
+          "notes": "Was a dead end: a person in a curriculum's team list opened nothing."
+        },
+        {
+          "id": "learning.record.learner-via-course", "name": "A learner, from a course's Enrolled list", "kind": "record",
+          "start": "#/library/courses", "path": ["Support Foundations", "Sam Whitfield"], "clicks": 2, "lands_in": "card",
+          "expect_text": "Reading record", "requires": ["scroll"], "probe": true,
+          "evidence": "src/views/Learning.jsx › EnrolledBlock"
+        },
+        {
+          "id": "learning.record.learner-enrollment", "name": "A course, from a learner's enrolment", "kind": "record",
+          "start": "#/library/learners", "path": ["Sam Whitfield", "Working the queue"], "clicks": 2, "lands_in": "card",
+          "expect_text": "Checks and certification", "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › LearnerEnrolment",
+          "notes": "The same course card the author opens. It used to land on the course builder, with Delete course in its header."
+        },
+        {
+          "id": "learning.record.completed-course", "name": "A finished course, from a learner's record", "kind": "record",
+          "start": "#/library/learners", "path": ["Sam Whitfield", "Support Foundations"], "clicks": 2, "lands_in": "card",
+          "expect_text": "Checks and certification", "requires": ["scroll"], "probe": true,
+          "evidence": "src/views/Learning.jsx › LearnerEnrolment"
+        },
+        {
+          "id": "learning.record.course-address", "name": "A course by its address", "kind": "record",
+          "start": "#/library/courses?card=course:crs-support-comms", "path": [], "clicks": 0, "lands_in": "card",
+          "expect_text": "Your progress", "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › CourseCard",
+          "notes": "What My Workspace's training rows open: openCard('course', id). The signed-in person is enrolled, so the card leads with their progress."
+        },
+        {
+          "id": "learning.record.learner-address", "name": "A learner by address — a customer contact", "kind": "record",
+          "start": "#/library/learners?card=learner:con-4", "path": [], "clicks": 0, "lands_in": "card",
+          "expect_text": "Northwind Certified Storefront Administrator", "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › LearnerCard"
+        },
+        {
+          "id": "learning.record.unknown-course", "name": "An address that names no course says so", "kind": "record",
+          "start": "#/library/courses?card=course:crs-nope", "path": [], "clicks": 0, "lands_in": "card",
+          "expect_text": "No such course", "requires": [], "probe": true,
+          "evidence": "src/cards/CardHost.jsx › CardMissing",
+          "notes": "Learning used to show the list in silence where Knowledge reported the unknown id."
+        },
+
+        {
+          "id": "learning.facet.your-progress", "name": "The signed-in learner's own progress, leading the course card", "kind": "facet",
+          "start": "#/library/courses", "path": ["Writing to customers"], "clicks": 1, "lands_in": "card",
+          "expect_text": "1 of 3 lessons · 1 in a course", "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › ProgressBlock"
+        },
+        {
+          "id": "learning.facet.author-once", "name": "How many of a course's lessons are live help-centre articles", "kind": "facet",
+          "start": "#/library/courses", "path": ["Support Foundations"], "clicks": 1, "lands_in": "card",
+          "expect_text": "5 of 5 lessons are also live help-centre articles", "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › OutlineBlock"
+        },
+        {
+          "id": "learning.facet.course-enrolled", "name": "Who is enrolled in a course, and how far along", "kind": "facet",
+          "start": "#/library/courses", "path": ["Support Foundations"], "clicks": 1, "lands_in": "card",
+          "expect_text": "4 people · 4 passed", "requires": ["scroll"], "probe": true,
+          "evidence": "src/views/Learning.jsx › EnrolledBlock"
+        },
+        {
+          "id": "learning.facet.curriculum-coverage", "name": "Which course answers for which competency", "kind": "facet",
+          "start": "#/library/curricula", "path": ["Support Agent"], "clicks": 1, "lands_in": "card",
+          "expect_text": "Close a ticket so it stays closed", "requires": ["scroll"], "probe": true,
+          "evidence": "src/views/Learning.jsx › CoverageBlock"
+        },
+        {
+          "id": "learning.facet.curriculum-team-readiness", "name": "A curriculum's team readiness", "kind": "facet",
+          "start": "#/library/curricula", "path": ["Support Agent"], "clicks": 1, "lands_in": "card",
+          "expect_text": "4 people hold the Support Agent function", "requires": ["scroll"], "probe": true,
+          "evidence": "src/views/Learning.jsx › TeamBlock"
+        },
+        {
+          "id": "learning.view.team-readiness-tile", "name": "A readiness tile filters the team list", "kind": "view",
+          "start": "#/library/curricula", "path": ["Support Agent", "not started"], "clicks": 2, "lands_in": "card",
+          "expect_text": "Nobody on this curriculum is in that state right now", "requires": ["scroll"], "probe": true,
+          "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › TeamBlock",
+          "notes": "Was a dead end: the four readiness tiles were buttons with no handler. Each now shows the count its list shows; this one shows 0."
+        },
+        {
+          "id": "learning.facet.learner-sources", "name": "Where a learner's completions came from", "kind": "facet",
+          "start": "#/library/learners", "path": ["Sam Whitfield"], "clicks": 1, "lands_in": "card",
+          "expect_text": "3 in a course, 1 in the help centre", "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › LearnerEnrolment"
+        },
+        {
+          "id": "learning.facet.learner-reading-record", "name": "A learner's reading record (lessonRecords)", "kind": "facet",
+          "start": "#/library/learners", "path": ["Sam Whitfield"], "clicks": 1, "lands_in": "card",
+          "expect_text": "12 reads · 9 in a course · 2 in the help centre · 1 beside a ticket", "requires": ["scroll"], "probe": true,
+          "evidence": "src/views/Learning.jsx › LearnerRecord"
+        },
+        {
+          "id": "learning.facet.learner-certificates", "name": "A learner's certificates", "kind": "facet",
+          "start": "#/library/learners", "path": ["Devon Okafor"], "clicks": 1, "lands_in": "card",
+          "expect_text": "cert-devon-comms", "requires": ["scroll"], "probe": true,
+          "evidence": "src/views/Learning.jsx › CertificateLine",
+          "notes": "Was a chip with nothing behind it."
+        },
+
+        {
+          "id": "learning.atom.lesson", "name": "A lesson: the atom's own card, from the course", "kind": "atom",
+          "start": "#/library/courses", "path": ["Support Foundations", "How to read a ticket"], "clicks": 2, "lands_in": "card",
+          "expect_hash": "#/library/courses?card=knowledge:kb-reading-a-ticket",
+          "eval": "location.hash === '#/library/courses?card=knowledge:kb-reading-a-ticket'",
+          "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › CourseRecord.openLesson",
+          "notes": "Replaces learning.child.lesson (a pane of the lesson's settings) and learning.atom.lesson-content (click 4, a player). The assertion is the ADDRESS, by eval, not the atom's text: KnowledgeCard belongs to another branch, and until it lands the host says the card cannot be opened here yet."
+        },
+        {
+          "id": "learning.atom.lesson-via-curriculum", "name": "Curriculum › Course › Lesson", "kind": "atom",
+          "start": "#/library/curricula", "path": ["Support Agent", "1. Support Foundations", "How to read a ticket"], "clicks": 3, "lands_in": "card",
+          "expect_hash": "#/library/curricula?card=knowledge:kb-reading-a-ticket",
+          "eval": "location.hash === '#/library/curricula?card=knowledge:kb-reading-a-ticket'",
+          "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › CourseRecord.openLesson",
+          "notes": "The three tiers, each one click, ending on the lesson itself; the page is still the Curricula list."
+        },
+        {
+          "id": "learning.atom.lesson-from-learner", "name": "A lesson, from a learner's record", "kind": "atom",
+          "start": "#/library/learners", "path": ["Sam Whitfield", "aria:Create and rotate API keys"], "clicks": 2, "lands_in": "card",
+          "expect_hash": "#/library/learners?card=knowledge:kb-api-keys",
+          "eval": "location.hash === '#/library/learners?card=knowledge:kb-api-keys'",
+          "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › StepChip",
+          "notes": "Replaces learning.atom.open-specific-step. Every lesson named on a learner's record is a link to its atom."
+        },
+        {
+          "id": "learning.atom.lesson-from-picker", "name": "Read an atom before placing it in a course", "kind": "atom",
+          "start": "#/library/courses", "path": ["Support Foundations", "Edit course", "Add lesson from knowledge", "aria:Open Reset your Northwind password"], "clicks": 4, "lands_in": "card",
+          "expect_hash": "#/library/courses?card=knowledge:kb-reset-password",
+          "eval": "location.hash === '#/library/courses?card=knowledge:kb-reset-password'",
+          "requires": [], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › PickerRow",
+          "notes": "Was a dead end: an atom could not be opened from the lesson picker."
+        },
+        {
+          "id": "learning.atom.start-course", "name": "Start: the control opens the next lesson", "kind": "atom",
+          "start": "#/library/courses", "path": ["Support Foundations", "Enrol someone", "Alex Rivera", "Start"], "clicks": 4, "lands_in": "card",
+          "expect_hash": "#/library/courses?card=knowledge:kb-reading-a-ticket",
+          "eval": "location.hash === '#/library/courses?card=knowledge:kb-reading-a-ticket'",
+          "requires": ["scroll", "specific-record-state"], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › ProgressBlock",
+          "notes": "The signed-in person is put on a course (2 clicks), the card then leads with their progress, and Start opens lesson one as the atom's card. With an enrolment already in place — the state My Workspace opens the card in — this is one click."
+        },
+        {
+          "id": "learning.action.complete-lesson", "name": "Opening a lesson you are enrolled on records the read", "kind": "action",
+          "start": "#/library/courses", "path": ["Support Foundations", "Enrol someone", "Alex Rivera", "Start", "aria:Back to Support Foundations"], "clicks": 5, "lands_in": "card",
+          "expect_text": "2 of 5 lessons · 2 in a course", "requires": ["scroll", "specific-record-state"], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › recordRead",
+          "notes": "The read is written against the atom (lessonRecords, source 'course') where the atom is opened, and the enrolment moves with it. Replaces the seven-click player path. Stepping back returns to the course card, which now reads 2 of 5: the lesson just opened, and one the same person had already read as a lesson of another course."
+        },
+        {
+          "id": "learning.action.take-quiz", "name": "Resume: the next step is a module quiz, opened in place", "kind": "action",
+          "start": "#/library/courses", "path": ["Writing to customers", "Resume"], "clicks": 2, "lands_in": "card",
+          "expect_text": "Where does the answer belong in a reply?", "requires": ["specific-record-state"], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › QuizRunner",
+          "notes": "Replaces learning.atom.take-lesson and learning.action.lesson-check."
+        },
+        {
+          "id": "learning.action.pass-quiz", "name": "Pass a module quiz", "kind": "action",
+          "start": "#/library/courses", "path": ["Writing to customers", "Resume", "In the first two lines, before the explanation", "False", "Submit answers"], "clicks": 5, "lands_in": "card",
+          "expect_text": "You passed — 100%", "requires": ["specific-record-state"], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › QuizRunner"
+        },
+        {
+          "id": "learning.atom.resume-after-quiz", "name": "Resume after the quiz: the next lesson", "kind": "atom",
+          "start": "#/library/courses", "path": ["Writing to customers", "Resume", "In the first two lines, before the explanation", "False", "Submit answers", "Resume"], "clicks": 6, "lands_in": "card",
+          "expect_hash": "#/library/courses?card=knowledge:kb-handling-angry",
+          "eval": "location.hash === '#/library/courses?card=knowledge:kb-handling-angry'",
+          "requires": ["specific-record-state"], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › ProgressBlock",
+          "notes": "A learner's journey, not a navigation depth: quiz passed, then the same control opens the lesson the quiz had locked."
+        },
+
+        {
+          "id": "learning.config.module-quiz", "name": "A module quiz, read in place", "kind": "config",
+          "start": "#/library/courses", "path": ["Support Foundations", "Intake check"], "clicks": 2, "lands_in": "card",
+          "expect_text": "An unrouted ticket disappears until someone claims it.", "requires": [], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › QuizLine",
+          "notes": "Was 3 clicks, through the module's own editor pane."
+        },
+        {
+          "id": "learning.config.course-settings", "name": "Course settings, edited in place", "kind": "config",
+          "start": "#/library/courses", "path": ["Support Foundations", "Edit course"], "clicks": 2, "lands_in": "card",
+          "expect_text": "Settings, checks and certification", "requires": ["scroll"], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › CourseSettings"
+        },
+        {
+          "id": "learning.config.certification", "name": "Certification settings", "kind": "config",
+          "start": "#/library/courses", "path": ["Writing to customers", "Edit course"], "clicks": 2, "lands_in": "card",
+          "expect_text": "Issues a certificate", "requires": ["scroll"], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › CourseSettings"
+        },
+        {
+          "id": "learning.edit.quiz-question", "name": "Edit an existing quiz question", "kind": "edit",
+          "start": "#/library/courses", "path": ["Support Foundations", "Edit course", "Intake check", "aria:Edit question"], "clicks": 4, "lands_in": "card",
+          "expect_text": "Save question", "requires": [], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › QuestionEditor",
+          "notes": "New: a question could be added or removed but not edited."
+        },
+        {
+          "id": "learning.create.module-quiz-question", "name": "Add a quiz question", "kind": "create",
+          "start": "#/library/courses", "path": ["Support Foundations", "Edit course", "Intake check", "Add question"], "clicks": 4, "lands_in": "card",
+          "expect_text": "New question", "requires": [], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › QuizEditor",
+          "notes": "In place, where it used to be a second dialog."
+        },
+        {
+          "id": "learning.edit.lesson-prerequisites", "name": "What must be read before a lesson", "kind": "edit",
+          "start": "#/library/courses", "path": ["Support Foundations", "Edit course", "Requires 1"], "clicks": 3, "lands_in": "card",
+          "expect_text": "Must be read first", "requires": [], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › PrereqPicker"
+        },
+        {
+          "id": "learning.create.lesson-picker", "name": "The lesson picker", "kind": "create",
+          "start": "#/library/courses", "path": ["Support Foundations", "Edit course", "Add lesson from knowledge"], "clicks": 3, "lands_in": "card",
+          "expect_text": "0 selected · 0m added to the course estimate", "requires": [], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › LessonPicker",
+          "notes": "In the card, where it used to be a second dialog."
+        },
+        {
+          "id": "learning.action.place-atom-in-course", "name": "Place a knowledge atom in a course", "kind": "action",
+          "start": "#/library/courses", "path": ["Support Foundations", "Edit course", "Add lesson from knowledge", "Reset your Northwind password", "Add 1 lesson"], "clicks": 5, "lands_in": "card",
+          "expect_text": "Course · 6 lessons · 43m", "requires": [], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › addLessonsTo",
+          "notes": "By reference: the lesson is the atom's id. Estimated time is summed from the lessons, so the header moves from 40m to 43m."
+        },
+        {
+          "id": "learning.create.course", "name": "New course", "kind": "create",
+          "start": "#/library/courses", "path": ["New course", "type:Nav probe course", "Create course"], "clicks": 2, "lands_in": "card",
+          "expect_text": "Settings, checks and certification", "requires": ["typing"], "probe": true,
+          "evidence": "src/views/Learning.jsx › NewCourseModal",
+          "notes": "The new course opens as its card over the list, already in Edit. It used to replace the list with the builder page."
+        },
+        {
+          "id": "learning.create.curriculum", "name": "New curriculum", "kind": "create",
+          "start": "#/library/curricula", "path": ["New curriculum", "type:Nav probe curriculum", "Create curriculum"], "clicks": 2, "lands_in": "card",
+          "expect_text": "Who it is for — settings", "requires": ["typing"], "probe": true,
+          "evidence": "src/views/Learning.jsx › NewCurriculumModal",
+          "notes": "New: a curriculum could not be created at all."
+        },
+        {
+          "id": "learning.edit.curriculum", "name": "Edit a curriculum in place", "kind": "edit",
+          "start": "#/library/curricula", "path": ["Support Agent", "Edit curriculum"], "clicks": 2, "lands_in": "card",
+          "expect_text": "Job function it teaches", "requires": ["scroll"], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › CurriculumSettings",
+          "notes": "New: name, summary, audience, job function, target, status, owner, certificate, note and competencies were all read-only."
+        },
+        {
+          "id": "learning.create.competency", "name": "Add a competency to a curriculum", "kind": "create",
+          "start": "#/library/curricula", "path": ["Support Agent", "Edit curriculum", "Add competency", "Done editing"], "clicks": 4, "lands_in": "card",
+          "expect_text": "9 competencies · 1 with no course behind it", "requires": ["scroll"], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › CoverageBlock"
+        },
+        {
+          "id": "learning.create.module", "name": "Add a module to a course", "kind": "create",
+          "start": "#/library/courses", "path": ["Support Foundations", "Edit course", "Add module", "Done editing"], "clicks": 4, "lands_in": "card",
+          "expect_text": "4 · Module 4", "requires": [], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › appendModule",
+          "notes": "A module is a heading: it is named in Edit and is never a click on the way to a lesson."
+        },
+        {
+          "id": "learning.action.delete-module", "name": "Delete a module — confirmed in place", "kind": "action",
+          "start": "#/library/courses", "path": ["Support Foundations", "Edit course", "aria:Delete module"], "clicks": 3, "lands_in": "card",
+          "expect_text": "The 2 atoms it references are untouched", "requires": [], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › ModuleSection"
+        },
+        {
+          "id": "learning.action.delete-course", "name": "Delete a course — the confirmation", "kind": "action",
+          "start": "#/library/courses", "path": ["Identity and access support", "Edit course", "Delete course"], "clicks": 3, "lands_in": "card",
+          "expect_text": "Confirm deletion", "requires": [], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › CourseRecord",
+          "notes": "The one second dialog in this module: a course is deleted by typing its name. Delete course only appears in Edit."
+        },
+        {
+          "id": "learning.action.delete-course-confirmed", "name": "Delete a course, typed and confirmed", "kind": "action",
+          "start": "#/library/courses", "path": ["Identity and access support", "Edit course", "Delete course", "type:Identity and access support", "Delete course"], "clicks": 4, "lands_in": "list",
+          "expect_text": "8 courses · 26 distinct atoms in use", "requires": ["typing"], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › deleteCourse",
+          "notes": "A 120 ms press inside a dialog opened from a card. The card closes with the record. The atoms it referenced are untouched; three of them were lessons nowhere else, so 26 are now in use."
+        },
+        {
+          "id": "learning.action.reorder-lesson", "name": "Move a lesson", "kind": "action",
+          "start": "#/library/courses", "path": ["Support Foundations", "Edit course", "aria:Move lesson down", "Done editing"], "clicks": 4, "lands_in": "card",
+          "expect_text": "Triage basics: the first four minutes",
+          "eval": "[...document.querySelectorAll('[role=dialog] [role=button] p:first-child')].slice(0, 2).map(e => e.innerText)",
+          "requires": [], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › nudgeLesson",
+          "notes": "The arrows are always visible in Edit — they were hover-only. The eval prints the first two lessons after the move: Triage basics, then How to read a ticket."
+        },
+        {
+          "id": "learning.action.move-lesson-drag", "name": "Drag a lesson between modules", "kind": "action",
+          "start": "#/library/courses", "path": ["Support Foundations", "Edit course"], "clicks": 2, "lands_in": "card",
+          "expect_text": "Drag a lesson between modules, or use the arrows", "requires": ["drag"], "probe": false,
+          "evidence": "src/views/Learning.jsx › relocateLesson",
+          "notes": "A drag; not replayed. The arrows do the same job."
+        },
+        {
+          "id": "learning.action.remove-lesson", "name": "Remove a lesson from a course", "kind": "action",
+          "start": "#/library/courses", "path": ["Support Foundations", "Edit course", "aria:Remove lesson"], "clicks": 3, "lands_in": "card",
+          "expect_text": "Course · 4 lessons · 33m", "requires": [], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › dropLesson"
+        },
+        {
+          "id": "learning.action.enrol-in-course", "name": "Enrol one person in one course", "kind": "action",
+          "start": "#/library/courses", "path": ["Support Foundations", "Enrol someone", "Alex Rivera"], "clicks": 3, "lands_in": "card",
+          "expect_text": "5 people · 4 passed", "requires": ["scroll"], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › enrol",
+          "notes": "New: one person could not be enrolled in one course."
+        },
+        {
+          "id": "learning.action.unenrol-from-course", "name": "Un-enrol one person from a course", "kind": "action",
+          "start": "#/library/courses", "path": ["Support Foundations", "aria:Un-enrol Devon Okafor", "Un-enrol"], "clicks": 3, "lands_in": "card",
+          "expect_text": "3 people · 3 passed", "requires": ["scroll"], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › unenrol",
+          "notes": "New: nobody could be un-enrolled. Confirmed in place; what the person read stays on record."
+        },
+        {
+          "id": "learning.action.enrol-learner-in-course", "name": "Enrol a learner from their own card", "kind": "action",
+          "start": "#/library/learners", "path": ["Sarah Johnson", "Enrol in a course", "Identity and access support"], "clicks": 3, "lands_in": "card",
+          "expect_text": "2 of 6 lessons · 2 in the help centre", "requires": [], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › LearnerRecord",
+          "notes": "The thesis in one click: she had read two of this course's atoms in the help centre before anybody enrolled her, and they count from the first second."
+        },
+        {
+          "id": "learning.action.unenrol-learner", "name": "Un-enrol a learner from one course, on their card", "kind": "action",
+          "start": "#/library/learners", "path": ["Sam Whitfield", "aria:Un-enrol from Writing to customers", "Un-enrol"], "clicks": 3, "lands_in": "card",
+          "expect_text": "4 courses · 1 passed", "requires": [], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › LearnerEnrolment"
+        },
+        {
+          "id": "learning.action.curriculum-add-course", "name": "Add a course to a curriculum", "kind": "action",
+          "start": "#/library/curricula", "path": ["Support Agent", "Edit curriculum", "Add course", "Endpoint support"], "clicks": 4, "lands_in": "card",
+          "expect_text": "6. Endpoint support", "requires": [], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › CurriculumRecord"
+        },
+        {
+          "id": "learning.action.curriculum-remove-course", "name": "Remove a course from a curriculum", "kind": "action",
+          "start": "#/library/curricula", "path": ["Support Agent", "Edit curriculum", "aria:Remove from curriculum"], "clicks": 3, "lands_in": "card",
+          "expect_text": "Curriculum · 4 courses · 17 lessons", "requires": [], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › removeCourseFromCurriculum",
+          "notes": "Always visible in Edit — it was hover-only."
+        },
+        {
+          "id": "learning.action.enrol-in-curriculum", "name": "Enrol a person in the courses of a curriculum they are missing", "kind": "action",
+          "start": "#/library/curricula", "path": ["Storefront Administrator (Academy)", "Enrol in 1 more", "Ravi Menon"], "clicks": 3, "lands_in": "card",
+          "expect_text": "3 of 7 lessons · 1 in a course, 2 in the help centre", "requires": ["scroll"], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › TeamRow",
+          "notes": "Replaces learning.action.assign-curriculum ('Assign N', hover-only). The control is always visible; the third click opens the customer's learner card, where the new enrolment already shows three lessons credited — two read in the help centre and one as a lesson of the launch course."
+        },
+        {
+          "id": "learning.action.enrol-someone-in-curriculum", "name": "Put somebody new on a curriculum", "kind": "action",
+          "start": "#/library/curricula", "path": ["IT Support", "Enrol someone", "Sam Whitfield"], "clicks": 3, "lands_in": "card",
+          "expect_text": "1 person holds the IT Support function · 6 more enrolled", "requires": ["scroll"], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › TeamBlock"
+        },
+
+        {
+          "id": "learning.legacy.landing", "name": "Old address: #/learning", "kind": "view",
+          "start": "#/learning", "path": [], "clicks": 0, "lands_in": "list",
+          "expect_text": "3 curricula covering 9 courses",
+          "eval": "location.hash",
+          "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › Learning (default export)",
+          "notes": "Ends in library by design: the old module's address is replaced with the Library page that took its place."
+        },
+        {
+          "id": "learning.legacy.learners", "name": "Old address: #/learning/learners", "kind": "view",
+          "start": "#/learning/learners", "path": [], "clicks": 0, "lands_in": "list",
+          "expect_text": "23 people · 15 enrolled",
+          "eval": "location.hash",
+          "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › Learning (default export)"
+        },
+        {
+          "id": "learning.record.course-deeplink", "name": "Old address: #/learning/courses/<id>", "kind": "record",
+          "start": "#/learning/courses/crs-support-foundations", "path": [], "clicks": 0, "lands_in": "card",
+          "expect_text": "Checks and certification",
+          "eval": "location.hash",
+          "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › Learning (default export)",
+          "notes": "Search, the activity feed and Approvals still write this address; it lands on #/library/courses?card=course:<id>."
+        },
+        {
+          "id": "learning.legacy.curriculum-deeplink", "name": "Old address: #/learning/curricula/<id>", "kind": "record",
+          "start": "#/learning/curricula/cur-customer-admin", "path": [], "clicks": 0, "lands_in": "card",
+          "expect_text": "6 customer contacts in the academy",
+          "eval": "location.hash",
+          "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › Learning (default export)"
+        },
+        {
+          "id": "learning.legacy.enrolment-deeplink", "name": "Old address: #/learning/learners/<enrolment id>", "kind": "record",
+          "start": "#/learning/learners/enr-dana-admin", "path": [], "clicks": 0, "lands_in": "card",
+          "expect_text": "Reading record",
+          "eval": "location.hash",
+          "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › Learning (default export)",
+          "notes": "The activity feed links an enrolment this way; the third segment used to be ignored. It opens the person's learner card."
+        },
+        {
+          "id": "learning.legacy.my", "name": "Old address: #/learning/my", "kind": "view",
+          "start": "#/learning/my", "path": [], "clicks": 0, "lands_in": "list",
+          "expect_text": "Writing to customers",
+          "eval": "location.hash",
+          "requires": [], "probe": true,
+          "evidence": "src/views/Learning.jsx › Learning (default export)",
+          "notes": "Ends in workspace by design: My learning is not a Library menu. The person's own list is My Workspace's Learning menu (#/workspace/learning), whose rows open the course card."
+        }
+      ],
+      "exits": [],
+      "gone": [
+        { "id": "learning.view.my-learning", "why": "The tab is gone. A person's own list is My Workspace's Learning menu; the old address redirects (learning.legacy.my)." },
+        { "id": "learning.view.view-as-learner", "why": "Went with the tab. Anybody's enrolments are their learner card." },
+        { "id": "learning.child.module", "why": "A module is a heading in the outline. It has no pane and is never a click; its name and one-line summary are fields in Edit." },
+        { "id": "learning.child.lesson", "why": "The lesson pane (format, minutes, a read-only copy of the check) is gone. A lesson row opens the atom's card: learning.atom.lesson." },
+        { "id": "learning.child.lesson-via-curriculum", "why": "As above: learning.atom.lesson-via-curriculum." },
+        { "id": "learning.facet.lesson-check-readonly", "why": "The atom's check is shown by the atom's card, once, where it can also be edited." },
+        { "id": "learning.atom.lesson-content", "why": "No player. The lesson row is the link to the lesson: learning.atom.lesson." },
+        { "id": "learning.atom.lesson-content-via-curriculum", "why": "As above." },
+        { "id": "learning.exit.atom-behind-lesson", "why": "The 'Library' button that left for #/knowledge/all/<id> is gone; the atom opens in place." },
+        { "id": "learning.exit.atom-from-player", "why": "Went with the player." },
+        { "id": "learning.edit.atom-check-from-lesson", "why": "Editing an atom's check belongs to the atom's card (Knowledge), reached from the lesson row in two clicks." },
+        { "id": "learning.action.course-preview", "why": "No preview player. An author reads the course by opening its lessons." },
+        { "id": "learning.atom.take-lesson", "why": "Replaced by Resume on the course card: learning.action.take-quiz, learning.atom.start-course, learning.atom.resume-after-quiz." },
+        { "id": "learning.atom.open-specific-step", "why": "Replaced by learning.atom.lesson-from-learner." },
+        { "id": "learning.action.lesson-check", "why": "The atom's own check is the atom card's. The course's assessment is its module quizzes: learning.action.pass-quiz." },
+        { "id": "learning.record.learner-progress", "why": "Replaced by learning.record.learner — a card, not a row expanded in place." },
+        { "id": "learning.record.curriculum-via-rollup", "why": "The readiness rollup cards on the Learners tab are gone; the Learners list filters by curriculum instead." },
+        { "id": "learning.view.back-from-course", "why": "Replaced by learning.view.back-to-curriculum." },
+        { "id": "learning.action.assign-curriculum", "why": "Replaced by learning.action.enrol-in-curriculum." }
+      ]
+    }
+  ]
+}

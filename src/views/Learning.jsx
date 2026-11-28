@@ -1,44 +1,67 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
 import {
   GraduationCap, BookMarked, BookOpen, Layers, ListChecks, Award, UserCheck,
-  Plus, Trash2, ChevronRight, ChevronDown, ArrowUp, ArrowDown, Clock, Check,
-  CircleCheck, CircleAlert, TriangleAlert, Info, Play, Pause, Users, Target,
-  Lock, GripVertical, Video, RotateCcw, ShieldCheck, CalendarClock,
-  Package, Eye, Settings2, User, Building2, Repeat2, Image as ImageGlyph,
-  ArrowLeft, ArrowRight, Globe, Inbox,
+  Plus, Trash2, ChevronRight, ChevronDown, ArrowUp, ArrowDown, Check,
+  CircleCheck, CircleAlert, TriangleAlert, Play, Users, Target,
+  Lock, GripVertical, RotateCcw, ShieldCheck, CalendarClock,
+  Pencil, User, Building2, Repeat2, ArrowRight, Globe, Inbox,
+  Library as LibraryIcon, UserPlus, UserMinus, History, X,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON, DENSITY, ENTITIES,
   Button, IconButton, IconTile, Chip, ChipGroup, StatusPill, EntityTag,
-  Avatar, AvatarStack, EmptyState, Card, Panel, Section, GroupLabel, ListRow, Stat,
+  Avatar, AvatarStack, EmptyState, Card, GroupLabel, ListRow, Stat,
   Banner, Divider,
   Field, Input, Textarea, Select, Checkbox, Toggle, TileGroup, SearchInput,
-  Modal, ConfirmDelete, Menu, MenuItem, MenuLabel, FilterPill,
-  SubTabs, PageBody,
-  ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
+  Modal, ConfirmDelete, Menu, MenuItem, MenuLabel,
+  PageBody, ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
 import { useStore, getState, patchIn, addTo, removeFrom, uid, nowISO, NOW } from '@/store/store.js';
-import { navigate } from '@/lib/router.js';
+import { openCard, buildHref } from '@/lib/router.js';
 import { lessonIdsOf, readsBy, creditOf } from '@/lib/reads.js';
-import { USR } from '@/store/seed/ids.js';
+import { CardMissing } from '@/cards/CardHost.jsx';
 
 /**
- * Learning — the module that proves the thesis.
+ * Learning — the training product, inside the Library.
  *
- * Curriculum > Course > Module > Lesson. A LESSON IS A REFERENCE to a knowledge
- * atom id, never a copy: the same record that the help centre publishes and the
- * agent workspace surfaces beside a ticket. Everything derived from that fact is
- * made visible rather than assumed —
+ * THREE TIERS, THE CATALOG'S OWN SHAPE: Curriculum › Course › Lesson, and the
+ * last step lands on the lesson ITSELF (audit 2026-11-27, R8). A LESSON IS A
+ * REFERENCE to a knowledge atom id, never a copy: a lesson row opens the atom's
+ * own card — `openCard('knowledge', atomId)` — the same card the help centre's
+ * article and the agent's suggested answer open. Module is a heading inside the
+ * course. It narrowed nothing (17 of the 31 seeded modules hold one lesson) and
+ * it is never a click.
  *
- *   · the course builder badges every atom with where else it is already used,
- *   · the author-once panel counts how many of a course's lessons are live help
- *     articles right now,
+ * This file used to be four tabs and three full pages: the lesson's words were
+ * the fifth click from the nav bar, the click before them landed on the
+ * lesson's settings, and a learner's row opened the course builder with Delete
+ * course on it. It is now three lists and three cards, each opened in place
+ * over the list the reader is on:
+ *
+ *   CoursesPanel   › CourseCard       its lessons under their module headings,
+ *                                     the reader's own progress and Resume,
+ *                                     settings, quizzes, who is enrolled
+ *   CurriculaPanel › CurriculumCard   its courses in order, who it is for,
+ *                                     coverage, team readiness, enrolment
+ *   LearnersPanel  › LearnerCard      a person's enrolments, where each
+ *                                     completion came from, certificates
+ *
+ * ONE CARD SERVES THE AUTHOR AND THE LEARNER. The course card leads with the
+ * signed-in person's progress when they are enrolled, and My Workspace's
+ * training rows open this same card. Read first; "Edit" turns the same blocks
+ * into fields in place.
+ *
+ * What stays true from the module this replaces, because the thesis rests on it:
  *   · estimated time is SUMMED from the lessons and never typed,
- *   · progress CREDITS every surface the atom was read on — reading the guide
- *     in the help centre is the reading the course asks for, and the rollup
+ *   · progress CREDITS every surface the atom was read on, and every rollup
  *     says which surface each lesson was credited from,
+ *   · a read is recorded against THE ATOM (`lessonRecords`), where the atom is
+ *     opened — never against a copy,
  *   · lessons are blue (the knowledge hue) inside an indigo learning module,
  *     because the colour is the argument.
+ *
+ * Internal staff AND external customers are learners. Nothing here assumes
+ * internal: the Storefront Administrator curriculum is the paid side.
  */
 
 /* ==================================================================== *
@@ -49,19 +72,11 @@ function pickLearning(s) {
   return {
     curricula: s.curricula, courses: s.courses, knowledge: s.knowledge,
     enrollments: s.enrollments, lessonRecords: s.lessonRecords,
-    directory: s.directory, contacts: s.contacts,
+    directory: s.directory, contacts: s.contacts, agents: s.agents,
     organizations: s.organizations, jobFunctions: s.jobFunctions,
     catalog: s.catalog, currentUser: s.currentUser,
   };
 }
-
-const TABS = [
-  { value: 'curricula', label: 'Curricula', icon: GraduationCap, accent: 'indigo' },
-  { value: 'courses', label: 'Courses', icon: BookMarked, accent: 'indigo' },
-  { value: 'learners', label: 'Learners', icon: Users, accent: 'emerald' },
-  { value: 'my', label: 'My learning', icon: UserCheck, accent: 'blue' },
-];
-const TAB_IDS = TABS.map(x => x.value);
 
 const AUDIENCE_LABEL = { internal: 'Internal staff', external: 'External customers', both: 'Both audiences' };
 const AUDIENCE_HUE = { internal: 'violet', external: 'green', both: 'teal' };
@@ -72,31 +87,42 @@ const AUDIENCE_HUE = { internal: 'violet', external: 'green', both: 'teal' };
  * `lesson` keeps the knowledge hue here too, because the surface changes and
  * the atom does not. */
 const SOURCE_META = {
-  course:        { label: 'in a course',       hue: ENTITIES.course.hue,  icon: BookMarked },
+  course:        { label: 'in a course',        hue: ENTITIES.course.hue, icon: BookMarked },
   deflection:    { label: 'in the help centre', hue: ENTITIES.lesson.hue, icon: Globe },
-  agent_context: { label: 'beside a ticket',   hue: ENTITIES.ticket.hue,  icon: Inbox },
+  agent_context: { label: 'beside a ticket',    hue: ENTITIES.ticket.hue, icon: Inbox },
 };
 const SOURCE_ORDER = ['course', 'deflection', 'agent_context'];
 
 /* Filter vocabularies. Every one of these is MULTI-SELECT: "internal or both"
  * and "not started or overdue" are the questions a programme owner actually
- * asks, and the single-select dropdowns these replace could not put them. */
+ * asks. */
 const AUDIENCE_OPTIONS = ['internal', 'external', 'both'].map(v => ({ value: v, label: AUDIENCE_LABEL[v] }));
 
 const PROGRESS_OPTIONS = [
-  { value: 'not_started', label: 'Not started' },
-  { value: 'in_progress', label: 'In progress' },
-  { value: 'completed',   label: 'Completed' },
-  { value: 'overdue',     label: 'Overdue' },
+  { value: 'not_enrolled', label: 'Not enrolled' },
+  { value: 'not_started',  label: 'Not started' },
+  { value: 'in_progress',  label: 'In progress' },
+  { value: 'completed',    label: 'Completed' },
+  { value: 'overdue',      label: 'Overdue' },
 ];
 
-/** The module's own accent — indigo, the hue the whole learning domain wears. */
+const PUBLICATION = [
+  { value: 'draft', label: 'Draft' },
+  { value: 'published', label: 'Published' },
+  { value: 'archived', label: 'Archived' },
+];
+
+/** The learning domain's own accent — indigo, the hue every record here wears. */
 const ACCENT = ENTITIES.curriculum.hue;
 
 function indexById(list) {
   const m = new Map();
   for (const r of list || []) m.set(r.id, r);
   return m;
+}
+
+function joinDots(parts) {
+  return parts.filter(Boolean).join(' · ');
 }
 
 function lessonCount(course) {
@@ -106,6 +132,10 @@ function lessonCount(course) {
 /** The course's own assessment — distinct from the atom's built-in check. */
 function quizIdsOf(course) {
   return (course?.modules || []).filter(m => m.quiz).map(m => m.quiz.id);
+}
+
+function questionCount(course) {
+  return (course?.modules || []).reduce((n, m) => n + (m.quiz?.questions || []).length, 0);
 }
 
 function minutesOf(course, kb) {
@@ -167,10 +197,9 @@ function isOverdue(enrollment) {
   return !!due && due.getTime() < NOW.getTime();
 }
 
-/* `readsBy` and `creditOf` are '@/lib/reads.js'. They were lifted out of this
- * file because the agent workspace counts the same thing on its training rows
- * and was still counting `completedLessonIds` alone — one enrolment reporting
- * 0% there and 75% here. One derivation, three callers. */
+/* `readsBy` and `creditOf` are '@/lib/reads.js' — one derivation, and the desk
+ * and the portal count with it too. A second copy here is the bug where one
+ * enrolment reported 0% on the desk and 75% in this module. */
 
 /** "4 in a course, 2 in the help centre" — where the credit came from. */
 function creditLine(credit) {
@@ -193,10 +222,12 @@ function progressOf(enrollment, course, reads) {
  * The progress states a learner's enrollments sit in. One person can be in more
  * than one at once — two courses under way and a third overdue — so this is a
  * set of values rather than a single bucket, and `passes` matches any of them.
+ * Somebody with no enrolment at all is a state too: they are who you enrol next.
  */
 function progressStates(list, courseIndex, reads) {
+  if (!(list || []).length) return ['not_enrolled'];
   const out = new Set();
-  for (const e of list || []) {
+  for (const e of list) {
     if (isOverdue(e)) out.add('overdue');
     if (isDone(e)) out.add('completed');
     else if (creditOf(e, courseIndex?.get(e.courseId), reads).credited.size || e.startedAt) out.add('in_progress');
@@ -209,6 +240,13 @@ function enrollmentStatus(enrollment) {
   if (isDone(enrollment)) return enrollment.certified ? 'certified' : 'passed';
   if (isOverdue(enrollment)) return 'overdue';
   return enrollment?.status || 'not_started';
+}
+
+/** Overdue first, then what is under way, then what has not started, then done. */
+function enrollmentRank(e) {
+  if (isOverdue(e)) return 0;
+  if (isDone(e)) return 3;
+  return e.status === 'in_lesson' ? 1 : 2;
 }
 
 /** Flatten the catalog to its leaf items — the help-centre surface for an atom. */
@@ -236,8 +274,17 @@ function authorOnce(course, kb, items, courses) {
   });
   const shared = ids.filter(id => (courses || []).some(c => c.id !== course.id && lessonIdsOf(c).includes(id)));
   const unpublished = ids.filter(id => (kb.get(id)?.status || 'draft') !== 'published');
-  const external = ids.filter(id => ['external', 'both'].includes(kb.get(id)?.audience));
-  return { total: ids.length, helpLive, shared, unpublished, external };
+  return { total: ids.length, helpLive, shared, unpublished };
+}
+
+/** The author-once argument for one course, in one sentence. */
+function authorOnceLine(stats) {
+  if (!stats.total) return 'A lesson is a knowledge atom, referenced — add one and it is the same record the help centre publishes.';
+  return joinDots([
+    `${stats.helpLive.length} of ${stats.total} lessons are also live help-centre articles`,
+    stats.shared.length ? `${stats.shared.length} shared with another course` : null,
+    stats.unpublished.length ? `${stats.unpublished.length} not published yet` : null,
+  ]);
 }
 
 /** The ordered run of things a learner steps through: lessons, then module quizzes. */
@@ -262,7 +309,7 @@ function stepDone(step, enrollment, credited) {
 function lockReason(step, index, steps, enrollment, course, kb, credited) {
   if (course.sequencing === 'linear') {
     const priorOpen = steps.slice(0, index).find(s => !stepDone(s, enrollment, credited));
-    if (priorOpen) return 'This course is sequenced — finish the step before it first.';
+    if (priorOpen) return 'finish the step before it first';
   }
   if (step.kind === 'lesson') {
     /* The gate is the PLACEMENT's prerequisites — `course.lessonPrereqs` —
@@ -271,39 +318,44 @@ function lockReason(step, index, steps, enrollment, course, kb, credited) {
      * atom cannot say that. */
     const prereqs = (course.lessonPrereqs || {})[step.lessonId] || [];
     const missing = prereqs.filter(id => !credited.has(id));
-    if (missing.length) return `Requires: ${missing.map(id => kb.get(id)?.title || id).join(', ')}`;
+    if (missing.length) return `requires ${missing.map(id => kb.get(id)?.title || id).join(', ')}`;
   }
   return null;
 }
 
 /**
  * The first step the learner can actually take: not already done, and not
- * gated. "Next open step" used to mean "first step not done", which can be the
- * locked step the button is offering to escape — no seeded enrollment sits on
- * that today, and one prerequisite added in the builder would put one there.
+ * gated. "Next open step" must never be the locked step the button is offering
+ * to escape.
  */
 function nextOpenIndex(steps, enrollment, course, kb, credited) {
   const open = steps.findIndex((s, i) => !stepDone(s, enrollment, credited)
     && !lockReason(s, i, steps, enrollment, course, kb, credited));
   if (open >= 0) return open;
-  return Math.max(0, steps.findIndex(s => !stepDone(s, enrollment, credited)));
+  return steps.findIndex(s => !stepDone(s, enrollment, credited));
 }
 
-function moduleOfLesson(course, lessonId) {
-  return (course?.modules || []).find(m => (m.lessonIds || []).includes(lessonId)) || null;
-}
-
+/**
+ * A learner is a PERSON — an employee from the directory or a customer contact.
+ * The two are different records and neither is a shape with holes in it; this
+ * is the one place the module reads either.
+ */
 function personRecord(id, dirIndex, contactIndex, orgIndex) {
   const p = dirIndex.get(id);
-  if (p) return { id, name: p.name, title: p.title, jobFunction: p.jobFunction, kind: 'employee', org: null };
+  if (p) {
+    return {
+      id, known: true, kind: 'employee', name: p.name, title: p.title, jobFunction: p.jobFunction,
+      org: null, companyId: null,
+    };
+  }
   const c = contactIndex.get(id);
   if (c) {
     return {
-      id, name: c.name, title: c.title, jobFunction: 'customer', kind: 'contact',
-      org: orgIndex.get(c.orgId)?.name || null,
+      id, known: true, kind: 'contact', name: c.name, title: c.title, jobFunction: 'customer',
+      org: orgIndex.get(c.orgId)?.name || null, companyId: c.orgId || null,
     };
   }
-  return { id, name: id, title: '', jobFunction: null, kind: 'employee', org: null };
+  return { id, known: false, kind: 'employee', name: id, title: '', jobFunction: null, org: null, companyId: null };
 }
 
 function curriculumTotals(curriculum, courseIndex, kb) {
@@ -312,8 +364,61 @@ function curriculumTotals(curriculum, courseIndex, kb) {
     courses,
     lessons: courses.reduce((n, c) => n + lessonCount(c), 0),
     minutes: courses.reduce((n, c) => n + minutesOf(c, kb), 0),
-    modules: courses.reduce((n, c) => n + (c.modules || []).length, 0),
   };
+}
+
+/** Everyone who has at least one enrollment in this curriculum's courses. */
+function learnersFor(curriculum, enrollments) {
+  const ids = curriculum.courseIds || [];
+  const byLearner = new Map();
+  for (const e of enrollments) {
+    if (!ids.includes(e.courseId)) continue;
+    if (!byLearner.has(e.learnerId)) byLearner.set(e.learnerId, []);
+    byLearner.get(e.learnerId).push(e);
+  }
+  return [...byLearner.entries()].map(([id, list]) => ({
+    id,
+    enrollments: list,
+    complete: ids.length > 0 && ids.every(cid => list.some(e => e.courseId === cid && isDone(e))),
+    overdue: list.some(isOverdue),
+  }));
+}
+
+/**
+ * Who a curriculum is FOR: the people who hold its job function — or, for the
+ * academy, every customer contact — plus anybody enrolled UNDER it
+ * (`enrollment.curriculumId`). The second half matters: IT Support is taught to
+ * one job function and five people from four others were put on it, and a
+ * readiness list that shows one of six is not a readiness list. Sharing a
+ * course is not membership, though: our agents take the academy's launch course
+ * as part of their own curriculum, and that does not make them academy
+ * customers.
+ */
+function rosterOf(curriculum, db) {
+  const base = curriculum.audience === 'external'
+    ? db.contacts.map(p => p.id)
+    : db.directory.filter(p => p.jobFunction === curriculum.jobFunction).map(p => p.id);
+  const under = db.enrollments.filter(e => e.curriculumId === curriculum.id).map(e => e.learnerId);
+  const ids = [...new Set([...base, ...under])];
+  const index = new Map(learnersFor(curriculum, db.enrollments).map(l => [l.id, l]));
+  return ids.map(id => {
+    const record = index.get(id) || null;
+    return {
+      person: db.person(id),
+      record,
+      holdsRole: base.includes(id),
+      /* Begun anything: a lesson credited from any surface counts, because it
+       * is progress the moment they are enrolled. */
+      begun: !!record && record.enrollments.some(e => isDone(e) || !!e.startedAt
+        || creditOf(e, db.courseIndex.get(e.courseId), db.reads).credited.size > 0),
+    };
+  });
+}
+
+/** Not started means nothing begun — whether or not anybody has enrolled them. */
+function teamState(row) {
+  if (row.record?.complete) return 'complete';
+  return row.begun ? 'in_progress' : 'not_started';
 }
 
 function shortTitle(title) {
@@ -328,13 +433,51 @@ function formatMeta(atom) {
     : { hue: ENTITIES.article.hue, label: 'Article', icon: BookOpen };
 }
 
+/** Which courses a person can be put on. A customer is offered the academy's. */
+function coursesOpenTo(person, courses) {
+  return person.kind === 'contact' ? courses.filter(c => c.audience !== 'internal') : courses;
+}
+
+/** Who can be put on a course. The mirror of `coursesOpenTo`. */
+function peopleOpenTo(audience, db) {
+  const staff = db.directory.map(p => db.person(p.id));
+  if (audience === 'internal') return staff;
+  return [...db.contacts.map(p => db.person(p.id)), ...staff];
+}
+
 /* ==================================================================== *
- * Store mutations — every one is a whole-course rewrite so the outline can
- * never drift out of sync with the editor.
+ * Store mutations — every outline edit is a whole-course rewrite so the
+ * outline can never drift out of sync with what is on screen.
  * ==================================================================== */
 
+function patchCourse(course, patch) {
+  patchIn('courses', course.id, { ...patch, updatedAt: nowISO() });
+}
+
+/**
+ * A placement's prerequisites only mean something while they come BEFORE the
+ * lesson they gate: a gate on a lesson the course no longer carries, or on one
+ * that now sits after it, can never be satisfied from inside the course — and
+ * in a sequenced course it locks everything behind it. test/smoke.js holds the
+ * seed to this; every outline edit holds the live record to it.
+ */
+function tidyPrereqs(modules, prereqs) {
+  const order = modules.flatMap(m => m.lessonIds || []);
+  const out = {};
+  for (const [id, list] of Object.entries(prereqs || {})) {
+    const at = order.indexOf(id);
+    if (at < 0) continue;
+    const kept = (list || []).filter(p => {
+      const before = order.indexOf(p);
+      return before >= 0 && before < at;
+    });
+    if (kept.length) out[id] = kept;
+  }
+  return out;
+}
+
 function writeModules(course, modules) {
-  patchIn('courses', course.id, { modules, updatedAt: nowISO() });
+  patchCourse(course, { modules, lessonPrereqs: tidyPrereqs(modules, course.lessonPrereqs) });
 }
 
 function mapModules(course, moduleId, fn) {
@@ -366,6 +509,7 @@ function nudgeLesson(course, moduleId, lessonId, dir) {
   } else {
     const ni = mi + dir;
     if (ni < 0 || ni >= modules.length) return;
+    if (modules[ni].lessonIds.includes(lessonId)) return;
     modules[mi].lessonIds.splice(li, 1);
     if (dir < 0) modules[ni].lessonIds.push(lessonId);
     else modules[ni].lessonIds.unshift(lessonId);
@@ -400,11 +544,9 @@ function nudgeModule(course, moduleId, dir) {
 }
 
 function appendModule(course) {
-  const id = uid('mod');
   writeModules(course, [...(course.modules || []), {
-    id, title: `Module ${(course.modules || []).length + 1}`, summary: '', lessonIds: [], quiz: null,
+    id: uid('mod'), title: `Module ${(course.modules || []).length + 1}`, summary: '', lessonIds: [], quiz: null,
   }]);
-  return id;
 }
 
 function deleteModule(course, moduleId) {
@@ -419,18 +561,18 @@ function setPrereqs(course, lessonId, ids) {
   const next = { ...(course.lessonPrereqs || {}) };
   if (ids.length) next[lessonId] = ids;
   else delete next[lessonId];
-  patchIn('courses', course.id, { lessonPrereqs: next, updatedAt: nowISO() });
+  patchCourse(course, { lessonPrereqs: next });
 }
 
 /**
  * Completion closes on THE LESSONS AND THE ASSESSMENT, and the score is the one
  * the learner actually got.
  *
- * It used to close on the lessons alone and mint a score of 100 nobody had
- * earned, so `crs-customer-admin` issued its certificate with both module
- * quizzes untouched. A certificate that can be issued without the assessment is
- * worse than no certificate. Every quiz score is now kept on the enrollment as
- * it is earned, and the course score is their mean — never a default.
+ * It once closed on the lessons alone and minted a score of 100 nobody had
+ * earned, so a course issued its certificate with both module quizzes
+ * untouched. A certificate that can be issued without the assessment is worse
+ * than no certificate. Every quiz score is kept on the enrollment as it is
+ * earned, and the course score is their mean — never a default.
  */
 function completeStep(enrollment, course, step, score, credited) {
   const lessons = lessonIdsOf(course);
@@ -470,10 +612,11 @@ function completeStep(enrollment, course, step, score, credited) {
 }
 
 /**
- * Reading a lesson is an event, and it is recorded once. The record carries the
- * atom's id and the surface it was read on — never a copy of the atom — which
- * is what lets one read count toward this course here and toward deflection in
- * the help centre without a second article existing anywhere.
+ * Reading a lesson is an event, and it is recorded once — AGAINST THE ATOM.
+ * The record carries the atom's id and the surface it was read on, never a copy
+ * of the atom, which is what lets one read count toward this course here and
+ * toward deflection in the help centre without a second article existing
+ * anywhere.
  */
 function recordRead(enrollment, course, lessonId) {
   const already = (getState().lessonRecords || []).some(r =>
@@ -490,9 +633,163 @@ function recordRead(enrollment, course, lessonId) {
   });
 }
 
+/**
+ * Put a person on one course or several. Assigned work has an author, a due
+ * date and a company: every seeded enrolment names all three, and the one
+ * writer that used to exist left the first blank on exactly the rows a person
+ * could still ask "who put this on me" about.
+ */
+function enrol(person, courses, { curriculumId = null, days = 30 } = {}) {
+  const st = getState();
+  const have = new Set((st.enrollments || []).filter(e => e.learnerId === person.id).map(e => e.courseId));
+  const dueAt = new Date(NOW.getTime() + days * 86400000).toISOString().slice(0, 10);
+  for (const course of courses) {
+    if (have.has(course.id)) continue;
+    addTo('enrollments', {
+      id: uid('enr'),
+      learnerId: person.id,
+      learnerKind: person.kind === 'contact' ? 'contact' : 'employee',
+      /* An enrolment lands in its learner's company, the way the seed stamps it. */
+      orgId: person.companyId || st.settings?.selfOrgId || null,
+      courseId: course.id,
+      curriculumId,
+      assignedById: st.currentUser?.id || null,
+      status: 'enrolled',
+      assignedAt: todayISO(),
+      startedAt: null,
+      dueAt,
+      completedAt: null,
+      completedLessonIds: [],
+      passedQuizIds: [],
+      quizScores: {},
+      currentLessonId: null,
+      score: null,
+      attempts: 0,
+      certified: false,
+      certificateId: null,
+    });
+  }
+}
+
+/** Taking someone off a course removes the enrolment and nothing else: what
+ *  they read stays on record, because reading happened whether or not a course
+ *  was asking for it. */
+function unenrol(enrollment) {
+  removeFrom('enrollments', enrollment.id);
+}
+
+function patchCurriculum(curriculum, patch) {
+  patchIn('curricula', curriculum.id, { ...patch, updatedAt: nowISO() });
+}
+
+function moveCourseInCurriculum(curriculum, courseId, dir) {
+  const ids = [...(curriculum.courseIds || [])];
+  const i = ids.indexOf(courseId);
+  const target = i + dir;
+  if (i < 0 || target < 0 || target >= ids.length) return;
+  ids.splice(i, 1);
+  ids.splice(target, 0, courseId);
+  patchCurriculum(curriculum, { courseIds: ids });
+}
+
+function removeCourseFromCurriculum(curriculum, courseId) {
+  patchCurriculum(curriculum, {
+    courseIds: (curriculum.courseIds || []).filter(id => id !== courseId),
+    competencies: (curriculum.competencies || []).map(cmp => ({
+      ...cmp, courseIds: (cmp.courseIds || []).filter(id => id !== courseId),
+    })),
+  });
+}
+
+/* A record deleted from its own card: the card must close, not report itself
+ * missing for the frame between the write and the address catching up. */
+const DELETED = new Set();
+
+function deleteCourse(course) {
+  const st = getState();
+  DELETED.add(course.id);
+  for (const e of (st.enrollments || []).filter(x => x.courseId === course.id)) removeFrom('enrollments', e.id);
+  for (const cur of (st.curricula || []).filter(x => (x.courseIds || []).includes(course.id))) {
+    removeCourseFromCurriculum(cur, course.id);
+  }
+  removeFrom('courses', course.id);
+}
+
+/** Deleting a curriculum deletes the grouping, not the work: its courses stay,
+ *  and so do the enrolments made under it — they just stop naming it. */
+function deleteCurriculum(curriculum) {
+  const st = getState();
+  DELETED.add(curriculum.id);
+  for (const e of (st.enrollments || []).filter(x => x.curriculumId === curriculum.id)) {
+    patchIn('enrollments', e.id, { curriculumId: null });
+  }
+  removeFrom('curricula', curriculum.id);
+}
+
+/* ==================================================================== *
+ * One read of the store for every panel and card in this file.
+ * ==================================================================== */
+
+function useLearning() {
+  const s = useStore(pickLearning);
+  const kb = useMemo(() => indexById(s.knowledge), [s.knowledge]);
+  const courseIndex = useMemo(() => indexById(s.courses), [s.courses]);
+  const items = useMemo(() => flatItems(s.catalog), [s.catalog]);
+  /* The card registry finds a learner across the directory, the agents and the
+   * contacts, so this must too — or a back link would name somebody whose card
+   * then says there is no such person. The directory row wins where both exist. */
+  const dirIndex = useMemo(() => indexById([...(s.agents || []), ...(s.directory || [])]), [s.agents, s.directory]);
+  const contactIndex = useMemo(() => indexById(s.contacts), [s.contacts]);
+  const orgIndex = useMemo(() => indexById(s.organizations), [s.organizations]);
+  const reads = useMemo(() => readsBy(s.lessonRecords), [s.lessonRecords]);
+  return useMemo(() => ({
+    ...s, kb, courseIndex, items, reads,
+    meId: s.currentUser?.id || null,
+    person: (id) => personRecord(id, dirIndex, contactIndex, orgIndex),
+  }), [s, kb, courseIndex, items, reads, dirIndex, contactIndex, orgIndex]);
+}
+
+/* ==================================================================== *
+ * What was open in a card, kept while a chain of cards is open.
+ *
+ * A card opened from a card REPLACES it, and the frame's back link mounts the
+ * first one again from nothing. Without this a learner who opens lesson six and
+ * steps back lands at the top of the course with the quiz they had open shut,
+ * and an author loses edit mode every time they look at an atom. Stepping back
+ * has to return you to where you were (the audit's third high finding), so the
+ * card says what it had open — and how far down it was scrolled — at the moment
+ * it hands over, and reads that back when it returns. Closing the card ends the
+ * chain and forgets it.
+ * ==================================================================== */
+
+const CARD_UI = new Map();
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('hashchange', () => {
+    if (!/[?&]card=/.test(window.location.hash)) CARD_UI.clear();
+  });
+}
+
+function useCardUi(key, initial) {
+  const [ui, setUi] = useState(() => ({ ...initial, ...(CARD_UI.get(key)?.ui || {}) }));
+  const top = useRef(null);
+  useLayoutEffect(() => {
+    const saved = CARD_UI.get(key);
+    const box = top.current?.parentElement;
+    if (saved?.scrollTop && box) box.scrollTop = saved.scrollTop;
+  }, [key]);
+  return {
+    ui,
+    set: (patch) => setUi(prev => ({ ...prev, ...patch })),
+    /** The first child of the card body: its parent is what scrolls. */
+    top,
+    remember: () => CARD_UI.set(key, { ui, scrollTop: top.current?.parentElement?.scrollTop || 0 }),
+  };
+}
+
 /* ==================================================================== *
  * Local compositions — not new design primitives, just token arrangements
- * the DS has no opinion about (a progress meter and a key/value row).
+ * the DS has no opinion about.
  * ==================================================================== */
 
 function Meter({ value, accent = 'indigo', showValue = true, className }) {
@@ -502,7 +799,7 @@ function Meter({ value, accent = 'indigo', showValue = true, className }) {
   return (
     <span className={cx('flex items-center gap-2 min-w-0', className)}>
       <span className={cx('flex-1 h-1.5 rounded-full overflow-hidden min-w-8', t.bgSubtle)}>
-        <span className={cx('block h-full rounded-full transition-all', c.solid)} style={{ width: `${pct}%` }} />
+        <span className={cx('block h-full rounded-full transition-[width]', c.solid)} style={{ width: `${pct}%` }} />
       </span>
       {showValue && <span className={cx('text-[11px] tabular-nums w-8 text-right flex-shrink-0', t.textMuted)}>{pct}%</span>}
     </span>
@@ -520,603 +817,157 @@ function Fact({ label, value, hint }) {
   );
 }
 
-/* ==================================================================== *
- * Root
- * ==================================================================== */
-
-export default function Learning({ route }) {
-  const s = useStore(pickLearning);
-
-  const tab = TAB_IDS.includes(route?.sub) ? route.sub : 'curricula';
-  const openId = route?.id || null;
-
-  const kb = useMemo(() => indexById(s.knowledge), [s.knowledge]);
-  const courseIndex = useMemo(() => indexById(s.courses), [s.courses]);
-  const items = useMemo(() => flatItems(s.catalog), [s.catalog]);
-  const dirIndex = useMemo(() => indexById(s.directory), [s.directory]);
-  const contactIndex = useMemo(() => indexById(s.contacts), [s.contacts]);
-  const orgIndex = useMemo(() => indexById(s.organizations), [s.organizations]);
-
-  const openCourse = tab === 'courses' && openId ? courseIndex.get(openId) : null;
-  const openCurriculum = tab === 'curricula' && openId ? s.curricula.find(c => c.id === openId) : null;
-
-  /**
-   * These stay SubTabs. Curricula, courses, learners and one person's own
-   * enrollments are four different collections — they change WHAT you are
-   * looking at, not how one list is drawn. They ride centred in the header's
-   * first row as its `nav`; each tab owns its own filter bar below, because the
-   * filters that make sense for a course are not the ones that make sense for a
-   * learner. `inline` is the header sizing: 30px, scrolling rather than
-   * clipping, so the band's height never moves.
-   */
-  const tabs = (
-    <SubTabs
-      items={TABS.map(x => ({ ...x, count: tabCount(x.value, s) }))}
-      value={tab}
-      onChange={(v) => navigate('learning', v)}
-      inline
-    />
-  );
-
+/** A chip that names a record is a link to it. */
+function LinkChip({ accent = 'indigo', icon: Icon, title, onClick, children }) {
+  const { a } = useTheme();
+  const c = a(accent);
   return (
-    <div className="flex-1 flex flex-col overflow-hidden">
-      {tab === 'curricula' && !openCurriculum && (
-        <CurriculaList curricula={s.curricula} courseIndex={courseIndex} kb={kb}
-          enrollments={s.enrollments} jobFunctions={s.jobFunctions}
-          dirIndex={dirIndex} contactIndex={contactIndex} orgIndex={orgIndex} tabs={tabs} />
-      )}
+    <button onClick={onClick} title={title}
+      className={cx('inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium max-w-full transition-colors',
+        c.soft, c.softHover, c.fgOnSoft)}>
+      {Icon && <Icon size={ICON.xs} className="flex-shrink-0" />}
+      <span className="truncate">{children}</span>
+    </button>
+  );
+}
 
-      {tab === 'curricula' && openCurriculum && (
-        <CurriculumDetail curriculum={openCurriculum} courseIndex={courseIndex} kb={kb}
-          enrollments={s.enrollments} jobFunctions={s.jobFunctions} directory={s.directory}
-          contacts={s.contacts} dirIndex={dirIndex} contactIndex={contactIndex} orgIndex={orgIndex}
-          items={items} />
-      )}
+/** One block of a card: what it is, how much of it there is, and its own action. */
+function Block({ label, note, action, children, className }) {
+  const { t } = useTheme();
+  return (
+    <section className={cx('px-5 py-4 border-b space-y-3', t.border, className)}>
+      <div className="flex items-center gap-2 min-w-0">
+        <GroupLabel className="flex-shrink-0">{label}</GroupLabel>
+        {note && <span className={cx('text-xs truncate', t.textMuted)}>{note}</span>}
+        <Divider className="flex-1 min-w-4" />
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
 
-      {tab === 'courses' && !openCourse && (
-        <CoursesList courses={s.courses} kb={kb} curricula={s.curricula}
-          jobFunctions={s.jobFunctions} enrollments={s.enrollments} items={items} tabs={tabs} />
-      )}
-
-      {tab === 'courses' && openCourse && (
-        <CourseBuilder course={openCourse} courses={s.courses} kb={kb} knowledge={s.knowledge}
-          items={items} curricula={s.curricula} jobFunctions={s.jobFunctions}
-          enrollments={s.enrollments} dirIndex={dirIndex} />
-      )}
-
-      {tab === 'learners' && (
-        <Learners curricula={s.curricula} courses={s.courses} courseIndex={courseIndex} kb={kb}
-          enrollments={s.enrollments} lessonRecords={s.lessonRecords}
-          directory={s.directory} contacts={s.contacts}
-          jobFunctions={s.jobFunctions} dirIndex={dirIndex} contactIndex={contactIndex} orgIndex={orgIndex}
-          tabs={tabs} />
-      )}
-
-      {tab === 'my' && (
-        <MyLearning currentUser={s.currentUser} enrollments={s.enrollments} courseIndex={courseIndex}
-          lessonRecords={s.lessonRecords}
-          curricula={s.curricula} kb={kb} directory={s.directory} contacts={s.contacts}
-          dirIndex={dirIndex} contactIndex={contactIndex} orgIndex={orgIndex} tabs={tabs} />
-      )}
+/** A destructive step confirmed where it was asked for, not in a second dialog. */
+function InlineConfirm({ children, confirmLabel, onConfirm, onCancel }) {
+  const { t, a } = useTheme();
+  const c = a('red');
+  return (
+    <div className={cx('flex items-center gap-2 flex-wrap rounded-lg border px-3 py-2', c.soft, c.border)}>
+      <span className={cx('flex-1 min-w-0 text-xs', t.textSecondary)}>{children}</span>
+      <Button variant="outline" size="xs" onClick={onCancel}>Keep</Button>
+      <Button variant="solid" accent="red" size="xs" onClick={onConfirm}>{confirmLabel}</Button>
     </div>
   );
 }
 
-function tabCount(value, s) {
-  if (value === 'curricula') return s.curricula.length;
-  if (value === 'courses') return s.courses.length;
-  if (value === 'learners') return new Set(s.enrollments.map(e => e.learnerId)).size;
-  return s.enrollments.filter(e => e.learnerId === s.currentUser?.id).length;
-}
-
-/* ==================================================================== *
- * CURRICULA
- * ==================================================================== */
-
-function CurriculaList({ curricula, courseIndex, kb, enrollments, jobFunctions, dirIndex, contactIndex, orgIndex, tabs }) {
-  /* One header state: the multi-select filter values and the in-page query.
-   * There is no tray flag any more — the filter bar is a permanent band, so a
-   * filter can never be on with its control hidden. */
-  const [filters, setFilters] = useState({});
-  const [query, setQuery] = useState('');
-
-  const clearFilters = () => { setFilters({}); setQuery(''); };
-
-  const needle = query.trim().toLowerCase();
-  const visible = curricula.filter(cur => {
-    if (!passes(filters.audience, cur.audience)) return false;
-    if (!passes(filters.jobFunction, cur.jobFunction)) return false;
-    if (!needle) return true;
-    return `${cur.name} ${cur.summary || ''}`.toLowerCase().includes(needle);
-  });
-
-  /* Counts run over EVERY curriculum, not the filtered view — options that
-   * reported the survivors of the filters already set would read as choices
-   * disappearing as you work. */
-  const FILTER_DEFS = useMemo(() => {
-    const byAudience = optionCounts(curricula, c => c.audience);
-    const byJf = optionCounts(curricula, c => c.jobFunction);
-    return [
-      {
-        id: 'audience', label: 'Audience', icon: Users,
-        options: AUDIENCE_OPTIONS.map(o => ({ ...o, count: byAudience.get(o.value) || 0 })),
-      },
-      {
-        id: 'jobFunction', label: 'Job function', icon: Target,
-        options: jobFunctions.map(j => ({ value: j.id, label: j.label, count: byJf.get(j.id) || 0 })),
-      },
-    ];
-  }, [curricula, jobFunctions]);
-
-  const courseCount = new Set(curricula.flatMap(c => c.courseIds || [])).size;
-
-  return (
-    <>
-      <ModuleHeader
-        icon={GraduationCap}
-        module="learning"
-        accent={ACCENT}
-        title="Learning"
-        /* The subtitle tells the truth about what is on screen: the resting
-         * facts when nothing narrows the list, "2 of 5 shown" when it does. */
-        subtitle={subsetLabel(visible.length, curricula.length,
-          `${curricula.length} curricula covering ${courseCount} courses`)}
-        nav={tabs}
-        filterBar={
-          <FilterBar
-            accent={ACCENT}
-            filters={FILTER_DEFS}
-            value={filters}
-            onChange={setFilters}
-            onClearAll={clearFilters}
-            search={
-              <ScopedSearch value={query} onChange={setQuery} scope={`${curricula.length} curricula`} accent={ACCENT} />
-            }
-          />
-        }
-      />
-
-      <PageBody width="max-w-6xl">
-        <div className="space-y-6">
-          {visible.length === 0 ? (
-            <EmptyState icon={GraduationCap}
-              title={curricula.length === 0 ? 'No curricula yet' : 'No curricula match'}
-              hint={curricula.length === 0 ? undefined : 'Clearing a filter may bring curricula back.'}
-              action={curricula.length === 0 ? undefined
-                : <Button variant="soft" accent={ACCENT} onClick={clearFilters}>Clear filters</Button>} />
-          ) : (
-            <div className="grid gap-3 @container">
-              {visible.map(cur => (
-                <CurriculumCard key={cur.id} curriculum={cur} courseIndex={courseIndex} kb={kb}
-                  enrollments={enrollments} jobFunctions={jobFunctions}
-                  dirIndex={dirIndex} contactIndex={contactIndex} orgIndex={orgIndex} />
-              ))}
-            </div>
-          )}
-        </div>
-      </PageBody>
-    </>
-  );
-}
-
-function CurriculumCard({ curriculum, courseIndex, kb, enrollments, jobFunctions, dirIndex, contactIndex, orgIndex }) {
-  const { t, a } = useTheme();
-  const c = a(ENTITIES.curriculum.hue);
-  const totals = curriculumTotals(curriculum, courseIndex, kb);
-  const jf = jobFunctions.find(j => j.id === curriculum.jobFunction);
-  const learners = learnersFor(curriculum, enrollments);
-  const complete = learners.filter(l => l.complete).length;
-  const names = learners.map(l => personRecord(l.id, dirIndex, contactIndex, orgIndex).name);
-
-  return (
-    <Card className="overflow-hidden">
-      <button
-        onClick={() => navigate('learning', 'curricula', curriculum.id)}
-        className={cx('w-full text-left flex items-start gap-3', DENSITY.cardPad, t.bgHover)}
-      >
-        <span className={cx('w-1 self-stretch min-h-12 rounded-full flex-shrink-0', c.rail)} />
-        <IconTile icon={GraduationCap} accent={ENTITIES.curriculum.hue} size="lg" />
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h3 className={cx('font-semibold', t.text)}>{curriculum.name}</h3>
-            <EntityTag kind="curriculum" />
-            <Chip accent={AUDIENCE_HUE[curriculum.audience]}>{AUDIENCE_LABEL[curriculum.audience]}</Chip>
-            {curriculum.certificate && <Chip accent={ENTITIES.certificate.hue} icon={Award}>{curriculum.certificateName}</Chip>}
-          </div>
-          <p className={cx('text-sm mt-1', t.textSecondary)}>{curriculum.summary}</p>
-
-          <div className="mt-2 flex items-center gap-2 flex-wrap">
-            <GroupLabel>Courses</GroupLabel>
-            <ChipGroup accent="indigo" icon={BookMarked} max={3}
-              items={totals.courses} render={(x) => shortTitle(x.title)} />
-          </div>
-
-          <div className={cx('mt-3 grid grid-cols-2 gap-3 @xl:grid-cols-5')}>
-            <Fact label="Teaches" value={jf?.label || '—'} hint={jf?.description} />
-            <Fact label="Courses" value={totals.courses.length} hint={`${totals.modules} modules`} />
-            <Fact label="Lessons" value={totals.lessons} hint="knowledge atoms" />
-            <Fact label="Est. time" value={fmtMinutes(totals.minutes)} hint={`target ${curriculum.targetDays} days`} />
-            <Fact label="Competencies" value={(curriculum.competencies || []).length} hint="covered by courses" />
-          </div>
-        </div>
-        <div className="hidden @2xl:flex flex-col items-end gap-2 w-40 flex-shrink-0">
-          <AvatarStack names={names} max={4} size="md" />
-          <Meter value={learners.length ? (complete / learners.length) * 100 : 0} accent="emerald" />
-          <span className={cx('text-[11px]', t.textMuted)}>{complete} of {learners.length} complete</span>
-        </div>
-        <ChevronRight size={ICON.md} className={cx('flex-shrink-0 mt-1', t.textMuted)} />
-      </button>
-    </Card>
-  );
-}
-
-/** Everyone who has at least one enrollment in this curriculum's courses. */
-function learnersFor(curriculum, enrollments) {
-  const ids = curriculum.courseIds || [];
-  const byLearner = new Map();
-  for (const e of enrollments) {
-    if (!ids.includes(e.courseId)) continue;
-    if (!byLearner.has(e.learnerId)) byLearner.set(e.learnerId, []);
-    byLearner.get(e.learnerId).push(e);
-  }
-  return [...byLearner.entries()].map(([id, list]) => ({
-    id,
-    enrollments: list,
-    complete: ids.every(cid => list.some(e => e.courseId === cid && isDone(e))),
-    overdue: list.some(isOverdue),
-  }));
-}
-
-function CurriculumDetail({
-  curriculum, courseIndex, kb, enrollments, jobFunctions, directory, contacts,
-  dirIndex, contactIndex, orgIndex, items,
+/**
+ * The in-card picker — a menu under its own button, never a second dialog.
+ * `options` are `{ id, label, hint, icon }`; the caller keeps the records.
+ */
+function PickMenu({
+  label, heading, options, onPick, empty, icon = UserPlus,
+  side = 'bottom', variant = 'soft', size = 'sm', width = 'w-72', tall = false,
 }) {
-  const { t, a } = useTheme();
-  const c = a(ENTITIES.curriculum.hue);
-  const totals = curriculumTotals(curriculum, courseIndex, kb);
-  const jf = jobFunctions.find(j => j.id === curriculum.jobFunction);
-  const [addOpen, setAddOpen] = useState(false);
-
-  const externalCourses = totals.courses.filter(x => x.audience !== curriculum.audience);
-  const allLessonIds = totals.courses.flatMap(x => lessonIdsOf(x));
-  const distinct = new Set(allLessonIds).size;
-  const helpLive = [...new Set(allLessonIds)].filter(id => {
-    const k = kb.get(id);
-    return k && k.status === 'published' && items.some(i => (i.knowledgeIds || []).includes(id));
-  }).length;
-
-  const roster = curriculum.audience === 'external'
-    ? contacts.map(p => p.id)
-    : directory.filter(p => p.jobFunction === curriculum.jobFunction).map(p => p.id);
-  const learners = learnersFor(curriculum, enrollments);
-  const learnerIndex = new Map(learners.map(l => [l.id, l]));
-  const team = roster.map(id => ({
-    person: personRecord(id, dirIndex, contactIndex, orgIndex),
-    record: learnerIndex.get(id) || null,
-  }));
-  const completeCount = team.filter(x => x.record?.complete).length;
-
-  return (
-    <>
-      {/* A detail view's band is identity and the way back — there is nothing
-          to filter when the record IS the selection. */}
-      <ModuleHeader
-        icon={GraduationCap}
-        module="learning"
-        accent={ACCENT}
-        title={curriculum.name}
-        subtitle={[
-          curriculum.summary,
-          `${totals.courses.length} courses`,
-          `${totals.lessons} lessons`,
-          fmtMinutes(totals.minutes),
-        ].filter(Boolean).join(' · ')}
-        actions={
-          <Button variant="outline" icon={ArrowLeft} onClick={() => navigate('learning', 'curricula')}>
-            All curricula
-          </Button>
-        }
-      />
-
-      <PageBody width="max-w-6xl">
-        <div className="space-y-5">
-          {/* The @container lives on the CARD, never on the grid that queries it —
-              an element cannot answer its own container query. */}
-          <Card className={cx(DENSITY.cardPad, 'flex items-start gap-3 @container')}>
-            <span className={cx('w-1 self-stretch min-h-16 rounded-full flex-shrink-0', c.rail)} />
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <StatusPill status={curriculum.status} />
-                <Chip accent={AUDIENCE_HUE[curriculum.audience]}>{AUDIENCE_LABEL[curriculum.audience]}</Chip>
-                {curriculum.certificate && (
-                  <Chip accent={ENTITIES.certificate.hue} icon={Award}>{curriculum.certificateName}</Chip>
-                )}
-              </div>
-              <div className="mt-3 grid grid-cols-2 gap-3 @xl:grid-cols-6">
-                <Fact label="Job function" value={jf?.label || '—'} hint={jf?.description} />
-                <Fact label="Courses" value={totals.courses.length} />
-                <Fact label="Modules" value={totals.modules} />
-                <Fact label="Lessons" value={totals.lessons} hint={`${distinct} distinct atoms`} />
-                <Fact label="Est. time" value={fmtMinutes(totals.minutes)} />
-                <Fact label="Target" value={`${curriculum.targetDays} days`} hint="for a new starter" />
-              </div>
-            </div>
-          </Card>
-
-          <Banner accent="blue" icon={Repeat2}>
-            {helpLive} of the {distinct} distinct atoms in this curriculum are live help-centre content right now.
-          </Banner>
-
-          {externalCourses.length > 0 && (
-            <Banner accent="amber" icon={Info}>
-              <ChipGroup accent="green" icon={BookMarked} max={2} items={externalCourses} render={(x) => x.title} /> is an
-              external academy course inside an internal curriculum.
-            </Banner>
-          )}
-
-          <Section
-            title="The programme"
-            action={
-              <div className="relative">
-                <Button variant="soft" accent="indigo" size="sm" icon={Plus} onClick={() => setAddOpen(v => !v)}>
-                  Add course
-                </Button>
-                <Menu open={addOpen} onClose={() => setAddOpen(false)} align="right" width="w-72">
-                  <MenuLabel>Courses not yet in this curriculum</MenuLabel>
-                  {[...courseIndex.values()].filter(x => !(curriculum.courseIds || []).includes(x.id)).map(x => (
-                    <MenuItem key={x.id} icon={BookMarked} accent="indigo"
-                      label={shortTitle(x.title)}
-                      hint={`${lessonCount(x)} lessons · ${AUDIENCE_LABEL[x.audience]}`}
-                      onClick={() => {
-                        patchIn('curricula', curriculum.id, { courseIds: [...(curriculum.courseIds || []), x.id] });
-                        setAddOpen(false);
-                      }} />
-                  ))}
-                </Menu>
-              </div>
-            }
-          >
-            <div className={DENSITY.rowGap}>
-              {totals.courses.map((course, i) => (
-                <CurriculumCourseRow key={course.id} index={i} course={course} curriculum={curriculum} kb={kb}
-                  enrollments={enrollments} />
-              ))}
-              {!totals.courses.length && (
-                <EmptyState icon={BookMarked} title="No courses in this curriculum yet"
-                  hint="Add one from the menu above." />
-              )}
-            </div>
-          </Section>
-
-          <Section title="Coverage">
-            <CoverageMatrix curriculum={curriculum} courses={totals.courses} />
-          </Section>
-
-          <Section
-            title="Team readiness"
-            hint={curriculum.audience === 'external'
-              ? `${plural(team.length, 'customer contact', 'customer contacts')} in the academy roster`
-              : `${plural(team.length, 'person holds', 'people hold')} the ${jf?.label || 'role'} job function`}
-          >
-            <Card className={cx(DENSITY.cardPad, 'space-y-3 @container')}>
-              <div className="flex items-center gap-3 flex-wrap">
-                <Stat label="fully complete" value={`${team.length ? Math.round((completeCount / team.length) * 100) : 0}%`}
-                  accent="emerald" icon={ShieldCheck} active />
-                <Stat label="in progress" value={team.filter(x => x.record && !x.record.complete).length} accent="amber" />
-                <Stat label="not started" value={team.filter(x => !x.record).length} accent="gray" />
-                <Stat label="overdue" value={team.filter(x => x.record?.overdue).length} accent="red" />
-              </div>
-              <Divider />
-              <div className={DENSITY.rowGap}>
-                {team.map(({ person, record }) => (
-                  <TeamRow key={person.id} person={person} record={record} curriculum={curriculum}
-                    courseIndex={courseIndex} />
-                ))}
-              </div>
-            </Card>
-          </Section>
-        </div>
-      </PageBody>
-    </>
-  );
-}
-
-function CurriculumCourseRow({ index, course, curriculum, kb, enrollments }) {
   const { t } = useTheme();
-  const mins = minutesOf(course, kb);
-  const enrolled = enrollments.filter(e => e.courseId === course.id);
-  const passed = enrolled.filter(isDone).length;
+  const [open, setOpen] = useState(false);
+  const wrap = useRef(null);
+  /* A menu under a control near the foot of a card opens below the fold of the
+   * card's own scroll. Bring it into view, or the control appears to do nothing. */
+  useEffect(() => {
+    if (open) wrap.current?.querySelector('[role=menu]')?.scrollIntoView({ block: 'nearest' });
+  }, [open]);
   return (
-    <ListRow
-      accent={ENTITIES.course.hue}
-      icon={BookMarked}
-      title={`${index + 1}. ${course.title}`}
-      subtitle={`${(course.modules || []).length} modules · ${lessonCount(course)} lessons · ${fmtMinutes(mins)} · ${course.sequencing === 'linear' ? 'Linear' : 'Free navigation'}`}
-      onClick={() => navigate('learning', 'courses', course.id)}
-      meta={
-        <>
-          {course.audience !== curriculum.audience && <Chip accent={AUDIENCE_HUE[course.audience]}>{AUDIENCE_LABEL[course.audience]}</Chip>}
-          {course.certificate && <Chip accent={ENTITIES.certificate.hue} icon={Award}>Certificate</Chip>}
-          <span className={cx('text-xs tabular-nums', t.textMuted)}>{passed}/{enrolled.length} passed</span>
-          <StatusPill status={course.status} />
-        </>
-      }
-      actions={
-        <>
-          <IconButton icon={ArrowUp} label="Move up" onClick={(e) => { e.stopPropagation(); moveCourseInCurriculum(curriculum, course.id, -1); }} />
-          <IconButton icon={ArrowDown} label="Move down" onClick={(e) => { e.stopPropagation(); moveCourseInCurriculum(curriculum, course.id, 1); }} />
-          <IconButton icon={Trash2} label="Remove from curriculum" accent="red"
-            onClick={(e) => {
-              e.stopPropagation();
-              patchIn('curricula', curriculum.id, { courseIds: (curriculum.courseIds || []).filter(id => id !== course.id) });
-            }} />
-        </>
-      }
-    />
+    <div ref={wrap} className="relative flex-shrink-0">
+      <Button variant={variant} accent="indigo" module="library" size={size} icon={icon} onClick={() => setOpen(v => !v)}>
+        {label}
+      </Button>
+      <Menu open={open} onClose={() => setOpen(false)} align="right" side={side} width={width}
+        className={tall ? 'max-h-[28rem] overflow-auto' : 'max-h-72 overflow-auto'}>
+        <MenuLabel>{heading}</MenuLabel>
+        {options.map(o => (
+          <MenuItem key={o.id} icon={o.icon} accent="indigo" label={o.label} hint={o.hint}
+            onClick={() => { onPick(o.id); setOpen(false); }} />
+        ))}
+        {!options.length && <p className={cx('px-3 py-3 text-xs', t.textMuted)}>{empty}</p>}
+      </Menu>
+    </div>
   );
 }
 
-function moveCourseInCurriculum(curriculum, courseId, dir) {
-  const ids = [...(curriculum.courseIds || [])];
-  const i = ids.indexOf(courseId);
-  const target = i + dir;
-  if (i < 0 || target < 0 || target >= ids.length) return;
-  ids.splice(i, 1);
-  ids.splice(target, 0, courseId);
-  patchIn('curricula', curriculum.id, { courseIds: ids });
+function personOption(p) {
+  return { id: p.id, label: p.name, hint: joinDots([p.title, p.org]), icon: p.kind === 'contact' ? Building2 : User };
 }
 
-function CoverageMatrix({ curriculum, courses }) {
-  const { t, a } = useTheme();
-  const ok = a('emerald');
-  const competencies = curriculum.competencies || [];
-  const uncovered = competencies.filter(cmp => !(cmp.courseIds || []).some(id => courses.some(c => c.id === id)));
-
-  return (
-    <Card className="overflow-hidden">
-      <div className={cx(DENSITY.sectionPad, 'flex items-center justify-between gap-3 border-b', t.borderLight)}>
-        <div className="flex items-center gap-2 min-w-0">
-          <IconTile icon={Target} accent="indigo" size="sm" />
-          <span className={cx('text-sm font-medium', t.text)}>{competencies.length} competencies</span>
-        </div>
-        {uncovered.length
-          ? <Chip accent="red" icon={TriangleAlert}>{uncovered.length} not covered</Chip>
-          : <Chip accent="emerald" icon={CircleCheck}>Fully covered</Chip>}
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs min-w-[44rem]">
-          <thead>
-            <tr className={cx('border-b', t.border)}>
-              <th className={cx('px-3 py-2 font-semibold sticky left-0', t.textMuted, t.bgCard)}>Competency</th>
-              {courses.map(c => (
-                <th key={c.id} className={cx('px-3 py-2 font-semibold whitespace-nowrap', t.textMuted)}>
-                  {shortTitle(c.title)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {competencies.map(cmp => {
-              const covered = courses.filter(c => (cmp.courseIds || []).includes(c.id));
-              return (
-                <tr key={cmp.id} className={cx('border-b last:border-0', t.borderLight)}>
-                  <td className={cx('px-3 py-2 sticky left-0', t.bgCard)}>
-                    <span className={cx('flex items-center gap-1.5 font-medium', t.text)}>
-                      {cmp.label}
-                      {!covered.length && <Chip accent="red" icon={TriangleAlert}>no course covers this</Chip>}
-                    </span>
-                    <span className={cx('block text-[11px]', t.textMuted)}>{cmp.detail}</span>
-                  </td>
-                  {courses.map(c => {
-                    const hit = (cmp.courseIds || []).includes(c.id);
-                    return (
-                      <td key={c.id} className="px-3 py-2">
-                        {hit
-                          ? <span className={cx('inline-flex items-center justify-center w-5 h-5 rounded-full', ok.softStrong)}>
-                              <Check size={ICON.sm} className={ok.fg} />
-                            </span>
-                          : <span className={cx('text-xs', t.textMuted)}>·</span>}
-                      </td>
-                    );
-                  })}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </Card>
-  );
+function courseOption(c, kb) {
+  return {
+    id: c.id, label: c.title, icon: BookMarked,
+    hint: joinDots([plural(lessonCount(c), 'lesson', 'lessons'), fmtMinutes(minutesOf(c, kb)), AUDIENCE_LABEL[c.audience]]),
+  };
 }
 
-function TeamRow({ person, record, curriculum, courseIndex }) {
+/** A person, wherever one is listed: who they are, and that a customer is one. */
+function PersonLine({ person, size = 'md' }) {
   const { t } = useTheme();
-  const courses = (curriculum.courseIds || []).map(id => courseIndex.get(id)).filter(Boolean);
-  const enrolled = record?.enrollments || [];
-  const doneCourses = courses.filter(c => enrolled.some(e => e.courseId === c.id && isDone(e)));
-  const pct = courses.length ? Math.round((doneCourses.length / courses.length) * 100) : 0;
-  const missing = courses.filter(c => !enrolled.some(e => e.courseId === c.id));
-
   return (
-    <ListRow
-      accent={person.kind === 'contact' ? ENTITIES.contact.hue : ENTITIES.enrollment.hue}
-      icon={person.kind === 'contact' ? Building2 : User}
-      title={person.name}
-      subtitle={[person.title, person.org].filter(Boolean).join(' · ')}
-      alert={!!record?.overdue}
-      meta={
-        <>
-          <span className={cx('text-xs tabular-nums', t.textMuted)}>{doneCourses.length}/{courses.length}</span>
-          <span className="w-28 hidden @lg:block"><Meter value={pct} accent={pct === 100 ? 'emerald' : 'indigo'} /></span>
-          {record?.overdue && <StatusPill status="overdue" />}
-          {!record && <StatusPill status="not_started" />}
-          {record?.complete && <StatusPill status="passed" />}
-        </>
-      }
-      actions={
-        missing.length > 0 ? (
-          <Button variant="soft" accent="indigo" size="xs" icon={Plus}
-            onClick={() => assignCurriculum(person, curriculum, missing)}>
-            Assign {missing.length}
-          </Button>
-        ) : null
-      }
-    />
+    <span className="flex items-center gap-2 min-w-0">
+      <Avatar name={person.name} size={size} />
+      <span className="min-w-0">
+        <span className={cx('block text-sm font-medium truncate', t.text)}>{person.name}</span>
+        <span className={cx('block text-[11px] truncate', t.textMuted)}>
+          {joinDots([person.title, person.org]) || 'No title on record'}
+        </span>
+      </span>
+      {person.kind === 'contact' && <Chip accent={ENTITIES.contact.hue} icon={Building2}>Customer</Chip>}
+    </span>
   );
 }
 
-function assignCurriculum(person, curriculum, missingCourses) {
-  const due = new Date(NOW.getTime() + (curriculum.targetDays || 30) * 86400000).toISOString().slice(0, 10);
-  /* Assigned work has an author. Every seeded enrollment names one and the live
-   * writer used to leave it null, so the one record that could answer "who put
-   * this on me" was blank on exactly the rows a person could still ask about. */
-  const assignedById = getState().currentUser?.id || null;
-  for (const c of missingCourses) {
-    addTo('enrollments', {
-      id: uid('enr'),
-      learnerId: person.id,
-      learnerKind: person.kind === 'contact' ? 'contact' : 'employee',
-      courseId: c.id,
-      curriculumId: curriculum.id,
-      assignedById,
-      status: 'enrolled',
-      assignedAt: todayISO(),
-      startedAt: null,
-      dueAt: due,
-      completedAt: null,
-      completedLessonIds: [],
-      passedQuizIds: [],
-      currentLessonId: null,
-      score: null,
-      attempts: 0,
-      certified: false,
-      certificateId: null,
-    });
-  }
+/** Every panel of the Library wears the same band; only the menu's choice and
+ *  the list beneath it change. */
+function LibraryHeader({ menu, subtitle, primary, filterBar }) {
+  return (
+    <ModuleHeader module="library" icon={LibraryIcon} accent="blue" title="Library"
+      subtitle={subtitle} nav={menu} primary={primary} filterBar={filterBar} />
+  );
 }
 
 /* ==================================================================== *
- * COURSES — list
+ * THE THREE LISTS
+ *
+ * `Library.jsx` mounts one of these per menu choice and hands it the Library
+ * menu, which rides centred in the band as the only control that changes which
+ * list is showing. Each panel draws the whole page: the band, its own filter
+ * row, its list. Every row opens its record as a card over this page —
+ * `openCard`, never a change of address.
  * ==================================================================== */
 
-function CoursesList({ courses, kb, curricula, jobFunctions, enrollments, items, tabs }) {
+/* -------------------------------- COURSES -------------------------------- */
+
+export function CoursesPanel({ menu }) {
+  const db = useLearning();
+  const { courses, jobFunctions } = db;
   const [filters, setFilters] = useState({});
   const [query, setQuery] = useState('');
-  const [newCourse, setNewCourse] = useState(false);
+  const [creating, setCreating] = useState(false);
 
   const clearFilters = () => { setFilters({}); setQuery(''); };
 
   const needle = query.trim().toLowerCase();
-  const filtered = courses.filter(c => {
+  const shown = courses.filter(c => {
     if (!passes(filters.audience, c.audience)) return false;
     if (!passes(filters.jobFunction, c.jobFunction)) return false;
+    if (!passes(filters.status, c.status)) return false;
     if (!needle) return true;
     return `${c.title} ${c.summary}`.toLowerCase().includes(needle);
   });
 
+  /* Counts run over EVERY course, not the filtered view — options that
+   * reported the survivors of the filters already set would read as choices
+   * disappearing as you work. */
   const FILTER_DEFS = useMemo(() => {
     const byAudience = optionCounts(courses, c => c.audience);
     const byJf = optionCounts(courses, c => c.jobFunction);
+    const byStatus = optionCounts(courses, c => c.status);
     const usedJf = [...new Set(courses.map(c => c.jobFunction).filter(Boolean))];
     return [
       {
@@ -1131,6 +982,10 @@ function CoursesList({ courses, kb, curricula, jobFunctions, enrollments, items,
           count: byJf.get(id) || 0,
         })),
       },
+      {
+        id: 'status', label: 'Status', icon: CircleCheck,
+        options: PUBLICATION.map(o => ({ ...o, count: byStatus.get(o.value) || 0 })),
+      },
     ];
   }, [courses, jobFunctions]);
 
@@ -1144,71 +999,69 @@ function CoursesList({ courses, kb, curricula, jobFunctions, enrollments, items,
   }, [courses]);
 
   return (
-    <>
-      <ModuleHeader
-        icon={GraduationCap}
-        module="learning"
-        accent={ACCENT}
-        title="Learning"
-        subtitle={subsetLabel(filtered.length, courses.length,
-          `${courses.length} courses · ${atoms.distinct} distinct atoms in use · ${atoms.reused} of them in more than one place`)}
+    <div className="flex-1 flex flex-col overflow-hidden">
+      <LibraryHeader
+        menu={menu}
+        /* The subtitle tells the truth about what is on screen: the resting
+         * facts when nothing narrows the list, "2 of 9 shown" when it does. */
+        subtitle={subsetLabel(shown.length, courses.length,
+          `${plural(courses.length, 'course', 'courses')} · ${atoms.distinct} distinct atoms in use · ${atoms.reused} of them in more than one place`)}
         primary={
-          <Button variant="grad" module="learning" icon={Plus} onClick={() => setNewCourse(true)}>
+          <Button variant="grad" module="library" icon={Plus} onClick={() => setCreating(true)}>
             New course
           </Button>
         }
-        nav={tabs}
         filterBar={
-          <FilterBar
-            accent={ACCENT}
-            filters={FILTER_DEFS}
-            value={filters}
-            onChange={setFilters}
-            onClearAll={clearFilters}
-            search={
-              <ScopedSearch value={query} onChange={setQuery} scope={`${courses.length} courses`} accent={ACCENT} />
-            }
-          />
+          <FilterBar accent={ACCENT} filters={FILTER_DEFS} value={filters} onChange={setFilters} onClearAll={clearFilters}
+            search={<ScopedSearch value={query} onChange={setQuery} scope={plural(courses.length, 'course', 'courses')} accent={ACCENT} />} />
         }
       />
 
       <PageBody width="max-w-6xl">
-        <div className="space-y-4">
-          <div className={DENSITY.rowGap}>
-            {filtered.map(course => (
-              <CourseRow key={course.id} course={course} kb={kb} curricula={curricula}
-                jobFunctions={jobFunctions} enrollments={enrollments} items={items} courses={courses} />
-            ))}
-            {!filtered.length && (
-              <EmptyState icon={BookMarked} title="No courses match"
-                hint="Clearing a filter may bring courses back."
-                action={<Button variant="soft" accent={ACCENT} onClick={clearFilters}>Clear filters</Button>} />
-            )}
-          </div>
+        <div className={DENSITY.rowGap}>
+          {shown.map(course => <CourseRow key={course.id} db={db} course={course} />)}
+          {!shown.length && (
+            <EmptyState icon={BookMarked}
+              title={courses.length ? 'No courses match' : 'No courses yet'}
+              hint={courses.length ? 'Clearing a filter may bring courses back.' : 'A course is an ordered run of knowledge atoms. Start one with New course.'}
+              action={courses.length
+                ? <Button variant="soft" accent={ACCENT} onClick={clearFilters}>Clear filters</Button>
+                : undefined} />
+          )}
         </div>
       </PageBody>
 
-      <NewCourseModal open={newCourse} onClose={() => setNewCourse(false)} jobFunctions={jobFunctions} />
-    </>
+      <NewCourseModal open={creating} onClose={() => setCreating(false)} jobFunctions={jobFunctions} />
+    </div>
   );
 }
 
-function CourseRow({ course, kb, curricula, jobFunctions, enrollments, items, courses }) {
+function CourseRow({ db, course }) {
   const { t } = useTheme();
-  const stats = authorOnce(course, kb, items, courses);
-  const inCurricula = curricula.filter(c => (c.courseIds || []).includes(course.id));
-  const enrolled = enrollments.filter(e => e.courseId === course.id);
-  const jf = jobFunctions.find(j => j.id === course.jobFunction);
+  const stats = authorOnce(course, db.kb, db.items, db.courses);
+  const inCurricula = db.curricula.filter(c => (c.courseIds || []).includes(course.id));
+  const enrolled = db.enrollments.filter(e => e.courseId === course.id);
+  const mine = enrolled.find(e => e.learnerId === db.meId) || null;
+  const jf = db.jobFunctions.find(j => j.id === course.jobFunction);
 
   return (
     <ListRow
       accent={ENTITIES.course.hue}
       icon={BookMarked}
       title={course.title}
-      subtitle={`${(course.modules || []).length} modules · ${stats.total} lessons · ${fmtMinutes(minutesOf(course, kb))} · ${jf?.label || 'unassigned'}`}
-      onClick={() => navigate('learning', 'courses', course.id)}
+      subtitle={joinDots([
+        plural(stats.total, 'lesson', 'lessons'),
+        fmtMinutes(minutesOf(course, db.kb)),
+        jf?.label || 'No job function',
+      ])}
+      onClick={() => openCard('course', course.id)}
       meta={
         <>
+          {mine && (
+            <Chip accent="blue" icon={UserCheck} title="You are enrolled in this course">
+              You · {isDone(mine) ? 'finished' : `${progressOf(mine, course, db.reads)}%`}
+            </Chip>
+          )}
           <Chip accent="blue" icon={Repeat2} title="Lessons that are also live help-centre content">
             {stats.helpLive.length}/{stats.total} also help centre
           </Chip>
@@ -1229,931 +1082,6 @@ function CourseRow({ course, kb, curricula, jobFunctions, enrollments, items, co
   );
 }
 
-/* ==================================================================== *
- * COURSE BUILDER — two panes: outline left, editor right
- * ==================================================================== */
-
-function CourseBuilder({ course, courses, kb, knowledge, items, curricula, jobFunctions, enrollments, dirIndex }) {
-  const { t } = useTheme();
-  const [selection, setSelection] = useState({ kind: null, moduleId: null, lessonId: null });
-  const [collapsed, setCollapsed] = useState([]);
-  const [picker, setPicker] = useState(null);         // moduleId
-  const [questionFor, setQuestionFor] = useState(null); // moduleId
-  const [confirm, setConfirm] = useState(null);        // { kind, id, name }
-  const [preview, setPreview] = useState(null);        // { stepIndex }
-  const drag = useRef(null);
-
-  const stats = authorOnce(course, kb, items, courses);
-  const inCurricula = curricula.filter(c => (c.courseIds || []).includes(course.id));
-  const owner = dirIndex.get(course.ownerId);
-
-  const selectedModule = selection.moduleId ? (course.modules || []).find(m => m.id === selection.moduleId) : null;
-  const selectedAtom = selection.kind === 'lesson' ? kb.get(selection.lessonId) : null;
-
-  const onDropLesson = (toModuleId, toIndex) => {
-    const d = drag.current;
-    drag.current = null;
-    if (!d) return;
-    relocateLesson(course, d.moduleId, d.lessonId, toModuleId, toIndex);
-  };
-
-  return (
-    <>
-      {/* Identity and the way back. The builder edits ONE course, so there is
-          nothing here to search or filter. */}
-      <ModuleHeader
-        icon={BookMarked}
-        module="learning"
-        accent={ENTITIES.course.hue}
-        title={course.title}
-        subtitle={[
-          course.summary,
-          `${(course.modules || []).length} modules`,
-          `${stats.total} lessons`,
-          fmtMinutes(minutesOf(course, kb)),
-        ].filter(Boolean).join(' · ')}
-        actions={
-          <>
-            <Button variant="outline" icon={ArrowLeft} onClick={() => navigate('learning', 'courses')}>
-              All courses
-            </Button>
-            <Button variant="soft" accent="blue" icon={Eye} onClick={() => setPreview({ stepIndex: 0 })}>
-              Preview
-            </Button>
-            <IconButton icon={Trash2} label="Delete course" accent="red"
-              onClick={() => setConfirm({ kind: 'course', id: course.id, name: course.title })} />
-          </>
-        }
-      />
-
-      <PageBody width="max-w-7xl">
-        <div className="space-y-4">
-          <div className="flex items-center gap-2 flex-wrap">
-            <EntityTag kind="course" />
-            <StatusPill status={course.status} />
-            <Chip accent={AUDIENCE_HUE[course.audience]}>{AUDIENCE_LABEL[course.audience]}</Chip>
-            <span className={cx('text-[11px]', t.textMuted)}>v{course.version}</span>
-            {owner && <Chip accent="gray" icon={User}>{owner.name}</Chip>}
-            <ChipGroup accent="indigo" icon={GraduationCap} max={2} items={inCurricula} render={(x) => x.name}
-              empty={<Chip accent="amber" icon={CircleAlert}>Not in any curriculum</Chip>} />
-          </div>
-
-          {stats.unpublished.length > 0 && (
-            <Banner accent="amber" icon={TriangleAlert} title="Some lessons point at atoms that are not published">
-              <ChipGroup accent="amber" icon={BookOpen} max={3} items={stats.unpublished}
-                render={(id) => kb.get(id)?.title || id} />
-            </Banner>
-          )}
-
-          <div className="@container">
-            <div className="grid gap-3 items-start @4xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-              {/* ---------------- OUTLINE ---------------- */}
-              <Card className="overflow-hidden">
-                <div className={cx(DENSITY.sectionPad, 'flex items-center justify-between gap-2 border-b', t.borderLight)}>
-                  <div className="flex items-center gap-2 min-w-0">
-                    <IconTile icon={Layers} accent={ENTITIES.courseModule.hue} size="sm" />
-                    <div className="min-w-0">
-                      <p className={cx('text-sm font-medium', t.text)}>Outline</p>
-                      <p className={cx('text-[11px]', t.textMuted)}>
-                        {(course.modules || []).length} modules · {stats.total} lessons · {fmtMinutes(minutesOf(course, kb))}
-                      </p>
-                    </div>
-                  </div>
-                  <IconButton icon={Plus} label="Add module" accent="indigo"
-                    onClick={() => { const id = appendModule(course); setSelection({ kind: 'module', moduleId: id, lessonId: null }); }} />
-                </div>
-
-                <div className="p-2 space-y-2">
-                  {(course.modules || []).map((m, mi) => (
-                    <ModuleGroup
-                      key={m.id}
-                      course={course}
-                      module={m}
-                      index={mi}
-                      kb={kb}
-                      courses={courses}
-                      items={items}
-                      collapsed={collapsed.includes(m.id)}
-                      onToggle={() => setCollapsed(list => list.includes(m.id) ? list.filter(x => x !== m.id) : [...list, m.id])}
-                      selection={selection}
-                      onSelect={setSelection}
-                      onAddLesson={() => setPicker(m.id)}
-                      onDeleteModule={() => setConfirm({ kind: 'module', id: m.id, name: m.title })}
-                      drag={drag}
-                      onDropLesson={onDropLesson}
-                    />
-                  ))}
-                  {!(course.modules || []).length && (
-                    <EmptyState icon={Layers} title="No modules yet"
-                      action={<Button variant="solid" accent="indigo" size="sm" icon={Plus}
-                        onClick={() => appendModule(course)}>Add module</Button>} />
-                  )}
-                </div>
-
-                <div className={cx('px-3 py-2 border-t text-[11px]', t.borderLight, t.textMuted)}>
-                  Drag a lesson between modules, or use the arrows.
-                </div>
-              </Card>
-
-              {/* ---------------- EDITOR ----------------
-                  Its own container, so the field grids inside condense off the
-                  PANE's width rather than the whole builder's. */}
-              <div className="space-y-3 @container">
-                <AuthorOncePanel course={course} stats={stats} kb={kb} items={items} courses={courses} />
-
-                {selection.kind === 'lesson' && selectedAtom && (
-                  <LessonEditor
-                    course={course} atom={selectedAtom} moduleId={selection.moduleId}
-                    courses={courses} items={items} kb={kb}
-                    onClear={() => setSelection({ kind: null, moduleId: null, lessonId: null })}
-                    onPreview={() => {
-                      const steps = stepsOf(course);
-                      const i = steps.findIndex(s => s.kind === 'lesson' && s.lessonId === selectedAtom.id);
-                      setPreview({ stepIndex: Math.max(0, i) });
-                    }}
-                  />
-                )}
-
-                {selection.kind === 'module' && selectedModule && (
-                  <ModuleEditor
-                    course={course} module={selectedModule} kb={kb}
-                    onClear={() => setSelection({ kind: null, moduleId: null, lessonId: null })}
-                    onAddQuestion={() => setQuestionFor(selectedModule.id)}
-                  />
-                )}
-
-                {!selection.kind && (
-                  <CourseSettings course={course} kb={kb} jobFunctions={jobFunctions} enrollments={enrollments} />
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      </PageBody>
-
-      <LessonPicker
-        open={!!picker}
-        onClose={() => setPicker(null)}
-        course={course}
-        moduleId={picker}
-        knowledge={knowledge}
-        courses={courses}
-        items={items}
-      />
-
-      <QuestionModal
-        open={!!questionFor}
-        onClose={() => setQuestionFor(null)}
-        course={course}
-        moduleId={questionFor}
-      />
-
-      <ConfirmDelete
-        open={!!confirm}
-        name={confirm?.name || ''}
-        kind={confirm?.kind === 'course' ? 'course' : 'module'}
-        cascadeNote={confirm?.kind === 'course'
-          ? 'Enrollments on this course are deleted with it. The knowledge atoms it referenced are untouched.'
-          : 'The module and its quiz are removed. The knowledge atoms its lessons referenced are untouched.'}
-        onCancel={() => setConfirm(null)}
-        onConfirm={() => {
-          if (confirm.kind === 'course') {
-            for (const e of enrollments.filter(x => x.courseId === course.id)) removeFrom('enrollments', e.id);
-            removeFrom('courses', course.id);
-            navigate('learning', 'courses');
-          } else {
-            deleteModule(course, confirm.id);
-            setSelection({ kind: null, moduleId: null, lessonId: null });
-          }
-          setConfirm(null);
-        }}
-      />
-
-      {preview && (
-        <LessonPlayer
-          open
-          onClose={() => setPreview(null)}
-          course={course}
-          enrollment={null}
-          kb={kb}
-          startStepIndex={preview.stepIndex}
-        />
-      )}
-    </>
-  );
-}
-
-function ModuleGroup({
-  course, module, index, kb, courses, items, collapsed, onToggle, selection, onSelect,
-  onAddLesson, onDeleteModule, drag, onDropLesson,
-}) {
-  const { t, a } = useTheme();
-  const c = a(ENTITIES.courseModule.hue);
-  const mins = (module.lessonIds || []).reduce((n, id) => n + (kb.get(id)?.minutes || 0), 0);
-  const active = selection.kind === 'module' && selection.moduleId === module.id;
-
-  const onOver = (e) => { e.preventDefault(); };
-
-  return (
-    <div
-      className={cx('rounded-lg border', active ? cx(c.soft, c.borderStrong) : cx(t.bgCard, t.borderLight))}
-      onDragOver={onOver}
-      onDrop={(e) => { e.preventDefault(); onDropLesson(module.id, null); }}
-    >
-      <div className="flex items-center gap-1 px-2 py-1.5">
-        <IconButton
-          icon={collapsed ? ChevronRight : ChevronDown}
-          label={collapsed ? 'Expand module' : 'Collapse module'}
-          onClick={onToggle}
-        />
-        <button
-          onClick={() => onSelect({ kind: 'module', moduleId: module.id, lessonId: null })}
-          className="flex-1 min-w-0 text-left"
-        >
-          <span className={cx('block text-sm font-medium truncate', t.text)}>{index + 1}. {module.title}</span>
-          <span className={cx('block text-[11px] truncate', t.textMuted)}>
-            {(module.lessonIds || []).length} lessons · {fmtMinutes(mins)}{module.quiz ? ' · quiz' : ''}
-          </span>
-        </button>
-        {module.quiz && <ListChecks size={ICON.base} className={a(ENTITIES.quiz.hue).fg} />}
-        <IconButton icon={ArrowUp} label="Move module up" onClick={() => nudgeModule(course, module.id, -1)} />
-        <IconButton icon={ArrowDown} label="Move module down" onClick={() => nudgeModule(course, module.id, 1)} />
-        <IconButton icon={Trash2} label="Delete module" accent="red" onClick={onDeleteModule} />
-      </div>
-
-      {!collapsed && (
-        <div className="px-2 pb-2 space-y-1">
-          {(module.lessonIds || []).map((id, li) => (
-            <LessonRow
-              key={id}
-              course={course}
-              moduleId={module.id}
-              lessonId={id}
-              index={li}
-              atom={kb.get(id)}
-              courses={courses}
-              items={items}
-              selected={selection.kind === 'lesson' && selection.lessonId === id && selection.moduleId === module.id}
-              onSelect={() => onSelect({ kind: 'lesson', moduleId: module.id, lessonId: id })}
-              drag={drag}
-              onDropLesson={onDropLesson}
-            />
-          ))}
-          <button
-            onClick={onAddLesson}
-            className={cx('w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-dashed text-xs',
-              t.borderLight, t.textMuted, t.bgHover)}
-          >
-            <Plus size={ICON.sm} /> Add lesson from knowledge
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function LessonRow({ course, moduleId, lessonId, index, atom, courses, items, selected, onSelect, drag, onDropLesson }) {
-  const { t, a } = useTheme();
-  const c = a(ENTITIES.lesson.hue);
-  const meta = formatMeta(atom);
-  const usage = usageOf(lessonId, courses, items, course.id);
-  const reused = usage.courses.length + usage.items.length;
-  const prereqs = (course.lessonPrereqs || {})[lessonId] || [];
-
-  return (
-    <div
-      draggable
-      onDragStart={() => { drag.current = { moduleId, lessonId }; }}
-      onDragEnd={() => { drag.current = null; }}
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => { e.preventDefault(); e.stopPropagation(); onDropLesson(moduleId, index); }}
-      onClick={onSelect}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => { if (e.key === 'Enter') onSelect(); }}
-      className={cx('group flex items-center gap-1.5 px-1.5 py-1.5 rounded-lg border cursor-grab active:cursor-grabbing',
-        selected ? cx(c.soft, c.borderStrong) : cx('border-transparent', t.bgHover))}
-    >
-      <GripVertical size={ICON.sm} className={cx('flex-shrink-0', t.textMuted)} />
-      <span className={cx('w-1 self-stretch min-h-6 rounded-full flex-shrink-0', c.rail)} />
-      <meta.icon size={ICON.base} className={cx('flex-shrink-0', a(meta.hue).fg)} />
-      <div className="flex-1 min-w-0">
-        <span className={cx('block text-xs font-medium truncate', t.text)}>{atom?.title || lessonId}</span>
-        <span className={cx('flex items-center gap-1.5 text-[10px]', t.textMuted)}>
-          <span>{atom?.minutes || 0}m</span>
-          {atom?.check?.length > 0 && <span>· {atom.check.length} check</span>}
-          {prereqs.length > 0 && <span className="inline-flex items-center gap-0.5"><Lock size={9} />{prereqs.length}</span>}
-          {atom && atom.status !== 'published' && <span className={a('amber').fg}>· {atom.status}</span>}
-        </span>
-      </div>
-      {reused > 0 && (
-        <span title={`Also used in ${reused} other place${reused === 1 ? '' : 's'}`}
-          className={cx('flex-shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium',
-            a('blue').soft, a('blue').fgOnSoft)}>
-          <Repeat2 size={9} />{reused}
-        </span>
-      )}
-      <span className="flex items-center opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-        <IconButton icon={ArrowUp} label="Move up" size={ICON.sm}
-          onClick={(e) => { e.stopPropagation(); nudgeLesson(course, moduleId, lessonId, -1); }} />
-        <IconButton icon={ArrowDown} label="Move down" size={ICON.sm}
-          onClick={(e) => { e.stopPropagation(); nudgeLesson(course, moduleId, lessonId, 1); }} />
-        <IconButton icon={Trash2} label="Remove lesson" accent="red" size={ICON.sm}
-          onClick={(e) => { e.stopPropagation(); dropLesson(course, moduleId, lessonId); }} />
-      </span>
-    </div>
-  );
-}
-
-function AuthorOncePanel({ course, stats, kb, items, courses }) {
-  const { t, a } = useTheme();
-  const blue = a('blue');
-  const pct = stats.total ? Math.round((stats.helpLive.length / stats.total) * 100) : 0;
-
-  return (
-    <Card className="overflow-hidden">
-      <div className={cx(DENSITY.cardPad, 'flex items-start gap-3', blue.soft)}>
-        <IconTile icon={Repeat2} accent="blue" size="lg" />
-        <div className="flex-1 min-w-0">
-          <p className={cx('text-sm font-semibold', t.text)}>
-            {stats.helpLive.length} of {stats.total} lessons are also published help articles.
-          </p>
-          <div className="mt-2 max-w-xs"><Meter value={pct} accent="blue" /></div>
-        </div>
-      </div>
-      <div className={cx('grid grid-cols-2 @xl:grid-cols-4 divide-x border-t', t.divide, t.borderLight)}>
-        <div className="px-3 py-2">
-          <p className={cx('text-lg font-semibold tabular-nums', t.text)}>{stats.helpLive.length}</p>
-          <p className={cx('text-[11px]', t.textMuted)}>live help articles</p>
-        </div>
-        <div className="px-3 py-2">
-          <p className={cx('text-lg font-semibold tabular-nums', t.text)}>{stats.shared.length}</p>
-          <p className={cx('text-[11px]', t.textMuted)}>shared with other courses</p>
-        </div>
-        <div className="px-3 py-2">
-          <p className={cx('text-lg font-semibold tabular-nums', t.text)}>{stats.external.length}</p>
-          <p className={cx('text-[11px]', t.textMuted)}>customer-facing atoms</p>
-        </div>
-        <div className="px-3 py-2">
-          <p className={cx('text-lg font-semibold tabular-nums', t.text)}>{stats.unpublished.length}</p>
-          <p className={cx('text-[11px]', t.textMuted)}>not published yet</p>
-        </div>
-      </div>
-    </Card>
-  );
-}
-
-function CourseSettings({ course, kb, jobFunctions, enrollments }) {
-  const { t } = useTheme();
-  const mins = minutesOf(course, kb);
-  const enrolled = enrollments.filter(e => e.courseId === course.id);
-  const set = (patch) => patchIn('courses', course.id, { ...patch, updatedAt: nowISO() });
-
-  return (
-    <Panel icon={Settings2} accent="indigo" title="Course settings">
-      <div className={cx(DENSITY.cardPad, 'space-y-4')}>
-        <Field label="Title" required>
-          <Input accent="indigo" value={course.title} onChange={(e) => set({ title: e.target.value })} />
-        </Field>
-        <Field label="Summary">
-          <Textarea accent="indigo" rows={2} value={course.summary} onChange={(e) => set({ summary: e.target.value })} />
-        </Field>
-
-        <Field label="Audience">
-          <TileGroup
-            value={course.audience}
-            onChange={(v) => set({ audience: v })}
-            columns={2}
-            options={[
-              { value: 'internal', label: 'Internal staff', icon: User, accent: 'violet', hint: 'Northwind employees' },
-              { value: 'external', label: 'External customers', icon: Building2, accent: 'green', hint: 'Northwind Academy' },
-            ]}
-          />
-        </Field>
-
-        <div className="grid gap-3 @xl:grid-cols-2">
-          <Field label="Job function">
-            <Select accent="indigo" value={course.jobFunction || ''} onChange={(e) => set({ jobFunction: e.target.value })}
-              options={jobFunctions.map(j => ({ value: j.id, label: j.label }))} />
-          </Field>
-          <Field label="Status">
-            <Select accent="indigo" value={course.status} onChange={(e) => set({ status: e.target.value })}
-              options={[{ value: 'draft', label: 'Draft' }, { value: 'published', label: 'Published' }, { value: 'archived', label: 'Archived' }]} />
-          </Field>
-        </div>
-
-        <Field label="Estimated time">
-          <div className={cx('flex items-center gap-2 rounded-lg px-3 py-2 border', t.bgSubtle, t.borderLight)}>
-            <Clock size={ICON.base} className={t.textMuted} />
-            <span className={cx('text-sm font-medium tabular-nums', t.text)}>{fmtMinutes(mins)}</span>
-            <span className={cx('text-xs', t.textMuted)}>across {lessonCount(course)} lessons</span>
-          </div>
-        </Field>
-
-        <Field label="Sequencing">
-          <TileGroup
-            value={course.sequencing}
-            onChange={(v) => set({ sequencing: v })}
-            columns={2}
-            options={[
-              { value: 'linear', label: 'Linear', icon: ArrowRight, accent: 'indigo', hint: 'in order' },
-              { value: 'free', label: 'Free navigation', icon: Layers, accent: 'teal', hint: 'any order' },
-            ]}
-          />
-        </Field>
-
-        <div className="grid gap-3 @xl:grid-cols-2">
-          <Field label="Passing score">
-            <Input accent="indigo" type="number" min="0" max="100" value={course.passingScore}
-              onChange={(e) => set({ passingScore: Number(e.target.value) })} />
-          </Field>
-          <Field label="Certificate">
-            <div className="space-y-2">
-              <Toggle accent="amber" checked={!!course.certificate}
-                onChange={(v) => set({ certificate: v })}
-                label={course.certificate ? 'Issues a certificate' : 'No certificate'} />
-              {course.certificate && (
-                <Input accent="amber" value={course.certificateName || ''} placeholder="Certificate name"
-                  onChange={(e) => set({ certificateName: e.target.value })} />
-              )}
-            </div>
-          </Field>
-        </div>
-
-        <Banner accent="blue" icon={Info}>
-          {enrolled.length} people are enrolled.
-        </Banner>
-      </div>
-    </Panel>
-  );
-}
-
-function LessonEditor({ course, atom, moduleId, courses, items, kb, onClear, onPreview }) {
-  const { t, a } = useTheme();
-  const meta = formatMeta(atom);
-  const usage = usageOf(atom.id, courses, items, course.id);
-  const prereqs = (course.lessonPrereqs || {})[atom.id] || [];
-  const unmigrated = (atom.prerequisiteIds || [])
-    .filter(id => lessonIdsOf(course).includes(id) && !prereqs.includes(id));
-  const module = (course.modules || []).find(m => m.id === moduleId);
-  const before = [];
-  for (const m of course.modules || []) {
-    for (const id of m.lessonIds || []) {
-      if (id === atom.id) break;
-      before.push(id);
-    }
-    if ((m.lessonIds || []).includes(atom.id)) break;
-  }
-
-  return (
-    <Panel
-      icon={meta.icon}
-      accent={ENTITIES.lesson.hue}
-      title={atom.title}
-      subtitle={`Lesson in ${module?.title || 'this course'} · ${meta.label} · ${atom.minutes || 0} min`}
-      action={
-        <div className="flex items-center gap-1">
-          <Button variant="soft" accent="blue" size="xs" icon={Play} onClick={onPreview}>Play</Button>
-          <Button variant="outline" size="xs" icon={BookOpen}
-            onClick={() => navigate('knowledge', 'all', atom.id)}>Library</Button>
-          <IconButton icon={ChevronRight} label="Back to course settings" onClick={onClear} />
-        </div>
-      }
-    >
-      <div className={cx(DENSITY.cardPad, 'space-y-4')}>
-        <div className="grid grid-cols-2 gap-3 @xl:grid-cols-4">
-          <Fact label="Format" value={meta.label} />
-          <Fact label="Audience" value={AUDIENCE_LABEL[atom.audience]} />
-          <Fact label="Minutes" value={atom.minutes || 0} />
-          <Fact label="Status" value={atom.status} />
-        </div>
-
-        {atom.objective && (
-          <div>
-            <GroupLabel>Objective</GroupLabel>
-            <p className={cx('text-sm mt-1', t.textSecondary)}>{atom.objective}</p>
-          </div>
-        )}
-
-        <div>
-          <GroupLabel>Already in use</GroupLabel>
-          <div className="mt-1.5 space-y-1.5">
-            {usage.courses.length > 0 && (
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className={cx('text-xs', t.textMuted)}>Also in course</span>
-                <ChipGroup accent="indigo" icon={BookMarked} max={3} items={usage.courses} render={(x) => shortTitle(x.title)} />
-              </div>
-            )}
-            {usage.items.length > 0 && (
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className={cx('text-xs', t.textMuted)}>Also on catalog item</span>
-                <ChipGroup accent="emerald" icon={Package} max={3} items={usage.items} render={(x) => x.name} />
-              </div>
-            )}
-            {!usage.courses.length && !usage.items.length && (
-              <p className={cx('text-xs', t.textMuted)}>Only used here so far.</p>
-            )}
-          </div>
-        </div>
-
-        <Field label="Prerequisites" hint="Lessons earlier in this course that must be finished first.">
-          <div className="space-y-1.5">
-            {before.length === 0 && <p className={cx('text-xs', t.textMuted)}>Nothing precedes this lesson in the outline.</p>}
-            {/* The gate reads THIS list and nothing else. The atom's own
-                `prerequisiteIds` is the older, course-blind key and is
-                consulted nowhere — where it names a lesson this course also
-                carries, the placement has to say so itself. */}
-            {unmigrated.length > 0 && (
-              <p className={cx('text-[11px]', t.textMuted)}>
-                On the atom, not on this placement: {unmigrated.map(id => kb.get(id)?.title || id).join(', ')}
-              </p>
-            )}
-            {before.map(id => (
-              <Checkbox
-                key={id}
-                accent="blue"
-                checked={prereqs.includes(id)}
-                onChange={(v) => setPrereqs(course, atom.id, v ? [...prereqs, id] : prereqs.filter(x => x !== id))}
-                label={kb.get(id)?.title || id}
-                hint={`${kb.get(id)?.minutes || 0} min · ${formatMeta(kb.get(id)).label}`}
-              />
-            ))}
-          </div>
-        </Field>
-
-        <div>
-          <div className="flex items-center justify-between gap-2">
-            <GroupLabel>Knowledge check on the atom</GroupLabel>
-            <Chip accent={ENTITIES.quiz.hue} icon={ListChecks}>{(atom.check || []).length} questions</Chip>
-          </div>
-          {(atom.check || []).length === 0 ? (
-            <p className={cx('text-xs mt-1', t.textMuted)}>This atom carries no check.</p>
-          ) : (
-            <div className="mt-2 space-y-2">
-              {atom.check.map(q => <QuestionCard key={q.id} question={q} />)}
-            </div>
-          )}
-        </div>
-      </div>
-    </Panel>
-  );
-}
-
-function QuestionCard({ question, onRemove }) {
-  const { t, a } = useTheme();
-  const amber = a(ENTITIES.quiz.hue);
-  const ok = a('emerald');
-  return (
-    <div className={cx('rounded-lg border p-2.5', t.bgSubtle, t.borderLight)}>
-      <div className="flex items-start gap-2">
-        <ListChecks size={ICON.base} className={cx('mt-0.5 flex-shrink-0', amber.fg)} />
-        <div className="flex-1 min-w-0">
-          <p className={cx('text-xs font-medium', t.text)}>{question.prompt}</p>
-          <ul className="mt-1 space-y-0.5">
-            {(question.options || []).map(o => (
-              <li key={o.id} className={cx('text-[11px] flex items-center gap-1.5', o.correct ? ok.fg : t.textMuted)}>
-                {o.correct ? <Check size={10} /> : <span className="w-2.5" />}
-                {o.label}
-              </li>
-            ))}
-          </ul>
-          {question.explanation && <p className={cx('text-[11px] mt-1 italic', t.textMuted)}>{question.explanation}</p>}
-        </div>
-        <Chip accent="gray">{question.type}</Chip>
-        {onRemove && <IconButton icon={Trash2} label="Remove question" accent="red" size={ICON.sm} onClick={onRemove} />}
-      </div>
-    </div>
-  );
-}
-
-function ModuleEditor({ course, module, kb, onClear, onAddQuestion }) {
-  const { t } = useTheme();
-  const mins = (module.lessonIds || []).reduce((n, id) => n + (kb.get(id)?.minutes || 0), 0);
-
-  return (
-    <Panel
-      icon={Layers}
-      accent={ENTITIES.courseModule.hue}
-      title={module.title}
-      subtitle={`${(module.lessonIds || []).length} lessons · ${fmtMinutes(mins)}`}
-      action={<IconButton icon={ChevronRight} label="Back to course settings" onClick={onClear} />}
-    >
-      <div className={cx(DENSITY.cardPad, 'space-y-4')}>
-        <Field label="Module title" required>
-          <Input accent="indigo" value={module.title}
-            onChange={(e) => mapModules(course, module.id, m => ({ ...m, title: e.target.value }))} />
-        </Field>
-        <Field label="Summary" hint="One line on what this module gets the learner to.">
-          <Textarea accent="indigo" rows={2} value={module.summary || ''}
-            onChange={(e) => mapModules(course, module.id, m => ({ ...m, summary: e.target.value }))} />
-        </Field>
-
-        <div>
-          <GroupLabel>Lessons in order</GroupLabel>
-          <div className="mt-1.5 space-y-1">
-            {(module.lessonIds || []).map((id, i) => {
-              const atom = kb.get(id);
-              const meta = formatMeta(atom);
-              return (
-                <div key={id} className={cx('flex items-center gap-2 px-2 py-1.5 rounded-lg border', t.bgCard, t.borderLight)}>
-                  <span className={cx('text-[11px] tabular-nums w-4', t.textMuted)}>{i + 1}</span>
-                  <meta.icon size={ICON.sm} className={t.textMuted} />
-                  <span className={cx('flex-1 text-xs truncate', t.text)}>{atom?.title || id}</span>
-                  <span className={cx('text-[11px]', t.textMuted)}>{atom?.minutes || 0}m</span>
-                </div>
-              );
-            })}
-            {!(module.lessonIds || []).length && (
-              <p className={cx('text-xs', t.textMuted)}>Empty module — add a lesson from the outline.</p>
-            )}
-          </div>
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between gap-2 mb-1.5">
-            <GroupLabel>Module quiz</GroupLabel>
-            <Toggle
-              accent="amber"
-              checked={!!module.quiz}
-              onChange={(v) => setModuleQuiz(course, module.id, v
-                ? { id: uid('quiz'), title: `${module.title} check`, passingScore: course.passingScore, questions: [] }
-                : null)}
-              label={module.quiz ? 'On' : 'Off'}
-            />
-          </div>
-          {module.quiz && (
-            <div className="space-y-2">
-              <div className="grid gap-2 @xl:grid-cols-2">
-                <Field label="Quiz title">
-                  <Input accent="amber" value={module.quiz.title}
-                    onChange={(e) => setModuleQuiz(course, module.id, { ...module.quiz, title: e.target.value })} />
-                </Field>
-                <Field label="Passing score" hint={`Course default is ${course.passingScore}%`}>
-                  <Input accent="amber" type="number" min="0" max="100" value={module.quiz.passingScore}
-                    onChange={(e) => setModuleQuiz(course, module.id, { ...module.quiz, passingScore: Number(e.target.value) })} />
-                </Field>
-              </div>
-              {(module.quiz.questions || []).map(q => (
-                <QuestionCard key={q.id} question={q}
-                  onRemove={() => setModuleQuiz(course, module.id, {
-                    ...module.quiz,
-                    questions: module.quiz.questions.filter(x => x.id !== q.id),
-                  })} />
-              ))}
-              <Button variant="soft" accent="amber" size="sm" icon={Plus} onClick={onAddQuestion}>Add question</Button>
-            </div>
-          )}
-        </div>
-      </div>
-    </Panel>
-  );
-}
-
-/* ==================================================================== *
- * Lesson picker — the reuse surface
- * ==================================================================== */
-
-function LessonPicker({ open, onClose, course, moduleId, knowledge, courses, items }) {
-  const { t, a } = useTheme();
-  const [q, setQ] = useState('');
-  const [format, setFormat] = useState('all');
-  const [audience, setAudience] = useState('all');
-  const [picked, setPicked] = useState([]);
-
-  useEffect(() => { if (open) { setPicked([]); setQ(''); } }, [open, moduleId]);
-
-  const already = new Set(lessonIdsOf(course));
-  const rows = (knowledge || []).filter(k => {
-    if (format !== 'all' && k.format !== format) return false;
-    if (audience !== 'all' && k.audience !== audience && k.audience !== 'both') return false;
-    if (q) {
-      const hay = `${k.title} ${k.summary} ${(k.tags || []).join(' ')}`.toLowerCase();
-      if (!hay.includes(q.toLowerCase())) return false;
-    }
-    return true;
-  });
-
-  const totalMinutes = picked.reduce((n, id) => n + ((knowledge.find(k => k.id === id)?.minutes) || 0), 0);
-
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      accent={ENTITIES.lesson.hue}
-      size="modalLg"
-      icon={BookOpen}
-      title="Add lessons from knowledge"
-      footer={
-        <>
-          <span className={cx('text-sm', t.textMuted)}>
-            {picked.length} selected · {fmtMinutes(totalMinutes)} added to the course estimate
-          </span>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button variant="solid" accent="indigo" icon={Plus} disabled={!picked.length}
-              onClick={() => { addLessonsTo(course, moduleId, picked); onClose(); }}>
-              Add {picked.length || ''} lesson{picked.length === 1 ? '' : 's'}
-            </Button>
-          </div>
-        </>
-      }
-    >
-      <div className="space-y-3">
-        <div className="flex items-center gap-2 flex-wrap">
-          <SearchInput value={q} onChange={setQ} placeholder="Search titles, summaries and tags…" accent="blue" width="w-64" />
-          <SubTabs value={format} onChange={setFormat} items={[
-            { value: 'all', label: 'All', accent: 'blue' },
-            { value: 'guide', label: 'Guides', icon: Layers, accent: 'purple' },
-            { value: 'article', label: 'Articles', icon: BookOpen, accent: 'blue' },
-          ]} />
-          <SubTabs value={audience} onChange={setAudience} items={[
-            { value: 'all', label: 'Any audience', accent: 'gray' },
-            { value: 'internal', label: 'Internal', icon: User, accent: 'violet' },
-            { value: 'external', label: 'Customer', icon: Building2, accent: 'green' },
-          ]} />
-        </div>
-
-        <div className={DENSITY.rowGap}>
-          {rows.map(k => (
-            <PickerRow
-              key={k.id}
-              atom={k}
-              inCourse={already.has(k.id)}
-              picked={picked.includes(k.id)}
-              onToggle={() => setPicked(list => list.includes(k.id) ? list.filter(x => x !== k.id) : [...list, k.id])}
-              usage={usageOf(k.id, courses, items, course.id)}
-            />
-          ))}
-          {!rows.length && <EmptyState icon={BookOpen} title="No atoms match" hint="Widen the filters." />}
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
-function PickerRow({ atom, inCourse, picked, onToggle, usage }) {
-  const { t, a } = useTheme();
-  const meta = formatMeta(atom);
-  const c = a(ENTITIES.lesson.hue);
-
-  return (
-    <div
-      onClick={() => !inCourse && onToggle()}
-      role="button"
-      tabIndex={inCourse ? -1 : 0}
-      onKeyDown={(e) => { if (e.key === 'Enter' && !inCourse) onToggle(); }}
-      className={cx('flex items-start gap-3 rounded-lg border', DENSITY.rowPad,
-        inCourse ? cx(t.bgSubtle, t.borderLight, 'opacity-70')
-          : picked ? cx(c.soft, c.borderStrong, 'cursor-pointer')
-            : cx(t.bgCard, t.borderLight, t.bgHover, 'cursor-pointer'))}
-    >
-      {/* stopPropagation so the checkbox and the row do not both toggle. */}
-      <span className="mt-0.5" onClick={(e) => e.stopPropagation()}>
-        <Checkbox accent="blue" checked={picked || inCourse} onChange={() => !inCourse && onToggle()} />
-      </span>
-      <meta.icon size={ICON.md} className={cx('flex-shrink-0 mt-0.5', a(meta.hue).fg)} />
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className={cx('text-sm font-medium', t.text)}>{atom.title}</span>
-          <Chip accent={meta.hue}>{meta.label}</Chip>
-          <Chip accent={AUDIENCE_HUE[atom.audience]}>{AUDIENCE_LABEL[atom.audience]}</Chip>
-          <span className={cx('text-xs tabular-nums', t.textMuted)}>{atom.minutes || 0} min</span>
-          {atom.status !== 'published' && <StatusPill status={atom.status} />}
-          {(atom.check || []).length > 0 && (
-            <Chip accent={ENTITIES.quiz.hue} icon={ListChecks}>{atom.check.length} check</Chip>
-          )}
-        </div>
-        <p className={cx('text-xs mt-0.5', t.textMuted)}>{atom.summary}</p>
-        <div className="mt-1 flex items-center gap-2 flex-wrap">
-          {usage.courses.length > 0 && (
-            <ChipGroup accent="indigo" icon={BookMarked} max={2} items={usage.courses}
-              render={(x) => `also in ${shortTitle(x.title)}`} />
-          )}
-          {usage.items.length > 0 && (
-            <ChipGroup accent="emerald" icon={Package} max={2} items={usage.items}
-              render={(x) => `also on ${x.name}`} />
-          )}
-          {inCourse && <Chip accent="gray" icon={Check}>Already in this course</Chip>}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ==================================================================== *
- * Add a question to a module quiz
- * ==================================================================== */
-
-function QuestionModal({ open, onClose, course, moduleId }) {
-  const { t } = useTheme();
-  const [type, setType] = useState('single');
-  const [prompt, setPrompt] = useState('');
-  const [options, setOptions] = useState([
-    { id: 'o1', label: '', correct: true },
-    { id: 'o2', label: '', correct: false },
-    { id: 'o3', label: '', correct: false },
-  ]);
-  const [explanation, setExplanation] = useState('');
-  const [boolCorrect, setBoolCorrect] = useState('o1');
-
-  useEffect(() => {
-    if (!open) return;
-    setType('single'); setPrompt(''); setExplanation(''); setBoolCorrect('o1');
-    setOptions([{ id: 'o1', label: '', correct: true }, { id: 'o2', label: '', correct: false }, { id: 'o3', label: '', correct: false }]);
-  }, [open, moduleId]);
-
-  const module = (course.modules || []).find(m => m.id === moduleId);
-  const boolOptions = [
-    { id: 'o1', label: 'True', correct: boolCorrect === 'o1' },
-    { id: 'o2', label: 'False', correct: boolCorrect === 'o2' },
-  ];
-  const effective = type === 'boolean' ? boolOptions : options;
-  const valid = prompt.trim() && effective.some(o => o.correct) && effective.every(o => o.label.trim());
-
-  const commit = () => {
-    if (!module?.quiz || !valid) return;
-    setModuleQuiz(course, moduleId, {
-      ...module.quiz,
-      questions: [...(module.quiz.questions || []), {
-        id: uid('q'), type, prompt: prompt.trim(), options: effective, explanation: explanation.trim() || undefined,
-      }],
-    });
-    onClose();
-  };
-
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      accent={ENTITIES.quiz.hue}
-      size="modalMd"
-      icon={ListChecks}
-      title="Add a quiz question"
-      subtitle={module ? `${module.title} · ${(module.quiz?.questions || []).length} questions so far` : ''}
-      footer={
-        <>
-          <span className={cx('text-xs', t.textMuted)}>Mark at least one option correct.</span>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button variant="solid" accent="amber" icon={Check} disabled={!valid} onClick={commit}>Add question</Button>
-          </div>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        <Field label="Question type">
-          <TileGroup
-            value={type} onChange={setType} columns={3} accent="amber"
-            options={[
-              { value: 'single', label: 'Single choice', icon: CircleCheck },
-              { value: 'multi', label: 'Multiple', icon: ListChecks },
-              { value: 'boolean', label: 'True / false', icon: Check },
-            ]}
-          />
-        </Field>
-        <Field label="Prompt" required>
-          <Textarea accent="amber" rows={2} value={prompt} onChange={(e) => setPrompt(e.target.value)}
-            placeholder="A customer pastes a live API key into a ticket. What do you do first?" />
-        </Field>
-        {type !== 'boolean' && (
-          <Field label="Options" hint="Tick the correct answer or answers.">
-            <div className="space-y-2">
-              {options.map((o, i) => (
-                <div key={o.id} className="flex items-center gap-2">
-                  <Checkbox accent="amber" checked={o.correct}
-                    onChange={(v) => setOptions(list => list.map((x, xi) => {
-                      if (xi !== i) return type === 'single' ? { ...x, correct: false } : x;
-                      return { ...x, correct: v };
-                    }))} />
-                  <Input accent="amber" value={o.label} placeholder={`Option ${i + 1}`}
-                    onChange={(e) => setOptions(list => list.map((x, xi) => xi === i ? { ...x, label: e.target.value } : x))} />
-                </div>
-              ))}
-              <Button variant="ghost" size="xs" icon={Plus}
-                onClick={() => setOptions(list => [...list, { id: `o${list.length + 1}`, label: '', correct: false }])}>
-                Add option
-              </Button>
-            </div>
-          </Field>
-        )}
-        {type === 'boolean' && (
-          <Field label="Correct answer">
-            <TileGroup
-              value={boolCorrect}
-              onChange={setBoolCorrect}
-              columns={2} accent="amber"
-              options={[{ value: 'o1', label: 'True', icon: Check }, { value: 'o2', label: 'False', icon: CircleAlert }]}
-            />
-          </Field>
-        )}
-        <Field label="Explanation" hint="Shown after the learner answers.">
-          <Textarea accent="amber" rows={2} value={explanation} onChange={(e) => setExplanation(e.target.value)} />
-        </Field>
-      </div>
-    </Modal>
-  );
-}
-
 function NewCourseModal({ open, onClose, jobFunctions }) {
   const { t } = useTheme();
   const [title, setTitle] = useState('');
@@ -2171,13 +1099,17 @@ function NewCourseModal({ open, onClose, jobFunctions }) {
     const id = uid('crs');
     addTo('courses', {
       id, title: title.trim() || 'Untitled course', summary: summary.trim(),
-      audience, jobFunction: jf, status: 'draft', ownerId: null, version: '0.1',
+      audience, jobFunction: jf, status: 'draft', ownerId: getState().currentUser?.id || null, version: '0.1',
       updatedAt: nowISO(), sequencing: 'linear', passingScore: 80,
       certificate: false, lessonPrereqs: {},
       modules: [{ id: uid('mod'), title: 'Module 1', summary: '', lessonIds: [], quiz: null }],
     });
     onClose();
-    navigate('learning', 'courses', id);
+    /* The new record opens the way every record does: as its card, over the
+     * list it now sits in — already in edit mode, because a course with no
+     * lessons has nothing to read yet. */
+    CARD_UI.set(`course:${id}`, { ui: { editing: true }, scrollTop: 0 });
+    openCard('course', id);
   };
 
   return (
@@ -2189,7 +1121,7 @@ function NewCourseModal({ open, onClose, jobFunctions }) {
           <span className={cx('text-xs', t.textMuted)}>Starts as a draft with one empty module.</span>
           <div className="flex gap-2">
             <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button variant="grad" module="learning" icon={Plus} disabled={!title.trim()} onClick={create}>Create course</Button>
+            <Button variant="grad" module="library" icon={Plus} disabled={!title.trim()} onClick={create}>Create course</Button>
           </div>
         </>
       }
@@ -2218,595 +1150,1280 @@ function NewCourseModal({ open, onClose, jobFunctions }) {
   );
 }
 
-/* ==================================================================== *
- * LEARNERS
- * ==================================================================== */
+/* ------------------------------- CURRICULA ------------------------------- */
 
-function Learners({
-  curricula, courses, courseIndex, kb, enrollments, lessonRecords, directory, contacts,
-  jobFunctions, dirIndex, contactIndex, orgIndex, tabs,
-}) {
-  const { t } = useTheme();
+export function CurriculaPanel({ menu }) {
+  const db = useLearning();
+  const { curricula, jobFunctions } = db;
   const [filters, setFilters] = useState({});
   const [query, setQuery] = useState('');
-  const [expanded, setExpanded] = useState(null);
+  const [creating, setCreating] = useState(false);
 
   const clearFilters = () => { setFilters({}); setQuery(''); };
 
-  const reads = useMemo(() => readsBy(lessonRecords), [lessonRecords]);
+  const needle = query.trim().toLowerCase();
+  const shown = curricula.filter(cur => {
+    if (!passes(filters.audience, cur.audience)) return false;
+    if (!passes(filters.jobFunction, cur.jobFunction)) return false;
+    if (!needle) return true;
+    return `${cur.name} ${cur.summary || ''}`.toLowerCase().includes(needle);
+  });
 
+  const FILTER_DEFS = useMemo(() => {
+    const byAudience = optionCounts(curricula, c => c.audience);
+    const byJf = optionCounts(curricula, c => c.jobFunction);
+    const usedJf = [...new Set(curricula.map(c => c.jobFunction).filter(Boolean))];
+    return [
+      {
+        id: 'audience', label: 'Audience', icon: Users,
+        options: AUDIENCE_OPTIONS.map(o => ({ ...o, count: byAudience.get(o.value) || 0 })),
+      },
+      {
+        id: 'jobFunction', label: 'Job function', icon: Target,
+        options: usedJf.map(id => ({
+          value: id,
+          label: jobFunctions.find(j => j.id === id)?.label || id,
+          count: byJf.get(id) || 0,
+        })),
+      },
+    ];
+  }, [curricula, jobFunctions]);
+
+  const courseCount = new Set(curricula.flatMap(c => c.courseIds || [])).size;
+
+  return (
+    <div className="flex-1 flex flex-col overflow-hidden">
+      <LibraryHeader
+        menu={menu}
+        subtitle={subsetLabel(shown.length, curricula.length,
+          `${plural(curricula.length, 'curriculum', 'curricula')} covering ${plural(courseCount, 'course', 'courses')}`)}
+        primary={
+          <Button variant="grad" module="library" icon={Plus} onClick={() => setCreating(true)}>
+            New curriculum
+          </Button>
+        }
+        filterBar={
+          <FilterBar accent={ACCENT} filters={FILTER_DEFS} value={filters} onChange={setFilters} onClearAll={clearFilters}
+            search={<ScopedSearch value={query} onChange={setQuery} scope={plural(curricula.length, 'curriculum', 'curricula')} accent={ACCENT} />} />
+        }
+      />
+
+      <PageBody width="max-w-6xl">
+        {shown.length === 0 ? (
+          <EmptyState icon={GraduationCap}
+            title={curricula.length ? 'No curricula match' : 'No curricula yet'}
+            hint={curricula.length ? 'Clearing a filter may bring curricula back.' : 'A curriculum is the courses one job function needs, in order.'}
+            action={curricula.length
+              ? <Button variant="soft" accent={ACCENT} onClick={clearFilters}>Clear filters</Button>
+              : undefined} />
+        ) : (
+          <div className="grid gap-3">
+            {shown.map(cur => <CurriculumTile key={cur.id} db={db} curriculum={cur} />)}
+          </div>
+        )}
+      </PageBody>
+
+      <NewCurriculumModal open={creating} onClose={() => setCreating(false)} jobFunctions={jobFunctions} />
+    </div>
+  );
+}
+
+/* The @container lives on the CARD, never on the grid that queries it — an
+ * element cannot answer its own container query. */
+function CurriculumTile({ db, curriculum }) {
+  const { t, a } = useTheme();
+  const c = a(ENTITIES.curriculum.hue);
+  const totals = curriculumTotals(curriculum, db.courseIndex, db.kb);
+  const jf = db.jobFunctions.find(j => j.id === curriculum.jobFunction);
+  /* The same people the card's Team readiness lists, so the tile and the card
+   * can never count two different teams. */
+  const team = rosterOf(curriculum, db);
+  const complete = team.filter(row => row.record?.complete).length;
+  const names = team.filter(row => row.record).map(row => row.person.name);
+
+  return (
+    <Card className="overflow-hidden @container">
+      <button
+        onClick={() => openCard('curriculum', curriculum.id)}
+        className={cx('w-full text-left flex items-start gap-3', DENSITY.cardPad, t.bgHover)}
+      >
+        <span className={cx('w-1 self-stretch min-h-12 rounded-full flex-shrink-0', c.rail)} />
+        <IconTile icon={GraduationCap} accent={ENTITIES.curriculum.hue} size="lg" />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className={cx('font-semibold', t.text)}>{curriculum.name}</h3>
+            <EntityTag kind="curriculum" />
+            <Chip accent={AUDIENCE_HUE[curriculum.audience]}>{AUDIENCE_LABEL[curriculum.audience]}</Chip>
+            {curriculum.certificate && <Chip accent={ENTITIES.certificate.hue} icon={Award}>{curriculum.certificateName}</Chip>}
+            {curriculum.status !== 'published' && <StatusPill status={curriculum.status} />}
+          </div>
+          <p className={cx('text-sm mt-1', t.textSecondary)}>{curriculum.summary}</p>
+
+          <div className="mt-2 flex items-center gap-2 flex-wrap">
+            <GroupLabel>In order</GroupLabel>
+            <ChipGroup accent="indigo" icon={BookMarked} max={3}
+              items={totals.courses} render={(x) => shortTitle(x.title)}
+              empty={<span className={cx('text-xs', t.textMuted)}>No courses yet</span>} />
+          </div>
+
+          <div className="mt-3 grid grid-cols-2 gap-3 @xl:grid-cols-4">
+            <Fact label="Teaches" value={jf?.label || '—'} hint={jf?.description} />
+            <Fact label="Lessons" value={totals.lessons} hint={`across ${plural(totals.courses.length, 'course', 'courses')}`} />
+            <Fact label="Est. time" value={fmtMinutes(totals.minutes)} hint={`target ${curriculum.targetDays} days`} />
+            <Fact label="Competencies" value={(curriculum.competencies || []).length} hint="covered by courses" />
+          </div>
+        </div>
+        <div className="hidden @2xl:flex flex-col items-end gap-2 w-40 flex-shrink-0">
+          <AvatarStack names={names} max={4} size="md" />
+          <Meter value={team.length ? (complete / team.length) * 100 : 0} accent="emerald" />
+          <span className={cx('text-[11px]', t.textMuted)}>{complete} of {team.length} complete</span>
+        </div>
+        <ChevronRight size={ICON.md} className={cx('flex-shrink-0 mt-1', t.textMuted)} />
+      </button>
+    </Card>
+  );
+}
+
+function NewCurriculumModal({ open, onClose, jobFunctions }) {
+  const { t } = useTheme();
+  const [name, setName] = useState('');
+  const [summary, setSummary] = useState('');
+  const [audience, setAudience] = useState('internal');
+  const [jf, setJf] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    setName(''); setSummary(''); setAudience('internal');
+    setJf(jobFunctions[0]?.id || '');
+  }, [open, jobFunctions]);
+
+  const create = () => {
+    const id = uid('cur');
+    addTo('curricula', {
+      id, name: name.trim() || 'Untitled curriculum', summary: summary.trim(),
+      /* The academy teaches customers, whatever job they hold. */
+      jobFunction: audience === 'external' ? 'customer' : jf,
+      audience, status: 'draft', ownerId: getState().currentUser?.id || null,
+      updatedAt: nowISO(), targetDays: 30, certificate: false, certificateName: '',
+      courseIds: [], note: null, competencies: [],
+    });
+    onClose();
+    CARD_UI.set(`curriculum:${id}`, { ui: { editing: true }, scrollTop: 0 });
+    openCard('curriculum', id);
+  };
+
+  return (
+    <Modal
+      open={open} onClose={onClose} accent={ENTITIES.curriculum.hue} size="modalMd" icon={GraduationCap}
+      title="New curriculum"
+      footer={
+        <>
+          <span className={cx('text-xs', t.textMuted)}>Starts as a draft. Its courses are added on its card.</span>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={onClose}>Cancel</Button>
+            <Button variant="grad" module="library" icon={Plus} disabled={!name.trim()} onClick={create}>Create curriculum</Button>
+          </div>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <Field label="Name" required>
+          <Input accent="indigo" value={name} onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Billing Specialist" />
+        </Field>
+        <Field label="Summary" hint="What somebody can be trusted with once they finish it.">
+          <Textarea accent="indigo" rows={2} value={summary} onChange={(e) => setSummary(e.target.value)} />
+        </Field>
+        <Field label="Who it is for">
+          <TileGroup value={audience} onChange={setAudience} columns={2}
+            options={[
+              { value: 'internal', label: 'Internal staff', icon: User, accent: 'violet', hint: 'one job function' },
+              { value: 'external', label: 'External customers', icon: Building2, accent: 'green', hint: 'the academy' },
+            ]} />
+        </Field>
+        {audience !== 'external' && (
+          <Field label="Job function">
+            <Select accent="indigo" value={jf} onChange={(e) => setJf(e.target.value)}
+              options={jobFunctions.filter(j => j.id !== 'customer').map(j => ({ value: j.id, label: j.label }))} />
+          </Field>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+/* -------------------------------- LEARNERS -------------------------------- */
+
+export function LearnersPanel({ menu }) {
+  const db = useLearning();
+  const { t } = useTheme();
+  const { curricula, courses, courseIndex, enrollments, reads, jobFunctions } = db;
+  const [filters, setFilters] = useState({});
+  const [query, setQuery] = useState('');
+
+  const clearFilters = () => { setFilters({}); setQuery(''); };
+
+  /* Everybody who CAN learn, not only those somebody has already enrolled: the
+   * employees and the customer contacts. A person with no course is who you
+   * enrol next, and a list that hides them cannot be used to do it. */
   const everyone = useMemo(() => {
     const byLearner = new Map();
     for (const e of enrollments) {
       if (!byLearner.has(e.learnerId)) byLearner.set(e.learnerId, []);
       byLearner.get(e.learnerId).push(e);
     }
-    return [...byLearner.entries()]
-      .map(([id, list]) => ({ person: personRecord(id, dirIndex, contactIndex, orgIndex), enrollments: list }))
-      .sort((a, b) => a.person.name.localeCompare(b.person.name));
-  }, [enrollments, dirIndex, contactIndex, orgIndex]);
+    const ids = [...db.directory.map(p => p.id), ...db.contacts.map(p => p.id)];
+    for (const id of byLearner.keys()) if (!ids.includes(id)) ids.push(id);
+    return ids
+      .map(id => {
+        const list = byLearner.get(id) || [];
+        const courseIds = [...new Set(list.map(e => e.courseId))];
+        return {
+          person: db.person(id),
+          enrollments: list,
+          courseIds,
+          curriculumIds: curricula.filter(c => (c.courseIds || []).some(x => courseIds.includes(x))).map(c => c.id),
+          states: progressStates(list, courseIndex, reads),
+        };
+      })
+      .sort((x, y) => x.person.name.localeCompare(y.person.name));
+  }, [db, enrollments, curricula, courseIndex, reads]);
 
   const needle = query.trim().toLowerCase();
   const rows = everyone.filter(r => {
     if (!passes(filters.jobFunction, r.person.jobFunction)) return false;
-    if (!passes(filters.course, r.enrollments.map(e => e.courseId))) return false;
-    if (!passes(filters.progress, progressStates(r.enrollments, courseIndex, reads))) return false;
+    if (!passes(filters.curriculum, r.curriculumIds)) return false;
+    if (!passes(filters.course, r.courseIds)) return false;
+    if (!passes(filters.progress, r.states)) return false;
     if (!needle) return true;
     return [r.person.name, r.person.title, r.person.org].filter(Boolean).join(' ').toLowerCase().includes(needle);
   });
 
   const FILTER_DEFS = useMemo(() => {
     const byJf = optionCounts(everyone, r => r.person.jobFunction);
-    const byCourse = optionCounts(everyone, r => [...new Set(r.enrollments.map(e => e.courseId))]);
-    const byProgress = optionCounts(everyone, r => progressStates(r.enrollments, courseIndex, reads));
+    const byCurriculum = optionCounts(everyone, r => r.curriculumIds);
+    const byCourse = optionCounts(everyone, r => r.courseIds);
+    const byProgress = optionCounts(everyone, r => r.states);
     return [
       {
-        id: 'jobFunction', label: 'Job function', icon: Target,
-        options: jobFunctions.map(j => ({ value: j.id, label: j.label, count: byJf.get(j.id) || 0 })),
+        id: 'progress', label: 'Progress', icon: CircleCheck,
+        options: PROGRESS_OPTIONS.map(o => ({ ...o, count: byProgress.get(o.value) || 0 })),
+      },
+      {
+        id: 'curriculum', label: 'Curriculum', icon: GraduationCap,
+        options: curricula.map(c => ({ value: c.id, label: c.name, count: byCurriculum.get(c.id) || 0 })),
       },
       {
         id: 'course', label: 'Course', icon: BookMarked,
         options: courses.map(c => ({ value: c.id, label: shortTitle(c.title), count: byCourse.get(c.id) || 0 })),
       },
       {
-        id: 'progress', label: 'Progress', icon: CircleCheck,
-        options: PROGRESS_OPTIONS.map(o => ({ ...o, count: byProgress.get(o.value) || 0 })),
+        id: 'jobFunction', label: 'Job function', icon: Target,
+        options: jobFunctions
+          .filter(j => byJf.get(j.id))
+          .map(j => ({ value: j.id, label: j.label, count: byJf.get(j.id) })),
       },
     ];
-  }, [everyone, jobFunctions, courses, courseIndex, reads]);
+  }, [everyone, jobFunctions, courses, curricula]);
 
-  const overdueCount = rows.reduce((n, r) => n + r.enrollments.filter(isOverdue).length, 0);
-  const certCount = rows.reduce((n, r) => n + r.enrollments.filter(e => e.certified).length, 0);
+  const enrolledCount = everyone.filter(r => r.enrollments.length).length;
+  const overdueCount = enrollments.filter(isOverdue).length;
+  const certCount = enrollments.filter(e => e.certified).length;
   /* The number the module exists to be able to state: lessons that count
-   * because somebody read the atom somewhere other than the course player. */
+   * because somebody read the atom somewhere other than a course. */
   const offCourse = rows.reduce((n, r) => n + r.enrollments.reduce((m, e) => {
     const by = creditOf(e, courseIndex.get(e.courseId), reads).bySource;
     return m + by.deflection + by.agent_context;
   }, 0), 0);
 
   return (
-    <>
-      <ModuleHeader
-        icon={GraduationCap}
-        module="learning"
-        accent={ACCENT}
-        title="Learning"
+    <div className="flex-1 flex flex-col overflow-hidden">
+      <LibraryHeader
+        menu={menu}
         subtitle={subsetLabel(rows.length, everyone.length,
-          `${plural(everyone.length, 'person', 'people')} with at least one enrollment · ${overdueCount} overdue · ${plural(certCount, 'certificate', 'certificates')} issued`)}
-        nav={tabs}
+          `${plural(everyone.length, 'person', 'people')} · ${enrolledCount} enrolled · ${overdueCount} overdue · ${plural(certCount, 'certificate', 'certificates')} issued`)}
         filterBar={
-          <FilterBar
-            accent={ACCENT}
-            filters={FILTER_DEFS}
-            value={filters}
-            onChange={setFilters}
-            onClearAll={clearFilters}
-            search={
-              <ScopedSearch value={query} onChange={setQuery} scope={`${everyone.length} learners`} accent={ACCENT} />
-            }
-          />
+          <FilterBar accent={ACCENT} filters={FILTER_DEFS} value={filters} onChange={setFilters} onClearAll={clearFilters}
+            search={<ScopedSearch value={query} onChange={setQuery} scope={plural(everyone.length, 'learner', 'learners')} accent={ACCENT} />} />
         }
       />
 
-      <PageBody width="max-w-7xl">
-        <div className="space-y-5 @container">
-      <Section title="Curriculum readiness">
-        <div className="grid gap-3 @2xl:grid-cols-3">
-          {curricula.map(cur => (
-            <RollupCard key={cur.id} curriculum={cur} courseIndex={courseIndex} enrollments={enrollments}
-              directory={directory} contacts={contacts} jobFunctions={jobFunctions} />
-          ))}
-        </div>
-      </Section>
-
-      <Section title="Learners" hint={`${plural(rows.length, 'person', 'people')} with at least one enrollment · ${overdueCount} overdue · ${plural(certCount, 'certificate', 'certificates')} issued · ${offCourse} lessons credited from a read outside a course`}>
-        <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm min-w-[52rem]">
-              <thead>
-                <tr className={cx('border-b', t.border)}>
-                  {['Learner', 'Enrolled in', 'Progress', 'Overdue', 'Last completion', ''].map(h => (
-                    <th key={h} className={cx('px-3 py-2 text-[11px] font-semibold uppercase tracking-wider', t.textMuted)}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(r => (
-                  <LearnerRows
-                    key={r.person.id}
-                    row={r}
-                    courseIndex={courseIndex}
-                    reads={reads}
-                    dirIndex={dirIndex}
-                    contactIndex={contactIndex}
-                    orgIndex={orgIndex}
-                    expanded={expanded === r.person.id}
-                    onToggle={() => setExpanded(x => x === r.person.id ? null : r.person.id)}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {!rows.length && (
-            <EmptyState icon={Users} title="Nobody matches"
-              hint="Clearing a filter may bring people back."
-              action={<Button variant="soft" accent={ACCENT} onClick={clearFilters}>Clear filters</Button>} />
-          )}
-        </Card>
-      </Section>
+      <PageBody width="max-w-6xl">
+        <div className="space-y-2">
+          <p className={cx('flex items-center gap-1.5 text-xs', t.textMuted)}>
+            <Repeat2 size={ICON.sm} className="flex-shrink-0" />
+            {offCourse} lessons on these people's courses are credited from a read outside a course — in the help centre, or beside a ticket.
+          </p>
+          <Card className="overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm min-w-[52rem]">
+                <thead>
+                  <tr className={cx('border-b', t.border)}>
+                    {['Learner', 'Enrolled in', 'Progress', 'Overdue', 'Last completion', ''].map(h => (
+                      <th key={h} className={cx('px-3 py-2 text-[11px] font-semibold uppercase tracking-wider', t.textMuted)}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map(r => <LearnerRow key={r.person.id} db={db} row={r} />)}
+                </tbody>
+              </table>
+            </div>
+            {!rows.length && (
+              <EmptyState icon={Users} title="Nobody matches"
+                hint="Clearing a filter may bring people back."
+                action={<Button variant="soft" accent={ACCENT} onClick={clearFilters}>Clear filters</Button>} />
+            )}
+          </Card>
         </div>
       </PageBody>
-    </>
+    </div>
   );
 }
 
-function RollupCard({ curriculum, courseIndex, enrollments, directory, contacts, jobFunctions }) {
-  const { t } = useTheme();
-  const jf = jobFunctions.find(j => j.id === curriculum.jobFunction);
-  const roster = curriculum.audience === 'external'
-    ? contacts
-    : directory.filter(p => p.jobFunction === curriculum.jobFunction);
-  const ids = curriculum.courseIds || [];
-  const learners = learnersFor(curriculum, enrollments);
-  const index = new Map(learners.map(l => [l.id, l]));
-  const complete = roster.filter(p => index.get(p.id)?.complete).length;
-  const started = roster.filter(p => index.get(p.id) && !index.get(p.id).complete).length;
-  const pct = roster.length ? Math.round((complete / roster.length) * 100) : 0;
-
-  return (
-    <Card className={cx(DENSITY.cardPad, 'space-y-2')}>
-      <div className="flex items-center gap-2 min-w-0">
-        <IconTile icon={GraduationCap} accent={ENTITIES.curriculum.hue} size="sm" />
-        <div className="min-w-0 flex-1">
-          <button onClick={() => navigate('learning', 'curricula', curriculum.id)}
-            className={cx('text-sm font-medium truncate block text-left hover:underline', t.text)}>
-            {curriculum.name}
-          </button>
-          <p className={cx('text-[11px] truncate', t.textMuted)}>
-            {jf?.label} · {plural(ids.length, 'course', 'courses')} · {plural(roster.length, 'person', 'people')}
-          </p>
-        </div>
-      </div>
-      <Meter value={pct} accent={pct >= 75 ? 'emerald' : pct >= 40 ? 'amber' : 'red'} />
-      <div className="flex items-center gap-2 flex-wrap">
-        <Chip accent="emerald" icon={ShieldCheck}>{complete} complete</Chip>
-        <Chip accent="amber">{started} in progress</Chip>
-        <Chip accent="gray">{Math.max(0, roster.length - complete - started)} not started</Chip>
-      </div>
-    </Card>
-  );
-}
-
-function LearnerRows({ row, courseIndex, reads, dirIndex, contactIndex, orgIndex, expanded, onToggle }) {
+function LearnerRow({ db, row }) {
   const { t } = useTheme();
   const { person, enrollments } = row;
-  const courses = enrollments.map(e => courseIndex.get(e.courseId)).filter(Boolean);
-  const pcts = enrollments.map(e => progressOf(e, courseIndex.get(e.courseId), reads));
-  const avg = pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : 0;
+  const courses = enrollments.map(e => db.courseIndex.get(e.courseId)).filter(Boolean);
+  const pcts = enrollments.map(e => progressOf(e, db.courseIndex.get(e.courseId), db.reads));
+  const avg = pcts.length ? Math.round(pcts.reduce((n, x) => n + x, 0) / pcts.length) : 0;
   const overdue = enrollments.filter(isOverdue);
   const lastDone = enrollments.filter(e => e.completedAt).map(e => e.completedAt).sort().pop();
+  const atomsRead = db.reads.get(person.id)?.size || 0;
+  const open = () => openCard('learner', person.id);
 
   return (
-    <>
-      <tr className={cx('border-b', t.borderLight, t.bgHover, 'cursor-pointer')} onClick={onToggle}>
-        <td className="px-3 py-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <Avatar name={person.name} size="md" />
-            <div className="min-w-0">
-              <span className={cx('block text-sm font-medium truncate', t.text)}>{person.name}</span>
-              <span className={cx('block text-[11px] truncate', t.textMuted)}>
-                {[person.title, person.org].filter(Boolean).join(' · ')}
-              </span>
-            </div>
-            {person.kind === 'contact' && <Chip accent={ENTITIES.contact.hue} icon={Building2}>Customer</Chip>}
-          </div>
-        </td>
-        <td className="px-3 py-2">
-          <ChipGroup accent="indigo" icon={BookMarked} max={2} items={courses} render={(c) => shortTitle(c.title)} />
-        </td>
-        <td className="px-3 py-2 w-40"><Meter value={avg} accent={avg === 100 ? 'emerald' : 'indigo'} /></td>
-        <td className="px-3 py-2">
-          {overdue.length ? <StatusPill status="overdue" /> : <span className={cx('text-xs', t.textMuted)}>—</span>}
-        </td>
-        <td className={cx('px-3 py-2 text-xs whitespace-nowrap', t.textSecondary)}>{fmtDate(lastDone)}</td>
-        <td className="px-3 py-2">
-          {expanded ? <ChevronDown size={ICON.base} className={t.textMuted} /> : <ChevronRight size={ICON.base} className={t.textMuted} />}
-        </td>
-      </tr>
-      {expanded && (
-        <tr className={cx('border-b', t.borderLight)}>
-          <td colSpan={6} className={cx('px-3 py-3', t.bgSubtle)}>
-            <div className={DENSITY.rowGap}>
-              {enrollments.map(e => {
-                const course = courseIndex.get(e.courseId);
-                if (!course) return null;
-                const credit = creditOf(e, course, reads);
-                const pct = progressOf(e, course, reads);
-                const due = daysFromNow(e.dueAt);
-                const assigner = e.assignedById
-                  ? personRecord(e.assignedById, dirIndex, contactIndex, orgIndex).name
-                  : null;
-                return (
-                  <ListRow
-                    key={e.id}
-                    accent={ENTITIES.enrollment.hue}
-                    icon={BookMarked}
-                    title={course.title}
-                    /* Where the credit came from, not just how much of it there
-                     * is: an atom read in the help centre counts toward the
-                     * course it is a lesson in, and the row has to say so. */
-                    subtitle={`${credit.credited.size} of ${credit.total} lessons · ${creditLine(credit)} · assigned ${fmtDate(e.assignedAt)}${assigner ? ` by ${assigner}` : ''}${e.dueAt ? ` · due ${fmtDate(e.dueAt)}` : ''}`}
-                    onClick={() => navigate('learning', 'courses', course.id)}
-                    meta={
-                      <>
-                        <span className="w-24"><Meter value={pct} accent={pct === 100 ? 'emerald' : 'indigo'} showValue={false} /></span>
-                        <span className={cx('text-xs tabular-nums w-9 text-right', t.textMuted)}>{pct}%</span>
-                        {e.score != null && <Chip accent="gray">{e.score}%</Chip>}
-                        {e.certified && <Chip accent={ENTITIES.certificate.hue} icon={Award}>{course.certificateName || 'Certified'}</Chip>}
-                        {isOverdue(e) && <Chip accent="red" icon={CalendarClock}>{Math.abs(due)}d late</Chip>}
-                        <StatusPill status={enrollmentStatus(e)} />
-                      </>
-                    }
-                  />
-                );
-              })}
-            </div>
-          </td>
-        </tr>
-      )}
-    </>
+    <tr
+      className={cx('border-b last:border-0 cursor-pointer', t.borderLight, t.bgHover)}
+      tabIndex={0}
+      onClick={open}
+      onKeyDown={(e) => { if (e.key === 'Enter') open(); }}
+    >
+      <td className="px-3 py-2"><PersonLine person={person} /></td>
+      <td className="px-3 py-2">
+        <ChipGroup accent="indigo" icon={BookMarked} max={2} items={courses} render={(c) => shortTitle(c.title)}
+          empty={
+            <span className={cx('text-xs', t.textMuted)}>
+              Not enrolled{atomsRead ? ` · ${plural(atomsRead, 'atom', 'atoms')} read anyway` : ''}
+            </span>
+          } />
+      </td>
+      <td className="px-3 py-2 w-40">
+        {enrollments.length
+          ? <Meter value={avg} accent={avg === 100 ? 'emerald' : 'indigo'} />
+          : <span className={cx('text-xs', t.textMuted)}>—</span>}
+      </td>
+      <td className="px-3 py-2">
+        {overdue.length ? <StatusPill status="overdue" /> : <span className={cx('text-xs', t.textMuted)}>—</span>}
+      </td>
+      <td className={cx('px-3 py-2 text-xs whitespace-nowrap', t.textSecondary)}>{fmtDate(lastDone)}</td>
+      <td className="px-3 py-2"><ChevronRight size={ICON.base} className={t.textMuted} /></td>
+    </tr>
   );
 }
 
 /* ==================================================================== *
- * MY LEARNING
+ * THE COURSE CARD
+ *
+ * List → pop-up card → scroll as needed, and the SAME card serves the author
+ * and the learner — the ticket card's anatomy, block for block:
+ *
+ *   header               the course, and what merely identifies it
+ *   1. WHERE IT STANDS   state, who it is for, the curricula it sits in (links)
+ *   2. YOUR PROGRESS     only when the signed-in person is enrolled: how far,
+ *                        credited from where, and Resume — which opens the
+ *                        next lesson
+ *   3. LESSONS           every lesson under its module heading. A lesson row
+ *                        opens THE ATOM's card. A module is a heading and is
+ *                        never a click; its quiz opens in place beneath it.
+ *   4. CHECKS AND        how the course closes and what it issues
+ *      CERTIFICATION
+ *   5. ENROLLED          who is on it and how far along, each a link to the
+ *                        learner; enrol one person, un-enrol one person
+ *   footer               when it last changed, and one action: Edit
+ *
+ * READ FIRST, EDIT IN PLACE. "Edit course" turns these same blocks into fields
+ * where they stand — the outline grows its arrows, its lesson picker and its
+ * question editor; block 4 becomes the settings. Nothing opens a second dialog
+ * except deleting the course, which has to be typed.
+ *
+ * WHAT IS NOT HERE, and why: the lesson pane (format, minutes, a read-only copy
+ * of the atom's check) and the lesson player. Both stood between the reader and
+ * the lesson. The atom's card shows the lesson, and it is the atom's.
  * ==================================================================== */
 
-function MyLearning({
-  currentUser, enrollments, lessonRecords, courseIndex, curricula, kb, directory, contacts,
-  dirIndex, contactIndex, orgIndex, tabs,
-}) {
-  const { t } = useTheme();
-  // The demo's live learner is Sam, twelve days into the Support Agent
-  // curriculum. That is a deliberate default and the banner below says so —
-  // switching back to the signed-in user is one click.
-  const demoLearnerId = USR.SAM;
-  const [viewerId, setViewerId] = useState(demoLearnerId);
-  const [menu, setMenu] = useState(false);
-  const [player, setPlayer] = useState(null);   // { enrollmentId, stepIndex }
-  const [query, setQuery] = useState('');
-
-  const reads = useMemo(() => readsBy(lessonRecords), [lessonRecords]);
-  const viewer = personRecord(viewerId, dirIndex, contactIndex, orgIndex);
-  /* `mine` is everything assigned to the viewer; `shown` is what survives the
-   * in-page search. The curriculum meter and the resume card read `mine` on
-   * purpose — a progress figure that moved when you searched would be a figure
-   * nobody could trust. Only the two lists follow the search. */
-  const mine = enrollments.filter(e => e.learnerId === viewerId);
-  const needle = query.trim().toLowerCase();
-  const shown = needle
-    ? mine.filter(e => (courseIndex.get(e.courseId)?.title || '').toLowerCase().includes(needle))
-    : mine;
-  const active = shown.filter(e => !isDone(e));
-  const done = shown.filter(isDone);
-  const outstanding = mine.filter(e => !isDone(e)).length;
-  const learnerIds = [...new Set(enrollments.map(e => e.learnerId))];
-
-  const curriculum = curricula.find(c => mine.some(e => e.curriculumId === c.id));
-  const curCourses = curriculum ? (curriculum.courseIds || []).map(id => courseIndex.get(id)).filter(Boolean) : [];
-  const curLessons = curCourses.reduce((n, c) => n + lessonCount(c), 0);
-  const curDone = curCourses.reduce((n, c) => {
-    const e = mine.find(x => x.courseId === c.id);
-    return n + (e ? creditOf(e, c, reads).credited.size : 0);
-  }, 0);
-
-  const live = mine.filter(e => !isDone(e));
-  const resume = live.find(e => creditOf(e, courseIndex.get(e.courseId), reads).credited.size > 0)
-    || live[0] || null;
-  const resumeCourse = resume ? courseIndex.get(resume.courseId) : null;
-
-  const openPlayer = (enrollment, stepIndex) => setPlayer({ enrollmentId: enrollment.id, stepIndex });
-  const playerEnrollment = player ? enrollments.find(e => e.id === player.enrollmentId) : null;
-  const playerCourse = playerEnrollment ? courseIndex.get(playerEnrollment.courseId) : null;
-
-  return (
-    <>
-      <ModuleHeader
-        icon={GraduationCap}
-        module="learning"
-        accent={ACCENT}
-        title="Learning"
-        subtitle={subsetLabel(shown.length, mine.length,
-          `${viewer.name} · ${plural(outstanding, 'course', 'courses')} outstanding · ${mine.length - outstanding} finished`)}
-        nav={tabs}
-        /* One person's own enrollments are few enough that there is nothing
-         * worth filtering by — but the search still belongs on the band with
-         * the filters everywhere else, so the field is never re-found in a
-         * different place from one tab to the next. */
-        filterBar={
-          <FilterBar
-            accent={ACCENT}
-            search={
-              <ScopedSearch value={query} onChange={setQuery}
-                scope={`${mine.length} enrollments`} accent={ACCENT} />
-            }
-          />
-        }
-      />
-
-      <PageBody>
-        <div className="space-y-5">
-          <Card className={cx(DENSITY.cardPad, 'flex items-center gap-3 flex-wrap')}>
-            <Avatar name={viewer.name} size="xl" />
-            <div className="min-w-0 flex-1">
-              <p className={cx('font-semibold', t.text)}>{viewer.name}</p>
-              <p className={cx('text-xs', t.textMuted)}>{[viewer.title, viewer.org].filter(Boolean).join(' · ')}</p>
-            </div>
-            <div className="relative">
-              <FilterPill icon={Users} label="View as" active={menu} open={menu} onClick={() => setMenu(v => !v)} />
-              <Menu open={menu} onClose={() => setMenu(false)} align="right" width="w-64">
-                <MenuLabel>Learners with enrollments</MenuLabel>
-                {learnerIds.map(id => {
-                  const p = personRecord(id, dirIndex, contactIndex, orgIndex);
-                  return (
-                    <MenuItem key={id} icon={p.kind === 'contact' ? Building2 : User} accent="blue"
-                      label={p.name} hint={[p.title, p.org].filter(Boolean).join(' · ')}
-                      selected={id === viewerId}
-                      onClick={() => { setViewerId(id); setMenu(false); }} />
-                  );
-                })}
-              </Menu>
-            </div>
-          </Card>
-
-          {curriculum && (
-            <Card className={cx(DENSITY.cardPad, 'space-y-2')}>
-              <div className="flex items-center gap-2 flex-wrap">
-                <IconTile icon={GraduationCap} accent={ENTITIES.curriculum.hue} size="sm" />
-                <span className={cx('text-sm font-medium', t.text)}>{curriculum.name}</span>
-                <Chip accent="indigo">{curCourses.length} courses</Chip>
-                {curriculum.certificate && <Chip accent={ENTITIES.certificate.hue} icon={Award}>{curriculum.certificateName}</Chip>}
-              </div>
-              <Meter value={curLessons ? (curDone / curLessons) * 100 : 0} accent="indigo" />
-              <p className={cx('text-xs', t.textMuted)}>
-                {curDone} of {curLessons} lessons across the whole curriculum ·{' '}
-                {curCourses.filter(c => isDone(mine.find(e => e.courseId === c.id) || {})).length} of {curCourses.length} courses finished
-              </p>
-            </Card>
-          )}
-
-          {resume && resumeCourse && (
-            <Card accent="blue" className="overflow-hidden">
-              <div className={cx(DENSITY.cardPad, 'flex items-center gap-3 flex-wrap')}>
-                <IconTile icon={Play} accent="blue" size="lg" />
-                <div className="flex-1 min-w-0">
-                  <GroupLabel>Pick up where you left off</GroupLabel>
-                  <p className={cx('text-sm font-medium truncate', t.text)}>
-                    {kb.get(resume.currentLessonId)?.title || resumeCourse.title}
-                  </p>
-                  <p className={cx('text-xs truncate', t.textMuted)}>
-                    {resumeCourse.title} · {moduleOfLesson(resumeCourse, resume.currentLessonId)?.title || 'first module'}
-                  </p>
-                </div>
-                <div className="w-40"><Meter value={progressOf(resume, resumeCourse, reads)} accent="blue" /></div>
-                <Button variant="solid" accent="blue" icon={Play}
-                  onClick={() => {
-                    const steps = stepsOf(resumeCourse);
-                    const credited = creditOf(resume, resumeCourse, reads).credited;
-                    openPlayer(resume, nextOpenIndex(steps, resume, resumeCourse, kb, credited));
-                  }}>
-                  Resume
-                </Button>
-              </div>
-            </Card>
-          )}
-
-          <Section title="In progress" hint={`${active.length} course${active.length === 1 ? '' : 's'} assigned and not finished`}>
-            <div className={DENSITY.rowGap}>
-              {active.map(e => (
-                <EnrollmentCard key={e.id} enrollment={e} course={courseIndex.get(e.courseId)} kb={kb}
-                  reads={reads}
-                  assignedBy={e.assignedById
-                    ? personRecord(e.assignedById, dirIndex, contactIndex, orgIndex).name
-                    : null}
-                  onPlay={(i) => openPlayer(e, i)} />
-              ))}
-              {!active.length && <EmptyState icon={CircleCheck} title="Nothing outstanding" />}
-            </div>
-          </Section>
-
-          {done.length > 0 && (
-            <Section title="Completed" hint={`${done.filter(e => e.certified).length} certificates`}>
-              <div className={DENSITY.rowGap}>
-                {done.map(e => {
-                  const course = courseIndex.get(e.courseId);
-                  if (!course) return null;
-                  return (
-                    <ListRow
-                      key={e.id}
-                      accent="emerald"
-                      icon={CircleCheck}
-                      title={course.title}
-                      subtitle={`Completed ${fmtDate(e.completedAt)} · ${lessonCount(course)} lessons · ${e.attempts} attempt${e.attempts === 1 ? '' : 's'}`}
-                      onClick={() => navigate('learning', 'courses', course.id)}
-                      meta={
-                        <>
-                          {e.score != null && <Chip accent="gray">{e.score}%</Chip>}
-                          {e.certified && <Chip accent={ENTITIES.certificate.hue} icon={Award}>{course.certificateName || 'Certified'}</Chip>}
-                          <StatusPill status={enrollmentStatus(e)} />
-                        </>
-                      }
-                    />
-                  );
-                })}
-              </div>
-            </Section>
-          )}
-
-        </div>
-      </PageBody>
-
-      {player && playerEnrollment && playerCourse && (
-        <LessonPlayer
-          open
-          onClose={() => setPlayer(null)}
-          course={playerCourse}
-          enrollment={playerEnrollment}
-          kb={kb}
-          reads={reads}
-          startStepIndex={player.stepIndex}
-        />
-      )}
-    </>
-  );
+export function CourseCard({ id, onClose }) {
+  const db = useLearning();
+  const course = db.courseIndex.get(id) || null;
+  if (!course) return DELETED.has(id) ? null : <CardMissing kind="course" id={id} />;
+  return <CourseRecord db={db} course={course} onClose={onClose} />;
 }
 
-function EnrollmentCard({ enrollment, course, kb, reads, assignedBy, onPlay }) {
-  const { t, a } = useTheme();
-  if (!course) return null;
+function CourseRecord({ db, course, onClose }) {
+  const { t } = useTheme();
+  const memory = useCardUi(`course:${course.id}`, { editing: false, quizId: null, pickerFor: null, questionFor: null });
+  const { editing } = memory.ui;
+  const [confirm, setConfirm] = useState(false);
+  const drag = useRef(null);
+
+  const { kb } = db;
   const steps = stepsOf(course);
-  const credit = creditOf(enrollment, course, reads);
-  const pct = progressOf(enrollment, course, reads);
-  const overdue = isOverdue(enrollment);
-  const due = daysFromNow(enrollment.dueAt);
-  const nextIndex = nextOpenIndex(steps, enrollment, course, kb, credit.credited);
+  const stats = authorOnce(course, kb, db.items, db.courses);
+  const enrolled = db.enrollments.filter(e => e.courseId === course.id);
+  const mine = enrolled.find(e => e.learnerId === db.meId) || null;
+  const credit = mine ? creditOf(mine, course, db.reads) : null;
+  const nextIndex = mine && !isDone(mine) ? nextOpenIndex(steps, mine, course, kb, credit.credited) : -1;
+  const inCurricula = db.curricula.filter(c => (c.courseIds || []).includes(course.id));
+  const owner = db.person(course.ownerId);
+  const jf = db.jobFunctions.find(j => j.id === course.jobFunction);
+  const linear = course.sequencing === 'linear';
+  const learning = !!mine && !isDone(mine);
+
+  /* Another record opens over this one, and the frame offers one step back —
+   * so say what was open here before handing over. */
+  const go = (kind, id) => { memory.remember(); openCard(kind, id); };
+
+  /* A LESSON IS OPENED, NOT PLAYED. The row opens the atom's own card, by
+   * reference. When the person opening it is enrolled, that IS the course
+   * reading the atom to them: the read is recorded against the atom here, where
+   * it is opened (the Academy does the same at the same moment), and the
+   * enrolment moves with it. A locked step still opens — an atom is never
+   * hidden — but the course does not count it out of turn. */
+  const openLesson = (step) => {
+    if (learning && kb.get(step.lessonId)) {
+      const at = steps.findIndex(s => s.key === step.key);
+      if (!lockReason(step, at, steps, mine, course, kb, credit.credited)) {
+        recordRead(mine, course, step.lessonId);
+        if (!(mine.completedLessonIds || []).includes(step.lessonId)) {
+          completeStep(mine, course, step, null, credit.credited);
+        }
+      }
+    }
+    go('knowledge', step.lessonId);
+  };
+
+  const openQuiz = (quizId) => {
+    memory.set({ quizId });
+    requestAnimationFrame(() => document.getElementById(`quiz-${quizId}`)?.scrollIntoView({ block: 'center' }));
+  };
 
   return (
-    <Card accent={overdue ? 'red' : 'indigo'} className="overflow-hidden">
-      <div className={cx(DENSITY.cardPad, 'flex items-start gap-3')}>
-        <IconTile icon={BookMarked} accent={ENTITIES.course.hue} size="lg" />
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className={cx('text-sm font-medium', t.text)}>{course.title}</span>
-            <StatusPill status={enrollmentStatus(enrollment)} />
-            {overdue && <Chip accent="red" icon={CalendarClock}>{Math.abs(due)} days late</Chip>}
-            {!overdue && enrollment.dueAt && <Chip accent="gray" icon={CalendarClock}>due {fmtDate(enrollment.dueAt)}</Chip>}
-            {assignedBy && <Chip accent="gray" icon={UserCheck}>Assigned by {assignedBy}</Chip>}
-          </div>
-          <p className={cx('text-xs mt-0.5', t.textMuted)}>{course.summary}</p>
-          <div className="mt-2 flex items-center gap-3">
-            <span className="flex-1 max-w-xs"><Meter value={pct} accent={overdue ? 'red' : 'indigo'} /></span>
-            <span className={cx('text-[11px]', t.textMuted)}>
-              {credit.credited.size} of {credit.total} lessons · {creditLine(credit)} · {fmtMinutes(minutesOf(course, kb))} total
+    <Modal
+      record
+      open
+      onClose={onClose}
+      accent={ENTITIES.course.hue}
+      size="modalXl"
+      className="@container"
+      icon={BookMarked}
+      title={course.title}
+      /* What merely identifies the course, in the header that stays on screen
+         while the reader is deep in the outline. Nothing below says it again. */
+      subtitle={joinDots([
+        'Course',
+        plural(stats.total, 'lesson', 'lessons'),
+        fmtMinutes(minutesOf(course, kb)),
+        jf ? `teaches ${jf.label}` : null,
+        `v${course.version}`,
+      ])}
+      bodyClassName="p-0"
+      footer={
+        <>
+          <div className="flex items-center gap-2 min-w-0">
+            {editing && (
+              <Button variant="soft" accent="red" size="sm" icon={Trash2} onClick={() => setConfirm(true)}>
+                Delete course
+              </Button>
+            )}
+            <span className={cx('text-xs truncate', t.textMuted)}>
+              {joinDots([`Updated ${fmtDate(course.updatedAt)}`, owner.known ? `owned by ${owner.name}` : null])}
             </span>
           </div>
+          <div className="flex gap-2">
+            {editing ? (
+              <Button variant="grad" module="library" icon={Check}
+                onClick={() => memory.set({ editing: false, pickerFor: null, questionFor: null })}>
+                Done editing
+              </Button>
+            ) : (
+              <>
+                <Button variant="outline" onClick={onClose}>Close</Button>
+                {/* ONE ACTION IN THE FOOTER. For somebody taking the course the
+                    strongest control on the card is Resume, in their own block,
+                    so this one steps back. */}
+                <Button variant={learning ? 'soft' : 'grad'} accent="indigo" module="library" icon={Pencil}
+                  onClick={() => memory.set({ editing: true })}>
+                  Edit course
+                </Button>
+              </>
+            )}
+          </div>
+        </>
+      }
+    >
+      <span ref={memory.top} />
+
+      {/* ---------- 1 · WHERE IT STANDS ---------- */}
+      <div className={cx('px-5 py-2.5 border-b space-y-2', t.border, t.bgSubtle)}>
+        <div className="flex items-center gap-2 flex-wrap">
+          <StatusPill status={course.status} />
+          <Chip accent={AUDIENCE_HUE[course.audience]}>{AUDIENCE_LABEL[course.audience]}</Chip>
+          <Chip accent={linear ? 'indigo' : 'teal'} icon={linear ? ArrowRight : Layers}>
+            {linear ? 'Taken in order' : 'Taken in any order'}
+          </Chip>
+          {course.certificate && (
+            <Chip accent={ENTITIES.certificate.hue} icon={Award}>{course.certificateName || 'Certificate'}</Chip>
+          )}
+          <span className={cx('text-xs', t.textMuted)}>In</span>
+          {inCurricula.map(cur => (
+            <LinkChip key={cur.id} accent={ENTITIES.curriculum.hue} icon={GraduationCap}
+              title={`Open the ${cur.name} curriculum`} onClick={() => go('curriculum', cur.id)}>
+              {cur.name}
+            </LinkChip>
+          ))}
+          {!inCurricula.length && <Chip accent="amber" icon={CircleAlert}>no curriculum yet</Chip>}
         </div>
-        <Button variant="solid" accent="blue" size="sm" icon={Play} onClick={() => onPlay(nextIndex)}>
-          {credit.credited.size ? 'Continue' : 'Start'}
-        </Button>
+        {course.summary && <p className={cx('text-xs leading-relaxed', t.textSecondary)}>{course.summary}</p>}
       </div>
 
-      <div className={cx('border-t px-3 py-2 flex items-center gap-1.5 flex-wrap', t.borderLight, t.bgSubtle)}>
-        {steps.map((s, i) => {
-          const atom = s.kind === 'lesson' ? kb.get(s.lessonId) : null;
-          const label = s.kind === 'lesson' ? (atom?.title || s.lessonId) : 'Module quiz';
-          const finished = stepDone(s, enrollment, credit.credited);
-          /* Which surface earned the tick. A lesson credited only because the
-           * learner read it in the help centre wears the help centre's glyph,
-           * so the strip never claims the course player did it. */
-          const on = s.kind === 'lesson' ? credit.sources.get(s.lessonId) : null;
-          const off = on && !on.has('course') ? (on.has('deflection') ? 'deflection' : 'agent_context') : null;
-          const Done = off ? SOURCE_META[off].icon : Check;
-          const hue = s.kind === 'quiz' ? ENTITIES.quiz.hue : ENTITIES.lesson.hue;
-          const c = a(finished ? 'emerald' : hue);
-          return (
-            <button
-              key={s.key}
-              onClick={() => onPlay(i)}
-              title={on ? `${label} — read ${[...on].map(x => SOURCE_META[x].label).join(', ')}` : label}
-              className={cx('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium max-w-[12rem]',
-                finished ? cx(c.soft, c.fgOnSoft) : cx(t.bgCard, t.textMuted, 'border', t.borderLight))}
-            >
-              {finished ? <Done size={9} /> : (s.kind === 'quiz' ? <ListChecks size={9} /> : <BookOpen size={9} />)}
-              <span className="truncate">{label}</span>
-            </button>
-          );
-        })}
-      </div>
-    </Card>
+      {/* ---------- 2 · YOUR PROGRESS ---------- */}
+      {mine && (
+        <ProgressBlock db={db} course={course} enrollment={mine} credit={credit} steps={steps}
+          nextIndex={nextIndex} onOpenLesson={openLesson} onOpenQuiz={openQuiz} />
+      )}
+
+      {/* ---------- 3 · LESSONS ---------- */}
+      <OutlineBlock db={db} course={course} steps={steps} stats={stats} mine={mine} credit={credit}
+        nextIndex={nextIndex} memory={memory} drag={drag}
+        onOpenLesson={openLesson} onOpenAtom={(atomId) => go('knowledge', atomId)} />
+
+      {/* ---------- 4 · CHECKS AND CERTIFICATION ---------- */}
+      {editing
+        ? <CourseSettings db={db} course={course} />
+        : <ChecksBlock course={course} />}
+
+      {/* ---------- 5 · ENROLLED ---------- */}
+      <EnrolledBlock db={db} course={course} enrolled={enrolled} onOpenLearner={(personId) => go('learner', personId)} />
+
+      <ConfirmDelete
+        open={confirm}
+        name={course.title}
+        kind="course"
+        cascadeNote={`${plural(enrolled.length, 'enrolment is', 'enrolments are')} deleted with it. The knowledge atoms it referenced are untouched, and so is the record of who read them.`}
+        onCancel={() => setConfirm(false)}
+        onConfirm={() => { setConfirm(false); deleteCourse(course); onClose(); }}
+      />
+    </Modal>
   );
 }
 
-/* ==================================================================== *
- * LESSON PLAYER
- *
- * Guides reuse the Stories presentation (segmented timer, one frame at a
- * time, auto-advance honouring prefers-reduced-motion via index.css).
- * Articles get a readable prose column. Both end in the atom's own check.
- * ==================================================================== */
+/* ---------- 2 · YOUR PROGRESS ---------- */
 
-function LessonPlayer({ open, onClose, course, enrollment, kb, reads, startStepIndex }) {
+function ProgressBlock({ db, course, enrollment, credit, steps, nextIndex, onOpenLesson, onOpenQuiz }) {
+  const { t } = useTheme();
+  const { kb } = db;
+  const done = isDone(enrollment);
+  const overdue = isOverdue(enrollment);
+  const due = daysFromNow(enrollment.dueAt);
+  const pct = credit.total ? Math.round((credit.credited.size / credit.total) * 100) : 0;
+  const next = nextIndex >= 0 ? steps[nextIndex] : null;
+  const module = next ? (course.modules || []).find(m => m.id === next.moduleId) : null;
+  const atom = next?.kind === 'lesson' ? kb.get(next.lessonId) : null;
+  const quiz = next?.kind === 'quiz' ? module?.quiz : null;
+  const assigner = enrollment.assignedById ? db.person(enrollment.assignedById) : null;
+  /* Started on THIS course. Credit can arrive before the first step is taken —
+   * a lesson already read in the help centre, or in another course — and a
+   * button that says Resume on a course nobody has opened is a small lie. */
+  const started = !!enrollment.startedAt || (enrollment.completedLessonIds || []).length > 0
+    || (enrollment.passedQuizIds || []).length > 0;
+  const left = lessonIdsOf(course)
+    .filter(id => !credit.credited.has(id))
+    .reduce((n, id) => n + (kb.get(id)?.minutes || 0), 0);
+
+  let headline = 'Nothing to take yet';
+  let detail = 'This course has no lessons yet.';
+  if (done) {
+    headline = 'You finished this course';
+    detail = joinDots([
+      `completed ${fmtDate(enrollment.completedAt)}`,
+      enrollment.score != null ? `score ${enrollment.score}%` : null,
+      plural(enrollment.attempts || 0, 'quiz attempt', 'quiz attempts'),
+    ]);
+  } else if (quiz) {
+    headline = quiz.title || 'Module quiz';
+    detail = joinDots([
+      'Next', module?.title, plural((quiz.questions || []).length, 'question', 'questions'),
+      `pass mark ${quiz.passingScore ?? course.passingScore}%`,
+    ]);
+  } else if (next) {
+    headline = atom?.title || next.lessonId;
+    detail = joinDots([
+      'Next', module?.title, atom ? `${atom.minutes || 0} min` : null,
+      left ? `${fmtMinutes(left)} of reading left` : null,
+      assigner?.known ? `assigned by ${assigner.name}` : null,
+    ]);
+  }
+
+  return (
+    <Block
+      label="Your progress"
+      note={`${credit.credited.size} of ${credit.total} lessons · ${creditLine(credit)}`}
+      action={
+        <span className="flex items-center gap-1.5 flex-shrink-0">
+          {overdue && <Chip accent="red" icon={CalendarClock}>{Math.abs(due)} days late</Chip>}
+          {!overdue && !done && enrollment.dueAt && (
+            <Chip accent="gray" icon={CalendarClock}>due {fmtDate(enrollment.dueAt)}</Chip>
+          )}
+          <StatusPill status={enrollmentStatus(enrollment)} />
+        </span>
+      }
+    >
+      <div className="flex items-center gap-3 flex-wrap">
+        <IconTile
+          icon={done ? CircleCheck : quiz ? ListChecks : Play}
+          accent={done ? 'emerald' : quiz ? ENTITIES.quiz.hue : ENTITIES.lesson.hue}
+          size="lg" />
+        <div className="flex-1 min-w-0">
+          <p className={cx('text-sm font-medium truncate', t.text)}>{headline}</p>
+          <p className={cx('text-xs truncate', t.textMuted)}>{detail}</p>
+        </div>
+        <div className="w-40 hidden @xl:block">
+          <Meter value={pct} accent={done ? 'emerald' : overdue ? 'red' : 'blue'} />
+        </div>
+        {done && enrollment.certified && (
+          <Chip accent={ENTITIES.certificate.hue} icon={Award}>{course.certificateName || 'Certified'}</Chip>
+        )}
+        {/* ONE CONTROL, ONE WORD. It takes the next step whatever that step is:
+            a lesson opens as the atom's card, a module quiz opens in place below. */}
+        {!done && next && (
+          <Button variant="solid" accent={quiz ? ENTITIES.quiz.hue : 'blue'} icon={quiz ? ListChecks : Play}
+            onClick={() => (quiz ? onOpenQuiz(quiz.id) : onOpenLesson(next))}>
+            {started ? 'Resume' : 'Start'}
+          </Button>
+        )}
+      </div>
+    </Block>
+  );
+}
+
+/* ---------- 3 · LESSONS ---------- */
+
+function OutlineBlock({ db, course, steps, stats, mine, credit, nextIndex, memory, drag, onOpenLesson, onOpenAtom }) {
   const { t, a } = useTheme();
-  const steps = useMemo(() => stepsOf(course), [course]);
-  const [stepIndex, setStepIndex] = useState(startStepIndex || 0);
-  const [slide, setSlide] = useState(0);
-  const [phase, setPhase] = useState('content');
+  const { editing } = memory.ui;
+  const modules = course.modules || [];
+  const quizzes = quizIdsOf(course).length;
+  const firstNumbers = [];
+  modules.reduce((n, m) => { firstNumbers.push(n); return n + (m.lessonIds || []).length; }, 0);
+
+  return (
+    <Block
+      label="Lessons"
+      note={joinDots([
+        plural(stats.total, 'lesson', 'lessons'),
+        fmtMinutes(minutesOf(course, db.kb)),
+        quizzes ? plural(quizzes, 'quiz', 'quizzes') : null,
+      ])}
+      action={editing
+        ? <Button variant="soft" accent="indigo" size="sm" icon={Plus} onClick={() => appendModule(course)}>Add module</Button>
+        : null}
+    >
+      {/* The thesis, stated on the record it is true of. */}
+      <p className={cx('flex items-start gap-1.5 text-xs', t.textSecondary)}>
+        <Repeat2 size={ICON.base} className={cx('flex-shrink-0 mt-0.5', a(ENTITIES.lesson.hue).fg)} />
+        <span>{authorOnceLine(stats)}</span>
+      </p>
+
+      {modules.map((m, mi) => (
+        <ModuleSection key={m.id} db={db} course={course} module={m} index={mi} firstNumber={firstNumbers[mi]}
+          steps={steps} mine={mine} credit={credit} nextIndex={nextIndex} memory={memory} drag={drag}
+          onOpenLesson={onOpenLesson} onOpenAtom={onOpenAtom} />
+      ))}
+
+      {!modules.length && (
+        <EmptyState icon={Layers} title="No lessons yet" className="py-6"
+          hint={editing ? 'Add a module, then add lessons to it from knowledge.' : 'Choose Edit course to add the first module.'} />
+      )}
+      {editing && modules.length > 0 && (
+        <p className={cx('text-[11px]', t.textMuted)}>Drag a lesson between modules, or use the arrows.</p>
+      )}
+    </Block>
+  );
+}
+
+/**
+ * A module is a HEADING. It is drawn open, always, and it is not a control:
+ * the audit measured that a module never narrowed anything on the way to a
+ * lesson, and clicking one used to open its settings instead of its lessons.
+ * What a module owns — its name, its one-line promise, its quiz — is edited
+ * where it stands when the card is in Edit.
+ */
+function ModuleSection({
+  db, course, module, index, firstNumber, steps, mine, credit, nextIndex, memory, drag, onOpenLesson, onOpenAtom,
+}) {
+  const { t } = useTheme();
+  const { editing, pickerFor } = memory.ui;
+  const [confirm, setConfirm] = useState(false);
+  const { kb } = db;
+  const lessonIds = module.lessonIds || [];
+  const mins = lessonIds.reduce((n, id) => n + (kb.get(id)?.minutes || 0), 0);
+  const order = lessonIdsOf(course);
+
+  /* Where the signed-in learner stands on one step of this module. */
+  const standing = (key) => {
+    if (!mine) return null;
+    const at = steps.findIndex(s => s.key === key);
+    const step = steps[at];
+    if (!step) return null;
+    if (stepDone(step, mine, credit.credited)) {
+      return { state: 'done', sources: step.kind === 'lesson' ? credit.sources.get(step.lessonId) : null };
+    }
+    if (isDone(mine)) return { state: 'open' };
+    const lock = lockReason(step, at, steps, mine, course, kb, credit.credited);
+    if (lock) return { state: 'locked', lock };
+    return { state: at === nextIndex ? 'next' : 'open' };
+  };
+
+  const dropAt = (toIndex) => {
+    const d = drag.current;
+    drag.current = null;
+    if (d) relocateLesson(course, d.moduleId, d.lessonId, module.id, toIndex);
+  };
+
+  return (
+    <div
+      className="space-y-1.5"
+      onDragOver={editing ? (e) => e.preventDefault() : undefined}
+      onDrop={editing ? (e) => { e.preventDefault(); dropAt(null); } : undefined}
+    >
+      {editing ? (
+        <div className="flex items-center gap-2">
+          <span className={cx('text-xs font-semibold tabular-nums w-4 flex-shrink-0', t.textMuted)}>{index + 1}</span>
+          <div className="flex-1 min-w-0 grid gap-2 @xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+            <Input accent="indigo" value={module.title} aria-label="Module title" placeholder="Module title"
+              onChange={(e) => mapModules(course, module.id, m => ({ ...m, title: e.target.value }))} />
+            <Input accent="indigo" value={module.summary || ''} aria-label="What this module gets the learner to"
+              placeholder="One line on what this module gets the learner to"
+              onChange={(e) => mapModules(course, module.id, m => ({ ...m, summary: e.target.value }))} />
+          </div>
+          <IconButton icon={ArrowUp} label="Move module up" onClick={() => nudgeModule(course, module.id, -1)} />
+          <IconButton icon={ArrowDown} label="Move module down" onClick={() => nudgeModule(course, module.id, 1)} />
+          <IconButton icon={Trash2} label="Delete module" accent="red" onClick={() => setConfirm(true)} />
+        </div>
+      ) : (
+        <div className="pt-1">
+          <div className="flex items-baseline gap-2 min-w-0">
+            <h3 className={cx('text-sm font-semibold truncate', t.text)}>{index + 1} · {module.title}</h3>
+            <span className={cx('text-[11px] flex-shrink-0', t.textMuted)}>
+              {joinDots([plural(lessonIds.length, 'lesson', 'lessons'), fmtMinutes(mins)])}
+            </span>
+          </div>
+          {module.summary && <p className={cx('text-xs', t.textMuted)}>{module.summary}</p>}
+        </div>
+      )}
+
+      {confirm && (
+        <InlineConfirm confirmLabel="Delete module"
+          onCancel={() => setConfirm(false)}
+          onConfirm={() => { setConfirm(false); deleteModule(course, module.id); }}>
+          Delete “{module.title}”{module.quiz ? ' and its quiz' : ''}? The {plural(lessonIds.length, 'atom it references is', 'atoms it references are')} untouched.
+        </InlineConfirm>
+      )}
+
+      <div className="space-y-1">
+        {lessonIds.map((lessonId, li) => {
+          const step = { key: `l:${module.id}:${lessonId}`, kind: 'lesson', lessonId, moduleId: module.id };
+          return (
+            <LessonLine key={lessonId} db={db} course={course} module={module} lessonId={lessonId}
+              number={firstNumber + li + 1} learner={standing(step.key)} editing={editing}
+              before={order.slice(0, order.indexOf(lessonId))}
+              drag={drag} onDropHere={() => dropAt(li)} onOpen={() => onOpenLesson(step)} />
+          );
+        })}
+
+        {!lessonIds.length && !editing && (
+          <p className={cx('text-xs px-2 py-1', t.textMuted)}>No lessons in this module yet.</p>
+        )}
+
+        {module.quiz && (
+          <QuizLine db={db} course={course} module={module} mine={mine} credit={credit}
+            step={steps.find(s => s.kind === 'quiz' && s.quizId === module.quiz.id)}
+            learner={standing(`q:${module.quiz.id}`)} memory={memory} />
+        )}
+
+        {editing && pickerFor === module.id && (
+          <LessonPicker db={db} course={course} module={module}
+            onClose={() => memory.set({ pickerFor: null })} onOpenAtom={onOpenAtom} />
+        )}
+        {editing && pickerFor !== module.id && (
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => memory.set({ pickerFor: module.id })}
+              className={cx('flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-dashed text-xs',
+                t.borderLight, t.textMuted, t.bgHover)}
+            >
+              <Plus size={ICON.sm} /> Add lesson from knowledge
+            </button>
+            {!module.quiz && (
+              <button
+                onClick={() => {
+                  const quizId = uid('quiz');
+                  setModuleQuiz(course, module.id, {
+                    id: quizId, title: `${module.title} check`, passingScore: course.passingScore, questions: [],
+                  });
+                  memory.set({ quizId, questionFor: `new:${quizId}` });
+                }}
+                className={cx('flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-dashed text-xs',
+                  t.borderLight, t.textMuted, t.bgHover)}
+              >
+                <ListChecks size={ICON.sm} /> Add a module quiz
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The mark at the head of a step: its number, or where the learner stands on it. */
+function StepMark({ learner, children }) {
+  const { t, a } = useTheme();
+  const base = 'w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 text-[10px] font-semibold tabular-nums';
+  if (learner?.state === 'done') {
+    /* Which surface earned the tick. A lesson credited only because the learner
+     * read it in the help centre wears the help centre's glyph, so the outline
+     * never claims the course did it. */
+    const on = learner.sources;
+    const off = on && !on.has('course') ? (on.has('deflection') ? 'deflection' : 'agent_context') : null;
+    const Mark = off ? SOURCE_META[off].icon : Check;
+    const c = a('emerald');
+    return (
+      <span title={on ? `Read ${[...on].map(x => SOURCE_META[x].label).join(', ')}` : 'Passed'}
+        className={cx(base, c.softStrong, c.fg)}>
+        <Mark size={11} />
+      </span>
+    );
+  }
+  if (learner?.state === 'locked') {
+    return <span title={`Locked — ${learner.lock}`} className={cx(base, t.bgSubtle, t.textMuted)}><Lock size={10} /></span>;
+  }
+  if (learner?.state === 'next') {
+    return <span title="Your next step" className={cx(base, a('blue').solid, 'text-white')}><Play size={9} /></span>;
+  }
+  return <span className={cx(base, t.bgSubtle, t.textMuted)}>{children}</span>;
+}
+
+/**
+ * A lesson — which is to say, a knowledge atom, placed. The row IS the link to
+ * the atom's card. It wears the knowledge hue inside an indigo card because a
+ * lesson is the same record the help centre publishes, and the colour says so.
+ */
+function LessonLine({ db, course, module, lessonId, number, learner, editing, before, drag, onDropHere, onOpen }) {
+  const { t, a } = useTheme();
+  const c = a(ENTITIES.lesson.hue);
+  const atom = db.kb.get(lessonId);
+  const meta = formatMeta(atom);
+  const usage = usageOf(lessonId, db.courses, db.items, course.id);
+  const reused = usage.courses.length + usage.items.length;
+  const prereqs = (course.lessonPrereqs || {})[lessonId] || [];
+  const checks = (atom?.check || []).length;
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      draggable={editing || undefined}
+      onDragStart={editing ? () => { drag.current = { moduleId: module.id, lessonId }; } : undefined}
+      onDragEnd={editing ? () => { drag.current = null; } : undefined}
+      onDragOver={editing ? (e) => e.preventDefault() : undefined}
+      onDrop={editing ? (e) => { e.preventDefault(); e.stopPropagation(); onDropHere(); } : undefined}
+      onClick={onOpen}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } }}
+      className={cx('flex items-center gap-2 px-2 py-1.5 rounded-lg border cursor-pointer transition-colors',
+        t.bgCard, learner?.state === 'next' ? c.borderStrong : t.borderLight, t.bgHover)}
+    >
+      {editing && <GripVertical size={ICON.sm} className={cx('flex-shrink-0 cursor-grab', t.textMuted)} />}
+      <StepMark learner={learner}>{number}</StepMark>
+      <span className={cx('w-1 self-stretch min-h-6 rounded-full flex-shrink-0', c.rail)} />
+      <meta.icon size={ICON.base} className={cx('flex-shrink-0', a(meta.hue).fg)} />
+      <div className="flex-1 min-w-0">
+        <p className={cx('text-sm font-medium truncate', t.text)}>{atom?.title || lessonId}</p>
+        <p className={cx('text-[11px] truncate', t.textMuted)}>
+          {joinDots([
+            meta.label,
+            atom ? `${atom.minutes || 0} min` : null,
+            checks ? plural(checks, 'check question', 'check questions') : null,
+            learner?.state === 'locked'
+              ? `locked — ${learner.lock}`
+              : prereqs.length ? `requires ${prereqs.map(id => db.kb.get(id)?.title || id).join(', ')}` : null,
+          ])}
+          {atom && atom.status !== 'published' && <span className={a('amber').fg}> · {atom.status}</span>}
+        </p>
+      </div>
+      {reused > 0 && (
+        <span title={`This atom is also used in ${plural(reused, 'other place', 'other places')}`}
+          className={cx('flex-shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium',
+            c.soft, c.fgOnSoft)}>
+          <Repeat2 size={9} />{reused}
+        </span>
+      )}
+      {learner?.state === 'next' && !editing && <Chip accent="blue" icon={Play}>Next</Chip>}
+      {editing ? (
+        /* These are controls ON the row, not the row: a press on one must not
+           also open the lesson. */
+        <span className="flex items-center gap-0.5 flex-shrink-0"
+          onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <PrereqPicker course={course} lessonId={lessonId} before={before} kb={db.kb} />
+          <IconButton icon={ArrowUp} label="Move lesson up" size={ICON.sm}
+            onClick={() => nudgeLesson(course, module.id, lessonId, -1)} />
+          <IconButton icon={ArrowDown} label="Move lesson down" size={ICON.sm}
+            onClick={() => nudgeLesson(course, module.id, lessonId, 1)} />
+          <IconButton icon={Trash2} label="Remove lesson" accent="red" size={ICON.sm}
+            onClick={() => dropLesson(course, module.id, lessonId)} />
+        </span>
+      ) : (
+        <ChevronRight size={ICON.base} className={cx('flex-shrink-0', t.textMuted)} />
+      )}
+    </div>
+  );
+}
+
+/**
+ * What must be read first — set on the PLACEMENT (`course.lessonPrereqs`),
+ * never on the atom: the same atom is required reading in one course and
+ * free-standing in another, and a key on the atom cannot say that.
+ */
+function PrereqPicker({ course, lessonId, before, kb }) {
+  const { t } = useTheme();
+  const [open, setOpen] = useState(false);
+  const prereqs = (course.lessonPrereqs || {})[lessonId] || [];
+  return (
+    <div className="relative">
+      <Button variant={prereqs.length ? 'soft' : 'ghost'} accent="blue" size="xs" icon={Lock}
+        title="Lessons earlier in this course that must be read first"
+        onClick={() => setOpen(v => !v)}>
+        {prereqs.length ? `Requires ${prereqs.length}` : 'Requires'}
+      </Button>
+      <Menu open={open} onClose={() => setOpen(false)} align="right" width="w-72" className="max-h-64 overflow-auto">
+        <MenuLabel>Must be read first</MenuLabel>
+        <div className="px-3 py-1.5 space-y-2">
+          {before.map(id => (
+            <Checkbox key={id} accent="blue" checked={prereqs.includes(id)}
+              onChange={(v) => setPrereqs(course, lessonId, v ? [...prereqs, id] : prereqs.filter(x => x !== id))}
+              label={kb.get(id)?.title || id} />
+          ))}
+          {!before.length && <p className={cx('text-xs', t.textMuted)}>Nothing comes before this lesson.</p>}
+        </div>
+      </Menu>
+    </div>
+  );
+}
+
+/* ---------- the module quiz, opened in place ---------- */
+
+function QuizLine({ db, course, module, step, learner, mine, credit, memory }) {
+  const { t, a } = useTheme();
+  const c = a(ENTITIES.quiz.hue);
+  const quiz = module.quiz;
+  const { editing, quizId } = memory.ui;
+  const open = quizId === quiz.id;
+  const questions = quiz.questions || [];
+  const bar = quiz.passingScore ?? course.passingScore ?? 80;
+  const passed = !!mine && (mine.passedQuizIds || []).includes(quiz.id);
+  const score = mine?.quizScores?.[quiz.id];
+  const toggle = () => memory.set({ quizId: open ? null : quiz.id, questionFor: null });
+
+  return (
+    <div id={`quiz-${quiz.id}`} className={cx('rounded-lg border', t.bgCard, open ? c.borderStrong : t.borderLight)}>
+      <div
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        onClick={toggle}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } }}
+        className={cx('flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer transition-colors', t.bgHover)}
+      >
+        <StepMark learner={learner}>Q</StepMark>
+        <span className={cx('w-1 self-stretch min-h-6 rounded-full flex-shrink-0', c.rail)} />
+        <ListChecks size={ICON.base} className={cx('flex-shrink-0', c.fg)} />
+        <div className="flex-1 min-w-0">
+          <p className={cx('text-sm font-medium truncate', t.text)}>{quiz.title || 'Module quiz'}</p>
+          <p className={cx('text-[11px] truncate', t.textMuted)}>
+            {joinDots([
+              'Module quiz',
+              plural(questions.length, 'question', 'questions'),
+              `pass mark ${bar}%`,
+              learner?.state === 'locked' ? `locked — ${learner.lock}` : null,
+            ])}
+          </p>
+        </div>
+        {passed && (
+          <Chip accent="emerald" icon={Check}>Passed{typeof score === 'number' ? ` · ${score}%` : ''}</Chip>
+        )}
+        {learner?.state === 'next' && !editing && <Chip accent={ENTITIES.quiz.hue} icon={Play}>Next</Chip>}
+        {open
+          ? <ChevronDown size={ICON.base} className={cx('flex-shrink-0', t.textMuted)} />
+          : <ChevronRight size={ICON.base} className={cx('flex-shrink-0', t.textMuted)} />}
+      </div>
+
+      {open && (
+        <div className={cx('px-3 py-3 space-y-2 border-t', t.borderLight)}>
+          {editing && <QuizEditor course={course} module={module} memory={memory} />}
+          {!editing && mine && !passed && !isDone(mine) && (
+            <QuizRunner course={course} quiz={quiz} enrollment={mine} step={step}
+              lock={learner?.state === 'locked' ? learner.lock : null} credited={credit.credited} />
+          )}
+          {!editing && !(mine && !passed && !isDone(mine)) && (
+            <>
+              {passed && (
+                <Banner accent="emerald" icon={CircleCheck}
+                  title={typeof score === 'number' ? `You passed — ${score}%` : 'You passed this quiz'}>
+                  Pass mark is {bar}%. The answers are shown below.
+                </Banner>
+              )}
+              {questions.map(q => <QuestionCard key={q.id} question={q} />)}
+              {!questions.length && (
+                <p className={cx('text-xs', t.textMuted)}>No questions yet. Choose Edit course to write them.</p>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A question as its author reads it: the answer is marked. */
+function QuestionCard({ question, onEdit, onRemove }) {
+  const { t, a } = useTheme();
+  const amber = a(ENTITIES.quiz.hue);
+  const ok = a('emerald');
+  return (
+    <div className={cx('rounded-lg border p-2.5', t.bgSubtle, t.borderLight)}>
+      <div className="flex items-start gap-2">
+        <ListChecks size={ICON.base} className={cx('mt-0.5 flex-shrink-0', amber.fg)} />
+        <div className="flex-1 min-w-0">
+          <p className={cx('text-xs font-medium', t.text)}>{question.prompt}</p>
+          <ul className="mt-1 space-y-0.5">
+            {(question.options || []).map(o => (
+              <li key={o.id} className={cx('text-[11px] flex items-center gap-1.5', o.correct ? ok.fg : t.textMuted)}>
+                {o.correct ? <Check size={10} /> : <span className="w-2.5" />}
+                {o.label}
+              </li>
+            ))}
+          </ul>
+          {question.explanation && <p className={cx('text-[11px] mt-1 italic', t.textMuted)}>{question.explanation}</p>}
+        </div>
+        <Chip accent="gray">{question.type === 'multi' ? 'select all' : question.type === 'boolean' ? 'true / false' : 'one answer'}</Chip>
+        {onEdit && <IconButton icon={Pencil} label="Edit question" size={ICON.sm} onClick={onEdit} />}
+        {onRemove && <IconButton icon={Trash2} label="Remove question" accent="red" size={ICON.sm} onClick={onRemove} />}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The quiz as its author edits it. A question could once be added and removed
+ * but never changed — a typo in a prompt meant deleting the question and
+ * writing it again. Add and edit are now the same editor, in place.
+ */
+function QuizEditor({ course, module, memory }) {
+  const quiz = module.quiz;
+  const questions = quiz.questions || [];
+  const { questionFor } = memory.ui;
+  const [confirm, setConfirm] = useState(false);
+  const write = (patch) => setModuleQuiz(course, module.id, { ...quiz, ...patch });
+  const adding = questionFor === `new:${quiz.id}`;
+
+  return (
+    <>
+      <div className="grid gap-2 @xl:grid-cols-2">
+        <Field label="Quiz title">
+          <Input accent="amber" value={quiz.title} onChange={(e) => write({ title: e.target.value })} />
+        </Field>
+        <Field label="Pass mark" hint={`The course's own is ${course.passingScore}%`}>
+          <Input accent="amber" type="number" min="0" max="100" value={quiz.passingScore}
+            onChange={(e) => write({ passingScore: Number(e.target.value) })} />
+        </Field>
+      </div>
+
+      {questions.map(q => (questionFor === q.id ? (
+        <QuestionEditor key={q.id} initial={q}
+          onCancel={() => memory.set({ questionFor: null })}
+          onSave={(next) => { write({ questions: questions.map(x => (x.id === q.id ? next : x)) }); memory.set({ questionFor: null }); }} />
+      ) : (
+        <QuestionCard key={q.id} question={q}
+          onEdit={() => memory.set({ questionFor: q.id })}
+          onRemove={() => write({ questions: questions.filter(x => x.id !== q.id) })} />
+      )))}
+
+      {adding && (
+        <QuestionEditor
+          onCancel={() => memory.set({ questionFor: null })}
+          onSave={(next) => { write({ questions: [...questions, next] }); memory.set({ questionFor: null }); }} />
+      )}
+
+      {confirm ? (
+        <InlineConfirm confirmLabel="Remove quiz"
+          onCancel={() => setConfirm(false)}
+          onConfirm={() => { setConfirm(false); memory.set({ quizId: null, questionFor: null }); setModuleQuiz(course, module.id, null); }}>
+          Remove this quiz and its {plural(questions.length, 'question', 'questions')}? Scores already earned stay on each learner's record.
+        </InlineConfirm>
+      ) : (
+        <div className="flex items-center justify-between gap-2">
+          {!adding
+            ? <Button variant="soft" accent="amber" size="sm" icon={Plus} onClick={() => memory.set({ questionFor: `new:${quiz.id}` })}>Add question</Button>
+            : <span />}
+          <Button variant="ghost" size="sm" icon={Trash2} onClick={() => setConfirm(true)}>Remove quiz</Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+const BLANK_OPTIONS = () => [
+  { id: 'o1', label: '', correct: true },
+  { id: 'o2', label: '', correct: false },
+  { id: 'o3', label: '', correct: false },
+];
+
+function QuestionEditor({ initial, onSave, onCancel }) {
+  const { t, a } = useTheme();
+  const c = a(ENTITIES.quiz.hue);
+  const [type, setType] = useState(initial?.type || 'single');
+  const [prompt, setPrompt] = useState(initial?.prompt || '');
+  const [options, setOptions] = useState(() => (initial && initial.type !== 'boolean'
+    ? (initial.options || []).map(o => ({ ...o }))
+    : BLANK_OPTIONS()));
+  const [boolCorrect, setBoolCorrect] = useState(() => (initial?.type === 'boolean'
+    ? ((initial.options || []).find(o => o.correct)?.id || 'o1')
+    : 'o1'));
+  const [explanation, setExplanation] = useState(initial?.explanation || '');
+
+  const boolOptions = [
+    { id: 'o1', label: 'True', correct: boolCorrect === 'o1' },
+    { id: 'o2', label: 'False', correct: boolCorrect === 'o2' },
+  ];
+  /* One answer means one: switching a multi-select question back to a single
+   * choice keeps the first answer marked and drops the rest. */
+  const firstCorrect = options.findIndex(o => o.correct);
+  const single = options.map((o, i) => ({ ...o, correct: i === firstCorrect }));
+  const effective = type === 'boolean' ? boolOptions : type === 'single' ? single : options;
+  const valid = !!prompt.trim() && effective.some(o => o.correct) && effective.every(o => o.label.trim());
+
+  const save = () => {
+    if (!valid) return;
+    onSave({
+      id: initial?.id || uid('q'),
+      type,
+      prompt: prompt.trim(),
+      options: effective.map(o => ({ ...o, label: o.label.trim() })),
+      explanation: explanation.trim() || undefined,
+    });
+  };
+
+  return (
+    <div className={cx('rounded-lg border p-3 space-y-3', c.soft, c.border)}>
+      <GroupLabel>{initial ? 'Edit question' : 'New question'}</GroupLabel>
+      <Field label="Question type">
+        <TileGroup
+          value={type} onChange={setType} columns={3} accent="amber"
+          options={[
+            { value: 'single', label: 'Single choice', icon: CircleCheck },
+            { value: 'multi', label: 'Multiple', icon: ListChecks },
+            { value: 'boolean', label: 'True / false', icon: Check },
+          ]}
+        />
+      </Field>
+      <Field label="Prompt" required>
+        <Textarea accent="amber" rows={2} value={prompt} onChange={(e) => setPrompt(e.target.value)}
+          placeholder="A customer pastes a live API key into a ticket. What do you do first?" />
+      </Field>
+      {type !== 'boolean' && (
+        <Field label="Options" hint={type === 'single' ? 'Tick the one correct answer.' : 'Tick every correct answer.'}>
+          <div className="space-y-2">
+            {effective.map((o, i) => (
+              <div key={o.id} className="flex items-center gap-2">
+                <Checkbox accent="amber" checked={o.correct}
+                  onChange={(v) => setOptions(list => list.map((x, xi) => {
+                    if (xi !== i) return type === 'single' ? { ...x, correct: false } : x;
+                    return { ...x, correct: type === 'single' ? true : v };
+                  }))} />
+                <Input accent="amber" value={o.label} placeholder={`Option ${i + 1}`} aria-label={`Option ${i + 1}`}
+                  onChange={(e) => setOptions(list => list.map((x, xi) => (xi === i ? { ...x, label: e.target.value } : x)))} />
+                {options.length > 2 && (
+                  <IconButton icon={X} label={`Remove option ${i + 1}`} size={ICON.sm}
+                    onClick={() => setOptions(list => list.filter((_, xi) => xi !== i))} />
+                )}
+              </div>
+            ))}
+            <Button variant="ghost" size="xs" icon={Plus}
+              onClick={() => setOptions(list => [...list, { id: uid('o'), label: '', correct: false }])}>
+              Add option
+            </Button>
+          </div>
+        </Field>
+      )}
+      {type === 'boolean' && (
+        <Field label="Correct answer">
+          <TileGroup
+            value={boolCorrect}
+            onChange={setBoolCorrect}
+            columns={2} accent="amber"
+            options={[{ value: 'o1', label: 'True', icon: Check }, { value: 'o2', label: 'False', icon: CircleAlert }]}
+          />
+        </Field>
+      )}
+      <Field label="Explanation" hint="Shown after the learner answers.">
+        <Textarea accent="amber" rows={2} value={explanation} onChange={(e) => setExplanation(e.target.value)} />
+      </Field>
+      <div className="flex items-center justify-between gap-2">
+        <span className={cx('text-xs', t.textMuted)}>Every option needs words, and at least one must be correct.</span>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={onCancel}>Cancel</Button>
+          <Button variant="solid" accent="amber" size="sm" icon={Check} disabled={!valid} onClick={save}>
+            {initial ? 'Save question' : 'Add question'}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The quiz as a learner takes it — in the course card, where they stand. The
+ * score is the one they earned; an attempt is counted whether it passed or not
+ * ("1 attempt" on a record that took three is the same kind of lie as a score
+ * nobody earned); and passing writes the step to their enrolment at once.
+ */
+function QuizRunner({ course, quiz, enrollment, step, lock, credited }) {
+  const { t, a } = useTheme();
+  const amber = a(ENTITIES.quiz.hue);
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
-  const [playing, setPlaying] = useState(false);
+  const questions = quiz.questions || [];
+  const bar = quiz.passingScore ?? course.passingScore ?? 80;
 
-  useEffect(() => {
-    setStepIndex(startStepIndex || 0);
-    setSlide(0); setPhase('content'); setAnswers({}); setResult(null); setPlaying(false);
-  }, [startStepIndex, course.id]);
-
-  const step = steps[stepIndex];
-  const atom = step?.kind === 'lesson' ? kb.get(step.lessonId) : null;
-  const module = (course.modules || []).find(m => m.id === step?.moduleId);
-  const quiz = step?.kind === 'quiz' ? module?.quiz : null;
-  const slides = atom?.format === 'guide' ? (atom.slides || []) : [];
-  const questions = step?.kind === 'quiz' ? (quiz?.questions || []) : (atom?.check || []);
-  const credit = useMemo(() => creditOf(enrollment, course, reads), [enrollment, course, reads]);
-  const locked = enrollment && step ? lockReason(step, stepIndex, steps, enrollment, course, kb, credit.credited) : null;
-
-  const doneCount = enrollment ? steps.filter(s => stepDone(s, enrollment, credit.credited)).length : 0;
-
-  // Auto-advance for guide frames. Paused by default: motion is opt-in.
-  useEffect(() => {
-    if (!open || !playing || phase !== 'content' || !slides.length) return undefined;
-    const secs = slides[slide]?.seconds || 0;
-    if (!secs) return undefined;
-    const id = setTimeout(() => {
-      setSlide(i => (i + 1 < slides.length ? i + 1 : i));
-      if (slide + 1 >= slides.length) setPlaying(false);
-    }, secs * 1000);
-    return () => clearTimeout(id);
-  }, [open, playing, phase, slide, slides, stepIndex]);
-
-  if (!step) {
+  if (lock) {
     return (
-      <Modal open={open} onClose={onClose} accent={ENTITIES.course.hue} size="modalMd" icon={BookMarked}
-        title={course.title} subtitle="Nothing to play yet">
-        <EmptyState icon={BookOpen} title="This course has no lessons"
-          hint="Add lessons to a module from the outline." />
-      </Modal>
+      <Banner accent="amber" icon={Lock} title="This quiz is locked">
+        To take it, {lock}.
+      </Banner>
     );
   }
 
-  const goStep = (next) => {
-    if (next < 0 || next >= steps.length) return;
-    setStepIndex(next); setSlide(0); setPhase('content'); setAnswers({}); setResult(null); setPlaying(false);
-  };
+  if (!questions.length) {
+    return (
+      <div className="flex items-center justify-between gap-3">
+        <p className={cx('text-xs', t.textMuted)}>This quiz has no questions yet, so there is nothing to answer.</p>
+        <Button variant="solid" accent="emerald" size="sm" icon={Check}
+          onClick={() => completeStep(enrollment, course, step, null, credited)}>
+          Mark complete
+        </Button>
+      </div>
+    );
+  }
 
   const submit = () => {
     let correct = 0;
@@ -2815,268 +2432,18 @@ function LessonPlayer({ open, onClose, course, enrollment, kb, reads, startStepI
       const right = (q.options || []).filter(o => o.correct).map(o => o.id).sort().join(',');
       if (picked.slice().sort().join(',') === right) correct += 1;
     }
-    const score = questions.length ? Math.round((correct / questions.length) * 100) : 100;
-    const bar = quiz?.passingScore ?? course.passingScore ?? 80;
-    /* An attempt is counted whether it passed or not. "1 attempt" on a record
-     * that took three is the same kind of lie as a score nobody earned. */
-    if (enrollment && step.kind === 'quiz') {
-      patchIn('enrollments', enrollment.id, { attempts: (enrollment.attempts || 0) + 1 });
-    }
-    setResult({ score, correct, total: questions.length, passed: score >= bar, bar });
+    const score = Math.round((correct / questions.length) * 100);
+    const passed = score >= bar;
+    patchIn('enrollments', enrollment.id, (current) => ({ attempts: (current.attempts || 0) + 1 }));
+    setResult({ score, correct, total: questions.length, passed });
+    if (passed) completeStep(enrollment, course, step, score, credited);
   };
-
-  const commit = (score) => {
-    if (enrollment) {
-      /* The read is recorded before the enrollment is patched: reading is the
-       * event, completion is what the course does with it. */
-      if (step.kind === 'lesson') recordRead(enrollment, course, step.lessonId);
-      completeStep(enrollment, course, step, score, credit.credited);
-    }
-    if (stepIndex + 1 < steps.length) goStep(stepIndex + 1);
-    else onClose();
-  };
-
-  const headerTitle = step.kind === 'quiz' ? (quiz?.title || 'Module quiz') : (atom?.title || step.lessonId);
-  const accent = step.kind === 'quiz' ? ENTITIES.quiz.hue : ENTITIES.lesson.hue;
-  const stepLabel = `${module?.title || 'Module'} · step ${stepIndex + 1} of ${steps.length}`;
-
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      accent={accent}
-      size="modalXl"
-      className="@container"
-      icon={step.kind === 'quiz' ? ListChecks : (atom?.format === 'guide' ? Layers : BookOpen)}
-      title={headerTitle}
-      subtitle={`${course.title} · ${stepLabel}${atom ? ` · ${atom.minutes || 0} min` : ''}`}
-      footer={
-        <>
-          <div className="flex items-center gap-2 min-w-0">
-            <Button variant="outline" size="sm" icon={ArrowLeft}
-              disabled={phase === 'content' && stepIndex === 0 && slide === 0}
-              onClick={() => {
-                if (phase === 'check') { setPhase('content'); setResult(null); return; }
-                if (slide > 0) { setSlide(i => i - 1); return; }
-                goStep(stepIndex - 1);
-              }}>
-              Previous
-            </Button>
-            {atom && (
-              /* The atom in front of the learner is the same record the Library
-               * holds and the catalog references — the way to it belongs on the
-               * page, not only in the sidebar. */
-              <Button variant="ghost" size="sm" icon={BookOpen}
-                onClick={() => navigate('knowledge', 'all', atom.id)}>
-                Library
-              </Button>
-            )}
-            {enrollment && (
-              <span className="hidden @lg:flex items-center gap-2 w-40">
-                <Meter value={steps.length ? (doneCount / steps.length) * 100 : 0} accent="emerald" />
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            {!enrollment && <span className={cx('text-xs', t.textMuted)}>Preview — nothing is recorded</span>}
-            {phase === 'content' && slides.length > 0 && slide + 1 < slides.length && (
-              <Button variant="solid" accent="blue" size="sm" iconRight={ArrowRight} onClick={() => setSlide(i => i + 1)}>
-                Next frame
-              </Button>
-            )}
-            {/* Locked steps are GATED, not shown disabled: the completing actions
-                are replaced by the jump that actually helps. */}
-            {locked && (
-              <Button variant="soft" accent="amber" size="sm" iconRight={ArrowRight}
-                onClick={() => goStep(nextOpenIndex(steps, enrollment, course, kb, credit.credited))}>
-                Go to my next open step
-              </Button>
-            )}
-            {!locked && phase === 'content' && (slides.length === 0 || slide + 1 >= slides.length) && questions.length > 0 && (
-              <Button variant="solid" accent={ENTITIES.quiz.hue} size="sm" icon={ListChecks} onClick={() => setPhase('check')}>
-                Knowledge check ({questions.length})
-              </Button>
-            )}
-            {!locked && phase === 'content' && (slides.length === 0 || slide + 1 >= slides.length) && questions.length === 0 && (
-              <Button variant="solid" accent="emerald" size="sm" icon={Check} onClick={() => commit(null)}>
-                Mark complete
-              </Button>
-            )}
-            {!locked && phase === 'check' && !result && (
-              <Button variant="solid" accent={ENTITIES.quiz.hue} size="sm" icon={Check}
-                disabled={questions.some(q => !(answers[q.id] || []).length)} onClick={submit}>
-                Submit answers
-              </Button>
-            )}
-            {!locked && phase === 'check' && result && !result.passed && (
-              <Button variant="solid" accent="amber" size="sm" icon={RotateCcw}
-                onClick={() => { setAnswers({}); setResult(null); }}>
-                Try again
-              </Button>
-            )}
-            {!locked && phase === 'check' && result?.passed && (
-              <Button variant="solid" accent="emerald" size="sm" icon={Check} onClick={() => commit(result.score)}>
-                {stepIndex + 1 < steps.length ? 'Mark complete & continue' : 'Mark complete & finish'}
-              </Button>
-            )}
-          </div>
-        </>
-      }
-    >
-      <div className="space-y-3">
-        {locked && (
-          <Banner accent="amber" icon={Lock} title="This step is locked">
-            {locked}
-          </Banner>
-        )}
-
-        {phase === 'content' && step.kind === 'lesson' && !atom && (
-          <EmptyState icon={CircleAlert} title="This lesson points at an atom that no longer exists"
-            hint={`The reference is ${step.lessonId}. Remove the lesson from the outline, or restore the atom in Knowledge.`} />
-        )}
-
-        {phase === 'content' && step.kind === 'lesson' && atom && (
-          atom.format === 'guide'
-            ? <StoryFrame atom={atom} slide={slide} onSlide={setSlide} playing={playing} onPlaying={setPlaying} />
-            : <ArticleReader atom={atom} />
-        )}
-
-        {phase === 'content' && step.kind === 'quiz' && (
-          <div className="space-y-3">
-            <Banner accent={ENTITIES.quiz.hue} icon={ListChecks} title={quiz?.title}>
-              Pass mark {quiz?.passingScore ?? course.passingScore}%.
-            </Banner>
-            <Button variant="solid" accent={ENTITIES.quiz.hue} icon={Play} onClick={() => setPhase('check')}>
-              Start the quiz ({questions.length} questions)
-            </Button>
-          </div>
-        )}
-
-        {phase === 'check' && (
-          <KnowledgeCheck
-            questions={questions}
-            answers={answers}
-            onAnswer={(qid, ids) => setAnswers(a2 => ({ ...a2, [qid]: ids }))}
-            result={result}
-            bar={quiz?.passingScore ?? course.passingScore}
-          />
-        )}
-      </div>
-    </Modal>
-  );
-}
-
-function StoryFrame({ atom, slide, onSlide, playing, onPlaying }) {
-  const { t, a } = useTheme();
-  const slides = atom.slides || [];
-  const s = slides[slide];
-  const c = a(ENTITIES.lesson.hue);
-  if (!s) return null;
-
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center gap-1">
-        {slides.map((x, i) => (
-          <button key={x.id} onClick={() => onSlide(i)} aria-label={`Frame ${i + 1}`}
-            className={cx('flex-1 h-1 rounded-full overflow-hidden', t.bgSubtle)}>
-            <span
-              className={cx('block h-full rounded-full', c.solid,
-                i === slide && playing && s.seconds ? 'rhq-story-fill' : '')}
-              style={{
-                width: i < slide ? '100%' : i === slide ? (playing && s.seconds ? undefined : '100%') : '0%',
-                animationDuration: i === slide && playing && s.seconds ? `${s.seconds}s` : undefined,
-              }}
-            />
-          </button>
-        ))}
-      </div>
-
-      <div className="grid gap-3 @2xl:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
-        <div className={cx('relative rounded-2xl overflow-hidden border aspect-[9/16] flex items-center justify-center',
-          t.borderLight, t.bgSubtle)}>
-          {s.type === 'image' && (
-            <img src={s.url} alt={s.alt} className="w-full h-full object-cover" />
-          )}
-          {s.type === 'video' && (
-            <div className={cx('flex flex-col items-center gap-2 p-4 text-center', t.textMuted)}>
-              <Video size={ICON.empty} className="opacity-50" />
-              <span className="text-xs">{s.alt}</span>
-            </div>
-          )}
-          {s.type === 'text' && (
-            <div className={cx('p-5 text-center', t.text)}>
-              <ImageGlyph size={ICON.tile} className={cx('mx-auto mb-2 opacity-40', t.textMuted)} />
-              <p className="text-sm font-medium">{s.heading}</p>
-            </div>
-          )}
-          <span className={cx('absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-medium', c.soft, c.fgOnSoft)}>
-            {slide + 1}/{slides.length}
-          </span>
-        </div>
-
-        <div className="min-w-0 space-y-2">
-          <div className="flex items-center gap-2">
-            <h3 className={cx('text-base font-semibold flex-1 min-w-0', t.text)}>{s.heading}</h3>
-            <IconButton icon={playing ? Pause : Play} label={playing ? 'Pause' : 'Auto-advance'} accent="blue"
-              onClick={() => onPlaying(!playing)} />
-          </div>
-          <div className={cx('rhq-prose text-sm leading-relaxed', t.textSecondary)}
-            dangerouslySetInnerHTML={{ __html: s.caption }} />
-          <div className="flex items-center gap-2 pt-1">
-            <Button variant="outline" size="xs" icon={ArrowLeft} disabled={slide === 0} onClick={() => onSlide(slide - 1)}>
-              Back
-            </Button>
-            <Button variant="soft" accent="blue" size="xs" iconRight={ArrowRight} disabled={slide + 1 >= slides.length}
-              onClick={() => onSlide(slide + 1)}>
-              Next frame
-            </Button>
-            <span className={cx('text-[11px]', t.textMuted)}>
-              {s.seconds ? `${s.seconds}s auto-advance` : 'manual only'}
-            </span>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function ArticleReader({ atom }) {
-  const { t } = useTheme();
-  return (
-    <article className="space-y-3">
-      <div className="flex items-center gap-2 flex-wrap">
-        <Chip accent={ENTITIES.article.hue} icon={BookOpen}>Article</Chip>
-        <Chip accent={AUDIENCE_HUE[atom.audience]}>{AUDIENCE_LABEL[atom.audience]}</Chip>
-        <Chip accent="gray" icon={Clock}>{atom.minutes || 0} min</Chip>
-        <ChipGroup accent="gray" max={3} items={atom.tags || []} />
-      </div>
-      {atom.objective && (
-        <Banner accent="emerald" icon={Target} title="What you will be able to do">
-          {atom.objective}
-        </Banner>
-      )}
-      <div className={cx('rhq-prose text-sm leading-relaxed max-w-2xl', t.textSecondary)}
-        dangerouslySetInnerHTML={{ __html: atom.body || '' }} />
-    </article>
-  );
-}
-
-function KnowledgeCheck({ questions, answers, onAnswer, result, bar }) {
-  const { t, a } = useTheme();
-  const amber = a(ENTITIES.quiz.hue);
-
-  if (!questions.length) {
-    return <EmptyState icon={ListChecks} title="No check on this step" hint="Mark it complete and carry on." />;
-  }
 
   return (
     <div className="space-y-3">
-      {result && (
-        <Banner accent={result.passed ? 'emerald' : 'red'} icon={result.passed ? CircleCheck : CircleAlert}
-          title={result.passed ? `Passed — ${result.score}%` : `Not yet — ${result.score}%`}>
-          {result.correct} of {result.total} correct. Pass mark is {bar}%.
-          {!result.passed && ' Read the explanations, then try again.'}
+      {result && !result.passed && (
+        <Banner accent="red" icon={CircleAlert} title={`Not yet — ${result.score}%`}>
+          {result.correct} of {result.total} correct. Pass mark is {bar}%. Read the explanations, then try again.
         </Banner>
       )}
 
@@ -3093,25 +2460,22 @@ function KnowledgeCheck({ questions, answers, onAnswer, result, bar }) {
             <div className="space-y-1.5 pl-7">
               {(q.options || []).map(o => {
                 const chosen = picked.includes(o.id);
-                const reveal = !!result;
-                const good = reveal && o.correct;
-                const bad = reveal && chosen && !o.correct;
+                const good = !!result && o.correct;
+                const bad = !!result && chosen && !o.correct;
                 const tone = good ? a('emerald') : bad ? a('red') : a('blue');
                 return (
                   <button
                     key={o.id}
                     disabled={!!result}
-                    onClick={() => {
-                      if (q.type === 'multi') {
-                        onAnswer(q.id, chosen ? picked.filter(x => x !== o.id) : [...picked, o.id]);
-                      } else {
-                        onAnswer(q.id, [o.id]);
-                      }
-                    }}
+                    aria-pressed={chosen}
+                    onClick={() => setAnswers(prev => ({
+                      ...prev,
+                      [q.id]: q.type === 'multi'
+                        ? (chosen ? picked.filter(x => x !== o.id) : [...picked, o.id])
+                        : [o.id],
+                    }))}
                     className={cx('w-full flex items-center gap-2 px-3 py-2 rounded-lg border text-left text-sm transition-colors',
-                      good || bad ? cx(tone.soft, tone.borderStrong)
-                        : chosen ? cx(tone.soft, tone.borderStrong)
-                          : cx(t.bgCard, t.borderLight, t.bgHover))}
+                      good || bad || chosen ? cx(tone.soft, tone.borderStrong) : cx(t.bgCard, t.borderLight, t.bgHover))}
                   >
                     <span className={cx('w-4 h-4 rounded-full border flex items-center justify-center flex-shrink-0',
                       chosen || good ? cx(tone.solid, 'border-transparent') : t.borderLight)}>
@@ -3130,6 +2494,1196 @@ function KnowledgeCheck({ questions, answers, onAnswer, result, bar }) {
           </Card>
         );
       })}
+
+      <div className="flex items-center justify-between gap-2">
+        <span className={cx('text-xs', t.textMuted)}>
+          Pass mark {bar}% · {plural(enrollment.attempts || 0, 'attempt', 'attempts')} so far on this course
+        </span>
+        {result
+          ? <Button variant="solid" accent="amber" size="sm" icon={RotateCcw} onClick={() => { setAnswers({}); setResult(null); }}>Try again</Button>
+          : <Button variant="solid" accent={ENTITIES.quiz.hue} size="sm" icon={Check}
+              disabled={questions.some(q => !(answers[q.id] || []).length)} onClick={submit}>Submit answers</Button>}
+      </div>
     </div>
   );
+}
+
+/* ---------- the reuse surface: adding lessons from knowledge ---------- */
+
+function LessonPicker({ db, course, module, onClose, onOpenAtom }) {
+  const { t, a } = useTheme();
+  const c = a(ENTITIES.lesson.hue);
+  const [q, setQ] = useState('');
+  const [picked, setPicked] = useState([]);
+
+  const already = new Set(lessonIdsOf(course));
+  const needle = q.trim().toLowerCase();
+  const rows = db.knowledge.filter(k => !needle
+    || `${k.title} ${k.summary} ${(k.tags || []).join(' ')}`.toLowerCase().includes(needle));
+  const minutes = picked.reduce((n, id) => n + (db.kb.get(id)?.minutes || 0), 0);
+
+  return (
+    <div className={cx('rounded-lg border p-3 space-y-2', c.soft, c.border)}>
+      <div className="flex items-center gap-2">
+        <GroupLabel className="flex-shrink-0">Add to {module.title}</GroupLabel>
+        <SearchInput value={q} onChange={setQ} placeholder="Search titles, summaries and tags…" accent="blue" />
+        <IconButton icon={X} label="Close the lesson picker" onClick={onClose} />
+      </div>
+
+      <div className="max-h-72 overflow-auto space-y-1 pr-1">
+        {rows.map(k => (
+          <PickerRow key={k.id} atom={k}
+            inCourse={already.has(k.id)}
+            picked={picked.includes(k.id)}
+            usage={usageOf(k.id, db.courses, db.items, course.id)}
+            onToggle={() => setPicked(list => (list.includes(k.id) ? list.filter(x => x !== k.id) : [...list, k.id]))}
+            onOpen={() => onOpenAtom(k.id)} />
+        ))}
+        {!rows.length && <p className={cx('text-xs py-3 text-center', t.textMuted)}>No atom matches that search.</p>}
+      </div>
+
+      <div className="flex items-center justify-between gap-2">
+        <span className={cx('text-xs', t.textMuted)}>
+          {picked.length} selected · {fmtMinutes(minutes)} added to the course estimate
+        </span>
+        <Button variant="solid" accent="indigo" size="sm" icon={Plus} disabled={!picked.length}
+          onClick={() => { addLessonsTo(course, module.id, picked); onClose(); }}>
+          Add {picked.length || ''} lesson{picked.length === 1 ? '' : 's'}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function PickerRow({ atom, inCourse, picked, usage, onToggle, onOpen }) {
+  const { t, a } = useTheme();
+  const meta = formatMeta(atom);
+  const c = a(ENTITIES.lesson.hue);
+  const reused = usage.courses.length + usage.items.length;
+
+  return (
+    <div
+      onClick={() => !inCourse && onToggle()}
+      role="button"
+      tabIndex={inCourse ? -1 : 0}
+      aria-pressed={picked}
+      onKeyDown={(e) => { if (e.key === 'Enter' && !inCourse) onToggle(); }}
+      className={cx('flex items-center gap-2 rounded-lg border px-2 py-1.5',
+        inCourse ? cx(t.bgSubtle, t.borderLight, 'opacity-70')
+          : picked ? cx(t.bgCard, c.borderStrong, 'cursor-pointer')
+            : cx(t.bgCard, t.borderLight, t.bgHover, 'cursor-pointer'))}
+    >
+      {/* stopPropagation so the checkbox and the row do not both toggle. */}
+      <span onClick={(e) => e.stopPropagation()}>
+        <Checkbox accent="blue" checked={picked || inCourse} onChange={() => !inCourse && onToggle()} />
+      </span>
+      <meta.icon size={ICON.base} className={cx('flex-shrink-0', a(meta.hue).fg)} />
+      <div className="flex-1 min-w-0">
+        <p className={cx('text-sm font-medium truncate', t.text)}>{atom.title}</p>
+        <p className={cx('text-[11px] truncate', t.textMuted)}>
+          {joinDots([
+            meta.label,
+            `${atom.minutes || 0} min`,
+            AUDIENCE_LABEL[atom.audience],
+            atom.status !== 'published' ? atom.status : null,
+            inCourse ? 'already in this course' : reused ? `already used in ${plural(reused, 'place', 'places')}` : 'not used anywhere yet',
+          ])}
+        </p>
+      </div>
+      {/* An atom can be read before it is placed — it could not be, before. */}
+      <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+        <IconButton icon={BookOpen} label={`Open ${atom.title}`} accent="blue" size={ICON.sm} onClick={onOpen} />
+      </span>
+    </div>
+  );
+}
+
+/* ---------- 4 · CHECKS AND CERTIFICATION ---------- */
+
+function ChecksBlock({ course }) {
+  const { t } = useTheme();
+  const quizzes = quizIdsOf(course).length;
+  const questions = questionCount(course);
+  return (
+    <Block
+      label="Checks and certification"
+      note={joinDots([
+        quizzes ? plural(quizzes, 'module quiz', 'module quizzes') : 'no module quiz',
+        quizzes ? plural(questions, 'question', 'questions') : null,
+        `pass mark ${course.passingScore}%`,
+      ])}
+    >
+      <p className={cx('text-xs leading-relaxed', t.textSecondary)}>
+        The course is finished when every lesson has been read{quizzes ? ' and every module quiz passed' : ''}
+        {course.sequencing === 'linear' ? ', in order' : ''}. A lesson read in the help centre or beside a ticket counts — it is the same atom.{' '}
+        {course.certificate
+          ? `Finishing at ${course.passingScore}% or better issues ${course.certificateName || 'a certificate'}.`
+          : 'It issues no certificate.'}
+      </p>
+      {course.certificate && questions === 0 && (
+        <Banner accent="amber" icon={TriangleAlert} title="This certificate has nothing measured behind it">
+          No module quiz carries a question, so the certificate would be issued off lesson ticks alone.
+        </Banner>
+      )}
+    </Block>
+  );
+}
+
+function CourseSettings({ db, course }) {
+  const { t } = useTheme();
+  const set = (patch) => patchCourse(course, patch);
+  return (
+    <Block label="Settings, checks and certification">
+      <Field label="Title" required>
+        <Input accent="indigo" value={course.title} onChange={(e) => set({ title: e.target.value })} />
+      </Field>
+      <Field label="Summary">
+        <Textarea accent="indigo" rows={2} value={course.summary || ''} onChange={(e) => set({ summary: e.target.value })} />
+      </Field>
+
+      <div className="grid gap-3 @xl:grid-cols-2">
+        <Field label="Audience">
+          <TileGroup
+            value={course.audience}
+            onChange={(v) => set({ audience: v })}
+            columns={2}
+            options={[
+              { value: 'internal', label: 'Internal staff', icon: User, accent: 'violet', hint: 'our own people' },
+              { value: 'external', label: 'External customers', icon: Building2, accent: 'green', hint: 'the academy' },
+            ]}
+          />
+        </Field>
+        <Field label="Order">
+          <TileGroup
+            value={course.sequencing}
+            onChange={(v) => set({ sequencing: v })}
+            columns={2}
+            options={[
+              { value: 'linear', label: 'In order', icon: ArrowRight, accent: 'indigo', hint: 'each step unlocks the next' },
+              { value: 'free', label: 'Any order', icon: Layers, accent: 'teal', hint: 'free navigation' },
+            ]}
+          />
+        </Field>
+      </div>
+
+      <div className="grid gap-3 @xl:grid-cols-4">
+        <Field label="Status">
+          <Select accent="indigo" value={course.status} onChange={(e) => set({ status: e.target.value })} options={PUBLICATION} />
+        </Field>
+        <Field label="Job function">
+          <Select accent="indigo" value={course.jobFunction || ''} onChange={(e) => set({ jobFunction: e.target.value })}
+            options={db.jobFunctions.map(j => ({ value: j.id, label: j.label }))} />
+        </Field>
+        <Field label="Owner">
+          <Select accent="indigo" value={course.ownerId || ''} placeholder="Nobody"
+            onChange={(e) => set({ ownerId: e.target.value || null })}
+            options={db.directory.map(p => ({ value: p.id, label: p.name }))} />
+        </Field>
+        <Field label="Version">
+          <Input accent="indigo" value={course.version || ''} onChange={(e) => set({ version: e.target.value })} />
+        </Field>
+      </div>
+
+      <div className="grid gap-3 @xl:grid-cols-2">
+        <Field label="Pass mark" hint="The course score is the mean of its quiz scores — never a default.">
+          <Input accent="indigo" type="number" min="0" max="100" value={course.passingScore}
+            onChange={(e) => set({ passingScore: Number(e.target.value) })} />
+        </Field>
+        <Field label="Certificate">
+          <div className="space-y-2">
+            <Toggle accent="amber" checked={!!course.certificate}
+              onChange={(v) => set({ certificate: v })}
+              label={course.certificate ? 'Issues a certificate' : 'No certificate'} />
+            {course.certificate && (
+              <Input accent="amber" value={course.certificateName || ''} placeholder="Certificate name"
+                aria-label="Certificate name" onChange={(e) => set({ certificateName: e.target.value })} />
+            )}
+          </div>
+        </Field>
+      </div>
+      <p className={cx('text-[11px]', t.textMuted)}>
+        Estimated time is summed from the lessons and cannot be typed: {fmtMinutes(minutesOf(course, db.kb))} across {plural(lessonCount(course), 'lesson', 'lessons')}.
+      </p>
+    </Block>
+  );
+}
+
+/* ---------- 5 · ENROLLED ---------- */
+
+function EnrolledBlock({ db, course, enrolled, onOpenLearner }) {
+  const { t } = useTheme();
+  const [confirmId, setConfirmId] = useState(null);
+  const rows = enrolled
+    .map(e => ({ e, person: db.person(e.learnerId) }))
+    .sort((x, y) => enrollmentRank(x.e) - enrollmentRank(y.e) || x.person.name.localeCompare(y.person.name));
+  const taken = new Set(enrolled.map(e => e.learnerId));
+  const open = peopleOpenTo(course.audience, db).filter(p => !taken.has(p.id));
+  const passed = enrolled.filter(isDone).length;
+  const overdue = enrolled.filter(isOverdue).length;
+
+  return (
+    <Block
+      label="Enrolled"
+      note={enrolled.length
+        ? joinDots([plural(enrolled.length, 'person', 'people'), `${passed} passed`, overdue ? `${overdue} overdue` : null])
+        : 'Nobody is on this course yet'}
+      action={
+        /* ENROLMENT IS A VISIBLE CONTROL. It used to exist once in the product,
+           on hover, on one section of one page, and only for a whole curriculum. */
+        <PickMenu label="Enrol someone" heading={`Not on this course · ${open.length}`}
+          options={open.map(personOption)}
+          empty="Everyone this course is open to is already on it."
+          onPick={(personId) => enrol(db.person(personId), [course])} />
+      }
+    >
+      <div className={DENSITY.rowGap}>
+        {rows.map(({ e, person }) => {
+          const credit = creditOf(e, course, db.reads);
+          const pct = progressOf(e, course, db.reads);
+          const late = isOverdue(e);
+          const assigner = e.assignedById ? db.person(e.assignedById) : null;
+          return (
+            <React.Fragment key={e.id}>
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => onOpenLearner(person.id)}
+                onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onOpenLearner(person.id); } }}
+                className={cx('flex items-center gap-3 rounded-lg border cursor-pointer transition-colors', DENSITY.rowPad,
+                  t.bgCard, late ? 'border-red-400' : t.borderLight, t.bgHover)}
+              >
+                <div className="flex-1 min-w-0">
+                  <PersonLine person={person} />
+                  <p className={cx('text-[11px] truncate mt-0.5 pl-8', t.textMuted)}>
+                    {joinDots([
+                      `${credit.credited.size} of ${credit.total} lessons`,
+                      credit.credited.size ? creditLine(credit) : null,
+                      `assigned ${fmtDate(e.assignedAt)}${assigner?.known ? ` by ${assigner.name}` : ''}`,
+                      e.dueAt && !isDone(e) ? `due ${fmtDate(e.dueAt)}` : null,
+                    ])}
+                  </p>
+                </div>
+                <span className="w-24 hidden @2xl:block"><Meter value={pct} accent={pct === 100 ? 'emerald' : 'indigo'} /></span>
+                {e.score != null && <Chip accent="gray">{e.score}%</Chip>}
+                {e.certified && <Chip accent={ENTITIES.certificate.hue} icon={Award}>Certified</Chip>}
+                {late && <Chip accent="red" icon={CalendarClock}>{Math.abs(daysFromNow(e.dueAt))}d late</Chip>}
+                <StatusPill status={enrollmentStatus(e)} />
+                <span className="flex-shrink-0" onClick={(ev) => ev.stopPropagation()} onKeyDown={(ev) => ev.stopPropagation()}>
+                  <IconButton icon={UserMinus} label={`Un-enrol ${person.name}`} onClick={() => setConfirmId(e.id)} />
+                </span>
+              </div>
+              {confirmId === e.id && (
+                <InlineConfirm confirmLabel="Un-enrol"
+                  onCancel={() => setConfirmId(null)}
+                  onConfirm={() => { setConfirmId(null); unenrol(e); }}>
+                  Take {person.name} off this course? Their progress on it is removed; what they have read stays on record.
+                </InlineConfirm>
+              )}
+            </React.Fragment>
+          );
+        })}
+      </div>
+    </Block>
+  );
+}
+
+/* ==================================================================== *
+ * THE CURRICULUM CARD
+ *
+ *   header                 the curriculum, and how big it is
+ *   1. WHERE IT STANDS     state, and what it is in one sentence
+ *   2. COURSES, IN ORDER   each one a link to its course card
+ *   3. WHO IT IS FOR       the job function it teaches, the target, what it issues
+ *   4. COVERAGE            which course answers for which competency
+ *   5. TEAM READINESS      who is on it, how far along — each a link to the
+ *                          learner — and enrolment, as a control you can see
+ *   footer                 when it last changed, and one action: Edit
+ *
+ * A curriculum could not be created, renamed, re-targeted, given a certificate
+ * or a competency, or deleted: the only writes were add, remove and reorder its
+ * courses. All of it is editable here, in place.
+ * ==================================================================== */
+
+export function CurriculumCard({ id, onClose }) {
+  const db = useLearning();
+  const curriculum = db.curricula.find(c => c.id === id) || null;
+  if (!curriculum) return DELETED.has(id) ? null : <CardMissing kind="curriculum" id={id} />;
+  return <CurriculumRecord db={db} curriculum={curriculum} onClose={onClose} />;
+}
+
+function CurriculumRecord({ db, curriculum, onClose }) {
+  const { t, a } = useTheme();
+  const memory = useCardUi(`curriculum:${curriculum.id}`, { editing: false, team: 'everyone' });
+  const { editing } = memory.ui;
+  const [confirm, setConfirm] = useState(false);
+
+  const totals = curriculumTotals(curriculum, db.courseIndex, db.kb);
+  const owner = db.person(curriculum.ownerId);
+  const team = rosterOf(curriculum, db);
+  const complete = team.filter(row => row.record?.complete).length;
+  const ids = curriculum.courseIds || [];
+  const addable = db.courses.filter(c => !ids.includes(c.id));
+
+  const distinct = [...new Set(totals.courses.flatMap(c => lessonIdsOf(c)))];
+  const helpLive = distinct.filter(id => {
+    const k = db.kb.get(id);
+    return k && k.status === 'published' && db.items.some(i => (i.knowledgeIds || []).includes(id));
+  }).length;
+
+  const go = (kind, id) => { memory.remember(); openCard(kind, id); };
+
+  return (
+    <Modal
+      record
+      open
+      onClose={onClose}
+      accent={ENTITIES.curriculum.hue}
+      size="modalXl"
+      className="@container"
+      icon={GraduationCap}
+      title={curriculum.name}
+      subtitle={joinDots([
+        'Curriculum',
+        plural(totals.courses.length, 'course', 'courses'),
+        plural(totals.lessons, 'lesson', 'lessons'),
+        fmtMinutes(totals.minutes),
+      ])}
+      bodyClassName="p-0"
+      footer={
+        <>
+          <div className="flex items-center gap-2 min-w-0">
+            {editing && (
+              <Button variant="soft" accent="red" size="sm" icon={Trash2} onClick={() => setConfirm(true)}>
+                Delete curriculum
+              </Button>
+            )}
+            <span className={cx('text-xs truncate', t.textMuted)}>
+              {joinDots([`Updated ${fmtDate(curriculum.updatedAt)}`, owner.known ? `owned by ${owner.name}` : null])}
+            </span>
+          </div>
+          <div className="flex gap-2">
+            {editing ? (
+              <Button variant="grad" module="library" icon={Check} onClick={() => memory.set({ editing: false })}>
+                Done editing
+              </Button>
+            ) : (
+              <>
+                <Button variant="outline" onClick={onClose}>Close</Button>
+                <Button variant="grad" module="library" icon={Pencil} onClick={() => memory.set({ editing: true })}>
+                  Edit curriculum
+                </Button>
+              </>
+            )}
+          </div>
+        </>
+      }
+    >
+      <span ref={memory.top} />
+
+      {/* ---------- 1 · WHERE IT STANDS ---------- */}
+      <div className={cx('px-5 py-2.5 border-b space-y-2', t.border, t.bgSubtle)}>
+        <div className="flex items-center gap-2 flex-wrap">
+          <StatusPill status={curriculum.status} />
+          <Chip accent={AUDIENCE_HUE[curriculum.audience]}>{AUDIENCE_LABEL[curriculum.audience]}</Chip>
+          {curriculum.certificate && (
+            <Chip accent={ENTITIES.certificate.hue} icon={Award}>{curriculum.certificateName || 'Certificate'}</Chip>
+          )}
+          <span className={cx('ml-auto text-xs tabular-nums', t.textMuted)}>
+            {complete} of {plural(team.length, 'person', 'people')} complete
+          </span>
+        </div>
+        {curriculum.summary && <p className={cx('text-xs leading-relaxed', t.textSecondary)}>{curriculum.summary}</p>}
+      </div>
+
+      {/* ---------- 2 · COURSES, IN ORDER ---------- */}
+      <Block
+        label="Courses, in order"
+        note={totals.courses.length
+          ? joinDots([plural(totals.courses.length, 'course', 'courses'), plural(distinct.length, 'distinct atom', 'distinct atoms')])
+          : 'No courses in this curriculum yet'}
+        action={editing ? (
+          <PickMenu label="Add course" icon={Plus} heading={`Not in this curriculum · ${addable.length}`} width="w-80"
+            options={addable.map(c => courseOption(c, db.kb))}
+            empty="Every course is already in this curriculum."
+            onPick={(courseId) => patchCurriculum(curriculum, { courseIds: [...ids, courseId] })} />
+        ) : null}
+      >
+        {totals.courses.length > 0 && (
+          <p className={cx('flex items-start gap-1.5 text-xs', t.textSecondary)}>
+            <Repeat2 size={ICON.base} className={cx('flex-shrink-0 mt-0.5', a(ENTITIES.lesson.hue).fg)} />
+            <span>{helpLive} of the {plural(distinct.length, 'distinct atom', 'distinct atoms')} in this curriculum {helpLive === 1 ? 'is' : 'are'} live help-centre content right now.</span>
+          </p>
+        )}
+        <div className={DENSITY.rowGap}>
+          {totals.courses.map((course, i) => (
+            <CurriculumCourseRow key={course.id} db={db} curriculum={curriculum} course={course} index={i}
+              editing={editing} onOpen={() => go('course', course.id)} />
+          ))}
+          {!totals.courses.length && (
+            <p className={cx('text-xs', t.textMuted)}>
+              {editing ? 'Add the first course from the control above.' : 'Choose Edit curriculum to add its courses.'}
+            </p>
+          )}
+        </div>
+      </Block>
+
+      {/* ---------- 3 · WHO IT IS FOR ---------- */}
+      {editing
+        ? <CurriculumSettings db={db} curriculum={curriculum} />
+        : <AudienceBlock db={db} curriculum={curriculum} courseCount={totals.courses.length} />}
+
+      {/* ---------- 4 · COVERAGE ---------- */}
+      <CoverageBlock curriculum={curriculum} courses={totals.courses} editing={editing}
+        onOpenCourse={(courseId) => go('course', courseId)} />
+
+      {/* ---------- 5 · TEAM READINESS ---------- */}
+      <TeamBlock db={db} curriculum={curriculum} courses={totals.courses} team={team} memory={memory}
+        onOpenLearner={(personId) => go('learner', personId)} />
+
+      <ConfirmDelete
+        open={confirm}
+        name={curriculum.name}
+        kind="curriculum"
+        cascadeNote="Its courses, and everybody's enrolments and progress on them, are untouched — they simply stop being grouped under it."
+        onCancel={() => setConfirm(false)}
+        onConfirm={() => { setConfirm(false); deleteCurriculum(curriculum); onClose(); }}
+      />
+    </Modal>
+  );
+}
+
+function CurriculumCourseRow({ db, curriculum, course, index, editing, onOpen }) {
+  const { t } = useTheme();
+  const enrolled = db.enrollments.filter(e => e.courseId === course.id);
+  const passed = enrolled.filter(isDone).length;
+  return (
+    <ListRow
+      accent={ENTITIES.course.hue}
+      icon={BookMarked}
+      title={`${index + 1}. ${course.title}`}
+      subtitle={joinDots([
+        plural(lessonCount(course), 'lesson', 'lessons'),
+        fmtMinutes(minutesOf(course, db.kb)),
+        course.sequencing === 'linear' ? 'taken in order' : 'taken in any order',
+      ])}
+      onClick={onOpen}
+      meta={
+        <>
+          {course.audience !== curriculum.audience && (
+            <Chip accent={AUDIENCE_HUE[course.audience]}>{AUDIENCE_LABEL[course.audience]}</Chip>
+          )}
+          {course.certificate && <Chip accent={ENTITIES.certificate.hue} icon={Award}>Certificate</Chip>}
+          <span className={cx('text-xs tabular-nums', t.textMuted)}>{passed}/{enrolled.length} passed</span>
+          <StatusPill status={course.status} />
+          {editing ? (
+            <span className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+              <IconButton icon={ArrowUp} label="Move course up" onClick={() => moveCourseInCurriculum(curriculum, course.id, -1)} />
+              <IconButton icon={ArrowDown} label="Move course down" onClick={() => moveCourseInCurriculum(curriculum, course.id, 1)} />
+              <IconButton icon={Trash2} label="Remove from curriculum" accent="red"
+                onClick={() => removeCourseFromCurriculum(curriculum, course.id)} />
+            </span>
+          ) : (
+            <ChevronRight size={ICON.base} className={t.textMuted} />
+          )}
+        </>
+      }
+    />
+  );
+}
+
+function AudienceBlock({ db, curriculum, courseCount }) {
+  const { t } = useTheme();
+  const jf = db.jobFunctions.find(j => j.id === curriculum.jobFunction);
+  return (
+    <Block label="Who it is for">
+      <div className="grid grid-cols-2 gap-3 @xl:grid-cols-4">
+        <Fact label="Teaches" value={jf?.label || 'No job function'} hint={jf?.description} />
+        <Fact label="Audience" value={AUDIENCE_LABEL[curriculum.audience]}
+          hint={curriculum.audience === 'external' ? 'the paid academy' : 'our own people'} />
+        <Fact label="Target" value={`${curriculum.targetDays || 30} days`} hint="for somebody starting today" />
+        <Fact label="Certificate" value={curriculum.certificate ? (curriculum.certificateName || 'Issued') : 'None'}
+          hint={curriculum.certificate ? `when all ${plural(courseCount, 'course is', 'courses are')} passed` : undefined} />
+      </div>
+      {curriculum.note && <p className={cx('text-xs leading-relaxed italic', t.textMuted)}>{curriculum.note}</p>}
+    </Block>
+  );
+}
+
+function CurriculumSettings({ db, curriculum }) {
+  const set = (patch) => patchCurriculum(curriculum, patch);
+  return (
+    <Block label="Who it is for — settings">
+      <Field label="Name" required>
+        <Input accent="indigo" value={curriculum.name} onChange={(e) => set({ name: e.target.value })} />
+      </Field>
+      <Field label="Summary">
+        <Textarea accent="indigo" rows={2} value={curriculum.summary || ''} onChange={(e) => set({ summary: e.target.value })} />
+      </Field>
+      <div className="grid gap-3 @xl:grid-cols-2">
+        <Field label="Audience">
+          <TileGroup
+            value={curriculum.audience}
+            onChange={(v) => set({ audience: v, jobFunction: v === 'external' ? 'customer' : curriculum.jobFunction })}
+            columns={2}
+            options={[
+              { value: 'internal', label: 'Internal staff', icon: User, accent: 'violet', hint: 'one job function' },
+              { value: 'external', label: 'External customers', icon: Building2, accent: 'green', hint: 'the academy' },
+            ]}
+          />
+        </Field>
+        <div className="grid gap-3 grid-cols-2">
+          <Field label="Job function it teaches">
+            <Select accent="indigo" value={curriculum.jobFunction || ''} onChange={(e) => set({ jobFunction: e.target.value })}
+              options={db.jobFunctions.map(j => ({ value: j.id, label: j.label }))} />
+          </Field>
+          <Field label="Target, in days">
+            <Input accent="indigo" type="number" min="1" value={curriculum.targetDays || ''}
+              onChange={(e) => set({ targetDays: Number(e.target.value) || 0 })} />
+          </Field>
+          <Field label="Status">
+            <Select accent="indigo" value={curriculum.status} onChange={(e) => set({ status: e.target.value })} options={PUBLICATION} />
+          </Field>
+          <Field label="Owner">
+            <Select accent="indigo" value={curriculum.ownerId || ''} placeholder="Nobody"
+              onChange={(e) => set({ ownerId: e.target.value || null })}
+              options={db.directory.map(p => ({ value: p.id, label: p.name }))} />
+          </Field>
+        </div>
+      </div>
+      <Field label="Certificate">
+        <div className="flex items-center gap-3 flex-wrap">
+          <Toggle accent="amber" checked={!!curriculum.certificate}
+            onChange={(v) => set({ certificate: v })}
+            label={curriculum.certificate ? 'Issues a certificate when every course is passed' : 'No certificate'} />
+          {curriculum.certificate && (
+            <Input accent="amber" className="flex-1 min-w-48" value={curriculum.certificateName || ''}
+              placeholder="Certificate name" aria-label="Certificate name"
+              onChange={(e) => set({ certificateName: e.target.value })} />
+          )}
+        </div>
+      </Field>
+      <Field label="Note" hint="Why it is built the way it is — shown to whoever opens it.">
+        <Textarea accent="indigo" rows={2} value={curriculum.note || ''} onChange={(e) => set({ note: e.target.value || null })} />
+      </Field>
+    </Block>
+  );
+}
+
+function CoverageBlock({ curriculum, courses, editing, onOpenCourse }) {
+  const { t, a } = useTheme();
+  const ok = a('emerald');
+  const competencies = curriculum.competencies || [];
+  const covers = (cmp, course) => (cmp.courseIds || []).includes(course.id);
+  const uncovered = competencies.filter(cmp => !courses.some(c => covers(cmp, c)));
+  const write = (next) => patchCurriculum(curriculum, { competencies: next });
+  const patchOne = (id, patch) => write(competencies.map(cmp => (cmp.id === id ? { ...cmp, ...patch } : cmp)));
+  const toggle = (cmp, course) => patchOne(cmp.id, {
+    courseIds: covers(cmp, course)
+      ? (cmp.courseIds || []).filter(x => x !== course.id)
+      : [...(cmp.courseIds || []), course.id],
+  });
+
+  return (
+    <Block
+      label="Coverage"
+      note={competencies.length
+        ? joinDots([
+          plural(competencies.length, 'competency', 'competencies'),
+          uncovered.length ? `${uncovered.length} with no course behind ${uncovered.length === 1 ? 'it' : 'them'}` : 'every one has a course behind it',
+        ])
+        : 'No competencies named yet'}
+      action={editing ? (
+        <Button variant="soft" accent="indigo" size="sm" icon={Plus}
+          onClick={() => write([...competencies, { id: uid('cmp'), label: '', detail: '', courseIds: [] }])}>
+          Add competency
+        </Button>
+      ) : null}
+    >
+      {!competencies.length && (
+        <p className={cx('text-xs', t.textMuted)}>
+          A competency is something the job needs done. Naming them shows which course answers for each — and which nothing does.
+        </p>
+      )}
+      {competencies.length > 0 && (
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className={cx('border-b', t.border)}>
+                  <th className={cx('px-3 py-2 font-semibold', t.textMuted)}>Competency</th>
+                  {courses.map(c => (
+                    <th key={c.id} className="px-2 py-2 font-medium whitespace-nowrap">
+                      <LinkChip accent={ENTITIES.course.hue} title={`Open ${c.title}`} onClick={() => onOpenCourse(c.id)}>
+                        {shortTitle(c.title)}
+                      </LinkChip>
+                    </th>
+                  ))}
+                  {editing && <th className="w-8" />}
+                </tr>
+              </thead>
+              <tbody>
+                {competencies.map(cmp => {
+                  const bare = !courses.some(c => covers(cmp, c));
+                  return (
+                    <tr key={cmp.id} className={cx('border-b last:border-0', t.borderLight)}>
+                      <td className="px-3 py-2 min-w-[14rem]">
+                        {editing ? (
+                          <div className="space-y-1">
+                            <Input accent="indigo" value={cmp.label} placeholder="What the job needs done" aria-label="Competency"
+                              onChange={(e) => patchOne(cmp.id, { label: e.target.value })} />
+                            <Input accent="indigo" value={cmp.detail || ''} placeholder="To what standard" aria-label="Competency detail"
+                              onChange={(e) => patchOne(cmp.id, { detail: e.target.value })} />
+                          </div>
+                        ) : (
+                          <>
+                            <span className={cx('flex items-center gap-1.5 flex-wrap font-medium', t.text)}>
+                              {cmp.label || 'Unnamed competency'}
+                              {bare && <Chip accent="red" icon={TriangleAlert}>no course covers this</Chip>}
+                            </span>
+                            <span className={cx('block text-[11px]', t.textMuted)}>{cmp.detail}</span>
+                          </>
+                        )}
+                      </td>
+                      {courses.map(c => {
+                        const hit = covers(cmp, c);
+                        return (
+                          <td key={c.id} className="px-2 py-2 text-center">
+                            {editing ? (
+                              <button
+                                aria-pressed={hit}
+                                aria-label={`${cmp.label || 'This competency'} — covered by ${c.title}`}
+                                onClick={() => toggle(cmp, c)}
+                                className={cx('inline-flex items-center justify-center w-6 h-6 rounded-full border transition-colors',
+                                  hit ? cx(ok.softStrong, ok.borderStrong) : cx(t.bgInput, t.borderLight, t.bgHover))}
+                              >
+                                {hit && <Check size={ICON.sm} className={ok.fg} />}
+                              </button>
+                            ) : hit ? (
+                              <span className={cx('inline-flex items-center justify-center w-5 h-5 rounded-full', ok.softStrong)}>
+                                <Check size={ICON.sm} className={ok.fg} />
+                              </span>
+                            ) : (
+                              <span className={t.textMuted}>·</span>
+                            )}
+                          </td>
+                        );
+                      })}
+                      {editing && (
+                        <td className="px-1 py-2">
+                          <IconButton icon={Trash2} label="Remove competency" accent="red" size={ICON.sm}
+                            onClick={() => write(competencies.filter(x => x.id !== cmp.id))} />
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+    </Block>
+  );
+}
+
+/* The readiness tiles FILTER the list beneath them, and each shows the count
+ * its list will show. They used to be buttons with no handler. */
+const TEAM_TILES = [
+  { id: 'everyone',    label: 'on this curriculum', accent: 'indigo',  icon: Users },
+  { id: 'complete',    label: 'complete',           accent: 'emerald', icon: ShieldCheck },
+  { id: 'in_progress', label: 'in progress',        accent: 'amber',   icon: Play },
+  { id: 'not_started', label: 'not started',        accent: 'gray',    icon: User },
+  { id: 'overdue',     label: 'overdue',            accent: 'red',     icon: CalendarClock },
+];
+
+function inTeamTile(row, tile) {
+  if (tile === 'everyone') return true;
+  if (tile === 'overdue') return !!row.record?.overdue;
+  return teamState(row) === tile;
+}
+
+function TeamBlock({ db, curriculum, courses, team, memory, onOpenLearner }) {
+  const { t } = useTheme();
+  const tile = memory.ui.team || 'everyone';
+  const jf = db.jobFunctions.find(j => j.id === curriculum.jobFunction);
+  const shown = team.filter(row => inTeamTile(row, tile));
+  const holders = team.filter(row => row.holdsRole).length;
+  const others = team.length - holders;
+  const onIt = new Set(team.map(row => row.person.id));
+  const outside = peopleOpenTo(curriculum.audience, db).filter(p => !onIt.has(p.id));
+  const days = curriculum.targetDays || 30;
+
+  return (
+    <Block
+      label="Team readiness"
+      note={curriculum.audience === 'external'
+        ? joinDots([`${plural(holders, 'customer contact', 'customer contacts')} in the academy`, others ? `${others} more enrolled` : null])
+        : joinDots([`${plural(holders, 'person holds', 'people hold')} the ${jf?.label || 'job'} function`, others ? `${others} more enrolled` : null])}
+      action={
+        <PickMenu label="Enrol someone" heading={`Not on this curriculum · ${outside.length}`}
+          options={outside.map(personOption)}
+          empty="Everyone this curriculum is open to is already on it."
+          onPick={(personId) => {
+            const person = db.person(personId);
+            enrol(person, coursesOpenTo(person, courses), { curriculumId: curriculum.id, days });
+          }} />
+      }
+    >
+      <div className="flex items-center gap-2 flex-wrap">
+        {TEAM_TILES.map(x => (
+          <Stat key={x.id} label={x.label} accent={x.accent} icon={x.icon}
+            value={team.filter(row => inTeamTile(row, x.id)).length}
+            active={tile === x.id} onClick={() => memory.set({ team: x.id })} />
+        ))}
+      </div>
+      <div className={DENSITY.rowGap}>
+        {shown.map(row => (
+          <TeamRow key={row.person.id} db={db} curriculum={curriculum} courses={courses} row={row} days={days}
+            onOpen={() => onOpenLearner(row.person.id)} />
+        ))}
+        {!shown.length && (
+          <p className={cx('text-xs py-2', t.textMuted)}>
+            {team.length ? 'Nobody on this curriculum is in that state right now.' : 'Nobody is on this curriculum yet. Enrol someone to start.'}
+          </p>
+        )}
+      </div>
+    </Block>
+  );
+}
+
+function TeamRow({ db, curriculum, courses, row, days, onOpen }) {
+  const { t } = useTheme();
+  const { person, record } = row;
+  const enrolled = record?.enrollments || [];
+  const doneCourses = courses.filter(c => enrolled.some(e => e.courseId === c.id && isDone(e)));
+  const pct = courses.length ? Math.round((doneCourses.length / courses.length) * 100) : 0;
+  const missing = coursesOpenTo(person, courses).filter(c => !enrolled.some(e => e.courseId === c.id));
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } }}
+      className={cx('flex items-center gap-3 rounded-lg border cursor-pointer transition-colors', DENSITY.rowPad,
+        t.bgCard, record?.overdue ? 'border-red-400' : t.borderLight, t.bgHover)}
+    >
+      <div className="flex-1 min-w-0"><PersonLine person={person} /></div>
+      {!row.holdsRole && curriculum.audience !== 'external' && (
+        <Chip accent="gray" title="Enrolled without holding the job function this curriculum teaches">another role</Chip>
+      )}
+      <span className={cx('text-xs tabular-nums flex-shrink-0', t.textMuted)}>
+        {doneCourses.length}/{courses.length} courses
+      </span>
+      <span className="w-24 hidden @2xl:block"><Meter value={pct} accent={pct === 100 ? 'emerald' : 'indigo'} /></span>
+      {record?.overdue && <StatusPill status="overdue" />}
+      {teamState(row) === 'not_started' && <StatusPill status="not_started" />}
+      {record?.complete && <StatusPill status="passed" />}
+      {missing.length > 0 && (
+        /* A control ON the row: enrolling somebody must not also open them. */
+        <span className="flex-shrink-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <Button variant="soft" accent="indigo" size="xs" icon={UserPlus}
+            title={`Enrol ${person.name} in ${missing.map(c => shortTitle(c.title)).join(', ')}`}
+            onClick={() => enrol(person, missing, { curriculumId: curriculum.id, days })}>
+            {missing.length === courses.length ? `Enrol in all ${missing.length}` : `Enrol in ${missing.length} more`}
+          </Button>
+        </span>
+      )}
+      <ChevronRight size={ICON.base} className={cx('flex-shrink-0', t.textMuted)} />
+    </div>
+  );
+}
+
+/* ==================================================================== *
+ * THE LEARNER CARD
+ *
+ * A learner finally has a record. Their row used to open the course builder,
+ * with Delete course on it and nothing about the person. `id` is the PERSON's
+ * id — an employee from the directory or a customer contact; the academy's
+ * learners are customers and this card is the same card for both.
+ *
+ *   header                the person
+ *   1. WHERE THEY STAND   staff or customer, and the totals
+ *   2. ENROLMENTS         each course a link; under it every lesson, marked
+ *                         with the surface that earned the tick — in a course,
+ *                         in the help centre, beside a ticket — each lesson a
+ *                         link to its atom
+ *   3. READING RECORD     the `lessonRecords` themselves, newest first
+ *   4. CERTIFICATES       what has been issued, and what for
+ *   footer                one action: enrol them in a course
+ * ==================================================================== */
+
+export function LearnerCard({ id, onClose }) {
+  const db = useLearning();
+  const person = db.person(id);
+  if (!person.known) return <CardMissing kind="learner" id={id} />;
+  return <LearnerRecord db={db} person={person} onClose={onClose} />;
+}
+
+function LearnerRecord({ db, person, onClose }) {
+  const { t } = useTheme();
+  const memory = useCardUi(`learner:${person.id}`, { allReads: false });
+  const [confirmId, setConfirmId] = useState(null);
+  const go = (kind, id) => { memory.remember(); openCard(kind, id); };
+
+  const external = person.kind === 'contact';
+  const jf = db.jobFunctions.find(j => j.id === person.jobFunction);
+  const mine = db.enrollments
+    .filter(e => e.learnerId === person.id && db.courseIndex.has(e.courseId))
+    .sort((x, y) => enrollmentRank(x) - enrollmentRank(y));
+  const records = db.lessonRecords
+    .filter(r => r.personId === person.id)
+    .sort((x, y) => String(y.at).localeCompare(String(x.at)));
+  const bySource = { course: 0, deflection: 0, agent_context: 0 };
+  for (const r of records) if (bySource[r.source] != null) bySource[r.source] += 1;
+  const certs = mine.filter(e => e.certified);
+  const earned = db.curricula.filter(c => c.certificate && (c.courseIds || []).length > 0
+    && c.courseIds.every(cid => mine.some(e => e.courseId === cid && isDone(e))));
+  const passed = mine.filter(isDone).length;
+  const overdue = mine.filter(isOverdue).length;
+  const lastDone = mine.filter(e => e.completedAt).map(e => e.completedAt).sort().pop();
+  const open = coursesOpenTo(person, db.courses).filter(c => !mine.some(e => e.courseId === c.id));
+  const shownRecords = memory.ui.allReads ? records : records.slice(0, 6);
+
+  return (
+    <Modal
+      record
+      open
+      onClose={onClose}
+      accent={external ? ENTITIES.contact.hue : ENTITIES.enrollment.hue}
+      size="modalXl"
+      className="@container"
+      icon={external ? Building2 : User}
+      title={person.name}
+      subtitle={joinDots(['Learner', person.title, external ? person.org : jf?.label])}
+      bodyClassName="p-0"
+      footer={
+        <>
+          <span className={cx('text-xs truncate', t.textMuted)}>
+            {lastDone ? `Last finished a course ${fmtDate(lastDone)}` : 'Has not finished a course yet'}
+          </span>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={onClose}>Close</Button>
+            {/* ONE ACTION IN THE FOOTER — and it opens upward, because a menu
+                under a footer falls outside the card. */}
+            <PickMenu label="Enrol in a course" variant="grad" size="md" side="top" width="w-80" tall
+              heading={`Not enrolled in · ${open.length}`}
+              options={open.map(c => courseOption(c, db.kb))}
+              empty={external ? 'Already on every academy course.' : 'Already on every course.'}
+              onPick={(courseId) => enrol(person, [db.courseIndex.get(courseId)])} />
+          </div>
+        </>
+      }
+    >
+      <span ref={memory.top} />
+
+      {/* ---------- 1 · WHERE THEY STAND ---------- */}
+      <div className={cx('px-5 py-2.5 border-b space-y-2', t.border, t.bgSubtle)}>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Avatar name={person.name} size="lg" />
+          {external
+            ? <Chip accent={ENTITIES.contact.hue} icon={Building2}>Customer</Chip>
+            : <Chip accent="violet" icon={User}>Staff</Chip>}
+          {person.id === db.meId && <Chip accent="blue" icon={UserCheck}>This is you</Chip>}
+          {overdue > 0 && <StatusPill status="overdue" />}
+          <span className={cx('ml-auto text-xs tabular-nums', t.textMuted)}>
+            {joinDots([
+              plural(mine.length, 'course', 'courses'),
+              `${passed} passed`,
+              overdue ? `${overdue} overdue` : null,
+              plural(certs.length + earned.length, 'certificate', 'certificates'),
+            ])}
+          </span>
+        </div>
+      </div>
+
+      {/* ---------- 2 · ENROLMENTS ---------- */}
+      <Block
+        label="Enrolments"
+        note={mine.length ? 'each lesson is marked with where it was read' : 'Not enrolled in anything yet'}
+        action={mine.length ? <SourceLegend /> : null}
+      >
+        <div className="space-y-2">
+          {mine.map(e => (
+            <LearnerEnrolment key={e.id} db={db} person={person} enrollment={e}
+              confirming={confirmId === e.id}
+              onAskRemove={() => setConfirmId(e.id)}
+              onCancelRemove={() => setConfirmId(null)}
+              onOpen={go} />
+          ))}
+          {!mine.length && (
+            <p className={cx('text-xs', t.textMuted)}>
+              {records.length
+                ? `${person.name} has read ${plural(new Set(records.map(r => r.knowledgeId)).size, 'atom', 'atoms')} without being on a course. Enrol them and those reads count from the first day.`
+                : 'Enrol them in a course from the control below.'}
+            </p>
+          )}
+        </div>
+      </Block>
+
+      {/* ---------- 3 · READING RECORD ---------- */}
+      <Block
+        label="Reading record"
+        note={records.length
+          ? joinDots([plural(records.length, 'read', 'reads'), ...SOURCE_ORDER.filter(s => bySource[s]).map(s => `${bySource[s]} ${SOURCE_META[s].label}`)])
+          : 'Nothing read yet'}
+        action={records.length > 6 ? (
+          <Button variant="ghost" size="xs" icon={History} onClick={() => memory.set({ allReads: !memory.ui.allReads })}>
+            {memory.ui.allReads ? 'Show the latest 6' : `Show all ${records.length}`}
+          </Button>
+        ) : null}
+      >
+        <div className="space-y-1">
+          {shownRecords.map(r => (
+            <ReadLine key={r.id} db={db} record={r} onOpen={() => go('knowledge', r.knowledgeId)} />
+          ))}
+        </div>
+      </Block>
+
+      {/* ---------- 4 · CERTIFICATES ---------- */}
+      <Block
+        label="Certificates"
+        note={certs.length + earned.length ? plural(certs.length + earned.length, 'certificate', 'certificates') : 'None issued yet'}
+      >
+        <div className={DENSITY.rowGap}>
+          {earned.map(cur => (
+            <CertificateLine key={cur.id} name={cur.certificateName || cur.name}
+              detail={`Curriculum certificate — every course in ${cur.name} is passed`}
+              link={cur.name} linkIcon={GraduationCap} onOpen={() => go('curriculum', cur.id)} />
+          ))}
+          {certs.map(e => {
+            const course = db.courseIndex.get(e.courseId);
+            return (
+              <CertificateLine key={e.id} name={course.certificateName || 'Certificate'}
+                detail={joinDots([`issued ${fmtDate(e.completedAt)}`, e.score != null ? `score ${e.score}%` : null, e.certificateId])}
+                link={shortTitle(course.title)} linkIcon={BookMarked} onOpen={() => go('course', course.id)} />
+            );
+          })}
+          {certs.length + earned.length === 0 && (
+            <p className={cx('text-xs', t.textMuted)}>
+              A certificate is issued when a certificated course is finished at its pass mark, and when every course of a certificated curriculum is passed.
+            </p>
+          )}
+        </div>
+      </Block>
+    </Modal>
+  );
+}
+
+function SourceLegend() {
+  const { t } = useTheme();
+  return (
+    <span className={cx('hidden @2xl:flex items-center gap-2.5 text-[11px] flex-shrink-0', t.textMuted)}>
+      {SOURCE_ORDER.map(s => {
+        const Mark = s === 'course' ? Check : SOURCE_META[s].icon;
+        return <span key={s} className="inline-flex items-center gap-1"><Mark size={10} />{SOURCE_META[s].label}</span>;
+      })}
+    </span>
+  );
+}
+
+/** One enrolment on a person's record: the course (a link), then every step. */
+function LearnerEnrolment({ db, person, enrollment, confirming, onAskRemove, onCancelRemove, onOpen }) {
+  const { t, a } = useTheme();
+  const course = db.courseIndex.get(enrollment.courseId);
+  const credit = creditOf(enrollment, course, db.reads);
+  const pct = progressOf(enrollment, course, db.reads);
+  const late = isOverdue(enrollment);
+  const assigner = enrollment.assignedById ? db.person(enrollment.assignedById) : null;
+  const curriculum = enrollment.curriculumId ? db.curricula.find(c => c.id === enrollment.curriculumId) : null;
+  const c = a(ENTITIES.course.hue);
+  const openCourse = () => onOpen('course', course.id);
+
+  return (
+    <div className={cx('rounded-lg border overflow-hidden', t.bgCard, late ? 'border-red-400' : t.borderLight)}>
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={openCourse}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCourse(); } }}
+        className={cx('flex items-center gap-3 cursor-pointer transition-colors', DENSITY.rowPad, t.bgHover)}
+      >
+        <span className={cx('w-1 self-stretch min-h-8 rounded-full flex-shrink-0', c.rail)} />
+        <BookMarked size={ICON.base} className={cx('flex-shrink-0', c.fg)} />
+        <div className="flex-1 min-w-0">
+          <p className={cx('text-sm font-medium truncate', t.text)}>{course.title}</p>
+          <p className={cx('text-[11px] truncate', t.textMuted)}>
+            {joinDots([
+              `${credit.credited.size} of ${credit.total} lessons`,
+              credit.credited.size ? creditLine(credit) : null,
+              `assigned ${fmtDate(enrollment.assignedAt)}${assigner?.known ? ` by ${assigner.name}` : ''}`,
+              isDone(enrollment) ? `finished ${fmtDate(enrollment.completedAt)}` : enrollment.dueAt ? `due ${fmtDate(enrollment.dueAt)}` : null,
+            ])}
+          </p>
+        </div>
+        <span className="w-24 hidden @2xl:block"><Meter value={pct} accent={pct === 100 ? 'emerald' : 'indigo'} /></span>
+        {enrollment.score != null && <Chip accent="gray">{enrollment.score}%</Chip>}
+        {late && <Chip accent="red" icon={CalendarClock}>{Math.abs(daysFromNow(enrollment.dueAt))}d late</Chip>}
+        <StatusPill status={enrollmentStatus(enrollment)} />
+        <span className="flex-shrink-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <IconButton icon={UserMinus} label={`Un-enrol from ${course.title}`} onClick={onAskRemove} />
+        </span>
+      </div>
+
+      {confirming && (
+        <div className="px-3 pb-2">
+          <InlineConfirm confirmLabel="Un-enrol" onCancel={onCancelRemove}
+            onConfirm={() => { onCancelRemove(); unenrol(enrollment); }}>
+            Take {person.name} off this course? Their progress on it is removed; what they have read stays on record.
+          </InlineConfirm>
+        </div>
+      )}
+
+      {/* WHERE EACH COMPLETION CAME FROM. One chip per step, in outline order;
+          a lesson is a link to its atom. */}
+      <div className={cx('border-t px-3 py-2 flex items-center gap-1.5 flex-wrap', t.borderLight, t.bgSubtle)}>
+        {curriculum && (
+          <LinkChip accent={ENTITIES.curriculum.hue} icon={GraduationCap}
+            title={`Enrolled under the ${curriculum.name} curriculum`} onClick={() => onOpen('curriculum', curriculum.id)}>
+            {curriculum.name}
+          </LinkChip>
+        )}
+        {stepsOf(course).map(s => {
+          if (s.kind === 'quiz') {
+            const quiz = (course.modules || []).find(m => m.id === s.moduleId)?.quiz;
+            const done = (enrollment.passedQuizIds || []).includes(s.quizId);
+            const score = enrollment.quizScores?.[s.quizId];
+            return (
+              <StepChip key={s.key} done={done} icon={done ? Check : ListChecks} hue={ENTITIES.quiz.hue}
+                title={`${quiz?.title || 'Module quiz'} — ${done ? `passed${typeof score === 'number' ? ` at ${score}%` : ''}` : 'not passed yet'}`}>
+                {quiz?.title || 'Module quiz'}
+              </StepChip>
+            );
+          }
+          const atom = db.kb.get(s.lessonId);
+          const on = credit.sources.get(s.lessonId) || null;
+          const off = on && !on.has('course') ? (on.has('deflection') ? 'deflection' : 'agent_context') : null;
+          const label = atom?.title || s.lessonId;
+          return (
+            <StepChip key={s.key} done={!!on} icon={!on ? BookOpen : off ? SOURCE_META[off].icon : Check}
+              hue={ENTITIES.lesson.hue}
+              title={on ? `${label} — read ${[...on].map(x => SOURCE_META[x].label).join(', ')}` : `${label} — not read yet`}
+              onClick={() => onOpen('knowledge', s.lessonId)}>
+              {label}
+            </StepChip>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** One step of a course on a learner's record. With `onClick` it is a link. */
+function StepChip({ done, icon: Icon, hue, title, onClick, children }) {
+  const { t, a } = useTheme();
+  const c = a(done ? 'emerald' : hue);
+  const look = cx('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium max-w-[13rem]',
+    done ? cx(c.soft, c.fgOnSoft) : cx(t.bgCard, t.textMuted, 'border', t.borderLight));
+  if (!onClick) {
+    return <span title={title} className={look}><Icon size={9} className="flex-shrink-0" /><span className="truncate">{children}</span></span>;
+  }
+  return (
+    <button title={title} onClick={onClick} className={cx(look, 'transition-colors', done ? c.softHover : t.bgHover)}>
+      <Icon size={9} className="flex-shrink-0" />
+      <span className="truncate">{children}</span>
+    </button>
+  );
+}
+
+/** One `LessonRecord`: this person read this atom, then, on this surface. */
+function ReadLine({ db, record, onOpen }) {
+  const { t, a } = useTheme();
+  const meta = SOURCE_META[record.source] || SOURCE_META.course;
+  const atom = db.kb.get(record.knowledgeId);
+  const course = record.courseId ? db.courseIndex.get(record.courseId) : null;
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } }}
+      className={cx('flex items-center gap-2 px-2 py-1.5 rounded-lg border cursor-pointer transition-colors',
+        t.bgCard, t.borderLight, t.bgHover)}
+    >
+      <meta.icon size={ICON.base} className={cx('flex-shrink-0', a(meta.hue).fg)} />
+      <span className={cx('flex-1 min-w-0 text-sm truncate', t.text)}>{atom?.title || record.knowledgeId}</span>
+      <span className={cx('text-[11px] truncate flex-shrink-0 max-w-[45%]', t.textMuted)}>
+        {joinDots([meta.label, course ? shortTitle(course.title) : null])}
+      </span>
+      <span className={cx('text-[11px] tabular-nums flex-shrink-0 w-20 text-right', t.textMuted)}>{fmtDate(record.at)}</span>
+    </div>
+  );
+}
+
+function CertificateLine({ name, detail, link, linkIcon, onOpen }) {
+  const { t, a } = useTheme();
+  const c = a(ENTITIES.certificate.hue);
+  return (
+    <div className={cx('flex items-center gap-3 rounded-lg border', DENSITY.rowPad, t.bgCard, t.borderLight)}>
+      <span className={cx('w-1 self-stretch min-h-8 rounded-full flex-shrink-0', c.rail)} />
+      <Award size={ICON.base} className={cx('flex-shrink-0', c.fg)} />
+      <div className="flex-1 min-w-0">
+        <p className={cx('text-sm font-medium truncate', t.text)}>{name}</p>
+        <p className={cx('text-[11px] truncate', t.textMuted)}>{detail}</p>
+      </div>
+      <LinkChip accent={ENTITIES.course.hue} icon={linkIcon} onClick={onOpen}>{link}</LinkChip>
+    </div>
+  );
+}
+
+/* ==================================================================== *
+ * OLD ADDRESSES
+ *
+ * `#/learning` was a module with four tabs and two record pages. Every address
+ * it ever had still lands somewhere true: the Library page that replaced the
+ * tab, with the record's card open over it.
+ *
+ *   #/learning                      → #/library/curricula
+ *   #/learning/curricula[/<id>]     → #/library/curricula   [?card=curriculum:<id>]
+ *   #/learning/courses[/<id>]       → #/library/courses     [?card=course:<id>]
+ *   #/learning/learners[/<id>]      → #/library/learners    [?card=learner:<person>]
+ *   #/learning/my                   → #/workspace/learning  — "My learning" did
+ *                                     not become a Library menu; a person's own
+ *                                     list is My Workspace's.
+ *
+ * The address is REPLACED, not pushed: pushing would leave the old one in
+ * history, and Back from the Library would land on it and be sent forward
+ * again — a page you cannot leave backwards.
+ * ==================================================================== */
+
+function pickLegacy(s) {
+  return { courses: s.courses, curricula: s.curricula, enrollments: s.enrollments };
+}
+
+export default function Learning({ route }) {
+  const s = useStore(pickLegacy);
+  const sub = route?.sub || null;
+  const id = route?.id || null;
+  const carried = route?.params?.card || null;
+
+  useEffect(() => {
+    let page = ['library', 'curricula'];
+    let card = carried;
+    if (sub === 'courses') {
+      page = ['library', 'courses'];
+      if (id) card = `course:${id}`;
+    } else if (sub === 'curricula') {
+      if (id) card = `curriculum:${id}`;
+    } else if (sub === 'learners') {
+      page = ['library', 'learners'];
+      /* The activity feed links a learner by ENROLMENT id; the record is the person. */
+      if (id) card = `learner:${(s.enrollments || []).find(e => e.id === id)?.learnerId || id}`;
+    } else if (sub === 'my') {
+      page = ['workspace', 'learning'];
+    } else if (sub && (s.courses || []).some(c => c.id === sub)) {
+      /* `#/learning/<id>` — a link written with the tab segment dropped. */
+      page = ['library', 'courses'];
+      card = `course:${sub}`;
+    } else if (sub && (s.curricula || []).some(c => c.id === sub)) {
+      card = `curriculum:${sub}`;
+    }
+    window.location.replace(buildHref(page[0], page[1]) + (card ? `?card=${card}` : ''));
+  }, [sub, id, carried]);
+
+  return null;
 }

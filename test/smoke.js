@@ -1357,6 +1357,36 @@ ok('the desk counts a training row the same way Learning does',
   /creditOf\(enrollment, course, reads\)/.test(workspaceSrc),
   'learningItem() must credit every surface, not completedLessonIds alone');
 
+/* A LESSON IS OPENED AS THE ATOM, IN PLACE (audit 2026-11-27, R8; plan W15.3).
+ *
+ * Learning was the audit's worst fit because it kept a second way of showing a
+ * knowledge atom: a lesson pane that printed the atom's settings, and a player
+ * that drew its slides and body — the lesson's words were the fifth click, and
+ * its "Library" button left the module to reach the real record. Both are gone.
+ * A lesson row opens the atom's own card by reference, the read is recorded
+ * against the atom where it is opened, and nothing in this file changes the
+ * page to show a record. Each of those is one edit away from coming back. */
+{
+  const learningSrc = stripComments(files.find(f => f.rel === 'src/views/Learning.jsx')?.text || '');
+  ok('Learning.jsx was found for the lesson guards', learningSrc.length > 0);
+  ok('a lesson row opens the atom\'s own card, by reference',
+    /go\('knowledge', step\.lessonId\)/.test(learningSrc) && /openCard\(kind, id\)/.test(learningSrc),
+    'the lesson IS the knowledge atom — open its card, never a pane or a player');
+  ok('Learning.jsx never draws an atom\'s content itself',
+    !/dangerouslySetInnerHTML|\.slides\b|\batom\.body\b/.test(learningSrc),
+    'a second renderer for an atom is a copy waiting to drift — KnowledgeCard shows the lesson');
+  ok('Learning.jsx never changes the page to show a record',
+    !/\bnavigate\(/.test(learningSrc),
+    'every record here opens with openCard(); the only page changes are the Library menu and the old-address redirect');
+  ok('a course read is recorded against the atom, on the course surface',
+    /addTo\('lessonRecords', \{[\s\S]{0,120}knowledgeId: lessonId,[\s\S]{0,120}source: 'course',[\s\S]{0,60}courseId: course\.id/.test(learningSrc),
+    'completion must sit behind a LessonRecord carrying the atom id — never a copy of the atom');
+  for (const name of ['CourseCard', 'CurriculumCard', 'LearnerCard', 'CoursesPanel', 'CurriculaPanel', 'LearnersPanel']) {
+    ok(`Learning.jsx exports ${name}`, new RegExp(`export function ${name}\\(`).test(learningSrc),
+      'src/cards/registry.js and src/views/Library.jsx mount these by name');
+  }
+}
+
 /* THE ACADEMY DOES NOT OFFER A COURSE IT CANNOT OPEN A LESSON OF.
  *
  * The help drill's gates were extended to Academy lessons, and the Academy's
