@@ -43,6 +43,21 @@ const files = walk(SRC).map(f => ({ path: f, rel: relative(ROOT, f), text: readF
 ok('source files found', files.length > 10, `${files.length} files`);
 
 /* ------------------------------------------------------------------ *
+ * GUARD — search opens the record it names.
+ *
+ * Global search opened the right record for 201 of the 517 it indexed while
+ * every gate was green (audit 2026-11-27): nothing ran the index against the
+ * store. test/search.js does — every record that has a card is found by its
+ * name and its key, and its result opens that card. It is imported here so the
+ * declared gate command covers it; run it alone for the full list.
+ * ------------------------------------------------------------------ */
+{
+  const { result } = await import('./search.js');
+  ok(`search gate (bun test/search.js): ${result.pass} checks`, result.failures.length === 0,
+    `${result.failures.length} failed — ${result.failures.slice(0, 3).join(' | ')}`);
+}
+
+/* ------------------------------------------------------------------ *
  * GUARD 1 — no interpolated Tailwind colour classes.
  *
  * `bg-${hue}-500` is invisible to Tailwind's scanner and renders unstyled.
