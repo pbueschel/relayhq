@@ -579,9 +579,9 @@
    "notes": "openCard('curriculum', 'cur-customer-admin') over #/assets/hardware. Until CurriculumCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
   },
   {
-   "id": "search.name.learner",
+   "id": "search.name.person",
    "module": "search",
-   "name": "A member of staff who is a learner, by name",
+   "name": "A member of staff by name",
    "kind": "record",
    "start": "#/assets/hardware",
    "path": [
@@ -592,21 +592,21 @@
    "clicks": 1,
    "lands_in": "card",
    "expect_text": "Compliance",
-   "expect_hash": "#/assets/hardware?card=learner:usr-sam",
+   "expect_hash": "#/assets/hardware?card=person:usr-sam",
    "expect_dialogs": 1,
-   "card": "learner:usr-sam",
+   "card": "person:usr-sam",
    "requires": [
     "typing",
     "keyboard"
    ],
    "probe": true,
    "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-   "notes": "openCard('learner', 'usr-sam') over #/assets/hardware. Until LearnerCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+   "notes": "openCard('person', 'usr-sam') over #/assets/hardware. Until PersonCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
   },
   {
-   "id": "search.key.learner",
+   "id": "search.key.person",
    "module": "search",
-   "name": "A learner by e-mail address",
+   "name": "A person by e-mail address",
    "kind": "record",
    "start": "#/assets/hardware",
    "path": [
@@ -617,21 +617,46 @@
    "clicks": 1,
    "lands_in": "card",
    "expect_text": "Compliance",
-   "expect_hash": "#/assets/hardware?card=learner:usr-sam",
+   "expect_hash": "#/assets/hardware?card=person:usr-sam",
    "expect_dialogs": 1,
-   "card": "learner:usr-sam",
+   "card": "person:usr-sam",
    "requires": [
     "typing",
     "keyboard"
    ],
    "probe": true,
    "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-   "notes": "openCard('learner', 'usr-sam') over #/assets/hardware. Until LearnerCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+   "notes": "openCard('person', 'usr-sam') over #/assets/hardware. Until PersonCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.name.person-unenrolled",
+   "module": "search",
+   "name": "Staff with no enrolment are found too — \"Sarah Johnson\" used to find nothing",
+   "kind": "record",
+   "start": "#/assets/hardware",
+   "path": [
+    "aria:Global search",
+    "type:Sarah Johnson",
+    "key:Enter"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "expect_text": "Compliance",
+   "expect_hash": "#/assets/hardware?card=person:usr-sarah",
+   "expect_dialogs": 1,
+   "card": "person:usr-sarah",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('person', 'usr-sarah') over #/assets/hardware. Until PersonCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
   },
   {
    "id": "search.name.contact",
    "module": "search",
-   "name": "A customer contact opens their learner card — used to land on My Workspace with nothing open",
+   "name": "A customer contact opens their person card — used to land on My Workspace with nothing open",
    "kind": "record",
    "start": "#/assets/hardware",
    "path": [
@@ -642,16 +667,41 @@
    "clicks": 1,
    "lands_in": "card",
    "expect_text": "Compliance",
-   "expect_hash": "#/assets/hardware?card=learner:con-1",
+   "expect_hash": "#/assets/hardware?card=person:con-1",
    "expect_dialogs": 1,
-   "card": "learner:con-1",
+   "card": "person:con-1",
    "requires": [
     "typing",
     "keyboard"
    ],
    "probe": true,
    "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-   "notes": "openCard('learner', 'con-1') over #/assets/hardware. Until LearnerCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+   "notes": "openCard('person', 'con-1') over #/assets/hardware. Until PersonCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
+  },
+  {
+   "id": "search.click.person",
+   "module": "search",
+   "name": "Pressing a person's name in the results opens their card over the page",
+   "kind": "record",
+   "start": "#/design",
+   "path": [
+    "aria:Global search",
+    "type:Ravi Menon",
+    "Ravi Menon"
+   ],
+   "clicks": 2,
+   "lands_in": "card",
+   "expect_text": "RelayHQ Design System",
+   "expect_hash": "#/design?card=person:con-2",
+   "expect_dialogs": 1,
+   "card": "person:con-2",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, card: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+   "notes": "openCard('person', 'con-2') over #/design. Until PersonCard is built the host says \"cannot be opened here yet\"; the address is the same either way."
   },
   {
    "id": "search.name.queue",
@@ -1293,6 +1343,31 @@
    "probe": true,
    "eval": "[...document.querySelectorAll('[role=option]')].slice(0, 12).map(b => b.innerText.replace(/\\n/g, ' | '))",
    "notes": "Searched from the styleguide, so the title on screen is the result row."
+  },
+  {
+   "id": "search.rows.person",
+   "module": "search",
+   "name": "A person is one row, labelled Internal or External with their title and organisation",
+   "kind": "view",
+   "start": "#/design",
+   "path": [
+    "aria:Global search",
+    "type:Dana Whitmore"
+   ],
+   "clicks": 1,
+   "lands_in": "menu",
+   "expect_text": "IT Director · Lumen Retail Group",
+   "expect_hash": "#/design",
+   "expect_dialogs": 0,
+   "expect_rows": [
+    "Dana Whitmore | IT Director · Lumen Retail Group | External user"
+   ],
+   "requires": [
+    "typing"
+   ],
+   "probe": true,
+   "eval": "[...document.querySelectorAll('[role=option]')].slice(0, 12).map(b => b.innerText.replace(/\\n/g, ' | '))",
+   "notes": "One row for the person — no second \"learner\" row — then the tickets that mention them."
   },
   {
    "id": "search.rows.limit",

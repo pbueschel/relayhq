@@ -51,9 +51,10 @@ const catalogBranches = (state) => {
   walk(state.catalog);
   return out;
 };
-const learnersOf = (state) => {
-  const enrolled = new Set(state.enrollments.map(e => e.learnerId));
-  return [...state.directory, ...state.contacts].filter(p => enrolled.has(p.id));
+/* Everybody: staff in the directory (and any agent missing from it) and every customer contact. */
+const peopleOf = (state) => {
+  const seen = new Set();
+  return [...state.directory, ...state.agents, ...state.contacts].filter(p => !seen.has(p.id) && seen.add(p.id));
 };
 
 /** The records each kind of card can open in this mode — worked out from the store, not from the index. */
@@ -63,7 +64,9 @@ function expected(state) {
   const out = {};
   for (const [kind, def] of Object.entries(CARD_KINDS)) {
     if (kind === 'catalogitem') out[kind] = catalogItems(state);
-    else if (kind === 'learner') out[kind] = learnersOf(state);
+    else if (kind === 'person') out[kind] = peopleOf(state);
+    /* A learner is a person. Search lists the person, once — never a second row for their learning. */
+    else if (kind === 'learner') out[kind] = [];
     else if (kind === 'company' || kind === 'proposal') out[kind] = mc ? state[def.collection] : [];
     else if (kind === 'asset' || kind === 'contract') out[kind] = own(state[def.collection]);
     else out[kind] = state[def.collection] || [];
@@ -267,20 +270,44 @@ ok('multi-company: all 60 units and 16 contracts are found',
   searchIndex(multi).filter(e => e.kind === 'asset').length === multi.assets.length
   && searchIndex(multi).filter(e => e.kind === 'contract').length === multi.contracts.length);
 
-/* A person has one card — the learner card — so a person is listed when they
- * are a learner, and a contact search never navigates to an address nothing reads. */
-for (const c of single.contacts) {
-  const enrolled = single.enrollments.some(e => e.learnerId === c.id);
-  const r = searchAll(single, c.name).find(x => x.kind === 'learner');
-  ok(`contact ${c.id} ${enrolled ? 'opens the learner card' : 'is not listed'}`,
-    enrolled ? !!r && r.card[0] === 'learner' && r.card[1] === c.id && searchAll(single, c.name)[0].id === r.id : !r);
-}
+/* A person is a record (Phil, 2026-11-28): everybody is found, by name and by
+ * e-mail, and opens the person card. It replaces "only someone with a learner
+ * card can be found", which left 8 of 17 staff unfindable. */
 {
-  const stranger = { id: 'con-zz', name: 'Zed Nolearner', email: 'zed@nowhere.example', orgId: 'org-lumen' };
+  const people = peopleOf(single);
+  ok('every member of staff and every customer contact is indexed',
+    people.length === single.directory.length + single.contacts.length && people.length >= 20, people.length);
+  const wrongName = [];
+  const wrongMail = [];
+  for (const p of people) {
+    const byName = searchAll(single, p.name)[0];
+    if (!byName || byName.kind !== 'person' || byName.card[0] !== 'person' || byName.card[1] !== p.id) wrongName.push(`${p.name} → ${byName ? byName.id : 'nothing'}`);
+    const byMail = searchAll(single, p.email)[0];
+    if (!byMail || byMail.card?.[0] !== 'person' || byMail.card[1] !== p.id || byMail.tier !== TIER.exact) wrongMail.push(`${p.email} → ${byMail ? byMail.id : 'nothing'}`);
+  }
+  ok(`a person's name + Enter opens the person card (${people.length})`, wrongName.length === 0, wrongName.slice(0, 5));
+  ok(`a person is found first by their e-mail address (${people.length})`, wrongMail.length === 0, wrongMail.slice(0, 5));
+
+  const rows = searchIndex(single).filter(e => e.kind === 'person');
+  ok('a person is ONE row — no learner row beside it',
+    !searchIndex(single).some(e => e.kind === 'learner' || (e.card && e.card[0] === 'learner'))
+    && new Set(rows.map(e => e.card[1])).size === rows.length);
+  ok('staff are labelled Internal, with their title and department',
+    single.directory.every(p => { const r = rows.find(e => e.card[1] === p.id); return r && r.label === 'Internal user' && (!p.title || r.subtitle.includes(p.title)); }));
+  ok('customer contacts are labelled External, with their title and organisation',
+    single.contacts.every(c => {
+      const r = rows.find(e => e.card[1] === c.id);
+      const org = single.organizations.find(o => o.id === c.orgId);
+      return r && r.label === 'External user' && (!org || r.subtitle.includes(org.name));
+    }));
+  expectFirst('a customer contact opens their person card, not an address nothing reads', single, 'Dana Whitmore', 'card person:con-1');
+  expectFirst('"Sarah Johnson" — staff with no enrolment — is found now', single, 'Sarah Johnson', 'card person:usr-sarah');
+
+  const stranger = { id: 'con-zz', name: 'Zed Nolearner', email: 'zed@nowhere.example', orgId: 'org-lumen', title: 'Buyer' };
   const state = { ...single, contacts: [...single.contacts, stranger] };
-  ok('a contact with no enrolment is not listed', searchAll(state, 'Zed Nolearner').length === 0, searchAll(state, 'Zed Nolearner').map(r => r.id));
-  const staff = single.directory.find(p => !single.enrollments.some(e => e.learnerId === p.id));
-  ok('a member of staff with no enrolment has no person result', !!staff && !searchAll(single, staff.name).some(r => r.kind === 'learner'));
+  expectFirst('a contact with no enrolment is found like anybody else', state, 'Zed Nolearner', 'card person:con-zz');
+  ok('single-company: customer contacts are still found — a customer is a person the desk serves',
+    single.contacts.every(c => rows.some(e => e.card[1] === c.id)));
 }
 ok('no result anywhere routes to a contact', !searchIndex(multi).some(e => e.to && e.to.includes('contacts')));
 
@@ -291,6 +318,9 @@ ok('no result anywhere routes to a contact', !searchIndex(multi).some(e => e.to 
 const NAV_NOW = [
   { id: 'workspace', label: 'My Workspace', accent: 'teal' }, { id: 'knowledge', label: 'Knowledge', accent: 'blue' },
   { id: 'assets', label: 'Assets', accent: 'cyan' }, { id: 'portal', label: 'Customer Portal', accent: 'purple' },
+];
+const NAV_USERS = [
+  { id: 'workspace', label: 'My Workspace', accent: 'teal' }, { id: 'users', label: 'Users', accent: 'slate' },
 ];
 const NAV_FOLDED = [
   { id: 'workspace', label: 'My Workspace', accent: 'teal' }, { id: 'catalog', label: 'Products & Services', accent: 'amber' },
@@ -317,6 +347,15 @@ const NAV_FOLDED = [
   /* Release is about client companies: single-company replaces its address with Products. */
   ok('single-company: "Go to" does not offer Release', !folded.some(e => e.to.join('/') === 'catalog/release'));
   ok('multi-company: "Go to" offers Release', placeEntries(NAV_FOLDED, true).some(e => e.to.join('/') === 'catalog/release'));
+
+  /* Users — Internal · External · Identity sync, once the module is in the sidebar. */
+  const users = placeEntries(NAV_USERS);
+  expectFirst('"Users" goes to the module', single, 'Users', 'to users', { places: users });
+  expectFirst('"Identity sync" goes to Users › Identity sync', single, 'Identity sync', 'to users/sync', { places: users });
+  expectFirst('"External users" goes to Users › External', single, 'External users', 'to users/external', { places: users });
+  expectFirst('"Internal users" goes to Users › Internal', single, 'Internal users', 'to users/internal', { places: users });
+  expectFirst('"SCIM" goes to Identity sync', single, 'SCIM', 'to users/sync', { places: users });
+  ok('the Users menus are not offered before Users is in the sidebar', !folded.some(e => e.to[0] === 'users'));
   ok('single-company: "Release" typed does not go to the catalog',
     !searchAll(single, 'Release', { places: folded }).some(r => r.to && r.to.join('/') === 'catalog/release'));
   ok('a module\'s menus do not rank as if each started with the module\'s name',
