@@ -2,7 +2,7 @@
 
 **Status.** Findings are measured. Recommendations R1–R13 are **proposed and awaiting Phil's
 response** in the review artifact (URL under *Held* in `plan.md`). Nothing here is built. The
-artifact is a readable presentation of this file; this file is the authoritative copy.
+artifact is a readable presentation of this file; this file is the authoritative copy. **Status update — 2026-11-28.** Phil answered the review artifact on the night of 2026-11-27: Approve on R1–R13, on all twelve rows of the module map (§7) and on the build order (`docs/decisions.md` 2026-11-28). "Proposed" in the headings of §6 and §7 therefore reads "approved". The measurements in §3–§5 are of commit `66d2192` and are not updated here; what has been built since is in `plan.md` E16 and `docs/worklog.md`. The last line of §6, "Mockup before code per module", does not apply to phase 3 — the same decisions entry says so.
 
 Audited commit: `66d2192` (local `main`, three commits ahead of `origin/main`).
 

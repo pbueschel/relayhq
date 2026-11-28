@@ -1,6 +1,6 @@
 # Mockups — the 166 screens the 48 journeys walk through
 
-*2026-08-25. Built for W13.1 and the journey walkthroughs.*
+*2026-08-25. Built for W13.1 and the journey walkthroughs.* **Superseded on these points — noted 2026-11-28; the fragments stand as the record of 2026-08-25.** (1) These fragments were drawn on 2026-08-25 and are not generated from the app; nothing in this directory has changed since commit `8b0b0a6` of that day, which redrew the record screens as pop-up cards. They therefore predate the navigation rule and the module map of 2026-11-27 (`docs/design/2026-11-27-navigation-audit.md` §7) and were not redrawn for them. (2) *The class tier*, which `catalog.html` draws (a "Classes" count and a "New class" action — `grep`, 2026-11-28): the class tier was withdrawn on 2026-11-27 with `plan.md` W12.1 — Products & Services stays Category › Sub-category › Item (`docs/decisions.md` 2026-11-28; `docs/design/2026-11-27-navigation-audit.md` §6 R6; `plan.md` W16.6). The HTML fragments themselves are not marked.
 
 ## What this is
 

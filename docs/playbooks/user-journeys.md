@@ -3,19 +3,29 @@
 *Written 2026-08-23, after the mockup and lifecycle-plan work. Use this prompt to start a
 fresh session on journeys. Read it end to end before running it.*
 
+*Corrected 2026-11-28 (navigation audit R13). This playbook printed "Records are pages, not modals" as
+a hard constraint and called the 2026-08-23 direction settled. That line was superseded on
+2026-08-25 and the rule was restated on 2026-11-27; the constraint below now states today's rule
+and `CLAUDE.md` is its authority. The repo path was stale and is corrected. The 2026-08-23/24
+journey files were written to the old line — each carries a dated "Superseded on this point" note
+where a finding rests on it.*
+
 ## Paste this into a fresh session to start
 
 ```
-Work in ~/Documents/GitHub/relayhq. Read CLAUDE.md, plan.md, docs/decisions.md, then
+Work in ~/Developer/relayhq. Read CLAUDE.md, plan.md, docs/decisions.md, then
 docs/playbooks/user-journeys.md — that playbook is your instruction set for this session.
 Follow the prompt inside it exactly.
 
 Context so you do not rediscover it: RelayHQ is three products on one substrate — internal
 service management, external customer service, and a training platform — and every decision
-must hold for all three. The design direction is settled and recorded in docs/design/2026-08-23-*
-(20 drawn screens, six lifecycle plans, 42 screen specs, two critiques). Design inside it; do
-not relitigate it. Rule 0 — an atom is authored once and referenced everywhere, never copied —
-cannot be traded away. The mockup artifact is HELD: do not send its URL to anyone.
+must hold for all three. The rules are in CLAUDE.md and they win over every design document: a
+record is a pop-up card, never a three-panel page; three clicks from the nav bar; nothing opened
+from where you are takes you off the page. docs/design/2026-08-23-* and docs/design/specs/ are the
+dated design record (drawn screens, lifecycle plans, screen specs, critiques) — design inside
+them except where a passage is marked "Superseded on this point", and there follow the rule the
+note names. Rule 0 — an atom is authored once and referenced everywhere, never copied — cannot be
+traded away. The mockup artifact is HELD: do not send its URL to anyone.
 
 Build the user-journey layer: every part of every module. Use a workflow with an agent team —
 a planner and a designer per journey cluster, then two adversarial critics over the whole set.
@@ -39,13 +49,13 @@ Do not write any application code. Finish with /wrap-session.
 
 ## What a journey is here, and what it is not
 
-The repo already has two of the three layers:
+The repo has three layers. The third was missing when this playbook was written and now has a first pass:
 
 | Layer | Answers | Lives in |
 |---|---|---|
 | **Lifecycle plan** | What stages does a *thing* pass through? | `docs/design/2026-08-23-lifecycle-plans.md` |
 | **Screen spec** | What is on this one screen? | `docs/design/specs/` |
-| **User journey** ← missing | What does *one named person* do, across modules, to get one thing done? | not yet written |
+| **User journey** | What does *one named person* do, across modules, to get one thing done? | `docs/design/journeys/` (first pass 2026-08-23/24) |
 
 A journey is **persona × goal × path**. It crosses module boundaries — that is the whole point.
 The coherence critic's standing objection to the lifecycle sets was that the six areas do not
@@ -62,15 +72,21 @@ a lifecycle stage wearing a persona.
 
 > Read `CLAUDE.md`, `plan.md`, `docs/decisions.md`, then `docs/design/2026-08-23-mockups.md`,
 > `docs/design/2026-08-23-lifecycle-plans.md` and everything in `docs/design/specs/`. Those are the
-> settled direction; design inside them and do not relitigate them.
+> dated design record: design inside them and do not relitigate them, **except** where a passage
+> carries a "Superseded on this point" note — there the rule the note names governs. `CLAUDE.md`
+> wins over all of them, and the module map is `docs/design/2026-11-27-navigation-audit.md` §7.
 >
 > **Build the user-journey layer for RelayHQ: every part of every module.**
 >
 > ### Coverage
-> A journey set is complete when every module below is entered by at least two journeys and *left*
-> by at least one — Workspace, Projects, Changes, Problems, Products (catalog + forms), Library,
-> Studio, Business Rules, Automations, Assets, and the Portal. A module only ever entered and never
-> exited is a dead end in the product, and saying so is a finding, not a gap in the work.
+> A journey set is complete when every module is entered by at least two journeys and *left* by at
+> least one. The modules are the ones in the module map (`docs/design/2026-11-27-navigation-audit.md`
+> §7, approved 2026-11-27); read `NAV_GROUPS` in `src/App.jsx` for what is built on the day you run
+> this, and say where the two differ. A module only ever entered and never exited is a dead end in
+> the product, and saying so is a finding, not a gap in the work. **Leaving is a hand-off, not a
+> navigation:** since 2026-11-27 a linked record opens as its card over the page the person is on,
+> so a journey leaves a module when the next step works a record that belongs to another one — not
+> when the screen changes.
 >
 > ### Personas — use the real directory, invent nobody
 > `src/store/seed/people.js` and `service.js` carry them. **Verify every role in the seed before
@@ -136,7 +152,18 @@ a lifecycle stage wearing a persona.
 > - **The header.** Two bands of fixed height, 52px and 44px, neither wraps; scoped search first on
 >   the filter row; `Clear all` pinned right. Page body width-capped and left aligned.
 > - **Audience is Internal / External / Both.** *Customer* is derived from a purchase, never a field.
-> - **Records are pages, not modals.** Modals are for destructive confirms and the attach sheet.
+> - **The record is a pop-up card. Never a three-panel page.** (Phil, 2026-08-25.) A ticket, a task,
+>   a request — any record — is list → pop-up card → scroll as needed, and the same card serves the
+>   issuer and the agent. A step whose `SCREEN` is a record laid out in panes, or a record as a page,
+>   is wrong. This replaces the constraint this playbook printed here until 2026-11-28 — see the
+>   note at the top.
+> - **Three clicks from the nav bar, and never off the page.** (Phil, 2026-11-27.) Nav bar item →
+>   menu selection if the module needs one → item from the list → the card. Anything opened from
+>   where the person is — an atom, a linked record — opens as a card over the current page, never
+>   by navigating to another module. Count a journey step's clicks from the nav bar.
+> - **`CLAUDE.md` is the authority for both** ("The record is a pop-up card. Never a three-panel
+>   page."). Read it before writing a step; if this playbook and `CLAUDE.md` disagree, `CLAUDE.md`
+>   is right and this file is stale.
 > - **Shared DS components first** (`plan.md` W12.7). `NodeCard`, `ReadinessStrip`, `AttachDrawer`,
 >   `DeltaPanel`, `SelectionBar`, `TraceRail` do not exist in `src/ds` yet. A journey may assume
 >   them; a build plan may not.

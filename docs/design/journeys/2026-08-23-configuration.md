@@ -2,7 +2,7 @@
 
 *2026-08-23. Business Rules and Automations: the desk, the routing, the draft, the replay, the
 publish, the run log and the rollback. Written against the seed and the shipped views. Every count
-below was re-derived today; every `file:line` was opened with `sed -n 'Np'`.*
+below was re-derived today; every `file:line` was opened with `sed -n 'Np'`.* **Superseded on these points — noted 2026-11-28. Everything else stands as written on 2026-08-23/24, and no count in this file has been re-measured.** (1) findings that a record in a modal is a defect "against the settled records-are-pages rule": that rule was superseded on 2026-08-25 — a record is a pop-up card (`CLAUDE.md`, "The record is a pop-up card. Never a three-panel page."; `docs/decisions.md` 2026-08-25 and 2026-11-27). (2) findings that the `class` and `category` tiers do not exist: `plan.md` W12.1 was withdrawn on 2026-11-27 — Products & Services stays Category › Sub-category › Item (`docs/decisions.md` 2026-11-28; `docs/design/2026-11-27-navigation-audit.md` §6 R6; `plan.md` W16.6). Each such finding carries a note beginning "Superseded on this point". A `SCREEN` line that cites a screen spec cites it as written; the specs now carry their own notes.
 
 ---
 
@@ -266,7 +266,7 @@ STEP 3
            catalog walk, and `CHILD_TYPE = { product:'subcategory', subcategory:'item' }`
            (`src/views/Catalog.jsx:49`) makes `class` and `category` unrenderable. Every address in
            `docs/design/specs/2026-08-23-config.md#2` opens with a tier that does not exist in data
-           (W12.1).
+           (W12.1). [Superseded on this point — noted 2026-11-28. Plan item W12.1 — the class tier, and the five-tier address with it — was withdrawn on 2026-11-27: Products & Services stays Category › Sub-category › Item (docs/decisions.md 2026-11-28; docs/design/2026-11-27-navigation-audit.md §6 R6; plan.md W16.6). The absent tiers are no longer a gap.]
 HAND-OFF  Business Rules → Products, carried by `subform.routing.queueId` → `queue.id`
           (38 of 38 subforms, 0 dangling; `src/store/seed/forms.js:517`, guarded by
           `test/smoke.js`). Business Rules can display all 199 routing rows and can change none of
@@ -648,7 +648,7 @@ STEP 5
   BREAKS   The record is a modal, not a page. `src/views/Workspace.jsx:1541` renders the ticket
            inside `<Modal>`, against the settled rule that records are pages and modals are for
            destructive confirms and the attach sheet. Lisa cannot link a colleague to what she is
-           reading.
+           reading. [Superseded on this point — noted 2026-11-28. "Records are pages, not modals" stopped being the rule on 2026-08-25; a record opening as a pop-up card is now the rule (CLAUDE.md, "The record is a pop-up card. Never a three-panel page."). The modal is not a defect on that ground; anything else reported here stands on its own.]
 HAND-OFF  Workspace → Business Rules, carried by `ticket.id` plus Lisa's per-record verdict. There
           is no field to carry the verdict and no navigation to carry the crossing: `LINK_META`
           (`src/views/Workspace.jsx:107-113`) has no `rule` entry, and `src/views/Workspace.jsx:1341`
@@ -1063,7 +1063,7 @@ STEP 5
   BREAKS   **INTERNAL leg.** The address the row prints is three tiers where every spec breadcrumb is
            five. `CHILD_TYPE = { product:'subcategory', subcategory:'item' }`
            (`src/views/Catalog.jsx:49`) — there are 0 `class` nodes and 0 `category` nodes in 267
-           catalog nodes.
+           catalog nodes. [Superseded on this point — noted 2026-11-28. Plan item W12.1 — the class tier, and the five-tier address with it — was withdrawn on 2026-11-27: Products & Services stays Category › Sub-category › Item (docs/decisions.md 2026-11-28; docs/design/2026-11-27-navigation-audit.md §6 R6; plan.md W16.6). The absent tiers are no longer a gap.]
   BREAKS   **EXTERNAL and LEARNER legs.** The absence of a step here is the finding: two of the three
            record types in this module have no coverage surface at all. An intake's reach is counted
            199 times over; an SLA policy's reach across 4 organizations and 23 tickets, and a
@@ -1494,10 +1494,10 @@ ENDS      Alex knows the sweep failed at PagerDuty, that six of its eight steps 
 - **the catch-all can never be observed working** — `fellBack` is always false because 38 of 38 subforms and 23 of 23 service items route successfully, so the receipt copy that explains the General queue is unreachable by submitting anything. `src/views/Portal.jsx:1011`, `:3295`. Hit by: JF1.
 - **the ticket in the catch-all cannot join the intake that would route it** — TKT-4819 carries `subformId: null` and `catalogItemId: null` and the `unrouted` label is hand-seeded prose, not a derived state. `src/store/seed/service.js:609-611`. Hit by: JF1.
 - **no ticket records which portal it came from** — 0 of 23 seeded tickets carry a `formId`, so the 52 catalog items that reach no intake cannot be ordered by submissions a month that hit the gap. The portal writes the field (`src/views/Portal.jsx:908`) and no seeded ticket has it; `docs/decisions.md`, 2026-08-23. Hit by: JF2.
-- **the routing address is three tiers where every spec breadcrumb is five** — 0 `class` nodes and 0 `category` nodes among 267 catalog nodes. `src/views/Catalog.jsx:49`. Hit by: JF1, JF2, JF5.
+- **the routing address is three tiers where every spec breadcrumb is five** — 0 `class` nodes and 0 `category` nodes among 267 catalog nodes. `src/views/Catalog.jsx:49`. Hit by: JF1, JF2, JF5. [Superseded on this point — noted 2026-11-28. Plan item W12.1 — the class tier, and the five-tier address with it — was withdrawn on 2026-11-27: Products & Services stays Category › Sub-category › Item (docs/decisions.md 2026-11-28; docs/design/2026-11-27-navigation-audit.md §6 R6; plan.md W16.6). The absent tiers are no longer a gap.]
 - **20 of 38 intakes cannot appear on the routing screen** — `deriveRouting` walks the catalog only, and the 20 service subforms hang off service items. `src/views/BusinessRules.jsx:248-277`. Hit by: JF2.
 - **no queue names a person accountable for it** — queue keys carry `audience`, `inbox` and `memberIds` and no `ownerId`; 4 of 17 people sit in no queue at all. `src/store/seed/rules.js:32-40`. Hit by: JF1.
-- **the ticket record is a modal, not a page** — the agent cannot link a colleague to what they are reading. `src/views/Workspace.jsx:1541`. Hit by: JF3.
+- **the ticket record is a modal, not a page** — the agent cannot link a colleague to what they are reading. `src/views/Workspace.jsx:1541`. Hit by: JF3. [Superseded on this point — noted 2026-11-28. "Records are pages, not modals" stopped being the rule on 2026-08-25; a record opening as a pop-up card is now the rule (CLAUDE.md, "The record is a pop-up card. Never a three-panel page."). The modal is not a defect on that ground; anything else reported here stands on its own.]
 - **the workspace cannot filter to the breaching tickets** — six breaching tickets land in the `overdue` bucket alongside overdue tasks and approvals, and the 36 ticket labels are searchable but not filterable. `src/views/Workspace.jsx:800`. Hit by: JF6.
 - **who placed an enrolment is recorded and never shown** — all 37 enrolments carry `assignedById` and the only appearance in `src/views/` is a write of `null`, so a rule-placed and a hand-placed enrolment are indistinguishable. `src/views/Learning.jsx:976`. Hit by: JF4, JF5.
 - **an overdue paying learner is invisible in the portal** — `enr-cole-launch` (`src/store/seed/learning.js:1147-1149`) is 13 days past its due date at 2026-08-23, and `grep -n "enrollment" src/views/Portal.jsx` returns 0 matches, so Cole Brennan sees the page a learner who has done nothing sees. No SLA, rule or automation watches an enrolment clock. Hit by: JF5.
@@ -1546,7 +1546,7 @@ ENDS      Alex knows the sweep failed at PagerDuty, that six of its eight steps 
   `SelectionBar`, `DeltaPanel`, `TraceRail`. **0 of 6 exist.** Every step in JF1, JF3 and JF5 that
   reads a card or a strip is blocked on them. `plan.md:198-201`, unchecked.
 - **The `class` tier** (W12.1). Every address in `docs/design/specs/2026-08-23-config.md#2` opens
-  with a tier the seed does not have.
+  with a tier the seed does not have. [Superseded on this point — noted 2026-11-28. Plan item W12.1 — the class tier, and the five-tier address with it — was withdrawn on 2026-11-27: Products & Services stays Category › Sub-category › Item (docs/decisions.md 2026-11-28; docs/design/2026-11-27-navigation-audit.md §6 R6; plan.md W16.6). The absent tiers are no longer a gap.]
 
 ### Not yet designed, and named here for the first time
 

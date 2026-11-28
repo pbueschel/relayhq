@@ -4,7 +4,7 @@
 TRIPLE. Every count in this file was either taken verbatim from
 `scratchpad/measure/00-reconciled.md` or re-derived here with the command recorded in
 [Reproduction](#reproduction); every `file:line` was opened with `sed -n 'Np'` before it was written
-down. No file in `src/`, `test/`, `plan.md`, `docs/decisions.md` or `docs/worklog.md` was touched.*
+down. No file in `src/`, `test/`, `plan.md`, `docs/decisions.md` or `docs/worklog.md` was touched.* **Superseded on these points — noted 2026-11-28. Everything else stands as written on 2026-08-23/24, and no count in this file has been re-measured.** (1) findings that a record in a modal is a defect "against the settled records-are-pages rule": that rule was superseded on 2026-08-25 — a record is a pop-up card (`CLAUDE.md`, "The record is a pop-up card. Never a three-panel page."; `docs/decisions.md` 2026-08-25 and 2026-11-27). (2) findings that the `class` and `category` tiers do not exist: `plan.md` W12.1 was withdrawn on 2026-11-27 — Products & Services stays Category › Sub-category › Item (`docs/decisions.md` 2026-11-28; `docs/design/2026-11-27-navigation-audit.md` §6 R6; `plan.md` W16.6). Each such finding carries a note beginning "Superseded on this point". A `SCREEN` line that cites a screen spec cites it as written; the specs now carry their own notes.
 
 **Module vocabulary.** This file uses the post-E12 eleven-module set (contract §3). Two mappings
 matter here. **Products** is `src/views/Catalog.jsx` + `src/views/Forms.jsx` +
@@ -113,7 +113,7 @@ STEP 1
            (`audience, children, copyOf, description, fulfillment, id, knowledgeIds, name, popular,
            subformIds, type`) has no `classId` either. Emma cannot select "the four products I run"
            as one thing, so the branch she is being given ownership of is not a record.
-           `src/views/Catalog.jsx:49`.
+           `src/views/Catalog.jsx:49`. [Superseded on this point — noted 2026-11-28. Plan item W12.1 — the class tier, and the five-tier address with it — was withdrawn on 2026-11-27: Products & Services stays Category › Sub-category › Item (docs/decisions.md 2026-11-28; docs/design/2026-11-27-navigation-audit.md §6 R6; plan.md W16.6). The absent tiers are no longer a gap.]
 
 STEP 2
   MODULE   Products
@@ -240,7 +240,7 @@ STEP 1
            five. Every breadcrumb in all 42 screen specs opens with a class name — the spec for
            this very screen renders `Commercial › Northwind Storefront › Integrations & API ›
            Webhooks not arriving` — and neither `class` nor `category` exists as a node type.
-           `src/views/Catalog.jsx:49`; the record itself at `src/store/seed/catalog.js:104`.
+           `src/views/Catalog.jsx:49`; the record itself at `src/store/seed/catalog.js:104`. [Superseded on this point — noted 2026-11-28. Plan item W12.1 — the class tier, and the five-tier address with it — was withdrawn on 2026-11-27: Products & Services stays Category › Sub-category › Item (docs/decisions.md 2026-11-28; docs/design/2026-11-27-navigation-audit.md §6 R6; plan.md W16.6). The absent tiers are no longer a gap.]
 
 STEP 2
   MODULE   Products
@@ -957,7 +957,7 @@ STEP 2
            is a boolean flip on the live record, in a modal footer — and a record rendered as a
            modal, against the settled records-are-pages rule. `src/views/Forms.jsx:627` (the
            Toggle) inside the `<Modal>` opened at `:617`; the record at
-           `src/store/seed/forms.js:610`.
+           `src/store/seed/forms.js:610`. [Superseded on this point — noted 2026-11-28. "Records are pages, not modals" stopped being the rule on 2026-08-25; a record opening as a pop-up card is now the rule (CLAUDE.md, "The record is a pop-up card. Never a three-panel page."). The modal is not a defect on that ground; anything else reported here stands on its own.]
 
 HAND-OFF  Products → Studio, carried by `atom.ownerId`. Three draft atoms in scope, three
           different owners, each of them reachable. This crossing WORKS and it is the cluster's
@@ -1085,7 +1085,7 @@ ENDS      The form is published by flipping a Toggle in a modal footer. There is
 
 | From → To | What the field would be called, and where it would live | Evidence it is absent |
 |---|---|---|
-| Products → Products | the **`class` tier** — `node.type === 'class'` / `node.classId`. `CHILD_TYPE` is a 1:1 map and the node key union has no `classId`. Would live in `src/store/seed/catalog.js` and `CHILD_TYPE` | `src/views/Catalog.jsx:49` |
+| Products → Products | the **`class` tier** — `node.type === 'class'` / `node.classId`. `CHILD_TYPE` is a 1:1 map and the node key union has no `classId`. Would live in `src/store/seed/catalog.js` and `CHILD_TYPE` [Superseded on this point — noted 2026-11-28. Plan item W12.1 — the class tier, and the five-tier address with it — was withdrawn on 2026-11-27: Products & Services stays Category › Sub-category › Item (docs/decisions.md 2026-11-28; docs/design/2026-11-27-navigation-audit.md §6 R6; plan.md W16.6). The absent tiers are no longer a gap.] | `src/views/Catalog.jsx:49` |
 | Products → Products | the **`category` tier** — the middle tier of the five-part address. 0 nodes of type `category` exist; the tier the address calls Category is the tier the code calls subcategory, and the tier the address calls Subcategory has no representation at all | `src/views/Catalog.jsx:49` |
 | Products → People (directory) | **`node.ownerId`** — the desk's owner. The reader exists and the chip is gated on it; 0 of 267 nodes carry the field, so it has never rendered and no blocker can be addressed to anyone. Would live on the node in `src/store/seed/catalog.js` | `src/views/Catalog.jsx:929` |
 | Products → Workspace | **per-item demand** — `item.submissions30d`, or a derived count of tickets by `catalogItemId`. Neither exists; a dead end's demand is 0 by construction and no ticket names any of the 44 | `src/store/seed/catalog.js:97` |
@@ -1113,10 +1113,10 @@ it.
   Hit by: JE1, JE6.
 - **The class tier does not exist** — Emma opens "the Technology desk" and finds six products at
   depth 0 with nothing above them; the branch she is given ownership of is not a record.
-  `src/views/Catalog.jsx:49`. Hit by: JE1, JE2.
+  `src/views/Catalog.jsx:49`. Hit by: JE1, JE2. [Superseded on this point — noted 2026-11-28. Plan item W12.1 — the class tier, and the five-tier address with it — was withdrawn on 2026-11-27: Products & Services stays Category › Sub-category › Item (docs/decisions.md 2026-11-28; docs/design/2026-11-27-navigation-audit.md §6 R6; plan.md W16.6). The absent tiers are no longer a gap.]
 - **The category tier does not exist** — every breadcrumb in all 42 specs is five crumbs and the
   deepest address the product can render is three, so the node card's address is not the address the
-  design record specifies. `src/views/Catalog.jsx:49`. Hit by: JE1, JE2.
+  design record specifies. `src/views/Catalog.jsx:49`. Hit by: JE1, JE2. [Superseded on this point — noted 2026-11-28. Plan item W12.1 — the class tier, and the five-tier address with it — was withdrawn on 2026-11-27: Products & Services stays Category › Sub-category › Item (docs/decisions.md 2026-11-28; docs/design/2026-11-27-navigation-audit.md §6 R6; plan.md W16.6). The absent tiers are no longer a gap.]
 - **No demand field to order a backlog by** — the field the rule names does not exist on the row
   being ordered; `submissions30d` lives on the intake and the form, never on a catalog item, and a
   dead end has no intake, so all 44 sort equal. `src/store/seed/catalog.js:97`. Hit by: JE1.
@@ -1269,7 +1269,7 @@ it.
   `docs/design/specs/2026-08-23-catalog.md#04-routing`.
 - **The provisions panel at two grains and four target kinds.**
   `docs/design/specs/2026-08-23-catalog.md#05-assets`.
-- **The `class` tier** (W12.1), **`node.ownerId`** (W12.2), **forms publishing as versions with a
+- **The `class` tier** (W12.1), [Superseded on this point — noted 2026-11-28. Plan item W12.1 — the class tier, and the five-tier address with it — was withdrawn on 2026-11-27: Products & Services stays Category › Sub-category › Item (docs/decisions.md 2026-11-28; docs/design/2026-11-27-navigation-audit.md §6 R6; plan.md W16.6). The absent tiers are no longer a gap.] **`node.ownerId`** (W12.2), **forms publishing as versions with a
   delta** (W12.4), the **audience label change** (W12.5), and **American *center*** (W12.8).
 - The six shared DS components, none of which exists in `src/ds`: `NodeCard`, `ReadinessStrip`,
   `AttachDrawer`, `SelectionBar`, `DeltaPanel`, `TraceRail` (W12.7). These journeys assume all six
@@ -1279,7 +1279,7 @@ it.
 
 - **A `category` tier.** W12.1 adds `class` and makes subcategory optional; nothing in the plan or
   the specs adds the tier the address calls *Category*, and two of the five tiers are missing, not
-  one.
+  one. [Superseded on this point — noted 2026-11-28. Plan item W12.1 — the class tier, and the five-tier address with it — was withdrawn on 2026-11-27: Products & Services stays Category › Sub-category › Item (docs/decisions.md 2026-11-28; docs/design/2026-11-27-navigation-audit.md §6 R6; plan.md W16.6). The absent tiers are no longer a gap.]
 - **A demand signal on a catalog item.** Ordering a backlog by submissions a month requires either
   `item.submissions30d` or a derived count of tickets by `catalogItemId`, and a dead end needs a
   borrowed number — sibling demand within its subcategory is the only honest proxy the seed
@@ -1291,7 +1291,7 @@ it.
   `addressId` beside `module.lessonIds`, in `src/store/seed/learning.js`. Without it "publish a
   branch for a learner" has no record, and JE5's learner leg has no screen to end on.
 - **An owner model for a branch that inherits.** W12.2 says "shown as inherited"; nothing defines
-  what inherits from what once a class tier exists above the product.
+  what inherits from what once a class tier exists above the product. [Superseded on this point — noted 2026-11-28. The class tier was withdrawn on 2026-11-27 together with plan item W12.1: Products & Services stays Category › Sub-category › Item (docs/decisions.md 2026-11-28; docs/design/2026-11-27-navigation-audit.md §6 R6; plan.md W16.6).]
 - **An executor for business rules on a real record**, and a tick for the two `scheduled` rules.
   W9.11 names the queue; nothing names the SLA, and `setInterval` appears 0 times in `src/`.
 - **A form version model** — `form.version` or a `formVersions` collection, with the delta panel

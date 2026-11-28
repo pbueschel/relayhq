@@ -1,5 +1,5 @@
 # Screen specs — The work lifecycle (Workspace runtime)
-*2026-08-23. Move VI. Not drawn unless noted in `2026-08-23-mockups.md`.*
+*2026-08-23. Move VI. Not drawn unless noted in `2026-08-23-mockups.md`.* **Superseded on these points — noted 2026-11-28; the rest stands as the record of its date.** (1) *The record in three panes, and as a full page* — §1 Triage Bench, §3 The Gate, §4 The Work Record, §5 Close and Verdict: since 2026-08-25 a record is list → pop-up card → scroll, never a three-panel page, and since 2026-11-27 it opens over the page the reader is on (`CLAUDE.md`, "The record is a pop-up card. Never a three-panel page."; `docs/decisions.md` 2026-08-25 and 2026-11-27). §2 The Day and §6 Lifecycle Under Load put a schedule and a board in three panes, not a record, and are not marked. (2) *Breadcrumbs that open with a class* (`Commercial ›`, `Technology ›`): the class tier was withdrawn on 2026-11-27 with `plan.md` W12.1 — Products & Services stays Category › Sub-category › Item (`docs/decisions.md` 2026-11-28; `docs/design/2026-11-27-navigation-audit.md` §6 R6; `plan.md` W16.6). Each affected passage carries a note beginning "Superseded on this point"; the breadcrumbs are not marked one by one.
 
 ---
 
@@ -13,7 +13,7 @@ BAND 1 (52px, three-column grid, fixed height, never wraps). LEFT: the workspace
 
 BAND 2 (44px, permanent FilterBar, shrinks by scrolling). ScopedSearch first at 190px — "Search 4 arrivals…". Then FilterPills, each showing its value with counts: Source (Portal 3 · Email 1 · Chat 0 · Phone 0 · Rule 0), Audience (External 2 · Internal 2), Address (Addressed 4 · No address 0), Proposed queue (Customer Support 2 · IT Support 1 · Procurement 1), Age (Under 1h 1 · 1–4h 2 · Over 4h 1). "Clear all" pinned right.
 
-PageBody, left-aligned, width-capped, three panes.
+PageBody, left-aligned, width-capped, three panes. [Superseded on this point — noted 2026-11-28. Three panes are no longer how a record is shown: every module is items in a list, and an item opens as the pop-up card (rule of 2026-08-25, restated 2026-10-26 and 2026-11-27 — CLAUDE.md, "The record is a pop-up card. Never a three-panel page.").]
 
 PANE 1 — ARRIVALS, 300px fixed, scrolls. GroupLabel "Arrivals · 4". Dense ListRows with the coloured entity rail — rose for an incident, amber for a request. Row 1 (selected, emerald-lit): rose rail, "TKT-4805 · Bulk catalog import stalls at 40% for files over 20,000 rows", second line "Mei Tanaka · Halcyon Clinical · Enterprise", meta "Portal · 20m ago", trailing amber dot "1 line unconfirmed". Row 2: rose rail, "TKT-4810 · Trial ended but I was charged for 12 seats", "Cole Brennan · Fernbrook Studios · Starter", "Email · 1h 50m ago". Row 3: amber rail, "TKT-4823 · Access to the campaign analytics console to answer customer questions", "Devon Okafor · IT Support", "Portal · 5m ago". Row 4: amber rail, "TKT-4818 · Second monitor for the Austin support pod", "Devon Okafor · Procurement", "Portal · 14h 30m ago", trailing red dot "Unassigned queue member". Beneath the list, pinned, the attach-drawer's permanent create row: "+ Raise a record for someone" with three long-pill children — "Employee", "Contact at a customer org", "Learner" — which is the intake path that does not exist today. A selection bar appears above the list when more than one row is ticked: "2 selected · Accept proposed lines · Reroute · Merge".
 
@@ -178,7 +178,7 @@ Past stage due · 1 — "apr-3 · TKT-4815 · New hire onboarding — Aisha Rahm
 Out of step with the record · 2 — "apr-4 · TKT-4822 · Salesforce sandbox admin access for Tom Alvarez" | red "Rejected 15 Aug 15:40 · TKT-4822 Open" | "the rejection never reached the ticket". "apr-7 · TKT-4823 · Campaign analytics console, read access for Devon Okafor" | red "Awaiting · TKT-4823 Open" | "the ticket has no word for gated".
 Each row carries a ghost "Reconcile" that opens the same decision path in the right pane.
 
-PANE 2 — THE GATED RECORD, flex, scrolls. One record card — the work, with the ladder attached to it, not an approval record with a link back.
+PANE 2 — THE GATED RECORD, flex, scrolls. [Superseded on this point — noted 2026-11-28. A record is not shown as the centre pane of three: it opens as the pop-up card over its list (rule of 2026-08-25, restated 2026-10-26 and 2026-11-27 — CLAUDE.md, "The record is a pop-up card. Never a three-panel page.").] One record card — the work, with the ladder attached to it, not an approval record with a link back.
 Breadcrumb: Technology › Applications & Software › Install & updates › Software you need is not installed, back crumb "← 7 approvals".
 Identity: rose glyph tile, "Request: 8 Figma Enterprise seats for the design systems work", EntityTag "Service request", StatusPill drawn in the new amber "Gated" state, PriorityFlag Medium, chips needs-finance-review, software. Owner pill "James Brown · Procurement"; requester line "Priya Raman · Engineer · Product · raised 15 Aug 14:00".
 GATE BAND, headed "Gated by Spend over $5,000 · stage 2 of 3", the stage ladder rendered as three rows:
@@ -247,9 +247,9 @@ Approvals is still a top-level nav item at src/App.jsx:62 although Workspace.jsx
 
 BAND 1 (52px, fixed). LEFT: workspace gradient tile, "My Workspace", subtitle "Sam Whitfield · Support Agent (new) · 1 open · first response due 12:40". CENTRE: LensBar inline — Everything 5 · Tickets 1 · Tasks 0 · Approvals 0 · Learning 4. RIGHT: "New" split Button.
 
-BAND 2 (44px, permanent). ScopedSearch "Search 5 items…" first, then FilterPills: Assignment (Assigned to me 5), Queue (Customer Support 1), Status (Open 1 · In progress 2 · Enrolled 2), Priority (Medium 1), Address (Northwind Storefront 1 · Support Agent curriculum 4), Schedule · Day. "Clear all" pinned right. The bands do not change when the record opens — the record is a full page under them, not a modal.
+BAND 2 (44px, permanent). ScopedSearch "Search 5 items…" first, then FilterPills: Assignment (Assigned to me 5), Queue (Customer Support 1), Status (Open 1 · In progress 2 · Enrolled 2), Priority (Medium 1), Address (Northwind Storefront 1 · Support Agent curriculum 4), Schedule · Day. "Clear all" pinned right. The bands do not change when the record opens — the record is a full page under them, not a modal. [Superseded on this point — noted 2026-11-28. A record is no longer a page: it opens as the pop-up card over the list it was opened from (rule of 2026-08-25, restated 2026-11-27 — CLAUDE.md, "The record is a pop-up card. Never a three-panel page.").]
 
-PageBody, left-aligned, width-capped, three panes.
+PageBody, left-aligned, width-capped, three panes. [Superseded on this point — noted 2026-11-28. Three panes are no longer how a record is shown: every module is items in a list, and an item opens as the pop-up card (rule of 2026-08-25, restated 2026-10-26 and 2026-11-27 — CLAUDE.md, "The record is a pop-up card. Never a three-panel page.").]
 
 PANE 1 — THE RECORD, 300px fixed, scrolls.
 Back crumb "← 5 on your desk". Breadcrumb: Commercial › Northwind Storefront › Getting started › Product import failed or dropped rows, with a muted line "reclassified by Alex Rivera 16 Aug 08:57 · from Set up your storefront".
@@ -312,7 +312,7 @@ Agent enablement is the third surface of Rule 0 and it is 0% built. 18 of 23 see
 
 The centre column cites, it does not copy: the atom keeps its own owner, status, minutes and helpful counts, and the record stores an id. That is why the reuse line underneath is literally true in the seed — Import your product catalog is both the atom Lisa points Sam at on this ticket and, as enr-sam-academy's currentLessonId, the lesson Sam is due to take by 11 Sep. One atom, agent enablement and training, in one glance.
 
-The record is a full page under the two header bands rather than the current Modal size="modalXl". Three working columns do not fit a modal at 1024px, which is the narrowest width test/width-check.js proves the header at, and the guidance column is the reason the screen exists. This is the only layout deviation in the area; the header itself is untouched.
+The record is a full page under the two header bands rather than the current Modal size="modalXl". [Superseded on this point — noted 2026-11-28. A record is no longer a page: it opens as the pop-up card over the list it was opened from (rule of 2026-08-25, restated 2026-11-27 — CLAUDE.md, "The record is a pop-up card. Never a three-panel page.").] Three working columns do not fit a modal at 1024px, which is the narrowest width test/width-check.js proves the header at, and the guidance column is the reason the screen exists. This is the only layout deviation in the area; the header itself is untouched.
 
 The clock pauses only against a named party. slaFor treats PAUSED_STATUSES as a pause today, so 'pending' silently means 'waiting on the requester' with nobody named — and three seeded tickets sit in it (service.js:111, 455, 487) while Portal.jsx:3613 gives that requester a read-only page with a single Close button and no composer. Naming who we wait on is what makes the pause honest and the requester's reply possible.
 
@@ -328,7 +328,7 @@ BAND 1 (52px, fixed). LEFT: workspace gradient tile, "My Workspace", subtitle "S
 
 BAND 2 (44px, permanent). ScopedSearch "Search 5 items…", FilterPills as on the work record, plus one that only lights here: Close state (Resolved, not confirmed 2 · Rated 0 · Reopened 0). "Clear all" pinned right.
 
-PageBody, left-aligned, width-capped, three panes.
+PageBody, left-aligned, width-capped, three panes. [Superseded on this point — noted 2026-11-28. Three panes are no longer how a record is shown: every module is items in a list, and an item opens as the pop-up card (rule of 2026-08-25, restated 2026-10-26 and 2026-11-27 — CLAUDE.md, "The record is a pop-up card. Never a three-panel page.").]
 
 PANE 1 — RESOLUTION, 340px fixed, scrolls.
 Back crumb "← TKT-4805". Breadcrumb: Commercial › Northwind Storefront › Getting started › Product import failed or dropped rows.

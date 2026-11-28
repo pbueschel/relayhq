@@ -5,40 +5,78 @@ components; this file is the prose that does not fit on a page.
 
 ## The one-minute version
 
-```jsx
-import {
-  useTheme, cx, ICON, DENSITY,
-  PageHeader, PageBody, Section, Card, Panel, ListRow,
-  Button, IconButton, Chip, ChipGroup, StatusPill, Avatar, EmptyState,
-  Field, Input, Select, Modal,
-} from '@/ds';
-import { useStore, setCollection, uid } from '@/store/store.js';
-import { Inbox } from 'lucide-react';
+A module is a header, a list, and a card. The header is `ModuleHeader` — every module view opens
+with it and `test/smoke.js` fails one that does not. A row opens its record as a card over the page;
+it never navigates.
 
-export default function MyView() {
-  const { t, a } = useTheme();      // t = surfaces, a(hue) = accent class set
+```jsx
+import React from 'react';
+import {
+  DENSITY, ENTITIES,
+  ModuleHeader, FilterBar, ScopedSearch, SubTabs, PageBody, ListRow,
+  Button, Modal, subsetLabel,
+} from '@/ds';
+import { useStore } from '@/store/store.js';
+import { navigate, openCard } from '@/lib/router.js';
+import { CardMissing } from '@/cards/CardHost.jsx';
+import { Inbox, Plus } from 'lucide-react';
+
+const HUE = ENTITIES.ticket.hue;   // rose — `accent` takes a HUE, so resolve the entity's once
+const MENU = [{ value: 'open', label: 'Open' }, { value: 'all', label: 'All' }];
+
+export default function MyView({ route }) {
   const items = useStore(s => s.tickets);
-  const c = a('rose');              // never `bg-${hue}-500`
+  const [search, setSearch] = React.useState('');
+  const menu = MENU.some(m => m.value === route.sub) ? route.sub : 'open';   // the menu is in the address
+  const shown = items.filter(x => (menu === 'all' || x.status === 'open') && x.title.includes(search));
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
-      <PageHeader icon={Inbox} accent="rose" title="Tickets" subtitle="…" />
+      <ModuleHeader
+        icon={Inbox} module="workspace" accent={HUE} title="Tickets"
+        subtitle={subsetLabel(shown.length, items.length, `${items.length} tickets`)}
+        nav={<SubTabs inline items={MENU} value={menu} onChange={(v) => navigate('myview', v)} />}
+        primary={<Button variant="grad" module="workspace" icon={Plus}>New ticket</Button>}
+        filterBar={
+          <FilterBar accent={HUE}
+            search={<ScopedSearch value={search} onChange={setSearch} scope={`${items.length} tickets`} accent={HUE} />} />
+        }
+      />
       <PageBody>
         <div className={DENSITY.rowGap}>
-          {items.map(x => <ListRow key={x.id} accent="ticket" title={x.title} />)}
+          {shown.map(x => (
+            <ListRow key={x.id} accent={HUE} title={x.title} onClick={() => openCard('ticket', x.id)} />
+          ))}
         </div>
       </PageBody>
     </div>
   );
 }
+
+// The record's card: a NAMED export at module scope, mounted by the card host — not by MyView.
+export function TicketCard({ id, onClose }) {
+  const ticket = useStore(s => s.tickets.find(x => x.id === id || x.key === id));
+  if (!ticket) return <CardMissing kind="ticket" id={id} />;
+  return (
+    <Modal record open onClose={onClose} accent={HUE} size="modalXl" title={ticket.title}>
+      …
+    </Modal>
+  );
+}
 ```
+
+`PageHeader` still exists in `src/ds/nav.jsx` and is not the module header: it carries no menu and
+no filter row. Do not open a module with it.
 
 ## Where colour comes from
 
 Three layers, and you should almost always be at the top one.
 
-1. **Entity kind** — `<ListRow accent="ticket">`, `<IconTile accent="change">`. The registry in
-   `tokens.js` maps kind → hue. Use this whenever the thing on screen *is* an entity.
+1. **Entity kind** — `const HUE = ENTITIES.ticket.hue;` at module scope, then `<ListRow accent={HUE}>`,
+   `<IconTile accent={HUE}>`. The registry in `tokens.js` maps kind → hue (`entityHue(kind)` does the
+   same lookup, and `useTheme().e(kind)` returns the class set). Use this whenever the thing on
+   screen *is* an entity. **`accent` takes a hue, not a kind:** `accent="ticket"` is not one of the
+   eighteen hues and silently falls back to gray (`accentSet` in `src/ds/accents.js`).
 2. **Raw hue** — `const c = a('amber')`. For UI that is not an entity: a warning banner, a
    highlight. `c` then gives you `soft`, `softStrong`, `softHover`, `fg`, `fgOnSoft`, `border`,
    `borderStrong`, `solid`, `solidHover`, `dot`, `rail`, `ring`.
@@ -93,6 +131,43 @@ The reference implementation is the lens bar, in `index.css`:
 
 Tighten continuously first; wrap only as a last resort.
 
+## The record card
+
+**A record is a pop-up card, never a three-panel page, and it opens over the page you are on.** The
+rule and its history are in `CLAUDE.md` ("The record is a pop-up card. Never a three-panel page.");
+this is how it is built. The contract every module works to is `docs/playbooks/phase3-build.md` §1–§3.
+
+- **The frame is `src/cards/`.** `registry.js` lists every kind of record and the named export its
+  card must have (`ticket → Workspace.jsx › TicketCard`, `knowledge → Knowledge.jsx › KnowledgeCard`,
+  …) — one card per kind, one table. `CardHost.jsx` is mounted once in the shell; it reads the
+  address and mounts the card. **A module does not mount its own record modal.**
+- **`openCard(kind, id)`** (`src/lib/router.js`) is the one way to show a record. It puts
+  `?card=kind:id` on the current page and leaves the path alone, so the page behind does not move
+  and closing returns to it. A row click is `openCard`; so is every chip, link and reference that
+  names a record, in your module or anyone else's. `navigate()` changes page — the nav bar and a
+  module's own menu — and is never used to show a record in another module.
+- **The address has two parts.** `#/module/menu` names the page; `?card=kind:id` names the card.
+  The second path segment is only ever the menu.
+- **A card is** `export function XCard({ id, onClose })` at module scope in its view file. It finds
+  its own record in the store from `id` and renders `<CardMissing kind="x" id={id} />` (from
+  `@/cards/CardHost.jsx`) when there is none. A kind whose card is not built yet still opens: the
+  host says the record cannot be opened here yet instead of failing.
+- **The `record` prop on `Modal`.** The card's outer `<Modal>` carries `record`. That is what lets
+  the frame show the back link. A dialog opened *from* a card never carries it.
+- **The back link.** One card on screen: a card opened from a card replaces it, and the frame shows
+  one step back to the card it replaced, named by that record. The stack is in memory, so a reloaded
+  or pasted link opens its card with nothing beneath it.
+- **A card names its attachments as links.** What is attached to the record — its atoms, its linked
+  records — is visible on arrival, and every one of them opens with `openCard`. A name that cannot
+  be followed is a defect.
+- **Anatomy** is the ticket card's: tinted header · pill and action strip · read-first body in
+  stacked blocks · footer with one primary action. Read first; edit in place. Prefer an in-card
+  picker to a second dialog; a second dialog is safe (`useDismiss` keeps a stack, so a press inside
+  it is not a press outside the card) but it is a second kind of step.
+
+Two modules are granted exceptions and are pages: the Products & Services tree editor and the
+Automations canvas (`test/record-rule.js`). Do not add a third without Phil.
+
 ## Modals
 
 Always `<Modal>`. It gives you the pinned header, `flex-1 overflow-auto` body, pinned footer, and a
@@ -136,11 +211,21 @@ result, so you will not spin. Cross-domain seed ids come from `@/store/seed/ids.
 
 ## Before you call it done
 
+The gates are the six `CLAUDE.md` lists under *Verification gates*, and that list is the authority —
+if this copy and `CLAUDE.md` differ, `CLAUDE.md` is right:
+
 ```
-bun test/smoke.js
-bun run build
-bun test/render-check.js    # alone — a second headless Chrome will hang it
+bun test/smoke.js          # content guards, DS invariants, seed referential integrity, header conformance
+bun test/engines.js        # condition + approval engine behaviour
+bun run build              # must be clean
+bun test/render-check.js   # headless Chrome over all routes — RUN THIS ALONE
+bun test/width-check.js    # header shape across four widths — RUN THIS ALONE
+bun test/card-check.js     # every record opens as a pop-up card in ≤3 clicks — RUN THIS ALONE
 ```
+
+The three Chrome gates each start their own static server; never run two at once. For navigation
+there is also `bun scripts/nav-replay.js <map.json>`, which replays click paths with real mouse
+presses (run it alone too; it is not a gate yet — `plan.md` W16.1).
 
 The smoke gate is not a formality; it encodes the rules above as executable guards. If it fails,
 the fix is almost always to use the design system rather than to relax the guard.
