@@ -20,6 +20,7 @@ import { navigate, openCard, useCard } from '@/lib/router.js';
 import { OPERATORS, operatorLabel, evaluateRow } from '@/lib/conditions.js';
 import { Q } from '@/store/seed/ids.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
+import { PersonLink } from '@/components/PersonLink.jsx';
 import {
   CardStrip, CardBlock, LinkChip, LinkChipList, Facts, TilePicker, ListPicker, joinDots, shortDate,
 } from '@/components/AtomCardParts.jsx';
@@ -195,10 +196,13 @@ function dropForwardConditions(fields) {
  * Who uses what — computed, never stored.
  *
  * A request form is cited by catalog items (`node.subformIds`) and by service
- * items (`item.subformId`). A portal does not cite a form at all: it scopes to
- * products, and REACHES whatever the items under them cite, plus every service
- * its audience may order. Both directions are read off those references, so a
- * "used by" list can never drift from what the portal will actually show.
+ * items (`item.subformId`). A portal scopes to products and REACHES whatever
+ * the items under them cite, plus every service its audience may order — and it
+ * cites exactly one form itself: its general request (`fallbackSubformId`), the
+ * form it offers on any item that has none of its own. That one is attached to
+ * no catalog item at all, so a "used by" that read items and services alone
+ * called it unused while every portal named it. All of it is read off those
+ * references, so the list can never drift from what the portal will show.
  * ==================================================================== */
 
 function walkCatalog(nodes, fn, trail = []) {
@@ -239,6 +243,7 @@ function reachableIds(portal, catalog, serviceItems, subformById) {
     if (item.status === 'draft' || !item.subformId) continue;
     if (audienceFits(item.audience, portal.audience)) ids.add(item.subformId);
   }
+  if (portal.fallbackSubformId) ids.add(portal.fallbackSubformId);
   for (const sid of [...ids]) {
     const sf = subformById.get(sid);
     if (!sf || !audienceFits(sf.audience, portal.audience)) ids.delete(sid);
@@ -246,14 +251,19 @@ function reachableIds(portal, catalog, serviceItems, subformById) {
   return ids;
 }
 
-const EMPTY_USAGE = { catalog: [], services: [], portals: [] };
+const EMPTY_USAGE = { catalog: [], services: [], portals: [], general: [] };
 
-/** subformId -> { catalog: [{id,name,path,type}], services: [{id,name}], portals: [portal] } */
+/**
+ * subformId -> { catalog:  [{id,name,path,type}],   items that cite it
+ *                services: [{id,name}],             services that cite it
+ *                portals:  [portal],                portals a visitor can reach it from
+ *                general:  [portal] }               portals that name it as their general request
+ */
 function buildUsage(catalog, serviceItems, portals, subforms) {
   const index = new Map();
   const bucket = (id) => {
     let e = index.get(id);
-    if (!e) { e = { catalog: [], services: [], portals: [] }; index.set(id, e); }
+    if (!e) { e = { catalog: [], services: [], portals: [], general: [] }; index.set(id, e); }
     return e;
   };
   walkCatalog(catalog, (node, trail) => {
@@ -267,16 +277,23 @@ function buildUsage(catalog, serviceItems, portals, subforms) {
   const subformById = new Map((subforms || []).map(sf => [sf.id, sf]));
   for (const portal of portals || []) {
     for (const sid of reachableIds(portal, catalog, serviceItems, subformById)) bucket(sid).portals.push(portal);
+    if (portal.fallbackSubformId) bucket(portal.fallbackSubformId).general.push(portal);
   }
   return index;
 }
 
-const citesOf = (u) => u.catalog.length + u.services.length;
+/** How many records CITE the form by id: items, services, and portals naming it as their general request. */
+const citesOf = (u) => u.catalog.length + u.services.length + u.general.length;
+
+const citedByNames = (u) => [
+  ...u.catalog.map(c => c.name), ...u.services.map(s => s.name), ...u.general.map(p => `${p.name} (general request)`),
+];
 
 function usedBy(u) {
   const out = [];
   if (u.catalog.length) out.push('catalog');
   if (u.services.length) out.push('service');
+  if (u.general.length) out.push('portal');
   return out.length ? out : ['unused'];
 }
 
@@ -437,6 +454,7 @@ export function FormsPanel({ menu }) {
         options: [
           { value: 'catalog', label: 'A catalog item', count: byUse.get('catalog') || 0 },
           { value: 'service', label: 'A service',      count: byUse.get('service') || 0 },
+          { value: 'portal',  label: 'A portal, as its general request', count: byUse.get('portal') || 0 },
           { value: 'unused',  label: 'Nothing yet',    count: byUse.get('unused') || 0 },
         ] },
     ];
@@ -751,8 +769,9 @@ function SubformRow({ subform, policies, usage }) {
           ? `Used by ${joinDots([
             usage.catalog.length && `${usage.catalog.length} catalog item${usage.catalog.length === 1 ? '' : 's'}`,
             usage.services.length && `${usage.services.length} service${usage.services.length === 1 ? '' : 's'}`,
+            usage.general.length && `${usage.general.length} portal${usage.general.length === 1 ? '' : 's'} as the general request`,
           ])}`
-          : 'Not used by any catalog item or service yet'}
+          : 'Not used by any catalog item, service or portal yet'}
       </p>
     </ListRow>
   );
@@ -1018,8 +1037,13 @@ export function RequestFormCard({ id, onClose }) {
             )}
             {/* WHERE IT GOES, AND WHO APPROVES. Both are records, so both open. */}
             {queue ? (
-              <LinkChip accent={queue.hue || 'gray'} icon={Inbox} title="Open this queue"
-                onClick={() => openCard('queue', queue.id)}>Goes to {queue.name}</LinkChip>
+              <LinkChip accent={queue.hue || 'gray'} icon={Inbox}
+                title={subform.routing?.byItem
+                  ? `Lands in the queue that fault reports beside the item already go to; ${queue.name} only when they name none. Opens ${queue.name}.`
+                  : 'Open this queue'}
+                onClick={() => openCard('queue', queue.id)}>
+                {subform.routing?.byItem ? `Goes where its item's reports go, else ${queue.name}` : `Goes to ${queue.name}`}
+              </LinkChip>
             ) : (
               <LinkChip accent="amber" icon={AlertTriangle} title="No queue is set. Open the queue it falls to."
                 onClick={() => openCard('queue', Q.GENERAL)}>No queue — falls to {general?.name || 'General'}</LinkChip>
@@ -1037,7 +1061,11 @@ export function RequestFormCard({ id, onClose }) {
             <TilePicker
               label="Destination queue" pillLabel="Change queue" icon={Inbox}
               value={subform.routing?.queueId || NO_QUEUE}
-              onChange={(v) => patch({ routing: v === NO_QUEUE ? {} : { ...subform.routing, queueId: v } })}
+              onChange={(v) => {
+                /* Only the queue changes: `routing.byItem` (the general request) is not this picker's to drop. */
+                const { queueId: _was, ...rest } = subform.routing || {};
+                patch({ routing: v === NO_QUEUE ? rest : { ...rest, queueId: v } });
+              }}
               columns={2} width="w-80"
               options={[
                 ...queues.map(q => ({ value: q.id, label: q.name, accent: q.hue || 'gray', icon: Inbox })),
@@ -1143,7 +1171,7 @@ export function RequestFormCard({ id, onClose }) {
         name={subform.name}
         kind="request form"
         cascadeNote={cites
-          ? `${cites} place${cites === 1 ? '' : 's'} cite this form and lose it: ${[...usage.catalog.map(c => c.name), ...usage.services.map(s => s.name)].join(', ')}. Submitted tickets are unaffected.`
+          ? `${cites} place${cites === 1 ? '' : 's'} cite this form and lose it: ${citedByNames(usage).join(', ')}. Submitted tickets are unaffected.`
           : 'Nothing cites this form. Submitted tickets are unaffected.'}
         onCancel={() => setConfirming(null)}
         onConfirm={() => { setConfirming(null); removeFrom('subforms', subform.id); onClose(); }}
@@ -1701,6 +1729,17 @@ function UsedByBlock({ usage, cites }) {
         : `${cites} place${cites === 1 ? '' : 's'} cite it — one form, never a copy`}
     >
       <Facts rows={[
+        usage.general.length > 0 && {
+          label: 'General request',
+          value: (
+            <span className="space-y-1 block">
+              <LinkChipList items={usage.general} max={8} render={portal => <PortalChip portal={portal} />} />
+              <span className={cx('block text-xs', t.textMuted)}>
+                These portals offer it on any item that has no request form of its own.
+              </span>
+            </span>
+          ),
+        },
         {
           label: 'Catalog items',
           value: (
@@ -1783,6 +1822,7 @@ function FormProperties({ subform, onPatch }) {
           { label: 'Description', value: subform.description || muted('None — say in one line whether this is the right intake') },
           { label: 'Submit button', value: subform.submitLabel || 'Submit request' },
           { label: 'On submission', value: subform.confirmation || muted('No confirmation message — the portal says “Your request has been received.”') },
+          subform.ownerId && { label: 'Owner', value: <PersonLink id={subform.ownerId} className="text-sm" /> },
           { label: 'Form id', value: <code className={cx('text-xs', t.textSecondary)}>{subform.id}</code> },
         ]} />
       )}
@@ -1824,6 +1864,7 @@ export function PortalFormCard({ id, onClose }) {
   const products = productsOf(portal, catalog);
   const scoped = (portal.productIds || []).length > 0;
   const owner = directory.find(p => p.id === portal.ownerId) || null;
+  const general = portal.fallbackSubformId ? subformById.get(portal.fallbackSubformId) || null : null;
 
   const patch = (p) => patchIn('forms', portal.id, { ...p, updatedAt: nowISO() });
   const toggleProduct = (pid) => patch({
@@ -1881,7 +1922,7 @@ export function PortalFormCard({ id, onClose }) {
               <span className="ml-auto flex items-center gap-1.5">
                 <span className={cx('text-xs', t.textMuted)}>Owner</span>
                 <Avatar name={owner.name} size="md" />
-                <span className={cx('text-xs', t.textSecondary)}>{owner.name}</span>
+                <PersonLink id={owner.id} className="text-xs" />
               </span>
             )}
           </div>
@@ -1965,6 +2006,12 @@ export function PortalFormCard({ id, onClose }) {
           <LinkChipList items={reachable} max={12}
             empty={<span className={cx('text-sm', t.textMuted)}>A visitor here cannot raise anything yet. Put a product in scope whose items carry a request form.</span>}
             render={sf => <RequestFormChip subform={sf} />} />
+          {general && (
+            <p className={cx('text-xs flex items-center gap-1.5 flex-wrap', t.textMuted)}>
+              An item here with no form of its own offers the general request
+              <RequestFormChip subform={general} />
+            </p>
+          )}
         </CardBlock>
 
         {/* ---------- 4 · PROPERTIES ---------- */}

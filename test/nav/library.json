@@ -1,6 +1,6 @@
 {
  "cluster": "library",
- "note": "Knowledge and Forms inside Library, as built for phase 3 (2026-11-27). Rewritten from the audit maps docs/design/nav-audit/maps/library.json (knowledge) and catalog.json (forms); ids are kept where the destination survives. Courses, Curricula and Learners are the Learning agent's map.",
+ "note": "Knowledge and Forms inside Library, as built for phase 3 (2026-11-27). Rewritten from the audit maps docs/design/nav-audit/maps/library.json (knowledge) and catalog.json (forms); ids are kept where the destination survives. Courses, Curricula and Learners are the Learning agent's map. Round two (playbook §9): three person-link paths were added. There are NO note paths because none of these three cards has a notes, comment or remarks field — an article body, a slide, a lesson objective, a check question and a form's confirmation message are the content or a property being authored.",
  "modules": [
   {
    "module": "knowledge",
@@ -395,6 +395,23 @@
      "notes": "The chip opens what it names; the row beneath it does not also open."
     },
     {
+     "id": "knowledge.link.owner",
+     "name": "From an atom to its owner",
+     "kind": "record",
+     "start": "#/library/knowledge",
+     "path": [
+      "Reset your Northwind password",
+      "Emma Williams"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+     "expect_hash": "#/library/knowledge?card=person:usr-emma",
+     "notes": "Round two: a person's name is a link. openCard('person', id) over the same page; the person card is the Users branch's."
+    },
+    {
      "id": "knowledge.view.back-to-list",
      "name": "Close the card: the list is still there",
      "kind": "view",
@@ -507,7 +524,7 @@
      "path": [],
      "clicks": 0,
      "lands_in": "list",
-     "expect_text": "39 request forms · 38 in use",
+     "expect_text": "39 request forms · 39 in use",
      "probe": true,
      "notes": "38 rows grouped by destination queue; the group heading opens the queue."
     },
@@ -772,6 +789,37 @@
      "notes": "Card from card: the portal card replaces the form card and offers one step back."
     },
     {
+     "id": "forms.link.request-form-owner",
+     "name": "From a request form to its owner",
+     "kind": "record",
+     "start": "#/library/forms",
+     "path": [
+      "Report a Storefront bug",
+      "Lisa Park"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+     "expect_hash": "#/library/forms?card=person:usr-lisa",
+     "notes": "Round two. The owner is in Properties, below the fold; the replayer scrolls the card as a person would."
+    },
+    {
+     "id": "forms.facet.general-request.used-by",
+     "name": "The general request: which portals name it",
+     "kind": "facet",
+     "start": "#/library/forms",
+     "path": [
+      "Tell us what is happening"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "These portals offer it on any item that has no request form of its own",
+     "probe": true,
+     "notes": "sf-not-listed is cited by no catalog item — every portal names it (fallbackSubformId). It used to read as unused."
+    },
+    {
      "id": "forms.link.queue-heading",
      "name": "From the list to a queue",
      "kind": "record",
@@ -847,7 +895,7 @@
      ],
      "clicks": 1,
      "lands_in": "list",
-     "expect_text": "39 request forms · 38 in use",
+     "expect_text": "39 request forms · 39 in use",
      "probe": true,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
     },
@@ -926,6 +974,41 @@
      "expect_text": "As a requester sees it",
      "probe": true,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "forms.link.portal-owner",
+     "name": "From a portal to its owner",
+     "kind": "record",
+     "start": "#/library/forms",
+     "path": [
+      "Portals",
+      "Employee Help Centre",
+      "Emma Williams"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+     "expect_hash": "#/library/forms?card=person:usr-emma",
+     "notes": "Round two: a person's name is a link."
+    },
+    {
+     "id": "forms.link.portal-general-request",
+     "name": "From a portal to its general request",
+     "kind": "record",
+     "start": "#/library/forms",
+     "path": [
+      "Portals",
+      "Northwind Storefront Support",
+      "Tell us what is happening"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "As a requester sees it",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
+     "notes": "The form a portal offers on any item with no form of its own."
     },
     {
      "id": "forms.link.portal-product",
