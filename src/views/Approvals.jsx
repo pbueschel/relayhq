@@ -25,6 +25,7 @@ import {
 import { explain, summarize, countRows } from '@/lib/conditions.js';
 import { openCard } from '@/lib/router.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
+import { PersonLink } from '@/components/PersonLink.jsx';
 import { USR, Q, CAT, SF, POL } from '@/store/seed/ids.js';
 
 /**
@@ -1456,7 +1457,10 @@ function ApprovalRecord({ raw, onClose }) {
       title={request.subject}
       /* Identity, once: the policy that raised it, when, and who asked. Nothing
          below reprints any of it. */
-      subtitle={`${request.policyName || request.policyId || 'No policy on record'} · raised ${ago(request.createdAt, now)} by ${requester?.name || 'unknown requester'}`}
+      subtitle={<>
+        {`${request.policyName || request.policyId || 'No policy on record'} · raised ${ago(request.createdAt, now)} by `}
+        <PersonLink id={request.requesterId} name={requester?.name || 'unknown requester'} />
+      </>}
       bodyClassName="p-0"
       footer={
         <DecisionFooter
@@ -1772,12 +1776,14 @@ function ApproverLine({ person, personId, decision, isMe, active, delegatedBy, p
       <Avatar name={name} size="md" />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className={cx('text-sm font-medium truncate', t.text)}>{name}</span>
+          {/* An approver is a person with a card (playbook §9). The line also
+              carries their verdict, so this is "who decided" as well. */}
+          <PersonLink id={personId} name={name} className="text-sm font-medium truncate" />
           {isMe && <Chip accent="violet">you</Chip>}
           <span className={cx('text-[11px] truncate', t.textMuted)}>{person?.title || 'Not in directory'}</span>
           {delegatedBy && (
             <Chip accent="violet" icon={CornerDownRight} title={`Delegated by ${people.get(delegatedBy.fromId)?.name || delegatedBy.fromId}`}>
-              delegated by {people.get(delegatedBy.fromId)?.name?.split(' ')[0] || 'someone'}
+              delegated by <PersonLink id={delegatedBy.fromId} name={people.get(delegatedBy.fromId)?.name?.split(' ')[0] || 'someone'} />
             </Chip>
           )}
         </div>

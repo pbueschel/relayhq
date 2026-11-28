@@ -31,6 +31,7 @@ import { RUNG, TYPE_LABEL, canSee, grantCellOf } from '@/lib/grants.js';
 import { readsBy, creditOf } from '@/lib/reads.js';
 import { useMultiCompany } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
+import { PersonLink } from '@/components/PersonLink.jsx';
 import { ApprovalsPanel, ApprovalNotice, decideApproval, ViewPick } from '@/views/Approvals.jsx';
 import { LOC } from '@/store/seed/ids.js';
 
@@ -544,6 +545,47 @@ function joinDots(parts) {
 }
 
 /* ==================================================================== *
+ * A PERSON'S NAME IS A LINK (Phil, 2026-11-28; playbook §9)
+ *
+ * There is a person record now, so wherever this desk prints someone whose id
+ * it holds — a requester, an assignee, a customer contact, whoever logged the
+ * time — the name is `PersonLink` and opens that person's card over the page.
+ * These three helpers are how a line that used to be one joined string carries
+ * a link in the middle of it.
+ * ==================================================================== */
+
+/** A person as one part of a dotted line, or null when the id names nobody. */
+function personPart(data, id, lead) {
+  return findPerson(data, id) ? { personId: id, lead: lead || null } : null;
+}
+
+/**
+ * A person named ON A CLICKABLE ROW. `PersonLink` keeps its click from the row;
+ * this keeps its key from the row too — ListRow opens on Enter and Space from
+ * anywhere inside it, and would otherwise take the press meant for the link.
+ */
+function RowPerson({ id, name, className }) {
+  return (
+    <span onKeyDown={(e) => e.stopPropagation()}>
+      <PersonLink id={id} name={name} className={className} />
+    </span>
+  );
+}
+
+/** `joinDots` for a line whose parts may be nodes: strings, or `personPart`s. */
+function DotLine({ parts }) {
+  const shown = (parts || []).filter(Boolean);
+  return shown.map((part, i) => (
+    <React.Fragment key={i}>
+      {i > 0 && ' · '}
+      {part && part.personId
+        ? <>{part.lead ? `${part.lead} ` : ''}<RowPerson id={part.personId} /></>
+        : part}
+    </React.Fragment>
+  ));
+}
+
+/* ==================================================================== *
  * SLA — computed from state.slaPolicies and the account's plan.
  * ==================================================================== */
 
@@ -814,11 +856,11 @@ function ticketItem(ticket, data, now) {
     queueName: queue?.name || null,
     /* The company is on the row already — the monogram leads the title and the
      * name follows the type chip — so naming it a third time here was noise. */
-    subtitle: joinDots([
-      requester?.name,
+    subtitle: [
+      personPart(data, requester?.id) || requester?.name,
       requester?.external ? requester.org?.plan : requester?.department,
       requester?.vip ? 'VIP' : null,
-    ]),
+    ],
     status: ticket.status,
     statusInfo: statusInfoFor(ticket.status, null),
     priority: ticket.priority,
@@ -859,12 +901,12 @@ function taskItem(task, data, now) {
     keyLabel: task.key || (kind === 'projectTask' ? 'Project task' : 'Task'),
     typeLabel: kind === 'projectTask' ? 'Project Task' : 'Personal Task',
     queueName: project ? (project.name || project.title) : null,
-    subtitle: joinDots([
+    subtitle: [
       project ? null : 'Personal',
       parent ? `subtask of ${parent.title || parent.name}` : null,
-      personName(data, assigneeId),
+      personPart(data, assigneeId),
       task.milestone ? 'Milestone' : null,
-    ]),
+    ],
     status,
     statusInfo: info,
     priority: task.priority || 'medium',
@@ -898,11 +940,11 @@ function approvalItem(request, data, now) {
     keyLabel: request.policyName || 'Approval',
     typeLabel: 'Approval',
     queueName: stage?.name || null,
-    subtitle: joinDots([
+    subtitle: [
       `Stage ${p.stageNumber} of ${p.totalStages}`,
       `${p.approvals} of ${p.need} approved`,
-      personName(data, request.requesterId) ? `raised by ${personName(data, request.requesterId)}` : null,
-    ]),
+      personPart(data, request.requesterId, 'raised by'),
+    ],
     status: request.state,
     statusInfo: statusInfoFor(request.state, null),
     priority: 'medium',
@@ -954,11 +996,11 @@ function learningItem(enrollment, data, now, reads) {
     keyLabel: curriculum ? (curriculum.title || curriculum.name || 'Curriculum') : 'Course',
     typeLabel: 'Training',
     queueName: curriculum ? (curriculum.title || curriculum.name) : null,
-    subtitle: joinDots([
+    subtitle: [
       totalLessons > 0 ? `${doneLessons} of ${totalLessons} lessons` : null,
       pct != null && Number.isFinite(pct) ? `${Math.round(pct)}%` : null,
-      personName(data, learnerId),
-    ]),
+      personPart(data, learnerId),
+    ],
     status,
     statusInfo: statusInfoFor(status, null),
     priority: 'medium',
@@ -1365,7 +1407,7 @@ function TimeEntryRow({ entry, data, onOpen, action }) {
       accent={entry.billable ? 'emerald' : 'slate'}
       icon={entry.billable ? Coins : Ban}
       title={entry.note || 'No note was written'}
-      subtitle={joinDots([person?.name || 'Unknown', fmtDate(entry.at), fmtTime(entry.at)])}
+      subtitle={<><RowPerson id={entry.personId} name={person?.name || 'Unknown'} />{` · ${joinDots([fmtDate(entry.at), fmtTime(entry.at)])}`}</>}
       alert={!String(entry.note || '').trim()}
       onClick={onOpen}
       meta={
@@ -1563,7 +1605,7 @@ function TimeDesk({ rows, data, companies, now, multiCompany }) {
                     </p>
                     <p className={cx('text-xs truncate', t.textMuted)}>
                       {who
-                        ? `Ask ${who.name} to raise Tickets to Work.`
+                        ? <>Ask <PersonLink id={who.id} /> to raise Tickets to Work.</>
                         : 'Ask the company to raise Tickets to Work.'}
                     </p>
                   </div>
@@ -2436,8 +2478,8 @@ function WorkRow({ item, data, meId, now, multiCompany, onOpen, onDecide }) {
             <span className="truncate max-w-[13rem]">{item.queueName}</span>
           </span>
         )}
-        {item.subtitle && (
-          <span className={cx('truncate', t.textMuted)}>{item.subtitle}</span>
+        {(item.subtitle || []).some(Boolean) && (
+          <span className={cx('truncate', t.textMuted)}><DotLine parts={item.subtitle} /></span>
         )}
       </span>
 
@@ -2532,30 +2574,39 @@ function slaSentence(sla) {
  * who else receives the reply changes how the reply is written. 20 of the 23
  * seeded tickets carry one.
  */
-function RequesterBlock({ requester, ccNames = [] }) {
+function RequesterBlock({ requester, cc = [] }) {
   const { t } = useTheme();
   const hue = requester.external ? 'green' : 'blue';
+  /* Parts, not one string: the customer success lead and the manager are people
+   * with records, so their names are links in the middle of the line. */
   const line = requester.external
-    ? joinDots([
+    ? [
       requester.title,
       requester.org?.plan ? `${requester.org.plan} plan` : null,
       requester.org?.seats ? `${requester.org.seats.toLocaleString('en-US')} seats` : null,
-      requester.csm ? `${requester.csm.name} is the customer success lead` : 'no customer success lead',
+      requester.csm
+        ? <><PersonLink id={requester.csm.id} /> is the customer success lead</>
+        : 'no customer success lead',
       requester.timezone,
-    ])
-    : joinDots([
+    ]
+    : [
       requester.title,
       requester.department,
-      requester.manager ? `reports to ${requester.manager.name}` : null,
+      requester.manager ? <>reports to <PersonLink id={requester.manager.id} /></> : null,
       requester.location,
-    ]);
+    ];
+  const ccNames = cc.map(person => person.name);
 
   return (
     <div className={cx('px-5 py-3 border-b flex items-center gap-3', t.border)}>
       <Avatar name={requester.name} size="xl" />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <p className={cx('font-medium truncate', t.text)}>{requester.name}</p>
+          {/* The requester is a person with a card — an employee from the
+              directory or a customer's contact, whichever raised it. */}
+          <p className={cx('font-medium truncate', t.text)}>
+            <PersonLink id={requester.id} name={requester.name} />
+          </p>
           <Chip accent={hue} icon={requester.external ? Building2 : User}>
             {requester.external ? 'Customer' : 'Employee'}
           </Chip>
@@ -2563,15 +2614,19 @@ function RequesterBlock({ requester, ccNames = [] }) {
           {requester.external && requester.org?.healthScore === 'at_risk' && (
             <Chip accent="amber" icon={AlertTriangle}>Account at risk</Chip>
           )}
-          {ccNames.length > 0 && (
+          {cc.length > 0 && (
             <Chip accent="gray" icon={Mail} title={ccNames.join(', ')}>
-              {ccNames.length === 1
-                ? `${ccNames[0]} is copied in`
-                : `${ccNames.slice(0, -1).join(', ')} and ${ccNames[ccNames.length - 1]} are copied in`}
+              {cc.map((person, i) => (
+                <React.Fragment key={person.id}>
+                  {i > 0 && (i === cc.length - 1 ? ' and ' : ', ')}
+                  <PersonLink id={person.id} />
+                </React.Fragment>
+              ))}
+              {cc.length === 1 ? ' is copied in' : ' are copied in'}
             </Chip>
           )}
         </div>
-        <p className={cx('text-xs truncate', t.textMuted)}>{line}</p>
+        <p className={cx('text-xs truncate', t.textMuted)}><DotLine parts={line} /></p>
       </div>
       <div className="text-right flex-shrink-0 hidden sm:block max-w-[13rem]">
         <p className={cx('text-xs truncate', t.textSecondary)}>{requester.email || 'No address on file'}</p>
@@ -3050,7 +3105,7 @@ function CommentBubble({ comment, data, now }) {
     <div className={cx('rounded-xl border p-3', internal ? cx(c.soft, c.border) : cx(t.bgCard, t.borderLight))}>
       <div className="flex items-center gap-2 mb-1.5 flex-wrap">
         <Avatar name={author?.name || 'Unknown'} size="md" />
-        <span className={cx('text-sm font-medium', t.text)}>{author?.name || 'Unknown author'}</span>
+        <PersonLink id={comment.authorId} name={author?.name || 'Unknown author'} className="text-sm font-medium" />
         {author?.external && <Chip accent="green" icon={Building2}>Customer</Chip>}
         {internal
           ? <Chip accent="amber" icon={Lock}>Internal note</Chip>
@@ -3227,7 +3282,7 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
   const source = SOURCE_META[ticket.source] || { label: ticket.source || 'Unknown', icon: MonitorSmartphone };
   const subform = (data.subforms || []).find(s => s.id === ticket.subformId) || null;
   const item = findCatalogNode(data.catalog, ticket.catalogItemId);
-  const ccNames = (ticket.cc || []).map(id => personName(data, id)).filter(Boolean);
+  const cc = (ticket.cc || []).map(id => findPerson(data, id)).filter(Boolean);
   const links = ticket.links || [];
   /* The requester already wears the VIP crown one block down; the literal
    * label `vip` on the same card is the same word twice. */
@@ -3392,8 +3447,15 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
           {labels.length > 0 && <ChipGroup items={labels} accent="rose" icon={Tag} max={4} />}
           <span className="ml-auto flex items-center gap-1.5">
             <span className={cx('text-xs', t.textMuted)}>Assigned</span>
+            {/* The avatar said who by initials only; the name beside it is the
+                link to the person the ticket is with. */}
             {ticket.assigneeId
-              ? <Avatar name={personName(data, ticket.assigneeId) || 'Unknown'} size="md" />
+              ? (
+                <>
+                  <Avatar name={personName(data, ticket.assigneeId) || 'Unknown'} size="md" />
+                  <PersonLink id={ticket.assigneeId} className="text-xs" />
+                </>
+              )
               : <Chip accent="amber">Unassigned</Chip>}
           </span>
         </div>
@@ -3459,7 +3521,7 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
                read-only ticket said the same thing three times. */
             <span className={cx('text-xs', t.textSecondary)}>
               {grantStamp(data, access) || 'This company has not shared its tickets for work.'}
-              {granter ? ` Ask ${granter.name} to raise Tickets to Work.` : ''}
+              {granter ? <>{' '}Ask <PersonLink id={granter.id} /> to raise Tickets to Work.</> : ''}
             </span>
           )}
         </div>
@@ -3473,7 +3535,7 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
       </div>
 
       {/* ---------- 2 · WHO IT IS FROM ---------- */}
-      <RequesterBlock requester={requester} ccNames={ccNames} />
+      <RequesterBlock requester={requester} cc={cc} />
 
       {!ticket.queueId && (
         <div className="px-5 pt-3">
@@ -3500,7 +3562,7 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
         <div className={cx('rounded-xl border p-3', t.bgCard, t.borderLight)}>
           <div className="flex items-center gap-2 mb-1.5 flex-wrap">
             <Avatar name={requester.name} size="md" />
-            <span className={cx('text-sm font-medium', t.text)}>{requester.name}</span>
+            <PersonLink id={requester.id} name={requester.name} className="text-sm font-medium" />
             {requester.external && <Chip accent="green" icon={Building2}>Customer</Chip>}
             <Chip accent="rose" icon={Inbox}>Opened the ticket</Chip>
             <span className={cx('text-xs ml-auto', t.textMuted)}>{fmtStamp(ticket.createdAt, now)}</span>
