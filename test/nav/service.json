@@ -1,0 +1,1992 @@
+{
+ "cluster": "service",
+ "written": "2026-11-27",
+ "about": "Phase 3 map for Changes and Problems. Replaces those two modules of docs/design/nav-audit/maps/service.json (the frozen 2026-11-27 record). The rules module is in another agent’s map. `eval` results are printed by the replayer and are evidence, not verdicts; a `dialogs` of 1 means nothing is stacked on the card.",
+ "modules": [
+  {
+   "module": "changes",
+   "file": "src/views/Changes.jsx",
+   "landing": "#/changes",
+   "menu": [
+    "list",
+    "board",
+    "calendar"
+   ],
+   "card": "change → ChangeCard",
+   "destinations": [
+    {
+     "id": "changes.view.list",
+     "name": "Change register, list grouped by lifecycle state",
+     "kind": "view",
+     "start": "#/changes",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "list",
+     "expect_text": "9 changes",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "changes.view.board",
+     "name": "Board by lifecycle column",
+     "kind": "view",
+     "start": "#/changes",
+     "path": [
+      "Board"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "Logged, not yet assessed",
+     "eval": "location.hash",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "changes.view.calendar",
+     "name": "Change calendar with freeze ribbons",
+     "kind": "view",
+     "start": "#/changes",
+     "path": [
+      "Calendar"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "Blackout and freeze windows",
+     "eval": "location.hash",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "changes.view.calendar-month",
+     "name": "Another month on the calendar",
+     "kind": "view",
+     "start": "#/changes",
+     "path": [
+      "Calendar",
+      "aria:Next month"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "September 2026",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "changes.view.freeze-windows",
+     "name": "Blackout / freeze window list",
+     "kind": "view",
+     "start": "#/changes",
+     "path": [
+      "Calendar"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "Retail peak code freeze",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "changes.view.menu-address",
+     "name": "The menu survives a reload or a shared link",
+     "kind": "view",
+     "start": "#/changes/board",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "list",
+     "expect_text": "Logged, not yet assessed",
+     "probe": true,
+     "notes": "NEW. #/changes/<list|board|calendar> names the page."
+    },
+    {
+     "id": "changes.view.filter-freeze",
+     "name": "Changes booked inside a freeze",
+     "kind": "view",
+     "start": "#/changes",
+     "path": [
+      "Window",
+      "In a freeze"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "Showing changes booked inside a freeze",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "changes.view.filter-type",
+     "name": "Register filtered by type / status / risk",
+     "kind": "view",
+     "start": "#/changes",
+     "path": [
+      "Type",
+      "Emergency"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "1 of 9 shown",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "changes.view.search",
+     "name": "Scoped search of the register",
+     "kind": "view",
+     "start": "#/changes",
+     "path": [
+      "aria:Search 9 changes",
+      "type:DisplayLink"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "1 of 9 shown",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "changes.record",
+     "name": "A change record (card)",
+     "kind": "record",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "CHG-1046 · Normal change",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "Address becomes #/changes?card=change:chg-1046 — the path does not move. Was #/changes/list/chg-1046."
+    },
+    {
+     "id": "changes.record.via-board",
+     "name": "A change opened from the board",
+     "kind": "record",
+     "start": "#/changes",
+     "path": [
+      "Board",
+      "CHG-1046"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "CHG-1046 · Normal change",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "changes.record.via-calendar",
+     "name": "A change opened from the calendar",
+     "kind": "record",
+     "start": "#/changes",
+     "path": [
+      "Calendar",
+      "CHG-1044"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "CHG-1044 · Emergency change",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "changes.record.legacy-list",
+     "name": "Old address #/changes/list/<id> still opens the card",
+     "kind": "record",
+     "start": "#/changes/list/chg-1046",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "CHG-1046 · Normal change",
+     "eval": "({ hash: location.hash, renderCheckText: document.documentElement.outerHTML.includes('What is changing') })",
+     "probe": true,
+     "notes": "NEW. Replaced in history by #/changes/list?card=change:chg-1046. renderCheckText is the exact, case-sensitive DOM test test/render-check.js makes on this route."
+    },
+    {
+     "id": "changes.record.legacy-detail",
+     "name": "Old address #/changes/detail/<id> still opens the card",
+     "kind": "record",
+     "start": "#/changes/detail/chg-1046",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "CHG-1046 · Normal change",
+     "eval": "location.hash",
+     "probe": true,
+     "notes": "NEW. The shape the ticket card linked a change with."
+    },
+    {
+     "id": "changes.record.legacy-search",
+     "name": "Old address #/changes/<id> — the one search emitted — now opens the card",
+     "kind": "record",
+     "start": "#/changes/chg-1047",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "CHG-1047 · Normal change",
+     "eval": "location.hash",
+     "probe": true,
+     "notes": "NEW. Audit dead end: this shape used to open nothing at all."
+    },
+    {
+     "id": "changes.record.missing",
+     "name": "A stale id says so in the card frame",
+     "kind": "record",
+     "start": "#/changes/list/chg-nope",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "No such change",
+     "probe": true,
+     "notes": "NEW. One message for both siblings (was a small modal here, a banner in Problems)."
+    },
+    {
+     "id": "changes.record.conflict-hop",
+     "name": "The conflicting change, from the conflict line",
+     "kind": "record",
+     "start": "#/changes",
+     "path": [
+      "CHG-1045",
+      "CHG-1047"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "CHG-1047 · Normal change",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "Card-from-card: the frame swaps and offers one step back to CHG-1045."
+    },
+    {
+     "id": "changes.record.conflict-chip",
+     "name": "The conflicting change, from the chip in the strip",
+     "kind": "record",
+     "start": "#/changes",
+     "path": [
+      "CHG-1045",
+      "aria:Open CHG-1047"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "CHG-1047 · Normal change",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "NEW. A chip that names a record is a link."
+    },
+    {
+     "id": "changes.record.conflict-chip-row",
+     "name": "The conflicting change, from the chip on a list row",
+     "kind": "record",
+     "start": "#/changes",
+     "path": [
+      "aria:Open CHG-1047"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "CHG-1047 · Normal change",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "NEW."
+    },
+    {
+     "id": "changes.record.back",
+     "name": "One step back to the change you came from",
+     "kind": "action",
+     "start": "#/changes",
+     "path": [
+      "CHG-1045",
+      "aria:Open CHG-1047",
+      "aria:Back to CHG-1045"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "CHG-1045 · Normal change",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "NEW. Audit dead end: there was no way back after a hop."
+    },
+    {
+     "id": "changes.record.close",
+     "name": "Close returns to the page beneath",
+     "kind": "view",
+     "start": "#/changes",
+     "path": [
+      "Board",
+      "CHG-1046",
+      "Close"
+     ],
+     "clicks": 3,
+     "lands_in": "list",
+     "expect_text": "Logged, not yet assessed",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "NEW. The card now has a footer Close, as the ticket card and the problem card do."
+    },
+    {
+     "id": "changes.facet.lifecycle",
+     "name": "Where it stands: lifecycle and what blocks the next move",
+     "kind": "facet",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Planning is incomplete",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "changes.facet.people",
+     "name": "People: requester and implementer, in the strip",
+     "kind": "facet",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Requested by",
+     "probe": true,
+     "notes": "Was the last block of the card."
+    },
+    {
+     "id": "changes.facet.description",
+     "name": "What is changing",
+     "kind": "facet",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "What is changing",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "changes.facet.affected",
+     "name": "Affected: services, components, assets, sites",
+     "kind": "facet",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "No catalog service recorded.",
+     "probe": true,
+     "notes": "Was block 8 of 10."
+    },
+    {
+     "id": "changes.facet.affected-assets",
+     "name": "Affected assets are listed",
+     "kind": "facet",
+     "start": "#/changes",
+     "path": [
+      "CHG-1048"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "NW-LT-0142",
+     "probe": true,
+     "notes": "NEW. The seed names them `assetIds`; the view read only its own field, so these eleven laptops never showed."
+    },
+    {
+     "id": "changes.facet.links",
+     "name": "Linked records (typed links)",
+     "kind": "facet",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "1 typed link",
+     "probe": true,
+     "notes": "Was block 9 of 10."
+    },
+    {
+     "id": "changes.facet.window",
+     "name": "Window: freeze clash and conflicts",
+     "kind": "facet",
+     "start": "#/changes",
+     "path": [
+      "CHG-1045"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Conflicts with 1 other change",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "changes.facet.risk",
+     "name": "Risk assessment: the score and how it was reached",
+     "kind": "facet",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "How that risk value was reached",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "changes.facet.planning",
+     "name": "Planning: implementation, backout, test plan, justification",
+     "kind": "facet",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "These block the change leaving assessment",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "changes.facet.cab",
+     "name": "Change Advisory Board: stages, quorum, who voted",
+     "kind": "facet",
+     "start": "#/changes",
+     "path": [
+      "CHG-1045"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "quorum 2 of 3",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "changes.facet.emergency-auth",
+     "name": "On-call authorisation (emergency changes)",
+     "kind": "facet",
+     "start": "#/changes",
+     "path": [
+      "CHG-1044"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "any one authorises",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "changes.facet.standard",
+     "name": "Pre-approved (standard changes)",
+     "kind": "facet",
+     "start": "#/changes",
+     "path": [
+      "CHG-1049"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "No template is recorded on this change.",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "changes.facet.pir",
+     "name": "Post-implementation review",
+     "kind": "facet",
+     "start": "#/changes",
+     "path": [
+      "CHG-1042"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Pick an outcome first.",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "changes.exit.problem",
+     "name": "The problem that caused a change — as a card, in place",
+     "kind": "record",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "Checkout service returns 502 under sustained peak load"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "PRB-201 · Owned by Priya Raman",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "Id kept from the audit; it no longer exits (was #/problems/prb-checkout-502)."
+    },
+    {
+     "id": "changes.link.problem-back",
+     "name": "Back from the problem to the change",
+     "kind": "action",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "Checkout service returns 502 under sustained peak load",
+      "aria:Back to CHG-1046"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "CHG-1046 · Normal change",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "NEW."
+    },
+    {
+     "id": "changes.exit.ticket",
+     "name": "A ticket a change resolves — as a card, in place",
+     "kind": "record",
+     "start": "#/changes",
+     "path": [
+      "CHG-1047",
+      "Checkout returns 502 during Saturday peak traffic"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": null,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "Id kept from the audit; it no longer exits (was #/workspace/ticket/tkt-4801). The ticket card is another agent’s: on this branch the frame says it cannot be opened yet, so no expect_text. AFTER MERGE give it expect_text \"TKT-4801\"."
+    },
+    {
+     "id": "changes.exit.approval",
+     "name": "The approval run behind a change — as a card, in place",
+     "kind": "record",
+     "start": "#/changes",
+     "path": [
+      "CHG-1045",
+      "Open the approval"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": null,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "Id kept from the audit; it no longer exits (was #/approvals/apr-1). ApprovalCard is another agent’s: on this branch the frame says it cannot be opened yet, so no expect_text. AFTER MERGE give it one from that card."
+    },
+    {
+     "id": "changes.exit.approval-via-menu",
+     "name": "The approval run of an emergency change, from its row",
+     "kind": "record",
+     "start": "#/changes",
+     "path": [
+      "CHG-1044",
+      "Approval · Emergency change"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": null,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "Id kept from the audit; no menu and no exit any more. It was a footer menu that opened downward out of the card and was clipped; the approval is a row in Linked records now. AFTER MERGE give it an expect_text."
+    },
+    {
+     "id": "changes.link.asset",
+     "name": "An affected asset — as a card, in place",
+     "kind": "record",
+     "start": "#/changes",
+     "path": [
+      "CHG-1048",
+      "NW-LT-0142"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": null,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "NEW. Audit dead end: affected chips were inert. AssetCard is another agent’s."
+    },
+    {
+     "id": "changes.link.catalogitem",
+     "name": "An affected catalog item — as a card, in place",
+     "kind": "record",
+     "start": "#/changes",
+     "path": [
+      "CHG-1045",
+      "Payments not going through"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": null,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "NEW. CatalogItemCard is another agent’s."
+    },
+    {
+     "id": "changes.link.location",
+     "name": "An affected site — as a card, in place",
+     "kind": "record",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "Elk Grove Data Center"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": null,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "NEW. LocationCard is another agent’s."
+    },
+    {
+     "id": "changes.link.policy",
+     "name": "The approval policy that governs a change",
+     "kind": "record",
+     "start": "#/changes",
+     "path": [
+      "CHG-1045",
+      "aria:Open the policy"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": null,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "NEW. Audit dead end: \"Fix the policy in Business Rules\" was a sentence with no link. PolicyCard is another agent’s."
+    },
+    {
+     "id": "changes.edit.description",
+     "name": "Edit the title and description, in the block",
+     "kind": "edit",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "Edit the description"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Done",
+     "eval": "({ dialogs: document.querySelectorAll('[role=dialog]').length, field: !!document.querySelector('[role=dialog] textarea[aria-label=\"Description\"]'), title: !!document.querySelector('[role=dialog] input[aria-label=\"Change title\"]') })",
+     "probe": true,
+     "notes": "NEW. The title could not be edited anywhere after a change was raised."
+    },
+    {
+     "id": "changes.menu.reassign",
+     "name": "The implementer menu, open in the card",
+     "kind": "edit",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "Reassign"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "The change has no implementer",
+     "eval": "document.querySelectorAll('[role=dialog]').length",
+     "probe": true,
+     "notes": "NEW. An in-card menu (the ticket card’s people picker), not a dialog and not a native select."
+    },
+    {
+     "id": "changes.edit.implementer",
+     "name": "Change the implementer",
+     "kind": "edit",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "Reassign",
+      "Mike Chen"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Mike Chen",
+     "hold_ms": 120,
+     "eval": "(() => { const c = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.changes || []).find(x => x.id === 'chg-1046'); return c ? c.assigneeId : 'no such change in storage'; })()",
+     "probe": true,
+     "notes": "Was probe:false (an unnamed native select in the last block). An in-card menu in the strip now."
+    },
+    {
+     "id": "changes.edit.affected",
+     "name": "Add an affected service (picker, in the card)",
+     "kind": "edit",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "Add a service"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Add an affected service",
+     "eval": "document.querySelectorAll('[role=dialog]').length",
+     "probe": true,
+     "notes": "Id kept from the audit. Was a pencil icon and a second dialog."
+    },
+    {
+     "id": "changes.edit.affected-service-complete",
+     "name": "Add an affected service, completed",
+     "kind": "edit",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "Add a service",
+      "Laptop not powering on"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "3 services",
+     "hold_ms": 120,
+     "eval": "(() => { const c = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.changes || []).find(x => x.id === 'chg-1046'); return c ? c.affectedCatalogItemIds : 'no such change in storage'; })()",
+     "probe": true,
+     "notes": "NEW. MUTATES. Written under the seed’s field name, which the customer portal reads."
+    },
+    {
+     "id": "changes.edit.affected-asset-complete",
+     "name": "Add an affected asset, completed",
+     "kind": "edit",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "Add an asset",
+      "aria:Search the estate",
+      "type:NW-LT-0142",
+      "NW-LT-0142"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "1 asset",
+     "hold_ms": 120,
+     "eval": "(() => { const c = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.changes || []).find(x => x.id === 'chg-1046'); return c ? c.assetIds : 'no such change in storage'; })()",
+     "probe": true,
+     "notes": "NEW. MUTATES. Written to `assetIds`, so the asset’s own card now lists this change."
+    },
+    {
+     "id": "changes.edit.affected-remove",
+     "name": "Remove an affected service",
+     "kind": "edit",
+     "start": "#/changes",
+     "path": [
+      "CHG-1045",
+      "aria:Remove service"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "4 services",
+     "hold_ms": 120,
+     "eval": "(() => { const c = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.changes || []).find(x => x.id === 'chg-1045'); return c ? c.affectedCatalogItemIds : 'no such change in storage'; })()",
+     "probe": true,
+     "notes": "NEW. MUTATES."
+    },
+    {
+     "id": "changes.create.link",
+     "name": "Link a record (picker, in the card)",
+     "kind": "create",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "Link a record"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Link type",
+     "eval": "document.querySelectorAll('[role=dialog]').length",
+     "probe": true,
+     "notes": "Was an icon-only plus and a second dialog."
+    },
+    {
+     "id": "changes.create.link-complete",
+     "name": "Link a problem, completed",
+     "kind": "create",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "Link a record",
+      "Register sync silently drops updates"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "2 typed links",
+     "hold_ms": 120,
+     "eval": "(() => { const c = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.changes || []).find(x => x.id === 'chg-1046'); return c ? JSON.stringify({ links: c.links, linkedProblemIds: c.linkedProblemIds }) : 'no such change in storage'; })()",
+     "probe": true,
+     "notes": "NEW. MUTATES."
+    },
+    {
+     "id": "changes.create.link-change",
+     "name": "Link a change to another change",
+     "kind": "create",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "Link a record",
+      "Related to",
+      "aria:Search problems, tickets and changes",
+      "type:CHG-1041",
+      "Quarterly TLS certificate rotation"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_text": "2 typed links",
+     "hold_ms": 120,
+     "eval": "(() => { const c = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.changes || []).find(x => x.id === 'chg-1046'); return c ? JSON.stringify(c.links) : 'no such change in storage'; })()",
+     "probe": true,
+     "notes": "NEW. Audit dead end: the picker offered problems and tickets only. MUTATES."
+    },
+    {
+     "id": "changes.action.remove-link",
+     "name": "Remove a link",
+     "kind": "action",
+     "start": "#/changes",
+     "path": [
+      "CHG-1043",
+      "aria:Remove link"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "1 typed link",
+     "hold_ms": 120,
+     "eval": "(() => { const c = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.changes || []).find(x => x.id === 'chg-1043'); return c ? JSON.stringify({ links: c.links, linkedProblemIds: c.linkedProblemIds, linkedTicketIds: c.linkedTicketIds }) : 'no such change in storage'; })()",
+     "probe": true,
+     "notes": "MUTATES."
+    },
+    {
+     "id": "changes.edit.window",
+     "name": "Reschedule, in the block",
+     "kind": "edit",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "Reschedule"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Planned start",
+     "eval": "!!document.querySelector('[role=dialog] input[aria-label=\"Planned start\"]')",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "changes.edit.risk-answer",
+     "name": "Answer one risk question",
+     "kind": "edit",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "Edit answers",
+      "Everyone"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "9 of 19 risk points",
+     "hold_ms": 120,
+     "probe": true,
+     "notes": "MUTATES. The questionnaire opens from the block; it was eight tile groups open on arrival."
+    },
+    {
+     "id": "changes.edit.planning",
+     "name": "Fill in the plan that is blocking the change",
+     "kind": "edit",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "aria:Justification",
+      "type:Reporting queries are starving checkout of connections."
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "All four planning documents are complete",
+     "hold_ms": 120,
+     "eval": "(() => { const c = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.changes || []).find(x => x.id === 'chg-1046'); return c ? c.justification : 'no such change in storage'; })()",
+     "probe": true,
+     "notes": "NEW. MUTATES. The block that blocks the footer opens ready to write."
+    },
+    {
+     "id": "changes.action.submit-to-cab",
+     "name": "Submit a change to the CAB — the footer’s one decision",
+     "kind": "action",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "aria:Justification",
+      "type:Reporting queries are starving checkout of connections.",
+      "Submit to CAB"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Awaiting decision",
+     "hold_ms": 120,
+     "eval": "(() => { const c = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.changes || []).find(x => x.id === 'chg-1046'); return c ? JSON.stringify({ status: c.status, approvalId: !!c.approvalId }) : 'no such change in storage'; })()",
+     "probe": true,
+     "notes": "MUTATES. Was the in-panel \"Submit to the CAB\", which was never gated and sent a scheduled change back to Authorize. One place now."
+    },
+    {
+     "id": "changes.child.cab-vote-dialog",
+     "name": "Cast / record one CAB vote — in the card",
+     "kind": "child",
+     "start": "#/changes",
+     "path": [
+      "CHG-1045",
+      "Cast your vote"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Record Alex Rivera's decision",
+     "eval": "document.querySelectorAll('[role=dialog]').length",
+     "probe": true,
+     "notes": "Id kept from the audit; it is no longer a dialog — the vote is cast on the member’s own row. eval must be 1."
+    },
+    {
+     "id": "changes.action.cab-approve",
+     "name": "Approve a change at the CAB",
+     "kind": "action",
+     "start": "#/changes",
+     "path": [
+      "CHG-1045",
+      "Cast your vote",
+      "Approve"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "The board authorised this change",
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "MUTATES. Audit fault 3: with a held press the card closed and the vote was lost. The card must still be open."
+    },
+    {
+     "id": "changes.action.cab-vote-persists",
+     "name": "The CAB vote is still there after closing and reopening",
+     "kind": "action",
+     "start": "#/changes",
+     "path": [
+      "CHG-1045",
+      "Cast your vote",
+      "Approve",
+      "Close",
+      "CHG-1045"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_text": "quorum 3 of 3",
+     "hold_ms": 120,
+     "probe": true,
+     "notes": "NEW. The probe that failed in the audit (h.cab.vote-held-press), end to end."
+    },
+    {
+     "id": "changes.action.emergency-authorise",
+     "name": "Record the on-call authority’s decision",
+     "kind": "action",
+     "start": "#/changes",
+     "path": [
+      "CHG-1044",
+      "Record vote",
+      "Approve"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Retrospective CAB review is now owed",
+     "hold_ms": 120,
+     "probe": true,
+     "notes": "NEW. MUTATES."
+    },
+    {
+     "id": "changes.action.advance",
+     "name": "Move a change to its next lifecycle state (footer primary)",
+     "kind": "action",
+     "start": "#/changes",
+     "path": [
+      "CHG-1049",
+      "Finish implementation"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "No post-implementation review has been recorded.",
+     "hold_ms": 120,
+     "probe": true,
+     "notes": "MUTATES."
+    },
+    {
+     "id": "changes.edit.pir-outcome",
+     "name": "Record the review outcome",
+     "kind": "edit",
+     "start": "#/changes",
+     "path": [
+      "CHG-1042",
+      "Successful"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Successful",
+     "hold_ms": 120,
+     "eval": "({ outcome: (() => { const c = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.changes || []).find(x => x.id === 'chg-1042'); return c ? c.outcome : 'no such change in storage'; })(), hintGone: !document.body.innerText.includes('Pick an outcome first.') })",
+     "probe": true,
+     "notes": "MUTATES. The review opens ready to write while it is what blocks closing."
+    },
+    {
+     "id": "changes.action.close",
+     "name": "Close a change after review",
+     "kind": "action",
+     "start": "#/changes",
+     "path": [
+      "CHG-1042",
+      "Successful",
+      "Close change"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Closed",
+     "hold_ms": 120,
+     "eval": "(() => { const c = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.changes || []).find(x => x.id === 'chg-1042'); return c ? c.status : 'no such change in storage'; })()",
+     "probe": true,
+     "notes": "MUTATES. \"Close change\" was in the review panel AND the footer; it is the footer’s only."
+    },
+    {
+     "id": "changes.action.cancel-dialog",
+     "name": "Cancel a change — the reason is asked in the strip",
+     "kind": "action",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "Cancel change"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Why is it being cancelled?",
+     "eval": "document.querySelectorAll('[role=dialog]').length",
+     "probe": true,
+     "notes": "Id kept from the audit; it is no longer a dialog. Was changes.menu.actions (a footer menu clipped to a sliver — gone) and then a dialog. eval must be 1."
+    },
+    {
+     "id": "changes.action.cancel-complete",
+     "name": "Cancel a change, completed",
+     "kind": "action",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "Cancel change",
+      "type:Superseded by the September work.",
+      "Cancel the change"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "This change was cancelled",
+     "hold_ms": 120,
+     "eval": "(() => { const c = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.changes || []).find(x => x.id === 'chg-1046'); return c ? c.status : 'no such change in storage'; })()",
+     "probe": true,
+     "notes": "MUTATES. Was probe:false and five clicks; two clicks and a sentence now."
+    },
+    {
+     "id": "changes.action.delete-form",
+     "name": "Delete a change — confirmed in the footer",
+     "kind": "action",
+     "start": "#/changes",
+     "path": [
+      "CHG-1048",
+      "Delete"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Type CHG-1048 to delete this change",
+     "eval": "document.querySelectorAll('[role=dialog]').length",
+     "probe": true,
+     "notes": "Delete is a labelled footer button, as on a problem. eval must be 1."
+    },
+    {
+     "id": "changes.action.delete",
+     "name": "Delete a change record",
+     "kind": "action",
+     "start": "#/changes",
+     "path": [
+      "CHG-1048",
+      "Delete",
+      "type:CHG-1048",
+      "Delete change"
+     ],
+     "clicks": 3,
+     "lands_in": "list",
+     "expect_text": "8 changes",
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "DESTRUCTIVE."
+    },
+    {
+     "id": "changes.create",
+     "name": "New change dialog",
+     "kind": "create",
+     "start": "#/changes",
+     "path": [
+      "New change"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Raise a change",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "changes.create.complete",
+     "name": "Raise a normal change and land in its card",
+     "kind": "create",
+     "start": "#/changes",
+     "path": [
+      "New change",
+      "aria:Title",
+      "type:Rotate the edge certificates",
+      "Raise change"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "CHG-1050 · Normal change",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "Was probe:false (unnamed Title input). MUTATES."
+    },
+    {
+     "id": "changes.create.from-board",
+     "name": "A change raised from the board opens over the board",
+     "kind": "create",
+     "start": "#/changes/board",
+     "path": [
+      "New change",
+      "aria:Title",
+      "type:Rotate the edge certificates",
+      "Raise change"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "CHG-1050 · Normal change",
+     "eval": "location.hash",
+     "probe": true,
+     "notes": "NEW. It used to drop the reader on the List."
+    },
+    {
+     "id": "changes.create.standard",
+     "name": "Book a standard change from a template",
+     "kind": "create",
+     "start": "#/changes",
+     "path": [
+      "New change",
+      "Standard",
+      "aria:Title",
+      "type:Rotate the edge certificates",
+      "Book it"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "CHG-1050 · Standard change",
+     "probe": true,
+     "notes": "Was probe:false. MUTATES."
+    }
+   ]
+  },
+  {
+   "module": "problems",
+   "file": "src/views/Problems.jsx",
+   "landing": "#/problems",
+   "menu": [
+    "open",
+    "known",
+    "resolved",
+    "all"
+   ],
+   "card": "problem → ProblemCard",
+   "destinations": [
+    {
+     "id": "problems.view.open",
+     "name": "Open problems (the landing)",
+     "kind": "view",
+     "start": "#/problems",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "list",
+     "expect_text": "4 of 5 shown",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "problems.view.known",
+     "name": "Known errors",
+     "kind": "view",
+     "start": "#/problems",
+     "path": [
+      "Known errors"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "3 of 5 shown",
+     "eval": "location.hash",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "problems.view.resolved",
+     "name": "Resolved",
+     "kind": "view",
+     "start": "#/problems",
+     "path": [
+      "Resolved"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "1 of 5 shown",
+     "eval": "location.hash",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "problems.view.all",
+     "name": "All problems",
+     "kind": "view",
+     "start": "#/problems",
+     "path": [
+      "All"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "5 problems",
+     "eval": "location.hash",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "problems.view.menu-address",
+     "name": "The menu survives a reload or a shared link",
+     "kind": "view",
+     "start": "#/problems/resolved",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "list",
+     "expect_text": "1 of 5 shown",
+     "probe": true,
+     "notes": "NEW. Audit dead end: the lens was local state, so #/problems/known showed Open."
+    },
+    {
+     "id": "problems.view.filter-workaround",
+     "name": "Problems with no workaround",
+     "kind": "view",
+     "start": "#/problems",
+     "path": [
+      "Has workaround",
+      "Missing"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "1 of 5 shown",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "problems.view.search",
+     "name": "Scoped search of problems",
+     "kind": "view",
+     "start": "#/problems",
+     "path": [
+      "aria:Search 4 problems",
+      "type:webhook"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "1 of 5 shown",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "problems.record",
+     "name": "A problem record (card)",
+     "kind": "record",
+     "start": "#/problems",
+     "path": [
+      "PRB-202"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "PRB-202 · Owned by Priya Raman",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "Address becomes #/problems?card=problem:prb-sync-334 — the path does not move. Was #/problems/prb-sync-334."
+    },
+    {
+     "id": "problems.record.resolved",
+     "name": "A resolved problem",
+     "kind": "record",
+     "start": "#/problems",
+     "path": [
+      "Resolved",
+      "PRB-204"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "PRB-204 · Owned by Priya Raman",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "problems.record.legacy",
+     "name": "Old address #/problems/<id> still opens the card",
+     "kind": "record",
+     "start": "#/problems/prb-sync-334",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "PRB-202 · Owned by Priya Raman",
+     "eval": "location.hash",
+     "probe": true,
+     "notes": "NEW. Replaced in history by #/problems/open?card=problem:prb-sync-334."
+    },
+    {
+     "id": "problems.record.legacy-key",
+     "name": "Old address #/problems/<KEY> still opens the card",
+     "kind": "record",
+     "start": "#/problems/PRB-202",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "PRB-202 · Owned by Priya Raman",
+     "eval": "location.hash",
+     "probe": true,
+     "notes": "NEW."
+    },
+    {
+     "id": "problems.record.legacy-hidden",
+     "name": "A resolved problem opens from a link though the landing list hides it",
+     "kind": "record",
+     "start": "#/problems/prb-safari-session",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "PRB-204 · Owned by Priya Raman",
+     "eval": "location.hash",
+     "probe": true,
+     "notes": "NEW. The card does not depend on the menu."
+    },
+    {
+     "id": "problems.record.missing",
+     "name": "A stale id says so in the card frame",
+     "kind": "record",
+     "start": "#/problems/prb-nope",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "No such problem",
+     "probe": true,
+     "notes": "NEW. Was a red banner in the list."
+    },
+    {
+     "id": "problems.facet.header-controls",
+     "name": "Owner, status and priority controls in the strip",
+     "kind": "facet",
+     "start": "#/problems",
+     "path": [
+      "PRB-202"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Change priority",
+     "probe": true,
+     "notes": "Were two unnamed native selects."
+    },
+    {
+     "id": "problems.facet.ladder",
+     "name": "Lifecycle and what blocks the next move",
+     "kind": "facet",
+     "start": "#/problems",
+     "path": [
+      "PRB-202"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Publishing as a known error is blocked",
+     "probe": true,
+     "notes": "The lifecycle is read only now, as on a change."
+    },
+    {
+     "id": "problems.facet.impact",
+     "name": "Impact: incidents, customers and teams affected, days unresolved",
+     "kind": "facet",
+     "start": "#/problems",
+     "path": [
+      "PRB-202"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "days unresolved",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "problems.facet.incidents",
+     "name": "Linked incidents",
+     "kind": "facet",
+     "start": "#/problems",
+     "path": [
+      "PRB-202"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "1 is still open",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "problems.facet.fix",
+     "name": "Permanent fix (the linked change)",
+     "kind": "facet",
+     "start": "#/problems",
+     "path": [
+      "PRB-201"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "normal change · window",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "problems.facet.knowledge",
+     "name": "Knowledge atoms that carry the workaround",
+     "kind": "facet",
+     "start": "#/problems",
+     "path": [
+      "PRB-201"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "1 atom is attached.",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "problems.facet.rca",
+     "name": "Root cause analysis: symptom, root cause, investigation trail",
+     "kind": "facet",
+     "start": "#/problems",
+     "path": [
+      "PRB-202"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Contributing factors",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "problems.facet.workaround",
+     "name": "Known-error workaround",
+     "kind": "facet",
+     "start": "#/problems",
+     "path": [
+      "PRB-201"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Internal only",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "problems.exit.incident",
+     "name": "A linked incident’s ticket — as a card, in place",
+     "kind": "record",
+     "start": "#/problems",
+     "path": [
+      "PRB-202",
+      "Store 214 register cannot sync inventory after the 3.4 upgrade"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": null,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "Id kept from the audit; it no longer exits. Was a hover-only icon that left for #/workspace/ticket/tkt-4802; the row is the link now. TicketCard is another agent’s, so no expect_text on this branch. AFTER MERGE give it expect_text \"TKT-4802\"."
+    },
+    {
+     "id": "problems.exit.change",
+     "name": "The change that fixes a problem — as a card, in place",
+     "kind": "record",
+     "start": "#/problems",
+     "path": [
+      "PRB-201",
+      "CHG-1047"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "CHG-1047 · Normal change",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "Id kept from the audit; it no longer exits. It stranded the reader in Change Management."
+    },
+    {
+     "id": "problems.link.change-back",
+     "name": "Back from the fixing change to the problem",
+     "kind": "action",
+     "start": "#/problems",
+     "path": [
+      "PRB-201",
+      "CHG-1047",
+      "aria:Back to PRB-201"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "PRB-201 · Owned by Priya Raman",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "NEW. Audit dead end."
+    },
+    {
+     "id": "problems.link.change-chip",
+     "name": "The fixing change, from the chip on a list row",
+     "kind": "record",
+     "start": "#/problems",
+     "path": [
+      "aria:Open CHG-1047"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "CHG-1047 · Normal change",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "NEW. Audit dead end: the chip opened the problem."
+    },
+    {
+     "id": "problems.atom.open",
+     "name": "The knowledge atom, opened from a problem — as a card, in place",
+     "kind": "atom",
+     "start": "#/problems",
+     "path": [
+      "PRB-201",
+      "Escalation paths"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": null,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "Id kept from the audit. Was a hover-only icon that left for #/knowledge/kb-escalation-paths; the row is the link now. KnowledgeCard is another agent’s, so no expect_text on this branch. AFTER MERGE give it one from the atom."
+    },
+    {
+     "id": "problems.menu.status",
+     "name": "The status menu, open in the card",
+     "kind": "edit",
+     "start": "#/problems",
+     "path": [
+      "PRB-202",
+      "Change status"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "needs a workaround",
+     "eval": "document.querySelectorAll('[role=dialog]').length",
+     "probe": true,
+     "notes": "NEW. The ticket card’s status control. Known error says what it needs before it is pressed."
+    },
+    {
+     "id": "problems.edit.owner",
+     "name": "Change the owner",
+     "kind": "edit",
+     "start": "#/problems",
+     "path": [
+      "PRB-202",
+      "Reassign",
+      "Mike Chen"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Owned by Mike Chen",
+     "hold_ms": 120,
+     "eval": "(() => { const p = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.problems || []).find(x => x.id === 'prb-sync-334'); return p ? p.assigneeId : 'no such problem in storage'; })()",
+     "probe": true,
+     "notes": "NEW (was an unnamed native select). MUTATES."
+    },
+    {
+     "id": "problems.edit.priority",
+     "name": "Change the priority",
+     "kind": "edit",
+     "start": "#/problems",
+     "path": [
+      "PRB-202",
+      "Change priority",
+      "Urgent"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Urgent",
+     "hold_ms": 120,
+     "eval": "(() => { const p = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.problems || []).find(x => x.id === 'prb-sync-334'); return p ? p.priority : 'no such problem in storage'; })()",
+     "probe": true,
+     "notes": "NEW. MUTATES."
+    },
+    {
+     "id": "problems.action.jump-state",
+     "name": "Move a problem to any state, from the status control",
+     "kind": "action",
+     "start": "#/problems",
+     "path": [
+      "PRB-203",
+      "Change status",
+      "Investigating"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Publish as known error",
+     "hold_ms": 120,
+     "eval": "(() => { const p = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.problems || []).find(x => x.id === 'prb-webhook-retry'); return p ? p.status : 'no such problem in storage'; })()",
+     "probe": true,
+     "notes": "MUTATES. Was a press on the lifecycle itself."
+    },
+    {
+     "id": "problems.action.publish-gated",
+     "name": "Publish as known error — disabled, with the reason above it",
+     "kind": "action",
+     "start": "#/problems",
+     "path": [
+      "PRB-202"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "“Publish as known error” is blocked",
+     "eval": "[...document.querySelectorAll('[role=dialog] button')].filter(b => b.innerText.trim() === 'Publish as known error').map(b => b.disabled)",
+     "probe": true,
+     "notes": "NEW. The button was live and explained itself after the click. eval must be [true]."
+    },
+    {
+     "id": "problems.action.publish-blocked",
+     "name": "Known error refused without a workaround",
+     "kind": "action",
+     "start": "#/problems",
+     "path": [
+      "PRB-202",
+      "Change status",
+      "Known error"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "A known error needs a workaround",
+     "hold_ms": 120,
+     "eval": "localStorage.getItem('relayhq.demo.v1') === null ? 'nothing was written — the state did not change' : (() => { const p = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.problems || []).find(x => x.id === 'prb-sync-334'); return p ? p.status : 'no such problem in storage'; })()",
+     "probe": true,
+     "notes": "The rule is still enforced through the status control: the move is refused, nothing is written, and the workaround field opens."
+    },
+    {
+     "id": "problems.edit.workaround",
+     "name": "Write the workaround",
+     "kind": "edit",
+     "start": "#/problems",
+     "path": [
+      "PRB-202",
+      "Edit the analysis",
+      "aria:Workaround",
+      "type:Re-save the tenant record to restart the cursor."
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Internal only",
+     "hold_ms": 120,
+     "eval": "(() => { const p = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.problems || []).find(x => x.id === 'prb-sync-334'); return p ? p.workaround : 'no such problem in storage'; })()",
+     "probe": true,
+     "notes": "Was probe:false (unnamed textarea). MUTATES."
+    },
+    {
+     "id": "problems.action.publish-after-workaround",
+     "name": "Publish as known error once the workaround exists",
+     "kind": "action",
+     "start": "#/problems",
+     "path": [
+      "PRB-202",
+      "Edit the analysis",
+      "aria:Workaround",
+      "type:Re-save the tenant record to restart the cursor.",
+      "Publish as known error"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "Mark resolved",
+     "hold_ms": 120,
+     "eval": "(() => { const p = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.problems || []).find(x => x.id === 'prb-sync-334'); return p ? p.status : 'no such problem in storage'; })()",
+     "probe": true,
+     "notes": "NEW. MUTATES."
+    },
+    {
+     "id": "problems.action.advance",
+     "name": "Move a problem to its next state (footer primary)",
+     "kind": "action",
+     "start": "#/problems",
+     "path": [
+      "PRB-205",
+      "Mark resolved"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Close problem",
+     "hold_ms": 120,
+     "probe": true,
+     "notes": "MUTATES."
+    },
+    {
+     "id": "problems.create.link-incident",
+     "name": "Link an incident (picker, in the card)",
+     "kind": "create",
+     "start": "#/problems",
+     "path": [
+      "PRB-202",
+      "Link incident"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Record that PRB-202 explains this ticket",
+     "eval": "document.querySelectorAll('[role=dialog]').length",
+     "probe": true,
+     "notes": "Was a second dialog. eval must be 1."
+    },
+    {
+     "id": "problems.create.link-incident-complete",
+     "name": "Link an incident, completed",
+     "kind": "create",
+     "start": "#/problems",
+     "path": [
+      "PRB-202",
+      "Link incident",
+      "Duplicate charge on August invoice INV-20418"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "2 incidents linked",
+     "hold_ms": 120,
+     "eval": "(() => { const p = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.problems || []).find(x => x.id === 'prb-sync-334'); return p ? p.linkedTicketIds : 'no such problem in storage'; })()",
+     "probe": true,
+     "notes": "NEW. MUTATES."
+    },
+    {
+     "id": "problems.action.unlink-incident",
+     "name": "Unlink an incident",
+     "kind": "action",
+     "start": "#/problems",
+     "path": [
+      "PRB-203",
+      "aria:Unlink incident"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "1 incident linked",
+     "hold_ms": 120,
+     "probe": true,
+     "notes": "MUTATES. Was a hover-only icon."
+    },
+    {
+     "id": "problems.create.link-change",
+     "name": "Link the permanent fix (picker, in the card)",
+     "kind": "create",
+     "start": "#/problems",
+     "path": [
+      "PRB-202",
+      "Link a change"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "For PRB-202",
+     "eval": "document.querySelectorAll('[role=dialog]').length",
+     "probe": true,
+     "notes": "Was a second dialog. eval must be 1."
+    },
+    {
+     "id": "problems.create.link-change-complete",
+     "name": "Link the permanent fix, completed",
+     "kind": "create",
+     "start": "#/problems",
+     "path": [
+      "PRB-202",
+      "Link a change",
+      "Quarterly TLS certificate rotation"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "standard change · window",
+     "hold_ms": 120,
+     "eval": "(() => { const p = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.problems || []).find(x => x.id === 'prb-sync-334'); return p ? p.resolvedByChangeId : 'no such problem in storage'; })()",
+     "probe": true,
+     "notes": "NEW. MUTATES."
+    },
+    {
+     "id": "problems.create.raise-change",
+     "name": "Raise the fixing change from the problem",
+     "kind": "create",
+     "start": "#/problems",
+     "path": [
+      "PRB-202",
+      "Raise the fixing change"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Opens as CHG-1050",
+     "eval": "document.querySelectorAll('[role=dialog]').length",
+     "probe": true,
+     "notes": "NEW. Audit dead end: you left for Changes, raised it, came back and linked it."
+    },
+    {
+     "id": "problems.create.raise-change-complete",
+     "name": "Raise the fixing change and land in its card, in place",
+     "kind": "create",
+     "start": "#/problems",
+     "path": [
+      "PRB-202",
+      "Raise the fixing change",
+      "Raise change"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "CHG-1050 · Normal change",
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "NEW. MUTATES. The path must still be #/problems and the frame must offer Back to PRB-202."
+    },
+    {
+     "id": "problems.create.raise-change-linked",
+     "name": "The raised change is linked on the problem",
+     "kind": "create",
+     "start": "#/problems",
+     "path": [
+      "PRB-202",
+      "Raise the fixing change",
+      "Raise change",
+      "aria:Back to PRB-202"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "CHG-1050 · Fix PRB-202",
+     "hold_ms": 120,
+     "eval": "({ fix: (() => { const p = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.problems || []).find(x => x.id === 'prb-sync-334'); return p ? p.resolvedByChangeId : 'no such problem in storage'; })(), change: (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.changes || []).filter(c => c.key === 'CHG-1050').map(c => ({ status: c.status, links: c.links, linkedProblemIds: c.linkedProblemIds, affectedServices: c.affectedServices }))[0] })",
+     "probe": true,
+     "notes": "NEW. MUTATES."
+    },
+    {
+     "id": "problems.action.unlink-change",
+     "name": "Unlink the permanent fix",
+     "kind": "action",
+     "start": "#/problems",
+     "path": [
+      "PRB-205",
+      "aria:Unlink the fix"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "No change linked.",
+     "hold_ms": 120,
+     "probe": true,
+     "notes": "MUTATES."
+    },
+    {
+     "id": "problems.create.attach-atom",
+     "name": "Attach a knowledge atom (picker, in the card)",
+     "kind": "create",
+     "start": "#/problems",
+     "path": [
+      "PRB-202",
+      "Attach atom"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Attach a knowledge atom",
+     "eval": "document.querySelectorAll('[role=dialog]').length",
+     "probe": true,
+     "notes": "Was a second dialog. eval must be 1."
+    },
+    {
+     "id": "problems.create.attach-atom-complete",
+     "name": "Attach a knowledge atom, completed",
+     "kind": "create",
+     "start": "#/problems",
+     "path": [
+      "PRB-202",
+      "Attach atom",
+      "Reset your Northwind password"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "1 atom is attached.",
+     "hold_ms": 120,
+     "eval": "({ ids: (() => { const p = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.problems || []).find(x => x.id === 'prb-sync-334'); return p ? p.knowledgeIds : 'no such problem in storage'; })(), atoms: (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.knowledge || []).length })",
+     "probe": true,
+     "notes": "NEW. MUTATES. Rule 0: the id is stored; the library does not grow."
+    },
+    {
+     "id": "problems.action.detach-atom",
+     "name": "Detach a knowledge atom",
+     "kind": "action",
+     "start": "#/problems",
+     "path": [
+      "PRB-201",
+      "aria:Detach atom"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "No knowledge atom carries this workaround",
+     "hold_ms": 120,
+     "eval": "({ ids: (() => { const p = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.problems || []).find(x => x.id === 'prb-checkout-502'); return p ? p.knowledgeIds : 'no such problem in storage'; })(), atoms: (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.knowledge || []).length })",
+     "probe": true,
+     "notes": "NEW (was a hover-only icon). MUTATES. Rule 0: the atom itself is untouched."
+    },
+    {
+     "id": "problems.action.delete-dialog",
+     "name": "Delete a problem — confirmed in the footer",
+     "kind": "action",
+     "start": "#/problems",
+     "path": [
+      "PRB-202",
+      "Delete"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Type PRB-202 to delete this problem",
+     "eval": "document.querySelectorAll('[role=dialog]').length",
+     "probe": true,
+     "notes": "Id kept from the audit; it is no longer a dialog. Wants the key, as a change does — it wanted the 73-character title. eval must be 1."
+    },
+    {
+     "id": "problems.action.delete",
+     "name": "Delete a problem, completed",
+     "kind": "action",
+     "start": "#/problems",
+     "path": [
+      "PRB-205",
+      "Delete",
+      "type:PRB-205",
+      "Delete problem"
+     ],
+     "clicks": 3,
+     "lands_in": "list",
+     "expect_text": "3 of 4 shown",
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "DESTRUCTIVE."
+    },
+    {
+     "id": "problems.create",
+     "name": "New problem dialog",
+     "kind": "create",
+     "start": "#/problems",
+     "path": [
+      "New problem"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Opens as PRB-206 in the New state",
+     "probe": true,
+     "notes": ""
+    },
+    {
+     "id": "problems.create.complete",
+     "name": "Create a problem and land in its card",
+     "kind": "create",
+     "start": "#/problems",
+     "path": [
+      "New problem",
+      "aria:Title",
+      "type:Saved-card checkouts fail under load",
+      "Create problem"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "PRB-206 · Unassigned",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "Was probe:false, and the new record was not opened (problems.create.then-open was 4 clicks). MUTATES."
+    }
+   ]
+  }
+ ]
+}

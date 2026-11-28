@@ -1455,6 +1455,54 @@ ok('the change register renders behind its card',
   !/if \(selectedId\) \{\s*\n\s*return selected/.test(changesSrc),
   'an early return on selectedId replaces the list instead of opening a card over it');
 
+/* CHANGES AND PROBLEMS ARE SIBLINGS, AND THE CARD IS THE WHOLE RECORD (phase 3,
+ * 2026-11-27). The audit found these two files doing one job differently in
+ * thirteen places, and three of the change card's five dialogs able to dismiss
+ * the card beneath them — a CAB vote was lost that way to a real mouse press.
+ * What keeps that from coming back:
+ *   1. each file exports its card for the shared host and mounts none itself
+ *   2. nothing in either file navigates to another module to show a record
+ *   3. nothing is stacked on the card: one Modal for the card, one for the
+ *      create dialog (which opens from the page), no confirm dialog, no Menu
+ *      hanging out of the footer
+ *   4. both cards are built from the same parts, so they cannot drift again
+ *   5. the Problems menu is in the address, not in local state
+ */
+const problemsSrc = files.find(f => f.rel.endsWith('src/views/Problems.jsx'))?.text || '';
+ok('Problems.jsx was found for the card guard', problemsSrc.length > 0);
+for (const [rel, src, card, own] of [
+  ['Changes.jsx', changesSrc, 'ChangeCard', 'changes'],
+  ['Problems.jsx', problemsSrc, 'ProblemCard', 'problems'],
+]) {
+  const code = stripComments(src);
+  ok(`${rel} exports ${card} for the card host`, code.includes(`export function ${card}({ id, onClose })`));
+  ok(`${rel} marks its card's Modal as the record`, /<Modal\s+record\b/.test(code));
+  ok(`${rel} says so when the record is not there`, code.includes('<CardMissing'));
+  ok(`${rel} mounts no record card of its own`, !new RegExp(`<${card}\\b`).test(code),
+    'the card host in the app shell mounts it from ?card=');
+  const elsewhere = [...code.matchAll(/\bnavigate\(\s*'([\w-]+)'/g)].map(m => m[1]).filter(s => s !== own);
+  ok(`${rel} never navigates to another module`, elsewhere.length === 0, elsewhere.join(', '));
+  ok(`${rel} opens records with openCard`, (code.match(/\bopenCard\(/g) || []).length >= 4);
+  ok(`${rel} stacks no dialog on its card`,
+    (code.match(/<Modal\b/g) || []).length === 2 && !/<ConfirmDelete\b/.test(code) && !/<Menu\b/.test(code),
+    'one Modal is the card, one is the create dialog; pickers, the vote, cancel and delete are in the card');
+  ok(`${rel} hides no control behind a hover`, !/group-hover:opacity|\bactions=\{/.test(code),
+    'following or unlinking a record was an icon that existed only under a hovering mouse');
+  ok(`${rel} builds its card from the shared parts`,
+    ['CardStrip', 'LifecycleTrack', 'CardBlock', 'RecordRow', 'RecordFooter'].every(part => new RegExp(`<${part}\\b`).test(code)));
+}
+ok('the Problems menu is read from the address',
+  !/useState\(\s*'open'\s*\)/.test(problemsSrc) && /navigate\('problems', v\)/.test(problemsSrc),
+  'the lens was local state: a reload fell back to Open, and Open hides a resolved problem');
+ok('the lifecycle on a card is drawn, not pressed',
+  (() => {
+    const parts = files.find(f => f.rel.endsWith('src/service/recordCard.jsx'))?.text || '';
+    const at = parts.indexOf('export function LifecycleTrack(');
+    const body = at < 0 ? '' : parts.slice(at, parts.indexOf('\nexport function ', at + 10));
+    return body.length > 0 && !/<button|onClick/.test(body);
+  })(),
+  'a problem could jump to any state by pressing its ladder while a change could not be pressed at all');
+
 /* EVERY MODULE IS ON ONE SIDE OF THE RECORD RULE.
  *
  * The 08-27 build let Knowledge, Learning and Forms ship as full pages because
