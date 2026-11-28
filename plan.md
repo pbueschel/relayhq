@@ -467,6 +467,13 @@ at Phil's request (same entry).
   which adds about two hundred paths. **Next:** read that push's `nav-replay` job; if it is green
   too, remove `continue-on-error` and make `deploy` need it (`.github/workflows/deploy.yml`), and
   tick this item. A deploy then takes about 35 minutes.
+  **2026-11-28, the round-two push (`4537464`): NOT green — 1,067 of 1,068.** Listed miss:
+  `catalog.company.card.person` (`test/nav/catalog.json`; multi-company layer; ended with no card
+  open on the runner; passes locally at any CPU speed; cause not established). The replayer now
+  waits for lazily loaded content and web fonts, and a failing path prints where it ended
+  (`docs/decisions.md`, last entry of 2026-11-28). **Next:** read the next push's `nav-replay` job;
+  two clean runs with the new replayer before the job stops being advisory. Whether a miss should
+  also stop the deploy is asked of Phil (H2).
 - [x] W16.2 (R2) — **One card frame** — **AC:** every record kind registers one card; a row, chip,
   link or search result opens it over the current page; a card opened from a card swaps in with a
   one-step back link; no replayed path ends in another module and none stacks a dialog on a dialog.
@@ -595,9 +602,10 @@ changed, and the landing page to be brought up to date before publishing (`docs/
 
 - **The round-two questions artifact** (2026-11-28, private, built for Phil at his standing request
   — "create another artifact that lists them exactly as we have here"): what round two built, how
-  it was verified, and 16 decisions that are his — `U1`–`U6` Users and identity sync, `N1`–`N3`
+  it was verified, and 17 decisions that are his — `U1`–`U6` Users and identity sync, `N1`–`N3`
   notes and names, `A1` the renewal task, `L1`–`L4` the landing page, `T1` the top bar, `H1`
-  removing the build worktrees. Each is answerable Approve / Change it / Not now with a note, saved
+  removing the build worktrees, `H2` whether a replay miss should stop a deploy (17 with H2, added
+  after the first publish). Each is answerable Approve / Change it / Not now with a note, saved
   to the artifact's own store (collection `responses`, document id = the question id). Read them
   with the `ArtifactData` tool at the start of the next session. Not cleared for sharing; the URL
   is not to be sent onward: `https://claude.ai/artifact/R6W2eiYZL8e2wK6oLaT9EK`
@@ -621,6 +629,10 @@ changed, and the landing page to be brought up to date before publishing (`docs/
   `responses`). It no longer blocks E16. Still not cleared for sharing; the URL is not to be sent
   onward: `https://claude.ai/artifact/Ua2eNVrheDKn1B6JkTaRwb`
   The repo copy of the content is `docs/design/2026-11-27-navigation-audit.md`.
+- **Round two is pushed and live** (2026-11-28 13:33, `4537464`): Users and identity sync, names as
+  links, notes that wait for Save, the renewal task, and the rewritten landing pitch. GitHub's runner
+  passed all six gates before deploying, and the live site was checked afterwards (worklog, same
+  date). The pitch is still **not cleared for sharing** (question L4).
 - **Phase 3 is pushed and live** (2026-11-28, `0e8782e`): `https://pbueschel.github.io/relayhq/` —
   the app at `#/workspace`, the customer portal at `#/portal/support`. GitHub's runner passed all six
   gates before deploying. This closes the gap that had left everything since `10e6b92` (2026-08-26)

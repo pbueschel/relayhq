@@ -41,7 +41,15 @@ for (const map of maps) {
   console.log(`${bad ? 'FAIL ' : 'ok   '} ${map.padEnd(44)} ${sum[2]} of ${Number(sum[1]) - Number(sum[4])} reached${Number(sum[4]) ? `, ${sum[4]} not replayable by clicking` : ''}`);
   if (bad || run.status !== 0) {
     failed++;
-    for (const line of out.split('\n').filter(l => l.startsWith('FAIL') || l.includes('ERRORS →'))) console.error('      ' + line.slice(0, 220));
+    /* Print each failing path WITH the lines that explain it — where it ended, what was pressed,
+     * what its eval saw. On GitHub's runner the first miss (2026-11-28) printed one line and could
+     * not be diagnosed: it passed on this machine, at any CPU speed. */
+    const lines = out.split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      if (!lines[i].startsWith('FAIL')) continue;
+      console.error('      ' + lines[i].slice(0, 260));
+      for (let j = i + 1; j < lines.length && /^\s+(ended|pressed|eval|ERRORS) →/.test(lines[j]); j++) console.error('      ' + lines[j].slice(0, 700));
+    }
   }
 }
 if (failed) { console.error(`\nnav-check: ${failed} of ${maps.length} maps failed`); process.exit(1); }

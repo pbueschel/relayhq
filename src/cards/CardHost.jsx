@@ -46,7 +46,9 @@ function OpenCard({ card }) {
     close: closeCard,
   }), [beneath?.key, beneathTitle]);
 
-  if (loaded.key !== card.key || loaded.state === 'loading') return null;
+  /* Nothing to show while the card's code loads — but say so in the DOM, so a test can tell
+   * "no card yet" from "no card" (see `data-relayhq-loading` in App.jsx). */
+  if (loaded.key !== card.key || loaded.state === 'loading') return <span data-relayhq-loading="card" hidden />;
   if (loaded.state !== 'ready') {
     const noun = CARD_KINDS[card.kind]?.noun || card.kind;
     return (

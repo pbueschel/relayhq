@@ -217,7 +217,10 @@ export default function App() {
 function Loading() {
   const { t } = useTheme();
   return (
-    <div className={cx('flex-1 flex items-center justify-center', t.textMuted)}>
+    /* `data-relayhq-loading` is how a test knows the page's own content is not there yet. The
+     * shell (sidebar, top bar) draws first, and it holds words a click path may be looking for —
+     * the signed-in user's name, for one. scripts/nav-replay.js waits for this to go. */
+    <div data-relayhq-loading="view" className={cx('flex-1 flex items-center justify-center', t.textMuted)}>
       <div className="flex items-center gap-2 text-sm">
         <span className="w-3 h-3 rounded-full border-2 border-current border-t-transparent animate-spin" />
         Loading…

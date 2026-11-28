@@ -20,12 +20,13 @@ import { tmpdir } from 'node:os';
 import { spawn } from 'node:child_process';
 
 const args = process.argv.slice(2);
-const opt = { strict: false, shots: null, out: null, only: null, dist: join(fileURLToPath(new URL('..', import.meta.url)), 'dist'), budget: 1500 };
+const opt = { cpu: 1, strict: false, shots: null, out: null, only: null, dist: join(fileURLToPath(new URL('..', import.meta.url)), 'dist'), budget: 1500 };
 const files = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--shots') opt.shots = args[++i];
   else if (args[i] === '--out') opt.out = args[++i];
   else if (args[i] === '--only') opt.only = args[++i];
+  else if (args[i] === '--cpu') opt.cpu = Number(args[++i]) || 1;   // slow the page's CPU N times — how a CI runner's timing is reproduced here
   else if (args[i] === '--dist') opt.dist = args[++i];
   else if (args[i] === '--budget') opt.budget = Number(args[++i]);
   else if (args[i] === '--strict') opt.strict = true;   // exit 1 when any path does not replay
@@ -323,6 +324,7 @@ await send('Page.enable');
 await send('Runtime.enable');
 await send('Log.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+if (opt.cpu > 1) await send('Emulation.setCPUThrottlingRate', { rate: opt.cpu });
 
 const MOD = { alt: 1, ctrl: 2, control: 2, meta: 4, cmd: 4, shift: 8 };
 async function pressKey(spec) {
@@ -345,6 +347,10 @@ async function clickAt(x, y, holdMs = 0) {
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
 }
 
+/** Nothing lazily loaded is still on its way (see `data-relayhq-loading` in src/App.jsx and src/cards/CardHost.jsx),
+ * and the web fonts have arrived — a late font swap moves text between the hit test and the press. */
+const SETTLED = `!document.querySelector('[data-relayhq-loading]') && (!document.fonts || document.fonts.status === 'loaded')`;
+
 async function replay(p) {
   const res = { id: p.id, module: p.module, name: p.name, kind: p.kind, claimed: { clicks: p.clicks, lands_in: p.lands_in }, steps: [] };
   const start = p.start || `#/${p.module}`;
@@ -354,6 +360,12 @@ async function replay(p) {
   if (!await waitFor(`document.body && document.body.innerText.length > 200`, 10000)) {
     return { ...res, verdict: 'start-never-rendered', start };
   }
+  /* THE SHELL IS NOT THE PAGE. 200 characters is the sidebar and the top bar; the view and any
+   * card in the address are loaded lazily and arrive later. On GitHub's slower runner a path whose
+   * first step was the signed-in user's name pressed the name in the TOP BAR, because the card
+   * that also held it had not drawn yet (2026-11-28: 1 of 1,068, green on this machine three
+   * times out of three). The app marks what is still loading; wait for that to clear. */
+  await waitFor(SETTLED, 10000);
   await sleep(250);
   await evaluate(HELPERS);
   res.startSection = start.replace(/^#\/?/, '').split(/[/?]/)[0] || 'home';
@@ -405,6 +417,7 @@ async function replay(p) {
     await sleep(380);
   }
   await sleep(250);
+  await waitFor(SETTLED, 5000);   // a card opened by the last press may still be loading its code
   await evaluate(HELPERS);
   if (p.expect_text) await waitFor(`window.__nav.state(${JSON.stringify(p.expect_text)}).expectOnPage`, 1500);
   const st = await evaluate(`window.__nav.state(${JSON.stringify(p.expect_text || '')})`);
@@ -457,6 +470,10 @@ for (const p of probes) {
   const depth = r.clicks != null ? `${r.clicks} click${r.clicks === 1 ? '' : 's'}` : '';
   const claim = r.claimed && r.claimed.clicks != null && r.clicks != null && r.claimed.clicks !== r.clicks ? ` (claimed ${r.claimed.clicks})` : '';
   console.log(`${mark} ${String(r.id).padEnd(46)} ${depth}${claim} ${r.observed || ''}${r.scrolledForAControl ? ' +scroll' : ''}${r.verdict !== 'reached' && r.verdict !== 'clicked-through' ? '  — ' + r.verdict + (r.why ? ': ' + r.why : '') : ''}`);
+  if (mark === 'FAIL') {
+    console.log('     ended → ' + JSON.stringify({ hash: r.final?.hash, dialogs: r.final?.dialogs }));
+    console.log('     pressed → ' + JSON.stringify((r.steps || []).map(st => ({ step: st.step, did: st.did, on: st.on, inDialog: st.inDialog, scrolled: st.scrolled }))).slice(0, 600));
+  }
   if (r.evalResult !== undefined) console.log('     eval → ' + JSON.stringify(r.evalResult));
   if (r.errors) console.log('     ERRORS → ' + JSON.stringify(r.errors));
   if (results.length % 10 === 0) flush();

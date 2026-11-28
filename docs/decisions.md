@@ -1081,3 +1081,25 @@ the round-two questions artifact (`plan.md` Held) and stand as built until he an
 - **`nav-check` stays advisory in CI for this push.** Its first run on GitHub's runner was green
   (907 of 907 replayable paths, 27 minutes, deploy of `31c902c`). One green run is not a record of
   stability and this push adds about two hundred paths; it becomes blocking after the second.
+
+## 2026-11-28 — The replay stays advisory in CI: its second run on GitHub missed one path
+
+The entry above said `nav-check` becomes blocking after a second green run on GitHub's runner. The
+second run (the round-two push, `4537464`) was not green: 1,067 of 1,068, the miss being
+`catalog.company.card.person` in the hidden multi-company layer. It passes locally every time, at
+any CPU speed, and the cause is not established.
+
+- **Decided:** the job stays `continue-on-error`. W16.1 is not ticked, and the miss is listed against
+  it — which is what its acceptance criterion asks for ("misses are listed against work items and
+  the list only shrinks").
+- **Decided:** "the page has started" in the replayer means the app's own content has loaded, not
+  that the shell has drawn. The app marks what is still loading (`data-relayhq-loading`), and the
+  replayer waits for that and for web fonts. A failing path prints where it ended and what it
+  pressed, so a miss on a machine nobody can watch can be diagnosed from its log.
+- **Rejected:** removing the path, marking it `probe: false`, or lengthening every wait until the
+  run went green. Each would turn the gate green without knowing why it was red.
+- **Rejected:** making the job blocking now with the one path excused. A gate with a known
+  unexplained miss teaches people to re-run it.
+- **Open, and Phil's:** whether a miss should stop the deploy at all. A blocking replay makes every
+  publish take about 35 minutes; for an evaluation build that he is iterating on, a red mark on the
+  run with the deploy still going out may serve better. Asked as H2 in the round-two artifact.

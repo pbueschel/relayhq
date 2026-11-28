@@ -814,3 +814,38 @@ date) and said to publish once everything was merged and green.
   `~/Developer/relayhq-wt/` and their `p3/` branches are merged and still on disk; removal waits for
   his word (H1). W16.18–W16.20 are open; W16.4 (Companies, Proposals) and W16.13's freeze list are
   unchanged.
+
+## 2026-11-28 — Round two is live; GitHub's replay missed one path of 1,068
+
+- **Published.** `4537464` went to `main` at 13:29 (48 commits). GitHub's runner passed all six gates
+  and deployed at 13:33 (run 46181617612). Then checked on the live site in headless Chrome:
+  `#/users` (14 synced, Identity sync, the Administration group); `#/workspace?card=person:con-4`
+  (one dialog, "Where this came from", no "cannot be opened here yet"); the bare address (the new
+  pitch, first step headed "Three clicks, no more"); four of the new `shots/*.png` answer 200;
+  `#/portal/support`. Opened in Phil's browser at his request. The round-two questions artifact
+  says so.
+
+- **The advisory replay on GitHub was NOT green.** 12 of 13 maps passed; `test/nav/catalog.json` was
+  120 of 121. The miss: `catalog.company.card.person` — in the hidden multi-company layer, pressing
+  who made a change on a client's item card — ended with no card open. It passes on this machine
+  every time, including with the page's CPU slowed 6× and 12×. **The cause is not established.** The
+  run printed one line and nothing about where the path ended.
+  - **What was changed, against the three ways it could happen:** the app now marks content that is
+    still loading (`data-relayhq-loading` on the view fallback in `src/App.jsx` and on the card host
+    while a card's code loads); the replayer waits for that and for web fonts before the first step
+    and before it reads the result (`SETTLED` in `scripts/nav-replay.js`). Until now "started" meant
+    200 characters on screen, which the sidebar and top bar satisfy alone.
+  - **So the next miss explains itself:** a failing path prints where it ended and what was pressed,
+    and `test/nav-check.js` passes those lines through. `--cpu N` slows the page for reproducing a
+    runner's timing here.
+  - Verified after the change, each run on its own: smoke 2385 · engines 136 · build clean ·
+    render-check 46 · width-check 17 · card-check 24 · nav-check 1068 of 1068
+    replayable paths across 13 maps.
+
+- **Next:** read the `nav-replay` job of the push that carries this entry
+  (`gh run list --limit 1`, `gh run view <id> --job <job> --log | grep -A4 -E "nav-check|FAIL"`).
+  Green: that is one clean run with the new replayer — W16.1 wants two before the job stops being
+  advisory. A miss: it now says where the path ended; fix from that, not from a guess. Then Phil's
+  answers to the round-two questions (ArtifactData, collection `responses`), then W16.18.
+
+- **Held/blocked:** as the entry above. Added: W16.1 stays open with this miss listed against it.
