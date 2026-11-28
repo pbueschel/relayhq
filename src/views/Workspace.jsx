@@ -3,20 +3,20 @@ import {
   LayoutGrid, Inbox, CheckSquare, Stamp, GraduationCap, Layers, Plus, Filter,
   AlertTriangle, AlertCircle, Clock, ChevronDown, ChevronUp, MessageSquare, Lock, Globe,
   User, Building2, Mail, Phone, MessageCircle, GitBranch, AlertOctagon,
-  Timer, Send, ListChecks, Heading1, List, ListOrdered, Quote, Minus, Users,
-  Tag, Play, Crown, MapPin, ShieldCheck, Check, CornerDownRight, Briefcase,
-  MonitorSmartphone, Star, Pause, Trash2, X, Hash, Target, ShoppingCart,
+  Timer, Send, Heading1, List, ListOrdered, Quote, Minus, Users,
+  Tag, Play, Crown, MapPin, ShieldCheck, Check, Briefcase,
+  MonitorSmartphone, Star, Pause, X, Hash, Target, ShoppingCart,
   BookOpen, Monitor, Key,
   Eye, EyeOff, Ban, Coins, FileSignature,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON, DENSITY, PRIORITY, STATUS,
   SLA_STATE, statusMeta, priorityMeta, entityHue,
-  Button, IconButton, Chip, ChipGroup, StatusPill, PriorityFlag,
-  EntityTag, Avatar, EmptyState, Card, Panel, Section, GroupLabel,
+  Button, Chip, ChipGroup, StatusPill, PriorityFlag,
+  Avatar, EmptyState, Card, Panel, Section, GroupLabel,
   Monogram, CompanyCell,
   ListRow, Stat, Banner, Divider,
-  Field, Input, Textarea, Select, Checkbox, TileGroup, SearchInput,
+  Field, Input, Textarea, Select, TileGroup, SearchInput,
   Modal, Menu, MenuItem, MenuLabel, FilterPill,
   LensBar, SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
@@ -53,21 +53,22 @@ import { LOC } from '@/store/seed/ids.js';
  * here leaves here — an approval row used to drop the reader in the Approvals
  * module and a training row on the course builder, and Close did not come back.
  *
- * This file exports the ticket card (`TicketCard`) and, until the shared task
- * card in Projects.jsx lands, the old task card as `LegacyTaskCard`. The
- * Approvals menu is `ApprovalsPanel` from Approvals.jsx: one inbox, not two.
+ * ONE CARD PER KIND, and this file owns one of them: the ticket card
+ * (`TicketCard`). A task is `TaskCard` in Projects.jsx, which serves project
+ * work items and personal tasks alike — the desk opens it and builds none of
+ * its own; the task modal that lived here until 2026-11-28 is gone. An approval
+ * is `ApprovalCard`, and the Approvals menu is `ApprovalsPanel`, both from
+ * Approvals.jsx: one inbox, not two.
  *
- * TWO DETAIL CARDS, ONE SHELL, DELIBERATELY DIFFERENT INSIDES:
+ * WHY A TICKET IS NOT A TASK:
  *   · A TICKET is an inbound request from a person. It has a requester with a
  *     profile (internal employee OR external customer contact), an SLA clock
  *     driven by that customer's plan, and a conversation. It cannot be broken
  *     into subtasks — decomposing someone else's request is work, and work is a
- *     task. So the ticket modal offers "create a linked task" instead of
+ *     task. So the ticket card offers "create a linked task" instead of
  *     showing a subtask list it would have to disable.
- *   · A TASK is your own decomposable work. It has subtasks, checklists and a
- *     slash-command editor, and no SLA at all.
- * The shared parts (mini-header, chip bar, property tiles) are real shared
- * components rather than a copy, so the two screens cannot drift apart.
+ *   · A TASK is your own decomposable work. It has subtasks, checklists and
+ *     notes written with the slash-command editor, and no SLA at all.
  */
 
 /* ==================================================================== *
@@ -2450,23 +2451,6 @@ function WorkRow({ item, data, meId, now, multiCompany, onOpen, onDecide }) {
 }
 
 /* ==================================================================== *
- * Shared modal parts
- * ==================================================================== */
-
-/** The condensed single-line strip that labels the record type. */
-function MiniHeader({ kind, keyLabel, children }) {
-  const { t } = useTheme();
-  return (
-    <div className={cx('flex items-center gap-2 flex-wrap px-5 py-2 border-b', t.border, t.bgSubtle)}>
-      <EntityTag kind={kind} />
-      <span className={cx('text-xs font-mono font-semibold', t.textSecondary)}>{keyLabel}</span>
-      <Divider vertical className="h-4" />
-      {children}
-    </div>
-  );
-}
-
-/* ==================================================================== *
  * THE RECORD IS A POP-UP CARD
  *
  * List → pop-up card → scroll as needed, and the SAME card serves the issuer
@@ -2907,11 +2891,10 @@ function assetView(asset, models) {
  * Five of these six used to `navigate()` to the record's module, where Close
  * did not come back (audit 2026-11-27, §4.1).
  *
- * `bare` drops the `Section` heading so the ticket card can head this block the
- * way it heads Conversation and Time — a GroupLabel and a rule. The task card,
- * whose body is a column of full Sections, leaves it off and gets the heading.
+ * It draws rows and no heading: the ticket card heads this block the way it
+ * heads Conversation and Time — a GroupLabel and a rule.
  */
-function LinkedItems({ links, data, bare = false }) {
+function LinkedItems({ links, data }) {
   const list = links || [];
   if (!list.length) return null;
 
@@ -2925,7 +2908,7 @@ function LinkedItems({ links, data, bare = false }) {
     return null;
   };
 
-  const rows = (
+  return (
     <div className={DENSITY.rowGap}>
       {list.map((link, i) => {
         const meta = LINK_META[link.type] || null;
@@ -2982,8 +2965,6 @@ function LinkedItems({ links, data, bare = false }) {
       })}
     </div>
   );
-
-  return bare ? rows : <Section title="Linked items">{rows}</Section>;
 }
 
 /** The catalog is a tree; a ticket names one node inside it by id. */
@@ -3571,7 +3552,7 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
               </Button>
             )}
           </div>
-          <LinkedItems bare links={ticket.links} data={data} />
+          <LinkedItems links={ticket.links} data={data} />
         </div>
       )}
 
@@ -3582,82 +3563,13 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
 }
 
 /* ==================================================================== *
- * Markup — the rendered form of the slash-command editor's output
+ * The slash-command editor — the notes field of a new task
+ *
+ * It writes six line tokens (# heading, - bullet, [ ] to-do, 1. numbered,
+ * > quote, ---). The reader of that markup is the task card, and the task card
+ * is `TaskCard` in Projects.jsx — this file used to carry its own renderer for
+ * a task modal it no longer has.
  * ==================================================================== */
-
-function parseMarkup(text) {
-  const lines = String(text || '').split('\n');
-  const blocks = [];
-  let ordinal = 0;
-  for (let i = 0; i < lines.length; i++) {
-    const raw = lines[i];
-    const line = raw.trimEnd();
-    if (/^---+$/.test(line.trim())) { blocks.push({ type: 'divider', key: i }); ordinal = 0; continue; }
-    if (line.startsWith('# ')) { blocks.push({ type: 'heading', text: line.slice(2), key: i }); ordinal = 0; continue; }
-    if (line.startsWith('> ')) { blocks.push({ type: 'quote', text: line.slice(2), key: i }); ordinal = 0; continue; }
-    if (line.startsWith('- ')) { blocks.push({ type: 'bullet', text: line.slice(2), key: i }); ordinal = 0; continue; }
-    const todo = line.match(/^\[( |x|X)\]\s?(.*)$/);
-    if (todo) { blocks.push({ type: 'todo', done: todo[1].toLowerCase() === 'x', text: todo[2], key: i }); ordinal = 0; continue; }
-    const numbered = line.match(/^\d+\.\s?(.*)$/);
-    if (numbered) { ordinal += 1; blocks.push({ type: 'numbered', text: numbered[1], ordinal, key: i }); continue; }
-    ordinal = 0;
-    if (!line.trim()) { blocks.push({ type: 'space', key: i }); continue; }
-    blocks.push({ type: 'text', text: line, key: i });
-  }
-  return blocks;
-}
-
-function MarkupBlock({ block, accent }) {
-  const { t, a } = useTheme();
-  const c = a(accent);
-  switch (block.type) {
-    case 'heading':
-      return <p className={cx('text-sm font-semibold mt-2', t.text)}>{block.text}</p>;
-    case 'quote':
-      return (
-        <p className={cx('text-sm italic pl-3 border-l-2 my-1', c.borderStrong, t.textSecondary)}>{block.text}</p>
-      );
-    case 'bullet':
-      return (
-        <p className={cx('text-sm flex gap-2', t.text)}>
-          <span className={cx('mt-2 w-1 h-1 rounded-full flex-shrink-0', c.dot)} />
-          <span>{block.text}</span>
-        </p>
-      );
-    case 'todo':
-      return (
-        <p className={cx('text-sm flex items-start gap-2', block.done ? t.textMuted : t.text)}>
-          <span className={cx('mt-0.5 w-3.5 h-3.5 rounded border flex items-center justify-center flex-shrink-0',
-            block.done ? cx(c.solid, 'border-transparent') : cx(t.bgInput, t.borderLight))}>
-            {block.done && <Check size={9} className="text-white" />}
-          </span>
-          <span className={block.done ? 'line-through' : ''}>{block.text}</span>
-        </p>
-      );
-    case 'numbered':
-      return (
-        <p className={cx('text-sm flex gap-2', t.text)}>
-          <span className={cx('tabular-nums font-medium flex-shrink-0', c.fg)}>{block.ordinal}.</span>
-          <span>{block.text}</span>
-        </p>
-      );
-    case 'divider':
-      return <Divider className="my-2" />;
-    case 'space':
-      return <span className="block h-2" />;
-    default:
-      return <p className={cx('text-sm leading-relaxed', t.text)}>{block.text}</p>;
-  }
-}
-
-function Markup({ text, accent = 'teal' }) {
-  const { t } = useTheme();
-  const blocks = parseMarkup(text);
-  if (!blocks.length || blocks.every(b => b.type === 'space')) {
-    return <p className={cx('text-sm', t.textMuted)}>Nothing written yet.</p>;
-  }
-  return <div className="space-y-0.5">{blocks.map(b => <MarkupBlock key={b.key} block={b} accent={accent} />)}</div>;
-}
 
 /**
  * Slash-command editor. Typing "/" at the start of a line opens the block menu;
@@ -3729,384 +3641,6 @@ function SlashEditor({ value, onChange, accent = 'teal', placeholder, rows = 6 }
         ))}
       </Menu>
     </div>
-  );
-}
-
-/* ==================================================================== *
- * Task detail — the shared shell, gated to task-only affordances
- * ==================================================================== */
-
-/**
- * Subtasks. A subtask is not a nested object on the parent — it is a real task
- * with `parentId` set, which is how the Projects module models it. Keeping one
- * model means a subtask can be assigned, given a due date and rolled up in a
- * project report, and it means these two screens never disagree about what is
- * done.
- */
-function SubtaskList({ task, project, data, accent, meId, now }) {
-  const { t } = useTheme();
-  const [draft, setDraft] = useState('');
-  const children = (data.tasks || []).filter(x => x.parentId === task.id);
-  const info = (child) => statusInfoFor(child.status, project);
-  const done = children.filter(c => DONE_GROUPS.includes(info(c).group)).length;
-
-  const doneStatus = (project?.statuses || []).find(s => s.group === 'done')?.id || 'completed';
-  const openStatus = (project?.statuses || []).find(s => s.group === 'not_started' || s.group === 'open')?.id || 'todo';
-
-  return (
-    <Panel
-      icon={CornerDownRight}
-      accent={accent}
-      title="Subtasks"
-      subtitle={children.length ? `${done} of ${children.length} done` : null}
-    >
-      <div className={cx('divide-y', t.divideSoft)}>
-        {children.map(child => {
-          const childInfo = info(child);
-          const isDone = DONE_GROUPS.includes(childInfo.group);
-          return (
-            <div key={child.id} className="flex items-center gap-2 px-4 py-2">
-              <Checkbox
-                accent={accent}
-                checked={isDone}
-                onChange={(v) => patchIn('tasks', child.id, {
-                  status: v ? doneStatus : openStatus,
-                  completedAt: v ? now.toISOString() : null,
-                  updatedAt: now.toISOString(),
-                })}
-                label={child.title || 'Untitled step'}
-                hint={joinDots([personName(data, child.assigneeId), child.dueDate ? `due ${relativeDay(child.dueDate, now)}` : null])}
-              />
-              <span className="flex-1" />
-              <StatusBadge info={childInfo} />
-              <IconButton
-                icon={CornerDownRight}
-                label="Open subtask"
-                accent={accent}
-                onClick={() => openCard('task', child.id)}
-              />
-            </div>
-          );
-        })}
-        <div className="flex items-center gap-2 px-4 py-2">
-          <Input
-            accent={accent}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="Add a subtask…"
-            className="flex-1"
-          />
-          <Button
-            variant="soft"
-            accent={accent}
-            icon={Plus}
-            size="sm"
-            disabled={!draft.trim()}
-            onClick={() => {
-              addTo('tasks', {
-                id: uid('tsk'),
-                parentId: task.id,
-                projectId: task.projectId || null,
-                /* The labour is the operator's. A task written with no company
-                 * falls out of every company-scoped count on the desk. */
-                orgId: task.orgId || data.settings?.selfOrgId || null,
-                title: draft.trim(),
-                description: '',
-                status: openStatus,
-                priority: task.priority || 'medium',
-                assigneeId: task.assigneeId || meId,
-                watcherIds: [],
-                tags: [],
-                startDate: null,
-                dueDate: task.dueDate || null,
-                completedAt: null,
-                checklists: [],
-                dependencies: [],
-                createdAt: now.toISOString(),
-                updatedAt: now.toISOString(),
-              });
-              setDraft('');
-            }}
-          >
-            Add
-          </Button>
-        </div>
-      </div>
-    </Panel>
-  );
-}
-
-function Checklist({ task, list, accent, now }) {
-  const { t } = useTheme();
-  const [draft, setDraft] = useState('');
-  const items = list.items || [];
-  const done = items.filter(i => i.done).length;
-
-  const write = (nextItems) => patchIn('tasks', task.id, (current) => ({
-    checklists: (current.checklists || []).map(l => (l.id === list.id ? { ...l, items: nextItems } : l)),
-    updatedAt: now.toISOString(),
-  }));
-
-  return (
-    <Panel
-      icon={ListChecks}
-      accent={accent}
-      title={list.name || 'Checklist'}
-      subtitle={items.length ? `${done} of ${items.length} checked` : null}
-      action={items.length > 0 && (
-        <span className={cx('text-xs tabular-nums font-medium', t.textSecondary)}>
-          {Math.round((done / items.length) * 100)}%
-        </span>
-      )}
-    >
-      <div className={cx('divide-y', t.divideSoft)}>
-        {items.map(item => (
-          <div key={item.id} className="flex items-center gap-2 px-4 py-1.5">
-            <Checkbox
-              accent={accent}
-              checked={!!item.done}
-              onChange={(v) => write(items.map(i => (i.id === item.id ? { ...i, done: v } : i)))}
-              label={item.text || item.title || 'Untitled item'}
-            />
-            <span className="flex-1" />
-            <IconButton
-              icon={Trash2}
-              label="Remove item"
-              accent="red"
-              onClick={() => write(items.filter(i => i.id !== item.id))}
-            />
-          </div>
-        ))}
-        <div className="flex items-center gap-2 px-4 py-2">
-          <Input
-            accent={accent}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="Add a checklist item…"
-            className="flex-1"
-          />
-          <Button
-            variant="soft"
-            accent={accent}
-            icon={Plus}
-            size="sm"
-            disabled={!draft.trim()}
-            onClick={() => { write([...items, { id: uid('ci'), text: draft.trim(), done: false }]); setDraft(''); }}
-          >
-            Add
-          </Button>
-        </div>
-      </div>
-    </Panel>
-  );
-}
-
-function ChecklistSection({ task, accent, now }) {
-  const lists = task.checklists || (task.checklist ? [task.checklist] : []);
-
-  if (!lists.length) {
-    return (
-      <Panel
-        icon={ListChecks}
-        accent={accent}
-        title="Checklists"
-        action={
-          <Button
-            variant="soft"
-            accent={accent}
-            size="sm"
-            icon={Plus}
-            onClick={() => patchIn('tasks', task.id, {
-              checklists: [{ id: uid('ck'), name: 'Checklist', items: [] }],
-              updatedAt: now.toISOString(),
-            })}
-          >
-            Start one
-          </Button>
-        }
-      />
-    );
-  }
-
-  return (
-    <div className="space-y-3">
-      {lists.map(list => <Checklist key={list.id} task={task} list={list} accent={accent} now={now} />)}
-    </div>
-  );
-}
-
-/**
- * THE OLD TASK CARD, KEPT ALIVE AS A HEDGE.
- *
- * `task` is ONE card kind and its card is `TaskCard` in Projects.jsx, which
- * serves project work items and personal tasks alike — the desk opens that one
- * (`openCard('task', id)`) and builds none of its own. This is the modal the
- * desk used to mount, exported under the card contract (`{ id, onClose }`, finds
- * its own record) so the build has a task card at every stage. Nothing mounts
- * it today. Delete it, `TaskModal` and the three task-only blocks above it once
- * the shared card has landed.
- */
-export function LegacyTaskCard({ id, onClose }) {
-  const data = useDeskData();
-  const task = (data.tasks || []).find(x => x.id === id) || null;
-  if (!task) return <CardMissing kind="task" id={id} />;
-  return <TaskModal task={task} data={data} meId={data.currentUser?.id || null} now={NOW} onClose={onClose} />;
-}
-
-function TaskModal({ task, data, meId, now, onClose }) {
-  const { t } = useTheme();
-  const projectId = task.projectId || task.project || null;
-  const project = projectId ? (data.projects || []).find(p => p.id === projectId) : null;
-  const kind = projectId ? 'projectTask' : 'task';
-  const accent = KIND_META[kind].accent;
-  const due = task.dueAt || task.dueDate || task.due || null;
-  const assigneeId = task.assigneeId || task.assignee || null;
-  const creator = findPerson(data, task.createdById || task.creatorId);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(task.description || '');
-
-  useEffect(() => { setDraft(task.description || ''); }, [task.id, task.description]);
-
-  const patch = (fields) => patchIn('tasks', task.id, { ...fields, updatedAt: now.toISOString() });
-  const info = statusInfoFor(task.status || 'todo', project);
-  const doneGroup = DONE_GROUPS.includes(info.group);
-  const parent = task.parentId ? (data.tasks || []).find(x => x.id === task.parentId) : null;
-
-  /* A project task moves through ITS project's columns, not a generic list.
-   * Offering "In Review" to a board that goes Backlog › Discovery › Build would
-   * quietly create a status the board cannot show. */
-  const statusOptions = (project?.statuses || []).length
-    ? project.statuses.map(st => ({ value: st.id, label: st.label || st.id, accent: st.hue || 'gray', icon: Target }))
-    : ['todo', 'in_progress', 'blocked', 'review', 'completed', 'cancelled'].map(s => ({
-      value: s, label: statusMeta(s).label, accent: statusMeta(s).hue, icon: Target,
-    }));
-  const completeStatus = (project?.statuses || []).find(st => st.group === 'done')?.id || 'completed';
-
-  return (
-    <Modal
-      record
-      open
-      onClose={onClose}
-      accent={accent}
-      size="modalLg"
-      icon={CheckSquare}
-      title={task.title || task.name || 'Untitled task'}
-      subtitle={joinDots([
-        KIND_META[kind].label,
-        project ? (project.name || project.title) : 'Personal',
-        parent ? `subtask of ${parent.title}` : null,
-        due ? `due ${relativeDay(due, now)}` : 'no due date',
-      ])}
-      bodyClassName="p-0"
-      footer={
-        <>
-          <span className={cx('text-xs', t.textMuted)}>
-            {joinDots([creator ? `Raised by ${creator.name}` : null, task.updatedAt ? `updated ${fmtStamp(task.updatedAt, now)}` : null]) || 'Personal task'}
-          </span>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={onClose}>Close</Button>
-            {!doneGroup && (
-              <Button
-                variant="grad"
-                module={MODULE}
-                icon={Check}
-                onClick={() => patch({ status: completeStatus, completedAt: now.toISOString() })}
-              >
-                Mark complete
-              </Button>
-            )}
-          </div>
-        </>
-      }
-    >
-      <MiniHeader kind={kind} keyLabel={task.key || KIND_META[kind].label}>
-        <StatusBadge info={info} />
-        <PriorityFlag priority={task.priority || 'medium'} />
-        {task.milestone && <Chip accent="amber" icon={Target}>Milestone</Chip>}
-        {/* The project and the parent task are records, so they are links. */}
-        {project && (
-          <button onClick={() => openCard('project', project.id)} className="inline-flex min-w-0" title={`Open ${project.name || project.title}`}>
-            <Chip accent="violet" icon={Briefcase} className="hover:underline">{project.name || project.title}</Chip>
-          </button>
-        )}
-        {parent && (
-          <button onClick={() => openCard('task', parent.id)} className="inline-flex min-w-0" title={`Open ${parent.title}`}>
-            <Chip accent={accent} icon={CornerDownRight} className="hover:underline">{parent.title}</Chip>
-          </button>
-        )}
-        <Chip accent={due && parseDate(due) && parseDate(due).getTime() < now.getTime() && !doneGroup ? 'red' : 'gray'} icon={Clock}>
-          {due ? relativeDay(due, now) : 'No due date'}
-        </Chip>
-        <span className="ml-auto flex items-center gap-1.5">
-          <span className={cx('text-xs', t.textMuted)}>Owner</span>
-          {assigneeId
-            ? <Avatar name={personName(data, assigneeId) || 'Unknown'} size="md" />
-            : <Chip accent="amber">Unassigned</Chip>}
-        </span>
-      </MiniHeader>
-
-      <div className={cx(DENSITY.modalBodyPad, 'space-y-5')}>
-        <div className="flex flex-wrap items-center gap-2">
-          <TilePicker
-            label="Status"
-            icon={Target}
-            value={task.status || 'todo'}
-            onChange={(v) => patch({ status: v })}
-            columns={3}
-            accent={accent}
-            options={statusOptions}
-          />
-          <TilePicker
-            label="Priority"
-            icon={Filter}
-            value={task.priority || 'medium'}
-            onChange={(v) => patch({ priority: v })}
-            columns={4}
-            accent={accent}
-            width="w-80"
-            options={Object.keys(PRIORITY).map(p => ({
-              value: p, label: PRIORITY[p].label, accent: PRIORITY[p].hue, icon: PRIORITY[p].icon,
-            }))}
-          />
-          <PeoplePicker
-            label="Owner"
-            people={data.agents || []}
-            value={assigneeId}
-            onChange={(v) => patch({ assigneeId: v })}
-          />
-        </div>
-
-        <Section
-          title="Notes"
-          action={
-            <Button
-              variant={editing ? 'solid' : 'soft'}
-              accent={accent}
-              size="sm"
-              icon={editing ? Check : ListChecks}
-              onClick={() => {
-                if (editing) patch({ description: draft });
-                setEditing(e => !e);
-              }}
-            >
-              {editing ? 'Save notes' : 'Edit notes'}
-            </Button>
-          }
-        >
-          <Card className={DENSITY.cardPad}>
-            {editing
-              ? <SlashEditor value={draft} onChange={setDraft} accent={accent} />
-              : <Markup text={task.description} accent={accent} />}
-          </Card>
-        </Section>
-
-        {/* GATED: subtasks and checklists exist on tasks only — never on tickets. */}
-        <SubtaskList task={task} project={project} data={data} accent={accent} meId={meId} now={now} />
-        <ChecklistSection task={task} accent={accent} now={now} />
-
-        <LinkedItems links={task.links} data={data} />
-      </div>
-    </Modal>
   );
 }
 
