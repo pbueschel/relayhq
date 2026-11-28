@@ -1,4 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore,
+} from 'react';
 import {
   Stamp, Check, X, Clock, ChevronDown, ChevronRight, Users, UserPlus, Zap,
   Inbox, GitBranch, AlertOctagon, CircleCheck, CircleX, CircleDot, Hourglass,
@@ -7,13 +9,13 @@ import {
   Info, Scale, CheckCheck, Ban, UserCheck, TriangleAlert, ArrowRight, Undo2,
 } from 'lucide-react';
 import {
-  useTheme, cx, ICON, DENSITY, LAYOUT, ENTITIES, entityHue, tint, statusMeta, CONTROL_H,
-  Button, Chip, ChipGroup, StatusPill, EntityTag, Avatar, AvatarStack,
+  useTheme, cx, ICON, DENSITY, ENTITIES, entityHue, tint, statusMeta, CONTROL_H, CONTROL_R,
+  Button, Chip, ChipGroup, StatusPill, Avatar, AvatarStack,
   EmptyState, Card, GroupLabel, ListRow, Banner, Divider,
-  Field, Textarea, SearchInput,
+  Input, SearchInput,
   Modal, Menu, MenuItem, MenuLabel, MenuDivider,
-  LensBar, PageBody,
-  ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
+  PageBody,
+  ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes, useDismiss,
 } from '@/ds';
 import { useStore, setCollection, patchIn, NOW } from '@/store/store.js';
 import {
@@ -21,13 +23,26 @@ import {
   matchingPolicies, describeApprover, resolveApprovers, STAGE_RULES, TIMEOUT_ACTIONS,
 } from '@/lib/approvals.js';
 import { explain, summarize, countRows } from '@/lib/conditions.js';
-import { navigate } from '@/lib/router.js';
+import { openCard } from '@/lib/router.js';
+import { CardMissing } from '@/cards/CardHost.jsx';
 import { USR, Q, CAT, SF, POL } from '@/store/seed/ids.js';
 
 /**
- * The approval inbox — where approvals actually get DECIDED.
+ * Approvals — the Approvals menu of My Workspace, and the approval card.
  *
- * v1 modelled an approval as a list of names. This screen runs the engine in
+ * THERE IS ONE INBOX (decided 2026-08-23, finished 2026-11-27, audit R5). This
+ * file used to be a module of its own with a sidebar item, and My Workspace
+ * also had an Approvals lens — the same seven requests in two inboxes with two
+ * defaults and one card only this module could show. Now:
+ *
+ *   · `ApprovalsPanel` is the page My Workspace draws under its Approvals menu
+ *     (`#/workspace/approvals`). Everything the module did is here: acting-as,
+ *     the timeout sweep, the five views, the five filters.
+ *   · `ApprovalCard` is the record. The card frame mounts it over whatever
+ *     page asked — a desk row, a ticket's linked item, a change, a search hit.
+ *   · the default export only forwards an old `#/approvals…` address.
+ *
+ * v1 modelled an approval as a list of names. This runs the engine in
  * `@/lib/approvals.js`: a request is a stage ladder, each stage resolves to
  * concrete people, a decision is recorded with who/when/why, and the request
  * visibly advances. Nothing here is a mock-up of a workflow — every button
@@ -43,20 +58,16 @@ import { USR, Q, CAT, SF, POL } from '@/store/seed/ids.js';
  * ================================================================== */
 
 /**
- * The module key this view owns. Approvals shares the rules family's
- * rose→orange signature gradient (see MODULE_GRADIENT) because an approval
- * policy IS a business rule that happens to need a human.
- *
- * TINT has no `approvals` entry — falling through to its default would hand
- * this screen the catalog purple→amber pair — so the selected-state tint names
- * the same `rules` family the module gradient resolves to.
+ * The tint the acting-as control wears off its default. An approval policy IS
+ * a business rule that happens to need a human, so it borrows the `rules`
+ * family — TINT has no `approvals` entry, and falling through to its default
+ * would hand the control the catalog purple→amber pair.
  *
  * Approvals has no create action: requests are raised by policy, never by hand.
- * So the signature gradient appears on the header tile and nowhere else. The
- * "run the timeout policy now" buttons are secondary controls inside a warning
- * banner — they stay red, which is the colour of the consequence they carry.
+ * The "run the timeout policy now" buttons are secondary controls inside a
+ * warning banner — they stay red, which is the colour of the consequence they
+ * carry.
  */
-const MODULE = 'approvals';
 const TINT_KEY = 'rules';
 
 const HOUR = 3600 * 1000;
@@ -170,32 +181,36 @@ function stageHue(stage, isCurrent, requestState) {
  * hue AND its glyph come from — a reader who has learned "amber folder = course"
  * elsewhere in the app must see the same thing here.
  *
- * `to` is [section, sub] and BOTH segments are load-bearing. The router builds
- * `#/section/sub/id` by dropping falsy segments, so `['changes']` produces
- * `#/changes/<id>`, where the receiving view reads the id as its `sub` and the
- * record never opens. Every destination therefore names the tab that shows it.
+ * `card` is the kind the card frame opens (src/cards/registry.js). This table
+ * used to carry `to: [section, sub]` — a route into another module — and was
+ * one of five kind→route tables the 2026-11-27 audit found disagreeing. The
+ * record a request hangs off now opens as its card over the page you are on.
  * ================================================================== */
 
 const TARGETS = {
-  ticket:       { kind: 'ticket',       icon: Inbox,          collection: 'tickets',   to: ['workspace', 'ticket'] },
-  incident:     { kind: 'incident',     icon: Inbox,          collection: 'tickets',   to: ['workspace', 'ticket'] },
-  conversation: { kind: 'conversation', icon: MessageSquare,  collection: 'tickets',   to: ['workspace', 'ticket'] },
-  change:       { kind: 'change',       icon: GitBranch,      collection: 'changes',   to: ['changes', 'list'] },
-  problem:      { kind: 'problem',      icon: AlertOctagon,   collection: 'problems',  to: ['problems', null] },
-  task:         { kind: 'task',         icon: CheckSquare,    collection: 'tasks',     to: ['workspace', 'task'] },
-  project:      { kind: 'project',      icon: Briefcase,      collection: 'projects',  to: ['projects', null] },
-  asset:        { kind: 'hardware',     icon: Monitor,        collection: 'assets',    to: ['assets', 'hardware'] },
-  course:       { kind: 'course',       icon: BookMarked,     collection: 'courses',   to: ['learning', 'courses'] },
-  knowledge:    { kind: 'article',      icon: BookOpen,       collection: 'knowledge', to: ['knowledge', 'all'] },
-  subform:      { kind: 'subform',      icon: FileQuestion,   collection: 'subforms',  to: ['forms', 'requests'] },
+  ticket:       { kind: 'ticket',       icon: Inbox,          collection: 'tickets',   card: 'ticket' },
+  incident:     { kind: 'incident',     icon: Inbox,          collection: 'tickets',   card: 'ticket' },
+  conversation: { kind: 'conversation', icon: MessageSquare,  collection: 'tickets',   card: 'ticket' },
+  change:       { kind: 'change',       icon: GitBranch,      collection: 'changes',   card: 'change' },
+  problem:      { kind: 'problem',      icon: AlertOctagon,   collection: 'problems',  card: 'problem' },
+  task:         { kind: 'task',         icon: CheckSquare,    collection: 'tasks',     card: 'task' },
+  project:      { kind: 'project',      icon: Briefcase,      collection: 'projects',  card: 'project' },
+  asset:        { kind: 'hardware',     icon: Monitor,        collection: 'assets',    card: 'asset' },
+  course:       { kind: 'course',       icon: BookMarked,     collection: 'courses',   card: 'course' },
+  knowledge:    { kind: 'article',      icon: BookOpen,       collection: 'knowledge', card: 'knowledge' },
+  subform:      { kind: 'subform',      icon: FileQuestion,   collection: 'subforms',  card: 'form' },
 };
 
 function targetMeta(type) {
-  return TARGETS[type] || { kind: 'approval', icon: Stamp, collection: null, to: ['workspace'] };
+  return TARGETS[type] || { kind: 'approval', icon: Stamp, collection: null, card: null };
 }
 
 /* ================================================================== *
- * Lenses
+ * The five views of the inbox
+ *
+ * These were the old module's lens bar. The menu row belongs to My Workspace
+ * now, so they are one control in the filter row (`ViewPick`, "Show · …").
+ * The values are unchanged because old `#/approvals/<lens>` links carry them.
  * ================================================================== */
 
 const LENSES = [
@@ -509,10 +524,257 @@ export function bootstrapRequests(policies, directory, queues, records, nowMs) {
 }
 
 /* ================================================================== *
- * View
+ * ViewPick — one choice from a short list, as a filter-row control
+ *
+ * The module's menu is the header's centred control and the ONLY thing that
+ * changes which list is showing (audit R4). A choice about how the SAME list
+ * is read — which of the inbox's five views, how the desk is grouped — is not
+ * a second menu; it lives in the filter row beside the filters it behaves like.
+ *
+ * It prints its VALUE ("Show · Awaiting me"), never a bare category, which is
+ * the rule every filter pill follows. The panel is `fixed` for the reason
+ * MultiSelectFilter's is: the filter row scrolls, and a scrolling box clips an
+ * absolute child in both axes.
  * ================================================================== */
 
-export default function Approvals({ route }) {
+export function ViewPick({ label, items = [], value, onChange, accent = 'amber' }) {
+  const { t, a } = useTheme();
+  const c = a(accent);
+  const [open, setOpen] = useState(false);
+  const ref = useDismiss(open, () => setOpen(false));
+  const btnRef = useRef(null);
+  const [pos, setPos] = useState(null);
+
+  const place = useCallback(() => {
+    const el = btnRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const W = 240; // w-60
+    setPos({
+      left: Math.round(Math.min(Math.max(8, r.left), Math.max(8, window.innerWidth - W - 8))),
+      top: Math.round(r.bottom + 6),
+    });
+  }, []);
+
+  useLayoutEffect(() => { if (open) place(); }, [open, place]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const on = () => place();
+    window.addEventListener('resize', on);
+    window.addEventListener('scroll', on, true);
+    return () => {
+      window.removeEventListener('resize', on);
+      window.removeEventListener('scroll', on, true);
+    };
+  }, [open, place]);
+
+  const current = items.find(i => i.value === value) || items[0] || null;
+  const Mark = current?.icon || null;
+
+  return (
+    <div className="relative flex-shrink-0" ref={ref}>
+      <button
+        ref={btnRef}
+        onClick={() => setOpen(o => !o)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className={cx('flex items-center gap-1.5 px-2.5 border transition-colors',
+          CONTROL_H, CONTROL_R, t.bgInput, t.borderLight, t.textSecondary)}
+      >
+        {Mark && <Mark size={ICON.base} className={cx('flex-shrink-0', c.fg)} />}
+        <span className="text-xs whitespace-nowrap">{`${label} · ${current?.label || ''}`}</span>
+        {current?.count != null && (
+          <span className={cx('text-[10px] tabular-nums px-1.5 rounded-full flex-shrink-0', c.soft, c.fgOnSoft)}>
+            {current.count}
+          </span>
+        )}
+        <ChevronDown size={ICON.sm} className={cx('flex-shrink-0', t.textMuted, open && 'rotate-180')} />
+      </button>
+
+      {open && pos && (
+        <div
+          role="menu"
+          style={{ left: pos.left, top: pos.top }}
+          className={cx('fixed w-60 rounded-xl border shadow-2xl overflow-hidden z-50', t.modal, t.borderLight)}
+        >
+          <div className={cx('px-3 py-2 border-b', t.borderLight)}>
+            <span className={cx('text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>{label}</span>
+          </div>
+          <div className="py-0.5">
+            {items.map((item) => {
+              const on = item.value === current?.value;
+              const ic = a(item.accent || accent);
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.value}
+                  role="menuitemradio"
+                  aria-checked={on}
+                  title={`${label}: ${item.label}`}
+                  onClick={() => { onChange(item.value); setOpen(false); }}
+                  className={cx('w-full flex items-center gap-2.5 px-3 py-1.5 text-left transition-colors',
+                    on ? ic.soft : t.bgHover)}
+                >
+                  {Icon && <Icon size={ICON.base} className={cx('flex-shrink-0', on ? ic.fg : t.textMuted)} />}
+                  <span className={cx('text-xs flex-1 truncate', t.text)}>{item.label}</span>
+                  {item.count != null && (
+                    <span className={cx('text-[10px] tabular-nums flex-shrink-0', t.textMuted)}>{item.count}</span>
+                  )}
+                  {on && <Check size={ICON.sm} className={cx('flex-shrink-0', ic.fg)} />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ================================================================== *
+ * Whose chair — one answer for the inbox and for the card
+ *
+ * The demo has to sit in more than one approver's chair, so the inbox carries
+ * an acting-as switch. It was component state in the old module, which worked
+ * while the module mounted its own card. The card frame mounts the card now,
+ * outside this panel, so the chair is held here where both can read it — a
+ * card that recorded your decision under a different name than the list you
+ * opened it from would be the worst kind of quiet fault.
+ *
+ * The chair belongs to the inbox: the panel hands it back when it unmounts, so
+ * an approval opened from a ticket or a change is always decided as yourself.
+ * ================================================================== */
+
+let actingAs = null;
+const actingListeners = new Set();
+
+function subscribeActing(listener) {
+  actingListeners.add(listener);
+  return () => actingListeners.delete(listener);
+}
+function readActing() { return actingAs; }
+function setActingAs(id) {
+  const next = id || null;
+  if (next === actingAs) return;
+  actingAs = next;
+  for (const l of Array.from(actingListeners)) l();
+}
+function useActingAs() {
+  return useSyncExternalStore(subscribeActing, readActing, readActing);
+}
+
+/* An old `#/approvals/<lens>` address names a view the new address has no
+ * segment for. The forwarder below leaves it here and the panel picks it up. */
+let arrivingView = null;
+
+/* ================================================================== *
+ * The three things that change a request, and what each one did
+ *
+ * Module scope, because the inbox rows, the card and a desk row all have to
+ * run the SAME write and report it the same way. Each returns the description
+ * the banner prints, or null when the engine changed nothing.
+ * ================================================================== */
+
+// The demo clock, not the wall clock. Every seeded due time, decision and
+// "N hours ago" is authored relative to NOW; reading Date.now() here made the
+// inbox drift a little further out of step every day it was opened — three of
+// the four in-flight requests were rendering as overdue instead of one.
+const stampNow = () => NOW.toISOString();
+
+function peopleMap(directory) {
+  const map = new Map();
+  for (const p of directory || []) map.set(p.id, p);
+  return map;
+}
+
+function recordDecision(request, { meId, verdict, comment, people }) {
+  const next = decide(request, { approverId: meId, verdict, comment, now: stampNow() });
+  if (next === request) return null;
+  patchIn('approvals', request.id, next);
+  // A decision does not always move the request. On an "any one approves"
+  // stage a single rejection leaves the stage open — saying "advanced" there
+  // would be a lie, so the three outcomes are reported separately.
+  const advanced = next.currentStage !== request.currentStage;
+  return {
+    id: request.id,
+    kind: next.state !== 'awaiting' ? next.state : advanced ? 'advanced' : 'recorded',
+    verdict,
+    fromStage: request.stages[request.currentStage]?.name,
+    toStage: next.stages[next.currentStage]?.name,
+    toIndex: next.currentStage,
+    by: people.get(meId)?.name || meId,
+  };
+}
+
+function runTimeout(request, { directory, queues }) {
+  const before = request.stages[request.currentStage];
+  const ctx = { ...(request.context || {}), directory: directory || [], queues: queues || [] };
+  const escalationTargets = before?.escalateTo ? resolveApprovers(before.escalateTo, ctx) : [];
+  const next = applyTimeout(request, ctx, stampNow());
+  if (next === request) return null;
+  patchIn('approvals', request.id, next);
+  const after = next.stages[next.currentStage];
+  const sameStage = next.currentStage === request.currentStage;
+  return {
+    id: request.id,
+    kind: next.state !== 'awaiting' ? next.state : sameStage ? 'escalated' : 'advanced',
+    fromStage: before?.name,
+    toStage: after?.name,
+    toIndex: next.currentStage,
+    timeout: true,
+    escalateTo: before?.escalateTo ? describeApprover(before.escalateTo, ctx) : null,
+    resolvedCount: escalationTargets.length,
+    added: (after?.approverIds || []).filter(id => !(before?.approverIds || []).includes(id)),
+  };
+}
+
+function recordDelegation(request, { meId, toId, people }) {
+  const at = stampNow();
+  const idx = request.currentStage;
+  const stages = request.stages.map((s, i) => (i !== idx ? s : {
+    ...s,
+    approverIds: s.approverIds.includes(toId) ? s.approverIds : [...s.approverIds, toId],
+    delegations: [...(s.delegations || []), { fromId: meId, toId, at }],
+  }));
+  patchIn('approvals', request.id, { stages });
+  return {
+    id: request.id, kind: 'delegated', toIndex: idx,
+    by: people.get(meId)?.name || meId, to: people.get(toId)?.name || toId,
+  };
+}
+
+/**
+ * Decide a request from somewhere that is not the inbox — a row on the desk.
+ * The same write, the same report; the caller shows it with `ApprovalNotice`.
+ */
+export function decideApproval(rawRequest, { approverId, verdict, comment = '', directory }) {
+  return recordDecision(normalizeRequest(rawRequest), {
+    meId: approverId, verdict, comment, people: peopleMap(directory),
+  });
+}
+
+/** What a decision made from a list did, said where the row was. */
+export function ApprovalNotice({ flash }) {
+  const approvals = useStore(s => s.approvals);
+  const directory = useStore(s => s.directory);
+  const people = useMemo(() => peopleMap(directory), [directory]);
+  if (!flash?.id) return null;
+  const raw = (approvals || []).find(r => r.id === flash.id) || null;
+  if (!raw) return null;
+  return <FlashBanner flash={flash} request={normalizeRequest(raw)} people={people} named />;
+}
+
+/* ================================================================== *
+ * The panel — My Workspace › Approvals
+ * ================================================================== */
+
+/**
+ * `identity` is My Workspace's own tile and title, `menu` its centred menu and
+ * `primary` its New button — the header stays the module's, and this panel
+ * supplies what is the inbox's: the subtitle, the acting-as switch, the filter
+ * row and the list.
+ */
+export function ApprovalsPanel({ identity, menu, primary }) {
   const { t, a } = useTheme();
 
   const approvals = useStore(s => s.approvals);
@@ -524,34 +786,38 @@ export default function Approvals({ route }) {
   const changes = useStore(s => s.changes);
   const courses = useStore(s => s.courses);
 
-  const [actingId, setActingId] = useState(null);
+  const actingId = useActingAs();
+  /* The chair is this panel's. Leaving the inbox gives it back. */
+  useEffect(() => () => setActingAs(null), []);
+
   const [query, setQuery] = useState('');
   const [flash, setFlash] = useState(null);
   const bootstrapped = useRef(false);
 
-  /* One header state: the multi-select values and the in-page query. The filter
-   * bar is always on screen now, so there is no state in which a filter is
-   * active while its control is hidden — which is the invariant the old
-   * force-the-tray-open flag existed to protect. `activeFilters` survives it
-   * because the empty state still has to say whether a filter is why the list
-   * is empty. */
-  const [filters, setFilters] = useState({});
-  const activeFilters = Object.values(filters).reduce((n, v) => n + (v?.length || 0), 0);
+  /* One header state: the filter values and the in-page query. The filter bar
+   * is always on screen, so there is no state in which a filter is active
+   * while its control is hidden.
+   *
+   * THE FIVE VIEWS ARE A FILTER. They were the old module's lens bar; the menu
+   * row is My Workspace's now, so the view is one more value in this state
+   * (`show`), drawn by `ViewPick` in the filter row. That is not bookkeeping:
+   * it is why "Clear all" is on screen from the first paint, exactly as it is
+   * on the desk with its "Assigned to me" default — the inbox opens narrowed to
+   * "Awaiting me" and says so, and one press shows every request there is. */
+  const [filters, setFilters] = useState(() => ({
+    show: LENS_VALUES.includes(arrivingView) ? (arrivingView === 'all' ? [] : [arrivingView]) : ['mine'],
+  }));
+  useEffect(() => { arrivingView = null; }, []);
+  const view = filters.show?.[0] || 'all';
+  const setView = (next) => setFilters(f => ({ ...f, show: next === 'all' ? [] : [next] }));
+  /* The view is a way of reading the inbox, so an inbox that is empty under it
+   * is "your queue is clear", not "nothing matches". Only the other five count
+   * as the reason a list is empty. */
+  const activeFilters = Object.entries(filters).reduce((n, [k, v]) => n + (k === 'show' ? 0 : (v?.length || 0)), 0);
   const clearFilters = () => { setFilters({}); setQuery(''); };
 
   const meId = actingId || currentUser?.id || USR.ADMIN;
-  // The demo clock, not the wall clock. Every seeded due time, decision and
-  // "N hours ago" is authored relative to NOW; reading Date.now() here made the
-  // inbox drift a little further out of step every day it was opened — three of
-  // the four in-flight requests were rendering as overdue instead of one.
   const now = NOW.getTime();
-  const nowISO = () => NOW.toISOString();
-
-  const lens = LENS_VALUES.includes(route?.sub) ? route.sub : 'mine';
-  // A deep link can arrive as #/approvals/<lens>/<id> or as #/approvals/<id>
-  // (Changes and the ticket panels link the second way, and the router reads
-  // that id into `sub`). Accept both, or those links open an empty inbox.
-  const selectedId = route?.id || (LENS_VALUES.includes(route?.sub) ? null : route?.sub) || null;
 
   /* --- bootstrap (only when the service seed carried no running requests) --- */
   useEffect(() => {
@@ -567,23 +833,12 @@ export default function Approvals({ route }) {
     if (built.length) setCollection('approvals', built);
   }, [approvals, policies, directory, queues, tickets, changes, courses]);
 
-  const people = useMemo(() => {
-    const map = new Map();
-    for (const p of directory || []) map.set(p.id, p);
-    return map;
-  }, [directory]);
-
-  const policyById = useMemo(() => {
-    const map = new Map();
-    for (const p of policies || []) map.set(p.id, p);
-    return map;
-  }, [policies]);
-
+  const people = useMemo(() => peopleMap(directory), [directory]);
   const all = useMemo(() => (approvals || []).map(normalizeRequest), [approvals]);
 
   /* The resting subtitle counts the WHOLE inbox, never the filtered view — a
    * headline number that moves when you filter is a number you cannot trust.
-   * The lens pills carry the per-lens counts, which do follow the filters. */
+   * The view control carries the per-view counts, which do follow the filters. */
   const counts = useMemo(() => ({
     mine: all.filter(r => canDecide(r, meId)).length,
     open: all.filter(r => r.state === 'awaiting').length,
@@ -600,9 +855,9 @@ export default function Approvals({ route }) {
     return Array.from(set);
   }, [all]);
 
-  /* Everything except the lens — so the lens counts reflect the other filters
+  /* Everything except the view — so the view counts reflect the other filters
    * and the scoped search names the set it is actually searching. */
-  const preLens = useMemo(() => {
+  const preView = useMemo(() => {
     const q = query.trim().toLowerCase();
     return all.filter(r => {
       if (!passes(filters.state, r.state)) return false;
@@ -622,102 +877,45 @@ export default function Approvals({ route }) {
   }, [all, filters, meId, query, people]);
 
   const visible = useMemo(
-    () => preLens.filter(r => inLens(r, lens, meId)),
-    [preLens, lens, meId],
+    () => preView.filter(r => inLens(r, view, meId)),
+    [preView, view, meId],
   );
 
   const grouped = useMemo(() => {
     const buckets = new Map(GROUPS.map(g => [g.key, []]));
     for (const r of visible) buckets.get(groupOf(r, meId, now))?.push(r);
     for (const [key, list] of buckets) {
-      list.sort((a, b) => {
-        if (key === 'resolved') return (ms(b.resolvedAt) || 0) - (ms(a.resolvedAt) || 0);
-        const da = ms(a.stages[a.currentStage]?.dueAt) ?? Infinity;
-        const db = ms(b.stages[b.currentStage]?.dueAt) ?? Infinity;
-        return da - db;
+      list.sort((x, y) => {
+        if (key === 'resolved') return (ms(y.resolvedAt) || 0) - (ms(x.resolvedAt) || 0);
+        const dx = ms(x.stages[x.currentStage]?.dueAt) ?? Infinity;
+        const dy = ms(y.stages[y.currentStage]?.dueAt) ?? Infinity;
+        return dx - dy;
       });
     }
     return GROUPS.map(g => ({ ...g, items: buckets.get(g.key) || [] })).filter(g => g.items.length);
   }, [visible, meId, now]);
 
-  const selected = useMemo(() => all.find(r => r.id === selectedId) || null, [all, selectedId]);
   const flashRequest = flash?.id ? all.find(r => r.id === flash.id) || null : null;
-
-  const goLens = (value) => navigate('approvals', value);
-  const open = (id) => navigate('approvals', lens, id);
-  const close = () => navigate('approvals', lens);
 
   /* --- mutations ------------------------------------------------- */
 
-  const resolveCtx = (request) => ({ ...(request.context || {}), directory: directory || [], queues: queues || [] });
-
   const onDecide = (request, verdict, comment) => {
-    const next = decide(request, { approverId: meId, verdict, comment, now: nowISO() });
-    if (next === request) return;
-    patchIn('approvals', request.id, next);
-    // A decision does not always move the request. On an "any one approves"
-    // stage a single rejection leaves the stage open — saying "advanced" there
-    // would be a lie, so the three outcomes are reported separately.
-    const advanced = next.currentStage !== request.currentStage;
-    setFlash({
-      id: request.id,
-      kind: next.state !== 'awaiting' ? next.state : advanced ? 'advanced' : 'recorded',
-      verdict,
-      fromStage: request.stages[request.currentStage]?.name,
-      toStage: next.stages[next.currentStage]?.name,
-      toIndex: next.currentStage,
-      by: people.get(meId)?.name || meId,
-    });
-  };
-
-  const onTimeout = (request) => {
-    const before = request.stages[request.currentStage];
-    const ctx = resolveCtx(request);
-    const escalationTargets = before?.escalateTo ? resolveApprovers(before.escalateTo, ctx) : [];
-    const next = applyTimeout(request, ctx, nowISO());
-    if (next === request) return;
-    patchIn('approvals', request.id, next);
-    const after = next.stages[next.currentStage];
-    const sameStage = next.currentStage === request.currentStage;
-    setFlash({
-      id: request.id,
-      kind: next.state !== 'awaiting' ? next.state : sameStage ? 'escalated' : 'advanced',
-      fromStage: before?.name,
-      toStage: after?.name,
-      toIndex: next.currentStage,
-      timeout: true,
-      escalateTo: before?.escalateTo ? describeApprover(before.escalateTo, ctx) : null,
-      resolvedCount: escalationTargets.length,
-      added: (after?.approverIds || []).filter(id => !(before?.approverIds || []).includes(id)),
-    });
-  };
-
-  const onDelegate = (request, toId) => {
-    const at = nowISO();
-    const idx = request.currentStage;
-    const stages = request.stages.map((s, i) => (i !== idx ? s : {
-      ...s,
-      approverIds: s.approverIds.includes(toId) ? s.approverIds : [...s.approverIds, toId],
-      delegations: [...(s.delegations || []), { fromId: meId, toId, at }],
-    }));
-    patchIn('approvals', request.id, { stages });
-    setFlash({
-      id: request.id, kind: 'delegated', toIndex: idx,
-      by: people.get(meId)?.name || meId, to: people.get(toId)?.name || toId,
-    });
+    const said = recordDecision(request, { meId, verdict, comment, people });
+    if (said) setFlash(said);
   };
 
   const sweepOverdue = () => {
     for (const r of overdue) {
-      const next = applyTimeout(r, resolveCtx(r), nowISO());
+      const ctx = { ...(r.context || {}), directory: directory || [], queues: queues || [] };
+      const next = applyTimeout(r, ctx, stampNow());
       if (next !== r) patchIn('approvals', r.id, next);
     }
     setFlash({ id: null, kind: 'swept', count: overdue.length });
   };
 
-  const lensItems = useMemo(
-    () => LENSES.map(l => ({ ...l, count: preLens.filter(r => inLens(r, l.value, meId)).length })),
-    [preLens, meId],
+  const viewItems = useMemo(
+    () => LENSES.map(l => ({ ...l, count: preView.filter(r => inLens(r, l.value, meId)).length })),
+    [preView, meId],
   );
   const actingPerson = people.get(meId) || currentUser;
   const impersonating = !!currentUser && meId !== currentUser.id;
@@ -768,13 +966,11 @@ export default function Approvals({ route }) {
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       <ModuleHeader
-        icon={Stamp}
-        module={MODULE}
-        title="Approvals"
+        {...identity}
         /* The subtitle always tells the truth about what is on screen: the
-         * resting line when nothing narrows the inbox, "9 of 24 shown" when
-         * something does. The stat strip that used to print these same numbers
-         * a second time is gone — the lens already carries the counts. */
+         * resting line when nothing narrows the inbox, "2 of 7 shown" when
+         * something does — and the inbox opens on "Awaiting me", so it says so
+         * from the first paint. */
         subtitle={subsetLabel(
           visible.length,
           all.length,
@@ -786,15 +982,12 @@ export default function Approvals({ route }) {
             requests={all}
             actingId={meId}
             currentUser={currentUser}
-            onPick={(id) => setActingId(id === currentUser?.id ? null : id)}
+            onPick={(id) => setActingAs(id === currentUser?.id ? null : id)}
           />
         }
-        /* The lens is centred in row 1, between the module identity and the
-         * acting-as control, so it holds still while either of them changes
-         * width. `inline` is not optional here: the container-query shell
-         * contains the inline axis, so without it the pills clip against the
-         * centre track instead of scrolling inside it. */
-        nav={<LensBar items={lensItems} value={lens} onChange={goLens} inline />}
+        /* ONE MENU ROW. The centred control is My Workspace's menu, handed in. */
+        nav={menu}
+        primary={primary}
         filterBar={
           <FilterBar
             accent="amber"
@@ -803,14 +996,17 @@ export default function Approvals({ route }) {
             onChange={setFilters}
             onClearAll={clearFilters}
             search={
-              <ScopedSearch
-                value={query}
-                onChange={setQuery}
-                /* Names its own scope so it can never be mistaken for the global
-                   field in the bar above. */
-                scope={`${lensItems.find(l => l.value === lens)?.count ?? all.length} approvals`}
-                accent="amber"
-              />
+              <>
+                <ScopedSearch
+                  value={query}
+                  onChange={setQuery}
+                  /* Names its own scope so it can never be mistaken for the global
+                     field in the bar above. */
+                  scope={`${viewItems.find(l => l.value === view)?.count ?? all.length} approvals`}
+                  accent="amber"
+                />
+                <ViewPick label="Show" items={viewItems} value={view} onChange={setView} accent="amber" />
+              </>
             }
           />
         }
@@ -838,9 +1034,9 @@ export default function Approvals({ route }) {
               </Banner>
             )}
 
-            {/* Deciding from a row can make it leave the current lens. Say where
+            {/* Deciding from a row can make it leave the current view. Say where
                 it went rather than letting it vanish. */}
-            {flash?.id && flashRequest && <FlashBanner flash={flash} request={flashRequest} people={people} />}
+            {flash?.id && flashRequest && <FlashBanner flash={flash} request={flashRequest} people={people} named />}
 
             {flash?.kind === 'swept' && (
               <Banner accent="amber" icon={Sparkles} title="Timeout sweep complete">
@@ -852,13 +1048,13 @@ export default function Approvals({ route }) {
           {grouped.length === 0 ? (
             <EmptyState
               icon={Stamp}
-              title={emptyTitle(lens, all.length, !!query.trim() || activeFilters > 0)}
-              hint={emptyHint(lens, all.length, policies?.length || 0, !!query.trim() || activeFilters > 0)}
+              title={emptyTitle(view, all.length, !!query.trim() || activeFilters > 0)}
+              hint={emptyHint(view, all.length, policies?.length || 0, !!query.trim() || activeFilters > 0)}
               action={
                 (query.trim() || activeFilters > 0)
                   ? <Button variant="soft" accent="amber" icon={Undo2} onClick={clearFilters}>Clear filters</Button>
-                  : lens !== 'all'
-                    ? <Button variant="soft" accent="amber" icon={Layers} onClick={() => goLens('all')}>Show everything</Button>
+                  : view !== 'all'
+                    ? <Button variant="soft" accent="amber" icon={Layers} onClick={() => setView('all')}>Show everything</Button>
                     : null
               }
             />
@@ -881,7 +1077,7 @@ export default function Approvals({ route }) {
                         people={people}
                         meId={meId}
                         now={now}
-                        onOpen={() => open(r.id)}
+                        onOpen={() => openCard('approval', r.id)}
                         onDecide={onDecide}
                       />
                     ))}
@@ -892,24 +1088,6 @@ export default function Approvals({ route }) {
           )}
         </div>
       </PageBody>
-
-      {selected && (
-        <RequestModal
-          key={selected.id}
-          request={selected}
-          policy={policyById.get(selected.policyId) || null}
-          people={people}
-          directory={directory || []}
-          queues={queues || []}
-          meId={meId}
-          now={now}
-          flash={flash?.id === selected.id ? flash : null}
-          onClose={close}
-          onDecide={onDecide}
-          onTimeout={onTimeout}
-          onDelegate={onDelegate}
-        />
-      )}
     </div>
   );
 }
@@ -968,15 +1146,19 @@ function ActingAsControl({ people, requests, actingId, currentUser, onPick }) {
         aria-expanded={open}
         aria-label={`Acting as ${acting?.name || 'unknown'}`}
         title={`Acting as ${acting?.name || 'unknown'}`}
-        className={cx('flex items-center gap-1.5 pl-1 pr-2 rounded-lg border transition-colors', CONTROL_H,
+        /* THE NAME AND THE CHEVRON GIVE WAY BEFORE THE ROW DOES. This control
+         * shares band 1 right with My Workspace's New button now, and that
+         * track is 150px wide below 1440 — the two together have to fit it or
+         * they spill onto the menu. Narrow, it is the avatar alone; the tint,
+         * the banner under the header and the label still say whose chair. */
+        className={cx('flex items-center gap-1.5 px-[2px] min-[1440px]:pl-1 min-[1440px]:pr-2 rounded-lg border transition-colors flex-shrink-0', CONTROL_H,
           impersonating ? tint(TINT_KEY, dark) : cx(t.bgCard, t.borderLight, t.bgHover))}
       >
         <Avatar name={acting?.name} size="md" />
-        <span className={cx('text-[10px] uppercase tracking-wider hidden lg:block', t.textMuted)}>Acting as</span>
-        <span className={cx('text-xs font-medium truncate max-w-[9rem] hidden sm:block', t.text)}>
-          {acting?.name || 'Unknown'}
+        <span className={cx('text-xs font-medium truncate max-w-[6rem] hidden min-[1440px]:block', t.text)}>
+          {(acting?.name || 'Unknown').split(' ')[0]}
         </span>
-        <ChevronDown size={ICON.sm} className={cx('flex-shrink-0', t.textMuted)} />
+        <ChevronDown size={ICON.sm} className={cx('flex-shrink-0 hidden min-[1440px]:block', t.textMuted)} />
       </button>
       <Menu open={open} onClose={() => setOpen(false)} align="right" width="w-72">
         <MenuLabel>Approvers with a pending decision</MenuLabel>
@@ -1037,9 +1219,12 @@ function RequestRow({ request, people, meId, now, onOpen, onDecide }) {
             : <StatusPill status={request.state} />}
           {mine ? (
             <>
-              <Button size="xs" variant="solid" accent="emerald" icon={Check}
+              {/* ListRow opens on Enter and Space from anywhere inside it, so a
+                  key pressed ON a button has to stop here or it opens the card
+                  instead of deciding. */}
+              <Button size="xs" variant="solid" accent="emerald" icon={Check} onKeyDown={(e) => e.stopPropagation()}
                 onClick={stop(() => onDecide(request, 'approved', ''))}>Approve</Button>
-              <Button size="xs" variant="soft" accent="red" icon={X}
+              <Button size="xs" variant="soft" accent="red" icon={X} onKeyDown={(e) => e.stopPropagation()}
                 onClick={stop(() => onDecide(request, 'rejected', ''))}>Reject</Button>
             </>
           ) : (
@@ -1050,9 +1235,7 @@ function RequestRow({ request, people, meId, now, onOpen, onDecide }) {
     >
       <div className="flex items-center gap-1.5 flex-wrap mt-1">
         <TargetChip request={request} />
-        <Chip accent="slate" icon={Scale} title={`Policy: ${request.policyName || request.policyId || 'unknown'}`}>
-          {request.policyName || request.policyId || 'No policy on record'}
-        </Chip>
+        <PolicyChip request={request} />
         <StageDots request={request} />
         <span className={cx('text-[11px]', t.textMuted)}>
           Stage {p.stageNumber} of {p.totalStages}
@@ -1105,6 +1288,11 @@ function DueChip({ request, now }) {
   );
 }
 
+/**
+ * The record a request hangs off, as a chip on a list row. It is a link: the
+ * record opens as its own card over the inbox, and Close comes back here. It
+ * used to navigate to the record's module and leave the reader there.
+ */
 function TargetChip({ request }) {
   const meta = targetMeta(request.targetType);
   const pool = useStore(s => (meta.collection ? s[meta.collection] : null));
@@ -1114,7 +1302,7 @@ function TargetChip({ request }) {
   const label = record?.reference || record?.title || record?.name
     || (request.targetId ? request.targetId : ENTITIES[meta.kind]?.label || request.targetType || 'record');
 
-  if (!record) {
+  if (!record || !meta.card) {
     return (
       <Chip accent={entityHue(meta.kind)} icon={meta.icon}
         title={request.targetId ? 'Linked record is not in this instance' : 'No linked record'}>
@@ -1124,7 +1312,8 @@ function TargetChip({ request }) {
   }
   return (
     <button
-      onClick={(e) => { e.stopPropagation(); navigate(meta.to[0], meta.to[1] || null, record.id); }}
+      onClick={(e) => { e.stopPropagation(); openCard(meta.card, record.id); }}
+      onKeyDown={(e) => e.stopPropagation()}
       className="inline-flex min-w-0 max-w-full"
       title={`Open ${label}`}
     >
@@ -1135,16 +1324,104 @@ function TargetChip({ request }) {
   );
 }
 
+/** The policy that raised the request. A link when the policy is still on file. */
+function PolicyChip({ request }) {
+  const policies = useStore(s => s.approvalPolicies);
+  const label = request.policyName || request.policyId || 'No policy on record';
+  const known = !!request.policyId && (policies || []).some(p => p.id === request.policyId);
+  if (!known) {
+    return <Chip accent="slate" icon={Scale} title={`Policy: ${label}`}>{label}</Chip>;
+  }
+  return (
+    <button
+      onClick={(e) => { e.stopPropagation(); openCard('policy', request.policyId); }}
+      onKeyDown={(e) => e.stopPropagation()}
+      className="inline-flex min-w-0 max-w-full"
+      title={`Open the policy: ${label}`}
+    >
+      <Chip accent="slate" icon={Scale} className="hover:underline">{label}</Chip>
+    </button>
+  );
+}
+
+/**
+ * WHAT THIS DECIDES — the record the request hangs off, as a row in the card.
+ *
+ * An approver's first question is "approve what?", and the answer is another
+ * record. It is on the card on arrival and it opens in the frame, so reading
+ * the ticket behind a spend request costs one click and the back link returns.
+ */
+function TargetRow({ request }) {
+  const { t } = useTheme();
+  const meta = targetMeta(request.targetType);
+  const pool = useStore(s => (meta.collection ? s[meta.collection] : null));
+  const record = meta.collection && request.targetId
+    ? (pool || []).find(r => r.id === request.targetId) || null
+    : null;
+  const noun = ENTITIES[meta.kind]?.label || request.targetType || 'Record';
+
+  if (!record) {
+    return (
+      <p className={cx('text-xs', t.textMuted)}>
+        {request.targetId
+          ? `The ${noun.toLowerCase()} this request hangs off is not in this workspace.`
+          : 'This request hangs off no record.'}
+      </p>
+    );
+  }
+  return (
+    <ListRow
+      accent={entityHue(meta.kind)}
+      icon={meta.icon}
+      title={record.title || record.name || record.subject || record.reference || record.id}
+      subtitle={[noun, record.key || null].filter(Boolean).join(' · ')}
+      onClick={meta.card ? () => openCard(meta.card, record.id) : undefined}
+      meta={record.status ? <StatusPill status={record.status} /> : null}
+    />
+  );
+}
+
 /* ================================================================== *
- * Detail modal — the stage ladder
+ * The approval card
+ *
+ * The ticket card's anatomy (docs/playbooks/phase3-build.md §1): a tinted
+ * header that identifies the request, a strip that says where it stands, a
+ * read-first body in stacked blocks — what it decides, the stage ladder, why
+ * the policy applied — and a footer that holds THE DECISION.
+ *
+ * The decision used to be a panel at the bottom of the scroll, under a ladder
+ * that grows with every stage, and Delegate opened a second dialog on top of
+ * the card — the one nested dialog in the cluster, and the one that a real
+ * mouse press could not complete (audit fault 5). Both are in the footer now,
+ * which never scrolls: a comment, Delegate as a picker that opens in the card,
+ * Reject and Approve.
  * ================================================================== */
 
-function RequestModal({ request, policy, people, directory, queues, meId, now, flash, onClose, onDecide, onTimeout, onDelegate }) {
+export function ApprovalCard({ id, onClose }) {
+  const approvals = useStore(s => s.approvals);
+  const raw = (approvals || []).find(r => r.id === id) || null;
+  if (!raw) return <CardMissing kind="approval" id={id} />;
+  return <ApprovalRecord key={raw.id} raw={raw} onClose={onClose} />;
+}
+
+function ApprovalRecord({ raw, onClose }) {
   const { t } = useTheme();
+  const policies = useStore(s => s.approvalPolicies);
+  const directory = useStore(s => s.directory);
+  const queues = useStore(s => s.queues);
+  const currentUser = useStore(s => s.currentUser);
+  const actingId = useActingAs();
+
+  const request = useMemo(() => normalizeRequest(raw), [raw]);
+  const people = useMemo(() => peopleMap(directory), [directory]);
+  const policy = (policies || []).find(p => p.id === request.policyId) || null;
+  const meId = actingId || currentUser?.id || USR.ADMIN;
+  const now = NOW.getTime();
+
   const [comment, setComment] = useState('');
   const [openStages, setOpenStages] = useState({});
-  const [delegating, setDelegating] = useState(false);
   const [showTrace, setShowTrace] = useState(true);
+  const [flash, setFlash] = useState(null);
 
   useEffect(() => {
     if (flash?.toIndex != null) setOpenStages(o => ({ ...o, [flash.toIndex]: true }));
@@ -1155,220 +1432,204 @@ function RequestModal({ request, policy, people, directory, queues, meId, now, f
   const late = isOverdue(request, now);
   const stage = request.stages[request.currentStage];
   const requester = people.get(request.requesterId);
-  const actor = people.get(meId);
+  const actor = people.get(meId) || currentUser;
 
   const submit = (verdict) => {
-    onDecide(request, verdict, comment.trim());
+    const said = recordDecision(request, { meId, verdict, comment: comment.trim(), people });
+    if (said) setFlash(said);
     setComment('');
   };
+  const timeout = () => {
+    const said = runTimeout(request, { directory, queues });
+    if (said) setFlash(said);
+  };
+  const delegate = (toId) => setFlash(recordDelegation(request, { meId, toId, people }));
 
   return (
-    <>
-      <Modal
-        open
-        onClose={onClose}
-        accent={late ? 'red' : 'amber'}
-        size="modalLg"
-        icon={Stamp}
-        title={request.subject}
-        subtitle={`${request.policyName || request.policyId || 'No policy on record'} · raised ${ago(request.createdAt, now)} by ${requester?.name || 'unknown requester'}`}
-        footer={
-          <>
-            <div className="flex items-center gap-2 min-w-0">
-              <StatusPill status={request.state} />
-              <span className={cx('text-xs truncate', t.textMuted)}>
-                Stage {p.stageNumber} of {p.totalStages}
-                {request.state === 'awaiting' && ` · ${p.approvals} of ${p.need} approved`}
+    <Modal
+      record
+      open
+      onClose={onClose}
+      accent={late ? 'red' : 'amber'}
+      size="modalLg"
+      icon={Stamp}
+      title={request.subject}
+      /* Identity, once: the policy that raised it, when, and who asked. Nothing
+         below reprints any of it. */
+      subtitle={`${request.policyName || request.policyId || 'No policy on record'} · raised ${ago(request.createdAt, now)} by ${requester?.name || 'unknown requester'}`}
+      bodyClassName="p-0"
+      footer={
+        <DecisionFooter
+          request={request}
+          mine={mine}
+          actor={actor}
+          meId={meId}
+          people={people}
+          directory={directory || []}
+          comment={comment}
+          setComment={setComment}
+          onSubmit={submit}
+          onDelegate={delegate}
+          onClose={onClose}
+        />
+      }
+    >
+      {/* ---------- WHERE IT STANDS ---------- */}
+      <div className={cx('px-5 py-2.5 border-b flex items-center gap-2 flex-wrap', t.border, t.bgSubtle)}>
+        <StatusPill status={request.state} />
+        <StageDots request={request} />
+        <span className={cx('text-xs', t.textSecondary)}>
+          Stage {p.stageNumber} of {p.totalStages}
+          {request.state === 'awaiting' && ` · ${p.approvals} of ${p.need} approved`}
+          {stage?.name ? ` · ${stage.name}` : ''}
+        </span>
+        <DueChip request={request} now={now} />
+        <span className="ml-auto flex items-center gap-1.5 min-w-0">
+          <span className={cx('text-xs', t.textMuted)}>Raised by</span>
+          <Avatar name={requester?.name || request.requesterId || 'Unknown'} size="md" />
+        </span>
+      </div>
+
+      <div className={cx(DENSITY.modalBodyPad, 'space-y-4')}>
+        <FlashBanner flash={flash} request={request} people={people} />
+
+        {late && (
+          <Banner accent="red" icon={Timer} title={`This stage is ${span(now - (ms(stage?.dueAt) || now))} past due`}>
+            <div className="flex flex-wrap items-center gap-2">
+              <span>
+                On timeout this stage will <strong className={t.text}>{timeoutLabel(stage || {}).toLowerCase()}</strong>
+                {stage?.onTimeout === 'escalate' && stage?.escalateTo
+                  ? ` — to ${describeApprover(stage.escalateTo, { directory, queues })}`
+                  : ''}.
               </span>
+              <Button size="xs" variant="solid" accent="red" icon={Zap} onClick={timeout}>
+                Run timeout policy now
+              </Button>
             </div>
-            <div className="flex items-center gap-2">
-              {request.state === 'awaiting' && (
-                <Button variant="outline" icon={UserPlus} onClick={() => setDelegating(true)}>Delegate…</Button>
-              )}
-              <Button variant="outline" onClick={onClose}>Close</Button>
-            </div>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <FlashBanner flash={flash} request={request} people={people} />
+          </Banner>
+        )}
 
-          <SummaryGrid request={request} people={people} now={now} />
+        {stage && stage.approverIds.length === 0 && request.state === 'awaiting' && (
+          <Banner accent="orange" icon={TriangleAlert} title="This stage resolved to nobody">
+            {(stage.approvers || []).map(sp => describeApprover(sp, { directory, queues })).join(', ') || 'The approver spec'}
+            {' '}matched no one in the directory. Delegate someone in to unblock it.
+          </Banner>
+        )}
 
-          {late && (
-            <Banner accent="red" icon={Timer} title={`This stage is ${span(now - (ms(stage?.dueAt) || now))} past due`}>
-              <div className="flex flex-wrap items-center gap-2">
-                <span>
-                  On timeout this stage will <strong className={t.text}>{timeoutLabel(stage || {}).toLowerCase()}</strong>
-                  {stage?.onTimeout === 'escalate' && stage?.escalateTo
-                    ? ` — to ${describeApprover(stage.escalateTo, { directory, queues })}`
-                    : ''}.
-                </span>
-                <Button size="xs" variant="solid" accent="red" icon={Zap} onClick={() => onTimeout(request)}>
-                  Run timeout policy now
-                </Button>
-              </div>
-            </Banner>
-          )}
-
-          {stage && stage.approverIds.length === 0 && request.state === 'awaiting' && (
-            <Banner accent="orange" icon={TriangleAlert} title="This stage resolved to nobody">
-              {(stage.approvers || []).map(sp => describeApprover(sp, { directory, queues })).join(', ') || 'The approver spec'}
-              {' '}matched no one in the directory. Delegate someone in to unblock it.
-            </Banner>
-          )}
-
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <GroupLabel>Stage ladder</GroupLabel>
-              <span className={cx('text-[11px]', t.textMuted)}>
-                {request.stages.length} stage{request.stages.length === 1 ? '' : 's'} · on rejection this policy {(request.onReject || 'stop') === 'stop' ? 'stops' : 'keeps going'}
-              </span>
-            </div>
-            <StageLadder
-              request={request}
-              people={people}
-              directory={directory}
-              queues={queues}
-              meId={meId}
-              now={now}
-              flash={flash}
-              openStages={openStages}
-              onToggle={(i) => setOpenStages(o => ({ ...o, [i]: !(o[i] ?? (i === request.currentStage)) }))}
-            />
+        {/* ---------- WHAT IT DECIDES ---------- */}
+        <div>
+          <div className="flex items-center gap-2 mb-2">
+            <GroupLabel>What this decides</GroupLabel>
+            <Divider className="flex-1" />
           </div>
+          <TargetRow request={request} />
+        </div>
 
-          <div>
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={() => setShowTrace(v => !v)}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowTrace(v => !v); } }}
-              className={cx('w-full flex items-center gap-2 mb-2 cursor-pointer', t.textSecondary)}
-            >
-              {showTrace ? <ChevronDown size={ICON.base} /> : <ChevronRight size={ICON.base} />}
-              <GroupLabel>Why this approval exists</GroupLabel>
-              <Divider className="flex-1" />
-            </div>
-            {showTrace && <PolicyTrace policy={policy} request={request} />}
+        {/* ---------- THE LADDER ---------- */}
+        <div>
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <GroupLabel>Stage ladder</GroupLabel>
+            <span className={cx('text-[11px]', t.textMuted)}>
+              {request.stages.length} stage{request.stages.length === 1 ? '' : 's'} · on rejection this policy {(request.onReject || 'stop') === 'stop' ? 'stops' : 'keeps going'}
+            </span>
           </div>
-
-          <DecisionPanel
+          <StageLadder
             request={request}
-            mine={mine}
-            actor={actor}
-            meId={meId}
             people={people}
-            comment={comment}
-            setComment={setComment}
-            onSubmit={submit}
+            directory={directory}
+            queues={queues}
+            meId={meId}
+            now={now}
+            flash={flash}
+            openStages={openStages}
+            onToggle={(i) => setOpenStages(o => ({ ...o, [i]: !(o[i] ?? (i === request.currentStage)) }))}
           />
         </div>
-      </Modal>
 
-      <DelegateModal
-        open={delegating}
-        request={request}
-        directory={directory}
-        meId={meId}
-        onClose={() => setDelegating(false)}
-        onPick={(id) => { onDelegate(request, id); setDelegating(false); }}
-      />
-    </>
+        {/* ---------- WHY IT EXISTS ---------- */}
+        <div>
+          <div
+            role="button"
+            tabIndex={0}
+            aria-expanded={showTrace}
+            onClick={() => setShowTrace(v => !v)}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowTrace(v => !v); } }}
+            className={cx('w-full flex items-center gap-2 mb-2 cursor-pointer', t.textSecondary)}
+          >
+            {showTrace ? <ChevronDown size={ICON.base} /> : <ChevronRight size={ICON.base} />}
+            <GroupLabel>Why this approval exists</GroupLabel>
+            <Divider className="flex-1" />
+          </div>
+          {showTrace && <PolicyTrace policy={policy} request={request} />}
+        </div>
+      </div>
+    </Modal>
   );
 }
 
-/** The demo moment: make the advance legible rather than a silent re-render. */
-function FlashBanner({ flash, request, people }) {
-  if (!flash) return null;
-
+/**
+ * The demo moment: make the advance legible rather than a silent re-render.
+ *
+ * `named` is for a LIST. A decision taken from a row can move that row out of
+ * the view being read, so the banner names the request it is about and offers
+ * the card — the row never just vanishes. Inside the card the request is the
+ * card, and naming it again would be the title twice.
+ */
+function flashParts(flash, request, people) {
   if (flash.kind === 'delegated') {
-    return (
-      <Banner accent="violet" icon={UserPlus} title={`${flash.to} was delegated into this stage`} />
-    );
+    return { accent: 'violet', icon: UserPlus, title: `${flash.to} was delegated into this stage`, body: null };
   }
   if (flash.kind === 'recorded') {
     const stage = request.stages[request.currentStage];
     const tally = stageTally(stage || { decisions: [], approverIds: [], rule: 'all' });
-    return (
-      <Banner accent={flash.verdict === 'approved' ? 'emerald' : 'amber'} icon={CheckCheck}
-        title={`${flash.by}'s ${flash.verdict === 'approved' ? 'approval' : 'rejection'} is recorded — the stage is still open`}>
-        “{flash.fromStage}” has {tally.approved} of {tally.need} approval{tally.need === 1 ? '' : 's'}.
-      </Banner>
-    );
+    return {
+      accent: flash.verdict === 'approved' ? 'emerald' : 'amber',
+      icon: CheckCheck,
+      title: `${flash.by}'s ${flash.verdict === 'approved' ? 'approval' : 'rejection'} is recorded — the stage is still open`,
+      body: `“${flash.fromStage}” has ${tally.approved} of ${tally.need} approval${tally.need === 1 ? '' : 's'}.`,
+    };
   }
   if (flash.kind === 'escalated') {
     const names = (flash.added || []).map(id => people.get(id)?.name || id);
-    return (
-      <Banner accent={names.length ? 'amber' : 'orange'} icon={Zap} title="Timeout policy applied">
-        {names.length
-          ? `${names.join(', ')} ${names.length === 1 ? 'was' : 'were'} added as an escalation approver. The stage clock has been reset.`
-          : flash.resolvedCount
-            ? `The escalation target (${flash.escalateTo}) was already on this stage. The stage clock has been reset.`
-            : `The escalation target (${flash.escalateTo || 'none configured'}) resolved to nobody. The stage clock has been reset.`}
-      </Banner>
-    );
+    return {
+      accent: names.length ? 'amber' : 'orange',
+      icon: Zap,
+      title: 'Timeout policy applied',
+      body: names.length
+        ? `${names.join(', ')} ${names.length === 1 ? 'was' : 'were'} added as an escalation approver. The stage clock has been reset.`
+        : flash.resolvedCount
+          ? `The escalation target (${flash.escalateTo}) was already on this stage. The stage clock has been reset.`
+          : `The escalation target (${flash.escalateTo || 'none configured'}) resolved to nobody. The stage clock has been reset.`,
+    };
   }
   if (flash.kind === 'advanced') {
-    return (
-      <Banner accent="emerald" icon={ArrowRight} title={`“${flash.fromStage}” cleared — now at “${flash.toStage}”`}>
-        Stage {flash.toIndex + 1} of {request.stages.length} is waiting on
-        {' '}{(request.stages[flash.toIndex]?.approverIds || []).map(id => people.get(id)?.name || id).join(', ') || 'nobody'}.
-      </Banner>
-    );
+    const waiting = (request.stages[flash.toIndex]?.approverIds || []).map(id => people.get(id)?.name || id).join(', ') || 'nobody';
+    return {
+      accent: 'emerald',
+      icon: ArrowRight,
+      title: `“${flash.fromStage}” cleared — now at “${flash.toStage}”`,
+      body: `Stage ${flash.toIndex + 1} of ${request.stages.length} is waiting on ${waiting}.`,
+    };
   }
-  if (flash.kind === 'approved') {
-    return (
-      <Banner accent="emerald" icon={CircleCheck} title="Fully approved" />
-    );
-  }
-  if (flash.kind === 'rejected') {
-    return (
-      <Banner accent="red" icon={CircleX} title="Rejected" />
-    );
-  }
+  if (flash.kind === 'approved') return { accent: 'emerald', icon: CircleCheck, title: 'Fully approved', body: null };
+  if (flash.kind === 'rejected') return { accent: 'red', icon: CircleX, title: 'Rejected', body: null };
   return null;
 }
 
-function SummaryGrid({ request, people, now }) {
+function FlashBanner({ flash, request, people, named = false }) {
   const { t } = useTheme();
-  const requester = people.get(request.requesterId);
+  const parts = flash ? flashParts(flash, request, people) : null;
+  if (!parts) return null;
   return (
-    <Card className={cx(DENSITY.cardPad, 'grid gap-3 grid-cols-2 sm:grid-cols-4')}>
-      <MetaCell label="Requester">
-        <span className="flex items-center gap-2 min-w-0">
-          <Avatar name={requester?.name || request.requesterId} size="md" />
-          <span className="min-w-0">
-            <span className={cx('text-sm block truncate', t.text)}>{requester?.name || request.requesterId || 'Unknown'}</span>
-            <span className={cx('text-[11px] block truncate', t.textMuted)}>{requester?.title || 'Not in directory'}</span>
-          </span>
+    <Banner accent={parts.accent} icon={parts.icon} title={parts.title}>
+      {parts.body}
+      {named && (
+        <span className="flex items-center gap-2 mt-1 min-w-0">
+          <span className={cx('truncate', t.text)}>{request.subject}</span>
+          <Button size="xs" variant="outline" onClick={() => openCard('approval', request.id)}>Open it</Button>
         </span>
-      </MetaCell>
-      <MetaCell label="Hangs off">
-        {/* min-w-0 all the way down, or the chip cannot shrink below its own
-            content and overflows into the next grid column. */}
-        <div className="flex min-w-0"><TargetChip request={request} /></div>
-      </MetaCell>
-      <MetaCell label="Raised">
-        <span className={cx('text-sm', t.text)}>{stamp(request.createdAt)}</span>
-        <span className={cx('text-[11px] block', t.textMuted)}>{ago(request.createdAt, now)}</span>
-      </MetaCell>
-      <MetaCell label="State">
-        <div className="flex items-center gap-2">
-          <StatusPill status={request.state} />
-          <EntityTag kind="approval" />
-        </div>
-      </MetaCell>
-    </Card>
-  );
-}
-
-function MetaCell({ label, children }) {
-  return (
-    <div className="min-w-0">
-      <GroupLabel className="mb-1">{label}</GroupLabel>
-      {children}
-    </div>
+      )}
+    </Banner>
   );
 }
 
@@ -1563,7 +1824,12 @@ function PolicyTrace({ policy, request }) {
       <div className="flex items-start gap-2">
         <Scale size={ICON.md} className={t.textMuted} />
         <div className="min-w-0">
-          <p className={cx('text-sm', t.text)}>{policy.name}</p>
+          {/* The policy is a record with a card of its own. It was a name nothing
+              could follow — the only way to Business Rules was the sidebar. */}
+          <button onClick={() => openCard('policy', policy.id)} title={`Open the policy: ${policy.name}`}
+            className={cx('text-sm text-left hover:underline', t.text)}>
+            {policy.name}
+          </button>
           <p className={cx('text-xs', t.textSecondary)}>{policy.description || summarize(policy.appliesWhen)}</p>
         </div>
       </div>
@@ -1623,128 +1889,167 @@ function formatActual(v) {
 }
 
 /* ------------------------------------------------------------------ *
- * Deciding
+ * Deciding — the card's footer
  * ------------------------------------------------------------------ */
 
-function DecisionPanel({ request, mine, actor, meId, people, comment, setComment, onSubmit }) {
-  const { t } = useTheme();
-
-  if (!mine) {
-    return <WhyNotYou request={request} meId={meId} actor={actor} people={people} />;
-  }
-
-  return (
-    <Card accent="amber" className={cx(DENSITY.cardPad, 'space-y-3')}>
-      <div className="flex items-center gap-2">
-        <Avatar name={actor?.name} size="md" />
-        <div className="min-w-0">
-          <p className={cx('text-sm font-medium', t.text)}>Your decision as {actor?.name || meId}</p>
-          <p className={cx('text-[11px]', t.textMuted)}>
-            Recorded against “{request.stages[request.currentStage]?.name}”.
-          </p>
-        </div>
-      </div>
-      <Field label="Comment" hint="Optional; the requester sees it as the reason on a rejection.">
-        <Textarea
-          rows={2}
-          accent="amber"
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
-          placeholder="e.g. Budget line confirmed — approved for the Q4 spend."
-        />
-      </Field>
-      <div className="flex items-center justify-end gap-2">
-        <Button variant="soft" accent="red" icon={X} onClick={() => onSubmit('rejected')}>Reject</Button>
-        <Button variant="solid" accent="emerald" icon={Check} onClick={() => onSubmit('approved')}>Approve</Button>
-      </div>
-    </Card>
-  );
-}
-
 /**
- * Gate by state rather than showing a disabled Approve button — and always say
- * why, because "the button is missing" is not an explanation.
+ * Why the decision is not this person's to make, in one sentence. Gate by state
+ * rather than showing a disabled Approve button — and always say why, because
+ * "the button is missing" is not an explanation.
  */
-function WhyNotYou({ request, meId, actor, people }) {
+function standingSentence(request, meId, people) {
   const stage = request.stages[request.currentStage];
   const mineAlready = stage ? decisionOf(stage, meId) : null;
 
   if (request.state !== 'awaiting') {
     const last = request.stages.flatMap(s => s.decisions).slice(-1)[0];
-    return (
-      <Banner accent={request.state === 'approved' ? 'emerald' : 'slate'} icon={request.state === 'approved' ? CircleCheck : Ban}
-        title={`This request is ${request.state}`}>
-        Resolved {stamp(request.resolvedAt)}
-        {last ? ` · last decision by ${people.get(last.approverId)?.name || last.approverId}` : ''}.
-      </Banner>
-    );
+    return {
+      hue: request.state === 'approved' ? 'emerald' : 'slate',
+      icon: request.state === 'approved' ? CircleCheck : Ban,
+      text: `This request is ${request.state} · resolved ${stamp(request.resolvedAt)}`
+        + (last ? ` · last decision by ${people.get(last.approverId)?.name || last.approverId}` : ''),
+    };
   }
   if (mineAlready) {
+    return {
+      hue: mineAlready.verdict === 'approved' ? 'emerald' : 'red',
+      icon: CheckCheck,
+      text: `You already ${mineAlready.verdict} this stage · it still needs ${stageNeed(stage)} of ${stage.approverIds.length}`,
+    };
+  }
+  const waiting = (stage?.approverIds || []).map(id => people.get(id)?.name || id).join(', ') || 'nobody';
+  return {
+    hue: 'slate',
+    icon: Users,
+    text: `“${stage?.name || 'This stage'}” is not yours to decide · waiting on ${waiting}`,
+  };
+}
+
+/**
+ * THE DECISION, in the one part of the card that never scrolls.
+ *
+ * When it is yours: a comment, Delegate, Reject, Approve — in that order, so
+ * the reason is written before the verdict it explains. When it is not, the
+ * same footer says why in a sentence and still offers Delegate, because
+ * handing a stuck stage to someone who can decide is how it gets unstuck.
+ */
+function DecisionFooter({ request, mine, actor, meId, people, directory, comment, setComment, onSubmit, onDelegate, onClose }) {
+  const { t, a } = useTheme();
+  const open = request.state === 'awaiting';
+
+  if (!mine) {
+    const why = standingSentence(request, meId, people);
+    const Mark = why.icon;
     return (
-      <Banner accent={mineAlready.verdict === 'approved' ? 'emerald' : 'red'} icon={CheckCheck}
-        title={`You already ${mineAlready.verdict} this stage`}>
-        {stamp(mineAlready.at)}{mineAlready.comment ? ` — “${mineAlready.comment}”` : ''}.
-        The stage still needs {stageNeed(stage)} of {stage.approverIds.length}.
-      </Banner>
+      <div className="w-full flex items-center gap-2 min-w-0">
+        <Mark size={ICON.md} className={cx('flex-shrink-0', a(why.hue).fg)} />
+        <span className={cx('flex-1 min-w-0 text-xs truncate', t.textSecondary)} title={why.text}>{why.text}</span>
+        {open && <DelegatePicker request={request} directory={directory} meId={meId} onPick={onDelegate} />}
+        <Button variant="outline" onClick={onClose}>Close</Button>
+      </div>
     );
   }
+
   return (
-    <Banner accent="slate" icon={Users} title={`“${stage?.name || 'This stage'}” is not yours to decide`}>
-      Waiting on {(stage?.approverIds || []).map(id => people.get(id)?.name || id).join(', ') || 'nobody'}.
-    </Banner>
+    <div className="w-full flex items-center gap-2 min-w-0">
+      <span className="flex-shrink-0" title={`Deciding as ${actor?.name || meId}`}>
+        <Avatar name={actor?.name || meId} size="md" />
+      </span>
+      <Input
+        accent="amber"
+        value={comment}
+        onChange={(e) => setComment(e.target.value)}
+        aria-label={`Comment as ${actor?.name || meId}`}
+        title="Optional. The requester sees it as the reason on a rejection."
+        placeholder={`Comment as ${String(actor?.name || meId).split(' ')[0]} (optional)`}
+        className="flex-1 min-w-0"
+      />
+      <DelegatePicker request={request} directory={directory} meId={meId} onPick={onDelegate} />
+      <Button variant="soft" accent="red" icon={X} className="flex-shrink-0" onClick={() => onSubmit('rejected')}>Reject</Button>
+      <Button variant="solid" accent="emerald" icon={Check} className="flex-shrink-0" onClick={() => onSubmit('approved')}>Approve</Button>
+    </div>
   );
 }
 
-/* ------------------------------------------------------------------ *
- * Delegation
- * ------------------------------------------------------------------ */
-
-function DelegateModal({ open, request, directory, meId, onClose, onPick }) {
+/**
+ * Delegate — a people picker that opens IN the card.
+ *
+ * It was a second dialog. Dialogs are portalled to <body>, so a press on a
+ * person in it was a press outside the approval card, which closed on
+ * mousedown and took the picker with it before the click landed (audit
+ * 2026-11-27, fault 5). The dismiss stack has since made a second dialog safe;
+ * this simply does not need one. The menu opens upward because its trigger is
+ * in the footer, where a downward menu would fall outside the card.
+ */
+function DelegatePicker({ request, directory, meId, onPick }) {
   const { t } = useTheme();
+  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  if (!open) return null;
 
   const stage = request.stages[request.currentStage];
   const already = new Set(stage?.approverIds || []);
   const q = query.trim().toLowerCase();
-  const people = directory
+  const people = (directory || [])
     .filter(p => !already.has(p.id))
     .filter(p => !q || `${p.name} ${p.title || ''} ${p.department || ''}`.toLowerCase().includes(q));
 
+  const close = () => { setOpen(false); setQuery(''); };
+
   return (
-    <Modal
-      open
-      onClose={onClose}
-      accent="violet"
-      size="modalSm"
-      z={LAYOUT.zNestedModal}
-      icon={UserPlus}
-      title="Delegate this decision"
-      subtitle={stage?.name}
-      footer={<><span /><Button variant="outline" onClick={onClose}>Cancel</Button></>}
-    >
-      <div className="space-y-3">
-        <SearchInput value={query} onChange={setQuery} placeholder="Search the directory…" accent="violet" />
-        <div className="space-y-1 max-h-72 overflow-auto">
+    <div className="relative flex-shrink-0">
+      <Button variant="outline" icon={UserPlus} aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(o => !o)}>
+        Delegate
+      </Button>
+      <Menu open={open} onClose={close} side="top" align="right" width="w-80">
+        <MenuLabel>{`Delegate “${stage?.name || 'this stage'}” to`}</MenuLabel>
+        <div className="px-2 pb-1.5">
+          <SearchInput value={query} onChange={setQuery} placeholder="Search the directory…" accent="violet" />
+        </div>
+        <div className="max-h-56 overflow-auto">
           {people.length === 0 && (
-            <p className={cx('text-sm text-center py-6', t.textMuted)}>Nobody matches “{query}”.</p>
+            <p className={cx('text-xs text-center px-3 py-4', t.textMuted)}>
+              {q ? `Nobody matches “${query}”.` : 'Everyone in the directory is already on this stage.'}
+            </p>
           )}
           {people.map(p => (
-            <button
+            <MenuItem
               key={p.id}
-              onClick={() => onPick(p.id)}
-              className={cx('w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-left', t.bgHover)}
-            >
-              <Avatar name={p.name} size="md" />
-              <span className="flex-1 min-w-0">
-                <span className={cx('text-sm block truncate', t.text)}>{p.name}{p.id === meId ? ' (you)' : ''}</span>
-                <span className={cx('text-[11px] block truncate', t.textMuted)}>{p.title || 'Employee'} · {p.department || '—'}</span>
-              </span>
-              <UserPlus size={ICON.base} className={t.textMuted} />
-            </button>
+              icon={UserPlus}
+              accent="violet"
+              label={`${p.name}${p.id === meId ? ' (you)' : ''}`}
+              hint={`${p.title || 'Employee'} · ${p.department || '—'}`}
+              onClick={() => { onPick(p.id); close(); }}
+            />
           ))}
         </div>
-      </div>
-    </Modal>
+      </Menu>
+    </div>
   );
+}
+
+/* ================================================================== *
+ * The old address
+ *
+ * `#/approvals`, `#/approvals/<lens>`, `#/approvals/<lens>/<id>`,
+ * `#/approvals/request/<id>` and `#/approvals/<id>` were all in use — the last
+ * three by search, Changes, the activity feed and the desk itself, for one and
+ * the same card. They all land on the one inbox now, with the card open when
+ * the address named a request. `replace`, so Back does not walk into the old
+ * address and bounce forward again.
+ * ================================================================== */
+
+export default function Approvals({ route }) {
+  const sub = route?.sub || null;
+  const third = route?.id || null;
+  const carried = route?.params?.card || null;
+
+  useEffect(() => {
+    const names = LENS_VALUES.includes(sub) || sub === 'request';
+    const id = third || (names ? null : sub) || null;
+    if (LENS_VALUES.includes(sub)) arrivingView = sub;
+    const card = id ? `approval:${id}` : carried;
+    window.location.replace(`#/workspace/approvals${card ? `?card=${card}` : ''}`);
+  }, [sub, third, carried]);
+
+  return null;
 }
