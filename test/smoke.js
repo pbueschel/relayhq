@@ -686,6 +686,40 @@ for (const f of files) {
     'every module view opens with the shared header');
 }
 
+/* THE LIBRARY'S TWO ATOMS ARE CARDS (audit 2026-11-27 R5/R7; plan.md W15.2, W15.4).
+ *
+ * Knowledge and Forms shipped as full pages in the 08-27 build because the
+ * record rule was prose. They are cards now — the two most reused in the
+ * product — and these are the ways they would quietly stop being that: an
+ * export the card registry names going missing, a record drawn as a page again,
+ * a link that leaves the module instead of opening a card, a card the frame
+ * cannot give a back link to. `navigate('portal')` is the one exit they keep:
+ * "Preview in portal" exists to go there. */
+{
+  const srcOf = (name) => stripComments(files.find(f => f.rel === `src/views/${name}`)?.text || '');
+  const knowledgeSrc = srcOf('Knowledge.jsx');
+  for (const [name, src, panel, cards] of [
+    ['Knowledge.jsx', knowledgeSrc, 'KnowledgePanel', ['KnowledgeCard']],
+    ['Forms.jsx', srcOf('Forms.jsx'), 'FormsPanel', ['RequestFormCard', 'PortalFormCard']],
+  ]) {
+    for (const n of [panel, ...cards]) {
+      ok(`${name} exports ${n}`, new RegExp(`export function ${n}\\(`).test(src));
+    }
+    ok(`${name} draws no record as a page`, !/<(PageHeader|Breadcrumbs)\b/.test(src));
+    const away = [...src.matchAll(/navigate\('([a-z]+)'/g)].map(m => m[1]).filter(sec => sec !== 'portal');
+    ok(`${name} opens records as cards, never by leaving for another module`, away.length === 0, away.join(' '));
+    ok(`${name} marks each record card for the frame's back link`,
+      (src.match(/<Modal\s+record\b/g) || []).length === cards.length);
+  }
+  /* W9.5: prerequisites belong to a lesson's placement in a course. The atom's
+   * own field was read by no gate, so the atom card must not offer it again. */
+  ok('the atom card offers no prerequisites control',
+    !/Prerequisites/.test(knowledgeSrc) && !/prerequisiteIds:\s*\[\s*\.\.\./.test(knowledgeSrc));
+  /* decisions 2026-08-23: the shipped guide carousel is reused, not redrawn. */
+  ok('the atom card reads a guide in the portal\'s own carousel',
+    /m\.CarouselViewer/.test(knowledgeSrc) && /export function CarouselViewer\(/.test(srcOf('Portal.jsx')));
+}
+
 /* ------------------------------------------------------------------ *
  * GUARD — a frozen approval can answer its own policy.
  *

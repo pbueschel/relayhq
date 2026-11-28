@@ -1,37 +1,50 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FileText, FileQuestion, Plus, Trash2, Edit3, Check, ArrowUp, ArrowDown,
-  ChevronDown, ChevronRight, Eye, ExternalLink, Inbox, Stamp,
+  ChevronDown, Eye, Inbox, Stamp, Lock, Pencil, Circle, ShoppingBag, BookOpen,
   AlertTriangle, GitBranch, Globe, Building2, Users, Layers, Type, AlignLeft,
   List, ListChecks, CheckSquare, Mail, Phone, Calendar, Hash, DollarSign,
-  Paperclip, User, Server, Folder, Settings2, Send, Filter,
+  Paperclip, User, Server, Folder, Send, Filter, Share2, Library as LibraryIcon,
 } from 'lucide-react';
 import {
-  useTheme, cx, DENSITY, ICON,
-  Button, IconButton, IconTile, Chip, ChipGroup, StatusPill, EntityTag,
-  EmptyState, Card, Panel, Section, GroupLabel, ListRow, Banner, Divider,
-  Field, Input, Textarea, Select, Checkbox, Toggle, TileGroup,
-  Modal, ConfirmDelete,
-  LensBar, PageHeader, PageBody, Breadcrumbs,
+  useTheme, cx, DENSITY, ICON, entityHue,
+  Button, IconButton, IconTile, Chip, ChipGroup, Avatar,
+  EmptyState, Card, Section, GroupLabel, ListRow, Banner, Divider,
+  Field, Input, Textarea, Select, Checkbox, Toggle,
+  Modal, ConfirmDelete, Menu, MenuLabel, StatusPill,
+  ViewSwitcher, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
 import { useStore, patchIn, addTo, removeFrom, uid, nowISO } from '@/store/store.js';
-import { navigate } from '@/lib/router.js';
-import { OPERATORS, operatorLabel, evaluateRow, summarize } from '@/lib/conditions.js';
-import { describeApprover } from '@/lib/approvals.js';
+import { navigate, openCard, useCard } from '@/lib/router.js';
+import { OPERATORS, operatorLabel, evaluateRow } from '@/lib/conditions.js';
 import { Q } from '@/store/seed/ids.js';
+import { CardMissing } from '@/cards/CardHost.jsx';
+import {
+  CardStrip, CardBlock, LinkChip, LinkChipList, Facts, TilePicker, ListPicker, joinDots, shortDate,
+} from '@/components/AtomCardParts.jsx';
 
 /**
- * Forms — portal entry points, and the subform builder behind them.
+ * Forms — the Library's second panel, and the two cards behind it.
  *
- * TWO RECORDS, ONE SCREEN:
- *   FORM     a published portal entry point, scoped to products and an audience.
- *   SUBFORM  the actual request intake: fields, routing, approval policy.
+ * TWO RECORDS:
+ *   REQUEST FORM (`subforms`)  the intake itself: fields, conditional display,
+ *                              where a submission goes and who approves it. It
+ *                              is the second ATOM — a catalog item and a service
+ *                              item cite it by id and never copy it (Rule 0).
+ *   PORTAL (`forms`)           a published entry point — Employee Help Centre,
+ *                              Technology, Storefront Support — scoped to
+ *                              products and an audience.
  *
- * The differentiator is that a catalog item carries SEVERAL subforms — "Report a
- * problem" and "Request access" are different intakes on the same item and land
- * in different queues. So the builder, not the form list, is the centre of
- * gravity here.
+ * WHAT THIS FILE EXPORTS (audit 2026-11-27, R5 / R7; plan.md W15.4)
+ *   FormsPanel       the page Library mounts at #/library/forms — request forms,
+ *                    with the portals one view control away.
+ *   RequestFormCard  THE request form, as a pop-up card over whatever page named
+ *                    it: the builder, a live preview, and — what the builder
+ *                    never had — every catalog item, service and portal that
+ *                    uses it, each a link.
+ *   PortalFormCard   a portal, opened by its row.
+ *   default          the old #/forms addresses, redirected.
  *
  * Conditional display reuses lib/conditions.js — the same evaluator that runs
  * business rules, approval policies and automation IF-nodes. A form field's
@@ -41,7 +54,7 @@ import { Q } from '@/store/seed/ids.js';
  */
 
 /* ==================================================================== *
- * Field type registry — icon and accent per type, used by the rail, the
+ * Field type registry — icon and accent per type, used by the add menu, the
  * field cards and the preview so a type reads the same in all three.
  * ==================================================================== */
 
@@ -81,48 +94,15 @@ function audienceMeta(value) {
   return AUDIENCE_BY[value] || AUDIENCE_BY.internal;
 }
 
-/**
- * The lens: which of the module's two record types is on screen. It is carried
- * in the route because the builder deep-links back into the request-form list.
- */
-const LENSES = [
-  { value: 'portal',   label: 'Portal forms',  icon: FileText,     accent: 'purple', scopeNoun: 'forms' },
-  { value: 'requests', label: 'Request forms', icon: FileQuestion, accent: 'purple', scopeNoun: 'request forms' },
+/* What a submission BECOMES. The designator lives on the request form
+ * (src/store/schema.js) and the desk reads it — the builder never showed it. */
+const RAISES = [
+  { value: 'incident',        label: 'An incident',       icon: Inbox,       accent: 'rose', hint: 'Something is broken' },
+  { value: 'service_request', label: 'A service request', icon: ShoppingBag, accent: 'teal', hint: 'Something is wanted' },
 ];
+const raisesMeta = (value) => RAISES.find(r => r.value === value) || null;
 
-/**
- * ONE ROW MODEL over the two record types, so a single filter set narrows both.
- *
- * A portal form has no destination queue at all, so its routing value is null
- * and a routing filter never matches it — the same rule the workspace applies to
- * a task with no queue. "Published" is shared: an unpublished form and a closed
- * intake are the same fact, because neither is reachable from the portal.
- */
-function formItem(form) {
-  return {
-    kind: 'portal',
-    id: form.id,
-    record: form,
-    audience: form.audience || 'internal',
-    published: form.published ? 'published' : 'draft',
-    routing: null,
-    searchText: [form.name, form.description, form.headline, form.subhead, form.slug]
-      .filter(Boolean).join(' ').toLowerCase(),
-  };
-}
-
-function subformItem(sf) {
-  return {
-    kind: 'requests',
-    id: sf.id,
-    record: sf,
-    audience: sf.audience || 'internal',
-    published: sf.enabled === false ? 'draft' : 'published',
-    routing: sf.routing?.queueId ? 'routed' : 'general',
-    searchText: [sf.name, sf.description, ...(sf.fields || []).map(f => f.label)]
-      .filter(Boolean).join(' ').toLowerCase(),
-  };
-}
+const NO_QUEUE = '__none';
 
 /* ==================================================================== *
  * Conditional display
@@ -188,864 +168,6 @@ function visibleFields(fields = [], answers = {}) {
   return out;
 }
 
-/* ==================================================================== *
- * Catalog helpers — forms scope to products, so we read names out of the
- * catalog rather than restating them here.
- * ==================================================================== */
-
-function findNode(nodes, id) {
-  for (const n of nodes || []) {
-    if (n.id === id) return n;
-    const hit = findNode(n.children, id);
-    if (hit) return hit;
-  }
-  return null;
-}
-
-function collectSubformIds(node, out = []) {
-  if (!node) return out;
-  for (const id of node.subformIds || []) out.push(id);
-  for (const child of node.children || []) collectSubformIds(child, out);
-  return out;
-}
-
-/** Fall back to a readable label so a half-built catalog never shows a raw id. */
-function humanizeId(id) {
-  return String(id).replace(/^cat-p-/, '').replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-}
-
-function productName(catalog, id) {
-  return findNode(catalog, id)?.name || humanizeId(id);
-}
-
-function queueName(queues, id) {
-  return (queues || []).find(q => q.id === id)?.name || null;
-}
-
-function fmtDate(iso) {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-}
-
-/* ==================================================================== *
- * The view
- * ==================================================================== */
-
-export default function Forms({ route }) {
-  const { forms, subforms, catalog, queues, policies, directory, assets } = useStore(s => ({
-    forms: s.forms || [],
-    subforms: s.subforms || [],
-    catalog: s.catalog || [],
-    queues: s.queues || [],
-    policies: s.approvalPolicies || [],
-    directory: s.directory || [],
-    assets: s.assets || [],
-  }));
-
-  const lens = route?.sub === 'requests' ? 'requests' : 'portal';
-  const openSubform = lens === 'requests' && route?.id
-    ? subforms.find(s => s.id === route.id) || null
-    : null;
-
-  const [editingForm, setEditingForm] = useState(null);
-  const [deletingForm, setDeletingForm] = useState(null);
-
-  /* One header state: the multi-select filter values and the in-page query.
-   * There is no tray flag any more — the filter bar is always on screen, so a
-   * filter can never be on while its control is hidden. */
-  const [query, setQuery] = useState('');
-  const [filters, setFilters] = useState({});
-
-  const products = useMemo(() => (catalog || []).filter(n => n.type === 'product'), [catalog]);
-
-  const items = useMemo(
-    () => [...forms.map(formItem), ...subforms.map(subformItem)],
-    [forms, subforms],
-  );
-
-  /* Everything except the lens — so the lens counts reflect the other filters. */
-  const preLens = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return items.filter(it => {
-      if (!passes(filters.audience, it.audience)) return false;
-      if (!passes(filters.published, it.published)) return false;
-      if (!passes(filters.routing, it.routing)) return false;
-      // Search layers ON TOP of the filters rather than replacing them.
-      if (needle && !it.searchText.includes(needle)) return false;
-      return true;
-    });
-  }, [items, filters, query]);
-
-  const visible = useMemo(() => preLens.filter(it => it.kind === lens), [preLens, lens]);
-
-  /* Counts are computed over BOTH collections whole, not the filtered view, so
-   * an option tells you how many records exist rather than how many survive the
-   * filters already set — the latter reads as options vanishing as you work. */
-  const FILTER_DEFS = useMemo(() => {
-    const byAudience = optionCounts(items, it => it.audience);
-    const byPublished = optionCounts(items, it => it.published);
-    const byRouting = optionCounts(items, it => it.routing);
-    return [
-      {
-        id: 'audience', label: 'Audience', icon: Users,
-        options: AUDIENCES.map(a => ({ value: a.value, label: a.label, count: byAudience.get(a.value) || 0 })),
-      },
-      {
-        id: 'published', label: 'Published', icon: Eye,
-        options: [
-          { value: 'published', label: 'Published', count: byPublished.get('published') || 0 },
-          { value: 'draft',     label: 'Draft',     count: byPublished.get('draft') || 0 },
-        ],
-      },
-      {
-        id: 'routing', label: 'Routing', icon: Inbox,
-        options: [
-          { value: 'routed',  label: 'Routed to a queue', count: byRouting.get('routed') || 0 },
-          { value: 'general', label: 'Falls to General',  count: byRouting.get('general') || 0 },
-        ],
-      },
-    ];
-  }, [items]);
-
-  /* ---- the builder takes the whole screen ---- */
-  if (openSubform) {
-    return (
-      <Builder
-        key={openSubform.id}
-        subform={openSubform}
-        queues={queues}
-        policies={policies}
-        directory={directory}
-        assets={assets}
-      />
-    );
-  }
-
-  const clearFilters = () => { setFilters({}); setQuery(''); };
-
-  const lensItems = LENSES.map(l => ({ ...l, count: preLens.filter(it => it.kind === l.value).length }));
-  const activeLens = LENSES.find(l => l.value === lens) || LENSES[0];
-  const lensCount = lensItems.find(l => l.value === lens)?.count ?? 0;
-  const shown = visible.map(it => it.record);
-
-  /* The subtitle counts against the LENS's population, not both collections
-   * added together: the two record types are never on screen at once, so
-   * "4 of 42 shown" would compare what you can see to a number you cannot. */
-  const lensTotal = lens === 'portal' ? forms.length : subforms.length;
-
-  const unrouted = subforms.filter(sf => !sf.routing?.queueId).length;
-
-  const createForm = () => setEditingForm({
-    id: uid('form'), name: '', description: '', headline: '', subhead: '',
-    audience: 'internal', productIds: [], published: false, slug: '',
-    requireSignIn: true, showKnowledge: true, submissions30d: 0,
-    updatedAt: nowISO(), __new: true,
-  });
-
-  const createSubform = () => {
-    const sf = {
-      id: uid('sf'),
-      name: 'Untitled request form',
-      description: '',
-      audience: 'internal',
-      routing: {},
-      fields: [],
-      submitLabel: 'Submit request',
-      confirmation: '',
-      updatedAt: nowISO(),
-      submissions30d: 0,
-      enabled: true,
-    };
-    addTo('subforms', sf);
-    navigate('forms', 'requests', sf.id);
-  };
-
-  return (
-    <div className="flex-1 flex flex-col overflow-hidden">
-      <ModuleHeader
-        icon={FileText}
-        module="forms"
-        accent="purple"
-        title="Forms"
-        /* The subtitle always tells the truth about what is on screen: the
-         * resting label when nothing narrows the module, "9 of 22 shown" when
-         * the lens or a filter does. */
-        subtitle={subsetLabel(
-          visible.length,
-          lensTotal,
-          'Portal forms and request intakes',
-        )}
-        primary={lens === 'portal'
-          ? <Button variant="grad" module="forms" icon={Plus} onClick={createForm}>New form</Button>
-          : <Button variant="grad" module="forms" icon={Plus} onClick={createSubform}>New request form</Button>}
-        actions={<Button variant="outline" icon={ExternalLink} onClick={() => navigate('portal')}>Open portal</Button>}
-        /* The lens is centred in row 1, between the module identity and the
-         * primary action, so it holds still while either of them changes width. */
-        nav={
-          <LensBar
-            items={lensItems}
-            value={lens}
-            onChange={(v) => navigate('forms', v === 'requests' ? 'requests' : 'portal')}
-            inline
-          />
-        }
-        filterBar={
-          <FilterBar
-            accent="purple"
-            filters={FILTER_DEFS}
-            value={filters}
-            onChange={setFilters}
-            onClearAll={clearFilters}
-            search={
-              <ScopedSearch
-                value={query}
-                onChange={setQuery}
-                /* Names its own scope, so it can never be mistaken for the global
-                 * field in the bar above: "Search 4 forms…" becomes
-                 * "Search 18 request forms…" when the lens moves. */
-                scope={`${lensCount} ${activeLens.scopeNoun}`}
-                accent="purple"
-              />
-            }
-          />
-        }
-      />
-
-      <PageBody width="max-w-6xl">
-        {lens === 'portal' ? (
-          <PortalForms
-            forms={shown}
-            total={forms.length}
-            subforms={subforms}
-            catalog={catalog}
-            onEdit={setEditingForm}
-            onDelete={setDeletingForm}
-            onCreate={createForm}
-          />
-        ) : (
-          <RequestForms
-            subforms={shown}
-            total={subforms.length}
-            queues={queues}
-            policies={policies}
-            unrouted={unrouted}
-            onCreate={createSubform}
-          />
-        )}
-      </PageBody>
-
-      <FormEditor
-        form={editingForm}
-        products={products}
-        onClose={() => setEditingForm(null)}
-      />
-
-      <ConfirmDelete
-        open={!!deletingForm}
-        name={deletingForm?.name || ''}
-        kind="form"
-        cascadeNote="The portal entry point disappears. The request forms behind it are not deleted."
-        onCancel={() => setDeletingForm(null)}
-        onConfirm={() => { removeFrom('forms', deletingForm.id); setDeletingForm(null); }}
-      />
-    </div>
-  );
-}
-
-/* ==================================================================== *
- * Portal forms
- * ==================================================================== */
-
-function PortalForms({ forms, total, subforms, catalog, onEdit, onDelete, onCreate }) {
-  if (!total) {
-    return (
-      <EmptyState
-        icon={FileText}
-        title="No portal forms yet"
-        action={<Button variant="grad" module="forms" icon={Plus} onClick={onCreate}>New form</Button>}
-      />
-    );
-  }
-
-  return (
-    <div className="space-y-4">
-      {forms.length === 0 ? (
-        <EmptyState
-          icon={Filter}
-          title="Nothing matches those filters"
-        />
-      ) : (
-        <div className={DENSITY.rowGap}>
-          {forms.map(form => (
-            <FormCard
-              key={form.id}
-              form={form}
-              subforms={subforms}
-              catalog={catalog}
-              onEdit={() => onEdit(form)}
-              onDelete={() => onDelete(form)}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function FormCard({ form, subforms, catalog, onEdit, onDelete }) {
-  const { t, a } = useTheme();
-  const c = a('purple');
-  const aud = audienceMeta(form.audience);
-
-  const reachable = useMemo(() => {
-    const ids = new Set();
-    for (const pid of form.productIds || []) {
-      for (const sid of collectSubformIds(findNode(catalog, pid))) ids.add(sid);
-    }
-    return subforms.filter(sf => ids.has(sf.id));
-  }, [form.productIds, catalog, subforms]);
-
-  return (
-    <Card className={cx(DENSITY.cardPad, 'space-y-3')}>
-      <div className="flex items-start gap-3">
-        <span className={cx('w-1 self-stretch min-h-10 rounded-full flex-shrink-0', c.rail)} />
-        <IconTile icon={FileText} accent="purple" size="lg" />
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h4 className={cx('font-medium truncate', t.text)}>{form.name}</h4>
-            <StatusPill status={form.published ? 'published' : 'draft'} />
-            <Chip accent={aud.accent} icon={aud.icon}>{aud.label}</Chip>
-            {form.slug && <code className={cx('text-[11px] font-mono', t.textMuted)}>/{form.slug}</code>}
-          </div>
-          <p className={cx('text-xs mt-0.5', t.textSecondary)}>{form.description}</p>
-        </div>
-        <div className="flex items-center gap-1 flex-shrink-0">
-          <Button
-            variant="soft" accent="purple" size="sm" icon={Eye}
-            onClick={() => navigate('portal', null, null, { form: form.id })}
-          >
-            Preview in portal
-          </Button>
-          <IconButton icon={Edit3} label="Edit form" onClick={onEdit} />
-          <IconButton icon={Trash2} label="Delete form" accent="red" onClick={onDelete} />
-        </div>
-      </div>
-
-      <div className={cx('grid gap-3 pl-4 sm:grid-cols-2')}>
-        <div className="min-w-0">
-          <GroupLabel>Products in scope</GroupLabel>
-          <div className="mt-1.5">
-            <ChipGroup
-              accent="amber"
-              icon={Folder}
-              max={4}
-              items={form.productIds || []}
-              render={(id) => productName(catalog, id)}
-              empty={<span className={cx('text-xs', t.textMuted)}>Nothing scoped.</span>}
-            />
-          </div>
-        </div>
-        <div className="min-w-0">
-          <GroupLabel>Request forms reachable</GroupLabel>
-          <div className="mt-1.5">
-            <ChipGroup
-              accent="purple"
-              icon={FileQuestion}
-              max={3}
-              items={reachable}
-              render={(sf) => sf.name}
-              empty={<span className={cx('text-xs', t.textMuted)}>None yet.</span>}
-            />
-          </div>
-        </div>
-      </div>
-
-      <div className={cx('flex items-center gap-3 pl-4 text-[11px]', t.textMuted)}>
-        <span>Updated {fmtDate(form.updatedAt)}</span>
-        <Divider vertical className="h-3" />
-        <span className="tabular-nums">{form.submissions30d ?? 0} submissions in 30 days</span>
-        <Divider vertical className="h-3" />
-        <span>{form.requireSignIn ? 'Sign-in required' : 'Open to anyone with the link'}</span>
-        {form.showKnowledge && <><Divider vertical className="h-3" /><span>Deflects with knowledge first</span></>}
-      </div>
-    </Card>
-  );
-}
-
-/* ==================================================================== *
- * Form editor
- * ==================================================================== */
-
-/**
- * Wrapper so the draft state is seeded by remount rather than by an effect.
- * `key` on the inner component is the whole mechanism — no reset-on-prop
- * gymnastics, and no chance of editing form B with form A's draft.
- */
-function FormEditor({ form, products, onClose }) {
-  if (!form) return null;
-  return <FormEditorBody key={form.id} form={form} products={products} onClose={onClose} />;
-}
-
-function FormEditorBody({ form, products, onClose }) {
-  const { t, a } = useTheme();
-  // Local draft: a half-typed name should not hit the store on every keystroke.
-  const [draft, setDraft] = useState(() => ({ ...form }));
-
-  const set = (patch) => setDraft(d => ({ ...d, ...patch }));
-  const toggleProduct = (id) => set({
-    productIds: (draft.productIds || []).includes(id)
-      ? draft.productIds.filter(p => p !== id)
-      : [...(draft.productIds || []), id],
-  });
-
-  const save = () => {
-    const record = {
-      ...draft,
-      name: draft.name.trim() || 'Untitled form',
-      slug: (draft.slug || '').trim(),
-      updatedAt: nowISO(),
-    };
-    delete record.__new;
-    if (form.__new) addTo('forms', record);
-    else patchIn('forms', form.id, record);
-    onClose();
-  };
-
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      accent="purple"
-      size="modalLg"
-      icon={FileText}
-      title={form.__new ? 'New portal form' : draft.name || 'Form'}
-      footer={
-        <>
-          <Toggle
-            checked={!!draft.published}
-            onChange={(v) => set({ published: v })}
-            label={draft.published ? 'Published to the portal' : 'Draft — not visible in the portal'}
-          />
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button variant="grad" module="forms" icon={Check} onClick={save}>Save form</Button>
-          </div>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        <div className="grid sm:grid-cols-3 gap-3">
-          <Field label="Form name" required className="sm:col-span-2">
-            <Input
-              autoFocus
-              value={draft.name}
-              onChange={(e) => set({ name: e.target.value })}
-              placeholder="e.g. Employee Help Centre"
-            />
-          </Field>
-          <Field label="Portal path" hint="Where it lives under the portal.">
-            <Input value={draft.slug || ''} onChange={(e) => set({ slug: e.target.value })} placeholder="help" />
-          </Field>
-        </div>
-
-        <Field label="Description" hint="Shown to admins in this list, not to visitors.">
-          <Textarea
-            rows={2}
-            value={draft.description || ''}
-            onChange={(e) => set({ description: e.target.value })}
-            placeholder="What this entry point is for, and who it serves."
-          />
-        </Field>
-
-        <div className="grid sm:grid-cols-2 gap-3">
-          <Field label="Headline visitors see">
-            <Input value={draft.headline || ''} onChange={(e) => set({ headline: e.target.value })} placeholder="How can we help?" />
-          </Field>
-          <Field label="Supporting line">
-            <Input value={draft.subhead || ''} onChange={(e) => set({ subhead: e.target.value })} placeholder="Search first — most answers are already written down." />
-          </Field>
-        </div>
-
-        <Field label="Audience">
-          <TileGroup
-            value={draft.audience}
-            onChange={(v) => set({ audience: v })}
-            columns={3}
-            options={AUDIENCES}
-          />
-        </Field>
-
-        <div>
-          <div className="flex items-end justify-between gap-3 mb-1.5">
-            <GroupLabel>Products in scope</GroupLabel>
-            <span className={cx('text-[11px]', t.textMuted)}>
-              {(draft.productIds || []).length} of {products.length} selected
-            </span>
-          </div>
-          {products.length === 0 ? (
-            <Banner accent="amber" icon={AlertTriangle}>
-              No products in the catalog yet. Add them under
-              <strong className={t.text}> Products &amp; Services</strong> first.
-            </Banner>
-          ) : (
-            <div className="grid sm:grid-cols-2 gap-1.5">
-              {products.map(p => {
-                const on = (draft.productIds || []).includes(p.id);
-                return (
-                  <div
-                    key={p.id}
-                    className={cx('flex items-center gap-2.5 rounded-lg border transition-colors',
-                      DENSITY.rowPad,
-                      on ? cx(a('amber').borderStrong, t.bgCard) : cx(t.bgCard, t.borderLight))}
-                  >
-                    <Folder size={ICON.base} className={cx('flex-shrink-0', on ? a('amber').fg : t.textMuted)} />
-                    <Checkbox
-                      accent="amber"
-                      className="flex-1 min-w-0"
-                      checked={on}
-                      onChange={() => toggleProduct(p.id)}
-                      label={p.name}
-                      hint={p.description}
-                    />
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        <div className="grid sm:grid-cols-2 gap-3">
-          <Card className={cx(DENSITY.cardPad)}>
-            <Checkbox
-              label="Require sign-in"
-              hint="Off means anyone with the link can raise a request."
-              checked={!!draft.requireSignIn}
-              onChange={(v) => set({ requireSignIn: v })}
-            />
-          </Card>
-          <Card className={cx(DENSITY.cardPad)}>
-            <Checkbox
-              label="Show knowledge before the form"
-              hint="Articles for the chosen item appear above the intake."
-              checked={!!draft.showKnowledge}
-              onChange={(v) => set({ showKnowledge: v })}
-            />
-          </Card>
-        </div>
-
-        {!draft.published && (
-          <Banner accent="amber" icon={AlertTriangle}>
-            This form is a <strong className={t.text}>draft</strong>. It will not appear in the portal.
-          </Banner>
-        )}
-      </div>
-    </Modal>
-  );
-}
-
-/* ==================================================================== *
- * Request forms (subforms) list — grouped by where they land, because
- * the destination is the thing an admin is usually checking.
- * ==================================================================== */
-
-function RequestForms({ subforms, total, queues, policies, unrouted, onCreate }) {
-  if (!total) {
-    return (
-      <EmptyState
-        icon={FileQuestion}
-        title="No request forms yet"
-        action={<Button variant="grad" module="forms" icon={Plus} onClick={onCreate}>New request form</Button>}
-      />
-    );
-  }
-
-  const groups = [];
-  const byQueue = new Map();
-  for (const sf of subforms) {
-    const key = sf.routing?.queueId || '__none';
-    if (!byQueue.has(key)) byQueue.set(key, []);
-    byQueue.get(key).push(sf);
-  }
-  for (const [key, list] of byQueue) {
-    groups.push({
-      key,
-      label: key === '__none' ? 'Unrouted — falls to the General queue' : (queueName(queues, key) || 'Unknown queue'),
-      list,
-    });
-  }
-  groups.sort((x, y) => (x.key === '__none' ? -1 : y.key === '__none' ? 1 : x.label.localeCompare(y.label)));
-
-  return (
-    <div className="space-y-4">
-      {unrouted > 0 && (
-        <Banner
-          accent="amber"
-          icon={AlertTriangle}
-          title={`${unrouted} request form${unrouted === 1 ? '' : 's'} have no destination`}
-        />
-      )}
-
-      {subforms.length === 0 ? (
-        <EmptyState
-          icon={Filter}
-          title="Nothing matches those filters"
-        />
-      ) : (
-        groups.map(group => (
-          <Section key={group.key} title={group.label} hint={`${group.list.length} intake${group.list.length === 1 ? '' : 's'}`}>
-            <div className={DENSITY.rowGap}>
-              {group.list.map(sf => (
-                <SubformRow key={sf.id} subform={sf} queues={queues} policies={policies} />
-              ))}
-            </div>
-          </Section>
-        ))
-      )}
-    </div>
-  );
-}
-
-function SubformRow({ subform, queues, policies }) {
-  const { t } = useTheme();
-  const aud = audienceMeta(subform.audience);
-  const policy = policies.find(p => p.id === subform.approvalPolicyId) || null;
-  const conditional = (subform.fields || []).filter(f => f.showIf?.fieldId);
-  const required = (subform.fields || []).filter(f => f.required).length;
-
-  return (
-    <ListRow
-      accent="purple"
-      icon={FileQuestion}
-      title={subform.name}
-      subtitle={subform.description}
-      onClick={() => navigate('forms', 'requests', subform.id)}
-      meta={
-        <>
-          <span className={cx('text-[11px] tabular-nums', t.textMuted)}>
-            {(subform.fields || []).length} fields · {required} required
-          </span>
-          {subform.enabled === false && <StatusPill status="closed" />}
-          {/* Chips carry VALUES: the conditional fields are named, not counted. */}
-          <ChipGroup
-            accent="violet"
-            icon={GitBranch}
-            max={1}
-            items={conditional}
-            render={(f) => f.label || 'Untitled field'}
-          />
-          {policy && <Chip accent="amber" icon={Stamp} title={policy.description || policy.name}>{policy.name}</Chip>}
-          {subform.routing?.queueId
-            ? <Chip accent="gray" icon={Inbox}>{queueName(queues, subform.routing.queueId) || 'Unknown queue'}</Chip>
-            : <Chip accent="amber" icon={AlertTriangle}>General (default)</Chip>}
-          <Chip accent={aud.accent} icon={aud.icon}>{aud.label}</Chip>
-        </>
-      }
-      actions={<IconButton icon={ChevronRight} label="Open builder" />}
-    />
-  );
-}
-
-/* ==================================================================== *
- * THE SUBFORM BUILDER
- *
- * Left rail of field types, centre canvas of fields, right pane of live
- * preview. Everything writes straight to the store, so the preview on the
- * right is rendering the same record the catalog and the portal will read.
- * ==================================================================== */
-
-function Builder({ subform, queues, policies, directory, assets }) {
-  const { t } = useTheme();
-  const [expanded, setExpanded] = useState(null);
-  const [settings, setSettings] = useState(false);
-  const [confirming, setConfirming] = useState(null);   // 'subform' | a field
-  const [notice, setNotice] = useState(null);
-  const [answers, setAnswers] = useState({});
-  const [submitted, setSubmitted] = useState(false);
-
-  const fields = subform.fields || [];
-  const policy = policies.find(p => p.id === subform.approvalPolicyId) || null;
-  const aud = audienceMeta(subform.audience);
-
-  const patch = (p) => patchIn('subforms', subform.id, { ...p, updatedAt: nowISO() });
-  const setFields = (next) => patch({ fields: next });
-
-  const addField = (type) => {
-    const meta = typeMeta(type);
-    const f = {
-      id: uid('fld'),
-      type,
-      label: `Untitled ${meta.label.toLowerCase()} field`,
-      required: false,
-      ...(hasOptions(type) ? { options: ['First option', 'Second option'] } : {}),
-    };
-    setFields([...fields, f]);
-    setExpanded(f.id);
-  };
-
-  const patchField = (id, p) => setFields(fields.map(f => (f.id === id ? { ...f, ...p } : f)));
-
-  const moveField = (index, delta) => {
-    const next = [...fields];
-    const target = index + delta;
-    if (target < 0 || target >= next.length) return;
-    [next[index], next[target]] = [next[target], next[index]];
-    // A condition may only point backwards. Moving a field past its source
-    // would create a forward reference, so the condition is dropped — and the
-    // drop is announced, never silent.
-    const { fields: cleaned, dropped } = dropForwardConditions(next);
-    setFields(cleaned);
-    setNotice(dropped.length
-      ? `Reordering removed the condition on ${dropped.map(l => `“${l}”`).join(' and ')}.`
-      : null);
-  };
-
-  const deleteField = (field) => {
-    const dependents = fields.filter(f => f.showIf?.fieldId === field.id);
-    if (dependents.length && confirming !== field) { setConfirming(field); return; }
-    setFields(fields
-      .filter(f => f.id !== field.id)
-      .map(f => (f.showIf?.fieldId === field.id ? { ...f, showIf: undefined } : f)));
-    setConfirming(null);
-    if (expanded === field.id) setExpanded(null);
-  };
-
-  const visible = visibleFields(fields, answers);
-  const missing = visible.filter(f => f.required && isBlank(answers[f.id]));
-
-  return (
-    <div className="flex-1 flex flex-col overflow-hidden">
-      <PageHeader
-        icon={FileQuestion}
-        module="forms"
-        accent="purple"
-        title={subform.name}
-        subtitle={subform.description || 'Request intake'}
-        actions={
-          <>
-            <Button variant="outline" icon={Eye} onClick={() => navigate('portal', null, null, { subform: subform.id })}>
-              Preview in portal
-            </Button>
-            <Button variant="soft" accent="purple" icon={Settings2} onClick={() => setSettings(true)}>Settings</Button>
-            <IconButton icon={Trash2} label="Delete request form" accent="red" onClick={() => setConfirming('subform')} />
-          </>
-        }
-      >
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <Breadcrumbs
-            items={[{ id: 'root', name: 'Forms' }, { id: 'req', name: 'Request forms' }, { id: subform.id, name: subform.name }]}
-            onNavigate={(item, i) => navigate('forms', i === 0 ? 'portal' : 'requests')}
-          />
-          <div className="flex items-center gap-2">
-            <EntityTag kind="subform" />
-            <Chip accent={aud.accent} icon={aud.icon}>{aud.label}</Chip>
-            <span className={cx('text-[11px] tabular-nums', t.textMuted)}>
-              {fields.length} fields · {fields.filter(f => f.showIf?.fieldId).length} conditional
-            </span>
-          </div>
-        </div>
-      </PageHeader>
-
-      <PageBody width="max-w-[92rem]">
-        <div className="@container">
-          {/* Container queries, not viewport breakpoints: the builder condenses
-              off its OWN width, so it behaves the same in a narrowed pane. */}
-          <div className="grid gap-4 grid-cols-1 @3xl:grid-cols-[11.5rem_minmax(0,1fr)] @5xl:grid-cols-[11.5rem_minmax(0,1fr)_21rem] items-start">
-            <FieldTypeRail onAdd={addField} />
-
-            <div className="space-y-4 min-w-0">
-              <Delivery
-                subform={subform}
-                queues={queues}
-                policies={policies}
-                policy={policy}
-                directory={directory}
-                onPatch={patch}
-              />
-
-              <Section
-                title="Fields"
-                action={<span className={cx('text-xs', t.textMuted)}>{fields.length} fields</span>}
-              >
-                {notice && (
-                  <Banner accent="amber" icon={AlertTriangle} className="mb-3">
-                    {notice}
-                    <span className="block mt-1.5">
-                      <Button variant="soft" accent="amber" size="xs" onClick={() => setNotice(null)}>Dismiss</Button>
-                    </span>
-                  </Banner>
-                )}
-                {fields.length === 0 ? (
-                  <EmptyState
-                    icon={Layers}
-                    title="No fields yet"
-                    hint="Pick a field type from the rail on the left."
-                  />
-                ) : (
-                  <div className={DENSITY.rowGap}>
-                    {fields.map((field, i) => (
-                      <FieldCard
-                        key={field.id}
-                        field={field}
-                        index={i}
-                        count={fields.length}
-                        earlier={fields.slice(0, i)}
-                        fields={fields}
-                        expanded={expanded === field.id}
-                        onToggle={() => setExpanded(e => (e === field.id ? null : field.id))}
-                        onPatch={(p) => patchField(field.id, p)}
-                        onMove={(d) => moveField(i, d)}
-                        onDelete={() => deleteField(field)}
-                      />
-                    ))}
-                  </div>
-                )}
-              </Section>
-            </div>
-
-            <PreviewPane
-              subform={subform}
-              fields={fields}
-              visible={visible}
-              answers={answers}
-              setAnswers={(next) => { setAnswers(next); setSubmitted(false); }}
-              missing={missing}
-              submitted={submitted}
-              onSubmit={() => setSubmitted(true)}
-              onReset={() => { setAnswers({}); setSubmitted(false); }}
-              queues={queues}
-              policy={policy}
-              directory={directory}
-              assets={assets}
-            />
-          </div>
-        </div>
-      </PageBody>
-
-      <SubformSettings open={settings} subform={subform} onClose={() => setSettings(false)} onPatch={patch} />
-
-      <ConfirmDelete
-        open={confirming === 'subform'}
-        name={subform.name}
-        kind="request form"
-        cascadeNote="Catalog items pointing at this intake lose it. Submitted tickets are unaffected."
-        onCancel={() => setConfirming(null)}
-        onConfirm={() => { removeFrom('subforms', subform.id); navigate('forms', 'requests'); }}
-      />
-
-      <ConfirmDelete
-        open={!!confirming && confirming !== 'subform'}
-        name={confirming && confirming !== 'subform' ? confirming.label : ''}
-        kind="field"
-        cascadeNote="Other fields are shown or hidden based on this answer. Deleting it makes them unconditional."
-        onCancel={() => setConfirming(null)}
-        onConfirm={() => deleteField(confirming)}
-      />
-    </div>
-  );
-}
-
 function isBlank(v) {
   return v == null || v === '' || v === false || (Array.isArray(v) && v.length === 0);
 }
@@ -1069,21 +191,994 @@ function dropForwardConditions(fields) {
   return { fields: out, dropped };
 }
 
+/* ==================================================================== *
+ * Who uses what — computed, never stored.
+ *
+ * A request form is cited by catalog items (`node.subformIds`) and by service
+ * items (`item.subformId`). A portal does not cite a form at all: it scopes to
+ * products, and REACHES whatever the items under them cite, plus every service
+ * its audience may order. Both directions are read off those references, so a
+ * "used by" list can never drift from what the portal will actually show.
+ * ==================================================================== */
+
+function walkCatalog(nodes, fn, trail = []) {
+  for (const n of nodes || []) {
+    fn(n, trail);
+    if (n.children) walkCatalog(n.children, fn, [...trail, n.name]);
+  }
+}
+
+/**
+ * The portal's own audience gate (Portal.jsx › audienceMatch), restated: an
+ * undeclared audience is hidden, never shown.
+ */
+function audienceFits(recordAudience, portalAudience) {
+  if (!portalAudience || portalAudience === 'both') return true;
+  if (!recordAudience) return false;
+  return recordAudience === portalAudience || recordAudience === 'both';
+}
+
+/** The root products a portal offers. No scope set means every product — that is what the portal does. */
+function productsOf(portal, catalog) {
+  const roots = (catalog || []).filter(n => n.type === 'product');
+  return (portal.productIds || []).length ? roots.filter(n => portal.productIds.includes(n.id)) : roots;
+}
+
+/** Ids of the request forms a visitor to this portal can reach, pruned by audience at every level. */
+function reachableIds(portal, catalog, serviceItems, subformById) {
+  const ids = new Set();
+  const visit = (nodes) => {
+    for (const n of nodes || []) {
+      if (!audienceFits(n.audience, portal.audience)) continue;
+      for (const sid of n.subformIds || []) ids.add(sid);
+      visit(n.children);
+    }
+  };
+  visit(productsOf(portal, catalog));
+  for (const item of serviceItems || []) {
+    if (item.status === 'draft' || !item.subformId) continue;
+    if (audienceFits(item.audience, portal.audience)) ids.add(item.subformId);
+  }
+  for (const sid of [...ids]) {
+    const sf = subformById.get(sid);
+    if (!sf || !audienceFits(sf.audience, portal.audience)) ids.delete(sid);
+  }
+  return ids;
+}
+
+const EMPTY_USAGE = { catalog: [], services: [], portals: [] };
+
+/** subformId -> { catalog: [{id,name,path,type}], services: [{id,name}], portals: [portal] } */
+function buildUsage(catalog, serviceItems, portals, subforms) {
+  const index = new Map();
+  const bucket = (id) => {
+    let e = index.get(id);
+    if (!e) { e = { catalog: [], services: [], portals: [] }; index.set(id, e); }
+    return e;
+  };
+  walkCatalog(catalog, (node, trail) => {
+    for (const sid of node.subformIds || []) {
+      bucket(sid).catalog.push({ id: node.id, name: node.name, type: node.type, path: [...trail, node.name].join(' › ') });
+    }
+  });
+  for (const item of serviceItems || []) {
+    if (item.subformId) bucket(item.subformId).services.push({ id: item.id, name: item.name });
+  }
+  const subformById = new Map((subforms || []).map(sf => [sf.id, sf]));
+  for (const portal of portals || []) {
+    for (const sid of reachableIds(portal, catalog, serviceItems, subformById)) bucket(sid).portals.push(portal);
+  }
+  return index;
+}
+
+const citesOf = (u) => u.catalog.length + u.services.length;
+
+function usedBy(u) {
+  const out = [];
+  if (u.catalog.length) out.push('catalog');
+  if (u.services.length) out.push('service');
+  return out.length ? out : ['unused'];
+}
+
+function queueOf(queues, id) {
+  return (queues || []).find(q => q.id === id) || null;
+}
+
+/* What an old address hands to the panel that follows it. Module state, not an
+ * address: which list is showing is a view control and needs none. Read on
+ * mount, then cleared. */
+const handoff = { view: null };
+
+/* ==================================================================== *
+ * The old addresses
+ *
+ *   #/forms  ·  #/forms/portal     → #/library/forms, showing the portals
+ *   #/forms/requests               → #/library/forms, showing request forms
+ *   #/forms/requests/<id>          → #/library/forms?card=form:<id>
+ *   #/forms/<portal id>            → #/library/forms?card=portalform:<id>
+ *
+ * Each lands on what it used to show. `replace`, not a push: Back from the
+ * Library must not bounce through here.
+ * ==================================================================== */
+
+function libraryHref(menu, params) {
+  const query = Object.entries(params)
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v).replace(/%3A/gi, ':')}`)
+    .join('&');
+  return `#/library/${menu}${query ? `?${query}` : ''}`;
+}
+
+export default function Forms({ route }) {
+  const sub = route?.sub || null;
+  const rid = route?.id || null;
+  const carried = route?.params;
+  const subformIds = useStore(s => (s.subforms || []).map(f => f.id).join('|'));
+
+  useEffect(() => {
+    const isSubform = (x) => !!x && subformIds.split('|').includes(x);
+    const params = { ...(carried || {}) };
+    const named = rid || (sub && sub !== 'portal' && sub !== 'requests' ? sub : null);
+    if (named) params.card = `${sub === 'requests' || isSubform(named) ? 'form' : 'portalform'}:${named}`;
+    handoff.view = sub === 'requests' || (named && isSubform(named)) ? 'requests' : 'portals';
+    window.location.replace(libraryHref('forms', params));
+  }, [sub, rid, carried, subformIds]);
+
+  return null;
+}
+
+/* ==================================================================== *
+ * The panel — #/library/forms
+ *
+ * Request forms are the atoms, so they are the list. The five portals are one
+ * control away in the same row: it sits FIRST because it decides what the
+ * search and the filters beside it are narrowing.
+ * ==================================================================== */
+
+const VIEWS = [
+  { value: 'requests', label: 'Request forms', icon: FileQuestion },
+  { value: 'portals',  label: 'Portals',       icon: FileText },
+];
+
+export function FormsPanel({ menu }) {
+  const { forms, subforms, catalog, serviceItems, queues, policies } = useStore(s => ({
+    forms: s.forms || [],
+    subforms: s.subforms || [],
+    catalog: s.catalog || [],
+    serviceItems: s.serviceItems || [],
+    queues: s.queues || [],
+    policies: s.approvalPolicies || [],
+  }));
+  const card = useCard();
+
+  /* A link to a portal's card opens over the portals, not over a list that does
+   * not contain it. After that the control is the reader's. */
+  const [view, setView] = useState(() => handoff.view || (card?.kind === 'portalform' ? 'portals' : 'requests'));
+  useEffect(() => { handoff.view = null; }, []);
+
+  /* One header state per list: the filter values and the in-page query. It lives
+   * in the page, and a card opens OVER the page — so a filtered list is still
+   * filtered when the card closes. */
+  const [query, setQuery] = useState('');
+  const [reqFilters, setReqFilters] = useState({});
+  const [portalFilters, setPortalFilters] = useState({});
+
+  const usage = useMemo(
+    () => buildUsage(catalog, serviceItems, forms, subforms),
+    [catalog, serviceItems, forms, subforms],
+  );
+  const subformById = useMemo(() => new Map(subforms.map(sf => [sf.id, sf])), [subforms]);
+
+  const needle = query.trim().toLowerCase();
+  const onRequests = view === 'requests';
+  const filters = onRequests ? reqFilters : portalFilters;
+  const setFilters = onRequests ? setReqFilters : setPortalFilters;
+  const clearFilters = () => { setFilters({}); setQuery(''); };
+
+  const shownSubforms = useMemo(() => subforms.filter(sf => {
+    if (!passes(reqFilters.audience, sf.audience || 'internal')) return false;
+    if (!passes(reqFilters.state, sf.enabled === false ? 'closed' : 'open')) return false;
+    if (!passes(reqFilters.queue, sf.routing?.queueId || '__none')) return false;
+    if (!passes(reqFilters.approval, sf.approvalPolicyId ? 'policy' : 'none')) return false;
+    if (!passes(reqFilters.usedBy, usedBy(usage.get(sf.id) || EMPTY_USAGE))) return false;
+    if (!needle) return true;
+    return [sf.name, sf.description, ...(sf.fields || []).map(f => f.label)]
+      .filter(Boolean).join(' ').toLowerCase().includes(needle);
+  }), [subforms, reqFilters, needle, usage]);
+
+  const shownPortals = useMemo(() => forms.filter(f => {
+    if (!passes(portalFilters.audience, f.audience || 'internal')) return false;
+    if (!passes(portalFilters.state, f.published ? 'published' : 'draft')) return false;
+    if (!needle) return true;
+    return [f.name, f.description, f.headline, f.subhead, f.slug]
+      .filter(Boolean).join(' ').toLowerCase().includes(needle);
+  }), [forms, portalFilters, needle]);
+
+  /* Counts are computed over the WHOLE list, not the filtered view, so an
+   * option tells you how many records exist rather than how many survive the
+   * filters already set — the latter reads as options vanishing as you work. */
+  const FILTER_DEFS = useMemo(() => {
+    if (!onRequests) {
+      const byAudience = optionCounts(forms, f => f.audience || 'internal');
+      const byState = optionCounts(forms, f => (f.published ? 'published' : 'draft'));
+      return [
+        { id: 'audience', label: 'Audience', icon: Users,
+          options: AUDIENCES.map(a => ({ value: a.value, label: a.label, count: byAudience.get(a.value) || 0 })) },
+        { id: 'state', label: 'State', icon: Eye,
+          options: [
+            { value: 'published', label: 'Published', count: byState.get('published') || 0 },
+            { value: 'draft',     label: 'Draft',     count: byState.get('draft') || 0 },
+          ] },
+      ];
+    }
+    const byAudience = optionCounts(subforms, sf => sf.audience || 'internal');
+    const byState = optionCounts(subforms, sf => (sf.enabled === false ? 'closed' : 'open'));
+    const byQueue = optionCounts(subforms, sf => sf.routing?.queueId || '__none');
+    const byApproval = optionCounts(subforms, sf => (sf.approvalPolicyId ? 'policy' : 'none'));
+    const byUse = optionCounts(subforms, sf => usedBy(usage.get(sf.id) || EMPTY_USAGE));
+    return [
+      { id: 'audience', label: 'Audience', icon: Users,
+        options: AUDIENCES.map(a => ({ value: a.value, label: a.label, count: byAudience.get(a.value) || 0 })) },
+      { id: 'state', label: 'State', icon: Eye,
+        options: [
+          { value: 'open',   label: 'Accepting submissions', count: byState.get('open') || 0 },
+          { value: 'closed', label: 'Closed',                count: byState.get('closed') || 0 },
+        ] },
+      { id: 'queue', label: 'Queue', icon: Inbox,
+        options: [
+          ...queues.filter(q => byQueue.get(q.id)).map(q => ({ value: q.id, label: q.name, count: byQueue.get(q.id) })),
+          { value: '__none', label: 'No queue (falls to General)', count: byQueue.get('__none') || 0 },
+        ] },
+      { id: 'approval', label: 'Approval', icon: Stamp,
+        options: [
+          { value: 'policy', label: 'Needs approval', count: byApproval.get('policy') || 0 },
+          { value: 'none',   label: 'No approval',    count: byApproval.get('none') || 0 },
+        ] },
+      { id: 'usedBy', label: 'Used by', icon: Share2,
+        options: [
+          { value: 'catalog', label: 'A catalog item', count: byUse.get('catalog') || 0 },
+          { value: 'service', label: 'A service',      count: byUse.get('service') || 0 },
+          { value: 'unused',  label: 'Nothing yet',    count: byUse.get('unused') || 0 },
+        ] },
+    ];
+  }, [onRequests, forms, subforms, queues, usage]);
+
+  /* Both records are made the same way now, and the way a knowledge atom is: a
+   * small dialog names it, the record is written on Create, and its card opens.
+   * One used to write "Untitled" on the click; the other edited a draft in a
+   * dialog and wrote on Save. */
+  const [creating, setCreating] = useState(null);       // 'form' | 'portal' | null
+  const createSubform = () => setCreating('form');
+  const createPortal = () => setCreating('portal');
+
+  const inUse = subforms.filter(sf => citesOf(usage.get(sf.id) || EMPTY_USAGE) > 0).length;
+  const live = forms.filter(f => f.published).length;
+
+  return (
+    <div className="flex-1 flex flex-col overflow-hidden">
+      <ModuleHeader
+        icon={LibraryIcon}
+        /* One header for all five Library panels, so the band holds still as
+         * the menu moves: the Library tile (the brand gradient) and the
+         * knowledge hue, from the entity map rather than a literal. */
+        module="library"
+        accent={entityHue('article')}
+        title="Library"
+        /* The subtitle always tells the truth about what is on screen: the
+         * resting label when nothing narrows the list, "9 of 38 shown" when a
+         * filter or the search does. */
+        subtitle={onRequests
+          ? subsetLabel(shownSubforms.length, subforms.length, `${subforms.length} request forms · ${inUse} in use`)
+          : subsetLabel(shownPortals.length, forms.length, `${forms.length} portals · ${live} published`)}
+        /* The Library menu — the one menu this module has. */
+        nav={menu}
+        primary={onRequests
+          ? <Button variant="grad" module="forms" icon={Plus} onClick={createSubform}>New request form</Button>
+          : <Button variant="grad" module="forms" icon={Plus} onClick={createPortal}>New portal</Button>}
+        filterBar={
+          <FilterBar
+            accent="purple"
+            filters={FILTER_DEFS}
+            value={filters}
+            onChange={setFilters}
+            onClearAll={clearFilters}
+            search={
+              <>
+                <ViewSwitcher inline className="flex-shrink-0" value={view} onChange={setView} items={VIEWS} />
+                <ScopedSearch
+                  value={query}
+                  onChange={setQuery}
+                  /* Names its own scope, so it can never be mistaken for the
+                   * global field in the bar above. */
+                  scope={onRequests ? `${subforms.length} request forms` : `${forms.length} portals`}
+                  accent="purple"
+                />
+              </>
+            }
+          />
+        }
+      />
+
+      <PageBody width="max-w-6xl">
+        {onRequests ? (
+          <RequestForms
+            subforms={shownSubforms}
+            total={subforms.length}
+            queues={queues}
+            policies={policies}
+            usage={usage}
+            onCreate={createSubform}
+            onClear={clearFilters}
+          />
+        ) : (
+          <Portals
+            portals={shownPortals}
+            total={forms.length}
+            catalog={catalog}
+            serviceItems={serviceItems}
+            subformById={subformById}
+            onCreate={createPortal}
+            onClear={clearFilters}
+          />
+        )}
+      </PageBody>
+
+      <NewRecordModal kind={creating} onClose={() => setCreating(null)} />
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ *
- * Left rail — field types
+ * New request form / new portal — name it, then build it in its card.
  * ------------------------------------------------------------------ */
 
-function FieldTypeRail({ onAdd }) {
+const NEW_KINDS = {
+  form: {
+    title: 'New request form', icon: FileQuestion, create: 'Create request form',
+    namePlaceholder: 'e.g. Report a problem',
+    descPlaceholder: 'One line telling a person whether this is the right intake.',
+    note: 'Opens accepting submissions; nothing reaches it until an item cites it',
+  },
+  portal: {
+    title: 'New portal', icon: FileText, create: 'Create portal',
+    namePlaceholder: 'e.g. Employee Help Centre',
+    descPlaceholder: 'What this entry point is for, and who it serves.',
+    note: 'Starts as a draft — not visible in the portal',
+  },
+};
+
+function NewRecordModal({ kind, onClose }) {
+  if (!kind) return null;
+  return <NewRecordBody key={kind} kind={kind} onClose={onClose} />;
+}
+
+function NewRecordBody({ kind, onClose }) {
+  const { t } = useTheme();
+  const currentUser = useStore(s => s.currentUser);
+  const meta = NEW_KINDS[kind];
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+
+  const create = () => {
+    if (!name.trim()) return;
+    const stamp = nowISO();
+    if (kind === 'form') {
+      const sf = {
+        id: uid('sf'),
+        raises: 'incident',
+        name: name.trim(),
+        description: description.trim(),
+        audience: 'internal',
+        routing: {},
+        fields: [],
+        submitLabel: 'Submit request',
+        confirmation: '',
+        ownerId: currentUser?.id || null,
+        updatedAt: stamp,
+        submissions30d: 0,
+        enabled: true,
+      };
+      addTo('subforms', sf);
+      onClose();
+      openCard('form', sf.id);
+      return;
+    }
+    const portal = {
+      id: uid('form'), name: name.trim(), description: description.trim(), headline: '', subhead: '',
+      audience: 'internal', productIds: [], published: false, slug: '',
+      requireSignIn: true, showKnowledge: true, submissions30d: 0,
+      ownerId: currentUser?.id || null, updatedAt: stamp,
+    };
+    addTo('forms', portal);
+    onClose();
+    openCard('portalform', portal.id);
+  };
+
   return (
-    <div className="sticky top-0 min-w-0">
-      <Card className="p-2">
-        <GroupLabel className="px-1.5 pb-1.5 block">Add a field</GroupLabel>
-        <div className="space-y-0.5">
+    <Modal
+      open
+      onClose={onClose}
+      accent="purple"
+      size="modalMd"
+      icon={meta.icon}
+      title={meta.title}
+      footer={
+        <>
+          <span className={cx('text-xs', t.textMuted)}>{meta.note}</span>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={onClose}>Cancel</Button>
+            <Button variant="grad" module="forms" icon={Check} disabled={!name.trim()} onClick={create}>
+              {meta.create}
+            </Button>
+          </div>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <Field label="Name" required>
+          <Input autoFocus value={name} placeholder={meta.namePlaceholder}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); create(); } }} />
+        </Field>
+        <Field label="Description" hint="Optional. Everything else is set in its card.">
+          <Textarea rows={2} value={description} placeholder={meta.descPlaceholder}
+            onChange={(e) => setDescription(e.target.value)} />
+        </Field>
+      </div>
+    </Modal>
+  );
+}
+
+/* ==================================================================== *
+ * Request forms — grouped by where they land, because the destination is the
+ * thing an admin is usually checking. The group names the queue, and opens it.
+ * ==================================================================== */
+
+function RequestForms({ subforms, total, queues, policies, usage, onCreate, onClear }) {
+  if (!total) {
+    return (
+      <EmptyState
+        icon={FileQuestion}
+        title="No request forms yet"
+        action={<Button variant="grad" module="forms" icon={Plus} onClick={onCreate}>New request form</Button>}
+      />
+    );
+  }
+  if (!subforms.length) {
+    return (
+      <EmptyState
+        icon={Filter}
+        title="Nothing matches those filters"
+        action={<Button variant="soft" accent="purple" onClick={onClear}>Clear filters</Button>}
+      />
+    );
+  }
+
+  const groups = [];
+  const byQueue = new Map();
+  for (const sf of subforms) {
+    const key = sf.routing?.queueId || '__none';
+    if (!byQueue.has(key)) byQueue.set(key, []);
+    byQueue.get(key).push(sf);
+  }
+  const generalName = queueOf(queues, Q.GENERAL)?.name || 'General';
+  for (const [key, list] of byQueue) {
+    groups.push({
+      key,
+      queueId: key === '__none' ? Q.GENERAL : key,
+      label: key === '__none' ? `No destination — falls to ${generalName}` : (queueOf(queues, key)?.name || 'Unknown queue'),
+      list,
+    });
+  }
+  groups.sort((x, y) => (x.key === '__none' ? -1 : y.key === '__none' ? 1 : x.label.localeCompare(y.label)));
+
+  return (
+    <div className="space-y-5">
+      {groups.map(group => (
+        <Section
+          key={group.key}
+          title={<QueueHeading group={group} />}
+          hint={`${group.list.length} request form${group.list.length === 1 ? '' : 's'}`}
+        >
+          <div className={DENSITY.rowGap}>
+            {group.list.map(sf => (
+              <SubformRow key={sf.id} subform={sf} policies={policies} usage={usage.get(sf.id) || EMPTY_USAGE} />
+            ))}
+          </div>
+        </Section>
+      ))}
+    </div>
+  );
+}
+
+function QueueHeading({ group }) {
+  const { a } = useTheme();
+  return (
+    <button type="button" onClick={() => openCard('queue', group.queueId)}
+      title="Open this queue"
+      className="inline-flex items-center gap-2 cursor-pointer hover:underline underline-offset-4 text-left">
+      {group.key === '__none'
+        ? <AlertTriangle size={ICON.md} className={a('amber').fg} />
+        : <Inbox size={ICON.md} className={a('rose').fg} />}
+      {group.label}
+    </button>
+  );
+}
+
+function SubformRow({ subform, policies, usage }) {
+  const { t, a } = useTheme();
+  const aud = audienceMeta(subform.audience);
+  const policy = policies.find(p => p.id === subform.approvalPolicyId) || null;
+  const conditional = (subform.fields || []).filter(f => f.showIf?.fieldId);
+  const required = (subform.fields || []).filter(f => f.required).length;
+  const cites = citesOf(usage);
+
+  return (
+    <ListRow
+      accent="purple"
+      icon={FileQuestion}
+      title={subform.name}
+      subtitle={subform.description}
+      onClick={() => openCard('form', subform.id)}
+      meta={
+        <>
+          <span className={cx('text-[11px] tabular-nums', t.textMuted)}>
+            {(subform.fields || []).length} fields · {required} required
+          </span>
+          {subform.enabled === false && <StatusPill status="closed" />}
+          {/* Chips carry VALUES: the conditional fields are named, not counted. */}
+          <ChipGroup
+            accent="violet"
+            icon={GitBranch}
+            max={1}
+            items={conditional}
+            render={(f) => f.label || 'Untitled field'}
+          />
+          {policy && (
+            <LinkChip accent="amber" icon={Stamp} title={policy.description || policy.name}
+              onClick={() => openCard('policy', policy.id)}>{policy.name}</LinkChip>
+          )}
+          <Chip accent={aud.accent} icon={aud.icon}>{aud.label}</Chip>
+        </>
+      }
+    >
+      <p className={cx('text-[11px] mt-1', cites ? t.textMuted : a('amber').fg)}>
+        {cites
+          ? `Used by ${joinDots([
+            usage.catalog.length && `${usage.catalog.length} catalog item${usage.catalog.length === 1 ? '' : 's'}`,
+            usage.services.length && `${usage.services.length} service${usage.services.length === 1 ? '' : 's'}`,
+          ])}`
+          : 'Not used by any catalog item or service yet'}
+      </p>
+    </ListRow>
+  );
+}
+
+/* ==================================================================== *
+ * Portals — a row each, and the row opens the card. Only a pencil used to.
+ * ==================================================================== */
+
+function Portals({ portals, total, catalog, serviceItems, subformById, onCreate, onClear }) {
+  if (!total) {
+    return (
+      <EmptyState
+        icon={FileText}
+        title="No portals yet"
+        action={<Button variant="grad" module="forms" icon={Plus} onClick={onCreate}>New portal</Button>}
+      />
+    );
+  }
+  if (!portals.length) {
+    return (
+      <EmptyState
+        icon={Filter}
+        title="Nothing matches those filters"
+        action={<Button variant="soft" accent="purple" onClick={onClear}>Clear filters</Button>}
+      />
+    );
+  }
+  return (
+    <div className={cx(DENSITY.rowGap, '@container')}>
+      {portals.map(portal => (
+        <PortalRow key={portal.id} portal={portal} catalog={catalog} serviceItems={serviceItems} subformById={subformById} />
+      ))}
+    </div>
+  );
+}
+
+function ProductChip({ product }) {
+  return (
+    <LinkChip accent={entityHue('product')} icon={Folder} title={product.description || product.name}
+      onClick={() => openCard('catalogitem', product.id)}>
+      {product.name}
+    </LinkChip>
+  );
+}
+
+function RequestFormChip({ subform }) {
+  return (
+    <LinkChip accent={entityHue('subform')} icon={FileQuestion} title={subform.description || subform.name}
+      onClick={() => openCard('form', subform.id)}>
+      {subform.name}{subform.enabled === false ? ' (closed)' : ''}
+    </LinkChip>
+  );
+}
+
+function PortalChip({ portal }) {
+  return (
+    <LinkChip accent={entityHue('form')} icon={FileText} title={portal.description || portal.name}
+      onClick={() => openCard('portalform', portal.id)}>
+      {portal.name}{portal.published ? '' : ' (draft)'}
+    </LinkChip>
+  );
+}
+
+function reachableForms(portal, catalog, serviceItems, subformById) {
+  return [...reachableIds(portal, catalog, serviceItems, subformById)]
+    .map(id => subformById.get(id)).filter(Boolean)
+    .sort((x, y) => x.name.localeCompare(y.name));
+}
+
+function PortalRow({ portal, catalog, serviceItems, subformById }) {
+  const { t } = useTheme();
+  const aud = audienceMeta(portal.audience);
+  const products = productsOf(portal, catalog);
+  const reachable = useMemo(
+    () => reachableForms(portal, catalog, serviceItems, subformById),
+    [portal, catalog, serviceItems, subformById],
+  );
+
+  return (
+    <ListRow
+      accent="purple"
+      icon={FileText}
+      title={portal.name}
+      subtitle={portal.description}
+      onClick={() => openCard('portalform', portal.id)}
+      meta={
+        <>
+          <span className={cx('text-[11px] tabular-nums hidden @2xl:inline', t.textMuted)}>
+            {(portal.submissions30d ?? 0).toLocaleString()} submissions in 30 days
+          </span>
+          {portal.slug && <code className={cx('text-[11px] font-mono', t.textMuted)}>/{portal.slug}</code>}
+          <Chip accent={aud.accent} icon={aud.icon}>{aud.label}</Chip>
+          <StatusPill status={portal.published ? 'published' : 'draft'} />
+        </>
+      }
+    >
+      <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+        {products.slice(0, 5).map(p => <ProductChip key={p.id} product={p} />)}
+        {products.length > 5 && <span className={cx('text-[11px]', t.textMuted)}>+{products.length - 5} more</span>}
+        <Divider vertical className="h-4" />
+        {reachable.slice(0, 3).map(sf => <RequestFormChip key={sf.id} subform={sf} />)}
+        {reachable.length > 3 && <span className={cx('text-[11px]', t.textMuted)}>+{reachable.length - 3} more request forms</span>}
+        {reachable.length === 0 && <span className={cx('text-[11px]', t.textMuted)}>No request form is reachable yet</span>}
+      </div>
+    </ListRow>
+  );
+}
+
+/* ==================================================================== *
+ * THE REQUEST FORM CARD
+ *
+ * The builder, as a card in the ticket card's anatomy: tinted header · where it
+ * stands (is it open, who is it for, what a submission becomes, WHERE IT GOES
+ * and WHO APPROVES — the last two are links) · stacked blocks that read first
+ * and edit in place · one decision in the footer.
+ *
+ *   1  the fields, beside the form as a requester meets it. A field row reads
+ *      as a row and opens where it stands; the preview is the same record and
+ *      runs the same condition pass the portal runs.
+ *   2  USED BY — every catalog item, service and portal that reaches this form.
+ *      The builder never had it; nothing that cited a form could open it and
+ *      the form could not say who cited it.
+ *   3  properties
+ *
+ * The page it replaced was three panes that took the whole screen.
+ * ==================================================================== */
+
+export function RequestFormCard({ id, onClose }) {
+  const { t } = useTheme();
+  const { subform, subforms, forms, catalog, serviceItems, queues, policies, directory, assets } = useStore(s => ({
+    subform: (s.subforms || []).find(f => f.id === id) || null,
+    subforms: s.subforms || [],
+    forms: s.forms || [],
+    catalog: s.catalog || [],
+    serviceItems: s.serviceItems || [],
+    queues: s.queues || [],
+    policies: s.approvalPolicies || [],
+    directory: s.directory || [],
+    assets: s.assets || [],
+  }));
+  const usageIndex = useMemo(
+    () => buildUsage(catalog, serviceItems, forms, subforms),
+    [catalog, serviceItems, forms, subforms],
+  );
+  const [expanded, setExpanded] = useState(null);
+  const [confirming, setConfirming] = useState(null);   // 'form' | a field
+  const [notice, setNotice] = useState(null);
+  const [answers, setAnswers] = useState({});
+  const [submitted, setSubmitted] = useState(false);
+
+  if (!subform) return <CardMissing kind="form" id={id} />;
+
+  const fields = subform.fields || [];
+  const usage = usageIndex.get(subform.id) || EMPTY_USAGE;
+  const cites = citesOf(usage);
+  const policy = policies.find(p => p.id === subform.approvalPolicyId) || null;
+  const queue = queueOf(queues, subform.routing?.queueId);
+  const general = queueOf(queues, Q.GENERAL);
+  const aud = audienceMeta(subform.audience);
+  const raises = raisesMeta(subform.raises);
+  const open = subform.enabled !== false;
+  const conditional = fields.filter(f => f.showIf?.fieldId).length;
+
+  const patch = (p) => patchIn('subforms', subform.id, { ...p, updatedAt: nowISO() });
+  /* Field writes read the fields out of the store at the moment they land. */
+  const writeFields = (fn) => patchIn('subforms', subform.id, (cur) => ({ fields: fn(cur.fields || []), updatedAt: nowISO() }));
+
+  const addField = (type) => {
+    const meta = typeMeta(type);
+    const f = {
+      id: uid('fld'),
+      type,
+      label: `Untitled ${meta.label.toLowerCase()} field`,
+      required: false,
+      ...(hasOptions(type) ? { options: ['First option', 'Second option'] } : {}),
+    };
+    writeFields(list => [...list, f]);
+    setExpanded(f.id);
+  };
+
+  const patchField = (fid, p) => writeFields(list => list.map(f => (f.id === fid ? { ...f, ...p } : f)));
+
+  const moveField = (index, delta) => {
+    const next = [...fields];
+    const target = index + delta;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    // A condition may only point backwards. Moving a field past its source
+    // would create a forward reference, so the condition is dropped — and the
+    // drop is announced, never silent.
+    const { fields: cleaned, dropped } = dropForwardConditions(next);
+    writeFields(() => cleaned);
+    setNotice(dropped.length
+      ? `Reordering removed the condition on ${dropped.map(l => `“${l}”`).join(' and ')}.`
+      : null);
+  };
+
+  const deleteField = (field) => {
+    const dependents = fields.filter(f => f.showIf?.fieldId === field.id);
+    if (dependents.length && confirming !== field) { setConfirming(field); return; }
+    writeFields(list => list
+      .filter(f => f.id !== field.id)
+      .map(f => (f.showIf?.fieldId === field.id ? { ...f, showIf: undefined } : f)));
+    setConfirming(null);
+    if (expanded === field.id) setExpanded(null);
+  };
+
+  const visible = visibleFields(fields, answers);
+  const missing = visible.filter(f => f.required && isBlank(answers[f.id]));
+
+  /* W9.9: the portal is told WHICH form, on a portal that actually reaches it. */
+  const previewPortal = usage.portals.find(p => p.published) || usage.portals[0] || null;
+  const previewInPortal = () => navigate('portal', previewPortal ? (previewPortal.slug || previewPortal.id) : null, null, { subform: subform.id });
+
+  return (
+    <>
+      <Modal
+        record
+        open
+        onClose={onClose}
+        accent={entityHue('subform')}
+        size="modalXl"
+        icon={FileQuestion}
+        title={subform.name}
+        /* The condensed top: what merely identifies the form, in one line that
+           stays on screen however far the card is scrolled. */
+        subtitle={joinDots([
+          'Request form',
+          `${fields.length} field${fields.length === 1 ? '' : 's'}`,
+          conditional > 0 && `${conditional} conditional`,
+          `${(subform.submissions30d ?? 0).toLocaleString()} submissions in 30 days`,
+          `updated ${shortDate(subform.updatedAt)}`,
+        ])}
+        bodyClassName="p-0"
+        footer={
+          <>
+            <div className="flex items-center gap-2 min-w-0">
+              <IconButton icon={Trash2} label="Delete request form" accent="red" onClick={() => setConfirming('form')} />
+              <span className={cx('text-xs truncate', t.textMuted)}>Edits save as you make them</span>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={onClose}>Close</Button>
+              {/* ONE DECISION IN THE FOOTER: whether the intake is open. */}
+              {open
+                ? <Button variant="outline" icon={Lock} onClick={() => patch({ enabled: false })}>Stop accepting submissions</Button>
+                : <Button variant="grad" module="forms" icon={Check} onClick={() => patch({ enabled: true })}>Accept submissions</Button>}
+            </div>
+          </>
+        }
+      >
+        {/* ---------- WHERE IT STANDS ---------- */}
+        <CardStrip>
+          <div className="flex items-center gap-2 flex-wrap">
+            {open
+              ? <Chip accent="emerald" icon={Check}>Accepting submissions</Chip>
+              : <Chip accent="slate" icon={Lock}>Closed — hidden in the portal</Chip>}
+            <Chip accent={aud.accent} icon={aud.icon} title={aud.hint}>{aud.label}</Chip>
+            {raises && (
+              <Chip accent={raises.accent} icon={raises.icon}>
+                Raises {raises.label.toLowerCase()}{subform.fulfils ? ` · provisions ${subform.fulfils.kind}` : ''}
+              </Chip>
+            )}
+            {/* WHERE IT GOES, AND WHO APPROVES. Both are records, so both open. */}
+            {queue ? (
+              <LinkChip accent={queue.hue || 'gray'} icon={Inbox} title="Open this queue"
+                onClick={() => openCard('queue', queue.id)}>Goes to {queue.name}</LinkChip>
+            ) : (
+              <LinkChip accent="amber" icon={AlertTriangle} title="No queue is set. Open the queue it falls to."
+                onClick={() => openCard('queue', Q.GENERAL)}>No queue — falls to {general?.name || 'General'}</LinkChip>
+            )}
+            {policy ? (
+              <LinkChip accent="amber" icon={Stamp} title={policy.description || 'Open this approval policy'}
+                onClick={() => openCard('policy', policy.id)}>Approval: {policy.name}</LinkChip>
+            ) : (
+              <span className={cx('text-xs', t.textMuted)}>No approval</span>
+            )}
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Each pill names what it CHANGES; the value is on the row above. */}
+            {/* The ticket card's "Move queue", tile for tile. */}
+            <TilePicker
+              label="Destination queue" pillLabel="Change queue" icon={Inbox}
+              value={subform.routing?.queueId || NO_QUEUE}
+              onChange={(v) => patch({ routing: v === NO_QUEUE ? {} : { ...subform.routing, queueId: v } })}
+              columns={2} width="w-80"
+              options={[
+                ...queues.map(q => ({ value: q.id, label: q.name, accent: q.hue || 'gray', icon: Inbox })),
+                { value: NO_QUEUE, label: 'No queue', accent: 'amber', icon: AlertTriangle, hint: `Falls to ${general?.name || 'General'}` },
+              ]}
+            />
+            <ListPicker
+              label="Approval policy" pillLabel="Change approval" icon={Stamp} accent="amber" width="w-80"
+              value={subform.approvalPolicyId || null}
+              onChange={(v) => patch({ approvalPolicyId: v || undefined })}
+              none={{ label: 'No approval', hint: 'A submission goes straight to the queue' }}
+              options={policies.map(p => ({ value: p.id, label: p.name, hint: p.description }))}
+            />
+            <TilePicker
+              label="Audience" pillLabel="Change audience" icon={Users}
+              value={subform.audience || 'internal'} onChange={(v) => patch({ audience: v })}
+              columns={3} width="w-80" options={AUDIENCES}
+            />
+            {/* A form that provisions something is a service request by
+                definition (smoke: an incident carries no fulfilment target),
+                so the choice is only offered where it is a choice. */}
+            {!subform.fulfils && (
+              <TilePicker
+                label="A submission becomes" pillLabel="Change what it raises" icon={Inbox}
+                value={subform.raises || null} onChange={(v) => patch({ raises: v })}
+                columns={2} width="w-80" options={RAISES}
+              />
+            )}
+          </div>
+        </CardStrip>
+
+        {/* ---------- 1 · THE FORM: its fields, beside itself ---------- */}
+        <div className={cx('px-5 py-4 border-b @container', t.border)}>
+          <div className="grid grid-cols-1 @2xl:grid-cols-[minmax(0,1fr)_19rem] gap-5 items-start">
+            <div className="space-y-3 min-w-0">
+              <div className="flex items-center gap-2 min-h-[28px]">
+                <GroupLabel className="flex-shrink-0">Fields</GroupLabel>
+                <span className={cx('text-xs truncate', t.textMuted)}>in the order they are asked</span>
+                <Divider className="flex-1 min-w-4" />
+                <AddField onAdd={addField} />
+              </div>
+
+              {notice && (
+                <Banner accent="amber" icon={AlertTriangle}>
+                  {notice}
+                  <span className="block mt-1.5">
+                    <Button variant="soft" accent="amber" size="xs" onClick={() => setNotice(null)}>Dismiss</Button>
+                  </span>
+                </Banner>
+              )}
+
+              {fields.length === 0 ? (
+                <EmptyState icon={Layers} title="No fields yet" hint="Add a field to start the form." className="py-8" />
+              ) : (
+                <div className={DENSITY.rowGap}>
+                  {fields.map((field, i) => (
+                    <FieldCard
+                      key={field.id}
+                      field={field}
+                      index={i}
+                      count={fields.length}
+                      earlier={fields.slice(0, i)}
+                      fields={fields}
+                      expanded={expanded === field.id}
+                      onToggle={() => setExpanded(e => (e === field.id ? null : field.id))}
+                      onPatch={(p) => patchField(field.id, p)}
+                      onMove={(d) => moveField(i, d)}
+                      onDelete={() => deleteField(field)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <PreviewPane
+              subform={subform}
+              fields={fields}
+              visible={visible}
+              answers={answers}
+              setAnswers={(next) => { setAnswers(next); setSubmitted(false); }}
+              missing={missing}
+              submitted={submitted}
+              onSubmit={() => setSubmitted(true)}
+              onReset={() => { setAnswers({}); setSubmitted(false); }}
+              onPortal={previewInPortal}
+              queueName={queue?.name || general?.name || 'General'}
+              policy={policy}
+              directory={directory}
+              assets={assets}
+            />
+          </div>
+        </div>
+
+        {/* ---------- 2 · USED BY ---------- */}
+        <UsedByBlock usage={usage} cites={cites} />
+
+        {/* ---------- 3 · PROPERTIES ---------- */}
+        <FormProperties subform={subform} onPatch={patch} />
+      </Modal>
+
+      <ConfirmDelete
+        open={confirming === 'form'}
+        name={subform.name}
+        kind="request form"
+        cascadeNote={cites
+          ? `${cites} place${cites === 1 ? '' : 's'} cite this form and lose it: ${[...usage.catalog.map(c => c.name), ...usage.services.map(s => s.name)].join(', ')}. Submitted tickets are unaffected.`
+          : 'Nothing cites this form. Submitted tickets are unaffected.'}
+        onCancel={() => setConfirming(null)}
+        onConfirm={() => { setConfirming(null); removeFrom('subforms', subform.id); onClose(); }}
+      />
+
+      <ConfirmDelete
+        open={!!confirming && confirming !== 'form'}
+        name={confirming && confirming !== 'form' ? confirming.label : ''}
+        kind="field"
+        cascadeNote="Other fields are shown or hidden based on this answer. Deleting it makes them unconditional."
+        onCancel={() => setConfirming(null)}
+        onConfirm={() => deleteField(confirming)}
+      />
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * Add a field — the thirteen types, in the block they add to. The page had
+ * them as a rail down the left: a third pane, there all the time, for a thing
+ * done a handful of times per form.
+ * ------------------------------------------------------------------ */
+
+function AddField({ onAdd }) {
+  const [open, setOpen] = useState(false);
+  const closedAt = useRef(0);
+  return (
+    <div className="relative">
+      <Button size="sm" variant="soft" accent="purple" icon={Plus} aria-expanded={open}
+        onClick={() => { if (!open && Date.now() - closedAt.current > 400) setOpen(true); }}>
+        Add a field
+      </Button>
+      <Menu open={open} onClose={() => { closedAt.current = Date.now(); setOpen(false); }} align="right" width="w-[26rem]">
+        <MenuLabel>Add a field</MenuLabel>
+        <div className="grid grid-cols-2 gap-0.5 p-1">
           {FIELD_TYPES.map(ft => (
-            <FieldTypeButton key={ft.type} meta={ft} onClick={() => onAdd(ft.type)} />
+            <FieldTypeButton key={ft.type} meta={ft} onClick={() => { onAdd(ft.type); setOpen(false); }} />
           ))}
         </div>
-      </Card>
+      </Menu>
     </div>
   );
 }
@@ -1094,114 +1189,19 @@ function FieldTypeButton({ meta, onClick }) {
     <button
       onClick={onClick}
       title={`Add a ${meta.label.toLowerCase()} field`}
-      className={cx('w-full flex items-center gap-2 px-1.5 py-1.5 rounded-lg text-left transition-colors', t.bgHover)}
+      className={cx('w-full flex items-center gap-2 px-1.5 py-1.5 rounded-lg text-left transition-colors cursor-pointer', t.bgHover)}
     >
       <IconTile icon={meta.icon} accent={meta.accent} size="sm" />
       <span className="min-w-0 flex-1">
         <span className={cx('text-xs font-medium block truncate', t.text)}>{meta.label}</span>
         <span className={cx('text-[10px] block truncate', t.textMuted)}>{meta.hint}</span>
       </span>
-      <Plus size={ICON.sm} className={t.textMuted} />
     </button>
   );
 }
 
 /* ------------------------------------------------------------------ *
- * Delivery — routing and approval. The two decisions that make a form
- * do something rather than just collect text.
- * ------------------------------------------------------------------ */
-
-function Delivery({ subform, queues, policies, policy, directory, onPatch }) {
-  const { t } = useTheme();
-  const routedTo = subform.routing?.queueId ? queueName(queues, subform.routing.queueId) : null;
-  const generalName = queueName(queues, Q.GENERAL) || 'General';
-
-  return (
-    <Panel icon={Inbox} accent="rose" title="Delivery">
-      <div className={cx(DENSITY.cardPad, 'space-y-3')}>
-        <div className="grid sm:grid-cols-2 gap-3">
-          <Field label="Destination queue">
-            <Select
-              accent="rose"
-              value={subform.routing?.queueId || ''}
-              placeholder={`— None (falls to ${generalName}) —`}
-              options={queues.map(q => ({ value: q.id, label: q.name }))}
-              onChange={(e) => onPatch({ routing: e.target.value ? { ...subform.routing, queueId: e.target.value } : {} })}
-            />
-          </Field>
-          <Field label="Approval policy">
-            <Select
-              accent="amber"
-              value={subform.approvalPolicyId || ''}
-              placeholder="— No approval —"
-              options={policies.map(p => ({ value: p.id, label: p.name }))}
-              onChange={(e) => onPatch({ approvalPolicyId: e.target.value || undefined })}
-            />
-          </Field>
-        </div>
-
-        {routedTo ? (
-          <Banner accent="blue" icon={Inbox}>
-            Submissions open a ticket in <strong className={t.text}>{routedTo}</strong>.
-          </Banner>
-        ) : (
-          <Banner accent="amber" icon={AlertTriangle} title="No destination queue is set">
-            Tickets land in the <strong className={t.text}>{generalName}</strong> queue until a queue is chosen.
-          </Banner>
-        )}
-
-        {policy ? (
-          <PolicyExplainer policy={policy} directory={directory} queues={queues} />
-        ) : (
-          <p className={cx('text-xs', t.textMuted)}>
-            No approval policy.
-            {policies.length === 0 && ' No policies configured under Business Rules yet.'}
-          </p>
-        )}
-      </div>
-    </Panel>
-  );
-}
-
-/**
- * Say, in English, what the attached policy will do. `summarize()` renders the
- * condition tree; the stages are read straight off the policy so the sentence
- * cannot drift from what the engine will actually run.
- */
-function PolicyExplainer({ policy, directory, queues }) {
-  const { t } = useTheme();
-  const when = summarize(policy.appliesWhen);
-  const stages = policy.stages || [];
-
-  return (
-    <Banner accent="amber" icon={Stamp} title={policy.name}>
-      <p>
-        Runs when <strong className={t.text}>{when.toLowerCase() === 'always' ? 'every request is submitted' : when}</strong>.
-      </p>
-      {policy.description && <p className="mt-1">{policy.description}</p>}
-      {stages.length > 0 && (
-        <ol className="mt-1.5 space-y-1">
-          {stages.map((stage, i) => (
-            <li key={stage.id || i} className="flex items-start gap-2">
-              <span className={cx('text-[10px] font-semibold tabular-nums mt-0.5', t.textMuted)}>{i + 1}.</span>
-              <span className="min-w-0">
-                <span className={cx('font-medium', t.text)}>{stage.name || `Stage ${i + 1}`}</span>
-                {' — '}
-                {(stage.approvers || []).map(sp => describeApprover(sp, { directory, queues })).join(', ') || 'nobody resolved'}
-                {stage.rule === 'all' ? ' (everyone must approve)'
-                  : stage.rule === 'any' ? ' (any one approves)'
-                  : stage.rule === 'quorum' ? ` (${stage.quorum} must approve)` : ''}
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
-    </Banner>
-  );
-}
-
-/* ------------------------------------------------------------------ *
- * Field card
+ * Field card — reads as a row, opens where it stands.
  * ------------------------------------------------------------------ */
 
 function FieldCard({ field, index, count, earlier, fields, expanded, onToggle, onPatch, onMove, onDelete }) {
@@ -1216,7 +1216,7 @@ function FieldCard({ field, index, count, earlier, fields, expanded, onToggle, o
         <span className={cx('w-1 self-stretch min-h-8 rounded-full flex-shrink-0', c.rail)} />
         <span className={cx('text-[10px] font-semibold tabular-nums w-4 text-right flex-shrink-0', t.textMuted)}>{index + 1}</span>
         <IconTile icon={meta.icon} accent={meta.accent} size="sm" />
-        <button onClick={onToggle} className="flex-1 min-w-0 text-left">
+        <button onClick={onToggle} aria-expanded={expanded} className="flex-1 min-w-0 text-left cursor-pointer">
           <span className="flex items-center gap-2 min-w-0">
             <span className={cx('text-sm font-medium truncate', t.text)}>{field.label || 'Untitled field'}</span>
             {field.required && <span className={cx('text-xs', a('red').fg)} title="Required">*</span>}
@@ -1239,14 +1239,14 @@ function FieldCard({ field, index, count, earlier, fields, expanded, onToggle, o
 
       {condition && (
         <div className={cx('flex items-center gap-2 px-3 py-1.5 border-t', t.borderLight, a('violet').soft)}>
-          <GitBranch size={ICON.sm} className={a('violet').fg} />
+          <GitBranch size={ICON.sm} className={cx('flex-shrink-0', a('violet').fg)} />
           <span className={cx('text-[11px]', a('violet').fgOnSoft)}>{condition}</span>
         </div>
       )}
 
       {expanded && (
         <div className={cx('border-t', t.borderLight, DENSITY.cardPad, 'space-y-3')}>
-          <div className="grid sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3">
             <Field label="Label" required>
               <Input
                 accent={meta.accent}
@@ -1271,7 +1271,7 @@ function FieldCard({ field, index, count, earlier, fields, expanded, onToggle, o
             </Field>
           </div>
 
-          <div className="grid sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3">
             <Field label="Placeholder">
               <Input
                 accent={meta.accent}
@@ -1285,7 +1285,7 @@ function FieldCard({ field, index, count, earlier, fields, expanded, onToggle, o
                 accent={meta.accent}
                 value={field.help || ''}
                 onChange={(e) => onPatch({ help: e.target.value })}
-                placeholder="Why we are asking, or what good looks like"
+                placeholder="Why we are asking"
               />
             </Field>
           </div>
@@ -1365,7 +1365,7 @@ function OptionsEditor({ options, onChange, accent }) {
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }}
             placeholder="Add an option and press Enter"
           />
-          <Button variant="soft" accent={accent} size="sm" icon={Plus} onClick={add}>Add</Button>
+          <Button variant="soft" accent={accent} size="sm" icon={Plus} onClick={add}>Add option</Button>
         </div>
       </div>
     </div>
@@ -1410,13 +1410,16 @@ function ConditionEditor({ field, earlier, fields, onPatch }) {
 
   return (
     <div className={cx('rounded-lg border p-3 space-y-2.5', showIf ? c.borderStrong : t.borderLight)}>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2 min-w-0">
           <GitBranch size={ICON.base} className={showIf ? c.fg : t.textMuted} />
           <span className={cx('text-xs font-medium', t.text)}>Conditional display</span>
         </div>
         <Toggle
           accent="violet"
+          /* A <button> centres its text, and the DS knob is positioned from where
+             text would start — so without this it sits off the end of its track. */
+          className="text-left"
           checked={!!showIf}
           onChange={(v) => (v ? enable() : onPatch({ showIf: undefined }))}
           label={showIf ? 'Only when a condition matches' : 'Always shown'}
@@ -1425,7 +1428,7 @@ function ConditionEditor({ field, earlier, fields, onPatch }) {
 
       {showIf && (
         <>
-          <div className="grid sm:grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <Select
               accent="violet"
               value={showIf.fieldId}
@@ -1482,93 +1485,29 @@ function ConditionEditor({ field, earlier, fields, onPatch }) {
 }
 
 /* ------------------------------------------------------------------ *
- * Subform settings modal
- * ------------------------------------------------------------------ */
-
-function SubformSettings({ open, subform, onClose, onPatch }) {
-  const { t } = useTheme();
-  if (!open) return null;
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      accent="purple"
-      size="modalMd"
-      icon={Settings2}
-      title="Request form settings"
-      subtitle={subform.name}
-      footer={
-        <>
-          <Toggle
-            checked={subform.enabled !== false}
-            onChange={(v) => onPatch({ enabled: v })}
-            label={subform.enabled !== false ? 'Accepting submissions' : 'Closed — hidden in the portal'}
-          />
-          <Button variant="solid" accent="purple" icon={Check} onClick={onClose}>Done</Button>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        <Field label="Name" required>
-          <Input value={subform.name} onChange={(e) => onPatch({ name: e.target.value })} placeholder="e.g. Report a problem" />
-        </Field>
-        <Field label="Description">
-          <Textarea
-            rows={2}
-            value={subform.description || ''}
-            onChange={(e) => onPatch({ description: e.target.value })}
-            placeholder="One line telling a person whether this is the right intake."
-          />
-        </Field>
-        <Field label="Audience">
-          <TileGroup value={subform.audience} onChange={(v) => onPatch({ audience: v })} columns={3} options={AUDIENCES} />
-        </Field>
-        <div className="grid sm:grid-cols-2 gap-3">
-          <Field label="Submit button label">
-            <Input value={subform.submitLabel || ''} onChange={(e) => onPatch({ submitLabel: e.target.value })} placeholder="Submit request" />
-          </Field>
-          <Field label="Submissions in the last 30 days">
-            <p className={cx('text-2xl font-semibold tabular-nums', t.text)}>{subform.submissions30d ?? 0}</p>
-          </Field>
-        </div>
-        <Field label="Confirmation message">
-          <Textarea
-            rows={2}
-            value={subform.confirmation || ''}
-            onChange={(e) => onPatch({ confirmation: e.target.value })}
-            placeholder="Tell them what happens next and roughly when."
-          />
-        </Field>
-      </div>
-    </Modal>
-  );
-}
-
-/* ------------------------------------------------------------------ *
  * Live preview
  *
  * Renders the record as an end user meets it, conditional behaviour and all.
- * It is the same `visibleFields` pass the portal will run, so what an admin
- * sees here is what a customer gets.
+ * It is the same `visibleFields` pass the portal runs, so what an admin sees
+ * here is what a customer gets. It stays beside the fields while they scroll.
  * ------------------------------------------------------------------ */
 
 function PreviewPane({
   subform, fields, visible, answers, setAnswers, missing, submitted,
-  onSubmit, onReset, queues, policy, directory, assets,
+  onSubmit, onReset, onPortal, queueName, policy, directory, assets,
 }) {
   const { t } = useTheme();
   const hidden = fields.length - visible.length;
-  const routedTo = subform.routing?.queueId ? queueName(queues, subform.routing.queueId) : null;
-  const generalName = queueName(queues, Q.GENERAL) || 'General';
 
   return (
-    <div className="sticky top-0 min-w-0 space-y-2 max-h-[calc(100vh-9rem)] overflow-auto">
-      <div className="flex items-center justify-between gap-2">
-        <GroupLabel>Live preview</GroupLabel>
+    <div className="@2xl:sticky @2xl:top-4 min-w-0 space-y-2">
+      <div className="flex items-center gap-2 min-h-[28px]">
+        <GroupLabel className="flex-shrink-0">As a requester sees it</GroupLabel>
+        <Divider className="flex-1 min-w-2" />
         <Button variant="ghost" size="xs" onClick={onReset}>Reset answers</Button>
       </div>
 
-      <div className={cx('rounded-2xl p-3', t.portalBg)}>
+      <div className={cx('rounded-2xl p-2.5 max-h-[calc(90vh-23.5rem)] min-h-[14rem] overflow-y-auto', t.portalBg)}>
         <Card className={cx(DENSITY.cardPad, 'space-y-3')}>
           <div className="flex items-start gap-2.5">
             <IconTile icon={FileQuestion} accent="purple" size="sm" />
@@ -1608,7 +1547,7 @@ function PreviewPane({
             <Banner accent="emerald" icon={Check} title="Submitted">
               {subform.confirmation || 'Your request has been received.'}
               <span className="block mt-1">
-                Created in <strong className={t.text}>{routedTo || generalName}</strong>
+                Created in <strong className={t.text}>{queueName}</strong>
                 {policy ? <> and sent to <strong className={t.text}>{policy.name}</strong> for approval.</> : '.'}
               </span>
             </Banner>
@@ -1635,13 +1574,9 @@ function PreviewPane({
         </Card>
       </div>
 
-      <div className={cx('flex items-start gap-2 px-1 text-[11px]', t.textMuted)}>
-        <Inbox size={ICON.sm} className="flex-shrink-0 mt-0.5" />
-        <span>
-          Goes to <strong className={t.text}>{routedTo || `${generalName} (fallback)`}</strong>
-          {policy ? ` · ${policy.name}` : ' · no approval'}
-        </span>
-      </div>
+      <Button variant="soft" accent="purple" size="sm" icon={Eye} className="w-full" onClick={onPortal}>
+        Preview in portal
+      </Button>
     </div>
   );
 }
@@ -1681,6 +1616,8 @@ function PreviewField({ field, value, onChange, directory, assets }) {
             return (
               <button
                 key={o}
+                className="cursor-pointer"
+                aria-pressed={on}
                 onClick={() => onChange(on ? value.filter(v => v !== o) : [...(value || []), o])}
               >
                 <Chip accent={on ? meta.accent : 'gray'} icon={on ? Check : undefined}>{o}</Chip>
@@ -1741,5 +1678,372 @@ function PreviewField({ field, value, onChange, directory, assets }) {
         />
       )}
     </Field>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * 2 · USED BY — every place that reaches this form, each a link.
+ * ------------------------------------------------------------------ */
+
+function UsedByBlock({ usage, cites }) {
+  const { t } = useTheme();
+  const none = <span className={cx('text-xs', t.textMuted)}>None</span>;
+  return (
+    <CardBlock
+      label="Used by"
+      note={cites === 0
+        ? 'Nothing cites this form yet — attach it to a catalog item or a service'
+        : `${cites} place${cites === 1 ? '' : 's'} cite it — one form, never a copy`}
+    >
+      <Facts rows={[
+        {
+          label: 'Catalog items',
+          value: (
+            <LinkChipList items={usage.catalog} max={8} empty={none} render={node => (
+              <LinkChip accent={entityHue(node.type)} icon={Circle} title={node.path}
+                onClick={() => openCard('catalogitem', node.id)}>{node.name}</LinkChip>
+            )} />
+          ),
+        },
+        {
+          label: 'Services',
+          value: (
+            <LinkChipList items={usage.services} max={8} empty={none} render={item => (
+              <LinkChip accent="amber" icon={ShoppingBag} title={`Service · ${item.name}`}
+                onClick={() => openCard('serviceitem', item.id)}>{item.name}</LinkChip>
+            )} />
+          ),
+        },
+        {
+          label: 'Portals',
+          value: (
+            <LinkChipList items={usage.portals} max={8}
+              empty={<span className={cx('text-xs', t.textMuted)}>No portal reaches it</span>}
+              render={portal => <PortalChip portal={portal} />} />
+          ),
+        },
+      ]} />
+    </CardBlock>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * 3 · PROPERTIES — what the form is called and what it says around the
+ * fields. This was a second dialog over the builder ("Settings").
+ * ------------------------------------------------------------------ */
+
+function FormProperties({ subform, onPatch }) {
+  const { t } = useTheme();
+  const [editing, setEditing] = useState(false);
+  const muted = (text) => <span className={t.textMuted}>{text}</span>;
+
+  return (
+    <CardBlock
+      label="Properties"
+      action={
+        <Button size="sm" variant="soft" accent="purple" icon={editing ? Check : Pencil} onClick={() => setEditing(e => !e)}>
+          {editing ? 'Done' : 'Edit properties'}
+        </Button>
+      }
+    >
+      {editing ? (
+        <div className="space-y-3">
+          <Field label="Name" required>
+            <Input value={subform.name} onChange={(e) => onPatch({ name: e.target.value })} placeholder="e.g. Report a problem" />
+          </Field>
+          <Field label="Description">
+            <Textarea
+              rows={2}
+              value={subform.description || ''}
+              onChange={(e) => onPatch({ description: e.target.value })}
+              placeholder="One line telling a person whether this is the right intake."
+            />
+          </Field>
+          <div className="grid grid-cols-[14rem_minmax(0,1fr)] gap-3">
+            <Field label="Submit button label">
+              <Input value={subform.submitLabel || ''} onChange={(e) => onPatch({ submitLabel: e.target.value })} placeholder="Submit request" />
+            </Field>
+            <Field label="Confirmation message">
+              <Textarea
+                rows={2}
+                value={subform.confirmation || ''}
+                onChange={(e) => onPatch({ confirmation: e.target.value })}
+                placeholder="Tell them what happens next and roughly when."
+              />
+            </Field>
+          </div>
+        </div>
+      ) : (
+        <Facts rows={[
+          { label: 'Description', value: subform.description || muted('None — say in one line whether this is the right intake') },
+          { label: 'Submit button', value: subform.submitLabel || 'Submit request' },
+          { label: 'On submission', value: subform.confirmation || muted('No confirmation message — the portal says “Your request has been received.”') },
+          { label: 'Form id', value: <code className={cx('text-xs', t.textSecondary)}>{subform.id}</code> },
+        ]} />
+      )}
+    </CardBlock>
+  );
+}
+
+/* ==================================================================== *
+ * THE PORTAL CARD
+ *
+ * A portal is an entry point: a name, a path, an audience, and the products it
+ * offers. What it REACHES follows from those — the request forms on the items
+ * under its products, and every service its audience may order — and both lists
+ * are links, because a portal that names forms it cannot take you to is half a
+ * card.
+ * ==================================================================== */
+
+export function PortalFormCard({ id, onClose }) {
+  const { t } = useTheme();
+  const { portal, catalog, serviceItems, subforms, directory } = useStore(s => ({
+    portal: (s.forms || []).find(f => f.id === id || f.slug === id) || null,
+    catalog: s.catalog || [],
+    serviceItems: s.serviceItems || [],
+    subforms: s.subforms || [],
+    directory: s.directory || [],
+  }));
+  const subformById = useMemo(() => new Map(subforms.map(sf => [sf.id, sf])), [subforms]);
+  const reachable = useMemo(
+    () => (portal ? reachableForms(portal, catalog, serviceItems, subformById) : []),
+    [portal, catalog, serviceItems, subformById],
+  );
+  const [confirming, setConfirming] = useState(false);
+  const [scoping, setScoping] = useState(false);
+
+  if (!portal) return <CardMissing kind="portalform" id={id} />;
+
+  const aud = audienceMeta(portal.audience);
+  const allProducts = catalog.filter(n => n.type === 'product');
+  const products = productsOf(portal, catalog);
+  const scoped = (portal.productIds || []).length > 0;
+  const owner = directory.find(p => p.id === portal.ownerId) || null;
+
+  const patch = (p) => patchIn('forms', portal.id, { ...p, updatedAt: nowISO() });
+  const toggleProduct = (pid) => patch({
+    productIds: (portal.productIds || []).includes(pid)
+      ? portal.productIds.filter(x => x !== pid)
+      : [...(portal.productIds || []), pid],
+  });
+
+  /* W9.9: the portal is told WHICH portal, by its own path. */
+  const previewInPortal = () => navigate('portal', portal.slug || portal.id, null, { form: portal.id });
+
+  return (
+    <>
+      <Modal
+        record
+        open
+        onClose={onClose}
+        accent={entityHue('form')}
+        size="modalXl"
+        icon={FileText}
+        title={portal.name}
+        subtitle={joinDots([
+          'Portal',
+          portal.slug && `/${portal.slug}`,
+          `${(portal.submissions30d ?? 0).toLocaleString()} submissions in 30 days`,
+          `updated ${shortDate(portal.updatedAt)}`,
+        ])}
+        bodyClassName="p-0"
+        footer={
+          <>
+            <div className="flex items-center gap-2 min-w-0">
+              <IconButton icon={Trash2} label="Delete portal" accent="red" onClick={() => setConfirming(true)} />
+              <span className={cx('text-xs truncate', t.textMuted)}>Edits save as you make them</span>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={onClose}>Close</Button>
+              {/* ONE DECISION IN THE FOOTER: whether visitors can reach it. */}
+              {portal.published
+                ? <Button variant="outline" icon={Lock} onClick={() => patch({ published: false })}>Unpublish</Button>
+                : <Button variant="grad" module="forms" icon={Check} onClick={() => patch({ published: true })}>Publish to the portal</Button>}
+            </div>
+          </>
+        }
+      >
+        {/* ---------- WHERE IT STANDS ---------- */}
+        <CardStrip>
+          <div className="flex items-center gap-2 flex-wrap">
+            <StatusPill status={portal.published ? 'published' : 'draft'} />
+            <Chip accent={aud.accent} icon={aud.icon} title={aud.hint}>{aud.label}</Chip>
+            <Chip accent="gray" icon={portal.requireSignIn ? Lock : Globe}>
+              {portal.requireSignIn ? 'Sign-in required' : 'Open to anyone with the link'}
+            </Chip>
+            {portal.showKnowledge && <Chip accent="blue" icon={BookOpen}>Answers before the form</Chip>}
+            {owner && (
+              <span className="ml-auto flex items-center gap-1.5">
+                <span className={cx('text-xs', t.textMuted)}>Owner</span>
+                <Avatar name={owner.name} size="md" />
+                <span className={cx('text-xs', t.textSecondary)}>{owner.name}</span>
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <TilePicker
+              label="Audience" pillLabel="Change audience" icon={Users}
+              value={portal.audience || 'internal'} onChange={(v) => patch({ audience: v })}
+              columns={3} width="w-80" options={AUDIENCES}
+            />
+            <TilePicker
+              label="Who can raise a request" pillLabel="Change sign-in" icon={Lock}
+              value={portal.requireSignIn ? 'signin' : 'open'} onChange={(v) => patch({ requireSignIn: v === 'signin' })}
+              columns={2} width="w-80"
+              options={[
+                { value: 'signin', label: 'Sign-in required', icon: Lock, accent: 'purple', hint: 'Known people only' },
+                { value: 'open', label: 'Anyone with the link', icon: Globe, accent: 'green', hint: 'No account needed' },
+              ]}
+            />
+            <TilePicker
+              label="Before the form" pillLabel="Change what comes first" icon={BookOpen}
+              value={portal.showKnowledge ? 'answers' : 'form'} onChange={(v) => patch({ showKnowledge: v === 'answers' })}
+              columns={2} width="w-80"
+              options={[
+                { value: 'answers', label: 'Answers first', icon: BookOpen, accent: 'blue', hint: 'Knowledge, then the form' },
+                { value: 'form', label: 'Straight to the form', icon: FileQuestion, accent: 'purple', hint: 'No knowledge shown' },
+              ]}
+            />
+          </div>
+        </CardStrip>
+
+        {/* ---------- 1 · WHAT A VISITOR MEETS ---------- */}
+        <CardBlock
+          label="What a visitor meets"
+          action={<Button size="sm" variant="soft" accent="purple" icon={Eye} onClick={previewInPortal}>Preview in portal</Button>}
+        >
+          <div className={cx('rounded-2xl px-6 py-7 text-center', t.portalBg)}>
+            <p className={cx('text-xl font-semibold tracking-tight', portal.headline ? t.text : t.textMuted)}>
+              {portal.headline || 'No headline yet'}
+            </p>
+            <p className={cx('text-sm mt-1.5 max-w-xl mx-auto', t.textSecondary)}>
+              {portal.subhead || 'No supporting line yet.'}
+            </p>
+          </div>
+        </CardBlock>
+
+        {/* ---------- 2 · PRODUCTS IN SCOPE ---------- */}
+        <CardBlock
+          label="Products in scope"
+          note={scoped
+            ? `${products.length} of ${allProducts.length} products`
+            : 'None chosen — so this portal offers every product'}
+          action={
+            <Button size="sm" variant="soft" accent="amber" icon={scoping ? Check : Pencil} onClick={() => setScoping(v => !v)}>
+              {scoping ? 'Done' : 'Edit scope'}
+            </Button>
+          }
+        >
+          {scoping ? (
+            <div className="grid grid-cols-2 gap-1.5">
+              {allProducts.map(p => (
+                <ScopeRow key={p.id} product={p} on={(portal.productIds || []).includes(p.id)} onToggle={() => toggleProduct(p.id)} />
+              ))}
+              {allProducts.length === 0 && (
+                <p className={cx('text-sm col-span-2', t.textMuted)}>There are no products in the catalog yet.</p>
+              )}
+            </div>
+          ) : (
+            <LinkChipList items={products} max={12}
+              empty={<span className={cx('text-sm', t.textMuted)}>There are no products in the catalog yet.</span>}
+              render={p => <ProductChip product={p} />} />
+          )}
+        </CardBlock>
+
+        {/* ---------- 3 · REQUEST FORMS REACHABLE ---------- */}
+        <CardBlock
+          label="Request forms reachable"
+          note={reachable.length
+            ? `${reachable.length} — from the items under those products, and the services this audience can order`
+            : 'None yet'}
+        >
+          <LinkChipList items={reachable} max={12}
+            empty={<span className={cx('text-sm', t.textMuted)}>A visitor here cannot raise anything yet. Put a product in scope whose items carry a request form.</span>}
+            render={sf => <RequestFormChip subform={sf} />} />
+        </CardBlock>
+
+        {/* ---------- 4 · PROPERTIES ---------- */}
+        <PortalProperties portal={portal} onPatch={patch} />
+      </Modal>
+
+      <ConfirmDelete
+        open={confirming}
+        name={portal.name}
+        kind="portal"
+        cascadeNote="The portal entry point disappears. The request forms behind it are not deleted."
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => { setConfirming(false); removeFrom('forms', portal.id); onClose(); }}
+      />
+    </>
+  );
+}
+
+function ScopeRow({ product, on, onToggle }) {
+  const { t, a } = useTheme();
+  return (
+    <div className={cx('flex items-center gap-2.5 rounded-lg border transition-colors', DENSITY.rowPad, t.bgCard,
+      on ? a('amber').borderStrong : t.borderLight)}>
+      <Folder size={ICON.base} className={cx('flex-shrink-0', on ? a('amber').fg : t.textMuted)} />
+      <Checkbox
+        accent="amber"
+        className="flex-1 min-w-0"
+        checked={on}
+        onChange={onToggle}
+        label={product.name}
+        hint={product.description}
+      />
+    </div>
+  );
+}
+
+function PortalProperties({ portal, onPatch }) {
+  const { t } = useTheme();
+  const [editing, setEditing] = useState(false);
+  const muted = (text) => <span className={t.textMuted}>{text}</span>;
+
+  return (
+    <CardBlock
+      label="Properties"
+      action={
+        <Button size="sm" variant="soft" accent="purple" icon={editing ? Check : Pencil} onClick={() => setEditing(e => !e)}>
+          {editing ? 'Done' : 'Edit properties'}
+        </Button>
+      }
+    >
+      {editing ? (
+        <div className="space-y-3">
+          <div className="grid grid-cols-[minmax(0,1fr)_12rem] gap-3">
+            <Field label="Portal name" required>
+              <Input value={portal.name} onChange={(e) => onPatch({ name: e.target.value })} placeholder="e.g. Employee Help Centre" />
+            </Field>
+            <Field label="Portal path" hint="Where it lives under the portal.">
+              <Input value={portal.slug || ''} onChange={(e) => onPatch({ slug: e.target.value.trim() })} placeholder="help" />
+            </Field>
+          </div>
+          <Field label="Description" hint="Shown to admins in the list, not to visitors.">
+            <Textarea
+              rows={2}
+              value={portal.description || ''}
+              onChange={(e) => onPatch({ description: e.target.value })}
+              placeholder="What this entry point is for, and who it serves."
+            />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Headline visitors see">
+              <Input value={portal.headline || ''} onChange={(e) => onPatch({ headline: e.target.value })} placeholder="How can we help?" />
+            </Field>
+            <Field label="Supporting line">
+              <Input value={portal.subhead || ''} onChange={(e) => onPatch({ subhead: e.target.value })} placeholder="Search first — most answers are already written down." />
+            </Field>
+          </div>
+        </div>
+      ) : (
+        <Facts rows={[
+          { label: 'Description', value: portal.description || muted('None — say what this entry point is for') },
+          { label: 'Portal path', value: portal.slug ? <code className={cx('text-xs', t.textSecondary)}>/{portal.slug}</code> : muted('No path yet') },
+          { label: 'Portal id', value: <code className={cx('text-xs', t.textSecondary)}>{portal.id}</code> },
+        ]} />
+      )}
+    </CardBlock>
   );
 }
