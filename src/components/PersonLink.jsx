@@ -41,6 +41,8 @@ export function PersonLink({ id, name, className, children }) {
   if (!person) return label ? <span className={className}>{label}</span> : null;
   return (
     <button type="button" onClick={(e) => { e.stopPropagation(); openCard('person', person.id); }}
+      /* Inside a clickable row, Enter or Space on the name must open the person, not the row. */
+      onKeyDown={(e) => e.stopPropagation()}
       className={cx('inline text-left underline decoration-dotted underline-offset-2 rounded', t.text, className)}>
       {label}
     </button>
