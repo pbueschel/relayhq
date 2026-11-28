@@ -104,7 +104,9 @@ export function Toggle({ checked, onChange, label, accent = 'purple', className 
     >
       <span className={cx('relative w-9 h-5 rounded-full transition-colors flex-shrink-0',
         checked ? c.solid : (t.bgSubtle + ' ring-1 ring-inset ring-stone-400/30'))}>
-        <span className={cx('absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform',
+        {/* `left-0` is load-bearing: without it the thumb rests wherever the button's centred
+          * text would start, 18px right of the track's edge, so "off" sat in the "on" half. */}
+        <span className={cx('absolute left-0 top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform',
           checked ? 'translate-x-[18px]' : 'translate-x-0.5')} />
       </span>
       {label && <span className={cx('text-sm', t.textSecondary)}>{label}</span>}
