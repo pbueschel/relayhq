@@ -12,7 +12,7 @@ import {
   Button, IconButton, IconTile, Chip, ChipGroup, StatusPill, EntityTag,
   Avatar, AvatarStack, EmptyState, Card, GroupLabel, ListRow, Stat,
   Banner, Divider,
-  Field, Input, Textarea, Select, Checkbox, Toggle, TileGroup, SearchInput,
+  Field, Input, Textarea, NoteField, Select, Checkbox, Toggle, TileGroup, SearchInput,
   Modal, ConfirmDelete, Menu, MenuItem, MenuLabel,
   PageBody, ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
@@ -20,6 +20,7 @@ import { useStore, getState, patchIn, addTo, removeFrom, uid, nowISO, NOW } from
 import { openCard, buildHref } from '@/lib/router.js';
 import { lessonIdsOf, readsBy, creditOf } from '@/lib/reads.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
+import { PersonLink } from '@/components/PersonLink.jsx';
 
 /**
  * Learning — the training product, inside the Library.
@@ -814,6 +815,30 @@ function Fact({ label, value, hint }) {
       <p className={cx('text-sm font-medium truncate', t.text)}>{value}</p>
       {hint && <p className={cx('text-[11px] truncate', t.textMuted)}>{hint}</p>}
     </div>
+  );
+}
+
+/** `joinDots` for a line that carries a link: the parts are nodes, not strings. */
+function dotted(parts) {
+  return parts.filter(Boolean).map((part, i) => (
+    <React.Fragment key={i}>{i > 0 && ' · '}{part}</React.Fragment>
+  ));
+}
+
+/**
+ * A person named on a card who is NOT its subject — the owner, whoever enrolled
+ * somebody — is a link to their own record (Phil, 2026-11-28). The shared
+ * `PersonLink` does the finding and the opening; this only lets the card say
+ * what it had open first, so stepping back from the person returns to the same
+ * place. The learner a row is ABOUT is not one of these: that row opens the
+ * learner card, which is the learning view of the same person.
+ */
+function Person({ id, onLeave, className, children }) {
+  return (
+    /* Inside a row that opens on Enter, a key pressed on the link is the link's. */
+    <span onClickCapture={onLeave} onKeyDown={(e) => e.stopPropagation()}>
+      <PersonLink id={id} className={className}>{children}</PersonLink>
+    </span>
   );
 }
 
@@ -1636,7 +1661,10 @@ function CourseRecord({ db, course, onClose }) {
               </Button>
             )}
             <span className={cx('text-xs truncate', t.textMuted)}>
-              {joinDots([`Updated ${fmtDate(course.updatedAt)}`, owner.known ? `owned by ${owner.name}` : null])}
+              {dotted([
+                `Updated ${fmtDate(course.updatedAt)}`,
+                owner.known ? <>owned by <Person id={owner.id} onLeave={memory.remember} className="text-xs" /></> : null,
+              ])}
             </span>
           </div>
           <div className="flex gap-2">
@@ -1689,7 +1717,7 @@ function CourseRecord({ db, course, onClose }) {
       {/* ---------- 2 · YOUR PROGRESS ---------- */}
       {mine && (
         <ProgressBlock db={db} course={course} enrollment={mine} credit={credit} steps={steps}
-          nextIndex={nextIndex} onOpenLesson={openLesson} onOpenQuiz={openQuiz} />
+          nextIndex={nextIndex} onOpenLesson={openLesson} onOpenQuiz={openQuiz} onLeave={memory.remember} />
       )}
 
       {/* ---------- 3 · LESSONS ---------- */}
@@ -1703,7 +1731,8 @@ function CourseRecord({ db, course, onClose }) {
         : <ChecksBlock course={course} />}
 
       {/* ---------- 5 · ENROLLED ---------- */}
-      <EnrolledBlock db={db} course={course} enrolled={enrolled} onOpenLearner={(personId) => go('learner', personId)} />
+      <EnrolledBlock db={db} course={course} enrolled={enrolled} onLeave={memory.remember}
+        onOpenLearner={(personId) => go('learner', personId)} />
 
       <ConfirmDelete
         open={confirm}
@@ -1719,7 +1748,7 @@ function CourseRecord({ db, course, onClose }) {
 
 /* ---------- 2 · YOUR PROGRESS ---------- */
 
-function ProgressBlock({ db, course, enrollment, credit, steps, nextIndex, onOpenLesson, onOpenQuiz }) {
+function ProgressBlock({ db, course, enrollment, credit, steps, nextIndex, onOpenLesson, onOpenQuiz, onLeave }) {
   const { t } = useTheme();
   const { kb } = db;
   const done = isDone(enrollment);
@@ -1740,28 +1769,32 @@ function ProgressBlock({ db, course, enrollment, credit, steps, nextIndex, onOpe
     .filter(id => !credit.credited.has(id))
     .reduce((n, id) => n + (kb.get(id)?.minutes || 0), 0);
 
+  const assignedBy = assigner?.known
+    ? <>assigned by <Person id={assigner.id} onLeave={onLeave} className="text-xs" /></>
+    : null;
   let headline = 'Nothing to take yet';
-  let detail = 'This course has no lessons yet.';
+  let detail = ['This course has no lessons yet.'];
   if (done) {
     headline = 'You finished this course';
-    detail = joinDots([
+    detail = [
       `completed ${fmtDate(enrollment.completedAt)}`,
       enrollment.score != null ? `score ${enrollment.score}%` : null,
       plural(enrollment.attempts || 0, 'quiz attempt', 'quiz attempts'),
-    ]);
+    ];
   } else if (quiz) {
     headline = quiz.title || 'Module quiz';
-    detail = joinDots([
+    detail = [
       'Next', module?.title, plural((quiz.questions || []).length, 'question', 'questions'),
       `pass mark ${quiz.passingScore ?? course.passingScore}%`,
-    ]);
+      assignedBy,
+    ];
   } else if (next) {
     headline = atom?.title || next.lessonId;
-    detail = joinDots([
+    detail = [
       'Next', module?.title, atom ? `${atom.minutes || 0} min` : null,
       left ? `${fmtMinutes(left)} of reading left` : null,
-      assigner?.known ? `assigned by ${assigner.name}` : null,
-    ]);
+      assignedBy,
+    ];
   }
 
   return (
@@ -1785,7 +1818,7 @@ function ProgressBlock({ db, course, enrollment, credit, steps, nextIndex, onOpe
           size="lg" />
         <div className="flex-1 min-w-0">
           <p className={cx('text-sm font-medium truncate', t.text)}>{headline}</p>
-          <p className={cx('text-xs truncate', t.textMuted)}>{detail}</p>
+          <p className={cx('text-xs truncate', t.textMuted)}>{dotted(detail)}</p>
         </div>
         <div className="w-40 hidden @xl:block">
           <Meter value={pct} accent={done ? 'emerald' : overdue ? 'red' : 'blue'} />
@@ -2710,7 +2743,7 @@ function CourseSettings({ db, course }) {
 
 /* ---------- 5 · ENROLLED ---------- */
 
-function EnrolledBlock({ db, course, enrolled, onOpenLearner }) {
+function EnrolledBlock({ db, course, enrolled, onOpenLearner, onLeave }) {
   const { t } = useTheme();
   const [confirmId, setConfirmId] = useState(null);
   const rows = enrolled
@@ -2755,10 +2788,10 @@ function EnrolledBlock({ db, course, enrolled, onOpenLearner }) {
                 <div className="flex-1 min-w-0">
                   <PersonLine person={person} />
                   <p className={cx('text-[11px] truncate mt-0.5 pl-8', t.textMuted)}>
-                    {joinDots([
+                    {dotted([
                       `${credit.credited.size} of ${credit.total} lessons`,
                       credit.credited.size ? creditLine(credit) : null,
-                      `assigned ${fmtDate(e.assignedAt)}${assigner?.known ? ` by ${assigner.name}` : ''}`,
+                      <>assigned {fmtDate(e.assignedAt)}{assigner?.known && <> by <Person id={assigner.id} onLeave={onLeave} className="text-[11px]" /></>}</>,
                       e.dueAt && !isDone(e) ? `due ${fmtDate(e.dueAt)}` : null,
                     ])}
                   </p>
@@ -2858,7 +2891,10 @@ function CurriculumRecord({ db, curriculum, onClose }) {
               </Button>
             )}
             <span className={cx('text-xs truncate', t.textMuted)}>
-              {joinDots([`Updated ${fmtDate(curriculum.updatedAt)}`, owner.known ? `owned by ${owner.name}` : null])}
+              {dotted([
+                `Updated ${fmtDate(curriculum.updatedAt)}`,
+                owner.known ? <>owned by <Person id={owner.id} onLeave={memory.remember} className="text-xs" /></> : null,
+              ])}
             </span>
           </div>
           <div className="flex gap-2">
@@ -3062,8 +3098,14 @@ function CurriculumSettings({ db, curriculum }) {
           )}
         </div>
       </Field>
+      {/* A NOTE IS SUBMITTED, NEVER SAVED AS YOU TYPE (Phil, 2026-11-28). Every
+          other field in this block is a property and writes as it changes; this
+          one is somebody's commentary, and half a sentence is not something to
+          commit. */}
       <Field label="Note" hint="Why it is built the way it is — shown to whoever opens it.">
-        <Textarea accent="indigo" rows={2} value={curriculum.note || ''} onChange={(e) => set({ note: e.target.value || null })} />
+        <NoteField accent="indigo" rows={2} value={curriculum.note || ''} aria-label="Curriculum note"
+          placeholder="Why this curriculum is built the way it is"
+          onSave={(text) => set({ note: text.trim() ? text : null })} />
       </Field>
     </Block>
   );
@@ -3355,7 +3397,13 @@ function LearnerRecord({ db, person, onClose }) {
       className="@container"
       icon={external ? Building2 : User}
       title={person.name}
-      subtitle={joinDots(['Learner', person.title, external ? person.org : jf?.label])}
+      /* THE LEARNING VIEW OF A PERSON. Who they are, where their record came
+         from and what they hold is the person's own card; this one is what they
+         are learning. Each links to the other. */
+      subtitle={dotted([
+        'Learner', person.title, external ? person.org : jf?.label,
+        <Person id={person.id} onLeave={memory.remember} className="text-xs">Person record</Person>,
+      ])}
       bodyClassName="p-0"
       footer={
         <>
@@ -3409,7 +3457,7 @@ function LearnerRecord({ db, person, onClose }) {
               confirming={confirmId === e.id}
               onAskRemove={() => setConfirmId(e.id)}
               onCancelRemove={() => setConfirmId(null)}
-              onOpen={go} />
+              onOpen={go} onLeave={memory.remember} />
           ))}
           {!mine.length && (
             <p className={cx('text-xs', t.textMuted)}>
@@ -3483,7 +3531,7 @@ function SourceLegend() {
 }
 
 /** One enrolment on a person's record: the course (a link), then every step. */
-function LearnerEnrolment({ db, person, enrollment, confirming, onAskRemove, onCancelRemove, onOpen }) {
+function LearnerEnrolment({ db, person, enrollment, confirming, onAskRemove, onCancelRemove, onOpen, onLeave }) {
   const { t, a } = useTheme();
   const course = db.courseIndex.get(enrollment.courseId);
   const credit = creditOf(enrollment, course, db.reads);
@@ -3508,10 +3556,10 @@ function LearnerEnrolment({ db, person, enrollment, confirming, onAskRemove, onC
         <div className="flex-1 min-w-0">
           <p className={cx('text-sm font-medium truncate', t.text)}>{course.title}</p>
           <p className={cx('text-[11px] truncate', t.textMuted)}>
-            {joinDots([
+            {dotted([
               `${credit.credited.size} of ${credit.total} lessons`,
               credit.credited.size ? creditLine(credit) : null,
-              `assigned ${fmtDate(enrollment.assignedAt)}${assigner?.known ? ` by ${assigner.name}` : ''}`,
+              <>assigned {fmtDate(enrollment.assignedAt)}{assigner?.known && <> by <Person id={assigner.id} onLeave={onLeave} className="text-[11px]" /></>}</>,
               isDone(enrollment) ? `finished ${fmtDate(enrollment.completedAt)}` : enrollment.dueAt ? `due ${fmtDate(enrollment.dueAt)}` : null,
             ])}
           </p>

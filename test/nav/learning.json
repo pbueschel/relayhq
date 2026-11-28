@@ -17,6 +17,7 @@
         { "shape": "?card=course:<courseId>", "opens": "the course card over whatever page is showing" },
         { "shape": "?card=curriculum:<curriculumId>", "opens": "the curriculum card" },
         { "shape": "?card=learner:<personId>", "opens": "the learner card — a directory person or a customer contact" },
+        { "shape": "?card=person:<personId>", "opens": "the person's own card (Users) — from the learner card's header, and from any owner or assigner named on a card" },
         { "shape": "#/learning, #/learning/<curricula|courses|learners>[/<id>]", "opens": "replaced with the Library page and the record's card (old addresses)" },
         { "shape": "#/learning/my", "opens": "replaced with #/workspace/learning — My learning is My Workspace's Learning menu" }
       ],
@@ -162,6 +163,34 @@
         },
 
         {
+          "id": "learning.record.person-from-learner", "name": "The learner card links to the person's own record", "kind": "record",
+          "start": "#/library/learners", "path": ["Sam Whitfield", "Person record"], "clicks": 2, "lands_in": "card",
+          "expect_hash": "#/library/learners?card=person:usr-sam",
+          "eval": "location.hash === '#/library/learners?card=person:usr-sam'",
+          "requires": [], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › LearnerRecord",
+          "notes": "Round two (2026-11-28). The learner card is the learning view of a person; who they are is the person card (Users branch). Asserted by ADDRESS, by eval: the page beneath is still the Learners list. Until PersonCard lands the host says the card cannot be opened here yet."
+        },
+        {
+          "id": "learning.record.person-who-enrolled", "name": "Whoever enrolled a learner is a link to that person", "kind": "record",
+          "start": "#/library/learners", "path": ["Sam Whitfield", "Lisa Park"], "clicks": 2, "lands_in": "card",
+          "expect_hash": "#/library/learners?card=person:usr-lisa",
+          "eval": "location.hash === '#/library/learners?card=person:usr-lisa'",
+          "requires": [], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › LearnerEnrolment (PersonLink)",
+          "notes": "A name inside a clickable row: the press opens the person, not the course the row is about."
+        },
+        {
+          "id": "learning.record.person-from-course", "name": "A person named on a course card is a link", "kind": "record",
+          "start": "#/library/courses", "path": ["Escalation, change and the money questions", "Alex Rivera"], "clicks": 2, "lands_in": "card",
+          "expect_hash": "#/library/courses?card=person:usr-admin",
+          "eval": "location.hash === '#/library/courses?card=person:usr-admin'",
+          "requires": ["scroll"], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › EnrolledBlock, CourseRecord footer (PersonLink)",
+          "notes": "Alex Rivera owns this course and enrolled one of its learners; either name opens the same person. The learners in the Enrolled list still open their learner card."
+        },
+
+        {
           "id": "learning.facet.your-progress", "name": "The signed-in learner's own progress, leading the course card", "kind": "facet",
           "start": "#/library/courses", "path": ["Writing to customers"], "clicks": 1, "lands_in": "card",
           "expect_text": "1 of 3 lessons · 1 in a course", "requires": [], "probe": true,
@@ -222,15 +251,17 @@
         {
           "id": "learning.atom.lesson", "name": "A lesson: the atom's own card, from the course", "kind": "atom",
           "start": "#/library/courses", "path": ["Support Foundations", "How to read a ticket"], "clicks": 2, "lands_in": "card",
+          "expect_text": "How to read a ticket",
           "expect_hash": "#/library/courses?card=knowledge:kb-reading-a-ticket",
           "eval": "location.hash === '#/library/courses?card=knowledge:kb-reading-a-ticket'",
           "requires": [], "probe": true,
           "evidence": "src/views/Learning.jsx › CourseRecord.openLesson",
-          "notes": "Replaces learning.child.lesson (a pane of the lesson's settings) and learning.atom.lesson-content (click 4, a player). The assertion is the ADDRESS, by eval, not the atom's text: KnowledgeCard belongs to another branch, and until it lands the host says the card cannot be opened here yet."
+          "notes": "Replaces learning.child.lesson (a pane of the lesson's settings) and learning.atom.lesson-content (click 4, a player). Asserted twice: the atom's title is on screen (only its own card prints it once the course card has been replaced), and the address is ?card=knowledge:<id> over the same page (eval)."
         },
         {
           "id": "learning.atom.lesson-via-curriculum", "name": "Curriculum › Course › Lesson", "kind": "atom",
           "start": "#/library/curricula", "path": ["Support Agent", "1. Support Foundations", "How to read a ticket"], "clicks": 3, "lands_in": "card",
+          "expect_text": "How to read a ticket",
           "expect_hash": "#/library/curricula?card=knowledge:kb-reading-a-ticket",
           "eval": "location.hash === '#/library/curricula?card=knowledge:kb-reading-a-ticket'",
           "requires": [], "probe": true,
@@ -240,6 +271,7 @@
         {
           "id": "learning.atom.lesson-from-learner", "name": "A lesson, from a learner's record", "kind": "atom",
           "start": "#/library/learners", "path": ["Sam Whitfield", "aria:Create and rotate API keys"], "clicks": 2, "lands_in": "card",
+          "expect_text": "Create and rotate API keys",
           "expect_hash": "#/library/learners?card=knowledge:kb-api-keys",
           "eval": "location.hash === '#/library/learners?card=knowledge:kb-api-keys'",
           "requires": [], "probe": true,
@@ -249,6 +281,7 @@
         {
           "id": "learning.atom.lesson-from-picker", "name": "Read an atom before placing it in a course", "kind": "atom",
           "start": "#/library/courses", "path": ["Support Foundations", "Edit course", "Add lesson from knowledge", "aria:Open Reset your Northwind password"], "clicks": 4, "lands_in": "card",
+          "expect_text": "Reset your Northwind password",
           "expect_hash": "#/library/courses?card=knowledge:kb-reset-password",
           "eval": "location.hash === '#/library/courses?card=knowledge:kb-reset-password'",
           "requires": [], "probe": true, "hold_ms": 120,
@@ -258,6 +291,7 @@
         {
           "id": "learning.atom.start-course", "name": "Start: the control opens the next lesson", "kind": "atom",
           "start": "#/library/courses", "path": ["Support Foundations", "Enrol someone", "Alex Rivera", "Start"], "clicks": 4, "lands_in": "card",
+          "expect_text": "How to read a ticket",
           "expect_hash": "#/library/courses?card=knowledge:kb-reading-a-ticket",
           "eval": "location.hash === '#/library/courses?card=knowledge:kb-reading-a-ticket'",
           "requires": ["scroll", "specific-record-state"], "probe": true, "hold_ms": 120,
@@ -287,6 +321,7 @@
         {
           "id": "learning.atom.resume-after-quiz", "name": "Resume after the quiz: the next lesson", "kind": "atom",
           "start": "#/library/courses", "path": ["Writing to customers", "Resume", "In the first two lines, before the explanation", "False", "Submit answers", "Resume"], "clicks": 6, "lands_in": "card",
+          "expect_text": "Handling an angry customer",
           "expect_hash": "#/library/courses?card=knowledge:kb-handling-angry",
           "eval": "location.hash === '#/library/courses?card=knowledge:kb-handling-angry'",
           "requires": ["specific-record-state"], "probe": true, "hold_ms": 120,
@@ -367,6 +402,22 @@
           "expect_text": "Job function it teaches", "requires": ["scroll"], "probe": true, "hold_ms": 120,
           "evidence": "src/views/Learning.jsx › CurriculumSettings",
           "notes": "New: name, summary, audience, job function, target, status, owner, certificate, note and competencies were all read-only."
+        },
+        {
+          "id": "learning.edit.curriculum-note-saved", "name": "A curriculum's note is submitted with its Save button", "kind": "edit",
+          "start": "#/library/curricula", "path": ["IT Support", "Edit curriculum", "aria:Curriculum note", "type:Endpoints come before access on purpose.", "Save note", "aria:Close", "IT Support"], "clicks": 6, "lands_in": "card",
+          "expect_text": "Endpoints come before access on purpose.", "requires": ["scroll", "typing"], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › CurriculumSettings (NoteField)",
+          "notes": "Round two (2026-11-28): a note is submitted, never saved as you type. The card is closed and reopened; the note is then read back from the store, in 'Who it is for'."
+        },
+        {
+          "id": "learning.edit.curriculum-note-discarded", "name": "A note typed and left without Save is not stored", "kind": "edit",
+          "start": "#/library/curricula", "path": ["Support Agent", "Edit curriculum", "aria:Curriculum note", "type: THIS IS NEVER SAVED ", "aria:Close", "Support Agent"], "clicks": 5, "lands_in": "card",
+          "expect_text": "The last course is the external academy course customers take at signature. Agents take the same one — it is the fastest way to know what the customer was already told.",
+          "eval": "!document.body.innerText.includes('THIS IS NEVER SAVED')",
+          "requires": ["scroll", "typing"], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › CurriculumSettings (NoteField)",
+          "notes": "The press lands inside the existing note and types into it; the card is closed without Save and reopened. The assertion is the WHOLE original note, unbroken — a stored keystroke would split it — and the eval confirms the typed words are nowhere on the page."
         },
         {
           "id": "learning.create.competency", "name": "Add a competency to a curriculum", "kind": "create",
