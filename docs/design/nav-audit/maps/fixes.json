@@ -37,7 +37,7 @@
    "start": "#/portal",
    "path": [
     "key:Meta+k",
-    "aria:Back to the RelayHQ workspace"
+    "Back to RelayHQ"
    ],
    "clicks": 1,
    "eval": "({ dialogs: document.querySelectorAll('[role=dialog]').length, hash: location.hash })",
