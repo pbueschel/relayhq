@@ -415,6 +415,10 @@ async function replay(p) {
   res.leftModule = section !== res.startSection;
   res.observed = st.dialogs >= 2 ? 'nested-card' : st.dialogs === 1 ? 'card' : res.leftModule ? 'other-module' : 'no-dialog';
   res.verdict = p.expect_text ? (st.expectOnPage ? 'reached' : 'clicked-through-but-expected-text-absent') : 'clicked-through';
+  /* Optional assertions a map can make without an `eval`: where the path ended, and how many
+   * dialogs are open. A link that should open a card over the page asserts both. */
+  if (p.expect_hash && !st.hash.includes(p.expect_hash)) { res.verdict = 'wrong-address'; res.why = `ended on ${st.hash}, expected it to contain ${p.expect_hash}`; }
+  if (p.expect_dialogs != null && st.dialogs !== p.expect_dialogs) { res.verdict = 'wrong-dialog-count'; res.why = `${st.dialogs} dialogs open, expected ${p.expect_dialogs}`; }
   if (p.eval) { try { res.evalResult = await evaluate(p.eval); } catch (e) { res.evalResult = 'eval threw: ' + e.message; } }
   if (opt.shots) {
     const shot = await send('Page.captureScreenshot', { format: 'png' });
