@@ -140,11 +140,16 @@ export function TopBar({ onOpenPalette }) {
             aria-label="Account"
           >
             <Avatar name={currentUser?.name} size="lg" />
-            <span className="hidden lg:block text-left leading-tight">
+            {/* The name and title show only where the side track can hold them on one line. At a
+              * 1280px window the track is ~270px and "Open portal" takes half of it: the title
+              * wrapped to three lines, the bar's one row grew past its 48px, and the search box
+              * was pushed down over the module header (seen in the landing shots, 2026-11-28).
+              * Below 1400px the avatar stands alone; the menu still says who is signed in. */}
+            <span className="hidden min-[1400px]:block text-left leading-tight whitespace-nowrap">
               <span className={cx('text-sm block', t.text)}>{currentUser?.name}</span>
               <span className={cx('text-[11px] block', t.textMuted)}>{currentUser?.title}</span>
             </span>
-            <ChevronDown size={ICON.base} className={cx('hidden lg:block', t.textMuted)} />
+            <ChevronDown size={ICON.base} className={cx('hidden min-[1400px]:block', t.textMuted)} />
           </button>
           <Menu open={menuOpen} onClose={() => setMenuOpen(false)} align="right" width="w-56">
             <MenuItem label={currentUser?.email} hint="Signed in" />

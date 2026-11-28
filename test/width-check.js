@@ -109,7 +109,21 @@ const PROBE = `
     if (row1) for (var k = 0; k < row1.children.length; k++) {
       cols.push(Math.round(row1.children[k].getBoundingClientRect().width));
     }
-    return { w: window.innerWidth, h: Math.round(r.height), rows: tops.length, cols: cols, title: (h2.textContent || '').trim() };
+    /* THE BAR ABOVE THE HEADER IS ONE 48px ROW, AND NOTHING ELSE MEASURED IT. At 1280px the
+     * signed-in user's title wrapped to three lines, the bar's single grid row grew taller
+     * than the bar, and the search box slid down over the module header — every number above
+     * stayed green (2026-11-28, seen only in the landing screenshots). So: no child of the
+     * top bar may be taller than the bar itself. */
+    var crumb = document.querySelector('nav[aria-label="Breadcrumb"]');
+    var bar = crumb && crumb.parentElement;
+    var barH = 0, tallest = 0;
+    if (bar) {
+      barH = Math.round(bar.getBoundingClientRect().height);
+      for (var q = 0; q < bar.children.length; q++) {
+        tallest = Math.max(tallest, Math.round(bar.children[q].getBoundingClientRect().height));
+      }
+    }
+    return { w: window.innerWidth, h: Math.round(r.height), rows: tops.length, cols: cols, barH: barH, tallest: tallest, title: (h2.textContent || '').trim() };
   }
 
   function emit(data) {
@@ -241,7 +255,12 @@ for (const route of ROUTES) {
   const rows = [...new Set(seen.map(r => r.rows))];
   const shape = seen.map(r => `${r.w}:${r.h}px/${r.rows}r`).join('  ');
 
-  if (heights.length > 1) {
+  const outgrown = seen.filter(r => r.barH && r.tallest > r.barH);
+  if (outgrown.length) {
+    console.error(`FAIL  ${route}  → the top bar's content is taller than the bar: `
+      + outgrown.map(r => `${r.w}:${r.tallest}px in a ${r.barH}px bar`).join('  '));
+    failed++;
+  } else if (heights.length > 1) {
     console.error(`FAIL  ${route}  → header height changes with width: ${shape}`);
     failed++;
   } else if (rows.length > 1) {
