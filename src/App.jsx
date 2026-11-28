@@ -24,6 +24,7 @@ const ServiceCatalog = lazy(() => import('@/views/ServiceCatalog.jsx'));
 const Knowledge     = lazy(() => import('@/views/Knowledge.jsx'));
 const Learning      = lazy(() => import('@/views/Learning.jsx'));
 const Forms         = lazy(() => import('@/views/Forms.jsx'));
+const Library       = lazy(() => import('@/views/Library.jsx'));
 const BusinessRules = lazy(() => import('@/views/BusinessRules.jsx'));
 const Automations   = lazy(() => import('@/views/Automations.jsx'));
 const Assets        = lazy(() => import('@/views/Assets.jsx'));
@@ -45,6 +46,7 @@ const VIEWS = {
   knowledge: Knowledge,
   learning: Learning,
   forms: Forms,
+  library: Library,
   rules: BusinessRules,
   automations: Automations,
   assets: Assets,

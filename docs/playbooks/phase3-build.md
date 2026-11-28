@@ -84,7 +84,7 @@ shows *the* atom.
 
 ## 6. What you may touch
 
-- **Yours:** the view files named in your task, your cluster's map, and new files you create.
+- **Yours:** the view files named in your task, your map `test/nav/<your name>.json`, and new files you create.
 - **Shared addresses fixed in advance** so agents can link to each other's pages without asking:
   `#/library/<knowledge|forms|courses|curricula|learners>` · `#/catalog/<products|services|release>`
   with a selected tree node as `#/catalog/products/<nodeId>` · `#/workspace/<everything|tickets|
@@ -113,14 +113,16 @@ Your worktree has no `node_modules`: run `bun install` first.
 
 ```
 bun test/smoke.js && bun test/engines.js && bun run build
-bun scripts/nav-replay.js --strict --shots <a scratch dir> docs/design/nav-audit/maps/<your cluster>.json
+bun scripts/nav-replay.js --strict --shots <a scratch dir> test/nav/<your name>.json
 ```
 
 - `nav-replay` drives Chrome with real mouse presses and takes a machine-wide lock, so it may wait
   for another agent's run. **Never run `render-check`, `width-check` or `card-check`** — the lead
   runs those. Never start a dev server or another Chrome.
-- **Rewrite your cluster's map for the UI you built.** Keep an id where the destination survives,
-  drop the ones that are gone, add the new ones. `start` is your module's landing as the sidebar
+- **Write your map to `test/nav/<your name>.json`** — the name your task gives you. Start from a
+  copy of your module's entries in the audit map (`docs/design/nav-audit/maps/`, which stays as the
+  frozen record of 2026-11-27 — do not edit it) and rewrite it for the UI you built: keep an id
+  where the destination survives, drop the ones that are gone, add the new ones. `start` is your module's landing as the sidebar
   opens it; for a module that moved, the new address. Mark `probe: false` only for a drag.
 - Done means: every `kind: "record"` destination opens a `[role=dialog]` within two clicks of the
   landing with the path unchanged apart from `?card=`; no path ends in another module; your whole map
