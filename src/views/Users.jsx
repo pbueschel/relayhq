@@ -877,11 +877,11 @@ function WhoFacts({ person, db, external, org, multiCompany }) {
 
 /** A field that cannot be changed here: the same shape as an input, visibly not one. */
 function LockedInput({ label, value, ...rest }) {
-  const { t } = useTheme();
+  const { t, a } = useTheme();
   return (
     <input readOnly aria-readonly="true" aria-label={label} value={value}
       className={cx('w-full rounded-lg px-3 py-2 text-sm outline-none border cursor-not-allowed',
-        t.bgSubtle, t.borderLight, t.textSecondary)}
+        t.bgSubtle, t.borderLight, t.textSecondary, a(IDP_HUE).ring)}
       {...rest} />
   );
 }
@@ -972,7 +972,7 @@ function WhoFields({ person, db, external, org, hue, refused, onRefuse }) {
         )}
       </div>
       {external && (
-        <Toggle checked={!!person.vip} accent="amber" label="VIP — their tickets are flagged on arrival"
+        <Toggle checked={!!person.vip} accent="amber" label="VIP — a business rule can treat their tickets differently"
           onChange={(v) => editPerson(person.id, { vip: v })} />
       )}
       {refused && (
@@ -1334,7 +1334,7 @@ function PersonDraft({ external, onClose }) {
           )}
         </div>
         {external && (
-          <Toggle checked={draft.vip} accent="amber" label="VIP — their tickets are flagged on arrival"
+          <Toggle checked={draft.vip} accent="amber" label="VIP — a business rule can treat their tickets differently"
             onChange={(v) => set({ vip: v })} />
         )}
         <p className={cx('text-xs', t.textMuted)}>
@@ -1387,10 +1387,9 @@ function ImportDialog({ audience, db, onClose }) {
     const importId = uid('imp');
     let record = null;
     update((s) => {
-      /* Planned again against the state being written, so two imports in a row cannot
-       * create the same person twice. */
-      const fresh = planImport(s, parsed, audience);
-      const result = applyImport(s, fresh, {
+      /* `plan` is the one on screen. Once it is written the dialog shows the result
+       * instead of the button, so it cannot be applied a second time. */
+      const result = applyImport(s, plan, {
         audience, name: fileName || 'Pasted rows', now: nowISO(), byId: s.currentUser?.id || null,
         importId, makeId: uid,
       });
