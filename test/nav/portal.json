@@ -1,0 +1,1576 @@
+{
+  "cluster": "portal",
+  "built": "2026-11-27 — phase 3, branch p3/portal. Rewritten from docs/design/nav-audit/maps/portal.json (the frozen record of the audit) for the portal as built.",
+  "modules": [
+    {
+      "module": "portal",
+      "file": "src/views/Portal.jsx",
+      "landing": "#/portal",
+      "address": {
+        "shape": "#/portal/<brand>/<tab>?<what is open>",
+        "brand": "segment 2 — a published form’s slug: help · technology · support · onboarding. It stays the brand.",
+        "tab": "segment 3 — absent on Get Help; services · requests · approvals · academy",
+        "params": {
+          "node": "the catalog node the card stands on (product, sub-category or item); its trail is derived",
+          "cat": "a service category",
+          "svc": "a service item",
+          "answer": "the open article or guide (+ sorted=1 once it resolved)",
+          "subform": "the open request form — alone, it opens on the item that carries it (admin “Preview in portal”)",
+          "receipt": "the ticket a receipt is for",
+          "request": "one of my requests",
+          "approval": "a decision waiting on me",
+          "course": "a course",
+          "lesson": "a lesson in it",
+          "check": "a module’s knowledge check",
+          "as": "who the portal is read as, when not the default",
+          "form": "a portal by id — the only way an unpublished draft is shown"
+        }
+      },
+      "levels": [
+        {
+          "n": 1,
+          "what": "first tier, on the home page inside its door: products (or, where a portal has one, its sub-categories) · service categories (or, where there is one, its items). Or a tab.",
+          "control": "door tier row · the tab strip"
+        },
+        {
+          "n": 2,
+          "what": "sub-category · service item · a request, approval or course row",
+          "control": "option row in the card · list row"
+        },
+        {
+          "n": 3,
+          "what": "item — its answers, then its request forms · a lesson or a knowledge check",
+          "control": "option row · lesson row"
+        },
+        {
+          "n": 4,
+          "what": "the answer OR the request form — each replaces the item level in the same card",
+          "control": "answer row · form row · footer button"
+        },
+        {
+          "n": 5,
+          "what": "receipt, or “Glad that sorted it”",
+          "control": "footer button"
+        }
+      ],
+      "destinations": [
+        {
+          "id": "portal.view.home",
+          "name": "Get Help home — hero search, the two doors with their first tier, the requester’s own work",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [],
+          "clicks": 0,
+          "lands_in": "page",
+          "expect_text": "Where do you need help?",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). The landing. Each door now lists its first tier (5 products · 5 service categories), so the first click narrows. The eval measures the fold: the Approvals tab (with its count) is in the bar, the requester’s own work still starts under the doors.",
+          "eval": "(() => { const pos = (sel, t) => { const e = [...document.querySelectorAll(sel)].find(b => b.innerText.replace(/\\s+/g, ' ').toLowerCase().includes(t.toLowerCase())); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; }; return { viewportHeight: innerHeight, approvalsTab: pos('button', 'Approvals (1)'), firstTierRow: pos('button', 'Devices & Hardware'), lastTierRow: pos('button', 'Workplace & Facilities'), waitingOnYouHeading: pos('p', 'Waiting on you'), approvalRow: pos('button', 'TKT-4823'), openRequestRow: pos('button', 'Cannot sign in to the reporting console') }; })()"
+        },
+        {
+          "id": "portal.view.portal-external",
+          "name": "External customer portal, by URL",
+          "kind": "view",
+          "start": "#/portal/support",
+          "path": [],
+          "clicks": 0,
+          "lands_in": "page",
+          "expect_text": "Storefront support",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group (the default customer). One product, so the Get Help door lists its five sub-categories; one service category, so the Service Catalog door lists its three items."
+        },
+        {
+          "id": "portal.view.portal-technology",
+          "name": "Technology portal, by URL",
+          "kind": "view",
+          "start": "#/portal/technology",
+          "path": [],
+          "clicks": 0,
+          "lands_in": "page",
+          "expect_text": "Something wrong with your kit",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Technology form (4 products), read as Sarah Johnson."
+        },
+        {
+          "id": "portal.view.portal-onboarding",
+          "name": "New Hire Onboarding portal, by URL",
+          "kind": "view",
+          "start": "#/portal/onboarding",
+          "path": [],
+          "clicks": 0,
+          "lands_in": "page",
+          "expect_text": "Bringing someone new in?",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — New Hire Onboarding form (3 products), read as Sarah Johnson."
+        },
+        {
+          "id": "portal.view.switch-portal",
+          "name": "Switch portal with the labelled picker on the preview strip",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "aria:Portal: Employee Help Centre",
+            "Northwind Storefront Support"
+          ],
+          "clicks": 2,
+          "lands_in": "page",
+          "expect_text": "Storefront support",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Was NOT replayable in the audit: the trigger printed only the portal’s name, identical to the brand block. It is on the preview strip now and names itself. Lands on #/portal/support."
+        },
+        {
+          "id": "portal.view.switch-identity",
+          "name": "Read the portal as someone else",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "aria:Reading as Sarah Johnson",
+            "Jennifer Lopez"
+          ],
+          "clicks": 2,
+          "lands_in": "page",
+          "expect_text": "Approvals (2)",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Opens the menu on the preview strip, picks a person; the address gains ?as=usr-jen so a reload keeps it. The tab strip then shows Approvals (2)."
+        },
+        {
+          "id": "portal.view.identity-lists-every-approver",
+          "name": "The identity switcher offers every person with a decision waiting",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "aria:Reading as Sarah Johnson"
+          ],
+          "clicks": 1,
+          "lands_in": "inline",
+          "expect_text": "Alex Rivera",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Three of the six approvers could not be selected (Alex Rivera, Michael Garcia, Emma Williams — none had raised a request). The eval lists who is offered and who has approvals waiting.",
+          "eval": "[...document.querySelectorAll('[role=menu] [role=menuitem]')].map(b => b.innerText.replace(/\\s+/g, ' ').trim()).filter(x => /waiting/.test(x))"
+        },
+        {
+          "id": "portal.view.services-tab",
+          "name": "Service Catalog tab — everything that can be ordered, by category",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "Service Catalog"
+          ],
+          "clicks": 1,
+          "lands_in": "page",
+          "expect_text": "Everything you can order",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). #/portal/help/services."
+        },
+        {
+          "id": "portal.view.my-requests",
+          "name": "My requests tab",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "My requests (2)"
+          ],
+          "clicks": 1,
+          "lands_in": "list",
+          "expect_text": "Everything Sarah Johnson has raised through this portal.",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). #/portal/help/requests. The title now counts what is on the go (1) and lists closed requests apart, the same split the home page uses."
+        },
+        {
+          "id": "portal.view.approvals-tab",
+          "name": "Approvals tab — the place a decision waits",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "Approvals (1)"
+          ],
+          "clicks": 1,
+          "lands_in": "list",
+          "expect_text": "1 approval waiting on you",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). NEW. #/portal/help/approvals. Reachable from the bar on every screen with its count; shown only to someone with a decision to make or already made."
+        },
+        {
+          "id": "portal.view.academy-internal",
+          "name": "Academy tab, as an employee",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "Academy (7)"
+          ],
+          "clicks": 1,
+          "lands_in": "list",
+          "expect_text": "7 courses are open to you.",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Was “Academy (1)” — one customer course. The seven published staff courses are offered now; the two customer courses are not."
+        },
+        {
+          "id": "portal.config.theme",
+          "name": "Light / dark mode",
+          "kind": "config",
+          "start": "#/portal",
+          "path": [
+            "aria:Switch to dark mode"
+          ],
+          "clicks": 1,
+          "lands_in": "inline",
+          "expect_text": "",
+          "requires": [],
+          "probe": true,
+          "notes": "Icon-only, labelled. No text changes; the eval reads the colour scheme.",
+          "eval": "document.documentElement.style.colorScheme"
+        },
+        {
+          "id": "portal.view.help-product",
+          "name": "A product — the first click, from the door",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "Network & Security"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "Narrow it down.",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). ONE click (was two: the door, then the product). Card header reads “Step 2 of 3”; the home page is step one."
+        },
+        {
+          "id": "portal.view.help-subcategory",
+          "name": "A sub-category",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "Network & Security",
+            "Sign-in & passwords"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "Choose the thing you need.",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Two clicks (was three). “Step 3 of 3”."
+        },
+        {
+          "id": "portal.record.help-item",
+          "name": "An item — its answers above its request forms, on one card",
+          "kind": "record",
+          "start": "#/portal",
+          "path": [
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "Try these before you raise anything",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). THREE clicks (was four). The item card is unchanged: answers first, then the request form. Address: #/portal/help?node=cat-i-cannot-sign-in.",
+          "eval": "(() => { const dlg = [...document.querySelectorAll('[role=dialog]')].pop(); return { hash: location.hash, trail: dlg ? [...dlg.querySelectorAll('nav[aria-label=Breadcrumb] button')].map(b => b.innerText) : null, answers: /Answers first/i.test(dlg.innerText), form: /Report a sign-in problem/.test(dlg.innerText) }; })()"
+        },
+        {
+          "id": "portal.atom.help-guide",
+          "name": "Knowledge answer (guide) opened from the item",
+          "kind": "atom",
+          "start": "#/portal",
+          "path": [
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Reset your Northwind password"
+          ],
+          "clicks": 4,
+          "lands_in": "card",
+          "expect_text": "Did this resolve your issue?",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Four clicks (was five). Opening it writes a read record. Address gains &answer=kb-reset-password."
+        },
+        {
+          "id": "portal.atom.help-article",
+          "name": "Knowledge answer (article) opened from the item",
+          "kind": "atom",
+          "start": "#/portal",
+          "path": [
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Why accounts lock"
+          ],
+          "clicks": 4,
+          "lands_in": "card",
+          "expect_text": "A locked account is almost never a deleted account",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Four clicks (was five)."
+        },
+        {
+          "id": "portal.facet.guide-next-screen",
+          "name": "Next screen of a guide",
+          "kind": "facet",
+          "start": "#/portal",
+          "path": [
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Reset your Northwind password",
+            "aria:Next screen"
+          ],
+          "clicks": 5,
+          "lands_in": "inline",
+          "expect_text": "2 / 5",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). The carousel is untouched."
+        },
+        {
+          "id": "portal.facet.guide-read-as-text",
+          "name": "Guide as a text list",
+          "kind": "facet",
+          "start": "#/portal",
+          "path": [
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Reset your Northwind password",
+            "Read as text"
+          ],
+          "clicks": 5,
+          "lands_in": "inline",
+          "expect_text": "Back to the screens",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee)."
+        },
+        {
+          "id": "portal.action.answer-resolved",
+          "name": "Resolve prompt — “Yes, all done”",
+          "kind": "action",
+          "start": "#/portal",
+          "path": [
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Reset your Northwind password",
+            "Yes, all done"
+          ],
+          "clicks": 5,
+          "lands_in": "card",
+          "expect_text": "Glad that sorted it.",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Five clicks (was six)."
+        },
+        {
+          "id": "portal.action.answer-not-resolved",
+          "name": "Resolve prompt — “No, I need help” (back to the item, its form called out)",
+          "kind": "action",
+          "start": "#/portal",
+          "path": [
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Reset your Northwind password",
+            "No, I need help"
+          ],
+          "clicks": 5,
+          "lands_in": "card",
+          "expect_text": "This is the way to raise it",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Five clicks. Expected text CHANGED: this item has one form, and the banner used to say “Pick the one that fits” over a list of one. It says that only where there is a choice."
+        },
+        {
+          "id": "portal.atom.help-form",
+          "name": "Request form opened straight from the item",
+          "kind": "atom",
+          "start": "#/portal",
+          "path": [
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Report a sign-in problem"
+          ],
+          "clicks": 4,
+          "lands_in": "card",
+          "expect_text": "This goes to IT Support",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Four clicks to the first field (was five)."
+        },
+        {
+          "id": "portal.atom.help-form-after-answer",
+          "name": "Request form reached the designed way — read the answer first",
+          "kind": "atom",
+          "start": "#/portal",
+          "path": [
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Reset your Northwind password",
+            "No, I need help",
+            "Report a sign-in problem"
+          ],
+          "clicks": 6,
+          "lands_in": "card",
+          "expect_text": "This goes to IT Support",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Six clicks (was seven)."
+        },
+        {
+          "id": "portal.create.help-request-receipt",
+          "name": "Submit a request and reach its receipt",
+          "kind": "create",
+          "start": "#/portal",
+          "path": [
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Report a sign-in problem",
+            "select:VPN",
+            "select:Password rejected",
+            "Report the problem"
+          ],
+          "clicks": 9,
+          "lands_in": "card",
+          "expect_text": "We have it.",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). MUTATES the store (the replayer clears storage per probe, so order does not matter). NINE clicks (was ten): 4 to the form, 2 native selects at 2 each, 1 submit. The receipt is addressable (&receipt=<ticket id>) and replaces the form in history. The eval reads the ticket that landed.",
+          "eval": "(async () => { await new Promise(r => setTimeout(r, 600)); const st = JSON.parse(localStorage.getItem('relayhq.demo.v1')).state; const tk = st.tickets[st.tickets.length - 1]; const org = st.organizations.find(o => o.id === tk.orgId) || {}; const sla = st.slaPolicies.find(p => p.id === tk.slaPolicyId) || {}; const queue = st.queues.find(x => x.id === tk.queueId) || {}; const who = [...st.contacts, ...st.directory].find(p => p.id === (tk.contactId || tk.requesterId)) || {}; return { key: tk.key, title: tk.title, raisedBy: who.name, isExternal: tk.isExternal, organisation: org.name, plan: org.plan, sla: sla.name, queue: queue.name, catalogItemId: tk.catalogItemId, serviceItemId: tk.serviceItemId, subformId: tk.subformId, hash: location.hash }; })()"
+        },
+        {
+          "id": "portal.record.receipt-to-request",
+          "name": "From the receipt straight to the request it names",
+          "kind": "record",
+          "start": "#/portal",
+          "path": [
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Report a sign-in problem",
+            "select:VPN",
+            "select:Password rejected",
+            "Report the problem",
+            "Open this request"
+          ],
+          "clicks": 10,
+          "lands_in": "card",
+          "expect_text": "Send reply",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). MUTATES the store (the replayer clears storage per probe, so order does not matter). NEW. The reference on the receipt was a number to copy down and go looking for; the request it names is one press from the receipt."
+        },
+        {
+          "id": "portal.view.receipt-to-my-requests",
+          "name": "From the receipt to My requests",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Report a sign-in problem",
+            "select:VPN",
+            "select:Password rejected",
+            "Report the problem",
+            "See my requests"
+          ],
+          "clicks": 10,
+          "lands_in": "list",
+          "expect_text": "2 requests on the go",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). MUTATES the store (the replayer clears storage per probe, so order does not matter). Expected text CHANGED from “3 requests on the go”: the tab counts open requests only (1 seeded + this one), as the home page does."
+        },
+        {
+          "id": "portal.exit.receipt-to-agent-workspace",
+          "name": "From a request on screen to the same request on the agent’s desk (leaves the portal)",
+          "kind": "exit",
+          "start": "#/portal",
+          "path": [
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Report a sign-in problem",
+            "select:VPN",
+            "select:Password rejected",
+            "Report the problem",
+            "TKT-4824 on the agent"
+          ],
+          "clicks": 10,
+          "lands_in": "other-module",
+          "expect_text": "My Workspace",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). MUTATES the store (the replayer clears storage per probe, so order does not matter). The control MOVED: it was a button on the requester’s own receipt (“Open it in the agent workspace”), shown to customers too. It is on the preview strip now and goes to #/workspace/tickets?card=ticket:<id>. On this branch the card host answers “cannot be opened here yet” until My Workspace’s TicketCard is merged; the eval reports what it finds.",
+          "eval": "(async () => { await new Promise(r => setTimeout(r, 700)); const dlg = document.querySelector('[role=dialog]'); return { hash: location.hash, card: dlg ? dlg.innerText.replace(/\\s+/g, ' ').slice(0, 160) : null }; })()"
+        },
+        {
+          "id": "portal.record.help-not-listed",
+          "name": "“Not listed” at product level, where it has a form of its own",
+          "kind": "record",
+          "start": "#/portal",
+          "path": [
+            "Devices & Hardware",
+            "Not listed",
+            "Not listed"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "Laptop repair or replacement",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Three clicks (was four)."
+        },
+        {
+          "id": "portal.record.help-dead-end",
+          "name": "An item with no answer and no form — no longer a dead end",
+          "kind": "record",
+          "start": "#/portal",
+          "path": [
+            "Applications & Software",
+            "Not listed",
+            "Not listed"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "Nothing written up for this yet",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Three clicks. WAS a card whose only control was Back (“No request form attached”); 47 of 197 items ended that way (plan.md W9.1). It now offers the portal’s general request. The eval counts what is on the card.",
+          "eval": "(() => { const dlg = [...document.querySelectorAll('[role=dialog]')].pop(); return { deadEndBanner: /No request form attached/.test(dlg.innerText), offers: [...dlg.querySelectorAll('button')].map(b => b.innerText.replace(/\\s+/g, ' ').trim()).filter(x => /Tell us what is happening|Send it to the team/.test(x)).length }; })()"
+        },
+        {
+          "id": "portal.atom.general-form",
+          "name": "The general request, opened on an item with no form of its own",
+          "kind": "atom",
+          "start": "#/portal",
+          "path": [
+            "Applications & Software",
+            "Not listed",
+            "Not listed",
+            "Tell us what is happening"
+          ],
+          "clicks": 4,
+          "lands_in": "card",
+          "expect_text": "This goes to IT Support",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). NEW. One form (sf-not-listed), referenced by every portal; it goes to the queue the fault reports beside this item already use — IT Support for an application fault."
+        },
+        {
+          "id": "portal.create.general-request-receipt",
+          "name": "Raise the general request and reach its receipt",
+          "kind": "create",
+          "start": "#/portal",
+          "path": [
+            "Applications & Software",
+            "Not listed",
+            "Not listed",
+            "Tell us what is happening",
+            "aria:What is wrong, in a sentence",
+            "type:Miro will not open on my laptop",
+            "aria:What you were doing",
+            "type:It opens to a blank window and then closes.",
+            "Send it to the team"
+          ],
+          "clicks": 7,
+          "lands_in": "card",
+          "expect_text": "We have it.",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). MUTATES the store (the replayer clears storage per probe, so order does not matter). NEW. Seven clicks from the home page: 3 to the item, 1 to the form, 2 fields, 1 submit — no native select. The eval shows the queue and the catalog item on the ticket.",
+          "eval": "(async () => { await new Promise(r => setTimeout(r, 600)); const st = JSON.parse(localStorage.getItem('relayhq.demo.v1')).state; const tk = st.tickets[st.tickets.length - 1]; const org = st.organizations.find(o => o.id === tk.orgId) || {}; const sla = st.slaPolicies.find(p => p.id === tk.slaPolicyId) || {}; const queue = st.queues.find(x => x.id === tk.queueId) || {}; const who = [...st.contacts, ...st.directory].find(p => p.id === (tk.contactId || tk.requesterId)) || {}; return { key: tk.key, title: tk.title, raisedBy: who.name, isExternal: tk.isExternal, organisation: org.name, plan: org.plan, sla: sla.name, queue: queue.name, catalogItemId: tk.catalogItemId, serviceItemId: tk.serviceItemId, subformId: tk.subformId, hash: location.hash }; })()"
+        },
+        {
+          "id": "portal.view.drill-back-one-level",
+          "name": "Back — one level up inside the card",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "Network & Security",
+            "Sign-in & passwords",
+            "Back"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "Narrow it down.",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Footer Back steps up exactly one level; at the first level it reads “Back to browse” and closes the card."
+        },
+        {
+          "id": "portal.view.drill-breadcrumb-jump",
+          "name": "Trail — jump two levels up from the item",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in",
+            "Network & Security"
+          ],
+          "clicks": 4,
+          "lands_in": "card",
+          "expect_text": "Narrow it down.",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee)."
+        },
+        {
+          "id": "portal.view.drill-breadcrumb-parent",
+          "name": "Trail — the immediate parent crumb steps up one level",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "Network & Security",
+            "Sign-in & passwords",
+            "Network & Security"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "Narrow it down.",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). FIXED. Was portal.view.drill-breadcrumb-parent-inert, a defect probe whose pass meant the click did nothing: the parent crumb was drawn as the current page. The eval lists the crumbs and whether any is inert.",
+          "eval": "[...document.querySelectorAll('[role=dialog] nav[aria-label=Breadcrumb] button')].map(b => b.innerText + (b.getAttribute('aria-current') ? ' [aria-current]' : ''))"
+        },
+        {
+          "id": "portal.view.drill-breadcrumb-door",
+          "name": "Trail — the door crumb steps up out of the card, onto the door",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "Network & Security",
+            "Get Help"
+          ],
+          "clicks": 2,
+          "lands_in": "page",
+          "expect_text": "",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). NEW. The door is the level above the first one in the card and it lives on the page, so its crumb closes the card. No expect_text: the home page is under the card throughout. The eval confirms nothing is open.",
+          "eval": "(async () => { await new Promise(r => setTimeout(r, 400)); return { dialogs: document.querySelectorAll('[role=dialog]').length, hash: location.hash }; })()"
+        },
+        {
+          "id": "portal.view.browser-back-steps-up",
+          "name": "The browser’s Back steps up one level and stays in the portal",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "Network & Security",
+            "Sign-in & passwords",
+            "Cannot sign in"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "Try these before you raise anything",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). NEW. The audit’s finding: Back from inside the drill left the portal. The path drills to the item; the eval then presses history.back() and reports where that landed.",
+          "eval": "(async () => { const before = location.hash; history.back(); await new Promise(r => setTimeout(r, 500)); const d = document.querySelector('[role=dialog]'); return { before, afterBack: location.hash, stillInPortal: location.hash.startsWith('#/portal'), cardNow: d ? d.getAttribute('aria-label') : null }; })()"
+        },
+        {
+          "id": "portal.atom.search-to-answer",
+          "name": "Search suggestion straight to an answer",
+          "kind": "atom",
+          "start": "#/portal",
+          "path": [
+            "aria:Search help articles",
+            "type:password",
+            "Reset your Northwind password"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "Did this resolve your issue?",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Two clicks plus typing. The card opens with its full trail assembled."
+        },
+        {
+          "id": "portal.record.search-to-item",
+          "name": "Search suggestion to an item",
+          "kind": "record",
+          "start": "#/portal",
+          "path": [
+            "aria:Search help articles",
+            "type:vpn",
+            "VPN will not connect"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "The client hangs at connecting",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Two clicks plus typing."
+        },
+        {
+          "id": "portal.url.item",
+          "name": "Pasted link — an item",
+          "kind": "record",
+          "start": "#/portal/help?node=cat-i-cannot-sign-in",
+          "path": [],
+          "clicks": 0,
+          "lands_in": "card",
+          "expect_text": "Try these before you raise anything",
+          "requires": [],
+          "probe": true,
+          "notes": "NEW. Nothing below the brand had an address. The card opens with its trail assembled, exactly as if drilled to."
+        },
+        {
+          "id": "portal.url.answer",
+          "name": "Pasted link — an answer",
+          "kind": "atom",
+          "start": "#/portal/help?node=cat-i-cannot-sign-in&answer=kb-reset-password",
+          "path": [],
+          "clicks": 0,
+          "lands_in": "card",
+          "expect_text": "Did this resolve your issue?",
+          "requires": [],
+          "probe": true,
+          "notes": "NEW."
+        },
+        {
+          "id": "portal.url.form",
+          "name": "Pasted link — a request form on its item",
+          "kind": "atom",
+          "start": "#/portal/help?node=cat-i-cannot-sign-in&subform=sf-report-signin",
+          "path": [],
+          "clicks": 0,
+          "lands_in": "card",
+          "expect_text": "This goes to IT Support",
+          "requires": [],
+          "probe": true,
+          "notes": "NEW."
+        },
+        {
+          "id": "portal.url.service-item",
+          "name": "Pasted link — a service item",
+          "kind": "record",
+          "start": "#/portal/help?svc=svc-headset",
+          "path": [],
+          "clicks": 0,
+          "lands_in": "card",
+          "expect_text": "Order a headset",
+          "requires": [],
+          "probe": true,
+          "notes": "NEW."
+        },
+        {
+          "id": "portal.url.request",
+          "name": "Pasted link — one of my requests",
+          "kind": "record",
+          "start": "#/portal/help/requests?request=tkt-4812",
+          "path": [],
+          "clicks": 0,
+          "lands_in": "card",
+          "expect_text": "Send reply",
+          "requires": [],
+          "probe": true,
+          "notes": "NEW. #/portal/<brand>/<tab>?request=<id>."
+        },
+        {
+          "id": "portal.url.approval-as",
+          "name": "Pasted link — an approval, opened as the person it is waiting on",
+          "kind": "record",
+          "start": "#/portal/help/approvals?as=usr-jen&approval=apr-3",
+          "path": [],
+          "clicks": 0,
+          "lands_in": "card",
+          "expect_text": "You are being asked to approve this",
+          "requires": [],
+          "probe": true,
+          "notes": "NEW. ?as= carries who the portal is read as, so a link to a decision opens as its approver."
+        },
+        {
+          "id": "portal.url.lesson",
+          "name": "Pasted link — a lesson inside its course",
+          "kind": "child",
+          "start": "#/portal/support/academy?course=crs-customer-admin&lesson=kb-mfa-setup",
+          "path": [],
+          "clicks": 0,
+          "lands_in": "card",
+          "expect_text": "Lesson 2 of 6",
+          "requires": [],
+          "probe": true,
+          "notes": "NEW."
+        },
+        {
+          "id": "portal.url.not-yours",
+          "name": "Pasted link — a request that is not this reader’s",
+          "kind": "record",
+          "start": "#/portal/help/requests?request=tkt-4801",
+          "path": [],
+          "clicks": 0,
+          "lands_in": "card",
+          "expect_text": "That request is not here",
+          "requires": [],
+          "probe": true,
+          "notes": "NEW. An address is not a way round the lists: Sarah Johnson is not shown a customer’s request."
+        },
+        {
+          "id": "portal.url.preview-form",
+          "name": "“Preview in portal” for an unpublished portal form (W9.9)",
+          "kind": "view",
+          "start": "#/portal?form=form-partner-portal",
+          "path": [],
+          "clicks": 0,
+          "lands_in": "page",
+          "expect_text": "Partner support",
+          "requires": [],
+          "probe": true,
+          "notes": "NEW — plan.md W9.9. Forms’ “Preview in portal” sends ?form=<id>; the portal never read it. A draft is shown only this way, and the preview strip says “Draft — not published”.",
+          "eval": "({ draftChip: /Draft — not published/.test(document.body.innerText), hash: location.hash })"
+        },
+        {
+          "id": "portal.url.preview-subform",
+          "name": "“Preview in portal” for a request form (W9.9)",
+          "kind": "atom",
+          "start": "#/portal?subform=sf-storefront-bug",
+          "path": [],
+          "clicks": 0,
+          "lands_in": "card",
+          "expect_text": "This goes to Customer Support",
+          "requires": [],
+          "probe": true,
+          "notes": "NEW — plan.md W9.9. ?subform=<id> alone opens that request form on the item that carries it, in a portal that offers it (here the customer portal).",
+          "eval": "({ portal: (document.querySelector('header')||{}).innerText.replace(/\\s+/g, ' ').slice(0, 60), trail: [...document.querySelectorAll('[role=dialog] nav[aria-label=Breadcrumb] button')].map(b => b.innerText) })"
+        },
+        {
+          "id": "portal.view.service-category",
+          "name": "A service category — the first click, from the door",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "Hardware"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "Choose what to order",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). ONE click (was two). “Step 2 of 2”."
+        },
+        {
+          "id": "portal.record.service-item",
+          "name": "A service item — cost, delivery, approval, fulfilment, then knowledge, then the form",
+          "kind": "record",
+          "start": "#/portal",
+          "path": [
+            "Hardware",
+            "Headset"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "Order a headset",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). TWO clicks (was three)."
+        },
+        {
+          "id": "portal.atom.service-knowledge",
+          "name": "Knowledge attached to a service item (“Before you order”)",
+          "kind": "atom",
+          "start": "#/portal",
+          "path": [
+            "Hardware",
+            "New laptop",
+            "Set up your new laptop on day one"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "Read as text",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Three clicks (was four). Expected text CHANGED from “Did this resolve your issue?”: that is the help drill’s question, and under something about to be ordered “Yes” ended on “Glad that sorted it” with the order left behind. The footer here is Back and “Request this”. The eval confirms it.",
+          "eval": "(() => { const dlg = [...document.querySelectorAll('[role=dialog]')].pop(); const foot = [...dlg.querySelectorAll('footer button')].map(b => b.innerText.trim()); return { footer: foot, asksResolve: /Did this resolve/.test(dlg.innerText) }; })()"
+        },
+        {
+          "id": "portal.atom.service-form",
+          "name": "Order form for a service item",
+          "kind": "atom",
+          "start": "#/portal",
+          "path": [
+            "Hardware",
+            "Headset",
+            "Request this"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "This goes to IT Support",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Three clicks (was four). The “The request” block on the item opens the form too; it was drawn as a row and could not be pressed."
+        },
+        {
+          "id": "portal.create.service-order-receipt",
+          "name": "Order something and reach the receipt",
+          "kind": "create",
+          "start": "#/portal",
+          "path": [
+            "Hardware",
+            "Headset",
+            "Request this",
+            "select:Over-ear, both ears",
+            "select:USB-C",
+            "select:Chicago HQ",
+            "Order headset"
+          ],
+          "clicks": 10,
+          "lands_in": "card",
+          "expect_text": "We have it.",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). MUTATES the store (the replayer clears storage per probe, so order does not matter). TEN clicks (was eleven): 3 to the form, 3 native selects at 2 each, 1 submit.",
+          "eval": "(async () => { await new Promise(r => setTimeout(r, 600)); const st = JSON.parse(localStorage.getItem('relayhq.demo.v1')).state; const tk = st.tickets[st.tickets.length - 1]; const org = st.organizations.find(o => o.id === tk.orgId) || {}; const sla = st.slaPolicies.find(p => p.id === tk.slaPolicyId) || {}; const queue = st.queues.find(x => x.id === tk.queueId) || {}; const who = [...st.contacts, ...st.directory].find(p => p.id === (tk.contactId || tk.requesterId)) || {}; return { key: tk.key, title: tk.title, raisedBy: who.name, isExternal: tk.isExternal, organisation: org.name, plan: org.plan, sla: sla.name, queue: queue.name, catalogItemId: tk.catalogItemId, serviceItemId: tk.serviceItemId, subformId: tk.subformId, hash: location.hash }; })()"
+        },
+        {
+          "id": "portal.record.service-order-found-again",
+          "name": "The order, found again from My requests",
+          "kind": "record",
+          "start": "#/portal",
+          "path": [
+            "Hardware",
+            "Headset",
+            "Request this",
+            "select:Over-ear, both ears",
+            "select:USB-C",
+            "select:Chicago HQ",
+            "Order headset",
+            "See my requests",
+            "Headset"
+          ],
+          "clicks": 12,
+          "lands_in": "card",
+          "expect_text": "Send reply",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). MUTATES the store (the replayer clears storage per probe, so order does not matter). NEW. The Service Catalog journey end to end: order, receipt, list, the request."
+        },
+        {
+          "id": "portal.view.service-category-from-tab",
+          "name": "A service category opened from the Service Catalog tab",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "Service Catalog",
+            "Hardware"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "Choose what to order",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Same destination by the tab’s grid."
+        },
+        {
+          "id": "portal.record.ext-item",
+          "name": "Customer: a fault",
+          "kind": "record",
+          "start": "#/portal/support",
+          "path": [
+            "Problems & feedback",
+            "Checkout failing for shoppers"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "Try these before you raise anything",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group (the default customer). TWO clicks (was four): the door and a product level with a single option are both gone."
+        },
+        {
+          "id": "portal.atom.ext-answer",
+          "name": "Customer: read the answer",
+          "kind": "atom",
+          "start": "#/portal/support",
+          "path": [
+            "Problems & feedback",
+            "Checkout failing for shoppers",
+            "Connect a payment provider"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "Did this resolve your issue?",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group (the default customer). Three clicks (was five)."
+        },
+        {
+          "id": "portal.atom.ext-form",
+          "name": "Customer: the request form",
+          "kind": "atom",
+          "start": "#/portal/support",
+          "path": [
+            "Problems & feedback",
+            "Checkout failing for shoppers",
+            "Report a Storefront bug"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "This goes to Customer Support",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group (the default customer). Three clicks (was five)."
+        },
+        {
+          "id": "portal.create.ext-request-receipt",
+          "name": "Customer: find the fault, read the answer, raise the request, see the receipt",
+          "kind": "create",
+          "start": "#/portal/support",
+          "path": [
+            "Problems & feedback",
+            "Checkout failing for shoppers",
+            "Connect a payment provider",
+            "No, I need help",
+            "Report a Storefront bug",
+            "select:Checkout",
+            "aria:What you did",
+            "type:Shoppers get a 502 at the payment step",
+            "Report the bug"
+          ],
+          "clicks": 9,
+          "lands_in": "card",
+          "expect_text": "We have it.",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group (the default customer). MUTATES the store (the replayer clears storage per probe, so order does not matter). The whole journey the designed way — fault, answer, “No, I need help”, form, receipt — in NINE clicks. The eval reads the ticket: it carries the customer’s organisation, plan and SLA.",
+          "eval": "(async () => { await new Promise(r => setTimeout(r, 600)); const st = JSON.parse(localStorage.getItem('relayhq.demo.v1')).state; const tk = st.tickets[st.tickets.length - 1]; const org = st.organizations.find(o => o.id === tk.orgId) || {}; const sla = st.slaPolicies.find(p => p.id === tk.slaPolicyId) || {}; const queue = st.queues.find(x => x.id === tk.queueId) || {}; const who = [...st.contacts, ...st.directory].find(p => p.id === (tk.contactId || tk.requesterId)) || {}; return { key: tk.key, title: tk.title, raisedBy: who.name, isExternal: tk.isExternal, organisation: org.name, plan: org.plan, sla: sla.name, queue: queue.name, catalogItemId: tk.catalogItemId, serviceItemId: tk.serviceItemId, subformId: tk.subformId, hash: location.hash }; })()"
+        },
+        {
+          "id": "portal.record.ext-request-found-again",
+          "name": "Customer: find the request again",
+          "kind": "record",
+          "start": "#/portal/support",
+          "path": [
+            "Problems & feedback",
+            "Checkout failing for shoppers",
+            "Connect a payment provider",
+            "No, I need help",
+            "Report a Storefront bug",
+            "select:Checkout",
+            "aria:What you did",
+            "type:Shoppers get a 502 at the payment step",
+            "Report the bug",
+            "See my requests",
+            "Checkout failing for shoppers"
+          ],
+          "clicks": 11,
+          "lands_in": "card",
+          "expect_text": "Send reply",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group (the default customer). MUTATES the store (the replayer clears storage per probe, so order does not matter). NEW. From the receipt to My requests, where the new request leads the list, and into its card."
+        },
+        {
+          "id": "portal.exit.ext-request-on-desk",
+          "name": "Customer’s request, on the agent’s desk (leaves the portal)",
+          "kind": "exit",
+          "start": "#/portal/support",
+          "path": [
+            "Problems & feedback",
+            "Checkout failing for shoppers",
+            "Connect a payment provider",
+            "No, I need help",
+            "Report a Storefront bug",
+            "select:Checkout",
+            "aria:What you did",
+            "type:Shoppers get a 502 at the payment step",
+            "Report the bug",
+            "TKT-4824 on the agent"
+          ],
+          "clicks": 10,
+          "lands_in": "other-module",
+          "expect_text": "My Workspace",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group (the default customer). MUTATES the store (the replayer clears storage per probe, so order does not matter). NEW. The cross-over a demo needs, from the preview strip: #/workspace/tickets?card=ticket:<id>. What the agent’s card shows of the organisation, plan and SLA belongs to My Workspace; on this branch its TicketCard is not merged, so the eval reports what the host shows.",
+          "eval": "(async () => { await new Promise(r => setTimeout(r, 700)); const dlg = document.querySelector('[role=dialog]'); const body = document.body.innerText; return { hash: location.hash, card: dlg ? dlg.innerText.replace(/\\s+/g, ' ').slice(0, 200) : null, namesLumen: /Lumen Retail Group/.test(body), namesEnterprise: /Enterprise/.test(body) }; })()"
+        },
+        {
+          "id": "portal.record.ext-service-item",
+          "name": "Customer: a service item",
+          "kind": "record",
+          "start": "#/portal/support",
+          "path": [
+            "Additional Storefront seats"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "Add Storefront seats",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group (the default customer). ONE click (was three): one category, so the door lists its items."
+        },
+        {
+          "id": "portal.record.ext-ticket",
+          "name": "Customer: one of my requests, from the home page",
+          "kind": "record",
+          "start": "#/portal/support",
+          "path": [
+            "Checkout returns 502"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "Send reply",
+          "requires": [
+            "scroll"
+          ],
+          "probe": true,
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group (the default customer). One click; the row is under the doors."
+        },
+        {
+          "id": "portal.record.ext-colleague-ticket",
+          "name": "Customer: a colleague’s request on the same account",
+          "kind": "record",
+          "start": "#/portal/support",
+          "path": [
+            "My requests (2)",
+            "Store 214 register"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "Ravi Menon",
+          "requires": [
+            "specific-record-state"
+          ],
+          "probe": true,
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group (the default customer)."
+        },
+        {
+          "id": "portal.view.academy-external",
+          "name": "Academy tab, as a customer",
+          "kind": "view",
+          "start": "#/portal/support",
+          "path": [
+            "Academy (2)"
+          ],
+          "clicks": 1,
+          "lands_in": "list",
+          "expect_text": "Assigned to you, or begun by you.",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group (the default customer). Dana is enrolled on both customer courses, so both are “Your courses”, each with its progress. Expected text CHANGED from “2 courses are open to customers.”",
+          "eval": "[...document.querySelectorAll('[role=progressbar]')].map(p => p.parentElement.innerText.replace(/\\s+/g, ' ').trim())"
+        },
+        {
+          "id": "portal.record.academy-course",
+          "name": "Learner: open a course — a card that lists its lessons",
+          "kind": "record",
+          "start": "#/portal/support",
+          "path": [
+            "Academy (2)",
+            "Storefront Administrator certification"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "The integration surface",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group (the default customer). lands_in CHANGED page → card (plan.md W15.6). The course lists its modules, lessons and checks, and shows how far in the learner is."
+        },
+        {
+          "id": "portal.child.academy-lesson",
+          "name": "Learner: a lesson plays in the card",
+          "kind": "child",
+          "start": "#/portal/support",
+          "path": [
+            "Academy (2)",
+            "Storefront Administrator certification",
+            "Reset your Northwind password"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "Lesson 1 of 6",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group (the default customer). Three clicks. lands_in CHANGED page → card. Expected text CHANGED from “Lesson from”."
+        },
+        {
+          "id": "portal.facet.academy-lesson-play",
+          "name": "Learner: play the lesson (advance the guide)",
+          "kind": "facet",
+          "start": "#/portal/support",
+          "path": [
+            "Academy (2)",
+            "Storefront Administrator certification",
+            "Reset your Northwind password",
+            "aria:Next screen"
+          ],
+          "clicks": 4,
+          "lands_in": "inline",
+          "expect_text": "2 / 5",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group (the default customer)."
+        },
+        {
+          "id": "portal.child.academy-next-lesson",
+          "name": "Learner: the next lesson, without going back to the course",
+          "kind": "child",
+          "start": "#/portal/support",
+          "path": [
+            "Academy (2)",
+            "Storefront Administrator certification",
+            "Reset your Northwind password",
+            "Next lesson"
+          ],
+          "clicks": 4,
+          "lands_in": "card",
+          "expect_text": "Lesson 2 of 6",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group (the default customer). MUTATES the store (the replayer clears storage per probe, so order does not matter). NEW. There was no next-lesson control: the next lesson cost “Back to the course” plus its row."
+        },
+        {
+          "id": "portal.create.academy-check",
+          "name": "Learner: take a module’s knowledge check and pass it",
+          "kind": "create",
+          "start": "#/portal/support/academy?as=con-6",
+          "path": [
+            "Northwind Storefront: launch in a week",
+            "Launch check",
+            "Carry on building",
+            "Check my answers"
+          ],
+          "clicks": 4,
+          "lands_in": "card",
+          "expect_text": "Passed — 1 of 1 right",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: external, read as Cole Brennan of Fernbrook Studios (enrolled, no check passed). MUTATES the store (the replayer clears storage per probe, so order does not matter). NEW. Knowledge-check rows were drawn and could not be pressed. The eval reads what was kept on the enrolment.",
+          "eval": "(async () => { await new Promise(r => setTimeout(r, 600)); const st = JSON.parse(localStorage.getItem('relayhq.demo.v1')).state; const e = st.enrollments.find(x => x.learnerId === 'con-6' && x.courseId === 'crs-customer-onboarding'); return { status: e.status, passedQuizIds: e.passedQuizIds, quizScores: e.quizScores, attempts: e.attempts }; })()"
+        },
+        {
+          "id": "portal.record.academy-course-employee",
+          "name": "Employee learner: open a staff course",
+          "kind": "record",
+          "start": "#/portal",
+          "path": [
+            "Academy (7)",
+            "Change management at Northwind"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "Who has to say yes",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). NEW. None of the seven staff courses could be reached from the portal."
+        },
+        {
+          "id": "portal.child.academy-lesson-employee",
+          "name": "Employee learner: start a course nobody assigned",
+          "kind": "child",
+          "start": "#/portal",
+          "path": [
+            "Academy (7)",
+            "Change management at Northwind",
+            "The change process at Northwind"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "Lesson 1 of 5",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). MUTATES the store (the replayer clears storage per probe, so order does not matter). NEW. Sarah Johnson is enrolled on nothing; opening a lesson starts an enrolment for her, so what she reads and passes is kept. The eval reads it.",
+          "eval": "(async () => { await new Promise(r => setTimeout(r, 600)); const st = JSON.parse(localStorage.getItem('relayhq.demo.v1')).state; const e = st.enrollments.find(x => x.learnerId === 'usr-sarah' && x.courseId === 'crs-change-management'); const reads = st.lessonRecords.filter(x => x.personId === 'usr-sarah' && x.source === 'course').map(x => x.knowledgeId); return { enrolment: e ? { status: e.status, startedAt: e.startedAt, assignedById: e.assignedById, orgId: e.orgId } : null, courseReads: reads }; })()"
+        },
+        {
+          "id": "portal.create.academy-check-employee",
+          "name": "Employee learner: lesson, then its module’s knowledge check",
+          "kind": "create",
+          "start": "#/portal",
+          "path": [
+            "Academy (7)",
+            "Change management at Northwind",
+            "The change process at Northwind",
+            "Knowledge check",
+            "Standard",
+            "False",
+            "Check my answers"
+          ],
+          "clicks": 7,
+          "lands_in": "card",
+          "expect_text": "Passed — 2 of 2 right",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). MUTATES the store (the replayer clears storage per probe, so order does not matter). NEW. Academy › course › lesson › the footer’s next step, which here is the module’s check."
+        },
+        {
+          "id": "portal.record.ticket-from-home",
+          "name": "One of my requests, straight from the home page",
+          "kind": "record",
+          "start": "#/portal",
+          "path": [
+            "Cannot sign in to the reporting console"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "Send reply",
+          "requires": [
+            "scroll"
+          ],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). One click, after scrolling: the requester’s own work is where it was, under the doors. The request opens in the contained card now."
+        },
+        {
+          "id": "portal.record.ticket-from-tab",
+          "name": "One of my requests, from the My requests tab",
+          "kind": "record",
+          "start": "#/portal",
+          "path": [
+            "My requests (2)",
+            "Cannot sign in to the reporting console"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "Send reply",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Two clicks, no scrolling."
+        },
+        {
+          "id": "portal.record.closed-ticket",
+          "name": "A closed request",
+          "kind": "record",
+          "start": "#/portal",
+          "path": [
+            "My requests (2)",
+            "Sponsorship deposit for the Retail Ops Summit"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "Reply and reopen",
+          "requires": [
+            "specific-record-state"
+          ],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Two clicks: the My requests tab lists closed requests apart, as the home page does."
+        },
+        {
+          "id": "portal.action.ticket-reply",
+          "name": "Reply on a request",
+          "kind": "action",
+          "start": "#/portal",
+          "path": [
+            "My requests (2)",
+            "Cannot sign in to the reporting console",
+            "aria:Anything that helps",
+            "type:Still failing after the cache clear",
+            "Send reply"
+          ],
+          "clicks": 4,
+          "lands_in": "card",
+          "expect_text": "Still failing after the cache clear",
+          "requires": [
+            "typing"
+          ],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). MUTATES the store (the replayer clears storage per probe, so order does not matter). Four clicks plus typing. The ONE audit path that did not replay (the reply box was reported as covered by the card footer). The reply box is the card’s footer now, on screen on arrival."
+        },
+        {
+          "id": "portal.record.approval",
+          "name": "An approval waiting on me, from the Approvals tab",
+          "kind": "record",
+          "start": "#/portal",
+          "path": [
+            "Approvals (1)",
+            "TKT-4823"
+          ],
+          "clicks": 2,
+          "lands_in": "card",
+          "expect_text": "You are being asked to approve this",
+          "requires": [
+            "specific-record-state"
+          ],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Two clicks, no scrolling."
+        },
+        {
+          "id": "portal.record.approval-from-home",
+          "name": "An approval waiting on me, from the home page",
+          "kind": "record",
+          "start": "#/portal",
+          "path": [
+            "TKT-4823"
+          ],
+          "clicks": 1,
+          "lands_in": "card",
+          "expect_text": "You are being asked to approve this",
+          "requires": [
+            "scroll",
+            "specific-record-state"
+          ],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). One click after a scroll — the gate’s own portal probe (test/record-rule.js), unchanged."
+        },
+        {
+          "id": "portal.action.approve",
+          "name": "Approve it — and be told that you did",
+          "kind": "action",
+          "start": "#/portal",
+          "path": [
+            "Approvals (1)",
+            "TKT-4823",
+            "Approve"
+          ],
+          "clicks": 3,
+          "lands_in": "card",
+          "expect_text": "You approved this",
+          "requires": [
+            "specific-record-state"
+          ],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). MUTATES the store (the replayer clears storage per probe, so order does not matter). Expected text is NEW: the card used to close with no confirmation and no record anywhere of the decision. It stays on the decision and says what happens next."
+        },
+        {
+          "id": "portal.view.approval-decided-listed",
+          "name": "A decision I made stays findable",
+          "kind": "view",
+          "start": "#/portal",
+          "path": [
+            "Approvals (1)",
+            "TKT-4823",
+            "Approve",
+            "See my approvals"
+          ],
+          "clicks": 4,
+          "lands_in": "list",
+          "expect_text": "Decided by you",
+          "requires": [
+            "specific-record-state"
+          ],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). MUTATES the store (the replayer clears storage per probe, so order does not matter). NEW."
+        },
+        {
+          "id": "portal.action.decline-as-another-approver",
+          "name": "Decline, as an approver who is not the default reader",
+          "kind": "action",
+          "start": "#/portal",
+          "path": [
+            "aria:Reading as Sarah Johnson",
+            "Jennifer Lopez",
+            "Approvals (2)",
+            "TKT-4815",
+            "Decline"
+          ],
+          "clicks": 5,
+          "lands_in": "card",
+          "expect_text": "You declined this",
+          "requires": [
+            "specific-record-state"
+          ],
+          "probe": true,
+          "notes": "Audience: internal, read as Jennifer Lopez (2 approvals waiting). MUTATES the store (the replayer clears storage per probe, so order does not matter). Five clicks, two of them the identity switch a demo needs."
+        },
+        {
+          "id": "portal.record.approval-as-admin",
+          "name": "An approval that could not be shown at all — as Alex Rivera",
+          "kind": "record",
+          "start": "#/portal",
+          "path": [
+            "aria:Reading as Sarah Johnson",
+            "Alex Rivera",
+            "Approvals (2)",
+            "TKT-4814"
+          ],
+          "clicks": 4,
+          "lands_in": "card",
+          "expect_text": "You are being asked to approve this",
+          "requires": [
+            "specific-record-state"
+          ],
+          "probe": true,
+          "notes": "Audience: internal, read as Alex Rivera, the admin app’s own signed-in user. NEW. He had never raised a request, so he was not offered in the switcher and the two approvals waiting on him could not be demonstrated in the portal."
+        },
+        {
+          "id": "portal.exit.workspace",
+          "name": "Leave the portal for the app — a labelled control on the preview strip",
+          "kind": "exit",
+          "start": "#/portal",
+          "path": [
+            "Back to RelayHQ"
+          ],
+          "clicks": 1,
+          "lands_in": "other-module",
+          "expect_text": "My Workspace",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Was one icon-only log-out glyph in the customer’s own bar. Opened cold (as here) it goes to My Workspace; opened from a module it goes back to that module — see portal.exit.back-where-you-came-from."
+        },
+        {
+          "id": "portal.exit.back-with-card-open",
+          "name": "Leave the portal while a card is open",
+          "kind": "exit",
+          "start": "#/portal",
+          "path": [
+            "Network & Security",
+            "Back to RelayHQ"
+          ],
+          "clicks": 2,
+          "lands_in": "other-module",
+          "expect_text": "My Workspace",
+          "requires": [],
+          "probe": true,
+          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). NEW. The exit was under the overlay whenever a card was open (two clicks: close, then exit). A card now starts below the preview strip. One click."
+        },
+        {
+          "id": "portal.exit.back-where-you-came-from",
+          "name": "Back to the module the demo came from",
+          "kind": "exit",
+          "start": "#/rules",
+          "path": [
+            "Open portal",
+            "Back to RelayHQ"
+          ],
+          "clicks": 2,
+          "lands_in": "other-module",
+          "expect_text": "Business Rules",
+          "requires": [],
+          "probe": true,
+          "notes": "NEW. Starts in Business Rules, opens the portal from the top bar, and comes back: the way out used to land on My Workspace whichever module you came from. Depends on the top bar’s “Open portal” button (src/components/TopBar.jsx), which is not this module’s. The eval reports the address.",
+          "eval": "location.hash"
+        }
+      ]
+    }
+  ]
+}

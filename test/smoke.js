@@ -1329,6 +1329,90 @@ for (const key of ['problems', 'changes', 'slaPolicies', 'enrollments', 'lessonR
 }
 
 /* ------------------------------------------------------------------ *
+ * GUARDS — the portal after phase 3 (audit 2026-11-27, R9).
+ *
+ * Each of these is something the audit found by looking, and that nothing
+ * would have noticed coming back.
+ * ------------------------------------------------------------------ */
+
+const portalCode = stripComments(portalSrc);
+
+/* EVERY STEP HAS AN ADDRESS. The tab, the drill and every open record were
+ * component state, so Back from inside a card left the portal and nothing
+ * below the brand could be sent as a link. The card is read off the address
+ * now; a `stack` held in state is that bug coming back. */
+ok('the portal reads its card off the address',
+  /function stackFromAddress\(/.test(portalSrc) && /const CARD_KEYS = \[/.test(portalSrc)
+    && !/\[stack, setStack\]/.test(portalCode) && !/\[tab, setTab\]/.test(portalCode),
+  'the drill position and the tab live in the hash, not in useState');
+
+/* "PREVIEW IN PORTAL" LANDS ON WHAT WAS ASKED FOR (plan.md W9.9). The admin
+ * side sends ?form= and ?subform=; the portal read neither. */
+ok('the portal honours ?form= and ?subform=',
+  /function resolvePortal\(/.test(portalSrc)
+    && /formParam: q\.form, subformParam: q\.subform/.test(portalSrc));
+
+/* ONE CARD. A request and an approval opened in the admin app's dialog and a
+ * course replaced the page: four ways of moving in one module. */
+ok('every record in the portal opens in the contained card',
+  !/<Modal\b/.test(portalCode) && /function RequestCard\(/.test(portalSrc)
+    && /function ApprovalCard\(/.test(portalSrc) && /function AcademyCard\(/.test(portalSrc),
+  'the portal has one card; <Modal> in Portal.jsx is a second kind of dialog');
+
+/* THE TRAIL CAN STEP UP ONE LEVEL. The card handed its trail to the shared
+ * <Breadcrumbs>, which draws the last crumb it is given as the current page —
+ * so the parent level was the one level the trail could not reach. */
+ok('the card trail has no dead crumb', !/<Breadcrumbs\b/.test(portalCode) && /function CardTrail\(/.test(portalSrc),
+  'every crumb the card prints is above the current level, so every one is a control');
+
+/* THE WAY BACK TO THE APP IS LABELLED AND NEVER COVERED. It was a log-out glyph
+ * with no words, underneath the overlay whenever a card was open. */
+ok('the way back to the app is labelled', /Back to RelayHQ/.test(portalCode) && !/icon=\{LogOut\}/.test(portalCode));
+ok('a card starts below the preview strip, so it never covers the way back',
+  /STRIP\.below/.test(portalCode) && !/'fixed inset-0 /.test(portalCode),
+  'an overlay on `inset-0` covers the strip the exit lives on');
+
+/* NO ITEM IS A DEAD END (plan.md W9.1). 47 of the 197 items an employee could
+ * reach had neither an answer nor a request form. Every portal form now names
+ * a general request, and the portal offers it on any item with no form of its
+ * own. Asserted over the seed, through the gates the portal runs, so a form
+ * switched off or pointed at the wrong audience fails here rather than on a
+ * customer. */
+{
+  const sfById = new Map((seed.subforms || []).map(f => [f.id, f]));
+  const fits = (rec, aud) => !aud || aud === 'both' || (!!rec && (rec.audience === aud || rec.audience === 'both'));
+  const usable = (sf, aud) => !!sf && sf.enabled !== false && fits(sf, aud);
+  const stranded = [];
+  for (const f of seed.forms || []) {
+    const general = sfById.get(f.fallbackSubformId);
+    ok(`form ${f.id} names a general request it is allowed to offer`, usable(general, f.audience),
+      `fallbackSubformId: ${f.fallbackSubformId}`);
+    ok(`form ${f.id}'s general request is a fault report`, general?.raises === 'incident', String(general?.raises));
+    const scoped = (seed.catalog || []).filter(n => !(f.productIds || []).length || f.productIds.includes(n.id));
+    const visit = (nodes) => {
+      for (const n of nodes || []) {
+        if (!fits(n, f.audience) || !n.audience) continue;
+        if (n.type === 'item') {
+          const own = (n.subformIds || []).some(id => usable(sfById.get(id), f.audience));
+          if (!own && !usable(general, f.audience)) stranded.push(`${f.id} › ${n.id}`);
+        }
+        visit(n.children);
+      }
+    };
+    visit(scoped);
+  }
+  ok('no item a portal shows is left with nothing to do', stranded.length === 0,
+    `${stranded.length} stranded: ${stranded.slice(0, 5).join(', ')}`);
+  const general = (seed.subforms || []).filter(sf => sf.routing?.byItem);
+  ok('a form that routes by its item still names where it lands when the item says nothing',
+    general.length > 0 && general.every(sf => queueIds.has(sf.routing.queueId)),
+    general.map(sf => `${sf.id} → ${sf.routing?.queueId}`).join(', '));
+  ok('the portal routes a by-item form through the item it was raised on',
+    /intake\.routing\?\.byItem \? neighbourQueueId\(leafHelp, bySf, form\.audience\)/.test(portalSrc),
+    'submit() must ask the item before it falls back to the form’s own queue');
+}
+
+/* ------------------------------------------------------------------ *
  * GUARDS — the seams between the modules that were rebuilt in parallel.
  *
  * Each of these is a fact that no single file can keep true on its own, which
@@ -1387,13 +1471,24 @@ ok('the desk counts a training row the same way Learning does',
   }
 }
 
-/* THE ACADEMY DOES NOT OFFER A COURSE IT CANNOT OPEN A LESSON OF.
+/* THE ACADEMY LISTS THE COURSES OF WHOEVER IS SIGNED IN (phase 3, R9).
  *
- * The help drill's gates were extended to Academy lessons, and the Academy's
- * own course list was not gated with them — so on an internal portal
- * `crs-customer-onboarding` drew four consecutive inert rows reading "Not
- * available in this portal": a card promising four lessons and delivering none.
- * The seed still contains that case, which is what keeps this guard live. */
+ * It listed courses whose audience was `external` on every portal, so an
+ * employee was offered one customer course and seven of the nine published
+ * courses could not be reached from the portal at all. A course now runs the
+ * same published-and-audience gate an answer does — and then the older rule
+ * still applies on top: a course this portal cannot open a single lesson of is
+ * not offered, because a card promising four lessons and delivering none is
+ * the count disagreeing with the list.
+ *
+ * Until 2026-11-27 this block asserted the old definition ("external courses,
+ * minus the ones with no readable lesson") and that the seed still held a
+ * course the lesson rule alone would drop. The audience gate now removes that
+ * course first, so what the seed has to keep live is the audience gate itself:
+ * a published course that an internal portal must NOT offer. */
+ok('the academy gates a course by published status and audience',
+  /\.filter\(c => readableAtom\(c, form\?\.audience\)\)/.test(portalSrc),
+  'academyCourses must run a course through the same gate an answer runs');
 ok('the academy offers only courses this portal can open',
   /\.filter\(c => lessonIdsOf\(c\)\.some\(id => readableAtom\(byKb\.get\(id\), form\?\.audience\)\)\)/
     .test(portalSrc),
@@ -1402,13 +1497,32 @@ ok('the academy offers only courses this portal can open',
 {
   const kbById = new Map((seed.knowledge || []).map(k => [k.id, k]));
   const lessonsOf = (c) => (c.modules || []).flatMap(m => m.lessonIds || []);
-  const readableFor = (k, aud) => !!k && k.status === 'published'
-    && (!aud || aud === 'both' || (!!k.audience && (k.audience === aud || k.audience === 'both')));
-  const academy = (seed.courses || []).filter(c => c.audience === 'external' && c.status !== 'draft');
-  const fullyGated = (seed.forms || []).some(f => academy.some(
-    c => !lessonsOf(c).some(id => readableFor(kbById.get(id), f.audience))));
-  ok('a fully gated academy course still exists in the seed', fullyGated,
-    'the guard above defends a case the seed no longer has — check it is still the right gate');
+  const shownTo = (rec, aud) => !!rec && rec.status === 'published'
+    && (!aud || aud === 'both' || (!!rec.audience && (rec.audience === aud || rec.audience === 'both')));
+  const offered = (f) => (seed.courses || [])
+    .filter(c => shownTo(c, f.audience))
+    .filter(c => lessonsOf(c).some(id => shownTo(kbById.get(id), f.audience)));
+  const live = (seed.forms || []).filter(f => f.published !== false);
+  const publishedCourses = (seed.courses || []).filter(c => c.status === 'published');
+
+  for (const f of live) {
+    ok(`the academy has something to offer on ${f.id}`, offered(f).length > 0,
+      'a portal audience with no course at all has no Academy tab');
+  }
+  /* The finding this closes, as a number: every published staff course is
+   * reachable from an employee portal, and none of them was. */
+  const staffCourses = publishedCourses.filter(c => c.audience === 'internal');
+  const employeePortal = live.find(f => f.audience === 'internal');
+  ok('an employee is offered every published staff course',
+    !!employeePortal && staffCourses.length >= 5
+      && staffCourses.every(c => offered(employeePortal).includes(c)),
+    `${employeePortal ? offered(employeePortal).length : 0} offered of ${staffCourses.length} staff courses`);
+  ok('every published course is offered on some portal',
+    publishedCourses.every(c => live.some(f => offered(f).includes(c))),
+    publishedCourses.filter(c => !live.some(f => offered(f).includes(c))).map(c => c.id).join(', '));
+  const withheld = live.some(f => publishedCourses.some(c => !shownTo(c, f.audience)));
+  ok('a course some portal must not offer still exists in the seed', withheld,
+    'the audience gate above defends a case the seed no longer has — check it is still the right gate');
 }
 
 /* A TICKET SAYS WHETHER IT HAS BEEN RESOLVED, WHEREVER IT IS BUILT.
