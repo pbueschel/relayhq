@@ -216,12 +216,15 @@
    "start": "#/projects",
    "path": [
     "Assigned to",
-    "Alex Rivera"
+    "Priya Raman"
    ],
    "clicks": 2,
-   "expect_text": "11 of 53 shown",
+   "expect_text": "10 of 53 shown",
    "lands_in": "list",
-   "notes": "The first option, because the option list scrolls inside its own panel and the replayer only scrolls the window."
+   "requires": [
+    "scroll"
+   ],
+   "notes": "Fourteen people; the option list scrolls inside its own panel."
   },
   {
    "id": "projects.view.search",
@@ -915,15 +918,37 @@
    "name": "Add a custom field to a project",
    "start": "#/projects",
    "path": [
-    "aria:Open Chicago Office Move",
-    "Edit fields",
+    "Chicago Office Move",
+    "Project settings",
     "Field"
    ],
    "clicks": 3,
    "expect_text": "Custom fields 7",
    "lands_in": "card",
    "hold_ms": 120,
-   "notes": "MUTATES. Three clicks from the landing — the project heading under All, Edit fields, Field. It was four. (Field also sits in the block's own heading and adds in one click when the block is on screen.)"
+   "requires": [
+    "scroll"
+   ],
+   "notes": "MUTATES. Three clicks; it was four. Field is in the Custom fields block's own heading, a scroll down the card; the block switches to its editor with the new field in it."
+  },
+  {
+   "id": "projects.config.add-custom-field-from-all",
+   "module": "projects",
+   "kind": "config",
+   "name": "Add a custom field, from the project heading under All",
+   "start": "#/projects",
+   "path": [
+    "aria:Open Chicago Office Move",
+    "Field"
+   ],
+   "clicks": 2,
+   "expect_text": "Custom fields 7",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "requires": [
+    "scroll"
+   ],
+   "notes": "MUTATES. Two clicks from the landing."
   },
   {
    "id": "projects.config.edit-members",
