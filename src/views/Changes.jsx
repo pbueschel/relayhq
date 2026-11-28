@@ -11,7 +11,7 @@ import {
   useTheme, cx, ICON, DENSITY, ENTITIES, statusMeta,
   Button, IconButton, IconTile, Chip, ChipGroup, StatusPill,
   Avatar, EmptyState, Card, Section, GroupLabel, ListRow, Banner, Divider,
-  Field, Input, Textarea, Select, TileGroup,
+  Field, Input, Textarea, NoteField, Select, TileGroup,
   Modal,
   SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
@@ -21,10 +21,11 @@ import { startApproval, decide, canDecide, progress, describeApprover } from '@/
 import { navigate, openCard } from '@/lib/router.js';
 import { useMultiCompany, ownRecords } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
+import { PersonLink } from '@/components/PersonLink.jsx';
 import { POL, USR } from '@/store/seed/ids.js';
 import {
   joinDots, CardStrip, LifecycleTrack, StripNote, Blocked, PeoplePicker,
-  CardBlock, useEditing, useReveal, EditButton, ReadText, RecordRow, LinkChip, InlinePicker, RecordFooter,
+  CardBlock, useEditing, useReveal, EditButton, STOP_EDITING, ReadText, RecordRow, RowPerson, LinkChip, InlinePicker, RecordFooter,
 } from '@/service/recordCard.jsx';
 import { nextChangeKey, defaultChangeWindow, changeBase } from '@/service/changeRecord.js';
 
@@ -1673,7 +1674,7 @@ function ChangeCardBody({ raw, onClose }) {
          below may say any of it again. It used to read as a breadcrumb —
          "Changes › Normal change › CHG-1046" — none of whose parts could be
          pressed, and one of which was not a place. */
-      subtitle={joinDots([c.key, `${type.label} change`, `raised by ${requester}`, fmtWindow(c)])}
+      subtitle={<>{c.key} · {type.label} change · raised by <PersonLink key={c.requestedById} id={c.requestedById} name={requester} /> · {fmtWindow(c)}</>}
       bodyClassName="p-0"
       footer={
         <RecordFooter
@@ -1713,11 +1714,11 @@ function ChangeCardBody({ raw, onClose }) {
           <div className="flex items-center gap-2 flex-wrap">
             <span className={cx('text-xs', t.textMuted)}>Requested by</span>
             <Avatar name={requester} size="sm" />
-            <span className={cx('text-xs', t.text)}>{requester}</span>
+            <PersonLink key={c.requestedById} id={c.requestedById} name={requester} className="text-xs" />
             <Divider vertical className="h-4" />
             <span className={cx('text-xs', t.textMuted)}>Implementer</span>
             {c.assigneeId
-              ? <><Avatar name={personName(c.assigneeId, directory)} size="sm" /><span className={cx('text-xs', t.text)}>{personName(c.assigneeId, directory)}</span></>
+              ? <><Avatar name={personName(c.assigneeId, directory)} size="sm" /><PersonLink key={c.assigneeId} id={c.assigneeId} name={personName(c.assigneeId, directory)} className="text-xs" /></>
               : <Chip accent="amber" icon={CircleAlert}>Nobody is named</Chip>}
             {/* Implementers come from the DIRECTORY, not the agent roster: the
                 people who run changes are engineers, and half of them never
@@ -1922,7 +1923,7 @@ function AffectedBlock({ change: c }) {
               <RecordRow key={id} accent={v?.hue} icon={v?.icon} missing={!asset}
                 title={v ? v.name : id}
                 subtitle={v
-                  ? joinDots([v.detail || v.label, asset.assignedToId ? personName(asset.assignedToId, directory) : null])
+                  ? <>{v.detail || v.label}{asset.assignedToId && <> · <RowPerson id={asset.assignedToId} name={personName(asset.assignedToId, directory)} /></>}</>
                   : 'Asset is not in this workspace'}
                 meta={asset?.status ? <StatusPill status={asset.status} /> : null}
                 onOpen={() => openCard('asset', id)}
@@ -2389,7 +2390,7 @@ function PlanningBlock({ change: c, startOpen }) {
       note={gaps.length
         ? `${gaps.length} of ${PLANS.length} documents still empty`
         : 'All four planning documents are complete'}
-      action={<EditButton editing={editing} label="Edit the plans" accent={HUE} onToggle={() => setEditing(v => !v)} />}
+      action={<EditButton editing={editing} label="Edit the plans" doneLabel={STOP_EDITING} accent={HUE} onToggle={() => setEditing(v => !v)} />}
     >
       {!!blocking.length && early && (
         <Banner accent="amber" icon={ShieldAlert} title="These block the change leaving assessment">
@@ -2405,13 +2406,17 @@ function PlanningBlock({ change: c, startOpen }) {
         const empty = !String(c[p.id] || '').trim();
         return editing ? (
           <Field key={p.id} label={p.label} hint={p.hint} required error={empty ? owed(p) : undefined}>
-            <Textarea
+            {/* Written, then SAVED — never committed a keystroke at a time. These
+                are the documents the footer's decision is gated on, and half a
+                sentence used to be enough to open the gate. */}
+            <NoteField
               accent={HUE}
               rows={p.id === 'justification' ? 2 : 4}
               aria-label={p.label}
               value={c[p.id]}
               placeholder={p.hint}
-              onChange={(e) => patchChange(c.id, { [p.id]: e.target.value })}
+              saveLabel={`Save ${p.label.toLowerCase()}`}
+              onSave={(text) => patchChange(c.id, { [p.id]: text })}
             />
           </Field>
         ) : (
@@ -2491,7 +2496,11 @@ function AuthorityBlock({ change: c, approval, policy, onRaise }) {
           {/* A spec may name a queue or a role rather than a person, so let the
               approvals engine describe it — `spec.userId` is often undefined. */}
           {(policy?.stages?.[0]?.approvers || []).map((spec, i) => (
-            <Chip key={i} accent={hue} icon={User}>{describeApprover(spec, { directory, queues })}</Chip>
+            <Chip key={i} accent={hue} icon={User}>
+              {spec.kind === 'user' && spec.userId
+                ? <PersonLink key={spec.userId} id={spec.userId} name={describeApprover(spec, { directory, queues })} />
+                : describeApprover(spec, { directory, queues })}
+            </Chip>
           ))}
         </div>
         <p className={cx('text-xs', t.textMuted)}>
@@ -2574,7 +2583,9 @@ function AuthorityBlock({ change: c, approval, policy, onRaise }) {
                     <div className="flex items-center gap-2 px-3 py-2">
                       <Avatar name={name} size="sm" />
                       <div className="min-w-0 flex-1">
-                        <p className={cx('text-xs font-medium truncate', t.text)}>{name}{isMe && ' (you)'}</p>
+                        <p className={cx('text-xs font-medium truncate', t.text)}>
+                          <PersonLink key={id} id={id} name={name} />{isMe && ' (you)'}
+                        </p>
                         {d?.comment && <p className={cx('text-[11px] truncate', t.textMuted)}>“{d.comment}”</p>}
                         {!d && current && (
                           <p className={cx('text-[11px]', t.textMuted)}>
@@ -2711,7 +2722,7 @@ function ReviewBlock({ change: c, startOpen }) {
       action={
         <>
           {outcome && <Chip accent={outcome.hue} icon={outcome.icon}>{outcome.label}</Chip>}
-          <EditButton editing={editing} accent={HUE} onToggle={() => setEditing(v => !v)}
+          <EditButton editing={editing} accent={HUE} doneLabel={STOP_EDITING} onToggle={() => setEditing(v => !v)}
             label={outcome ? 'Edit the review' : 'Record the review'} />
         </>
       }
@@ -2733,11 +2744,12 @@ function ReviewBlock({ change: c, startOpen }) {
             />
           </Field>
           <Field label="Review notes" hint="What actually happened, what was learned, and whether the backout was needed.">
-            <Textarea
+            <NoteField
               accent={HUE} rows={3} value={c.reviewNotes}
               aria-label="Review notes"
               placeholder="e.g. Completed 40 minutes inside the window. Replica lag spiked to 90s during cutover; reporting was stale for six minutes. No backout required."
-              onChange={(e) => patchChange(c.id, { reviewNotes: e.target.value })}
+              saveLabel="Save review notes"
+              onSave={(text) => patchChange(c.id, { reviewNotes: text })}
             />
           </Field>
         </>

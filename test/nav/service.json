@@ -547,10 +547,10 @@
      ],
      "clicks": 2,
      "lands_in": "card",
-     "expect_text": null,
+     "expect_text": "TKT-4801",
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
-     "notes": "Id kept from the audit; it no longer exits (was #/workspace/ticket/tkt-4801). The ticket card is another agent’s: on this branch the frame says it cannot be opened yet, so no expect_text. AFTER MERGE give it expect_text \"TKT-4801\"."
+     "notes": "Id kept from the audit; it no longer exits (was #/workspace/ticket/tkt-4801). The ticket card opens over Changes with Back to CHG-1047."
     },
     {
      "id": "changes.exit.approval",
@@ -563,10 +563,10 @@
      ],
      "clicks": 2,
      "lands_in": "card",
-     "expect_text": null,
+     "expect_text": "Stage ladder",
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
-     "notes": "Id kept from the audit; it no longer exits (was #/approvals/apr-1). ApprovalCard is another agent’s: on this branch the frame says it cannot be opened yet, so no expect_text. AFTER MERGE give it one from that card."
+     "notes": "Id kept from the audit; it no longer exits (was #/approvals/apr-1). The approval card opens over Changes with Back to CHG-1045."
     },
     {
      "id": "changes.exit.approval-via-menu",
@@ -579,10 +579,10 @@
      ],
      "clicks": 2,
      "lands_in": "card",
-     "expect_text": null,
+     "expect_text": "Stage ladder",
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
-     "notes": "Id kept from the audit; no menu and no exit any more. It was a footer menu that opened downward out of the card and was clipped; the approval is a row in Linked records now. AFTER MERGE give it an expect_text."
+     "notes": "Id kept from the audit; no menu and no exit any more. It was a footer menu that opened downward out of the card and was clipped; the approval is a row in Linked records now."
     },
     {
      "id": "changes.link.asset",
@@ -595,10 +595,10 @@
      ],
      "clicks": 2,
      "lands_in": "card",
-     "expect_text": null,
+     "expect_text": "NW-LT-0142 — Apple MacBook Pro",
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
-     "notes": "NEW. Audit dead end: affected chips were inert. AssetCard is another agent’s."
+     "notes": "NEW. Audit dead end: affected chips were inert. The asset card opens over Changes."
     },
     {
      "id": "changes.link.catalogitem",
@@ -611,10 +611,10 @@
      ],
      "clicks": 2,
      "lands_in": "card",
-     "expect_text": null,
+     "expect_text": "Payments not going through",
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
-     "notes": "NEW. CatalogItemCard is another agent’s."
+     "notes": "NEW. The catalog item card opens over Changes."
     },
     {
      "id": "changes.link.location",
@@ -627,10 +627,10 @@
      ],
      "clicks": 2,
      "lands_in": "card",
-     "expect_text": null,
+     "expect_text": "Elk Grove Data Center",
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
-     "notes": "NEW. LocationCard is another agent’s."
+     "notes": "NEW. The location card opens over Changes."
     },
     {
      "id": "changes.link.policy",
@@ -643,10 +643,10 @@
      ],
      "clicks": 2,
      "lands_in": "card",
-     "expect_text": null,
+     "expect_text": "Normal change — CAB",
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
-     "notes": "NEW. Audit dead end: \"Fix the policy in Business Rules\" was a sentence with no link. PolicyCard is another agent’s."
+     "notes": "NEW. Audit dead end: \"Fix the policy in Business Rules\" was a sentence with no link. The policy card opens over Changes."
     },
     {
      "id": "changes.edit.description",
@@ -882,15 +882,16 @@
      "path": [
       "CHG-1046",
       "aria:Justification",
-      "type:Reporting queries are starving checkout of connections."
+      "type:Reporting queries are starving checkout of connections.",
+      "Save justification"
      ],
-     "clicks": 2,
+     "clicks": 3,
      "lands_in": "card",
      "expect_text": "All four planning documents are complete",
      "hold_ms": 120,
      "eval": "(() => { const c = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.changes || []).find(x => x.id === 'chg-1046'); return c ? c.justification : 'no such change in storage'; })()",
      "probe": true,
-     "notes": "NEW. MUTATES. The block that blocks the footer opens ready to write."
+     "notes": "MUTATES. The block that blocks the footer opens ready to write. Round two: a planning document is saved with its own button, not as you type."
     },
     {
      "id": "changes.action.submit-to-cab",
@@ -901,9 +902,10 @@
       "CHG-1046",
       "aria:Justification",
       "type:Reporting queries are starving checkout of connections.",
+      "Save justification",
       "Submit to CAB"
      ],
-     "clicks": 3,
+     "clicks": 4,
      "lands_in": "card",
      "expect_text": "Awaiting decision",
      "hold_ms": 120,
@@ -1101,6 +1103,134 @@
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
      "notes": "DESTRUCTIVE."
+    },
+    {
+     "id": "changes.note.saved",
+     "name": "A planning note typed, saved with its button, and still there after reopening",
+     "kind": "edit",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "aria:Justification",
+      "type:Reporting queries are starving checkout of connections.",
+      "Save justification",
+      "Close",
+      "CHG-1046"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_text": "Reporting queries are starving checkout of connections.",
+     "hold_ms": 120,
+     "eval": "(() => { const c = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.changes || []).find(x => x.id === 'chg-1046'); return c ? c.justification : 'no such change in storage'; })()",
+     "probe": true,
+     "notes": "NEW. MUTATES. After reopening, planning is complete, so the block reads and the saved sentence is on the card as prose."
+    },
+    {
+     "id": "changes.note.unsaved",
+     "name": "A planning note typed and the card closed without saving — it is NOT stored",
+     "kind": "edit",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "aria:Justification",
+      "type:This sentence is never saved.",
+      "Close",
+      "CHG-1046"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "These block the change leaving assessment",
+     "hold_ms": 120,
+     "eval": "({ stored: localStorage.getItem('relayhq.demo.v1') === null ? 'nothing was written' : (() => { const c = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.changes || []).find(x => x.id === 'chg-1046'); return c ? c.justification : 'no such change in storage'; })(), field: (document.querySelector('[role=dialog] textarea[aria-label=\"Justification\"]') || {}).value })",
+     "probe": true,
+     "notes": "NEW. The justification is still empty and still blocks the change. eval: nothing written, and the reopened field is empty."
+    },
+    {
+     "id": "changes.note.review",
+     "name": "Review notes are saved with their button",
+     "kind": "edit",
+     "start": "#/changes",
+     "path": [
+      "CHG-1042",
+      "aria:Review notes",
+      "type: Follow-up agreed with the CAB.",
+      "Save review notes",
+      "Stop editing"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "Follow-up agreed with the CAB.",
+     "hold_ms": 120,
+     "eval": "(() => { const c = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.changes || []).find(x => x.id === 'chg-1042'); return c ? c.reviewNotes : 'no such change in storage'; })()",
+     "probe": true,
+     "notes": "NEW. MUTATES. Saved with its button; leaving the editor shows the saved notes as prose."
+    },
+    {
+     "id": "changes.link.person",
+     "name": "The person who raised a change — a link to their card, in place",
+     "kind": "record",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "Priya Raman"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": null,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "NEW. The address must be #/changes?card=person:usr-priya. PersonCard arrives with the Users branch, so no expect_text yet."
+    },
+    {
+     "id": "changes.link.person-cab",
+     "name": "A CAB member — a link to their card, in place",
+     "kind": "record",
+     "start": "#/changes",
+     "path": [
+      "CHG-1045",
+      "Emma Williams"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": null,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "NEW. Address must be #/changes?card=person:usr-emma."
+    },
+    {
+     "id": "changes.link.person-after-reassign",
+     "name": "After reassigning, the implementer’s name opens the NEW person",
+     "kind": "action",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "Reassign",
+      "Mike Chen",
+      "Mike Chen"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": null,
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "NEW. MUTATES. Regression: the shared link kept naming and opening the previous person after a reassignment. The address must be ?card=person:usr-mike."
+    },
+    {
+     "id": "changes.link.person-holder",
+     "name": "The holder of an affected asset — the name opens the person, not the asset",
+     "kind": "record",
+     "start": "#/changes",
+     "path": [
+      "CHG-1048",
+      "Mike Chen"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": null,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "NEW. The name sits inside the asset row: the address must be ?card=person:usr-mike, not ?card=asset:…"
     },
     {
      "id": "changes.create",
@@ -1488,10 +1618,10 @@
      ],
      "clicks": 2,
      "lands_in": "card",
-     "expect_text": null,
+     "expect_text": "TKT-4802",
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
-     "notes": "Id kept from the audit; it no longer exits. Was a hover-only icon that left for #/workspace/ticket/tkt-4802; the row is the link now. TicketCard is another agent’s, so no expect_text on this branch. AFTER MERGE give it expect_text \"TKT-4802\"."
+     "notes": "Id kept from the audit; it no longer exits. Was a hover-only icon that left for #/workspace/ticket/tkt-4802; the row is the link now."
     },
     {
      "id": "problems.exit.change",
@@ -1552,10 +1682,10 @@
      ],
      "clicks": 2,
      "lands_in": "card",
-     "expect_text": null,
+     "expect_text": "Escalation paths",
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
-     "notes": "Id kept from the audit. Was a hover-only icon that left for #/knowledge/kb-escalation-paths; the row is the link now. KnowledgeCard is another agent’s, so no expect_text on this branch. AFTER MERGE give it one from the atom."
+     "notes": "Id kept from the audit. Was a hover-only icon that left for #/knowledge/kb-escalation-paths; the row is the link now, and the atom card opens over Problems. Cited by id, never copied."
     },
     {
      "id": "problems.menu.status",
@@ -1669,15 +1799,16 @@
       "PRB-202",
       "Edit the analysis",
       "aria:Workaround",
-      "type:Re-save the tenant record to restart the cursor."
+      "type:Re-save the tenant record to restart the cursor.",
+      "Save workaround"
      ],
-     "clicks": 3,
+     "clicks": 4,
      "lands_in": "card",
      "expect_text": "Internal only",
      "hold_ms": 120,
      "eval": "(() => { const p = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.problems || []).find(x => x.id === 'prb-sync-334'); return p ? p.workaround : 'no such problem in storage'; })()",
      "probe": true,
-     "notes": "Was probe:false (unnamed textarea). MUTATES."
+     "notes": "Was probe:false (unnamed textarea). MUTATES. Round two: saved with its own button."
     },
     {
      "id": "problems.action.publish-after-workaround",
@@ -1689,9 +1820,10 @@
       "Edit the analysis",
       "aria:Workaround",
       "type:Re-save the tenant record to restart the cursor.",
+      "Save workaround",
       "Publish as known error"
      ],
-     "clicks": 4,
+     "clicks": 5,
      "lands_in": "card",
      "expect_text": "Mark resolved",
      "hold_ms": 120,
@@ -1953,6 +2085,100 @@
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
      "notes": "DESTRUCTIVE."
+    },
+    {
+     "id": "problems.note.saved",
+     "name": "A workaround typed, saved with its button, and still there after reopening",
+     "kind": "edit",
+     "start": "#/problems",
+     "path": [
+      "PRB-202",
+      "Edit the analysis",
+      "aria:Workaround",
+      "type:Re-save the tenant record to restart the cursor.",
+      "Save workaround",
+      "Close",
+      "PRB-202"
+     ],
+     "clicks": 6,
+     "lands_in": "card",
+     "expect_text": "Re-save the tenant record to restart the cursor.",
+     "hold_ms": 120,
+     "eval": "(() => { const p = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.problems || []).find(x => x.id === 'prb-sync-334'); return p ? p.workaround : 'no such problem in storage'; })()",
+     "probe": true,
+     "notes": "NEW. MUTATES. Reopened, the analysis reads, so the saved sentence is on the card as prose."
+    },
+    {
+     "id": "problems.note.unsaved",
+     "name": "A workaround typed and the card closed without saving — it is NOT stored",
+     "kind": "edit",
+     "start": "#/problems",
+     "path": [
+      "PRB-202",
+      "Edit the analysis",
+      "aria:Workaround",
+      "type:This sentence is never saved.",
+      "Close",
+      "PRB-202"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_text": "Publishing as a known error is blocked",
+     "hold_ms": 120,
+     "eval": "({ stored: localStorage.getItem('relayhq.demo.v1') === null ? 'nothing was written' : (() => { const p = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.problems || []).find(x => x.id === 'prb-sync-334'); return p ? p.workaround : 'no such problem in storage'; })(), onCard: document.body.innerText.includes('never saved') })",
+     "probe": true,
+     "notes": "NEW. The problem still has no workaround and is still blocked. eval: nothing written, and the sentence is nowhere on the reopened card."
+    },
+    {
+     "id": "problems.link.person",
+     "name": "The owner of a problem — a link to their card, in place",
+     "kind": "record",
+     "start": "#/problems",
+     "path": [
+      "PRB-202",
+      "Priya Raman"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": null,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "NEW. Address must be #/problems?card=person:usr-priya."
+    },
+    {
+     "id": "problems.link.person-after-reassign",
+     "name": "After reassigning, the owner’s name opens the NEW person",
+     "kind": "action",
+     "start": "#/problems",
+     "path": [
+      "PRB-202",
+      "Reassign",
+      "Mike Chen",
+      "Mike Chen"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": null,
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "NEW. MUTATES. Regression: the avatar said Mike Chen and the link still said, and opened, Priya Raman. The address must be ?card=person:usr-mike."
+    },
+    {
+     "id": "problems.link.person-requester",
+     "name": "Who raised a linked incident — the name opens the person, not the ticket",
+     "kind": "record",
+     "start": "#/problems",
+     "path": [
+      "PRB-202",
+      "Ravi Menon"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": null,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "probe": true,
+     "notes": "NEW. A customer contact: the address must be ?card=person:con-…, not ?card=ticket:…"
     },
     {
      "id": "problems.create",
