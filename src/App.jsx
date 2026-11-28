@@ -2,7 +2,7 @@ import React, { Suspense, lazy } from 'react';
 import {
   LayoutGrid, Briefcase, Package, ShoppingBag, FileText, Filter, Server, BookOpen,
   GraduationCap, Workflow, Globe, Palette, GitBranch, AlertOctagon, Stamp,
-  Building2, Receipt, Moon, Sun, ChevronRight,
+  Building2, Receipt, Moon, Sun, ChevronRight, Users as UsersIcon,
 } from 'lucide-react';
 import { useTheme, cx, ICON, GRADIENT, tint } from '@/ds';
 import { useRoute, navigate } from '@/lib/router.js';
@@ -25,6 +25,7 @@ const Knowledge     = lazy(() => import('@/views/Knowledge.jsx'));
 const Learning      = lazy(() => import('@/views/Learning.jsx'));
 const Forms         = lazy(() => import('@/views/Forms.jsx'));
 const Library       = lazy(() => import('@/views/Library.jsx'));
+const Users         = lazy(() => import('@/views/Users.jsx'));
 const BusinessRules = lazy(() => import('@/views/BusinessRules.jsx'));
 const Automations   = lazy(() => import('@/views/Automations.jsx'));
 const Assets        = lazy(() => import('@/views/Assets.jsx'));
@@ -47,6 +48,7 @@ const VIEWS = {
   learning: Learning,
   forms: Forms,
   library: Library,
+  users: Users,
   rules: BusinessRules,
   automations: Automations,
   assets: Assets,
@@ -106,6 +108,14 @@ export const NAV_GROUPS = [
     items: [
       { id: 'rules',       label: 'Business Rules', icon: Filter,   accent: 'rose', tint: 'rules' },
       { id: 'automations', label: 'Automations',    icon: Workflow, accent: 'sky', tint: 'assets' },
+    ],
+  },
+  /* People are records (Phil, 2026-11-28): internal and external users, where each
+   * one's information came from, and the identity sync that keeps them current. */
+  {
+    label: 'Administration',
+    items: [
+      { id: 'users', label: 'Users', icon: UsersIcon, accent: 'slate', tint: 'rules' },
     ],
   },
 ];
