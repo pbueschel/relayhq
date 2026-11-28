@@ -1557,7 +1557,7 @@ export default function Projects({ route: routeProp }) {
                        global field in the bar above. */
                     scope={`${rows.length} tasks`}
                     accent={hue}
-                    width="w-[140px]"
+                    width="w-[150px]"
                   />
                 }
               >
@@ -1583,7 +1583,9 @@ export default function Projects({ route: routeProp }) {
                 window cannot push it off the end. The personal list has no
                 settings — gated by type, not disabled. */}
             {project && !project.personal && (
-              <div className="pr-4 flex-shrink-0">
+              /* -ml-3 takes back most of the filter bar's own right padding, so
+                 the scrolling half keeps the room at a laptop width. */
+              <div className="pr-4 -ml-3 flex-shrink-0">
                 <HeaderButton icon={Settings2} accent={hue} onClick={() => openCard('project', project.id)}>
                   Project settings
                 </HeaderButton>
