@@ -1,6 +1,7 @@
 {
  "cluster": "assets",
  "written": "2026-11-27",
+ "revised": "2026-11-28 — round two (playbook §9): a renewal decision raises a task, a person is a link, and the note paths",
  "about": "Phase 3 map for Assets (branch p3/assets). Starts from the 2026-11-27 audit map (docs/design/nav-audit/maps/estate.json, module assets) and is rewritten for the UI as built: one menu, one View control, every record a card in the frame.",
  "dropped_from_audit": {
   "assets.view.compliance-via-button": "the Software tab's 'Licence position' primary button navigated to a sibling tab; removed, the menu is the menu",
@@ -695,10 +696,11 @@
      ],
      "clicks": 2,
      "lands_in": "card",
+     "expect_text": "Dead on the charger, no light at all",
      "requires": [],
      "probe": true,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-     "notes": "openCard('catalogitem', 'cat-i-laptop-issue'). No expect_text until CatalogItemCard is merged — on this branch the frame says 'cannot be opened here yet'. At merge set expect_text to text from that card."
+     "notes": "openCard('catalogitem', 'cat-i-laptop-issue'). The expected text is the item's own description, which only its card prints."
     },
     {
      "id": "assets.exit.change",
@@ -711,10 +713,11 @@
      ],
      "clicks": 2,
      "lands_in": "card",
+     "expect_text": "Vendor withdrew the August bundle",
      "requires": [],
      "probe": true,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-     "notes": "openCard('change', 'chg-1048'). No expect_text until ChangeCard is merged."
+     "notes": "openCard('change', 'chg-1048')."
     },
     {
      "id": "assets.exit.ticket",
@@ -727,12 +730,13 @@
      ],
      "clicks": 2,
      "lands_in": "card",
+     "expect_text": "Any hot desk on the 12th floor",
      "requires": [
       "specific-record-state"
      ],
      "probe": true,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-     "notes": "openCard('ticket', 'tkt-4813'). No expect_text until TicketCard is merged."
+     "notes": "openCard('ticket', 'tkt-4813')."
     },
     {
      "id": "assets.action.reassign",
@@ -859,13 +863,14 @@
      ],
      "clicks": 4,
      "lands_in": "card",
+     "expect_text": "Entitlement raised from 25 to 31",
      "requires": [
       "scroll"
      ],
      "probe": true,
      "hold_ms": 120,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-     "notes": "The commit no longer navigates to Workspace; the ticket is a link on the card. openCard('ticket', …). No expect_text until TicketCard is merged."
+     "notes": "The commit no longer navigates to Workspace; the ticket is a link on the card. A seat purchase is still a TICKET (2026-11-28): only the renewal decision became a task."
     },
     {
      "id": "assets.action.allocate-seat",
@@ -942,7 +947,7 @@
     },
     {
      "id": "assets.action.renewal-decision",
-     "name": "Decide a renewal: the decision raises a ticket and the card links to it",
+     "name": "Decide a renewal: the decision raises a task for the agreement’s owner and the card links to it",
      "kind": "action",
      "start": "#/assets",
      "path": [
@@ -952,15 +957,36 @@
      ],
      "clicks": 3,
      "lands_in": "card",
-     "expect_text": "TKT-4824 · Serve notice on Salesforce Sales Cloud Subscription",
+     "expect_text": "The task this decision raised · for Michael Garcia · due Sep 16, 2026",
      "requires": [],
      "probe": true,
      "hold_ms": 120,
-     "eval": "({ decided: /Decided: serve notice/i.test(document.querySelector('[role=dialog]').innerText), by: /Decided Aug 16, 2026 by Alex Rivera/.test(document.querySelector('[role=dialog]').innerText) })"
+     "eval": "({ decided: /Decided: serve notice/i.test(document.querySelector('[role=dialog]').innerText), by: /Decided Aug 16, 2026 by Alex Rivera/.test(document.querySelector('[role=dialog]').innerText), title: /Serve notice on Salesforce Sales Cloud Subscription/.test(document.querySelector('[role=dialog]').innerText) })",
+     "notes": "Was a ticket in Procurement until 2026-11-28. The task is due on the notice deadline and assigned to the owner of the agreement."
+    },
+    {
+     "id": "assets.child.renewal-work-item",
+     "name": "The task a renewal decision raised, opened from the agreement",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "Salesforce Sales Cloud Subscription",
+      "Serve notice",
+      "Serve notice on Salesforce Sales Cloud Subscription"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "Decision: do not renew Salesforce Sales Cloud Subscription.",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "notes": "openCard('task', …) — the path ends on the task card, over #/assets/contracts. The expected text is the task's description, which the agreement card does not print."
     },
     {
      "id": "assets.action.renewal-redecide",
-     "name": "Change the decision: the same ticket carries the new instruction",
+     "name": "Change the decision: the same task carries the new instruction",
      "kind": "action",
      "start": "#/assets",
      "path": [
@@ -971,11 +997,32 @@
      ],
      "clicks": 4,
      "lands_in": "card",
-     "expect_text": "TKT-4824 · Renew Salesforce Sales Cloud Subscription",
+     "expect_text": "Renew Salesforce Sales Cloud Subscription",
      "requires": [],
      "probe": true,
      "hold_ms": 120,
-     "notes": "One renewal, one piece of work: no TKT-4825 is raised."
+     "eval": "({ tasksLinked: (document.querySelector('[role=dialog]').innerText.match(/The task this decision raised/g) || []).length, oldInstructionGone: !/Serve notice on Salesforce/.test(document.querySelector('[role=dialog]').innerText) })",
+     "notes": "One renewal, one piece of work: the eval must report tasksLinked 1 and oldInstructionGone true."
+    },
+    {
+     "id": "assets.child.renewal-task-changed",
+     "name": "The re-decided task says what it was changed from",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "Salesforce Sales Cloud Subscription",
+      "Serve notice",
+      "Renew",
+      "Renew Salesforce Sales Cloud Subscription"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_text": "Changed from “Serve notice” on Aug 16, 2026.",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
     },
     {
      "id": "assets.action.renewal-manual",
@@ -989,30 +1036,33 @@
      ],
      "clicks": 3,
      "lands_in": "card",
-     "expect_text": "TKT-4824 · Let Cisco SmartNet Total Care lapse",
+     "expect_text": "Let Cisco SmartNet Total Care lapse",
      "requires": [],
      "probe": true,
      "hold_ms": 120,
      "notes": "An agreement that does not renew by itself offers Renew or Let it lapse; an auto-renewing one offers Renew or Serve notice."
     },
     {
-     "id": "assets.child.renewal-work-item",
-     "name": "The work a renewal decision raised, opened from the agreement",
+     "id": "assets.child.renewal-task-on-unit",
+     "name": "A unit whose cover was decided shows the renewal task under its own work",
      "kind": "child",
      "start": "#/assets",
      "path": [
       "Contracts",
-      "Salesforce Sales Cloud Subscription",
-      "Serve notice",
-      "TKT-4824"
+      "Cisco SmartNet Total Care",
+      "Let it lapse",
+      "NW-SW-0007"
      ],
      "clicks": 4,
      "lands_in": "card",
-     "requires": [],
+     "expect_text": "0 tickets · 1 task · 0 changes",
+     "requires": [
+      "scroll"
+     ],
      "probe": true,
      "hold_ms": 120,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
-     "notes": "openCard('ticket', …). No expect_text until TicketCard is merged."
+     "notes": "The task links every unit and licence the agreement covers, so each of them reads it back."
     },
     {
      "id": "assets.view.renewal-on-list",
@@ -1032,6 +1082,123 @@
      "probe": true,
      "hold_ms": 120,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+    },
+    {
+     "id": "assets.note.warning",
+     "name": "A typed movement note says it is not on the record yet",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0142",
+      "aria:Note for the next movement",
+      "type:Loaner returned with a cracked hinge"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Not saved yet — the note is recorded with the next movement you make.",
+     "requires": [
+      "typing"
+     ],
+     "probe": true,
+     "notes": "The estate has one free-text field a person composes in: the note on a movement. It never wrote as it was typed — it is held in the card and submitted with the movement it describes, so the pick is its submit. It is therefore not a NoteField; it borrows that control’s warning."
+    },
+    {
+     "id": "assets.note.saved",
+     "name": "A movement note is stored when the movement is made — still there on reopening the card",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0142",
+      "aria:Note for the next movement",
+      "type:Loaner returned with a cracked hinge",
+      "Check in",
+      "Close",
+      "NW-LT-0142"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_text": "Loaner returned with a cracked hinge",
+     "requires": [
+      "typing"
+     ],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "({ movements: document.querySelector('[role=dialog] footer').innerText.split('\\n')[0], field: document.querySelector('[role=dialog] input[aria-label^=\"Note for\"]').value })",
+     "notes": "Type, submit with Check in, close the card, open it again: the note is in the chain of custody. The field itself is empty again (eval)."
+    },
+    {
+     "id": "assets.note.unsaved",
+     "name": "A movement note typed and then abandoned is NOT stored",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0142",
+      "aria:Note for the next movement",
+      "type:This is never recorded",
+      "Close",
+      "NW-LT-0142"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "2 movements on record",
+     "requires": [
+      "typing"
+     ],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "({ inCard: /This is never recorded/.test(document.querySelector('[role=dialog]').innerText), field: document.querySelector('[role=dialog] input[aria-label^=\"Note for\"]').value, warning: /Not saved yet/.test(document.querySelector('[role=dialog]').innerText) })",
+     "notes": "Type, close without making a movement, open again: still 2 movements, and the eval must report inCard false, field empty, warning false."
+    },
+    {
+     "id": "assets.child.person",
+     "name": "A person named on a card opens that person, over the same page",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0142",
+      "Mike Chen"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "38 tracked units",
+     "requires": [],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "notes": "openCard('person', 'usr-mike'): the eval must report #/assets?card=person:usr-mike. PersonCard arrives with the Users branch — until then the frame says it is not built. The expected text is the list beneath, unchanged; assets.child.person-and-back is the assertion that a card really opened."
+    },
+    {
+     "id": "assets.child.person-and-back",
+     "name": "The person opened from a unit steps back to that unit",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0142",
+      "Mike Chen",
+      "aria:Back to NW-LT-0142"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "movements on record",
+     "requires": [],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "notes": "The back link only exists if the name opened a card in the frame from the unit’s card, so this path breaks if the name is plain text again."
+    },
+    {
+     "id": "assets.child.person-from-row",
+     "name": "A person named on a list row opens the person, not the row",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "Mike Chen"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "38 tracked units",
+     "requires": [],
+     "probe": true,
+     "eval": "({ hash: location.hash, assetCardOpened: /movements on record/.test((document.querySelector('[role=dialog]') || document.body).innerText) })",
+     "notes": "The eval must report ?card=person:usr-mike and assetCardOpened false: inside a clickable row the name does not trigger the row."
     },
     {
      "id": "assets.address.card",
