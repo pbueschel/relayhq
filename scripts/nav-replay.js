@@ -237,13 +237,22 @@ const HELPERS = `(() => {
         const c = clickable(e);
         if (!c) continue;
         const target = kind === 'aria' ? c : e;
-        let r = (target.getClientRects()[0]) || target.getBoundingClientRect();
-        const inView = r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth;
+        /* Where a press would land, and whether it would land ON the control. Inside the
+         * viewport is not enough: a card's body clips above its footer, and the card ends
+         * above the viewport's edge, so a control below the card's fold is "in view" while a
+         * press there hits the footer — or the overlay, which CLOSES the card and used to be
+         * scored a pass. So: test the hit, scroll the control to the middle once if it
+         * misses, and only then call it occluded. */
+        const aim = () => {
+          const r = (target.getClientRects()[0]) || target.getBoundingClientRect();
+          const x = r.left + r.width / 2, y = r.top + r.height / 2;
+          const top = (x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight) ? document.elementFromPoint(x, y) : null;
+          return { x, y, top, hit: !!top && (top === target || target.contains(top) || c.contains(top)) };
+        };
         let scrolled = false;
-        if (!inView) { target.scrollIntoView({ block: 'center', inline: 'center' }); scrolled = true; r = (target.getClientRects()[0]) || target.getBoundingClientRect(); }
-        const x = r.left + r.width / 2, y = r.top + r.height / 2;
-        const top = document.elementFromPoint(x, y);
-        const hit = top && (target.contains(top) || top.contains(target) || c.contains(top));
+        let at = aim();
+        if (!at.hit) { target.scrollIntoView({ block: 'center', inline: 'center' }); scrolled = true; at = aim(); }
+        const { x, y, top, hit } = at;
         if (!hit) return { status: 'occluded', by: top ? (top.tagName + '.' + String(top.className).slice(0, 60)) : 'nothing', x, y };
         return { status: 'ok', x, y, scrolled, text: norm(c.innerText).slice(0, 70), tag: c.tagName, inDialog: !!c.closest('[role=dialog]') };
       }
