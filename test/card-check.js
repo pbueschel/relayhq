@@ -110,7 +110,11 @@ const evaluate = async (expression) => {
 async function waitFor(expr, ms = 4000) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
-    if (await evaluate(`!!(${expr})`)) return true;
+    /* A poll that lands before the document has a <body> throws in the page
+     * ("Cannot read properties of null"). That is "not yet", not a failure: on
+     * GitHub's slower runner the very first probe hit it and the gate reported
+     * `workspace: threw: Uncaught` for a card that opens (2026-11-28). */
+    try { if (await evaluate(`!!(${expr})`)) return true; } catch {}
     await sleep(100);
   }
   return false;
@@ -140,7 +144,7 @@ async function probe(name, { list, path }) {
   // ?mc=1: the multi-company layer is hidden in the evaluation build but must keep working.
   await send('Page.navigate', { url: `http://localhost:${server.port}${BASE}?mc=1${list}` });
   // Text, not a landmark: the portal drops the admin chrome and has no <main>.
-  if (!await waitFor(`document.body.innerText.length > 200`, 8000)) {
+  if (!await waitFor(`document.body && document.body.innerText.length > 200`, 8000)) {
     return { ok: false, why: `${list} never rendered` };
   }
   const section = list.replace(/^#\/?/, '').split(/[/?]/)[0];
