@@ -58,6 +58,9 @@ const ORDER = Object.fromEntries(KIND_ORDER.map((k, i) => [k, i]));
  * once its module is in the sidebar; that is how Knowledge, Forms, Learning,
  * Approvals and the Service Catalog stay findable by name after they stop being
  * sidebar items (R5). `aka` is the name a menu had when it was a module.
+ * `when: 'multiCompany'` marks a menu that only exists with that layer on:
+ * Release is about client companies, and in the single-company build its
+ * address is replaced by Products — offering it would land people there.
  */
 export const MODULE_MENUS = {
   workspace: [
@@ -73,7 +76,7 @@ export const MODULE_MENUS = {
   catalog: [
     { value: 'products', label: 'Products' },
     { value: 'services', label: 'Services', aka: ['Service Catalog'] },
-    { value: 'release', label: 'Release' },
+    { value: 'release', label: 'Release', when: 'multiCompany' },
   ],
   library: [
     { value: 'knowledge', label: 'Knowledge' }, { value: 'forms', label: 'Forms' },
@@ -149,9 +152,10 @@ function entry({ kind, label, icon, accent, hue, rid, title, subtitle, names = [
 /**
  * "Go to" entries for the modules a build shows. The caller derives `navItems`
  * from `navGroups()` and `TOP_ITEMS` in App.jsx — never a copy of that list, so
- * this follows the sidebar as modules fold into one another.
+ * this follows the sidebar as modules fold into one another — and says whether
+ * the multi-company layer is on, which a few menus depend on.
  */
-export function placeEntries(navItems) {
+export function placeEntries(navItems, multiCompany = false) {
   const out = [];
   for (const m of navItems || []) {
     out.push(entry({
@@ -161,6 +165,7 @@ export function placeEntries(navItems) {
   }
   for (const m of navItems || []) {
     for (const item of MODULE_MENUS[m.id] || []) {
+      if (item.when === 'multiCompany' && !multiCompany) continue;
       out.push(entry({
         kind: 'menu', label: 'Go to', icon: m.icon, hue: m.accent, rid: `${m.id}/${item.value}`,
         title: item.label, subtitle: trailOf([m.label, item.label]),

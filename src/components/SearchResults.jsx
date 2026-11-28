@@ -20,7 +20,8 @@ import { navGroups, TOP_ITEMS } from '@/App.jsx';
  * read here, at call time.
  */
 export function goToEntries() {
-  return placeEntries([...navGroups(isMultiCompany()).flatMap(g => g.items), ...TOP_ITEMS]);
+  const multiCompany = isMultiCompany();
+  return placeEntries([...navGroups(multiCompany).flatMap(g => g.items), ...TOP_ITEMS], multiCompany);
 }
 
 /** Run a search. `results` is what a surface draws; `total` is everything that matched. */
