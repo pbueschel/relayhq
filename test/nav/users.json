@@ -1,0 +1,1992 @@
+{
+ "cluster": "users",
+ "written": "2026-11-28",
+ "rewrites": "new module — no entries in the frozen audit maps (docs/design/nav-audit/maps/)",
+ "modules": [
+  {
+   "module": "users",
+   "file": "src/views/Users.jsx",
+   "landing": "#/users",
+   "menu": "#/users/<internal|external|sync>",
+   "cards": {
+    "person": "PersonCard"
+   },
+   "counting": "clicks are from the landing #/users; from the nav bar add one. A typed step is not a click; a select is two.",
+   "destinations": [
+    {
+     "id": "users.view.internal",
+     "name": "Internal — everyone in the directory",
+     "kind": "view",
+     "start": "#/users",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "list",
+     "expect_text": "17 people · 14 synced · 2 imported · 1 by hand",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "notes": "The sidebar item lands on Internal, the first entry of the menu. The counts are the list's own.",
+     "expect_hash": "#/users",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.view.external",
+     "name": "External — customer contacts, with organisation, plan and SLA",
+     "kind": "view",
+     "start": "#/users",
+     "path": [
+      "External"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "6 contacts at 4 organisations · 2 imported · 4 by hand",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "notes": "#/users/external.",
+     "eval": "location.hash",
+     "expect_hash": "#/users/external",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.view.sync",
+     "name": "Identity sync — the connection, what is waiting, the log",
+     "kind": "view",
+     "start": "#/users",
+     "path": [
+      "Identity sync"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "Northwind directory · synced Aug 16, 6:00 AM · 3 waiting",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "notes": "#/users/sync.",
+     "eval": "location.hash",
+     "expect_hash": "#/users/sync",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.view.menu-in-address",
+     "name": "The menu is in the address: a reload keeps it",
+     "kind": "view",
+     "start": "#/users/external",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "list",
+     "expect_text": "6 contacts at 4 organisations",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.filter.source",
+     "name": "Filter by source: bulk import",
+     "kind": "filter",
+     "start": "#/users",
+     "path": [
+      "Source",
+      "Bulk import"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "2 of 17 shown",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.filter.status",
+     "name": "Filter by status",
+     "kind": "filter",
+     "start": "#/users",
+     "path": [
+      "Status",
+      "Active"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "17 people",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "notes": "Everybody is active in the seed; the option counts say so before it is pressed.",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.filter.department",
+     "name": "Filter by department",
+     "kind": "filter",
+     "start": "#/users",
+     "path": [
+      "Department",
+      "Support"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "4 of 17 shown",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.filter.organisation",
+     "name": "Filter customers by organisation",
+     "kind": "filter",
+     "start": "#/users/external",
+     "path": [
+      "Organisation",
+      "Halcyon Clinical"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "2 of 6 shown",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.filter.search",
+     "name": "Search this list",
+     "kind": "filter",
+     "start": "#/users",
+     "path": [
+      "aria:Search 17 people",
+      "type:priya"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "1 of 17 shown",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.card.employee",
+     "name": "A member of staff, synced from the directory",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Emma Williams"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Synced from Northwind directory",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash + ' | ' + document.querySelectorAll('[role=dialog]').length + ' dialog'",
+     "expect_hash": "#/users?card=person:usr-emma",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.card.employee.imported",
+     "name": "A member of staff who arrived in a bulk import",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Tom Alvarez"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Bulk-imported from opening-roster.csv",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_hash": "card=person:usr-tom",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.card.employee.by-hand",
+     "name": "A member of staff entered by hand",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Priya Raman"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Entered by hand",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "document.querySelector('[role=dialog]').innerText.includes('Emma Williams') ? 'names who entered her' : 'does not say who'",
+     "expect_hash": "card=person:usr-priya",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.card.employee.owned-fields",
+     "name": "The card says which fields the directory owns and which are kept here",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Emma Williams"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Directory owns",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "[...document.querySelectorAll('[role=dialog] [aria-label^=\"Managed by\"]')].length + ' locks on the facts'",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.card.employee.origin",
+     "name": "A synced person still says which import first brought them",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Emma Williams"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "first arrived in the bulk import opening-roster.csv",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.card.customer",
+     "name": "A customer contact: organisation, plan and SLA",
+     "kind": "record",
+     "start": "#/users/external",
+     "path": [
+      "Dana Whitmore"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Enterprise plan",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "notes": "Single-company build: the organisation is named in words, never a link into Companies.",
+     "eval": "location.hash + ' | organisation is a link: ' + [...document.querySelectorAll('[role=dialog] button')].some(b => /Lumen Retail Group/.test(b.innerText))",
+     "expect_hash": "#/users/external?card=person:con-1",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.card.customer.imported",
+     "name": "A customer contact who arrived in a bulk import",
+     "kind": "record",
+     "start": "#/users/external",
+     "path": [
+      "Ravi Menon"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Bulk-imported from customer-admins.csv",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_hash": "card=person:con-2",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.card.deep-link",
+     "name": "A person's address opens their card",
+     "kind": "record",
+     "start": "#/users/internal?card=person:usr-devon",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "Their id there",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.card.missing",
+     "name": "An id that matches nobody says so",
+     "kind": "record",
+     "start": "#/users?card=person:usr-nobody",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "No such person",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.card.over-another-page",
+     "name": "The same card opens over another module's page",
+     "kind": "record",
+     "start": "#/workspace?card=person:con-1",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "Customer contact",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "notes": "Opened by address over My Workspace; the path does not change.",
+     "eval": "location.hash",
+     "expect_hash": "#/workspace?card=person:con-1",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.link.manager",
+     "name": "Manager → their person card",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Emma Williams",
+      "Alex Rivera"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "This is you",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash",
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=person:usr-admin",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.link.back",
+     "name": "…and one step back to the person",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Emma Williams",
+      "Alex Rivera",
+      "aria:Back to Emma Williams"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "IT Manager",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash",
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=person:usr-emma",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.link.location",
+     "name": "Location → the location card",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Emma Williams",
+      "Chicago HQ"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Chicago HQ",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash",
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=location:loc-chi",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.link.asset",
+     "name": "What they hold → the asset card",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Emma Williams",
+      "NW-LT-0180"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "NW-LT-0180",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash",
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=asset:ast-lt-0180",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.link.ticket.assigned",
+     "name": "A ticket assigned to them → the ticket card",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Emma Williams",
+      "TKT-4812"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "TKT-4812",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash",
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=ticket:tkt-4812",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.link.approval",
+     "name": "An approval waiting on them → the approval card",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Emma Williams",
+      "CHG-1044 · Replay held shipment webhooks"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "CHG-1044",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash",
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=approval:apr-6",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.link.task",
+     "name": "An open task → the task card",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Emma Williams",
+      "Retire legacy API keys"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Retire legacy API keys",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash",
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=task:tsk-crm-05",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.link.queue",
+     "name": "A queue they are in → the queue card",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Emma Williams",
+      "IT Support"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "IT Support",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash",
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=queue:queue-it",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.link.learning",
+     "name": "Their learning → the learner card",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Emma Williams",
+      "3 courses · 3 passed"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Learner",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash",
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=learner:usr-emma",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.link.seat",
+     "name": "A software seat in their name → the licence's card",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Priya Raman",
+      "GitHub Enterprise Cloud"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "GitHub Enterprise Cloud",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash",
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=asset:lic-github",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.link.ticket.raised",
+     "name": "A ticket they raised → the ticket card",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Tom Alvarez",
+      "TKT-4813"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "TKT-4813",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash",
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=ticket:tkt-4813",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.link.reports",
+     "name": "A manager's reports are links",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Jennifer Lopez",
+      "Priya Raman"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Entered by hand",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "notes": "Jennifer Lopez's own row comes before any row that names her as manager, so the first press is her row.",
+     "eval": "location.hash",
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=person:usr-priya",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.link.import-runner",
+     "name": "Who ran the import is a link",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Tom Alvarez",
+      "Alex Rivera"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "This is you",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash",
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=person:usr-admin",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.link.customer.sla",
+     "name": "A customer's SLA → the SLA card",
+     "kind": "record",
+     "start": "#/users/external",
+     "path": [
+      "Dana Whitmore",
+      "Enterprise — 24×7"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Enterprise — 24×7",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash",
+     "hold_ms": 120,
+     "expect_hash": "#/users/external?card=sla:sla-enterprise",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.link.customer.ticket",
+     "name": "A customer's open ticket → the ticket card",
+     "kind": "record",
+     "start": "#/users/external",
+     "path": [
+      "Dana Whitmore",
+      "TKT-4801"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "TKT-4801",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash",
+     "hold_ms": 120,
+     "expect_hash": "#/users/external?card=ticket:tkt-4801",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.link.customer.learning",
+     "name": "A customer's learning → the learner card",
+     "kind": "record",
+     "start": "#/users/external",
+     "path": [
+      "Dana Whitmore",
+      "2 courses · 1 passed"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Learner",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash",
+     "hold_ms": 120,
+     "expect_hash": "#/users/external?card=learner:con-1",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.link.customer.entered-by",
+     "name": "Who entered a contact is a link",
+     "kind": "record",
+     "start": "#/users/external",
+     "path": [
+      "Dana Whitmore",
+      "Lisa Park"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Support Team Lead",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash",
+     "hold_ms": 120,
+     "expect_hash": "#/users/external?card=person:usr-lisa",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.link.customer.company-mc",
+     "name": "With the multi-company layer on, the organisation is a link to the company",
+     "kind": "record",
+     "start": "?mc=1#/users/external",
+     "path": [
+      "Dana Whitmore",
+      "Lumen Retail Group"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Lumen Retail Group",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "notes": "?mc=1 only. The replayer reads the start module as 'home' for a ?mc=1 start; the hash in the eval is the proof.",
+     "eval": "location.hash",
+     "hold_ms": 120,
+     "expect_hash": "#/users/external?card=company:org-lumen",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.link.row-manager",
+     "name": "A manager's name in a row opens the manager, not the row",
+     "kind": "record",
+     "start": "#/users",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "list",
+     "expect_text": "17 people",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "notes": "Pressed in script, not with the mouse: the cell holds nothing but the name, so the replayer's text match lands on the cell — which is the row, and correctly opens the row's person. The eval presses the name itself and reports where that went.",
+     "eval": "(() => { const b = [...document.querySelectorAll('main tbody tr button')].find(x => x.innerText === 'Lisa Park'); const row = b.closest('tr').innerText.split('\\n').filter(Boolean)[1]; b.click(); return 'pressed the name on ' + row + '’s row → ' + location.hash + ' | ' + document.querySelectorAll('[role=dialog]').length + ' dialog'; })()",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.edit.by-hand",
+     "name": "A hand-entered field edits in place",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Priya Raman",
+      "Edit details",
+      "aria:Title",
+      "type:, Platform"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Engineer, Platform",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "[...document.querySelectorAll('main tr')].some(r => /Priya Raman/.test(r.innerText) && /Engineer, Platform/.test(r.innerText)) ? 'the list behind shows the stored title' : 'NOT stored'",
+     "hold_ms": 120,
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.edit.imported",
+     "name": "An imported field edits in place",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Tom Alvarez",
+      "Edit details",
+      "aria:Title",
+      "type: (West)"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Account Executive (West)",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "hold_ms": 120,
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.edit.customer",
+     "name": "A customer contact's field edits in place",
+     "kind": "action",
+     "start": "#/users/external",
+     "path": [
+      "Dana Whitmore",
+      "Edit details",
+      "aria:Title",
+      "type: (Americas)"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "IT Director (Americas)",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "hold_ms": 120,
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.edit.managed-refuses",
+     "name": "A field the directory owns refuses the edit and says where to change it",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Emma Williams",
+      "Edit details",
+      "aria:Title",
+      "type:Hacked"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Title is managed by Northwind directory",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "(document.querySelector('[role=dialog] input[aria-label=Title]').readOnly ? 'read-only' : 'EDITABLE') + ' | value ' + document.querySelector('[role=dialog] input[aria-label=Title]').value + ' | typed text on screen: ' + document.body.innerText.includes('Hacked')",
+     "hold_ms": 120,
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.edit.kept-here",
+     "name": "…while a field RelayHQ keeps edits on the same person",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Emma Williams",
+      "Edit details",
+      "aria:Phone",
+      "type:+1 (312) 555-0190",
+      "Done"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "+1 (312) 555-0190",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "hold_ms": 120,
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.edit.manager",
+     "name": "Manager is a picker in the card",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Priya Raman",
+      "Edit details",
+      "select:Mike Chen",
+      "Done"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_text": "Mike Chen",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "[...document.querySelectorAll('main tr')].some(r => /Priya Raman/.test(r.innerText) && /Mike Chen/.test(r.innerText)) ? 'stored' : 'NOT stored'",
+     "hold_ms": 120,
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.edit.status",
+     "name": "Status is a picker in the card for a person kept here",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Priya Raman",
+      "aria:Status: Active",
+      "Suspended"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Priya is suspended and nothing of theirs has been moved",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "hold_ms": 120,
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.edit.status-managed",
+     "name": "Status is locked for a person the directory keeps",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Emma Williams"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Status set by Northwind directory",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "document.querySelector('[role=dialog] [aria-label^=\"Status:\"]') ? 'HAS a status picker' : 'no status picker'",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.note.save",
+     "name": "A note is saved with its button — and is there when the card is reopened",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Priya Raman",
+      "aria:Notes",
+      "type:Contract ends 30 September.",
+      "Save note",
+      "aria:Close",
+      "Priya Raman"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_text": "Last edited here",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "'stored note: ' + document.querySelector('[role=dialog] textarea').value",
+     "hold_ms": 120,
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.note.discard",
+     "name": "A note typed and not saved is not stored",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Priya Raman",
+      "aria:Notes",
+      "type:This must not be kept.",
+      "aria:Close",
+      "Priya Raman"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "Changes save as you make them",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "'stored note: [' + document.querySelector('[role=dialog] textarea').value + ']'",
+     "hold_ms": 120,
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.note.not-saved-yet",
+     "name": "Typing a note shows Save and Cancel, and says it is not saved",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Priya Raman",
+      "aria:Notes",
+      "type:Half a sentence"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Not saved yet",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "hold_ms": 120,
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.add.draft",
+     "name": "Add person opens a draft card",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Add person"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Not created yet",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash",
+     "expect_hash": "#/users?card=person:new",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.add.create",
+     "name": "A person added by hand exists once Create is pressed, marked as entered by hand",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Add person",
+      "aria:Name",
+      "type:Hana Kobayashi",
+      "aria:Email",
+      "type:hana.k@northwind.example",
+      "aria:Title",
+      "type:Payroll Analyst",
+      "Create person"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_text": "18 people · 14 synced · 2 imported · 2 by hand",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash.replace(/usr-[a-z0-9]+/, 'usr-<new>') + ' | ' + (document.querySelector('[role=dialog]').innerText.includes('Entered by hand') ? 'card says entered by hand' : 'card does NOT say')",
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=person:usr-",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.add.nothing-until-create",
+     "name": "Closing a draft creates nobody",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Add person",
+      "aria:Name",
+      "type:Nobody Yet",
+      "aria:Close"
+     ],
+     "clicks": 3,
+     "lands_in": "list",
+     "expect_text": "17 people · 14 synced",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "hold_ms": 120,
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.add.duplicate-email",
+     "name": "A draft with somebody else's email cannot be created, and says why",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Add person",
+      "aria:Name",
+      "type:Second Emma",
+      "aria:Email",
+      "type:emma.w@northwind.example"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Emma Williams already has that email address",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "hold_ms": 120,
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.add.contact",
+     "name": "A customer contact is added the same way, under an organisation",
+     "kind": "action",
+     "start": "#/users/external",
+     "path": [
+      "Add contact",
+      "aria:Name",
+      "type:Ines Carvalho",
+      "aria:Email",
+      "type:ines.c@lumenretail.example",
+      "select:Lumen Retail Group",
+      "Create contact"
+     ],
+     "clicks": 6,
+     "lands_in": "card",
+     "expect_text": "7 contacts at 4 organisations · 2 imported · 5 by hand",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "['Enterprise plan', 'Enterprise — 24×7', 'Entered by hand'].map(x => x + ': ' + document.querySelector('[role=dialog]').innerText.includes(x)).join(' | ')",
+     "hold_ms": 120,
+     "expect_hash": "#/users/external?card=person:con-",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.import.open",
+     "name": "Import CSV opens the import",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Import CSV"
+     ],
+     "clicks": 1,
+     "lands_in": "dialog",
+     "expect_text": "Paste rows or choose a CSV file",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.import.preview",
+     "name": "The preview says what will be created, updated and skipped",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Import CSV",
+      "Use sample rows"
+     ],
+     "clicks": 2,
+     "lands_in": "dialog",
+     "expect_text": "2 will be created · 1 will be updated · 5 will be skipped",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "hold_ms": 120,
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.import.preview.update",
+     "name": "…an update names the field and both values",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Import CSV",
+      "Use sample rows"
+     ],
+     "clicks": 2,
+     "lands_in": "dialog",
+     "expect_text": "Title: Account Executive → Senior Account Executive",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "hold_ms": 120,
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.import.preview.managed",
+     "name": "…a row that would overwrite a directory-owned field is skipped, with the reason",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Import CSV",
+      "Use sample rows"
+     ],
+     "clicks": 2,
+     "lands_in": "dialog",
+     "expect_text": "Synced from Northwind directory, which owns Title",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "hold_ms": 120,
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.import.preview.reasons",
+     "name": "…and every other skip says why",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Import CSV",
+      "Use sample rows"
+     ],
+     "clicks": 2,
+     "lands_in": "dialog",
+     "expect_text": "Already here as a customer contact, not staff",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "['No name', 'Same email as row 2', 'Already here, and nothing in this row differs'].map(x => x + ': ' + document.querySelector('[role=dialog]').innerText.includes(x)).join(' | ')",
+     "hold_ms": 120,
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.import.paste",
+     "name": "Pasted rows are previewed as they are typed",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Import CSV",
+      "aria:Rows to import",
+      "type:name,email,title\nZed Quill,zed.q@northwind.example,Analyst"
+     ],
+     "clicks": 2,
+     "lands_in": "dialog",
+     "expect_text": "1 will be created · 0 will be updated · 0 will be skipped",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "hold_ms": 120,
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.import.bad-header",
+     "name": "Rows with no name and email columns are refused, in words",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Import CSV",
+      "aria:Rows to import",
+      "type:first,last\nA,B"
+     ],
+     "clicks": 2,
+     "lands_in": "dialog",
+     "expect_text": "The first row has to name the columns",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "hold_ms": 120,
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.import.run",
+     "name": "Import writes the plan and says what it did",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Import CSV",
+      "Use sample rows",
+      "Import 3 people"
+     ],
+     "clicks": 3,
+     "lands_in": "dialog",
+     "expect_text": "2 created · 1 updated · 5 skipped",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "hold_ms": 120,
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.import.done",
+     "name": "The list counts the people the import made",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Import CSV",
+      "Use sample rows",
+      "Import 3 people",
+      "Done"
+     ],
+     "clicks": 4,
+     "lands_in": "list",
+     "expect_text": "19 people · 14 synced · 4 imported · 1 by hand",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "hold_ms": 120,
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.import.created-card",
+     "name": "Somebody the import created is marked as imported, and names the file",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Import CSV",
+      "Use sample rows",
+      "Import 3 people",
+      "Hana Kobayashi"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "Bulk-imported from sample-staff.csv",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash.replace(/usr-[a-z0-9]+/, 'usr-<new>') + ' | ' + document.querySelectorAll('[role=dialog]').length + ' dialog'",
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=person:usr-",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.import.updated-card",
+     "name": "Somebody the import updated says which import last changed them",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Import CSV",
+      "Use sample rows",
+      "Import 3 people",
+      "Tom Alvarez"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "Last changed by the import sample-staff.csv",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "document.querySelector('[role=dialog]').innerText.includes('Senior Account Executive') ? 'title updated' : 'title NOT updated'",
+     "hold_ms": 120,
+     "expect_hash": "#/users?card=person:usr-tom",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.import.managed-untouched",
+     "name": "The person the directory owns was not changed by the import",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Import CSV",
+      "Use sample rows",
+      "Import 3 people",
+      "Done",
+      "Emma Williams"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_text": "IT Manager",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "hold_ms": 120,
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.import.filter",
+     "name": "Imported people are found by the source filter",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Import CSV",
+      "Use sample rows",
+      "Import 3 people",
+      "Done",
+      "Source",
+      "Bulk import"
+     ],
+     "clicks": 6,
+     "lands_in": "list",
+     "expect_text": "4 of 19 shown",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "hold_ms": 120,
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.import.external",
+     "name": "Customer contacts import the same way",
+     "kind": "action",
+     "start": "#/users/external",
+     "path": [
+      "Import CSV",
+      "Use sample rows",
+      "Import 3 people"
+     ],
+     "clicks": 3,
+     "lands_in": "dialog",
+     "expect_text": "2 created · 1 updated · 2 skipped",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "hold_ms": 120,
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.import.external.domain",
+     "name": "A contact with no organisation takes it from the email domain",
+     "kind": "action",
+     "start": "#/users/external",
+     "path": [
+      "Import CSV",
+      "Use sample rows"
+     ],
+     "clicks": 2,
+     "lands_in": "dialog",
+     "expect_text": "Organisation taken from the email domain: Parkway Logistics",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "hold_ms": 120,
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.sync.prototype",
+     "name": "The page says it is a prototype and that nothing is contacted",
+     "kind": "view",
+     "start": "#/users",
+     "path": [
+      "Identity sync"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "nothing on this page contacts an identity provider",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.sync.saml.read",
+     "name": "SAML: entity ID and ACS URL",
+     "kind": "view",
+     "start": "#/users",
+     "path": [
+      "Identity sync"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "https://northwind.relayhq.example/saml/acs",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "['Entity ID', 'https://northwind.relayhq.example/saml/metadata', 'https://directory.northwind.example/apps/relayhq/metadata.xml', 'NameID (persistent)'].map(x => x + ': ' + document.body.innerText.toLowerCase().includes(x.toLowerCase())).join(' | ')",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.sync.saml.certificate",
+     "name": "SAML: the certificate and its expiry",
+     "kind": "view",
+     "start": "#/users",
+     "path": [
+      "Identity sync"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "Expires in 47 days",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "['CN=Northwind directory SAML signing', '4F:9A:21', 'Oct 2, 2026'].map(x => x + ': ' + document.body.innerText.includes(x)).join(' | ')",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.sync.saml.edit",
+     "name": "SAML: which attribute is the user's id is configurable",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Edit SAML",
+      "select:Email address",
+      "Done"
+     ],
+     "clicks": 5,
+     "lands_in": "list",
+     "expect_text": "breaks the link the day somebody changes their name",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.sync.scim.read",
+     "name": "SCIM: base URL and a masked bearer token",
+     "kind": "view",
+     "start": "#/users",
+     "path": [
+      "Identity sync"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "https://northwind.relayhq.example/scim/v2",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "/•{8,}k7Qd/.test(document.body.innerText) ? 'token masked, tail k7Qd' : 'token NOT masked'",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.sync.scim.rotate",
+     "name": "SCIM: rotating the token asks first, then shows the new one once",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Rotate token",
+      "Rotate"
+     ],
+     "clicks": 3,
+     "lands_in": "list",
+     "expect_text": "New token — shown once",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "(() => { const t = (document.body.innerText.match(/rhq_scim_[A-Za-z0-9]{32}/) || [''])[0]; return t ? 'tail kept: ' + new RegExp('•{8,}' + t.slice(-4)).test(document.body.innerText) : 'no token shown'; })()",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.sync.scim.rotate.keep",
+     "name": "…and can be backed out of",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Rotate token",
+      "Keep the current token"
+     ],
+     "clicks": 3,
+     "lands_in": "list",
+     "expect_text": "Only its last four characters are kept",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "/•{8,}k7Qd/.test(document.body.innerText) ? 'token unchanged' : 'token CHANGED'",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.sync.mapping.read",
+     "name": "SCIM: attribute → field, and which side owns it",
+     "kind": "view",
+     "start": "#/users",
+     "path": [
+      "Identity sync"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "enterprise.manager",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "document.querySelectorAll('main table tbody tr').length + ' mapping rows'",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.sync.mapping.owner",
+     "name": "Changing who owns a field changes what a sync will do",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Edit SCIM",
+      "aria:Title: RelayHQ keeps it"
+     ],
+     "clicks": 3,
+     "lands_in": "list",
+     "expect_text": "Title is kept in RelayHQ, so the directory's value is not taken",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.sync.mapping.unlocks",
+     "name": "…and unlocks that field on the person's card",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Edit SCIM",
+      "aria:Title: RelayHQ keeps it",
+      "Sam Whitfield",
+      "Edit details",
+      "aria:Title",
+      "type: II"
+     ],
+     "clicks": 6,
+     "lands_in": "card",
+     "expect_text": "Support Agent (new) II",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "hold_ms": 120,
+     "expect_hash": "#/users/sync?card=person:usr-sam",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.sync.groups.read",
+     "name": "SCIM: group → role",
+     "kind": "view",
+     "start": "#/users",
+     "path": [
+      "Identity sync"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "service-desk",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.sync.groups.add",
+     "name": "A group mapping can be added",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Edit SCIM",
+      "Add a group",
+      "Done"
+     ],
+     "clicks": 4,
+     "lands_in": "list",
+     "expect_text": "unnamed group",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.sync.customers",
+     "name": "Where a customer's own directory would connect is shown, not built",
+     "kind": "view",
+     "start": "#/users",
+     "path": [
+      "Identity sync"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "Where a customer’s own identity provider would connect",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "[...document.querySelectorAll('main *')].filter(e => e.children.length === 0 && e.innerText === 'Not connected').length + ' organisations, none connected'",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.sync.waiting.joiner",
+     "name": "Waiting: the joiner, and what a sync will make of her",
+     "kind": "view",
+     "start": "#/users",
+     "path": [
+      "Identity sync"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "Will be created: Product Designer · Product · reports to Mike Chen · New York Office · role Requester",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.sync.waiting.change",
+     "name": "Waiting: the title change",
+     "kind": "view",
+     "start": "#/users",
+     "path": [
+      "Identity sync"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "Title: Support Agent (new) → Support Agent",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.sync.waiting.leaver",
+     "name": "Waiting: the leaver, and what will NOT be moved",
+     "kind": "view",
+     "start": "#/users",
+     "path": [
+      "Identity sync"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "Nothing of theirs will be moved: 2 units still held · 1 open ticket still assigned",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.sync.waiting.person",
+     "name": "A person named as waiting is a link",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Devon Okafor"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Synced from Northwind directory",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash",
+     "expect_hash": "#/users/sync?card=person:usr-devon",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.sync.run",
+     "name": "Sync now applies the three changes and says exactly what it did",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "Sync finished — 3 people changed",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "['Created Aisha Rahman', 'Updated Sam Whitfield', 'Deactivated Devon Okafor', 'No request was sent anywhere', 'nothing waiting'].map(x => x + ': ' + document.body.innerText.includes(x)).join(' | ')",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.sync.joiner",
+     "name": "The joiner exists, synced, with her manager and site",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "Aisha Rahman"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "A sync created this person",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash + ' | ' + ['Mike Chen', 'New York Office', 'nwd-00431'].map(x => x + ': ' + document.querySelector('[role=dialog]').innerText.includes(x)).join(' | ')",
+     "hold_ms": 120,
+     "expect_hash": "#/users/sync?card=person:usr-aisha",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.sync.mover",
+     "name": "The mover has the directory's title",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "Sam Whitfield"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Staff · Support Agent · Support",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash",
+     "hold_ms": 120,
+     "expect_hash": "#/users/sync?card=person:usr-sam",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.sync.leaver",
+     "name": "The leaver is deprovisioned, and the card says what they still have",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "Devon Okafor"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Devon is deprovisioned and nothing of theirs has been moved",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "['2 units still held', '1 open ticket still assigned', '2 queues still list them', '1 customer account still theirs', 'Still attached', 'Northwind directory reported them inactive'].map(x => x + ': ' + document.querySelector('[role=dialog]').innerText.toLowerCase().includes(x.toLowerCase())).join(' | ')",
+     "hold_ms": 120,
+     "expect_hash": "#/users/sync?card=person:usr-devon",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.sync.leaver.unit",
+     "name": "What the leaver still holds is a link",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "Devon Okafor",
+      "NW-LT-0163"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "NW-LT-0163",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash",
+     "hold_ms": 120,
+     "expect_hash": "#/users/sync?card=asset:ast-lt-0163",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.sync.leaver.ticket",
+     "name": "What is still assigned to the leaver is a link",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "Devon Okafor",
+      "TKT-4802"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "TKT-4802",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash",
+     "hold_ms": 120,
+     "expect_hash": "#/users/sync?card=ticket:tkt-4802",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.sync.log",
+     "name": "The sync is in the log, marked as applied in this browser",
+     "kind": "view",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "Applied in this browser",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "document.body.innerText.includes('1 created · 1 updated · 1 deactivated') ? 'log tallies 1 created · 1 updated · 1 deactivated' : 'no tally'",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.sync.again",
+     "name": "A second sync finds nothing waiting and changes nobody",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "Sync now"
+     ],
+     "clicks": 3,
+     "lands_in": "list",
+     "expect_text": "nothing was waiting, so nobody was changed",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.sync.counts",
+     "name": "The lists count the sync's work",
+     "kind": "view",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "Internal"
+     ],
+     "clicks": 3,
+     "lands_in": "list",
+     "expect_text": "18 people · 15 synced · 2 imported · 1 by hand",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_hash": "#/users/internal",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.sync.deprovisioned-filter",
+     "name": "The leaver is found by the status filter",
+     "kind": "filter",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "Internal",
+      "Status",
+      "Deprovisioned"
+     ],
+     "clicks": 5,
+     "lands_in": "list",
+     "expect_text": "1 of 18 shown",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.sync.log.filter",
+     "name": "The log filters by outcome",
+     "kind": "filter",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Outcome",
+      "Created"
+     ],
+     "clicks": 3,
+     "lands_in": "list",
+     "expect_text": "1 of 3 syncs match",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.sync.log.search",
+     "name": "The log is searched from the filter row",
+     "kind": "filter",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "aria:Search the sync log",
+      "type:sam"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "1 of 3 syncs match",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 0
+    },
+    {
+     "id": "users.sync.log.person",
+     "name": "A person named in the log is a link",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Show all 13",
+      "Nadia Haddad"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Synced from Northwind directory",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "eval": "location.hash",
+     "expect_hash": "#/users/sync?card=person:usr-nadia",
+     "expect_dialogs": 1
+    },
+    {
+     "id": "users.card.record-rule",
+     "name": "The row test/record-rule.js presses opens a card",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Sarah Johnson"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Bulk-imported from opening-roster.csv",
+     "requires": [],
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_hash": "#/users?card=person:usr-sarah",
+     "expect_dialogs": 1
+    }
+   ]
+  }
+ ]
+}

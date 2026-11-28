@@ -334,9 +334,76 @@
  * @property {string|null} contractId
  */
 
+/**
+ * ============================================================================
+ * A PERSON IS A RECORD, AND A RECORD SAYS WHERE IT CAME FROM
+ * ============================================================================
+ * People are still three collections — `directory` (staff, `usr-` ids, a
+ * superset of `agents`) and `contacts` (customers, `con-` ids) — because every
+ * module already reads them that way. What changed on 2026-11-28 is that each
+ * row carries its own provenance, so the Users module can show "entered by
+ * hand / bulk-imported / synced from an identity provider" without a join
+ * table that could disagree with the person it describes.
+ *
+ * @typedef {Object} PersonProvenance   fields present on every directory and contact row
+ * @property {'active'|'suspended'|'deprovisioned'} status
+ * @property {'manual'|'import'|'idp'} source   who keeps the record NOW
+ * @property {string|null} createdAt     when the record first existed here
+ * @property {string|null} createdById   a `usr-` id — who typed it in
+ * @property {string|null} importId      refs `peopleImports` — kept after a directory takes over
+ * @property {string|null} idpId         refs `identityProviders`
+ * @property {string|null} externalId    the provider's own id for this person
+ * @property {string|null} linkedAt      when the provider first claimed the record
+ * @property {string|null} syncedAt      the last sync that confirmed it
+ * @property {string|null} phone
+ * @property {string} notes
+ *
+ * WHICH FIELDS ARE MANAGED IS NOT STORED ON THE PERSON. It is read off the
+ * provider's attribute mapping (`scim.mapping[].owner === 'idp'`), so changing
+ * who owns Title changes every synced person's card at once.
+ *
+ * @typedef {Object} IdentityProvider
+ * @property {string} id
+ * @property {string} name
+ * @property {'internal'|'external'} audience
+ * @property {'connected'|'paused'} status
+ * @property {Object} saml   spEntityId, acsUrl, metadataUrl, idpEntityId, ssoUrl, certificate, userIdAttribute
+ * @property {Object} scim   baseUrl, token (last4 only — never the token), mapping, groups, defaultRole, lastSyncAt
+ *
+ * @typedef {Object} IdentityChange   a change waiting at the provider
+ * @property {string} id
+ * @property {string} providerId
+ * @property {'create'|'update'|'deactivate'} kind
+ * @property {string} externalId
+ * @property {string} personId            the person it is about, or the id a joiner will get
+ * @property {'waiting'|'applied'|'skipped'} state
+ * @property {Object} attributes          in the PROVIDER'S vocabulary; they go through the mapping
+ *
+ * @typedef {Object} SyncRun
+ * @property {string} id
+ * @property {string} providerId
+ * @property {string} at
+ * @property {'first'|'scheduled'|'manual'} trigger
+ * @property {string|null} byId
+ * @property {{kind:'created'|'updated'|'deactivated'|'linked'|'skipped', personId:string, detail:string}[]} entries
+ *
+ * @typedef {Object} PeopleImport
+ * @property {string} id
+ * @property {string} name                the file's name, or "Pasted rows"
+ * @property {'internal'|'external'} audience
+ * @property {string} at
+ * @property {string} byId
+ * @property {number} rows
+ * @property {string[]} createdIds
+ * @property {string[]} updatedIds
+ * @property {{row:number, name:string, reason:string}[]} skipped
+ */
+
 export const STATE_KEYS = /** @type {const} */ ([
   // people
   'currentUser', 'agents', 'directory', 'contacts', 'organizations', 'jobFunctions',
+  // where people come from — the directory connection, what waits at it, the sync log, the bulk imports
+  'identityProviders', 'identityChanges', 'syncRuns', 'peopleImports',
   // catalog + content
   'catalog', 'knowledge', 'subforms', 'forms',
   // the service catalog — orderable things, distinct from the help tree above
