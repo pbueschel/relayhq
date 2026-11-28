@@ -1115,7 +1115,11 @@ export default function Portal({ route }) {
       if (n) { waiting.set(p.id, n); seen.add(p.id); }
     }
     if (requester?.id) seen.add(requester.id);
-    return people.filter(p => seen.has(p.id)).map(p => ({ person: p, waiting: waiting.get(p.id) || 0 }));
+    /* Whoever has something to decide leads the list, in roster order, so
+     * finding an approver never means scrolling a menu for one. */
+    return people.filter(p => seen.has(p.id))
+      .map(p => ({ person: p, waiting: waiting.get(p.id) || 0 }))
+      .sort((x, y) => (y.waiting > 0 ? 1 : 0) - (x.waiting > 0 ? 1 : 0));
   }, [s.tickets, s.enrollments, s.approvals, external, people, requester]);
 
   /* ---------------- Get Help: the help tree ---------------- */
@@ -3736,7 +3740,7 @@ function LeafServiceItems({ category, items, policies, onPick }) {
  */
 function ServiceCategoriesScreen({ categories, items, sole, policies, onPick, onItem }) {
   return (
-    <section className={cx(WIDE, 'pb-16')}>
+    <section className={cx(WIDE, 'pt-8 pb-16')}>
       <SectionHead
         eyebrow={sole ? sole.name : 'Browse'}
         title={DOOR.services.pageTitle}

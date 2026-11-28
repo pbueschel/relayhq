@@ -66,7 +66,7 @@
           "requires": [],
           "probe": true,
           "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). The landing. Each door now lists its first tier (5 products · 5 service categories), so the first click narrows. The eval measures the fold: the Approvals tab (with its count) is in the bar, the requester’s own work still starts under the doors.",
-          "eval": "(() => { const pos = (sel, t) => { const e = [...document.querySelectorAll(sel)].find(b => b.innerText.replace(/\\s+/g, ' ').includes(t)); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; }; return { viewportHeight: innerHeight, approvalsTab: pos('button', 'Approvals (1)'), firstTierRow: pos('button', 'Devices & Hardware'), lastTierRow: pos('button', 'Workplace & Facilities'), waitingOnYouHeading: pos('p', 'Waiting on you'), approvalRow: pos('button', 'TKT-4823'), openRequestRow: pos('button', 'Cannot sign in to the reporting console') }; })()"
+          "eval": "(() => { const pos = (sel, t) => { const e = [...document.querySelectorAll(sel)].find(b => b.innerText.replace(/\\s+/g, ' ').toLowerCase().includes(t.toLowerCase())); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; }; return { viewportHeight: innerHeight, approvalsTab: pos('button', 'Approvals (1)'), firstTierRow: pos('button', 'Devices & Hardware'), lastTierRow: pos('button', 'Workplace & Facilities'), waitingOnYouHeading: pos('p', 'Waiting on you'), approvalRow: pos('button', 'TKT-4823'), openRequestRow: pos('button', 'Cannot sign in to the reporting console') }; })()"
         },
         {
           "id": "portal.view.portal-external",
