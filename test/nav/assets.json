@@ -1,0 +1,1141 @@
+{
+ "cluster": "assets",
+ "written": "2026-11-27",
+ "about": "Phase 3 map for Assets (branch p3/assets). Starts from the 2026-11-27 audit map (docs/design/nav-audit/maps/estate.json, module assets) and is rewritten for the UI as built: one menu, one View control, every record a card in the frame.",
+ "dropped_from_audit": {
+  "assets.view.compliance-via-button": "the Software tab's 'Licence position' primary button navigated to a sibling tab; removed, the menu is the menu",
+  "assets.action.move-dialog": "the movement dialog is gone; movement is three pickers in the card strip (assets.action.reassign, .move-to-place, .retire) and the footer decision (.check-in, .check-out)",
+  "assets.action.add-seats-dialog": "the seat-purchase dialog is gone; the footer buys (assets.action.add-seats)",
+  "assets.record.from-catalog-item": "starts in Products & Services and is that module’s to map"
+ },
+ "modules": [
+  {
+   "module": "assets",
+   "file": "src/views/Assets.jsx",
+   "landing": "#/assets",
+   "destinations": [
+    {
+     "id": "assets.view.hardware",
+     "name": "Hardware list (the landing)",
+     "kind": "view",
+     "start": "#/assets",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "list",
+     "expect_text": "38 tracked units",
+     "requires": [],
+     "probe": true,
+     "notes": "Single-company build: the operator's own 38 units, and the subtitle reads '38 tracked units · 5 unassigned · $105,037 at purchase'. With ?mc=1 it is 46 and names the client split. Every day-count is against the pinned demo clock, 2026-08-16."
+    },
+    {
+     "id": "assets.view.single-company",
+     "name": "The landing shows no company control, column or monogram",
+     "kind": "view",
+     "start": "#/assets",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "list",
+     "expect_text": "5 unassigned",
+     "requires": [],
+     "probe": true,
+     "eval": "({ companyPill: [...document.querySelectorAll('main button')].some(b => /^Company/.test(b.innerText.trim())), heldFor: /held for/.test(document.querySelector('main').innerText), monograms: [...document.querySelectorAll('main [title=\"Northwind Systems\"]')].length })",
+     "notes": "The eval must report companyPill false, heldFor false, monograms 0."
+    },
+    {
+     "id": "assets.view.impact",
+     "name": "Hardware read by impact (the configuration-item lens)",
+     "kind": "view",
+     "start": "#/assets",
+     "path": [
+      "View",
+      "By impact"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "record no dependency in either direction",
+     "requires": [],
+     "probe": true,
+     "notes": "Was a switch in the page body ('By impact (13)'). It is one of the View control's choices in the filter row now: open the control, choose."
+    },
+    {
+     "id": "assets.view.models",
+     "name": "The model reading: units grouped by model, with each model’s defaults",
+     "kind": "view",
+     "start": "#/assets",
+     "path": [
+      "View",
+      "By model"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "-month warranty",
+     "requires": [],
+     "probe": true,
+     "notes": "Was a third view (a grid of cards that set a filter and opened nothing). The same facts head each group now."
+    },
+    {
+     "id": "assets.view.model-filter",
+     "name": "The units of one model",
+     "kind": "view",
+     "start": "#/assets",
+     "path": [
+      "Model",
+      "Apple MacBook Pro 16"
+     ],
+     "clicks": 2,
+     "lands_in": "menu",
+     "expect_text": "2 of 38 shown",
+     "requires": [],
+     "probe": true,
+     "notes": "A model is a filter, as it always behaved. Two clicks, as before, without passing through a view that looked like a level."
+    },
+    {
+     "id": "assets.view.group-by",
+     "name": "Hardware grouped by category",
+     "kind": "view",
+     "start": "#/assets",
+     "path": [
+      "View",
+      "By category"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "Laptops",
+     "requires": [],
+     "probe": true,
+     "notes": "The Group-by row is gone: grouping is a choice in the View control, so Status, Location and Model each appear once in the bar at rest."
+    },
+    {
+     "id": "assets.view.filter",
+     "name": "Hardware filtered (out-of-warranty units)",
+     "kind": "view",
+     "start": "#/assets",
+     "path": [
+      "Warranty",
+      "Warranty expired"
+     ],
+     "clicks": 2,
+     "lands_in": "menu",
+     "expect_text": "6 of 38 shown",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "assets.view.software",
+     "name": "Software licences",
+     "kind": "view",
+     "start": "#/assets",
+     "path": [
+      "Software"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "14 licensed products",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "assets.view.locations",
+     "name": "Locations tree",
+     "kind": "view",
+     "start": "#/assets",
+     "path": [
+      "Locations"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "6 sites in 3 regions",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "assets.view.contracts",
+     "name": "Contracts",
+     "kind": "view",
+     "start": "#/assets",
+     "path": [
+      "Contracts"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "Renewing in the next 90 days",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "assets.view.contracts-all",
+     "name": "All agreements lists every agreement, the renewing ones included",
+     "kind": "view",
+     "start": "#/assets",
+     "path": [
+      "Contracts"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "13 agreements, soonest to end first",
+     "requires": [],
+     "probe": true,
+     "eval": "({ rows: [...document.querySelectorAll('main [role=button]')].filter(e => /→/.test(e.innerText)).length })",
+     "notes": "The band used to omit the three drawn as cards above it. The eval counts the rows under the heading: 13."
+    },
+    {
+     "id": "assets.view.compliance",
+     "name": "Compliance report",
+     "kind": "view",
+     "start": "#/assets",
+     "path": [
+      "Compliance"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "Unlicensed use",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "assets.view.compliance-show-all",
+     "name": "Every unit with no maintenance contract, listed",
+     "kind": "view",
+     "start": "#/assets",
+     "path": [
+      "Compliance",
+      "Show all 11"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "NW-TB-0012",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "notes": "Was six rows and '+7 more' as plain text (13 with ?mc=1, 11 of the operator's own). NW-TB-0012 is one of the five the panel did not show."
+    },
+    {
+     "id": "assets.record.hardware",
+     "name": "One hardware asset",
+     "kind": "record",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0142"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "movements on record",
+     "requires": [],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "notes": "The address becomes #/assets?card=asset:ast-lt-0142 — the path does not change."
+    },
+    {
+     "id": "assets.record.licence",
+     "name": "One software licence",
+     "kind": "record",
+     "start": "#/assets",
+     "path": [
+      "Software",
+      "Figma Organization"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Over-deployed by 6 seats",
+     "requires": [],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+    },
+    {
+     "id": "assets.record.location",
+     "name": "One site",
+     "kind": "record",
+     "start": "#/assets",
+     "path": [
+      "Locations",
+      "Chicago HQ"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "hot-desking on 4",
+     "requires": [],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+    },
+    {
+     "id": "assets.record.contract-renewing",
+     "name": "A contract due for renewal, with its notice deadline and the decision",
+     "kind": "record",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "Salesforce Sales Cloud Subscription"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Notice deadline",
+     "requires": [],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+    },
+    {
+     "id": "assets.record.contract-of-asset",
+     "name": "The contract that covers NW-LT-0142, from the list",
+     "kind": "record",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "AppleCare for Enterprise"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "4-hour on-site response",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+    },
+    {
+     "id": "assets.record.licence-from-compliance",
+     "name": "A licence opened from the Compliance report",
+     "kind": "record",
+     "start": "#/assets",
+     "path": [
+      "Compliance",
+      "Figma Organization"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Over-deployed by 6 seats",
+     "requires": [],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "notes": "The card opens over the report: #/assets/compliance?card=asset:lic-figma. It used to re-route to the Software tab."
+    },
+    {
+     "id": "assets.record.unit-from-compliance",
+     "name": "An out-of-warranty unit opened from the Compliance report",
+     "kind": "record",
+     "start": "#/assets",
+     "path": [
+      "Compliance",
+      "NW-LT-0138"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Recorded as lost or stolen",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+    },
+    {
+     "id": "assets.record.via-global-search",
+     "name": "An asset reached by Cmd-K",
+     "kind": "record",
+     "start": "#/assets",
+     "path": [
+      "key:Meta+k",
+      "type:NW-LT-0142",
+      "key:Enter"
+     ],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "movements on record",
+     "requires": [
+      "keyboard",
+      "typing"
+     ],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "notes": "src/lib/search.js is not this module’s. Until it calls openCard it navigates to the old address, which this module replaces with the page plus the card."
+    },
+    {
+     "id": "assets.facet.holder",
+     "name": "Who holds the asset and who manages it",
+     "kind": "facet",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0142"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Design Team Lead",
+     "requires": [],
+     "probe": true,
+     "notes": "People stay text: there is no person card."
+    },
+    {
+     "id": "assets.facet.location",
+     "name": "Where the asset is",
+     "kind": "facet",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0142"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "85 Broad St",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "assets.facet.warranty",
+     "name": "Warranty of an asset",
+     "kind": "facet",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0142"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Warranty to Mar 12, 2027",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "assets.facet.contract-on-asset",
+     "name": "The contract an asset is covered by, as printed on the asset",
+     "kind": "facet",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0142"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Ends Jan 14, 2028",
+     "requires": [],
+     "probe": true,
+     "notes": "Printed once now (it was a chip and a fact), and the name is a link — see assets.child.contract-from-asset."
+    },
+    {
+     "id": "assets.facet.custody-history",
+     "name": "Check-in / check-out history (chain of custody)",
+     "kind": "facet",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0142"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Shipped to New York, signed for at reception.",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "assets.facet.custody-history-all",
+     "name": "Full chain of custody on a unit with more than three movements",
+     "kind": "facet",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0129",
+      "Show all 4"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Received against PO-2021-0708.",
+     "requires": [
+      "scroll",
+      "specific-record-state"
+     ],
+     "probe": true
+    },
+    {
+     "id": "assets.facet.dependencies",
+     "name": "What a unit needs and what it carries (blast radius)",
+     "kind": "facet",
+     "start": "#/assets",
+     "path": [
+      "NW-SW-0008"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "1 unit stops if this one does",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "notes": "Single-company build: the graph is built over the operator's own units, so the count never includes a unit the reader cannot open. With ?mc=1 it reads '6 units stop if this one does, across 3 companies'."
+    },
+    {
+     "id": "assets.facet.compliance-position",
+     "name": "Compliance position for one product",
+     "kind": "facet",
+     "start": "#/assets",
+     "path": [
+      "Compliance"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "Reclaim 6 allocations, or add 6 seats at $540 each.",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "assets.child.allocation",
+     "name": "One allocation (seat) on a licence",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "Software",
+      "Figma Organization"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Design lead · since Jan 15, 2024",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true
+    },
+    {
+     "id": "assets.child.contract-from-asset",
+     "name": "Asset → its contract",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0142",
+      "AppleCare for Enterprise"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "4-hour on-site response",
+     "requires": [],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "notes": "This path did not exist: the contract was an inert chip, printed twice."
+    },
+    {
+     "id": "assets.child.site-from-asset",
+     "name": "Asset → its site",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0142",
+      "New York Office"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "What sits here",
+     "requires": [],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+    },
+    {
+     "id": "assets.child.dependent-unit",
+     "name": "A unit → a unit it carries",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "NW-SW-0008",
+      "NW-SV-0009"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "NW-SV-0009 — Dell PowerEdge R650",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "eval": "({ hash: location.hash, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
+     "notes": "The eval reports the frame’s one-step back link: NW-SW-0008."
+    },
+    {
+     "id": "assets.child.step-back",
+     "name": "One step back to the card this one was opened from",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "NW-SW-0008",
+      "NW-SV-0009",
+      "aria:Back to NW-SW-0008"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "NW-SW-0008 — Cisco Catalyst 9300-24T",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+    },
+    {
+     "id": "assets.child.contract-covered-unit",
+     "name": "A unit covered by a contract, opened from the contract",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "AppleCare for Enterprise",
+      "NW-LT-0142"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "movements on record",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "notes": "Stays on #/assets/contracts. It used to re-route to the Hardware tab, and Close landed there."
+    },
+    {
+     "id": "assets.child.licence-from-contract",
+     "name": "A licence covered by a contract, opened from the contract",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "Salesforce Sales Cloud Subscription",
+      "Sales Cloud Enterprise"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Who holds a seat",
+     "requires": [],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+    },
+    {
+     "id": "assets.record.contract-from-licence",
+     "name": "The contract behind a licence, opened from the licence",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "Software",
+      "Sales Cloud Enterprise",
+      "Salesforce Sales Cloud Subscription"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Notice deadline",
+     "requires": [
+      "specific-record-state"
+     ],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "notes": "Kind is 'child' now: it is a hop from a card, three clicks. The link is the Contract fact, the same place the asset card puts it; the footer's 'Open contract' button is gone."
+    },
+    {
+     "id": "assets.child.location-unit",
+     "name": "A unit at a site, opened from the site",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "Locations",
+      "Chicago HQ",
+      "NW-MN-0213"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "movements on record",
+     "requires": [],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+    },
+    {
+     "id": "assets.child.parent-site",
+     "name": "A site → the place it sits inside",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "Locations",
+      "Chicago HQ",
+      "Midwest Region"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Sites beneath it",
+     "requires": [],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+    },
+    {
+     "id": "assets.child.site-beneath",
+     "name": "A region → a site beneath it",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "Locations",
+      "Midwest Region",
+      "Elk Grove Data Center"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "1400 Busse Rd",
+     "requires": [],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+    },
+    {
+     "id": "assets.child.allocation-site",
+     "name": "A licence → a site that holds its seats",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "Software",
+      "Figma Organization",
+      "New York Office"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "What sits here",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+    },
+    {
+     "id": "assets.exit.catalog-item",
+     "name": "The catalog item an asset answers for, as a card over the estate",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0142",
+      "Laptop not powering on"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "requires": [],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "notes": "openCard('catalogitem', 'cat-i-laptop-issue'). No expect_text until CatalogItemCard is merged — on this branch the frame says 'cannot be opened here yet'. At merge set expect_text to text from that card."
+    },
+    {
+     "id": "assets.exit.change",
+     "name": "A change that touches the asset, as a card over the estate",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0142",
+      "CHG-1048"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "requires": [],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "notes": "openCard('change', 'chg-1048'). No expect_text until ChangeCard is merged."
+    },
+    {
+     "id": "assets.exit.ticket",
+     "name": "A ticket raised about the asset, as a card over the estate",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0171",
+      "TKT-4813"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "requires": [
+      "specific-record-state"
+     ],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "notes": "openCard('ticket', 'tkt-4813'). No expect_text until TicketCard is merged."
+    },
+    {
+     "id": "assets.action.reassign",
+     "name": "Hand a unit to somebody else",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0142",
+      "Reassign",
+      "Alex Rivera"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Reassigned to Alex Rivera.",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "A picker in the card; the pick is the commit. Was a second dialog with a native select."
+    },
+    {
+     "id": "assets.action.move-to-place",
+     "name": "Make a unit a shared device at a site",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0142",
+      "Move to a place",
+      "Chicago HQ"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Moved to Chicago HQ.",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120
+    },
+    {
+     "id": "assets.action.check-in",
+     "name": "Check an asset in to stock",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0142",
+      "Check in"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Returned to stock.",
+     "requires": [
+      "specific-record-state"
+     ],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "The footer’s one decision on a unit somebody holds. Two clicks; was three."
+    },
+    {
+     "id": "assets.action.check-out",
+     "name": "Check an in-stock asset out to a person",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0185",
+      "Check out",
+      "Alex Rivera"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Checked out.",
+     "requires": [
+      "scroll",
+      "specific-record-state"
+     ],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "The footer’s one decision on a unit in stock. Three clicks and replayable; was five through a native select."
+    },
+    {
+     "id": "assets.action.retire",
+     "name": "Retire a unit (same count for repair and lost)",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0142",
+      "Take out of service",
+      "Retire this unit"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Withdrawn from service.",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120
+    },
+    {
+     "id": "assets.action.add-seats",
+     "name": "Buy seats: the entitlement rises and a Procurement ticket is raised",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Software",
+      "Figma Organization",
+      "Add 6 seats"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Buy 6 more Figma Organization seats",
+     "requires": [
+      "specific-record-state"
+     ],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "Replaces assets.action.add-seats-dialog. The footer opens at the shortfall. The card stays open and gains the ticket under Work about this record."
+    },
+    {
+     "id": "assets.exit.add-seats-ticket",
+     "name": "The Procurement ticket a seat purchase raised, opened from the licence",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "Software",
+      "Figma Organization",
+      "Add 6 seats",
+      "TKT-4824"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "notes": "The commit no longer navigates to Workspace; the ticket is a link on the card. openCard('ticket', …). No expect_text until TicketCard is merged."
+    },
+    {
+     "id": "assets.action.allocate-seat",
+     "name": "Allocate a seat to a person",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Software",
+      "Figma Organization",
+      "Allocate to a person",
+      "Alex Rivera"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "9 allocations",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "A picker in the strip. Was a form at the foot of the card with a native select: five clicks and not replayable."
+    },
+    {
+     "id": "assets.action.release-seat",
+     "name": "Release one seat",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Software",
+      "Figma Organization",
+      "Release",
+      "Release seat"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "7 allocations",
+     "requires": [
+      "scroll"
+     ],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "A visible button on every row, confirmed in the row. Was a hover-only icon over a dialog that needed the holder’s name typed."
+    },
+    {
+     "id": "assets.edit.catalog-links",
+     "name": "Catalog links picker (asset.catalogItemIds)",
+     "kind": "edit",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0142",
+      "Link an item"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Linking creates a reference. Nothing is copied.",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120
+    },
+    {
+     "id": "assets.edit.catalog-link-toggle",
+     "name": "Link one more catalog item to an asset",
+     "kind": "edit",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0142",
+      "Link an item",
+      "Laptop slow or freezing"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "3 linked",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120
+    },
+    {
+     "id": "assets.action.renewal-decision",
+     "name": "Decide a renewal: the decision raises a ticket and the card links to it",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "Salesforce Sales Cloud Subscription",
+      "Serve notice"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "TKT-4824 · Serve notice on Salesforce Sales Cloud Subscription",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "({ decided: /Decided: serve notice/i.test(document.querySelector('[role=dialog]').innerText), by: /Decided Aug 16, 2026 by Alex Rivera/.test(document.querySelector('[role=dialog]').innerText) })"
+    },
+    {
+     "id": "assets.action.renewal-redecide",
+     "name": "Change the decision: the same ticket carries the new instruction",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "Salesforce Sales Cloud Subscription",
+      "Serve notice",
+      "Renew"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "TKT-4824 · Renew Salesforce Sales Cloud Subscription",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "One renewal, one piece of work: no TKT-4825 is raised."
+    },
+    {
+     "id": "assets.action.renewal-manual",
+     "name": "Decide a manually renewed agreement",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "Cisco SmartNet Total Care",
+      "Let it lapse"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "TKT-4824 · Let Cisco SmartNet Total Care lapse",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "An agreement that does not renew by itself offers Renew or Let it lapse; an auto-renewing one offers Renew or Serve notice."
+    },
+    {
+     "id": "assets.child.renewal-work-item",
+     "name": "The work a renewal decision raised, opened from the agreement",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "Salesforce Sales Cloud Subscription",
+      "Serve notice",
+      "TKT-4824"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })",
+     "notes": "openCard('ticket', …). No expect_text until TicketCard is merged."
+    },
+    {
+     "id": "assets.view.renewal-on-list",
+     "name": "A decided renewal shows on the Contracts list",
+     "kind": "view",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "Salesforce Sales Cloud Subscription",
+      "Serve notice",
+      "Close"
+     ],
+     "clicks": 4,
+     "lands_in": "list",
+     "expect_text": "Decided: serve notice",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+    },
+    {
+     "id": "assets.address.card",
+     "name": "A shared or reloaded link opens its card over its page",
+     "kind": "record",
+     "start": "#/assets/contracts?card=contract:ctr-applecare",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "4-hour on-site response",
+     "requires": [],
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, title: (document.querySelector('[role=dialog] h2') || {}).innerText || null })"
+    },
+    {
+     "id": "assets.address.card-by-tag",
+     "name": "An asset card answers to the unit’s tag as well as its id",
+     "kind": "record",
+     "start": "#/assets/hardware?card=asset:NW-LT-0142",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "movements on record",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "assets.address.missing",
+     "name": "A card for a record that does not exist says so",
+     "kind": "record",
+     "start": "#/assets/hardware?card=asset:ast-nope",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "No such asset",
+     "requires": [],
+     "probe": true
+    },
+    {
+     "id": "assets.legacy.hardware",
+     "name": "Old address #/assets/hardware/<id>",
+     "kind": "record",
+     "start": "#/assets/hardware/ast-lt-0142",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "movements on record",
+     "requires": [],
+     "probe": true,
+     "eval": "location.hash"
+    },
+    {
+     "id": "assets.legacy.software",
+     "name": "Old address #/assets/software/<id>",
+     "kind": "record",
+     "start": "#/assets/software/lic-figma",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "Over-deployed by 6 seats",
+     "requires": [],
+     "probe": true,
+     "eval": "location.hash"
+    },
+    {
+     "id": "assets.legacy.location",
+     "name": "Old address #/assets/locations/<id>",
+     "kind": "record",
+     "start": "#/assets/locations/loc-chi",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "hot-desking on 4",
+     "requires": [],
+     "probe": true,
+     "eval": "location.hash"
+    },
+    {
+     "id": "assets.legacy.contract",
+     "name": "Old address #/assets/contracts/<id>",
+     "kind": "record",
+     "start": "#/assets/contracts/ctr-salesforce",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "Notice deadline",
+     "requires": [],
+     "probe": true,
+     "eval": "location.hash"
+    },
+    {
+     "id": "assets.legacy.bare-id",
+     "name": "Old address #/assets/<id>, with no menu segment",
+     "kind": "record",
+     "start": "#/assets/ast-lt-0142",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "movements on record",
+     "requires": [],
+     "probe": true,
+     "eval": "location.hash"
+    }
+   ]
+  }
+ ]
+}

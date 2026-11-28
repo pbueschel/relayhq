@@ -1499,11 +1499,69 @@ for (const [name, item] of Object.entries(KNOWN_VIOLATIONS)) {
  * catalog item it answers for were all reachable data with nowhere to go. */
 const assetsSrc = files.find(f => f.rel.endsWith('src/views/Assets.jsx'))?.text || '';
 ok('Assets.jsx was found for the outbound-edge guard', assetsSrc.length > 0);
-const assetsOut = [...new Set(
-  [...stripComments(assetsSrc).matchAll(/navigate\('([a-z]+)'/g)].map(m => m[1]),
-)].filter(sec => sec !== 'assets');
-ok('the estate can be left', assetsOut.length > 0,
-  'every navigate() in Assets.jsx targets assets — the module is a cul-de-sac again');
+
+/* …AND IT LEAVES IN PLACE (2026-11-27, audit R2 and R4).
+ *
+ * The guard above used to be satisfied by a `navigate()` to another module —
+ * which is exactly what Phil ruled out: the ticket about a machine opened in
+ * Workspace, and Close landed on a list the reader had never opened. The exit
+ * is now a CARD over the page the reader is on, so the same promise is held
+ * more strictly: the estate still reaches the ticket, the change and the
+ * catalog item by name; it reaches them with `openCard`; every kind it opens
+ * is one the registry knows; and no `navigate()` in the file leaves the module
+ * at all — not to another module, and not to another tab to show a record,
+ * which is what the id segment in `navigate('assets', tab, id)` was. */
+const assetsCode = stripComments(assetsSrc);
+const assetsNav = [...assetsCode.matchAll(/navigate\(([^)]*)\)/g)].map(m => m[1].trim());
+ok('Assets.jsx changes page only with its own menu',
+  assetsNav.length > 0 && assetsNav.every(args => /^'assets',\s*\w+$/.test(args)),
+  `navigate(${assetsNav.filter(args => !/^'assets',\s*\w+$/.test(args)).join(') · navigate(')}) — a record opens with openCard, never by navigating`);
+const assetsKinds = [...new Set([...assetsCode.matchAll(/openCard\('([a-z]+)'/g)].map(m => m[1]))];
+const ESTATE_KINDS = ['asset', 'location', 'contract'];
+ok('the estate can be left', assetsKinds.some(kind => !ESTATE_KINDS.includes(kind)),
+  'every openCard() in Assets.jsx opens an estate record — the module is a cul-de-sac again');
+for (const kind of ['ticket', 'change', 'catalogitem']) {
+  ok(`an estate card opens its ${kind} as a card`, assetsKinds.includes(kind),
+    `no openCard('${kind}', …) in Assets.jsx — that record is named and cannot be followed`);
+}
+const registrySrc = files.find(f => f.rel.endsWith('src/cards/registry.js'))?.text || '';
+const registryKinds = [...registrySrc.matchAll(/^\s{2}(\w+):\s+\{ file:/gm)].map(m => m[1]);
+ok('the card registry was found for the estate guard', registryKinds.length >= 20, `${registryKinds.length} kinds`);
+ok('every card Assets.jsx opens is a kind the registry knows',
+  assetsKinds.every(kind => registryKinds.includes(kind)),
+  assetsKinds.filter(kind => !registryKinds.includes(kind)).join(' '));
+
+/* THE ESTATE'S OWN CARDS KEEP THE FRAME'S CONTRACT (docs/playbooks/phase3-build.md §1).
+ *
+ * `src/cards/registry.js` names three exports from this file. A card that is
+ * not exported shows "cannot be opened here yet" from every other module, and
+ * a card whose Modal is not marked `record` silently loses the one-step back
+ * link — neither fails a build. Dialogs opened from a card must NOT carry the
+ * mark, so the count is exact: the unit, the licence, the site, the agreement. */
+for (const name of ['AssetCard', 'LocationCard', 'ContractCard']) {
+  ok(`Assets.jsx exports ${name}({ id, onClose })`,
+    new RegExp(`export function ${name}\\(\\{ id, onClose \\}\\)`).test(assetsCode));
+}
+const assetsModals = assetsCode.match(/<Modal\b/g) || [];
+const assetsRecordModals = assetsCode.match(/<Modal\s+record\b/g) || [];
+ok('every estate card is a record in the card frame, and nothing else is',
+  assetsRecordModals.length === 4 && assetsModals.length === 4,
+  `${assetsRecordModals.length} of ${assetsModals.length} Modals carry \`record\` — expected the unit, the licence, the site and the agreement`);
+ok('a missing estate record says so instead of drawing an empty card',
+  (assetsCode.match(/<CardMissing kind="(asset|location|contract)"/g) || []).length === 3);
+
+/* SINGLE-COMPANY MODE IS DRAWN IN ONE PLACE (playbook §4).
+ *
+ * The page and all three cards read the estate through `useEstate()`, which is
+ * where `ownRecords` scopes units, licences and agreements to the operator. A
+ * component that reads `s.assets` or `s.contracts` straight from the store
+ * shows a client's records in the single-company build, and nothing else would
+ * notice. `GrantLine` is the one reader allowed past it: it counts a client's
+ * whole estate, and only renders in the multi-company build. */
+ok('the estate is scoped by ownRecords', /ownRecords\(allAssets,/.test(assetsCode) && /ownRecords\(allContracts,/.test(assetsCode));
+const rawEstateReads = [...assetsCode.matchAll(/useStore\(s => s\.(assets|contracts)\)/g)].length;
+ok('only useEstate() and GrantLine read the estate collections from the store', rawEstateReads === 3,
+  `${rawEstateReads} direct reads of s.assets / s.contracts — a list that bypasses useEstate() ignores single-company mode`);
 
 /* EVERY MOVEMENT THE MODAL OFFERS ACTUALLY WRITES ONE.
  *
