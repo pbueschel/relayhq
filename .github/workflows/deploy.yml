@@ -55,6 +55,13 @@ jobs:
       # Every record opens as a pop-up card within three clicks (test/record-rule.js).
       - name: Record-rule check (headless)
         run: bun test/card-check.js
+      # Every click path in test/nav/, replayed with real mouse presses (audit 2026-11-27, R1).
+      # ADVISORY until one run has proven it on this runner: it was written and proven on
+      # macOS Chrome, and a deploy must not be lost to a font-metric difference. Remove
+      # continue-on-error once a run here is green (plan.md W16.1).
+      - name: Navigation replay (headless, advisory)
+        continue-on-error: true
+        run: bun test/nav-check.js
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

@@ -76,9 +76,15 @@ show us the atom in the pop-up card style that we have with tickets… We should
 of the current page to show them an atom of a menu they have already entered."* Two rules:
 (1) nav item → a menu only if the module needs one → item → the card; (2) anything opened from where
 you are — an atom, a linked record — opens as a card over the current page, **never by navigating to
-another module**. `card-check` measures neither half yet (it counts from the module's list and clicks
-by script). `scripts/nav-replay.js` does, with a real mouse; wiring it in is W16.1. Until then: do not
-add a cross-module `navigate()` to show a record, and read E16 in `plan.md` before touching navigation.
+another module**.
+
+**How that is built (phase 3, 2026-11-28).** A record opens with `openCard(kind, id)`
+(`src/lib/router.js`), which puts `?card=kind:id` on the current page; `src/cards/CardHost.jsx` mounts
+the card that `src/cards/registry.js` names for that kind. A card is a named export of its view file,
+its outer `Modal` is marked `record`, and everything it names is a link that calls `openCard`.
+`navigate()` is for changing page — the sidebar and a module's own menu — and for nothing else. The
+second address segment is only ever the menu. `docs/playbooks/phase3-build.md` is the full contract;
+each module's click paths are data in `test/nav/`, and `test/nav-check.js` replays all of them.
 
 ## Verification gates
 
@@ -91,6 +97,7 @@ bun run build              # must be clean
 bun test/render-check.js   # headless Chrome over all routes — RUN THIS ALONE
 bun test/width-check.js    # header shape across four widths — RUN THIS ALONE
 bun test/card-check.js     # every record opens as a pop-up card in ≤3 clicks — RUN THIS ALONE
+bun test/nav-check.js      # EVERY click path in test/nav/, with a real mouse — RUN THIS ALONE (~40 min)
 ```
 
 `engines.js` was missing from this list for a long time while CI ran it

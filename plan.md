@@ -456,45 +456,85 @@ at Phil's request (same entry).
 - [ ] W16.1 (R1) — **The rule is the gate, counted from the nav bar** — **AC:** `scripts/nav-replay.js`
   runs under the gate command and in CI over the full map in `docs/design/nav-audit/maps/`; misses are
   listed against work items and the list only shrinks; counting starts at the sidebar click.
-- [ ] W16.2 (R2) — **One card frame** — **AC:** every record kind registers one card; a row, chip,
+  **BUILT 2026-11-28, not yet a blocking gate.** `bun test/nav-check.js` replays every map in
+  `test/nav/` (eleven modules, 900 destinations) plus the audit's regression paths, with real
+  presses, and fails on any miss; it is in the local gate list. In CI it runs as an ADVISORY step
+  (`continue-on-error`) because it was proven on macOS Chrome only — make it blocking once one run on
+  the runner is green. Counting from the sidebar is not asserted; the maps count from the module
+  landing.
+- [x] W16.2 (R2) — **One card frame** — **AC:** every record kind registers one card; a row, chip,
   link or search result opens it over the current page; a card opened from a card swaps in with a
   one-step back link; no replayed path ends in another module and none stacks a dialog on a dialog.
   Carries W15.2–W15.5.
-- [ ] W16.3 (R3) — **One address** — **AC:** `#/module/menu` for the page, `?card=kind:id` for the
+  **DONE 2026-11-28.** `openCard(kind, id)` + `src/cards/` (registry, host, back link); 24 kinds
+  registered, every module's records are named exports marked `record`. On the merged build no module
+  path ends in another module except the two granted pages (the automation canvas; the catalog tree).
+  One stacked dialog remains, multi-company only: the typed Detach confirmation over a client item
+  card. `company` and `proposal` have no card yet (multi-company, hidden).
+- [x] W16.3 (R3) — **One address** — **AC:** `#/module/menu` for the page, `?card=kind:id` for the
   card; `sub` is only ever a menu; one kind→card table replaces the five in `search.js`,
   `ActivityFeed`, Approvals, Workspace and Changes; every search result opens its record. Carries W9.9.
+  **DONE 2026-11-28.** `?card=kind:id` on every page; the second segment is the menu in every module
+  (the catalog tree keeps its selected node as a third segment, the portal its tab). One registry
+  replaced the five link tables. Search opens the right record for 570 of 570 indexed (590 of 590
+  with `?mc=1`) — `bun test/search.js`. Old record addresses forward.
 - [ ] W16.4 (R4) — **One menu row per module** — **AC:** the header's centred control is the only
   thing that changes which list is shown; view toggles live in the filter row; every menu is in the
   address; a stat tile shows the count its list will.
-- [ ] W16.5 (R5) — **Sidebar 17 → 11, all visible at 1440×900** — **AC:** Approvals is a Workspace
+  **DONE for the nine visible modules 2026-11-28**; Companies and Proposals (multi-company, hidden)
+  still have their own drawing switches and are untouched.
+- [x] W16.5 (R5) — **Sidebar 17 → 11, all visible at 1440×900** — **AC:** Approvals is a Workspace
   menu; Knowledge + Learning + Forms are Library; Service Catalog is the Services menu of Products &
   Services; the portal opens from the top bar; Design System from the account menu; Assets sits under
   Service. Supersedes W12.6's count. Touches W8.5 (the record types stay separate).
-- [ ] W16.6 (R6) — **Products & Services stays Category › Sub-category › Item; W12.1 withdrawn** —
+  **DONE 2026-11-28 — nine items** in the single-company build (eleven with `?mc=1`), all visible at
+  1440×900: My Workspace, Projects · Changes, Problems, Assets · Products & Services, Library ·
+  Business Rules, Automations. The old sections stay routable as forwarders.
+- [x] W16.6 (R6) — **Products & Services stays Category › Sub-category › Item; W12.1 withdrawn** —
   **AC:** the decision is recorded, W12.1 closed as withdrawn, and the screen uses those three words.
   Reverses `docs/decisions.md` 2026-08-23 — Phil's word was given 2026-11-27.
   **2026-11-28:** the decision is recorded (`docs/decisions.md` 2026-11-28) and W12.1 is closed as
   withdrawn. `src/views/Catalog.jsx` words the three tiers Category, Sub-category and Item (its `TIER`
   table — read in source on `p3/integrate`, not looked at in a browser for this note).
-- [ ] W16.7 (R7) — **Both atoms open from the item, in place** — **AC:** on a Products & Services
+  **DONE 2026-11-28.** Decision recorded; every label reads Category › Sub-category › Item; W12.1
+  withdrawn.
+- [x] W16.7 (R7) — **Both atoms open from the item, in place** — **AC:** on a Products & Services
   item the Knowledge row and the Request form row each open that atom's card over the catalog; the
   same two cards open from a service item, a ticket, a lesson and a portal form. Carries W15.2, W15.4.
-- [ ] W16.8 (R8) — **Library: Curriculum › Course › Lesson** — **AC:** a course is a card listing
+  **DONE 2026-11-28.** `KnowledgeCard`, `RequestFormCard`, `PortalFormCard`; the item pane,
+  `CatalogItemCard`, `ServiceItemCard`, the ticket's pill, a lesson row and a portal all open the
+  same two atom cards in place.
+- [x] W16.8 (R8) — **Library: Curriculum › Course › Lesson** — **AC:** a course is a card listing
   lessons under module headings; a lesson opens the atom card showing the lesson; a learner has a
   record; training rows in My Workspace open the lesson, not the builder. Carries W15.3, W12.6.
-- [ ] W16.9 (R9) — **Portal: an item in three clicks** — **AC:** each door shows its first tier on
+  **DONE 2026-11-28.** `CourseCard`, `CurriculumCard`, `LearnerCard`; module is a heading; a lesson
+  row is `openCard('knowledge', atomId)`; a curriculum can be created and edited; training rows on
+  the desk open the course card.
+- [x] W16.9 (R9) — **Portal: an item in three clicks** — **AC:** each door shows its first tier on
   the home; every step below the brand has an address; the Academy lists the signed-in person's
   courses. **Touches `docs/decisions.md` 2026-08-17.** Carries W15.6, W9.1.
-- [ ] W16.10 (R10) — **Business Rules: every row opens a card** — **AC:** one row behaviour across
+  **DONE 2026-11-28.** Employee: item 3 clicks (was 4), answer 4, receipt 9. Customer: item 2 (was
+  4). Every step is in the address; the Academy lists the signed-in person's courses; requests,
+  approvals, courses and lessons open in the contained card; no item dead-ends (one general request,
+  `sf-not-listed`). Not done: file fields, the problem or change behind a request, reads from a
+  pasted link.
+- [x] W16.10 (R10) — **Business Rules: every row opens a card** — **AC:** one row behaviour across
   all five menus; the card is one scroll with no inner tabs; every queue, rule, policy and SLA has
   an address.
-- [ ] W16.11 (R11) — **Search finds every record kind that has a card** — **AC:** companies,
+  **DONE 2026-11-28.** One row behaviour on all five menus; four cards, each one scroll; every record
+  addressable. One condition: 3 clicks, saved (was 4 and 5).
+- [x] W16.11 (R11) — **Search finds every record kind that has a card** — **AC:** companies,
   proposals, contracts, request forms, curricula, queues, rules and policies are indexed by name and
   key; assets show a title; exact matches sort first.
-- [ ] W16.12 (R12) — **Fix the eleven faults replay found** — **AC:** each row of §5 of the audit has
+  **DONE 2026-11-28**, with one gap that is Phil's call: a person is findable only if they have a
+  learner card.
+- [x] W16.12 (R12) — **Fix the eleven faults replay found** — **AC:** each row of §5 of the audit has
   a replay path that passes: Reuse map blank page · task inside a project · CAB vote · change action
   menu clipped · Delegate · six search routes · Preview in portal · Open the contract · client-catalog
   company switch · Revert all · ⌘K left open.
+  **DONE 2026-11-28 — all eleven**, each with a regression path in
+  `docs/design/nav-audit/maps/fixes.json` or its module's map; the two dialog faults are replayed
+  with a 120 ms press.
 - [ ] W16.13 (R13) — **Clean the record and agree the freeze** — **AC:** the gaps listed in
   `docs/design/nav-audit/rulings.md` §6 are closed or dated; the superseded "records are pages" line
   is struck from `docs/playbooks/user-journeys.md`; the freeze list (addresses, card kinds, tiers,
@@ -507,6 +547,8 @@ at Phil's request (same entry).
   open:** G1 (the push), G17 (the lost multi-company spec), four questions for Phil (§9 of that
   file), and **the freeze list** — addresses, card kinds, tiers, module map, portal identity — which
   is not yet in `docs/decisions.md`.
+  **PARTLY 2026-11-28.** The record is cleaned (see `docs/design/nav-audit/record-cleanup.md`). The
+  freeze list is not yet written into `docs/decisions.md`.
 
 ## Held — awaiting Phil's go-ahead
 
