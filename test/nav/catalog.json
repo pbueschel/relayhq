@@ -1,0 +1,1811 @@
+{
+ "cluster": "catalog",
+ "note": "Phase 3 map for Products & Services (p3/catalog). Rewritten from docs/design/nav-audit/maps/catalog.json — the frozen 2026-11-27 record — for the UI as built. KINDS: 'node' is a Category, Sub-category or Item shown as the PANE BESIDE ITS TREE at #/catalog/products/<id> — the exception Phil granted, so it opens no dialog; every 'record' opens a card and leaves the path alone; 'atom' is a record opened from another record. MULTI-COMPANY: paths starting ?mc=1 run with that layer on. nav-replay computes their start section as 'home', so its leftModule flag is true for every one of them and means nothing there; a client company's item is three clicks from the operator's landing because the company switch is two of them. CROSS-MODULE CARDS: knowledge, form, asset, queue, policy and company cards are other branches' — on p3/catalog alone the host answers 'cannot be opened here yet', so those paths assert the address and the dialog in `eval`, not a string from the card.",
+ "modules": [
+  {
+   "module": "catalog",
+   "landing": "#/catalog",
+   "destinations": [
+    {
+     "id": "catalog.landing",
+     "name": "Products as it loads: the tree, and the first item beside it with its Knowledge and Request forms on arrival",
+     "kind": "view",
+     "start": "#/catalog",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "tree-pane",
+     "expect_text": "2 atoms attached",
+     "probe": true,
+     "notes": "The sidebar writes #/catalog; Products is the default menu. Category > Sub-category > Item is named in the legend above the tree."
+    },
+    {
+     "id": "catalog.product",
+     "name": "A category",
+     "kind": "node",
+     "start": "#/catalog",
+     "path": [
+      "Applications & Software"
+     ],
+     "clicks": 1,
+     "lands_in": "tree-pane",
+     "expect_text": "9 under this category",
+     "probe": true,
+     "notes": "Granted exception: a node is the pane beside its tree, at #/catalog/products/<id>. Was 'A product'; old text '9 under this product'."
+    },
+    {
+     "id": "catalog.subcategory",
+     "name": "A sub-category",
+     "kind": "node",
+     "start": "#/catalog",
+     "path": [
+      "Salesforce & CRM"
+     ],
+     "clicks": 1,
+     "lands_in": "tree-pane",
+     "expect_text": "7 under this sub-category",
+     "probe": true,
+     "notes": "Selecting a branch now also unfolds it in the tree."
+    },
+    {
+     "id": "catalog.item.preopened",
+     "name": "An item in the sub-category that is already unfolded",
+     "kind": "node",
+     "start": "#/catalog",
+     "path": [
+      "Laptop slow or freezing"
+     ],
+     "clicks": 1,
+     "lands_in": "tree-pane",
+     "expect_text": "1 atom attached",
+     "probe": true
+    },
+    {
+     "id": "catalog.item",
+     "name": "An item (the general case)",
+     "kind": "node",
+     "start": "#/catalog",
+     "path": [
+      "Salesforce & CRM",
+      "Cannot sign in to Salesforce"
+     ],
+     "clicks": 2,
+     "lands_in": "tree-pane",
+     "expect_text": "Identity and access support",
+     "probe": true,
+     "notes": "Three clicks from the nav bar. Address #/catalog/products/cat-i-crm-signin.",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.item.below-fold",
+     "name": "An item in the last category (tree row starts below the fold)",
+     "kind": "node",
+     "start": "#/catalog",
+     "path": [
+      "Getting started",
+      "Set up your storefront"
+     ],
+     "clicks": 2,
+     "lands_in": "tree-pane",
+     "expect_text": "2 forms attached",
+     "probe": true,
+     "requires": [
+      "scroll"
+     ]
+    },
+    {
+     "id": "catalog.item.via-scoped-search",
+     "name": "Any item at any depth through the in-page search",
+     "kind": "node",
+     "start": "#/catalog",
+     "path": [
+      "aria:Search 227 catalog items",
+      "type:Salesforce",
+      "Cannot sign in to Salesforce"
+     ],
+     "clicks": 2,
+     "lands_in": "tree-pane",
+     "expect_text": "Identity and access support",
+     "probe": true,
+     "requires": [
+      "typing"
+     ]
+    },
+    {
+     "id": "catalog.facet.knowledge-panel",
+     "name": "The item's Knowledge",
+     "kind": "facet",
+     "start": "#/catalog",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "tree-pane",
+     "expect_text": "External monitor flickers, blanks or drops out",
+     "probe": true
+    },
+    {
+     "id": "catalog.facet.forms-panel",
+     "name": "The item's Request forms",
+     "kind": "facet",
+     "start": "#/catalog",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "tree-pane",
+     "expect_text": "Laptop repair or replacement",
+     "probe": true
+    },
+    {
+     "id": "catalog.facet.linked-assets",
+     "name": "The item's Linked assets",
+     "kind": "facet",
+     "start": "#/catalog",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "tree-pane",
+     "expect_text": "18 asset records point at this item",
+     "probe": true,
+     "requires": [
+      "scroll"
+     ]
+    },
+    {
+     "id": "catalog.atom.knowledge.default-item",
+     "name": "Open a knowledge atom attached to the pre-selected item — as its card, over the catalog",
+     "kind": "atom",
+     "start": "#/catalog",
+     "path": [
+      "External monitor flickers, blanks or drops out"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "External monitor flickers, blanks or drops out",
+     "probe": true,
+     "notes": "R7. openCard('knowledge', 'kb-screen-flicker'): the path stays #/catalog, ?card=knowledge:… is added. Was navigate() to #/knowledge/<id>. expect_text is the atom's title, which the knowledge card heads itself with; assert `eval` for the address and the dialog.",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.atom.knowledge",
+     "name": "Open a knowledge atom attached to an item (general case)",
+     "kind": "atom",
+     "start": "#/catalog",
+     "path": [
+      "Salesforce & CRM",
+      "Cannot sign in to Salesforce",
+      "Reset your Northwind password"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Reset your Northwind password",
+     "probe": true,
+     "notes": "Four clicks from the nav bar: the item is the pane (granted exception), the atom is the card.",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.atom.form",
+     "name": "Open a request form attached to the pre-selected item — as its card, over the catalog",
+     "kind": "atom",
+     "start": "#/catalog",
+     "path": [
+      "Laptop repair or replacement"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Laptop repair or replacement",
+     "probe": true,
+     "notes": "R7, and the audit's headline dead end: this row was inert on 175 of 227 items. openCard('form', 'sf-laptop-repair').",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.atom.form.any-item",
+     "name": "Open a request form attached to an item (general case)",
+     "kind": "atom",
+     "start": "#/catalog",
+     "path": [
+      "Salesforce & CRM",
+      "Cannot sign in to Salesforce",
+      "Report a sign-in problem"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Report a sign-in problem",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.exit.asset",
+     "name": "Open an asset linked to the item — as its card, over the catalog",
+     "kind": "atom",
+     "start": "#/catalog",
+     "path": [
+      "NW-LT-0142"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "NW-LT-0142",
+     "probe": true,
+     "notes": "No longer an exit: openCard('asset', id). Id kept because the destination survives. Was navigate('assets', 'hardware', id).",
+     "requires": [
+      "scroll"
+     ],
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.tile.items",
+     "name": "A category's tile: every item beneath it",
+     "kind": "view",
+     "start": "#/catalog",
+     "path": [
+      "Applications & Software",
+      "items"
+     ],
+     "clicks": 2,
+     "lands_in": "tree-pane",
+     "expect_text": "57 under this category",
+     "probe": true,
+     "notes": "The stat tiles were buttons that did nothing. Each now turns the panel beneath into the list it counts."
+    },
+    {
+     "id": "catalog.tile.gaps",
+     "name": "A category's tile: the items with no knowledge",
+     "kind": "view",
+     "start": "#/catalog",
+     "path": [
+      "Applications & Software",
+      "items with no knowledge"
+     ],
+     "clicks": 2,
+     "lands_in": "tree-pane",
+     "expect_text": "27 under this category",
+     "probe": true
+    },
+    {
+     "id": "catalog.tile.knowledge",
+     "name": "A sub-category's tile: the knowledge atoms its items cite",
+     "kind": "view",
+     "start": "#/catalog",
+     "path": [
+      "Salesforce & CRM",
+      "knowledge atoms"
+     ],
+     "clicks": 2,
+     "lands_in": "tree-pane",
+     "expect_text": "4 cited by the items under this sub-category",
+     "probe": true
+    },
+    {
+     "id": "catalog.tile.forms",
+     "name": "A sub-category's tile: the request forms its items use",
+     "kind": "view",
+     "start": "#/catalog",
+     "path": [
+      "Salesforce & CRM",
+      "request forms"
+     ],
+     "clicks": 2,
+     "lands_in": "tree-pane",
+     "expect_text": "2 used by the items under this sub-category",
+     "probe": true
+    },
+    {
+     "id": "catalog.tile.knowledge.open",
+     "name": "Open an atom from a sub-category's knowledge list",
+     "kind": "atom",
+     "start": "#/catalog",
+     "path": [
+      "Salesforce & CRM",
+      "knowledge atoms",
+      "Approval thresholds"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Approval thresholds",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.create.product",
+     "name": "New category",
+     "kind": "create",
+     "start": "#/catalog",
+     "path": [
+      "New category"
+     ],
+     "clicks": 1,
+     "lands_in": "inline",
+     "expect_text": "No sub-categories yet",
+     "probe": true,
+     "notes": "Was 'New product'. No dialog: writes a category named 'New category', selects it, tree row in rename mode. MUTATES."
+    },
+    {
+     "id": "catalog.create.subcategory",
+     "name": "New sub-category under a category",
+     "kind": "create",
+     "start": "#/catalog",
+     "path": [
+      "Applications & Software",
+      "Add sub-category"
+     ],
+     "clicks": 2,
+     "lands_in": "inline",
+     "expect_text": "No items yet",
+     "probe": true,
+     "notes": "MUTATES."
+    },
+    {
+     "id": "catalog.create.item",
+     "name": "New item under a sub-category",
+     "kind": "create",
+     "start": "#/catalog",
+     "path": [
+      "Salesforce & CRM",
+      "Add item"
+     ],
+     "clicks": 2,
+     "lands_in": "inline",
+     "expect_text": "No knowledge attached",
+     "probe": true,
+     "notes": "MUTATES."
+    },
+    {
+     "id": "catalog.create.knowledge.modal",
+     "name": "Create a knowledge atom from the item — the title field, in the Knowledge panel",
+     "kind": "create",
+     "start": "#/catalog",
+     "path": [
+      "aria:Create new knowledge"
+     ],
+     "clicks": 1,
+     "lands_in": "inline",
+     "expect_text": "Created as a draft and linked here.",
+     "probe": true,
+     "notes": "Not a dialog any more: the field opens inside the panel. The id is kept because the destination survives."
+    },
+    {
+     "id": "catalog.create.knowledge.commit",
+     "name": "Create a knowledge atom from the item — written, linked, and its card open over the catalog",
+     "kind": "create",
+     "start": "#/catalog",
+     "path": [
+      "aria:Create new knowledge",
+      "type:Reviving a laptop that will not power on",
+      "Create article"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "3 atoms attached",
+     "probe": true,
+     "notes": "Was: navigate('knowledge', 'drafts', id), the author stranded in another module. Now openCard('knowledge', newId) over #/catalog; '3 atoms attached' on the pane behind proves the link was saved. MUTATES.",
+     "requires": [
+      "typing"
+     ],
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.create.form.commit",
+     "name": "Create a request form from the item — written, linked, and its card open over the catalog",
+     "kind": "create",
+     "start": "#/catalog",
+     "path": [
+      "aria:Create a new request form",
+      "type:Report a dead laptop",
+      "Create form"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "2 forms attached",
+     "probe": true,
+     "notes": "Was probe:false (second of two identical labels) and ended in the Forms builder. MUTATES.",
+     "requires": [
+      "typing"
+     ],
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.attach.knowledge.modal",
+     "name": "Attach existing knowledge — the picker, in the Knowledge panel",
+     "kind": "edit",
+     "start": "#/catalog",
+     "path": [
+      "aria:Attach existing knowledge"
+     ],
+     "clicks": 1,
+     "lands_in": "inline",
+     "expect_text": "Attaching creates a reference. Nothing is copied.",
+     "probe": true
+    },
+    {
+     "id": "catalog.attach.knowledge.commit",
+     "name": "Attach an existing atom to the pre-selected item",
+     "kind": "action",
+     "start": "#/catalog",
+     "path": [
+      "aria:Attach existing knowledge",
+      "Set up multi-factor authentication"
+     ],
+     "clicks": 2,
+     "lands_in": "inline",
+     "expect_text": "3 atoms attached",
+     "probe": true,
+     "notes": "MUTATES."
+    },
+    {
+     "id": "catalog.attach.knowledge.any-item",
+     "name": "Attach an existing atom to an item (general case)",
+     "kind": "action",
+     "start": "#/catalog",
+     "path": [
+      "Salesforce & CRM",
+      "Cannot sign in to Salesforce",
+      "aria:Attach existing knowledge",
+      "Set up multi-factor authentication"
+     ],
+     "clicks": 4,
+     "lands_in": "inline",
+     "expect_text": "3 atoms attached",
+     "probe": true,
+     "notes": "2 to the item + 2. MUTATES."
+    },
+    {
+     "id": "catalog.attach.form.modal",
+     "name": "Attach an existing request form — the picker, in the Request forms panel",
+     "kind": "edit",
+     "start": "#/catalog",
+     "path": [
+      "aria:Attach an existing request form"
+     ],
+     "clicks": 1,
+     "lands_in": "inline",
+     "expect_text": "Attaching creates a reference. Nothing is copied.",
+     "probe": true,
+     "notes": "Was probe:false: the two panels' buttons now carry their own titles."
+    },
+    {
+     "id": "catalog.edit.rename",
+     "name": "Rename the selected node",
+     "kind": "edit",
+     "start": "#/catalog",
+     "path": [
+      "aria:Rename"
+     ],
+     "clicks": 1,
+     "lands_in": "inline",
+     "expect_text": "",
+     "probe": true,
+     "eval": "!!document.querySelector('[aria-label=\"Save name\"]')"
+    },
+    {
+     "id": "catalog.edit.description",
+     "name": "Edit the selected node's description",
+     "kind": "edit",
+     "start": "#/catalog",
+     "path": [
+      "Dead on the charger"
+     ],
+     "clicks": 1,
+     "lands_in": "inline",
+     "expect_text": "",
+     "probe": true,
+     "eval": "!!document.querySelector('[aria-label=\"Save description\"]')"
+    },
+    {
+     "id": "catalog.edit.audience",
+     "name": "Set the node's audience (Internal / External / Both)",
+     "kind": "action",
+     "start": "#/catalog",
+     "path": [
+      "aria:Both"
+     ],
+     "clicks": 1,
+     "lands_in": "inline",
+     "expect_text": "",
+     "probe": true,
+     "notes": "MUTATES."
+    },
+    {
+     "id": "catalog.edit.detach",
+     "name": "Detach a knowledge atom from the item",
+     "kind": "action",
+     "start": "#/catalog",
+     "path": [
+      "aria:Detach this knowledge"
+     ],
+     "clicks": 1,
+     "lands_in": "inline",
+     "expect_text": "1 atom attached",
+     "probe": true,
+     "notes": "Label was 'Detach from this item' on both kinds of row. MUTATES."
+    },
+    {
+     "id": "catalog.copy.modal",
+     "name": "Copy the selected node into another parent — the dialog",
+     "kind": "edit",
+     "start": "#/catalog",
+     "path": [
+      "aria:Copy into another parent"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Deep-copy a sub-category or item into another parent",
+     "probe": true
+    },
+    {
+     "id": "catalog.copy.commit",
+     "name": "Copy the selected node into another parent — done",
+     "kind": "action",
+     "start": "#/catalog",
+     "path": [
+      "aria:Copy into another parent",
+      "select:Devices & Hardware › Peripherals & accessories",
+      "Create copy"
+     ],
+     "clicks": 4,
+     "lands_in": "tree-pane",
+     "expect_text": "Laptop not powering on (Copy)",
+     "probe": true,
+     "notes": "Was probe:false. The destination is a native select, counted as two clicks. Both ends of the copy are named by their full path. MUTATES."
+    },
+    {
+     "id": "catalog.import-into",
+     "name": "Import a copy into the selected category or sub-category — the dialog",
+     "kind": "edit",
+     "start": "#/catalog",
+     "path": [
+      "Applications & Software",
+      "Import"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Pick what to copy and where it lands",
+     "probe": true
+    },
+    {
+     "id": "catalog.delete.confirm",
+     "name": "Delete the selected node — the confirmation",
+     "kind": "action",
+     "start": "#/catalog",
+     "path": [
+      "aria:Delete"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "It sits in Devices & Hardware › Laptops & desktops.",
+     "probe": true,
+     "notes": "The confirmation names the node's path: 41 nodes are called 'Not listed'.",
+     "requires": [
+      "typing"
+     ]
+    },
+    {
+     "id": "catalog.view.filter",
+     "name": "Filter the tree (Audience / Content / Linked assets)",
+     "kind": "view",
+     "start": "#/catalog",
+     "path": [
+      "Audience",
+      "External"
+     ],
+     "clicks": 2,
+     "lands_in": "tree-pane",
+     "expect_text": "30 of 227 shown",
+     "probe": true
+    },
+    {
+     "id": "catalog.menu.services",
+     "name": "The menu: Services",
+     "kind": "view",
+     "start": "#/catalog",
+     "path": [
+      "Services"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "23 orderable services · 2 in draft",
+     "probe": true,
+     "notes": "R5. #/catalog/services.",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.menu.products",
+     "name": "The menu: back to Products",
+     "kind": "view",
+     "start": "#/catalog/services",
+     "path": [
+      "Products"
+     ],
+     "clicks": 1,
+     "lands_in": "tree-pane",
+     "expect_text": "2 atoms attached",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.card.item",
+     "name": "A catalog item as a pop-up card (opened from somewhere that is not its tree)",
+     "kind": "record",
+     "start": "#/catalog/services?card=catalogitem:cat-i-crm-signin",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "Show in the tree",
+     "probe": true,
+     "notes": "CatalogItemCard. Nothing in THIS module opens it — an asset's catalog link, a change's affected service and search do — so it is proved by address, over the Services page."
+    },
+    {
+     "id": "catalog.card.item.atom",
+     "name": "Catalog item card: open one of its knowledge atoms (card replaces card)",
+     "kind": "atom",
+     "start": "#/catalog/services?card=catalogitem:cat-i-crm-signin",
+     "path": [
+      "Reset your Northwind password"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "",
+     "probe": true,
+     "notes": "One dialog on screen; the host offers the step back to the item.",
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.card.item.form",
+     "name": "Catalog item card: open its request form (card replaces card)",
+     "kind": "atom",
+     "start": "#/catalog/services?card=catalogitem:cat-i-crm-signin",
+     "path": [
+      "Report a sign-in problem"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "",
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.card.item.attach",
+     "name": "Catalog item card: attach an existing atom, in the card",
+     "kind": "action",
+     "start": "#/catalog/services?card=catalogitem:cat-i-crm-signin",
+     "path": [
+      "aria:Attach existing knowledge",
+      "Set up multi-factor authentication"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "3 atoms attached",
+     "probe": true,
+     "notes": "An in-card picker, not a second dialog. MUTATES.",
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.card.item.show-in-tree",
+     "name": "Catalog item card: show it in the tree",
+     "kind": "view",
+     "start": "#/catalog/services?card=catalogitem:cat-i-crm-signin",
+     "path": [
+      "Show in the tree"
+     ],
+     "clicks": 1,
+     "lands_in": "tree-pane",
+     "expect_text": "Identity and access support",
+     "probe": true,
+     "notes": "navigate('catalog', 'products', id): the card closes, the node is selected beside its tree.",
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.card.category",
+     "name": "A category opened as a card lists what is beneath it; a row opens that node's card",
+     "kind": "record",
+     "start": "#/catalog/services?card=catalogitem:cat-p-applications",
+     "path": [
+      "Salesforce & CRM"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "7 under this sub-category",
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.card.missing",
+     "name": "A card for a node that does not exist",
+     "kind": "record",
+     "start": "#/catalog?card=catalogitem:cat-i-nope",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "No such catalog item",
+     "probe": true
+    },
+    {
+     "id": "catalog.address.node",
+     "name": "Old address #/catalog/node/<id> still works",
+     "kind": "node",
+     "start": "#/catalog/node/cat-i-crm-signin",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "tree-pane",
+     "expect_text": "Identity and access support",
+     "probe": true,
+     "notes": "Replaced by #/catalog/products/cat-i-crm-signin.",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.address.search-shape",
+     "name": "#/catalog/<nodeId> — what search wrote, and what used to say 'No such company'",
+     "kind": "node",
+     "start": "#/catalog/cat-i-crm-signin",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "tree-pane",
+     "expect_text": "Identity and access support",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.address.unknown",
+     "name": "An address that names no node says so",
+     "kind": "node",
+     "start": "#/catalog/products/cat-i-nope",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "tree-pane",
+     "expect_text": "Nothing at this address",
+     "probe": true,
+     "notes": "Used to show the first item in the catalog with nothing to say it was not the one asked for."
+    },
+    {
+     "id": "catalog.single.release",
+     "name": "Single-company: there is no Release",
+     "kind": "view",
+     "start": "#/catalog/release",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "tree-pane",
+     "expect_text": "New category",
+     "probe": true,
+     "notes": "The menu shows Products · Services only; the address is replaced by #/catalog/products.",
+     "eval": "({ hash: location.hash, release: [...document.querySelectorAll('main button')].some(b => b.innerText.trim() === 'Release'), chip: [...document.querySelectorAll('main button')].some(b => b.innerText.includes('Northwind Systems')) })"
+    },
+    {
+     "id": "catalog.single.company",
+     "name": "Single-company: there is no client catalog",
+     "kind": "view",
+     "start": "#/catalog/org-halcyon",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "tree-pane",
+     "expect_text": "New category",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.item.via-global-search",
+     "name": "A catalog item from the command palette",
+     "kind": "node",
+     "start": "#/catalog",
+     "path": [
+      "⌘K",
+      "type:Cannot sign in to Salesforce",
+      "Cannot sign in to Salesforce"
+     ],
+     "clicks": 2,
+     "lands_in": "tree-pane",
+     "expect_text": "Identity and access support",
+     "probe": true,
+     "notes": "search.js (not this module's) still writes #/catalog/node/<id>; this module turns it into #/catalog/products/<id>. Was 'No such company'.",
+     "requires": [
+      "typing"
+     ],
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.view.release",
+     "name": "Multi-company: the Release menu",
+     "kind": "view",
+     "start": "?mc=1#/catalog",
+     "path": [
+      "Release"
+     ],
+     "clicks": 1,
+     "lands_in": "page",
+     "expect_text": "What pressing Publish writes",
+     "probe": true,
+     "notes": "Was a tab labelled with a product name and version. #/catalog/release.",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.view.release.filter",
+     "name": "Multi-company: filter what is in the release",
+     "kind": "view",
+     "start": "?mc=1#/catalog",
+     "path": [
+      "Release",
+      "In this release",
+      "Changed"
+     ],
+     "clicks": 3,
+     "lands_in": "page",
+     "expect_text": "7 of 8 rows shown",
+     "probe": true
+    },
+    {
+     "id": "catalog.action.publish",
+     "name": "Multi-company: publish the release to the pre-ticked company",
+     "kind": "action",
+     "start": "?mc=1#/catalog",
+     "path": [
+      "Release",
+      "Publish v4 to 1 company"
+     ],
+     "clicks": 2,
+     "lands_in": "tree-pane",
+     "expect_text": "New category",
+     "probe": true,
+     "notes": "MUTATES."
+    },
+    {
+     "id": "catalog.release.mode",
+     "name": "Multi-company: switch a company's push mode (Suggest / Require)",
+     "kind": "config",
+     "start": "?mc=1#/catalog",
+     "path": [
+      "Release",
+      "aria:Require"
+     ],
+     "clicks": 2,
+     "lands_in": "page",
+     "expect_text": "Northwind’s value lands and the override is deleted.",
+     "probe": true,
+     "notes": "Was probe:false: Lumen (a Read grant) drew the same live switch and ignored it. It is a chip now, so the only switch is Halcyon's."
+    },
+    {
+     "id": "catalog.gate.landing",
+     "name": "Gate address: #/catalog (render-check asserts 'Catalog' here)",
+     "kind": "view",
+     "start": "?mc=1#/catalog",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "tree-pane",
+     "expect_text": "Sub-category",
+     "probe": true,
+     "notes": "render-check's expectation for this route is the bare word 'Catalog'. `eval` counts where that word still occurs once the sidebar is left out, because the 'Service Catalog' sidebar label is removed at merge.",
+     "eval": "(() => { const nav = document.querySelector('nav[aria-label=Main]'); const all = (document.documentElement.outerHTML.match(/Catalog/g) || []).length; const inNav = nav ? (nav.outerHTML.match(/Catalog/g) || []).length : 0; return { Catalog_in_dom: all, in_sidebar: inNav, outside_sidebar: all - inNav }; })()"
+    },
+    {
+     "id": "catalog.gate.release",
+     "name": "Gate address: #/catalog/release",
+     "kind": "view",
+     "start": "?mc=1#/catalog/release",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "page",
+     "expect_text": "companies have shared Catalog",
+     "probe": true
+    },
+    {
+     "id": "catalog.gate.company",
+     "name": "Gate address: #/catalog/org-halcyon",
+     "kind": "view",
+     "start": "?mc=1#/catalog/org-halcyon",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "tree-pane",
+     "expect_text": "inherited",
+     "probe": true
+    },
+    {
+     "id": "catalog.gate.company-card",
+     "name": "Gate address: #/catalog/org-halcyon/cat-i-import-catalog",
+     "kind": "record",
+     "start": "?mc=1#/catalog/org-halcyon/cat-i-import-catalog",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "What cannot fork",
+     "probe": true
+    },
+    {
+     "id": "catalog.company.tree",
+     "name": "A client company's catalog",
+     "kind": "view",
+     "start": "?mc=1#/catalog",
+     "path": [
+      "Northwind Systems",
+      "Halcyon Clinical"
+     ],
+     "clicks": 2,
+     "lands_in": "tree-pane",
+     "expect_text": "Inherited from Northwind Systems",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.company.branch",
+     "name": "A branch of a client company's catalog",
+     "kind": "node",
+     "start": "?mc=1#/catalog",
+     "path": [
+      "Northwind Systems",
+      "Halcyon Clinical",
+      "Payments & billing"
+     ],
+     "clicks": 3,
+     "lands_in": "tree-pane",
+     "expect_text": "Rows in Payments & billing",
+     "probe": true
+    },
+    {
+     "id": "catalog.company.item-card",
+     "name": "A client company's item — a pop-up card",
+     "kind": "record",
+     "start": "?mc=1#/catalog",
+     "path": [
+      "Northwind Systems",
+      "Halcyon Clinical",
+      "Clinical catalog import failed or dropped rows"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "What cannot fork",
+     "probe": true
+    },
+    {
+     "id": "catalog.company.card.resolves",
+     "name": "Client item card: how the node resolves",
+     "kind": "facet",
+     "start": "?mc=1#/catalog",
+     "path": [
+      "Northwind Systems",
+      "Halcyon Clinical",
+      "Clinical catalog import failed or dropped rows"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "How this node resolves",
+     "probe": true,
+     "requires": [
+      "scroll"
+     ]
+    },
+    {
+     "id": "catalog.company.card.lineage",
+     "name": "Client item card: lineage",
+     "kind": "facet",
+     "start": "?mc=1#/catalog",
+     "path": [
+      "Northwind Systems",
+      "Halcyon Clinical",
+      "Clinical catalog import failed or dropped rows"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Lineage is never cleared",
+     "probe": true,
+     "requires": [
+      "scroll"
+     ]
+    },
+    {
+     "id": "catalog.company.card.attachments",
+     "name": "Client item card: the articles and request forms it cites",
+     "kind": "facet",
+     "start": "?mc=1#/catalog",
+     "path": [
+      "Northwind Systems",
+      "Halcyon Clinical",
+      "Clinical catalog import failed or dropped rows"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "0 copies exist anywhere",
+     "probe": true,
+     "requires": [
+      "scroll"
+     ]
+    },
+    {
+     "id": "catalog.company.card.atom",
+     "name": "Client item card: open a cited article (the atom's card takes the item card's place)",
+     "kind": "atom",
+     "start": "?mc=1#/catalog/org-halcyon/cat-i-import-catalog",
+     "path": [
+      "Import your product catalog"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "",
+     "probe": true,
+     "notes": "Was a row with no handler. One dialog on screen: the item card steps aside while ?card= is set and returns when it closes.",
+     "requires": [
+      "scroll"
+     ],
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.company.card.stored-tab",
+     "name": "Client item card: only the fields this company stores",
+     "kind": "facet",
+     "start": "?mc=1#/catalog",
+     "path": [
+      "Northwind Systems",
+      "Halcyon Clinical",
+      "Clinical catalog import failed or dropped rows",
+      "Stored"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "3 fields stored",
+     "probe": true,
+     "hold_ms": 120
+    },
+    {
+     "id": "catalog.company.card.revert",
+     "name": "Client item card: 'Revert all 3' reverts all three",
+     "kind": "action",
+     "start": "?mc=1#/catalog",
+     "path": [
+      "Northwind Systems",
+      "Halcyon Clinical",
+      "Clinical catalog import failed or dropped rows",
+      "Revert all 3"
+     ],
+     "clicks": 4,
+     "lands_in": "tree-pane",
+     "expect_text": "33 inherited · 1 modified · 1 local · 1 hidden · 0 detached",
+     "probe": true,
+     "notes": "Audit fault 10. The footer read '32 inherited · 2 modified' after the press, because one field was reverted and three were logged. MUTATES.",
+     "hold_ms": 120
+    },
+    {
+     "id": "catalog.company.take-release.modal",
+     "name": "Client company: take the newer release — the decision dialog",
+     "kind": "action",
+     "start": "?mc=1#/catalog",
+     "path": [
+      "Northwind Systems",
+      "Halcyon Clinical",
+      "Take v4"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Needs a decision · 1",
+     "probe": true
+    },
+    {
+     "id": "catalog.company.take-release.commit",
+     "name": "Client company: take the newer release — done",
+     "kind": "action",
+     "start": "?mc=1#/catalog",
+     "path": [
+      "Northwind Systems",
+      "Halcyon Clinical",
+      "Take v4",
+      "Take v4"
+     ],
+     "clicks": 4,
+     "lands_in": "tree-pane",
+     "expect_text": "New local item",
+     "probe": true,
+     "notes": "MUTATES.",
+     "hold_ms": 120
+    },
+    {
+     "id": "catalog.company.provenance",
+     "name": "Client company: filter the tree by provenance tag",
+     "kind": "view",
+     "start": "?mc=1#/catalog",
+     "path": [
+      "Northwind Systems",
+      "Halcyon Clinical",
+      "Modified"
+     ],
+     "clicks": 3,
+     "lands_in": "tree-pane",
+     "expect_text": "Clear all",
+     "probe": true
+    },
+    {
+     "id": "catalog.company.hide",
+     "name": "Client company: remove an inherited item from this tree",
+     "kind": "action",
+     "start": "?mc=1#/catalog",
+     "path": [
+      "Northwind Systems",
+      "Halcyon Clinical",
+      "Set up your storefront",
+      "Remove from this tree"
+     ],
+     "clicks": 4,
+     "lands_in": "tree-pane",
+     "expect_text": "31 inherited · 2 modified · 1 local · 2 hidden · 0 detached",
+     "probe": true,
+     "notes": "MUTATES.",
+     "hold_ms": 120
+    },
+    {
+     "id": "catalog.company.detach.confirm",
+     "name": "Client company: detach an item's lineage — the confirmation",
+     "kind": "action",
+     "start": "?mc=1#/catalog",
+     "path": [
+      "Northwind Systems",
+      "Halcyon Clinical",
+      "Set up your storefront",
+      "Detach lineage"
+     ],
+     "clicks": 4,
+     "lands_in": "nested-card",
+     "expect_text": "Confirm deletion",
+     "probe": true,
+     "notes": "A typed confirmation over the item card — the one dialog-on-dialog left in this module.",
+     "requires": [
+      "typing"
+     ],
+     "hold_ms": 120
+    },
+    {
+     "id": "catalog.company.exit.companies",
+     "name": "Client company: open the company's own record — as its card, over the catalog",
+     "kind": "record",
+     "start": "?mc=1#/catalog",
+     "path": [
+      "Northwind Systems",
+      "Halcyon Clinical",
+      "aria:Open Halcyon Clinical"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "",
+     "probe": true,
+     "notes": "No longer an exit. The header's desk tabs (Tickets / Projects / Estate / Sharing) all left for #/companies/<org>; the header carries the module's own menu now and the company is openCard('company', id). Id kept because the destination survives.",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "catalog.company.back-to-operator",
+     "name": "Leave a client company's catalog for the operator's own — with the company chip",
+     "kind": "view",
+     "start": "?mc=1#/catalog/org-halcyon",
+     "path": [
+      "Halcyon Clinical",
+      "Northwind Systems"
+     ],
+     "clicks": 2,
+     "lands_in": "tree-pane",
+     "expect_text": "New category",
+     "probe": true,
+     "notes": "Audit fault 9: the chip threw 'selfOrgId is not defined' and only the sidebar worked.",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    }
+   ]
+  },
+  {
+   "module": "servicecatalog",
+   "landing": "#/catalog/services",
+   "note": "Service Catalog is the Services menu of Products & Services (R5). Ids kept where the destination survives.",
+   "destinations": [
+    {
+     "id": "servicecatalog.view.items",
+     "name": "Services as it loads: every service item under its category heading",
+     "kind": "view",
+     "start": "#/catalog/services",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "list",
+     "expect_text": "23 orderable services · 2 in draft",
+     "probe": true,
+     "notes": "Was #/servicecatalog and '23 orderable items · 2 in draft'."
+    },
+    {
+     "id": "servicecatalog.view.provisions",
+     "name": "View: the same items grouped by what ordering hands over",
+     "kind": "view",
+     "start": "#/catalog/services",
+     "path": [
+      "By provision"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "Nothing to provision",
+     "probe": true,
+     "notes": "A view control in the filter row, in the address as ?view=provisions. Was the header lens 'Provisions', local state.",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "servicecatalog.view.categories",
+     "name": "View: the service categories",
+     "kind": "view",
+     "start": "#/catalog/services",
+     "path": [
+      "Categories"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "New category",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "servicecatalog.view.filter",
+     "name": "Filter the items (Category / Provisions / Audience / Status / Approval)",
+     "kind": "view",
+     "start": "#/catalog/services",
+     "path": [
+      "Status",
+      "Draft"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "2 of 23 shown",
+     "probe": true
+    },
+    {
+     "id": "servicecatalog.view.one-category",
+     "name": "One category's items",
+     "kind": "view",
+     "start": "#/catalog/services",
+     "path": [
+      "Category",
+      "Hardware"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "5 of 23 shown",
+     "probe": true
+    },
+    {
+     "id": "servicecatalog.tile.published",
+     "name": "Tile: published items",
+     "kind": "view",
+     "start": "#/catalog/services",
+     "path": [
+      "published items"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "21 of 23 shown",
+     "probe": true,
+     "notes": "The tiles were buttons that did nothing; each sets the filter that shows the count on its face."
+    },
+    {
+     "id": "servicecatalog.tile.approval",
+     "name": "Tile: need approval",
+     "kind": "view",
+     "start": "#/catalog/services",
+     "path": [
+      "need approval"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "15 of 23 shown",
+     "probe": true
+    },
+    {
+     "id": "servicecatalog.record.item",
+     "name": "A service item — its card",
+     "kind": "record",
+     "start": "#/catalog/services",
+     "path": [
+      "New laptop"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Before you order",
+     "probe": true,
+     "notes": "ServiceItemCard, read-first. Was an edit form ('What it is'). ?card=serviceitem:svc-new-laptop.",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "servicecatalog.facet.request-form",
+     "name": "Item card: the request form, first",
+     "kind": "facet",
+     "start": "#/catalog/services",
+     "path": [
+      "New laptop"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Order a laptop",
+     "probe": true,
+     "notes": "Block 2 of the card, on arrival. Was panel 4 of 6, a select box."
+    },
+    {
+     "id": "servicecatalog.facet.knowledge",
+     "name": "Item card: 'Before you order' knowledge",
+     "kind": "facet",
+     "start": "#/catalog/services",
+     "path": [
+      "New laptop"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Set up your new laptop on day one",
+     "probe": true
+    },
+    {
+     "id": "servicecatalog.facet.fulfilment",
+     "name": "Item card: fulfilment queue and approval policy",
+     "kind": "facet",
+     "start": "#/catalog/services",
+     "path": [
+      "New laptop"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Spend over $500",
+     "probe": true
+    },
+    {
+     "id": "servicecatalog.facet.provisions",
+     "name": "Item card: what ordering provisions",
+     "kind": "facet",
+     "start": "#/catalog/services",
+     "path": [
+      "New laptop"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Ordering creates a unit of this model",
+     "probe": true,
+     "requires": [
+      "scroll"
+     ]
+    },
+    {
+     "id": "servicecatalog.facet.commercials",
+     "name": "Item card: price and delivery",
+     "kind": "facet",
+     "start": "#/catalog/services",
+     "path": [
+      "New laptop"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "$1,749 one-off · available in 5 working days",
+     "probe": true,
+     "requires": [
+      "scroll"
+     ]
+    },
+    {
+     "id": "servicecatalog.atom.form",
+     "name": "Open the request form a service item uses — as its card",
+     "kind": "atom",
+     "start": "#/catalog/services",
+     "path": [
+      "New laptop",
+      "Order a laptop"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "",
+     "probe": true,
+     "notes": "Was: only by leaving through the sidebar (3 clicks + scroll, another module). No expect_text: the form's card replaces the item's, and what it prints is the form card's to say — assert `eval`.",
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "servicecatalog.atom.knowledge",
+     "name": "Open a knowledge atom a service item cites — as its card",
+     "kind": "atom",
+     "start": "#/catalog/services",
+     "path": [
+      "New laptop",
+      "Set up your new laptop on day one"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "",
+     "probe": true,
+     "notes": "No expect_text, as above — assert `eval`.",
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "servicecatalog.link.queue",
+     "name": "Open the queue that fulfils a service item — as its card",
+     "kind": "record",
+     "start": "#/catalog/services",
+     "path": [
+      "New laptop",
+      "aria:Open IT Support"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "",
+     "probe": true,
+     "notes": "By title: the request-form row above it carries an 'IT Support' routing chip, which is part of the form's row and opens the form.",
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "servicecatalog.link.policy",
+     "name": "Open a service item's approval policy — as its card",
+     "kind": "record",
+     "start": "#/catalog/services",
+     "path": [
+      "New laptop",
+      "Spend over $500"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "",
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "servicecatalog.link.licence",
+     "name": "Open the licence a software item provisions — as the asset's card",
+     "kind": "record",
+     "start": "#/catalog/services",
+     "path": [
+      "Figma editor seat",
+      "Ordering provisions a seat on this licence"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "",
+     "probe": true,
+     "notes": "The row starts below the card's fold; a person scrolls the card, and the replayer scrolls it for them.",
+     "requires": [
+      "scroll"
+     ],
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "servicecatalog.edit.audience",
+     "name": "Item card: change the audience, in place",
+     "kind": "action",
+     "start": "#/catalog/services",
+     "path": [
+      "New laptop",
+      "Change audience",
+      "External"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Live — customers can order it",
+     "probe": true,
+     "notes": "Writes at once. The label was 'Customers'. MUTATES.",
+     "hold_ms": 120
+    },
+    {
+     "id": "servicecatalog.edit.queue",
+     "name": "Item card: change the fulfilment queue, in place",
+     "kind": "action",
+     "start": "#/catalog/services",
+     "path": [
+      "New laptop",
+      "Change queue",
+      "Facilities"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Facilities",
+     "probe": true,
+     "notes": "An in-card picker, not a second dialog. MUTATES.",
+     "hold_ms": 120
+    },
+    {
+     "id": "servicecatalog.edit.price",
+     "name": "Item card: edit price and delivery, in place",
+     "kind": "edit",
+     "start": "#/catalog/services",
+     "path": [
+      "New laptop",
+      "Edit price"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "One-off price",
+     "probe": true,
+     "requires": [
+      "scroll"
+     ],
+     "hold_ms": 120
+    },
+    {
+     "id": "servicecatalog.edit.details",
+     "name": "Item card: edit name, descriptions and icon, in place",
+     "kind": "edit",
+     "start": "#/catalog/services",
+     "path": [
+      "New laptop",
+      "Edit details"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Short description",
+     "probe": true,
+     "requires": [
+      "scroll"
+     ],
+     "hold_ms": 120
+    },
+    {
+     "id": "servicecatalog.attach.knowledge",
+     "name": "Item card: attach an existing atom, in the card",
+     "kind": "action",
+     "start": "#/catalog/services",
+     "path": [
+      "New laptop",
+      "aria:Attach existing knowledge",
+      "Reset your Northwind password"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "2 atoms attached",
+     "probe": true,
+     "notes": "MUTATES.",
+     "hold_ms": 120
+    },
+    {
+     "id": "servicecatalog.create.knowledge-draft",
+     "name": "Write a missing knowledge atom from the item card — linked at once, and its card opens",
+     "kind": "create",
+     "start": "#/catalog/services",
+     "path": [
+      "New laptop",
+      "aria:Create new knowledge",
+      "type:What ships with a new laptop",
+      "Create article"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "",
+     "probe": true,
+     "notes": "Was probe:false and 4 clicks, and a cancelled editor left the draft unattached. The link is written with the atom now. MUTATES.",
+     "requires": [
+      "typing"
+     ],
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "servicecatalog.record.category",
+     "name": "A service category — what is on its shelf, then its settings",
+     "kind": "record",
+     "start": "#/catalog/services",
+     "path": [
+      "Categories",
+      "Hardware"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "5 items on this shelf",
+     "probe": true
+    },
+    {
+     "id": "servicecatalog.category.item",
+     "name": "From a category, open one of its items",
+     "kind": "link",
+     "start": "#/catalog/services",
+     "path": [
+      "Categories",
+      "Hardware",
+      "New laptop"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Before you order",
+     "probe": true,
+     "notes": "The item names in a category were chips that did nothing.",
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "servicecatalog.category.items",
+     "name": "From a category, its items in the list",
+     "kind": "view",
+     "start": "#/catalog/services",
+     "path": [
+      "Categories",
+      "Hardware",
+      "Show them in the list"
+     ],
+     "clicks": 3,
+     "lands_in": "list",
+     "expect_text": "5 of 23 shown",
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "servicecatalog.create.item",
+     "name": "New service item — name and category",
+     "kind": "create",
+     "start": "#/catalog/services",
+     "path": [
+      "New service item"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "A name is required.",
+     "probe": true
+    },
+    {
+     "id": "servicecatalog.create.item.commit",
+     "name": "New service item — created as a draft, and its card opens",
+     "kind": "create",
+     "start": "#/catalog/services",
+     "path": [
+      "New service item",
+      "type:Standing desk",
+      "Create item"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Cannot be ordered yet",
+     "probe": true,
+     "notes": "MUTATES.",
+     "requires": [
+      "typing"
+     ],
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "servicecatalog.create.item-in-category",
+     "name": "New service item inside a named category",
+     "kind": "create",
+     "start": "#/catalog/services",
+     "path": [
+      "aria:New item in Hardware"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "A name is required.",
+     "probe": true
+    },
+    {
+     "id": "servicecatalog.create.category",
+     "name": "New category",
+     "kind": "create",
+     "start": "#/catalog/services",
+     "path": [
+      "Categories",
+      "New category"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "A name is required.",
+     "probe": true
+    },
+    {
+     "id": "servicecatalog.edit.category-order",
+     "name": "Reorder categories",
+     "kind": "edit",
+     "start": "#/catalog/services",
+     "path": [
+      "Categories",
+      "aria:Move down"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "",
+     "probe": true,
+     "notes": "MUTATES."
+    },
+    {
+     "id": "servicecatalog.action.publish",
+     "name": "Publish a draft item — the card's one footer decision",
+     "kind": "action",
+     "start": "#/catalog/services",
+     "path": [
+      "Development sandbox VM",
+      "Publish"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "23 orderable services · 1 in draft",
+     "probe": true,
+     "notes": "Was 3 clicks through an edit form and a Save. MUTATES.",
+     "requires": [
+      "scroll"
+     ],
+     "hold_ms": 120
+    },
+    {
+     "id": "servicecatalog.delete.item",
+     "name": "Delete an item — the confirmation",
+     "kind": "action",
+     "start": "#/catalog/services",
+     "path": [
+      "aria:Delete this item"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Only this item is removed.",
+     "probe": true,
+     "requires": [
+      "hover",
+      "typing"
+     ]
+    },
+    {
+     "id": "servicecatalog.deeplink.item",
+     "name": "An item card by address",
+     "kind": "record",
+     "start": "#/catalog/services?card=serviceitem:svc-new-laptop",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "Before you order",
+     "probe": true
+    },
+    {
+     "id": "servicecatalog.address.old",
+     "name": "Old address #/servicecatalog redirects",
+     "kind": "view",
+     "start": "#/servicecatalog",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "list",
+     "expect_text": "23 orderable services · 2 in draft",
+     "probe": true,
+     "notes": "leftModule is true by design: the module moved.",
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "servicecatalog.address.old.view",
+     "name": "Old address #/servicecatalog/categories redirects, view kept",
+     "kind": "view",
+     "start": "#/servicecatalog/categories",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "list",
+     "expect_text": "6 service categories",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "servicecatalog.address.old.item",
+     "name": "Old address #/servicecatalog/items/<id> opens the item's card",
+     "kind": "record",
+     "start": "#/servicecatalog/items/svc-new-laptop",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "Before you order",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "servicecatalog.address.search-shape",
+     "name": "#/servicecatalog/<id> — what search wrote, and what used to open nothing",
+     "kind": "record",
+     "start": "#/servicecatalog/svc-new-laptop",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "card",
+     "expect_text": "Before you order",
+     "probe": true,
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "servicecatalog.item.via-global-search",
+     "name": "A service item from the command palette",
+     "kind": "record",
+     "start": "#/catalog/services",
+     "path": [
+      "⌘K",
+      "type:New laptop",
+      "New laptop"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Before you order",
+     "probe": true,
+     "notes": "search.js (not this module's) still writes #/servicecatalog/items/<id>; the old address forwards to the card.",
+     "requires": [
+      "typing"
+     ],
+     "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    }
+   ]
+  }
+ ]
+}

@@ -1,33 +1,45 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
   ShoppingCart, Folder, Plus, Pencil, Trash2, Search, Clock, Stamp, Inbox,
-  BookOpen, LayoutGrid, FileQuestion, AlertCircle, X, ArrowUp, ArrowDown,
+  BookOpen, FileQuestion, AlertCircle, ArrowUp, ArrowDown,
   Building2, Globe, Users, Repeat, BadgeCheck, Server, Link2, Package, Star,
   Laptop, Monitor, Headphones, Smartphone, Key, Shield, UserPlus, Mail,
   Database, CreditCard, Wrench, MapPin, GraduationCap, Sparkles, Rocket,
   LifeBuoy, Boxes, Printer, DoorOpen, Ticket, Video, Wifi, Briefcase, Truck,
   Coins, Layers, PackageOpen, AppWindow, Palette, PenTool, KeyRound,
   ShieldCheck, ShieldAlert, UserMinus, UserCog, Armchair, Presentation,
-  FlaskConical, Store,
+  FlaskConical, Store, Check, EyeOff,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON, DENSITY, entityHue, statusMeta,
   Button, IconButton, IconTile, Chip, ChipGroup, StatusPill,
-  EmptyState, Card, Panel, GroupLabel, ListRow, Stat, Banner, Divider,
-  Field, Input, Textarea, Select, TileGroup, Toggle,
-  Modal, ConfirmDelete,
-  LensBar, PageBody,
+  EmptyState, Card, GroupLabel, ListRow, Stat, Banner,
+  Field, Input, Textarea, Select, TileGroup,
+  Modal, ConfirmDelete, Menu, MenuItem, MenuLabel, FilterPill,
+  ViewSwitcher, PageBody,
   ModuleHeader, ScopedSearch, FilterBar,
   subsetLabel, optionCounts, passes, countActive,
 } from '@/ds';
-import { useStore, addTo, patchIn, removeFrom, uid, nowISO } from '@/store/store.js';
-import { useRoute } from '@/lib/router.js';
+import { useStore, addTo, patchIn, removeFrom, uid } from '@/store/store.js';
+import { useRoute, navigate, openCard } from '@/lib/router.js';
 import { summarize } from '@/lib/conditions.js';
-import { matchingPolicies, STAGE_RULES } from '@/lib/approvals.js';
+import { matchingPolicies } from '@/lib/approvals.js';
 import { Q } from '@/store/seed/ids.js';
+import { CardMissing } from '@/cards/CardHost.jsx';
+import { catalogHref } from '@/catalog/address.js';
+import { AtomBlock, LinkRow, BlockHead, TilePicker } from '@/catalog/atoms.jsx';
 
 /**
- * Service Catalog — the ADMIN side of the second catalog.
+ * Services — the ADMIN side of the second catalog, and the second entry of the
+ * Products & Services menu (`#/catalog/services`, audit 2026-11-27 R5).
+ *
+ * It used to be its own sidebar module, "Service Catalog", beside a module
+ * called "Products & Services" that looked the same and behaved differently.
+ * Only the NAVIGATION merged: service categories and service items are still
+ * their own collections, and nothing here reads or writes the help tree.
+ * `ServicesPanel` draws the page under the shared menu; `ServiceItemCard` is the
+ * record, opened with `openCard('serviceitem', id)` from anywhere; the default
+ * export only forwards the old `#/servicecatalog…` addresses.
  *
  * src/store/schema.js explains why this is not the help tree: "Cannot sign in"
  * wants an answer, "Request a new laptop" wants an OUTCOME with a cost, a
@@ -35,19 +47,21 @@ import { Q } from '@/store/seed/ids.js';
  * authoring surfaces. This is the second one.
  *
  * WHAT THIS SCREEN IS FOR
- *   An admin publishing an orderable thing has to answer five questions and the
- *   editor is laid out as those five questions, in order:
- *     what is it        name, description, icon, category, audience, status
- *     what does it cost one-off, recurring, and how long delivery takes
- *     who fulfils it    the queue, and what has to be signed off first
+ *   An admin publishing an orderable thing has five questions to answer. The
+ *   record's card (`ServiceItemCard`, below) is those five questions — but it
+ *   leads with the two whose answers are OTHER RECORDS, because those are what
+ *   an admin opens it to see:
  *     what do we ask    the request form — an ordinary subform, same builder
- *     what do we hand   knowledge to read before ordering, and the asset model
- *                       that ordering provisions
+ *     what do we hand   knowledge to read before ordering
+ *     who fulfils it    the queue, and what has to be signed off first
+ *     what it provisions the asset model or licence
+ *     what does it cost one-off, recurring, and how long delivery takes
+ *     what is it        name, descriptions, icon — category, audience and
+ *                       status are pills at the top
  *
  * NEVER A SILENT DEFAULT. Two fallbacks in this domain are load-bearing and both
  * are stated on screen rather than assumed: an item with no approval policy is
- * fulfilled without sign-off (said in a Banner, not implied by an empty field),
- * and an item whose request form has no routing falls to the General queue.
+ * fulfilled without sign-off, and an item with no queue lands in General.
  *
  * COLOUR. The service catalog borrows the help catalog's structural language,
  * because structurally it is the same idea one level flatter: a CATEGORY is a
@@ -73,8 +87,19 @@ const LICENCE_HUE = entityHue('software');
 
 const AUDIENCE = {
   internal: { value: 'internal', label: 'Internal', hue: 'slate', icon: Building2, hint: 'Employees' },
-  external: { value: 'external', label: 'Customers', hue: 'green', icon: Globe, hint: 'Customer portal' },
+  /* `External`, never "Customers" (plan.md W12.5): the stored value was always
+   * `external`, and a customer is a state derived from a purchase, not an
+   * audience. Products & Services has said External since 2026-08; this file
+   * was the one place still saying the other word. */
+  external: { value: 'external', label: 'External', hue: 'green', icon: Globe, hint: 'Customer portal' },
   both: { value: 'both', label: 'Both', hue: 'violet', icon: Users, hint: 'Staff + customers' },
+};
+
+/** Who a published item is on offer to, as the card's footer says it. */
+const LIVE_FOR = {
+  internal: 'Live — employees can order it',
+  external: 'Live — customers can order it',
+  both: 'Live — employees and customers can order it',
 };
 
 const AUDIENCE_TILES = [AUDIENCE.internal, AUDIENCE.external, AUDIENCE.both].map(x => ({
@@ -92,18 +117,21 @@ const RECURRENCE_OPTIONS = [
 ];
 
 /**
- * Two collections and one cut across them. `items` and `categories` are the
- * things this module authors; `fulfilment` is the same item list shelved by
- * what ordering hands over, because "which laptop model does this provision"
- * is not answerable from a category. A lens rather than a tab strip: the bar
- * carries the counts, which is why the header has no stat strip printing the
- * same numbers a second time in a second shape.
+ * HOW THE LIST IS DRAWN — a view control in the filter row, not a menu.
+ *
+ * `items` and `categories` are the two collections this page authors;
+ * `provisions` is the same item list shelved by what ordering hands over,
+ * because "which laptop model does this provision" is not answerable from a
+ * category. This used to be the header's centred control, which is now the
+ * module's one menu (Products · Services · Release); a second switch there
+ * would be a second menu. It is in the address as `?view=`, so a reload keeps it.
  */
-const LENSES = [
-  { value: 'items', label: 'Items', icon: ShoppingCart, accent: ITEM_HUE, noun: 'service items' },
-  { value: 'fulfilment', label: 'Provisions', icon: Boxes, accent: ASSET_HUE, noun: 'items with a target' },
-  { value: 'categories', label: 'Categories', icon: Folder, accent: CATEGORY_HUE, noun: 'categories' },
+const VIEWS = [
+  { value: 'items', label: 'Items', icon: ShoppingCart },
+  { value: 'provisions', label: 'By provision', icon: Boxes },
+  { value: 'categories', label: 'Categories', icon: Folder },
 ];
+const VIEW_IDS = VIEWS.map(v => v.value);
 
 /**
  * WHAT ORDERING PROVISIONS.
@@ -290,6 +318,11 @@ function matchesQuery(record, query) {
   return haystack.toLowerCase().includes(q);
 }
 
+/** Whether ordering needs a sign-off — the value the Approval filter and its tile share. */
+function approvalOf(item) {
+  return item?.approvalPolicyId ? 'required' : 'none';
+}
+
 /** The pseudo-category that catches items whose categoryId resolves to nothing. */
 const UNCATEGORISED = {
   id: '__uncategorised__',
@@ -357,7 +390,11 @@ function modelLabel(model) {
 
 function licenceLabel(licence) {
   if (!licence) return '';
-  return licence.vendor ? `${licence.vendor} ${licence.product}` : (licence.product || licence.id);
+  const product = licence.product || licence.id;
+  // A product that already leads with its vendor is not prefixed with it again:
+  // the Figma licence read "Figma Figma Organization".
+  if (!licence.vendor || String(product).toLowerCase().startsWith(licence.vendor.toLowerCase())) return product;
+  return `${licence.vendor} ${product}`;
 }
 
 /**
@@ -393,10 +430,67 @@ function groupByFulfilment(items, resolve) {
 }
 
 /* ==================================================================== *
- * View
+ * The old addresses
  * ==================================================================== */
 
+/**
+ * Where an old `#/servicecatalog…` address lives now.
+ *
+ *   #/servicecatalog                  → #/catalog/services
+ *   #/servicecatalog/items            → #/catalog/services
+ *   #/servicecatalog/fulfilment       → #/catalog/services?view=provisions
+ *   #/servicecatalog/categories       → #/catalog/services?view=categories
+ *   #/servicecatalog/<view>/<itemId>  → …?card=serviceitem:<itemId>
+ *   #/servicecatalog/<itemId>         → …?card=serviceitem:<itemId>
+ *
+ * The last one is what global search wrote: the id sat where this module read a
+ * view, so the list showed and nothing opened. Any query on the old address is
+ * carried, so a card already named there still opens.
+ */
+function legacyAddress(r, items) {
+  const OLD_VIEW = { items: 'items', fulfilment: 'provisions', provisions: 'provisions', categories: 'categories' };
+  const params = { ...(r.params || {}) };
+  const isItem = (id) => !!id && (items || []).some(i => i.id === id);
+  const view = OLD_VIEW[r.sub] || null;
+  if (view && view !== 'items') params.view = view;
+  const itemId = isItem(r.id) ? r.id : (!view && isItem(r.sub) ? r.sub : null);
+  if (itemId && !params.card) params.card = `serviceitem:${itemId}`;
+  return catalogHref('services', null, params);
+}
+
+/**
+ * The module that used to be here. It forwards and draws nothing of its own —
+ * replacing the address rather than pushing one, so the Back button does not
+ * land on a page whose only act is to bounce you forward again.
+ */
 export default function ServiceCatalog({ route }) {
+  const liveRoute = useRoute();
+  const r = route || liveRoute;
+  const items = useStore(s => s.serviceItems);
+  const target = legacyAddress(r, items);
+
+  useEffect(() => {
+    if (r.section === 'servicecatalog') window.location.replace(target);
+  }, [r.section, target]);
+
+  // Seen only if the browser refuses the redirect: say where it went.
+  return (
+    <div className="flex-1 flex items-center justify-center">
+      <EmptyState
+        icon={ShoppingCart}
+        title="The service catalog is now Services"
+        hint="It is the second menu of Products & Services."
+        action={<Button variant="solid" accent={ITEM_HUE} onClick={() => navigate('catalog', 'services')}>Open Services</Button>}
+      />
+    </div>
+  );
+}
+
+/* ==================================================================== *
+ * SERVICES — the page under the Products & Services menu
+ * ==================================================================== */
+
+export function ServicesPanel({ route, menu }) {
   const liveRoute = useRoute();
   const r = route || liveRoute;
 
@@ -404,38 +498,25 @@ export default function ServiceCatalog({ route }) {
   const items = useStore(s => s.serviceItems);
   const queues = useStore(s => s.queues);
   const subforms = useStore(s => s.subforms);
-  const knowledge = useStore(s => s.knowledge);
   const policies = useStore(s => s.approvalPolicies);
   const assetModels = useStore(s => s.assetModels);
   const assets = useStore(s => s.assets);
-  const currentUser = useStore(s => s.currentUser);
 
-  const [tab, setTab] = useState(r.sub === 'categories' ? 'categories' : 'items');
+  /* The view is in the address, so a reload or a shared link keeps it. It was
+   * local state: every refresh returned to Items. */
+  const view = VIEW_IDS.includes(r.params?.view) ? r.params.view : 'items';
+  const setView = useCallback((next) => {
+    navigate('catalog', 'services', null, next === 'items' ? undefined : { view: next });
+  }, []);
+
   const [query, setQuery] = useState('');
   // Multi-select, because "hardware or software" and "draft or internal" are
   // ordinary questions here and a single-select dropdown cannot express either.
   const [filters, setFilters] = useState({});
 
-  const [editingItem, setEditingItem] = useState(null);        // { item } | { item: null, categoryId }
+  const [creatingItem, setCreatingItem] = useState(null);       // { categoryId } — a new item's name and shelf
   const [editingCategory, setEditingCategory] = useState(null); // { category } | { category: null }
   const [confirming, setConfirming] = useState(null);           // { kind, record }
-
-  // Follow the route when the sidebar deep-links a tab, but keep the tab in
-  // local state so switching tabs here does not need to know the section name.
-  useEffect(() => {
-    if (r.sub === 'items' || r.sub === 'categories' || r.sub === 'fulfilment') setTab(r.sub);
-  }, [r.sub]);
-
-  // A deep link to one item opens its editor exactly once. The ref stops the
-  // editor re-opening every time the store emits while it is already open.
-  const openedRef = useRef(null);
-  useEffect(() => {
-    if (!r.id || openedRef.current === r.id) return;
-    const hit = (items || []).find(i => i.id === r.id);
-    if (!hit) return;
-    openedRef.current = r.id;
-    setEditingItem({ item: hit });
-  }, [r.id, items]);
 
   const list = items || [];
   const cats = categories || [];
@@ -446,7 +527,7 @@ export default function ServiceCatalog({ route }) {
     (item) => fulfilmentOf(item, subforms, assetModels, licences),
     [subforms, assetModels, licences],
   );
-  const itemsLens = tab !== 'categories';
+  const itemsView = view !== 'categories';
 
   const totals = useMemo(() => {
     const published = list.filter(i => i.status === 'published');
@@ -467,6 +548,7 @@ export default function ServiceCatalog({ route }) {
     const byAudience = optionCounts(list, audiencesOf);
     const byStatus = optionCounts(list, i => i.status || 'draft');
     const byFulfilment = optionCounts(list, i => resolve(i).kind);
+    const byApproval = optionCounts(list, approvalOf);
     return [
       {
         id: 'category', label: 'Category', icon: Folder,
@@ -492,6 +574,13 @@ export default function ServiceCatalog({ route }) {
           value: o.value, label: o.label, count: byStatus.get(o.value) || 0,
         })),
       },
+      {
+        id: 'approval', label: 'Approval', icon: Stamp,
+        options: [
+          { value: 'required', label: 'Needs approval', count: byApproval.get('required') || 0 },
+          { value: 'none', label: 'No approval', count: byApproval.get('none') || 0 },
+        ],
+      },
     ];
   }, [list, cats, resolve]);
 
@@ -501,6 +590,7 @@ export default function ServiceCatalog({ route }) {
     && passes(filters.fulfils, resolve(i).kind)
     && passes(filters.audience, audiencesOf(i))
     && passes(filters.status, i.status || 'draft')
+    && passes(filters.approval, approvalOf(i))
   )), [list, query, filters, resolve]);
 
   const shownCats = useMemo(
@@ -513,7 +603,7 @@ export default function ServiceCatalog({ route }) {
 
   const activeFilters = countActive(filters);
   const clearFilters = useCallback(() => { setFilters({}); setQuery(''); }, []);
-  const filtering = itemsLens && (!!query.trim() || activeFilters > 0);
+  const filtering = itemsView && (!!query.trim() || activeFilters > 0);
 
   /** How many orderable things actually hand something over. */
   const targeted = useMemo(
@@ -521,38 +611,28 @@ export default function ServiceCatalog({ route }) {
     [list, resolve],
   );
 
-  const lensItems = useMemo(() => LENSES.map(l => ({
-    ...l,
-    count: l.value === 'categories' ? cats.length : l.value === 'fulfilment' ? targeted : list.length,
-  })), [list.length, cats.length, targeted]);
+  /* THE TILES ARE THE FILTERS, SPELLED AS NUMBERS. Each one sets exactly the
+   * filter that makes the list show the count on its face, and lights while
+   * that is what the list is showing. They used to be buttons that did nothing. */
+  const only = (key, value) => (filters[key] || []).length === 1 && filters[key][0] === value;
+  const publishedOn = only('status', 'published') && !(filters.approval || []).length;
+  const approvalOn = only('status', 'published') && only('approval', 'required');
+  const showPublished = () => setFilters(f => (
+    publishedOn ? { ...f, status: [] } : { ...f, status: ['published'], approval: [] }
+  ));
+  const showApprovals = () => setFilters(f => (
+    approvalOn ? { ...f, status: [], approval: [] } : { ...f, status: ['published'], approval: ['required'] }
+  ));
 
   /* ---------- writes ---------- */
 
-  const saveItem = useCallback((draft) => {
-    const record = {
-      id: draft.id || uid('svc'),
-      categoryId: draft.categoryId,
-      name: draft.name.trim(),
-      shortDescription: draft.shortDescription.trim(),
-      description: draft.description.trim(),
-      icon: draft.icon || 'Package',
-      audience: draft.audience || 'internal',
-      subformId: draft.subformId || '',
-      knowledgeIds: draft.knowledgeIds || [],
-      approvalPolicyId: draft.approvalPolicyId || null,
-      fulfilmentQueueId: draft.fulfilmentQueueId || '',
-      price: hasCharge(draft.price) ? Number(draft.price) : null,
-      recurringPrice: hasCharge(draft.recurringPrice) ? Number(draft.recurringPrice) : null,
-      recurrence: hasCharge(draft.recurringPrice) ? (draft.recurrence || 'monthly') : null,
-      deliveryDays: Number.isFinite(Number(draft.deliveryDays)) ? Number(draft.deliveryDays) : 0,
-      assetModelId: draft.assetModelId || null,
-      popular: !!draft.popular,
-      status: draft.status || 'draft',
-    };
-    if (draft.id) patchIn('serviceItems', draft.id, record);
-    else addTo('serviceItems', record);
-    setEditingItem(null);
-  }, []);
+  /** A new item is a DRAFT with a name and a shelf. Everything else is edited on its card. */
+  const createItem = useCallback(({ name, categoryId }) => {
+    const record = { ...blankItem(categoryId, sortCategories(cats)), id: uid('svc'), name: name.trim() };
+    addTo('serviceItems', record);
+    setCreatingItem(null);
+    openCard('serviceitem', record.id);
+  }, [cats]);
 
   const saveCategory = useCallback((draft) => {
     const record = {
@@ -598,87 +678,59 @@ export default function ServiceCatalog({ route }) {
     setConfirming(null);
   }, []);
 
-  /**
-   * CREATE BESIDE ATTACH, the same as the help catalog. An admin writing a
-   * service item finds the "read this before you order" gap while writing it,
-   * so the atom is authored here as a TOP-LEVEL draft and referenced — never
-   * nested — which is what lets the same atom deflect on another item and be a
-   * lesson in a course tomorrow.
-   */
-  const createAtom = useCallback((title, audience) => {
-    const name = String(title || '').trim();
-    if (!name) return null;
-    const id = uid('kb');
-    addTo('knowledge', {
-      id,
-      title: name,
-      summary: 'No summary yet.',
-      format: 'article',
-      body: '<p></p>',
-      status: 'draft',
-      audience: audience || 'internal',
-      tags: [],
-      ownerId: currentUser?.id || null,
-      updatedAt: nowISO(),
-      views: 0,
-      helpfulYes: 0,
-      helpfulNo: 0,
-      objective: '',
-      minutes: 5,
-      prerequisiteIds: [],
-      check: [],
-    });
-    return id;
-  }, [currentUser]);
+  /** A category leads to its items: the Items view, narrowed to that shelf. */
+  const showCategoryItems = useCallback((categoryId) => {
+    setEditingCategory(null);
+    setQuery('');
+    setFilters({ category: [categoryId] });
+    setView('items');
+  }, [setView]);
 
   const bare = cats.length === 0 && list.length === 0;
+  const newItem = (categoryId) => setCreatingItem({ categoryId: categoryId || (filters.category || [])[0] || '' });
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
-      {/* The gradient lives on the module tile and on the single primary action
-          beside it — nowhere else on this screen. */}
+      {/* The same module as the tree next door — same tile, same title, same
+          menu — because it is one nav item now. What differs is the list. */}
       <ModuleHeader
-        icon={ShoppingCart}
+        icon={Package}
         module="catalog"
         accent={CATEGORY_HUE}
-        title="Service Catalog"
+        title="Products & Services"
         /* The subtitle always tells the truth about what is on screen: the
          * resting label when nothing narrows the list, "9 of 24 shown" when
          * something does. */
-        subtitle={tab === 'categories'
+        subtitle={view === 'categories'
           ? subsetLabel(
             shownCats.length,
             cats.length,
-            plural(cats.length, 'category', 'categories'),
+            plural(cats.length, 'service category', 'service categories'),
           )
-          : tab === 'fulfilment'
+          : view === 'provisions'
             ? subsetLabel(
               filtered.length,
               list.length,
-              `${targeted} of ${plural(list.length, 'item', 'items')} provision something`,
+              `${targeted} of ${plural(list.length, 'service', 'services')} provision something`,
             )
             : subsetLabel(
               filtered.length,
               list.length,
-              `${plural(list.length, 'orderable item', 'orderable items')} · ${totals.drafts} in draft`,
+              `${plural(list.length, 'orderable service', 'orderable services')} · ${totals.drafts} in draft`,
             )}
-        /* The lens is centred in row 1, between the module identity and the
-         * primary action, so it holds still while either of them changes width. */
-        nav={<LensBar items={lensItems} value={tab} onChange={setTab} inline />}
+        /* The centred control is the module's ONE menu — Products · Services ·
+         * Release. This page's own Items / Provisions / Categories switch is a
+         * way of drawing the list, so it sits in the filter row below. */
+        nav={menu}
         primary={
-          tab === 'categories'
+          view === 'categories'
             ? (
               <Button variant="grad" module="catalog" icon={Plus} onClick={() => setEditingCategory({ category: null })}>
                 New category
               </Button>
             )
             : (
-              <Button
-                variant="grad"
-                module="catalog"
-                icon={Plus}
-                onClick={() => setEditingItem({ item: null, categoryId: (filters.category || [])[0] || '' })}
-              >
+              <Button variant="grad" module="catalog" icon={Plus} onClick={() => newItem('')}>
                 New service item
               </Button>
             )
@@ -687,50 +739,52 @@ export default function ServiceCatalog({ route }) {
           <FilterBar
             accent={CATEGORY_HUE}
             /* The filters narrow the ITEM list, so they are offered only on the
-             * lenses they act on — a control that changes nothing on the screen
+             * views they act on — a control that changes nothing on the screen
              * in front of you is worse than no control. The search field is on
-             * every lens, which is why the band itself is never conditional. */
-            filters={itemsLens ? FILTER_DEFS : []}
+             * every view, which is why the band itself is never conditional. */
+            filters={itemsView ? FILTER_DEFS : []}
             value={filters}
             onChange={setFilters}
             onClearAll={clearFilters}
             search={
-              /* Names its own scope, so it can never be mistaken for the global
-               * field in the bar above. The scope moves with the lens. */
-              <ScopedSearch
-                value={query}
-                onChange={setQuery}
-                scope={tab === 'categories'
-                  ? plural(cats.length, 'category', 'categories')
-                  : plural(list.length, 'service item', 'service items')}
-                accent={CATEGORY_HUE}
-              />
+              <>
+                <ViewSwitcher inline items={VIEWS} value={view} onChange={setView} className="flex-shrink-0" />
+                {/* Names its own scope, so it can never be mistaken for the
+                    global field in the bar above. The scope moves with the view. */}
+                <ScopedSearch
+                  value={query}
+                  onChange={setQuery}
+                  scope={view === 'categories'
+                    ? plural(cats.length, 'service category', 'service categories')
+                    : plural(list.length, 'service item', 'service items')}
+                  accent={CATEGORY_HUE}
+                />
+              </>
             }
           />
         }
       />
 
       <PageBody width="max-w-6xl">
-        {/* Stats are CONTENT here, not chrome: money and sign-off load are what
-            an owner of this catalog is accountable for, and neither is a number
-            the lens above already carries. */}
-        {!bare && (
-          <div className="mb-3">
-            <div className="flex flex-wrap gap-2">
-              <Stat label="published items" value={totals.published} accent={ITEM_HUE} icon={BadgeCheck} />
-              <Stat label="need approval" value={totals.approvals} accent={totals.approvals ? APPROVAL_HUE : 'gray'} icon={Stamp} />
-              <Stat label="recurring / month" value={money(totals.monthly)} accent="lime" icon={Repeat} />
-            </div>
-            {/* One number over a catalog that prices some things monthly and
-                some annually only means something if the normalisation is
-                stated. */}
+        {!bare && itemsView && (
+          <div className="mb-3 flex flex-wrap gap-2">
+            <Stat label="published items" value={totals.published} accent={ITEM_HUE} icon={BadgeCheck}
+              active={publishedOn} onClick={showPublished} />
+            <Stat label="need approval" value={totals.approvals} accent={totals.approvals ? APPROVAL_HUE : 'gray'} icon={Stamp}
+              active={approvalOn} onClick={showApprovals} />
+            {/* A sum of money, not a count of rows — there is no list for it to
+                narrow, so it is a figure and not a button. One number over a
+                catalog that prices some things monthly and some annually only
+                means something if the normalisation is stated. */}
+            <Figure icon={Repeat} value={money(totals.monthly)} label="recurring a month"
+              title="Published items; an annual charge is divided by twelve" />
           </div>
         )}
 
         {bare ? (
           <EmptyState
             icon={ShoppingCart}
-            title="The service catalog is empty"
+            title="There are no services yet"
             hint="Start with a category; items live inside one."
             action={
               <Button variant="solid" accent={CATEGORY_HUE} icon={Plus} onClick={() => setEditingCategory({ category: null })}>
@@ -738,7 +792,7 @@ export default function ServiceCatalog({ route }) {
               </Button>
             }
           />
-        ) : tab === 'categories' ? (
+        ) : view === 'categories' ? (
           <CategoriesTab
             categories={shownCats}
             items={list}
@@ -746,19 +800,18 @@ export default function ServiceCatalog({ route }) {
             onEdit={(category) => setEditingCategory({ category })}
             onDelete={(category) => setConfirming({ kind: 'category', record: category })}
             onMove={moveCategory}
-            onNewItem={(categoryId) => setEditingItem({ item: null, categoryId })}
+            onNewItem={newItem}
             onNew={() => setEditingCategory({ category: null })}
           />
-        ) : tab === 'fulfilment' ? (
+        ) : view === 'provisions' ? (
           <FulfilmentTab
             groups={fulfilGroups}
             queues={queues}
             policies={policies}
             resolve={resolve}
             filtering={filtering}
-            onEdit={(item) => setEditingItem({ item })}
             onDelete={(item) => setConfirming({ kind: 'item', record: item })}
-            onNew={(categoryId) => setEditingItem({ item: null, categoryId })}
+            onNew={newItem}
             hasCategories={cats.length > 0}
           />
         ) : (
@@ -768,28 +821,19 @@ export default function ServiceCatalog({ route }) {
             policies={policies}
             resolve={resolve}
             filtering={filtering}
-            onEdit={(item) => setEditingItem({ item })}
             onDelete={(item) => setConfirming({ kind: 'item', record: item })}
-            onNew={(categoryId) => setEditingItem({ item: null, categoryId })}
+            onNew={newItem}
             hasCategories={cats.length > 0}
           />
         )}
       </PageBody>
 
-      {editingItem && (
-        <ItemEditor
-          key={editingItem.item?.id || 'new-item'}
-          item={editingItem.item}
-          initialCategoryId={editingItem.categoryId}
+      {creatingItem && (
+        <NewItemDialog
           categories={sortCategories(cats)}
-          queues={queues}
-          subforms={subforms}
-          knowledge={knowledge}
-          policies={policies}
-          assetModels={assetModels}
-          onCreateAtom={createAtom}
-          onClose={() => setEditingItem(null)}
-          onSave={saveItem}
+          initialCategoryId={creatingItem.categoryId}
+          onClose={() => setCreatingItem(null)}
+          onCreate={createItem}
         />
       )}
 
@@ -801,6 +845,7 @@ export default function ServiceCatalog({ route }) {
           items={list}
           onClose={() => setEditingCategory(null)}
           onSave={saveCategory}
+          onShowItems={showCategoryItems}
         />
       )}
 
@@ -813,6 +858,18 @@ export default function ServiceCatalog({ route }) {
         onConfirm={() => removeRecord(confirming)}
       />
     </div>
+  );
+}
+
+/** A figure that is only a figure — the look of a tile without being a button. */
+function Figure({ icon: Icon, value, label, title }) {
+  const { t } = useTheme();
+  return (
+    <span title={title} className={cx('flex items-center gap-2 px-3 py-2 rounded-xl border', t.bgCard, t.borderLight)}>
+      {Icon && <Icon size={ICON.base} className={cx('flex-shrink-0', t.textMuted)} />}
+      <span className={cx('text-sm font-semibold tabular-nums', t.text)}>{value}</span>
+      <span className={cx('text-xs', t.textMuted)}>{label}</span>
+    </span>
   );
 }
 
@@ -830,7 +887,7 @@ function cascadeNote(pending, items) {
  * ITEMS TAB
  * ==================================================================== */
 
-function ItemsTab({ groups, queues, policies, resolve, filtering, onEdit, onDelete, onNew, hasCategories }) {
+function ItemsTab({ groups, queues, policies, resolve, filtering, onDelete, onNew, hasCategories }) {
   return (
     <>
       {groups.length === 0 ? (
@@ -856,7 +913,6 @@ function ItemsTab({ groups, queues, policies, resolve, filtering, onEdit, onDele
               queues={queues}
               policies={policies}
               resolve={resolve}
-              onEdit={onEdit}
               onDelete={onDelete}
               onNew={onNew}
             />
@@ -871,7 +927,7 @@ function ItemsTab({ groups, queues, policies, resolve, filtering, onEdit, onDele
  * PROVISIONS TAB — the same items, shelved by what they hand over
  * ==================================================================== */
 
-function FulfilmentTab({ groups, queues, policies, resolve, filtering, onEdit, onDelete, onNew, hasCategories }) {
+function FulfilmentTab({ groups, queues, policies, resolve, filtering, onDelete, onNew, hasCategories }) {
   if (groups.length === 0) {
     return (
       <EmptyState
@@ -899,7 +955,6 @@ function FulfilmentTab({ groups, queues, policies, resolve, filtering, onEdit, o
           queues={queues}
           policies={policies}
           resolve={resolve}
-          onEdit={onEdit}
           onDelete={onDelete}
         />
       ))}
@@ -907,7 +962,7 @@ function FulfilmentTab({ groups, queues, policies, resolve, filtering, onEdit, o
   );
 }
 
-function FulfilmentGroup({ kind, items, queues, policies, resolve, onEdit, onDelete }) {
+function FulfilmentGroup({ kind, items, queues, policies, resolve, onDelete }) {
   const { t } = useTheme();
   // Distinct targets, not rows: two items can order the same laptop model.
   const targets = new Set(items.map(i => resolve(i).targetId).filter(Boolean));
@@ -933,7 +988,6 @@ function FulfilmentGroup({ kind, items, queues, policies, resolve, onEdit, onDel
             queues={queues}
             policies={policies}
             fulfilment={resolve(item)}
-            onEdit={onEdit}
             onDelete={onDelete}
           />
         ))}
@@ -942,7 +996,7 @@ function FulfilmentGroup({ kind, items, queues, policies, resolve, onEdit, onDel
   );
 }
 
-function CategoryGroup({ category, items, queues, policies, resolve, onEdit, onDelete, onNew }) {
+function CategoryGroup({ category, items, queues, policies, resolve, onDelete, onNew }) {
   const { t } = useTheme();
   const orphaned = category.id === UNCATEGORISED.id;
   const hue = orphaned ? 'red' : CATEGORY_HUE;
@@ -977,7 +1031,7 @@ function CategoryGroup({ category, items, queues, policies, resolve, onEdit, onD
 
       {orphaned && (
         <Banner accent="red" icon={AlertCircle} title="These items point at a category that does not exist" className="mb-2">
-          Open each one and pick a category, or delete it.
+          Open each one and move it to a category, or delete it.
         </Banner>
       )}
 
@@ -989,7 +1043,6 @@ function CategoryGroup({ category, items, queues, policies, resolve, onEdit, onD
             queues={queues}
             policies={policies}
             fulfilment={resolve(item)}
-            onEdit={onEdit}
             onDelete={onDelete}
           />
         ))}
@@ -998,7 +1051,12 @@ function CategoryGroup({ category, items, queues, policies, resolve, onEdit, onD
   );
 }
 
-function ServiceItemRow({ item, queues, policies, fulfilment, onEdit, onDelete }) {
+/**
+ * A row OPENS THE RECORD — `openCard('serviceitem', id)`, the same card from
+ * this list, from search and from anything else that names a service. The page
+ * no longer mounts a modal of its own, so the open card is in the address.
+ */
+function ServiceItemRow({ item, queues, policies, fulfilment, onDelete }) {
   const { t } = useTheme();
   const Glyph = iconFor(item.icon);
   const aud = audienceMeta(item.audience);
@@ -1013,22 +1071,15 @@ function ServiceItemRow({ item, queues, policies, fulfilment, onEdit, onDelete }
       icon={Glyph}
       title={item.name || item.id}
       subtitle={item.shortDescription || 'No short description.'}
-      onClick={() => onEdit(item)}
+      onClick={() => openCard('serviceitem', item.id)}
       meta={<StatusPill status={item.status || 'draft'} />}
       actions={
-        <>
-          <IconButton
-            icon={Pencil}
-            label="Edit this item"
-            onClick={(ev) => { ev.stopPropagation(); onEdit(item); }}
-          />
-          <IconButton
-            icon={Trash2}
-            label="Delete this item"
-            accent="red"
-            onClick={(ev) => { ev.stopPropagation(); onDelete(item); }}
-          />
-        </>
+        <IconButton
+          icon={Trash2}
+          label="Delete this item"
+          accent="red"
+          onClick={(ev) => { ev.stopPropagation(); onDelete(item); }}
+        />
       }
     >
       <div className="flex items-center gap-1.5 flex-wrap mt-1">
@@ -1234,10 +1285,11 @@ function CategoryRow({ category, held, reorderable, first, last, onEdit, onDelet
 }
 
 /* ==================================================================== *
- * ITEM EDITOR
+ * NEW SERVICE ITEM
  *
- * One modal covering the whole ServiceItem shape, sectioned as the five
- * questions an admin actually has to answer.
+ * Two answers make the record real: what it is called and which shelf it sits
+ * on. It is created as a DRAFT — nobody can order it — and its card opens at
+ * once, where everything else about it is read and edited in place.
  * ==================================================================== */
 
 function blankItem(categoryId, categories) {
@@ -1251,680 +1303,567 @@ function blankItem(categoryId, categories) {
     audience: 'internal',
     subformId: '',
     knowledgeIds: [],
-    approvalPolicyId: '',
+    approvalPolicyId: null,
     fulfilmentQueueId: '',
     price: null,
     recurringPrice: null,
     recurrence: null,
     deliveryDays: 3,
-    assetModelId: '',
+    assetModelId: null,
     popular: false,
     status: 'draft',
   };
 }
 
-function ItemEditor({
-  item, initialCategoryId, categories, queues, subforms, knowledge, policies,
-  assetModels, onCreateAtom, onClose, onSave,
-}) {
+function NewItemDialog({ categories, initialCategoryId, onClose, onCreate }) {
   const { t } = useTheme();
-  // Every text field is coerced to a string on the way in. A record authored
-  // elsewhere may be missing a field the editor calls .trim() on, and an editor
-  // that throws on a half-written record is worse than one that shows it blank.
-  const [draft, setDraft] = useState(() => (
-    item
-      ? {
-        ...blankItem(item.categoryId, categories),
-        ...item,
-        name: item.name || '',
-        shortDescription: item.shortDescription || '',
-        description: item.description || '',
-        icon: item.icon || 'Package',
-        audience: item.audience || 'internal',
-        status: item.status || 'draft',
-        knowledgeIds: [...(item.knowledgeIds || [])],
-        approvalPolicyId: item.approvalPolicyId || '',
-        assetModelId: item.assetModelId || '',
-        subformId: item.subformId || '',
-        fulfilmentQueueId: item.fulfilmentQueueId || '',
-      }
-      : blankItem(initialCategoryId, categories)
-  ));
-
-  const patch = useCallback((p) => setDraft(d => ({ ...d, ...p })), []);
-
-  const ready = draft.name.trim().length > 0 && !!draft.categoryId;
-  const footerNote = !draft.name.trim()
-    ? 'A name is required.'
-    : !draft.categoryId
-      ? 'Pick a category.'
-      : commercialLine(draft);
+  const [name, setName] = useState('');
+  const [categoryId, setCategoryId] = useState(initialCategoryId || categories[0]?.id || '');
+  const ready = name.trim().length > 0 && !!categoryId;
+  const submit = () => { if (ready) onCreate({ name, categoryId }); };
 
   return (
     <Modal
       open
       onClose={onClose}
       accent={ITEM_HUE}
-      icon={iconFor(draft.icon)}
-      size="modalLg"
-      title={item ? draft.name || 'Service item' : 'New service item'}
+      icon={Package}
+      size="modalMd"
+      title="New service item"
       footer={
         <>
-          <span className={cx('text-xs', t.textMuted)}>{footerNote}</span>
+          <span className={cx('text-xs', t.textMuted)}>
+            {!name.trim() ? 'A name is required.' : !categoryId ? 'Pick a category.' : 'Created as a draft. Its card opens next.'}
+          </span>
           <div className="flex gap-2">
             <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button variant="solid" accent={ITEM_HUE} disabled={!ready} onClick={() => ready && onSave(draft)}>
-              {item ? 'Save item' : 'Create item'}
-            </Button>
+            <Button variant="solid" accent={ITEM_HUE} icon={Plus} disabled={!ready} onClick={submit}>Create item</Button>
           </div>
         </>
       }
     >
-      <div className="space-y-3">
-        <EditorBasics draft={draft} onPatch={patch} categories={categories} />
-        <EditorCommercials draft={draft} onPatch={patch} />
-        <EditorFulfilment draft={draft} onPatch={patch} queues={queues} policies={policies} />
-        <EditorRequestForm draft={draft} onPatch={patch} subforms={subforms} queues={queues} />
-        <EditorKnowledge draft={draft} onPatch={patch} knowledge={knowledge} onCreateAtom={onCreateAtom} />
-        <EditorProvisions draft={draft} onPatch={patch} assetModels={assetModels} />
+      <div className="space-y-4">
+        <Field label="Name" required>
+          <Input
+            autoFocus
+            accent={ITEM_HUE}
+            value={name}
+            placeholder="e.g. New laptop"
+            onChange={(ev) => setName(ev.target.value)}
+            onKeyDown={(ev) => { if (ev.key === 'Enter') { ev.preventDefault(); submit(); } }}
+          />
+        </Field>
+        <Field label="Category" required hint={categories.length ? undefined : 'No categories exist yet — create one first.'}>
+          <Select
+            accent={CATEGORY_HUE}
+            value={categoryId}
+            onChange={(ev) => setCategoryId(ev.target.value)}
+            placeholder="Choose a category…"
+            options={categories.map(c => ({ value: c.id, label: c.name }))}
+          />
+        </Field>
       </div>
     </Modal>
   );
 }
 
-/* ------------------------------------------------------------------ *
- * 1 — what is it
- * ------------------------------------------------------------------ */
+/* ==================================================================== *
+ * THE SERVICE ITEM IS A POP-UP CARD — `openCard('serviceitem', id)`
+ *
+ * It was an edit form: six panels of inputs, the request form fourth and the
+ * knowledge fifth, and neither of them a link. An admin opening "New laptop"
+ * to see what it asks and what it tells people had to read a select box.
+ *
+ * It is READ-FIRST now, in the ticket card's anatomy — a tinted header, a strip
+ * of state and the pills that change it, stacked blocks, one decision in the
+ * footer — and it leads with WHAT IS ATTACHED, in the order the model says it:
+ *
+ *   the request form          the one thing without which nobody can order it
+ *   before you order          the knowledge atoms a requester should read first
+ *   who fulfils it            the queue, and the approval policy if there is one
+ *   what it hands over        the asset model or licence that ordering provisions
+ *   price and delivery        the sentence the portal will print
+ *   what the requester reads  name, descriptions, icon
+ *
+ * Every record it names is a row that opens that record's card over this page:
+ * the form, each atom, the queue, the policy, the licence. Nothing navigates.
+ *
+ * EDITING IS IN PLACE AND WRITES AT ONCE. There is no draft and no Save: a pill
+ * changes one property, a block's Edit turns its sentence into its fields, and
+ * each change lands in the store as it is made — which is also what closes the
+ * old fault where an atom written from an unsaved editor outlived the Cancel as
+ * an orphan. A link made here is made.
+ *
+ * NEVER A SILENT DEFAULT. Two fallbacks in this domain are load-bearing and both
+ * are stated on the card rather than assumed: an item with no approval policy
+ * is fulfilled without sign-off, and an item with no queue lands in General.
+ * ==================================================================== */
 
-function EditorBasics({ draft, onPatch, categories }) {
-  return (
-    <Panel
-      icon={iconFor(draft.icon)}
-      accent={ITEM_HUE}
-      title="What it is"
-    >
-      <div className={cx(DENSITY.cardPad, 'space-y-3')}>
-        <Field label="Name" required>
-          <Input
-            autoFocus
-            accent={ITEM_HUE}
-            value={draft.name}
-            placeholder="e.g. New laptop"
-            onChange={(ev) => onPatch({ name: ev.target.value })}
-          />
-        </Field>
-
-        <Field label="Short description" hint="One line, shown on the catalog card.">
-          <Input
-            accent={ITEM_HUE}
-            value={draft.shortDescription}
-            placeholder="e.g. A standard-issue machine, configured and shipped to you"
-            onChange={(ev) => onPatch({ shortDescription: ev.target.value })}
-          />
-        </Field>
-
-        <Field label="Full description" hint="Shown on the request screen, under the name.">
-          <Textarea
-            accent={ITEM_HUE}
-            rows={3}
-            value={draft.description}
-            placeholder="What is included, what is not, and anything the requester should decide before starting."
-            onChange={(ev) => onPatch({ description: ev.target.value })}
-          />
-        </Field>
-
-        <Field label="Icon">
-          <TileGroup
-            value={draft.icon}
-            onChange={(value) => onPatch({ icon: value })}
-            options={iconOptions(draft.icon, ITEM_HUE)}
-            columns={6}
-          />
-        </Field>
-
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Category" required hint={categories.length ? undefined : 'No categories exist yet.'}>
-            <Select
-              accent={CATEGORY_HUE}
-              value={draft.categoryId}
-              onChange={(ev) => onPatch({ categoryId: ev.target.value })}
-              placeholder="Choose a category…"
-              options={categories.map(c => ({ value: c.id, label: c.name }))}
-            />
-          </Field>
-          <Field label="Status">
-            <TileGroup
-              value={draft.status}
-              onChange={(value) => onPatch({ status: value })}
-              options={STATUS_TILES}
-              columns={2}
-            />
-          </Field>
-        </div>
-
-        <Field label="Audience" hint="Decides which portal shows it.">
-          <TileGroup
-            value={draft.audience}
-            onChange={(value) => onPatch({ audience: value })}
-            options={AUDIENCE_TILES}
-            columns={3}
-          />
-        </Field>
-
-        <Toggle
-          checked={!!draft.popular}
-          onChange={(value) => onPatch({ popular: value })}
-          accent="amber"
-          label="Feature this in the portal’s popular row"
-        />
-      </div>
-    </Panel>
-  );
+export function ServiceItemCard({ id, onClose }) {
+  const items = useStore(s => s.serviceItems);
+  const item = (items || []).find(i => i.id === id) || null;
+  if (!item) return <CardMissing kind="serviceitem" id={id} />;
+  return <ServiceItemRecord item={item} onClose={onClose} />;
 }
 
-/* ------------------------------------------------------------------ *
- * 2 — what it costs
- * ------------------------------------------------------------------ */
-
-function EditorCommercials({ draft, onPatch }) {
+function ServiceItemRecord({ item, onClose }) {
   const { t } = useTheme();
-  const recurring = hasCharge(draft.recurringPrice);
+  const categories = useStore(s => s.serviceCategories);
+  const queues = useStore(s => s.queues);
+  const subforms = useStore(s => s.subforms);
+  const policies = useStore(s => s.approvalPolicies);
+  const assetModels = useStore(s => s.assetModels);
+  const assets = useStore(s => s.assets);
+  const [editing, setEditing] = useState(null);     // 'price' | 'details' | null — one block open at a time
+
+  const patch = (fields) => patchIn('serviceItems', item.id, fields);
+  const cats = sortCategories(categories || []);
+  const category = cats.find(c => c.id === item.categoryId) || null;
+  const aud = audienceMeta(item.audience);
+  const queue = (queues || []).find(q => q.id === item.fulfilmentQueueId) || null;
+  const general = (queues || []).find(q => q.id === Q.GENERAL);
+  const policy = item.approvalPolicyId
+    ? (policies || []).find(p => p.id === item.approvalPolicyId) || null
+    : null;
+  const intake = (subforms || []).find(s => s.id === item.subformId) || null;
+  const licences = (assets || []).filter(a => a.kind === 'software');
+  const fulfilment = fulfilmentOf(item, subforms, assetModels, licences);
+  const published = item.status === 'published';
+  const Glyph = iconFor(item.icon);
+
+  /**
+   * When no policy is chosen, check whether one WOULD have matched on this
+   * item's price. The suggestion is offered, never applied — a threshold policy
+   * silently attaching itself is exactly the behaviour this card refuses.
+   */
+  const wouldMatch = !item.approvalPolicyId && hasCharge(item.price)
+    ? matchingPolicies(policies, { answers: { amount: Number(item.price) } })
+    : [];
+
+  const toggleEdit = (block) => setEditing(now => (now === block ? null : block));
+  const editButton = (block, label) => (
+    <Button
+      variant={editing === block ? 'solid' : 'outline'} accent={ITEM_HUE} size="sm"
+      icon={editing === block ? Check : Pencil}
+      onClick={() => toggleEdit(block)}
+    >
+      {editing === block ? 'Done' : label}
+    </Button>
+  );
 
   return (
-    <Panel
-      icon={Coins}
-      accent="lime"
-      title="Commercials"
+    <Modal
+      record
+      open
+      onClose={onClose}
+      accent={ITEM_HUE}
+      size="modalXl"
+      icon={Glyph}
+      title={item.name || 'Untitled service item'}
+      /* The condensed top: which shelf, what it costs, how long it takes —
+         what identifies the item, in the header that stays on screen. */
+      subtitle={[category ? category.name : 'Uncategorised', pricePhrase(item), deliveryPhrase(item.deliveryDays)].join(' · ')}
+      bodyClassName="p-0"
+      footer={
+        <>
+          <span className={cx('text-xs min-w-0 truncate', t.textMuted)}>
+            {published
+              ? (item.subformId ? LIVE_FOR[aud.value] : 'Published, but nobody can order it — it has no request form')
+              : 'Draft — nobody can order it'}
+          </span>
+          <div className="flex gap-2 flex-shrink-0">
+            <Button variant="outline" onClick={onClose}>Close</Button>
+            {/* ONE DECISION IN THE FOOTER: is it on offer or not. */}
+            {published ? (
+              <Button variant="outline" accent={ITEM_HUE} icon={EyeOff} onClick={() => patch({ status: 'draft' })}>
+                Unpublish
+              </Button>
+            ) : (
+              <Button variant="grad" module="catalog" icon={BadgeCheck} onClick={() => patch({ status: 'published' })}>
+                Publish
+              </Button>
+            )}
+          </div>
+        </>
+      }
     >
-      <div className={cx(DENSITY.cardPad, 'space-y-3')}>
-        <div className="grid grid-cols-3 gap-3">
-          <Field label="One-off price" hint="Leave blank when there is no up-front charge.">
-            <Input
-              accent="lime"
-              type="number"
-              min="0"
-              value={draft.price ?? ''}
-              placeholder="0"
-              onChange={(ev) => onPatch({ price: numberOrNull(ev.target.value) })}
-            />
-          </Field>
-          <Field label="Recurring price">
-            <Input
-              accent="lime"
-              type="number"
-              min="0"
-              value={draft.recurringPrice ?? ''}
-              placeholder="0"
-              onChange={(ev) => {
-                const value = numberOrNull(ev.target.value);
-                onPatch({
-                  recurringPrice: value,
-                  recurrence: value == null ? null : (draft.recurrence || 'monthly'),
-                });
-              }}
-            />
-          </Field>
-          <Field label="Recurrence" hint={recurring ? undefined : 'Set a recurring price first.'}>
-            <Select
-              accent="lime"
-              value={draft.recurrence || ''}
-              disabled={!recurring}
-              onChange={(ev) => onPatch({ recurrence: ev.target.value || null })}
-              placeholder="No recurring charge"
-              options={RECURRENCE_OPTIONS}
-            />
-          </Field>
+      {/* ---------- 1 · WHERE IT STANDS ---------- */}
+      <div className={cx('px-5 py-2.5 border-b space-y-2', t.border, t.bgSubtle)}>
+        <div className="flex items-center gap-2 flex-wrap">
+          <StatusPill status={item.status || 'draft'} />
+          <Chip accent={aud.hue} icon={aud.icon}>{aud.label}</Chip>
+          {category
+            ? <Chip accent={CATEGORY_HUE} icon={iconFor(category.icon)}>{category.name}</Chip>
+            : <Chip accent="red" icon={AlertCircle}>No category</Chip>}
+          {item.popular && <Chip accent="amber" icon={Star}>Popular</Chip>}
+          {item.grantsAccess && <Chip accent="slate" icon={KeyRound}>Grants access</Chip>}
+          {!item.subformId && <Chip accent="amber" icon={AlertCircle}>Cannot be ordered yet</Chip>}
+          <span className={cx('ml-auto text-sm font-medium tabular-nums', t.text)}>{priceCompact(item)}</span>
         </div>
 
-        <Field label="Delivery" hint="Working days. Zero means same day.">
-          <div className="w-32">
-            <Input
-              accent="lime"
-              type="number"
-              min="0"
-              value={draft.deliveryDays ?? 0}
-              onChange={(ev) => onPatch({ deliveryDays: numberOrZero(ev.target.value) })}
-            />
-          </div>
-        </Field>
+        {/* Each pill names what it CHANGES; the value is on the row above. */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <TilePicker
+            label="Audience"
+            pillLabel="Change audience"
+            icon={Users}
+            value={item.audience || 'internal'}
+            onChange={(v) => patch({ audience: v })}
+            columns={3}
+            accent={ITEM_HUE}
+            width="w-80"
+            options={AUDIENCE_TILES}
+          />
+          <TilePicker
+            label="Category"
+            pillLabel="Move category"
+            icon={Folder}
+            value={item.categoryId}
+            onChange={(v) => patch({ categoryId: v })}
+            columns={2}
+            accent={CATEGORY_HUE}
+            width="w-80"
+            options={cats.map(c => ({ value: c.id, label: c.name, icon: iconFor(c.icon), accent: CATEGORY_HUE }))}
+          />
+          <Button variant="outline" size="sm" icon={Star} onClick={() => patch({ popular: !item.popular })}>
+            {item.popular ? 'Stop featuring' : 'Feature in the portal'}
+          </Button>
+        </div>
 
-        {/* The sentence the requester will actually read, assembled from the
-            three fields above so an author never has to imagine it. */}
-        <Card className={cx(DENSITY.cardPad, 'flex items-center gap-3')}>
-          <IconTile icon={Clock} accent="lime" size="sm" />
-          <div className="min-w-0">
-            <GroupLabel>The portal will say</GroupLabel>
-            <p className={cx('text-sm mt-0.5', t.text)}>{commercialLine(draft)}</p>
-          </div>
-        </Card>
+        <p className={cx('text-sm', item.shortDescription ? t.textSecondary : t.textMuted)}>
+          {item.shortDescription || 'No short description yet.'}
+        </p>
       </div>
-    </Panel>
+
+      {/* ---------- 2 · WHAT IT ASKS ---------- */}
+      <AtomBlock
+        variant="card"
+        kind="form"
+        single
+        title="Request form"
+        ids={item.subformId ? [item.subformId] : []}
+        ownerName={item.name}
+        audience={item.audience || 'internal'}
+        raises="service_request"
+        emptyTitle="No request form. Without one, nobody can order this."
+        onAttach={(formId) => patch({ subformId: formId })}
+        onDetach={() => patch({ subformId: '' })}
+      />
+
+      {/* ---------- 3 · WHAT TO READ FIRST ---------- */}
+      <AtomBlock
+        variant="card"
+        kind="knowledge"
+        title="Before you order"
+        ids={item.knowledgeIds || []}
+        ownerName={item.name}
+        audience={item.audience || 'internal'}
+        emptyTitle="Nothing to read first."
+        onAttach={(kbId) => patchIn('serviceItems', item.id, (cur) => (
+          (cur.knowledgeIds || []).includes(kbId) ? {} : { knowledgeIds: [...(cur.knowledgeIds || []), kbId] }
+        ))}
+        onDetach={(kbId) => patchIn('serviceItems', item.id, (cur) => ({
+          knowledgeIds: (cur.knowledgeIds || []).filter(x => x !== kbId),
+        }))}
+      />
+
+      {/* ---------- 4 · WHO FULFILS IT ---------- */}
+      <div className={cx('px-5 py-4 border-b space-y-3', t.border)}>
+        <BlockHead
+          label="Fulfilment"
+          note={policy ? 'Signed off, then delivered' : 'Delivered as soon as it is requested'}
+          action={
+            <div className="flex items-center gap-2">
+              <OptionPicker
+                label="Fulfilment queue"
+                pillLabel={item.fulfilmentQueueId ? 'Change queue' : 'Choose a queue'}
+                icon={Inbox}
+                value={item.fulfilmentQueueId || ''}
+                onChange={(v) => patch({ fulfilmentQueueId: v })}
+                options={(queues || []).map(q => ({ value: q.id, label: q.name, hint: q.description || q.inbox || '' }))}
+              />
+              <OptionPicker
+                label="Approval policy"
+                pillLabel={item.approvalPolicyId ? 'Change approval' : 'Require approval'}
+                icon={Stamp}
+                value={item.approvalPolicyId || ''}
+                onChange={(v) => patch({ approvalPolicyId: v || null })}
+                none={{ label: 'No approval', hint: 'Fulfil as soon as it is requested' }}
+                options={(policies || []).map(p => ({ value: p.id, label: p.name, hint: p.description || '' }))}
+              />
+            </div>
+          }
+        />
+
+        <div className={cx('rounded-xl border divide-y px-2', t.bgCard, t.borderLight, t.divideSoft)}>
+          {queue ? (
+            <LinkRow
+              kind="queue" id={queue.id} icon={Inbox} accent={queue.hue || QUEUE_HUE}
+              title={queue.name}
+              subtitle={queue.description || 'The team that owns delivering this'}
+              meta={<Chip accent={queue.hue || QUEUE_HUE} icon={Inbox}>Fulfilment queue</Chip>}
+            />
+          ) : item.fulfilmentQueueId ? (
+            <LinkRow missing icon={AlertCircle} title="That queue no longer exists"
+              subtitle={`This item points at ${item.fulfilmentQueueId}. Choose a real queue.`} />
+          ) : (
+            <LinkRow icon={Inbox} accent="amber" title="No queue owns this yet"
+              subtitle={`Orders land in ${labelOf(general, 'General')} until a queue is chosen.`} />
+          )}
+
+          {policy ? (
+            <LinkRow
+              kind="policy" id={policy.id} icon={Stamp} accent={APPROVAL_HUE}
+              title={policy.name}
+              subtitle={`Applies when ${summarize(policy.appliesWhen)} · ${plural((policy.stages || []).length, 'stage', 'stages')}`}
+              meta={<Chip accent={APPROVAL_HUE} icon={Stamp}>Approval policy</Chip>}
+            />
+          ) : item.approvalPolicyId ? (
+            <LinkRow missing icon={AlertCircle} title="That approval policy no longer exists"
+              subtitle={`This item points at ${item.approvalPolicyId}. Choose a real policy, or none.`} />
+          ) : (
+            <LinkRow icon={Stamp} accent="blue" title="No sign-off"
+              subtitle="This is fulfilled as soon as it is requested." />
+          )}
+        </div>
+
+        {wouldMatch.length > 0 && (
+          <Banner accent="amber" icon={AlertCircle} title="A policy exists that matches this price">
+            <span className="flex items-center gap-2 flex-wrap mt-1">
+              {wouldMatch.slice(0, 3).map(p => (
+                <Button key={p.id} variant="soft" accent={APPROVAL_HUE} size="xs" icon={Stamp}
+                  onClick={() => patch({ approvalPolicyId: p.id })}>
+                  {`Use ${p.name}`}
+                </Button>
+              ))}
+            </span>
+          </Banner>
+        )}
+      </div>
+
+      {/* ---------- 5 · WHAT IT HANDS OVER ---------- */}
+      <div className={cx('px-5 py-4 border-b space-y-3', t.border)}>
+        <BlockHead
+          label="Provisions"
+          note={fulfilment.kind === 'none'
+            ? 'Ordering this creates no asset record'
+            : intake?.fulfils ? 'Declared by the request form' : 'Declared on this item'}
+          action={
+            <OptionPicker
+              label="Asset model"
+              pillLabel={item.assetModelId ? 'Change model' : 'Set a model'}
+              icon={Server}
+              value={item.assetModelId || ''}
+              onChange={(v) => patch({ assetModelId: v || null })}
+              none={{ label: 'No model', hint: 'Ordering this creates no asset record' }}
+              options={(assetModels || []).map(m => ({ value: m.id, label: modelLabel(m), hint: m.category || '' }))}
+            />
+          }
+        />
+        {fulfilment.kind === 'none' ? (
+          <p className={cx('text-sm', t.textMuted)}>
+            Nothing to provision — a service request all the same.
+          </p>
+        ) : (
+          <div className={cx('rounded-xl border divide-y px-2', t.bgCard, t.borderLight, t.divideSoft)}>
+            {fulfilment.missing ? (
+              <LinkRow missing icon={AlertCircle} title="Target not found"
+                subtitle={`${fulfilment.targetId} is not in the assets list.`} />
+            ) : fulfilment.kind === 'software' ? (
+              <LinkRow
+                kind="asset" id={fulfilment.licence.id} icon={Key} accent={LICENCE_HUE}
+                title={licenceLabel(fulfilment.licence)}
+                subtitle="Ordering provisions a seat on this licence"
+                meta={seatLabel(seatPosition(fulfilment.licence))
+                  ? <Chip accent={seatAccent(seatPosition(fulfilment.licence))} icon={Users}>{seatLabel(seatPosition(fulfilment.licence))}</Chip>
+                  : null}
+              />
+            ) : (
+              <LinkRow
+                icon={Monitor} accent={ASSET_HUE}
+                title={modelLabel(fulfilment.model)}
+                subtitle={[
+                  'Ordering creates a unit of this model',
+                  hasCharge(fulfilment.model.defaults?.cost) ? `list ${money(fulfilment.model.defaults.cost)}` : null,
+                ].filter(Boolean).join(' · ')}
+                meta={fulfilment.model.category ? <Chip accent={ASSET_HUE} icon={Package}>{fulfilment.model.category}</Chip> : null}
+              />
+            )}
+          </div>
+        )}
+        {intake?.fulfils && item.assetModelId && intake.fulfils.modelId !== item.assetModelId && (
+          <p className={cx('text-[11px]', t.textMuted)}>
+            The request form names its own target, and the form is what the portal reads. The model set on this item is a fallback.
+          </p>
+        )}
+      </div>
+
+      {/* ---------- 6 · PRICE AND DELIVERY ---------- */}
+      <div className={cx('@container px-5 py-4 border-b space-y-3', t.border)}>
+        <BlockHead label="Price and delivery" note="What the portal will say" action={editButton('price', 'Edit price')} />
+        <p className={cx('text-sm', t.text)}>{commercialLine(item)}</p>
+        {editing === 'price' && <PriceFields item={item} onPatch={patch} />}
+      </div>
+
+      {/* ---------- 7 · WHAT THE REQUESTER READS ---------- */}
+      <div className="px-5 py-4 space-y-3">
+        <BlockHead label="What the requester reads" note="Shown on the request screen, under the name" action={editButton('details', 'Edit details')} />
+        {editing === 'details' ? (
+          <DetailFields item={item} onPatch={patch} />
+        ) : (
+          <p className={cx('text-sm leading-relaxed whitespace-pre-wrap', item.description ? t.textSecondary : t.textMuted)}>
+            {item.description || 'No full description yet.'}
+          </p>
+        )}
+      </div>
+    </Modal>
   );
 }
 
-function numberOrNull(raw) {
+/**
+ * A pill that names what it changes and opens a list of the records to choose
+ * from — a queue, a policy, a model. The in-card picker, so choosing a record
+ * is never a second dialog over the card. `none` adds the explicit empty choice,
+ * because "no approval" is a decision and has to be sayable.
+ */
+function OptionPicker({ label, pillLabel, icon, value, options, onChange, none }) {
+  const [open, setOpen] = useState(false);
+  const pick = (v) => { onChange(v); setOpen(false); };
+  return (
+    <div className="relative">
+      <FilterPill icon={icon} label={pillLabel} active={!!value} open={open} onClick={() => setOpen(o => !o)} />
+      <Menu open={open} onClose={() => setOpen(false)} align="right" width="w-72">
+        <MenuLabel>{label}</MenuLabel>
+        <div className="max-h-64 overflow-auto">
+          {none && <MenuItem label={none.label} hint={none.hint} selected={!value} accent={ITEM_HUE} onClick={() => pick('')} />}
+          {options.map(o => (
+            <MenuItem key={o.value} label={o.label} hint={o.hint} selected={value === o.value} accent={ITEM_HUE} onClick={() => pick(o.value)} />
+          ))}
+        </div>
+      </Menu>
+    </div>
+  );
+}
+
+/**
+ * A field that writes as you type. No Save button exists on the card, so a value
+ * that waited for one would be lost to a press outside the card; this one is in
+ * the store the moment it changes. `required` is the exception that proves it:
+ * an empty name is never written, and the field puts the old one back on blur.
+ */
+function LiveField({ value, onCommit, required, multiline, ...rest }) {
+  const [draft, setDraft] = useState(value ?? '');
+  const focused = useRef(false);
+  // Follow the record when something else changes it — but never while typing.
+  useEffect(() => { if (!focused.current) setDraft(value ?? ''); }, [value]);
+
+  const change = (ev) => {
+    const next = ev.target.value;
+    setDraft(next);
+    if (!required || String(next).trim()) onCommit(next);
+  };
+  const props = {
+    ...rest,
+    value: draft,
+    onChange: change,
+    onFocus: () => { focused.current = true; },
+    onBlur: () => {
+      focused.current = false;
+      if (required && !String(draft).trim()) setDraft(value ?? '');
+    },
+  };
+  return multiline ? <Textarea {...props} /> : <Input {...props} />;
+}
+
+function PriceFields({ item, onPatch }) {
+  const recurring = hasCharge(item.recurringPrice);
+  return (
+    <div className="grid grid-cols-2 @lg:grid-cols-4 gap-3">
+      <Field label="One-off price" hint="Blank when there is no up-front charge.">
+        <LiveField
+          accent="lime" type="number" min="0" placeholder="0"
+          value={item.price ?? ''}
+          onCommit={(raw) => onPatch({ price: positiveOrNull(raw) })}
+        />
+      </Field>
+      <Field label="Recurring price">
+        <LiveField
+          accent="lime" type="number" min="0" placeholder="0"
+          value={item.recurringPrice ?? ''}
+          onCommit={(raw) => {
+            const value = positiveOrNull(raw);
+            onPatch({ recurringPrice: value, recurrence: value == null ? null : (item.recurrence || 'monthly') });
+          }}
+        />
+      </Field>
+      <Field label="Recurrence" hint={recurring ? undefined : 'Set a recurring price first.'}>
+        <Select
+          accent="lime"
+          value={item.recurrence || ''}
+          disabled={!recurring}
+          onChange={(ev) => onPatch({ recurrence: ev.target.value || null })}
+          placeholder="No recurring charge"
+          options={RECURRENCE_OPTIONS}
+        />
+      </Field>
+      <Field label="Delivery" hint="Working days. Zero means same day.">
+        <LiveField
+          accent="lime" type="number" min="0"
+          value={item.deliveryDays ?? 0}
+          onCommit={(raw) => onPatch({ deliveryDays: numberOrZero(raw) })}
+        />
+      </Field>
+    </div>
+  );
+}
+
+function DetailFields({ item, onPatch }) {
+  return (
+    <div className="space-y-3">
+      <Field label="Name" required>
+        <LiveField
+          autoFocus required accent={ITEM_HUE} placeholder="e.g. New laptop"
+          value={item.name || ''}
+          onCommit={(name) => onPatch({ name })}
+        />
+      </Field>
+      <Field label="Short description" hint="One line, shown on the catalog card.">
+        <LiveField
+          accent={ITEM_HUE} placeholder="e.g. A standard-issue machine, configured and shipped to you"
+          value={item.shortDescription || ''}
+          onCommit={(shortDescription) => onPatch({ shortDescription })}
+        />
+      </Field>
+      <Field label="Full description" hint="Shown on the request screen, under the name.">
+        <LiveField
+          multiline rows={3} accent={ITEM_HUE}
+          placeholder="What is included, what is not, and anything the requester should decide before starting."
+          value={item.description || ''}
+          onCommit={(description) => onPatch({ description })}
+        />
+      </Field>
+      <Field label="Icon">
+        <TileGroup
+          value={item.icon || 'Package'}
+          onChange={(icon) => onPatch({ icon })}
+          options={iconOptions(item.icon, ITEM_HUE)}
+          columns={8}
+        />
+      </Field>
+    </div>
+  );
+}
+
+/** A charge, or nothing. Zero and blank are both "no charge", stored as null. */
+function positiveOrNull(raw) {
   if (raw === '' || raw == null) return null;
   const n = Number(raw);
-  return Number.isFinite(n) ? n : null;
+  return Number.isFinite(n) && n > 0 ? n : null;
 }
 
 function numberOrZero(raw) {
   const n = Number(raw);
   return Number.isFinite(n) && n > 0 ? n : 0;
-}
-
-/* ------------------------------------------------------------------ *
- * 3 — who fulfils it, and what has to be signed off
- * ------------------------------------------------------------------ */
-
-function EditorFulfilment({ draft, onPatch, queues, policies }) {
-  const { t } = useTheme();
-  const queue = (queues || []).find(q => q.id === draft.fulfilmentQueueId);
-  const general = (queues || []).find(q => q.id === Q.GENERAL);
-  const policy = draft.approvalPolicyId
-    ? (policies || []).find(p => p.id === draft.approvalPolicyId)
-    : null;
-
-  /**
-   * When no policy is chosen, check whether one WOULD have matched on this
-   * item's price. The suggestion is offered, never applied — a threshold policy
-   * silently attaching itself is exactly the behaviour this screen refuses.
-   */
-  const wouldMatch = !draft.approvalPolicyId && hasCharge(draft.price)
-    ? matchingPolicies(policies, { answers: { amount: Number(draft.price) } })
-    : [];
-
-  return (
-    <Panel
-      icon={Inbox}
-      accent={QUEUE_HUE}
-      title="Fulfilment"
-    >
-      <div className={cx(DENSITY.cardPad, 'space-y-3')}>
-        <Field label="Fulfilment queue" hint="The team that owns delivering this.">
-          <Select
-            accent={QUEUE_HUE}
-            value={draft.fulfilmentQueueId}
-            onChange={(ev) => onPatch({ fulfilmentQueueId: ev.target.value })}
-            placeholder="Choose a queue…"
-            options={(queues || []).map(q => ({ value: q.id, label: q.name }))}
-          />
-        </Field>
-
-        {queue ? (
-          <div className="flex items-center gap-2 flex-wrap">
-            <Chip accent={queue.hue || QUEUE_HUE} icon={Inbox}>{queue.name}</Chip>
-            <span className={cx('text-xs', t.textMuted)}>{queue.description || queue.inbox || ''}</span>
-          </div>
-        ) : (
-          <Banner accent="amber" icon={AlertCircle} title="No queue owns this yet">
-            Orders land in <strong className={t.text}>{labelOf(general, 'General')}</strong> until a queue is chosen.
-          </Banner>
-        )}
-
-        <Divider />
-
-        <Field label="Approval policy">
-          <Select
-            accent={APPROVAL_HUE}
-            value={draft.approvalPolicyId}
-            onChange={(ev) => onPatch({ approvalPolicyId: ev.target.value })}
-            placeholder="No approval — fulfil immediately"
-            options={(policies || []).map(p => ({ value: p.id, label: p.name }))}
-          />
-        </Field>
-
-        {draft.approvalPolicyId && !policy && (
-          <Banner accent="red" icon={AlertCircle} title="That policy no longer exists">
-            This item points at <strong className={t.text}>{draft.approvalPolicyId}</strong>, which is not in the
-            policy list. Pick a real policy, or clear the field.
-          </Banner>
-        )}
-
-        {policy && <PolicyExplainer policy={policy} />}
-
-        {!draft.approvalPolicyId && (
-          <Banner accent="blue" icon={Stamp} title="No sign-off — this is fulfilled as soon as it is requested" />
-        )}
-
-        {wouldMatch.length > 0 && (
-          <Banner accent="amber" icon={AlertCircle} title="A policy exists that matches this price">
-            <ChipGroup
-              accent={APPROVAL_HUE}
-              icon={Stamp}
-              max={3}
-              items={wouldMatch}
-              render={(p) => p.name}
-            />
-          </Banner>
-        )}
-      </div>
-    </Panel>
-  );
-}
-
-/**
- * The policy, in plain language: when it applies (summarize() over the same
- * condition tree the rules engine evaluates) and who decides, stage by stage.
- * An admin should never have to open Business Rules to know what they just
- * attached.
- */
-function PolicyExplainer({ policy }) {
-  const { t } = useTheme();
-  const stages = policy.stages || [];
-
-  return (
-    <Card className={cx(DENSITY.cardPad, 'space-y-3')}>
-      <div className="flex items-start gap-3">
-        <IconTile icon={Stamp} accent={APPROVAL_HUE} size="sm" />
-        <div className="min-w-0">
-          <p className={cx('text-sm font-medium', t.text)}>{policy.name}</p>
-          {policy.description && <p className={cx('text-xs mt-0.5', t.textSecondary)}>{policy.description}</p>}
-        </div>
-      </div>
-
-      <div>
-        <GroupLabel>Applies when</GroupLabel>
-        <p className={cx('text-xs mt-1', t.textSecondary)}>{summarize(policy.appliesWhen)}</p>
-      </div>
-
-      <div>
-        <GroupLabel>{plural(stages.length, 'stage', 'stages')}, in order</GroupLabel>
-        {stages.length === 0 ? (
-          <p className={cx('text-xs mt-1', t.textSecondary)}>
-            This policy has no stages, so it approves the moment it starts.
-          </p>
-        ) : (
-          <ol className="mt-1.5 space-y-1.5">
-            {stages.map((stage, i) => (
-              <li key={stage.id || i} className="flex items-start gap-2">
-                <span className={cx('text-[10px] font-semibold tabular-nums mt-0.5 w-4 flex-shrink-0', t.textMuted)}>
-                  {i + 1}
-                </span>
-                <span className="min-w-0">
-                  <span className={cx('text-xs font-medium block', t.text)}>{stage.name || `Stage ${i + 1}`}</span>
-                  <span className={cx('text-[11px] block', t.textMuted)}>{stageRuleLabel(stage)}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </div>
-
-      <p className={cx('text-[11px]', t.textMuted)}>
-        {(policy.onReject || 'stop') === 'stop'
-          ? 'Any rejection stops the request.'
-          : 'A rejection is recorded but the request continues.'}
-      </p>
-    </Card>
-  );
-}
-
-function stageRuleLabel(stage) {
-  const meta = STAGE_RULES.find(r => r.rule === (stage.rule || 'all'));
-  const base = meta
-    ? (stage.rule === 'quorum' ? `${stage.quorum || 1} of the approvers must approve` : meta.label)
-    : 'Everyone must approve';
-  const due = Number(stage.dueInHours);
-  return Number.isFinite(due) && due > 0 ? `${base} · due in ${plural(due, 'hour', 'hours')}` : base;
-}
-
-/* ------------------------------------------------------------------ *
- * 4 — what we ask for
- * ------------------------------------------------------------------ */
-
-function EditorRequestForm({ draft, onPatch, subforms, queues }) {
-  const { t } = useTheme();
-  const subform = (subforms || []).find(s => s.id === draft.subformId);
-  const routed = subform?.routing?.queueId
-    ? (queues || []).find(q => q.id === subform.routing.queueId)
-    : null;
-  const general = (queues || []).find(q => q.id === Q.GENERAL);
-
-  return (
-    <Panel
-      icon={FileQuestion}
-      accent={FORM_HUE}
-      title="Request form"
-    >
-      <div className={cx(DENSITY.cardPad, 'space-y-3')}>
-        <Field label="Intake" hint="Built in Forms.">
-          <Select
-            accent={FORM_HUE}
-            value={draft.subformId}
-            onChange={(ev) => onPatch({ subformId: ev.target.value })}
-            placeholder="No request form"
-            options={(subforms || []).map(s => ({
-              value: s.id,
-              label: `${s.name} · ${plural((s.fields || []).length, 'field', 'fields')}`,
-            }))}
-          />
-        </Field>
-
-        {draft.subformId && !subform && (
-          <Banner accent="red" icon={AlertCircle} title="That form no longer exists">
-            This item points at <strong className={t.text}>{draft.subformId}</strong>, which is not in the form list.
-            Pick a real intake, or clear the field.
-          </Banner>
-        )}
-
-        {subform && (
-          <Card className={cx(DENSITY.cardPad, 'flex items-start gap-3')}>
-            <IconTile icon={FileQuestion} accent={FORM_HUE} size="sm" />
-            <div className="flex-1 min-w-0">
-              <p className={cx('text-sm font-medium truncate', t.text)}>{subform.name}</p>
-              <p className={cx('text-xs', t.textSecondary)}>
-                {subform.description || 'No description on the form.'}
-              </p>
-              <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
-                <span className={cx('text-xs tabular-nums', t.textMuted)}>
-                  {plural((subform.fields || []).length, 'field', 'fields')}
-                </span>
-                {routed ? (
-                  <Chip accent={routed.hue || QUEUE_HUE} icon={Inbox} title={`Questions route to ${routed.name}`}>
-                    {routed.name}
-                  </Chip>
-                ) : (
-                  <Chip accent="amber" icon={AlertCircle} title="No routing rule on this form">
-                    {labelOf(general, 'General')} (unrouted)
-                  </Chip>
-                )}
-                <ChipGroup
-                  accent={FORM_HUE}
-                  icon={Layers}
-                  max={3}
-                  items={(subform.fields || []).filter(f => f.required)}
-                  render={(f) => f.label}
-                  empty={<Chip accent="gray">No required fields</Chip>}
-                />
-              </div>
-            </div>
-          </Card>
-        )}
-
-        {!draft.subformId && (
-          <Banner accent="amber" icon={AlertCircle} title="Without a form, nobody can order this">
-            Attach an intake built in Forms.
-          </Banner>
-        )}
-      </div>
-    </Panel>
-  );
-}
-
-/* ------------------------------------------------------------------ *
- * 5a — what to read first
- * ------------------------------------------------------------------ */
-
-function EditorKnowledge({ draft, onPatch, knowledge, onCreateAtom }) {
-  const { t } = useTheme();
-  const [newTitle, setNewTitle] = useState('');
-
-  const attached = (draft.knowledgeIds || []).map(id => ({
-    id,
-    record: (knowledge || []).find(k => k.id === id) || null,
-  }));
-  const attachedIds = new Set(draft.knowledgeIds || []);
-  const available = (knowledge || []).filter(k => !attachedIds.has(k.id));
-
-  const link = (id) => {
-    if (!id || attachedIds.has(id)) return;
-    onPatch({ knowledgeIds: [...(draft.knowledgeIds || []), id] });
-  };
-
-  const detach = (id) => {
-    onPatch({ knowledgeIds: (draft.knowledgeIds || []).filter(x => x !== id) });
-  };
-
-  const createAndLink = () => {
-    const id = onCreateAtom(newTitle, draft.audience);
-    if (!id) return;
-    setNewTitle('');
-    link(id);
-  };
-
-  return (
-    <Panel
-      icon={BookOpen}
-      accent={KB_HUE}
-      title="Before you order"
-    >
-      <div className={cx(DENSITY.cardPad, 'space-y-3')}>
-        {attached.length === 0 ? (
-          <p className={cx('text-xs', t.textMuted)}>Nothing attached.</p>
-        ) : (
-          <div className={cx('rounded-xl border divide-y', t.borderLight, t.divideSoft)}>
-            {attached.map(({ id, record }) => (
-              <KnowledgeRow key={id} id={id} record={record} onDetach={() => detach(id)} />
-            ))}
-          </div>
-        )}
-
-        <div className="flex items-end gap-2 flex-wrap">
-          <Field label="Attach an atom that exists" className="flex-1 min-w-[16rem]">
-            {/* An action select: it never holds a value, it performs the link
-                and snaps back to the placeholder. */}
-            <Select
-              accent={KB_HUE}
-              value=""
-              onChange={(ev) => link(ev.target.value)}
-              placeholder={available.length ? 'Choose an article or guide…' : 'Everything is already attached'}
-              options={available.map(k => ({ value: k.id, label: `${k.title} · ${statusMeta(k.status).label}` }))}
-            />
-          </Field>
-        </div>
-
-        <Divider />
-
-        <div className="flex items-end gap-2 flex-wrap">
-          <Field
-            label="Or write the missing one now"
-            hint="Created as a draft in Knowledge and linked here."
-            className="flex-1 min-w-[16rem]"
-          >
-            <Input
-              accent={KB_HUE}
-              value={newTitle}
-              placeholder={`e.g. What ships with a ${draft.name || 'new order'}`}
-              onChange={(ev) => setNewTitle(ev.target.value)}
-              onKeyDown={(ev) => { if (ev.key === 'Enter') { ev.preventDefault(); createAndLink(); } }}
-            />
-          </Field>
-          <Button
-            variant="soft"
-            accent={KB_HUE}
-            icon={Plus}
-            disabled={!newTitle.trim()}
-            onClick={createAndLink}
-          >
-            Create draft
-          </Button>
-        </div>
-      </div>
-    </Panel>
-  );
-}
-
-function KnowledgeRow({ id, record, onDetach }) {
-  const { t, a } = useTheme();
-  const guide = record?.format === 'guide';
-  const hue = record ? (guide ? GUIDE_HUE : KB_HUE) : 'red';
-  const Glyph = record ? (guide ? LayoutGrid : BookOpen) : AlertCircle;
-
-  return (
-    <div className={cx('flex items-center gap-3', DENSITY.rowPad)}>
-      <Glyph size={ICON.base} className={cx(a(hue).fg, 'flex-shrink-0')} />
-      <div className="flex-1 min-w-0">
-        <p className={cx('text-sm truncate', t.text)}>{record ? record.title : id}</p>
-        {record?.summary && <p className={cx('text-xs truncate', t.textMuted)}>{record.summary}</p>}
-      </div>
-      {record
-        ? <StatusPill status={record.status || 'draft'} />
-        : <Chip accent="red" icon={AlertCircle}>Atom not found</Chip>}
-      <IconButton icon={X} label="Detach from this item" onClick={onDetach} />
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ *
- * 5b — what ordering provisions
- * ------------------------------------------------------------------ */
-
-function EditorProvisions({ draft, onPatch, assetModels }) {
-  const { t } = useTheme();
-  const model = (assetModels || []).find(m => m.id === draft.assetModelId);
-
-  return (
-    <Panel
-      icon={Server}
-      accent={ASSET_HUE}
-      title="Provisions"
-    >
-      <div className={cx(DENSITY.cardPad, 'space-y-3')}>
-        <Field label="Asset model" hint="Optional.">
-          <Select
-            accent={ASSET_HUE}
-            value={draft.assetModelId}
-            onChange={(ev) => onPatch({ assetModelId: ev.target.value })}
-            placeholder="Ordering this creates no asset record"
-            options={(assetModels || []).map(m => ({
-              value: m.id,
-              label: `${m.manufacturer ? m.manufacturer + ' ' : ''}${m.name}`,
-            }))}
-          />
-        </Field>
-
-        {draft.assetModelId && !model && (
-          <Banner accent="red" icon={AlertCircle} title="That model no longer exists">
-            This item points at <strong className={t.text}>{draft.assetModelId}</strong>, which is not in the asset
-            model list. Pick a real model, or clear the field.
-          </Banner>
-        )}
-
-        {model && (
-          <Card className={cx(DENSITY.cardPad, 'flex items-start gap-3')}>
-            <IconTile icon={Server} accent={ASSET_HUE} size="sm" />
-            <div className="flex-1 min-w-0">
-              <p className={cx('text-sm font-medium truncate', t.text)}>
-                {model.manufacturer ? `${model.manufacturer} ${model.name}` : model.name}
-              </p>
-              <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
-                {model.category && <Chip accent={ASSET_HUE} icon={Package}>{model.category}</Chip>}
-                {hasCharge(model.defaults?.cost) && (
-                  <span className={cx('text-xs tabular-nums', t.textMuted)}>
-                    list {money(model.defaults.cost)}
-                    {hasCharge(draft.price) && Number(draft.price) !== Number(model.defaults.cost)
-                      ? ` · this item charges ${money(draft.price)}`
-                      : ''}
-                  </span>
-                )}
-              </div>
-            </div>
-          </Card>
-        )}
-      </div>
-    </Panel>
-  );
 }
 
 /* ==================================================================== *
@@ -1942,8 +1881,9 @@ function blankCategory(categories) {
   };
 }
 
-function CategoryEditor({ category, categories, items, onClose, onSave }) {
-  const { t } = useTheme();
+function CategoryEditor({ category, categories, items, onClose, onSave, onShowItems }) {
+  const { t, a } = useTheme();
+  const chip = a(ITEM_HUE);
   const [draft, setDraft] = useState(() => (
     category
       ? {
@@ -1985,9 +1925,44 @@ function CategoryEditor({ category, categories, items, onClose, onSave }) {
       }
     >
       <div className="space-y-4">
+        {/* WHAT IS ON THIS SHELF, FIRST — and each one opens. A category used to
+            lead nowhere: its row opened this form, and the item names inside it
+            were chips that did nothing. */}
+        {category && (
+          <Card className={cx(DENSITY.cardPad, 'space-y-2')}>
+            <div className="flex items-center gap-2">
+              <GroupLabel>{plural(held.length, 'item on this shelf', 'items on this shelf')}</GroupLabel>
+              <span className="flex-1" />
+              {held.length > 0 && (
+                <Button variant="soft" accent={ITEM_HUE} size="xs" icon={ShoppingCart} onClick={() => onShowItems(category.id)}>
+                  Show them in the list
+                </Button>
+              )}
+            </div>
+            {held.length === 0 ? (
+              <span className={cx('text-xs', t.textMuted)}>Nothing here yet.</span>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {held.map(i => (
+                  <button
+                    key={i.id}
+                    onClick={() => { onClose(); openCard('serviceitem', i.id); }}
+                    title={`Open ${i.name || i.id}`}
+                    className={cx('inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium max-w-full',
+                      chip.soft, chip.softHover, chip.fgOnSoft)}
+                  >
+                    <ShoppingCart size={ICON.xs} className="flex-shrink-0" />
+                    <span className="truncate">{i.name || i.id}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </Card>
+        )}
+
         <Field label="Name" required>
           <Input
-            autoFocus
+            autoFocus={!category}
             accent={CATEGORY_HUE}
             value={draft.name}
             placeholder="e.g. Hardware"
@@ -2014,7 +1989,7 @@ function CategoryEditor({ category, categories, items, onClose, onSave }) {
           />
         </Field>
 
-        <Field label="Audience" hint="A category hidden from customers hides regardless of what its items say.">
+        <Field label="Audience" hint="A category that is not External is hidden from the customer portal, whatever its items say.">
           <TileGroup
             value={draft.audience}
             onChange={(value) => patch({ audience: value })}
@@ -2034,20 +2009,6 @@ function CategoryEditor({ category, categories, items, onClose, onSave }) {
             />
           </div>
         </Field>
-
-        {category && (
-          <Card className={cx(DENSITY.cardPad, 'space-y-2')}>
-            <GroupLabel>{plural(held.length, 'item on this shelf', 'items on this shelf')}</GroupLabel>
-            <ChipGroup
-              accent={ITEM_HUE}
-              icon={ShoppingCart}
-              max={6}
-              items={held}
-              render={(i) => i.name || i.id}
-              empty={<span className={cx('text-xs', t.textMuted)}>Nothing here yet.</span>}
-            />
-          </Card>
-        )}
       </div>
     </Modal>
   );
