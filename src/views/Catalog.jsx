@@ -18,6 +18,7 @@ import { useStore, setCollection, uid } from '@/store/store.js';
 import { useRoute, useCard, navigate, openCard } from '@/lib/router.js';
 import { useMultiCompany, ownRecords } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
+import { PersonLink } from '@/components/PersonLink.jsx';
 import {
   AtomBlock, KnowledgeAtomRow, FormAtomRow, AssetLinkRow, BlockHead, TilePicker,
 } from '@/catalog/atoms.jsx';
@@ -1155,7 +1156,9 @@ function BranchDetail({
               <span className={cx('flex items-center gap-2 px-3 py-2 rounded-xl border', t.bgCard, t.borderLight)}>
                 <Avatar name={owner.name} size="sm" />
                 <span className={cx('text-xs', t.textMuted)}>owner</span>
-                <span className={cx('text-sm', owned.from ? t.textMuted : t.text)}>{owner.name}</span>
+                {/* A person is a record like any other the pane names: the name
+                    opens their card over this page (Phil, 2026-11-28). */}
+                <PersonLink id={owned.id} className="text-sm" />
                 {owned.from && <span className={cx('text-xs', t.textMuted)}>via {owned.from.name}</span>}
               </span>
             )}
@@ -1477,7 +1480,7 @@ function CatalogNodeCard({ node, catalog, onClose }) {
                 {owned.from ? `Owner, via ${owned.from.name}` : 'Owner'}
               </span>
               <Avatar name={owner.name} size="md" />
-              <span className={cx('text-xs', t.textSecondary)}>{owner.name}</span>
+              <PersonLink id={owned.id} className="text-xs" />
             </span>
           )}
         </div>
@@ -2531,8 +2534,14 @@ function ChildNodeCard({ org, product, entry, rows, heldVersion, releaseVersion,
                   a(ev.kind === 'modified' ? 'amber' : ev.kind === 'updated' ? 'emerald' : 'slate').rail)} />
                 <div className="min-w-0 flex-1">
                   <p className={cx('text-sm font-medium', t.text)}>{ev.title}</p>
+                  {/* WHO, as well as when. Every stamp behind these events already
+                      stored the person's id; the row printed the date and left the
+                      name out, on a block whose own promise is that this stays
+                      answerable after that person has left. */}
                   <p className={cx('text-xs', t.textMuted)}>
-                    {[ev.at ? stampDate(ev.at) : null, ev.detail].filter(Boolean).join(' · ')}
+                    {ev.at ? stampDate(ev.at) : null}
+                    {ev.byId && <>{ev.at ? ' · ' : ''}by <PersonLink id={ev.byId} className="text-xs" /></>}
+                    {ev.detail ? `${ev.at || ev.byId ? ' · ' : ''}${ev.detail}` : null}
                   </p>
                 </div>
                 {ev.running && <Chip accent="amber">{ev.running}</Chip>}
@@ -2608,7 +2617,10 @@ function FieldLine({ f, node, knowledge, subforms, onRevert, conflictNote, merge
         {conflictNote && <p className={cx('text-[11px]', t.textSecondary)}>{conflictNote}</p>}
         {mergeNote && <p className={cx('text-[11px]', t.textSecondary)}>{mergeNote}</p>}
         {stored && f.stamp && (
-          <p className={cx('text-[11px]', t.textMuted)}>{`Overridden ${stampDate(f.stamp.at)}`}</p>
+          <p className={cx('text-[11px]', t.textMuted)}>
+            {`Overridden ${stampDate(f.stamp.at)}`}
+            {f.stamp.byId && <> by <PersonLink id={f.stamp.byId} className="text-[11px]" /></>}
+          </p>
         )}
       </div>
       {onRevert && (
@@ -2924,7 +2936,13 @@ function ReleaseView({ product, organizations, childNodes, currentUser, rows, to
         icon={Upload}
         accent="amber"
         title={`${product.name} v${releaseVersion}`}
-        subtitle={`Published ${stampDate(product.publishedAt)} · ${eligible.length} of ${children.length} companies have shared Catalog & config`}
+        subtitle={
+          <>
+            {`Published ${stampDate(product.publishedAt)}`}
+            {product.publishedById && <> by <PersonLink id={product.publishedById} className="text-sm" /></>}
+            {` · ${eligible.length} of ${children.length} companies have shared Catalog & config`}
+          </>
+        }
         action={
           <Button
             variant="grad" module="catalog" icon={Upload}
