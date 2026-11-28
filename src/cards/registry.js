@@ -76,7 +76,7 @@ export const CARD_KINDS = {
   rule:        { file: view.rules,       name: 'RuleCard',        collection: 'rules',            noun: 'rule',            title: r => r.name },
   policy:      { file: view.rules,       name: 'PolicyCard',      collection: 'approvalPolicies', noun: 'approval policy', title: r => r.name },
   sla:         { file: view.rules,       name: 'SlaCard',         collection: 'slaPolicies',      noun: 'SLA',             title: r => r.name },
-  run:         { file: view.automations, name: 'RunCard',         collection: 'automationRuns',   noun: 'automation run',  title: r => r.id },
+  run:         { file: view.automations, name: 'RunCard',         collection: 'automationRuns',   noun: 'automation run',  title: r => `Run ${String(r.id).replace(/^run-/, '')}` },
   company:     { file: view.companies,   name: 'CompanyCard',     collection: 'organizations',    noun: 'company',         title: r => r.name },
   proposal:    { file: view.proposals,   name: 'ProposalCard',    collection: 'proposals',        noun: 'proposal',        title: r => r.key || r.id },
 };

@@ -59,6 +59,9 @@ export const EXTRA_PROBES = {
   'rules:rule':           { list: '#/rules',               path: ['Rules', 'Escalate VIP customers on arrival'] },
   'rules:policy':         { list: '#/rules',               path: ['Approval policies', 'Spend over $500'] },
   'rules:sla':            { list: '#/rules',               path: ['SLA', 'Enterprise — 24×7'] },
+  'automations:run':      { list: '#/automations',         path: ['TKT-4805 created'] },
+  'portal:request':       { list: '#/portal',              path: ['My requests', 'Cannot sign in to the reporting console'] },
+  'portal:course':        { list: '#/portal',              path: ['Academy', 'Change management at Northwind'] },
 };
 
 /** Granted by Phil. Never add one without his say-so. */

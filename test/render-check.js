@@ -193,7 +193,7 @@ const ROUTES = [
   ['#/library/forms', '38 request forms'],
   ['#/library/forms?card=form:sf-report-signin', 'As a requester sees it'],
   ['#/library/forms?card=portalform:form-employee-help', 'What a visitor meets'],
-  ['#/catalog/services', 'Products & Services'],
+  ['#/catalog/services', 'New laptop'],
   ['#/rules',       'Business Rules'],
   ['#/automations', 'Automations'],
   ['#/assets',      'Assets'],
