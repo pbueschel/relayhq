@@ -589,16 +589,87 @@
    "id": "projects.edit.task-notes",
    "module": "projects",
    "kind": "edit",
-   "name": "Edit a task's notes in place",
+   "name": "Open a task's notes for editing, in place",
    "start": "#/projects",
    "path": [
     "Retire legacy API keys",
     "Edit notes"
    ],
    "clicks": 2,
-   "expect_text": "Save notes",
+   "expect_text": "Type / at the start of a line",
    "lands_in": "card",
-   "hold_ms": 120
+   "hold_ms": 120,
+   "eval": "({ save: [...document.querySelectorAll('[role=dialog] button')].some(b => b.innerText.trim() === 'Save note') })",
+   "notes": "The shared NoteField, with this module's slash commands on it. Save note and Cancel appear once the text differs."
+  },
+  {
+   "id": "projects.note.saved",
+   "module": "projects",
+   "kind": "edit",
+   "name": "A note is typed and saved with the button — reopen the card and it is there",
+   "start": "#/projects",
+   "path": [
+    "Retire legacy API keys",
+    "Edit notes",
+    "type: Rotate the keys first.",
+    "Save note",
+    "Close",
+    "Retire legacy API keys"
+   ],
+   "clicks": 5,
+   "expect_text": "Rotate the keys first.",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "requires": [
+    "typing"
+   ],
+   "eval": "(() => { const d = document.querySelector('[role=dialog]'); const raw = localStorage.getItem('relayhq.demo.v1') || ''; let stored = 'nothing was written, so nothing was persisted'; if (raw) { try { stored = JSON.parse(raw).state.tasks.find(t => t.id === 'tsk-crm-05').description; } catch (e) { stored = 'unreadable'; } } return { hash: location.hash, editorOpen: !!(d && d.querySelector('textarea')), inCard: d ? /Rotate the keys first|NEVER SAVED|half a sentence/.test(d.innerText) : null, stored }; })()",
+   "notes": "MUTATES. Three clicks to save; the last two close the card and open it again to prove the text is the record's. eval.stored is what the browser persisted."
+  },
+  {
+   "id": "projects.note.unsaved",
+   "module": "projects",
+   "kind": "edit",
+   "name": "A note is typed and the card closed without saving — it is NOT stored",
+   "start": "#/projects",
+   "path": [
+    "Retire legacy API keys",
+    "Edit notes",
+    "type: THIS WAS NEVER SAVED",
+    "Close",
+    "Retire legacy API keys"
+   ],
+   "clicks": 4,
+   "expect_text": "Nine integrations still authenticate",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "requires": [
+    "typing"
+   ],
+   "eval": "(() => { const d = document.querySelector('[role=dialog]'); const raw = localStorage.getItem('relayhq.demo.v1') || ''; let stored = 'nothing was written, so nothing was persisted'; if (raw) { try { stored = JSON.parse(raw).state.tasks.find(t => t.id === 'tsk-crm-05').description; } catch (e) { stored = 'unreadable'; } } return { hash: location.hash, editorOpen: !!(d && d.querySelector('textarea')), inCard: d ? /Rotate the keys first|NEVER SAVED|half a sentence/.test(d.innerText) : null, stored }; })()",
+   "notes": "eval.inCard must be false and eval.stored must not carry the typed text."
+  },
+  {
+   "id": "projects.note.cancel",
+   "module": "projects",
+   "kind": "edit",
+   "name": "A note is typed and cancelled — nothing is stored and the rendered notes are back",
+   "start": "#/projects",
+   "path": [
+    "Retire legacy API keys",
+    "Edit notes",
+    "type: half a sentence",
+    "Cancel"
+   ],
+   "clicks": 3,
+   "expect_text": "Edit notes",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "requires": [
+    "typing"
+   ],
+   "eval": "(() => { const d = document.querySelector('[role=dialog]'); const raw = localStorage.getItem('relayhq.demo.v1') || ''; let stored = 'nothing was written, so nothing was persisted'; if (raw) { try { stored = JSON.parse(raw).state.tasks.find(t => t.id === 'tsk-crm-05').description; } catch (e) { stored = 'unreadable'; } } return { hash: location.hash, editorOpen: !!(d && d.querySelector('textarea')), inCard: d ? /Rotate the keys first|NEVER SAVED|half a sentence/.test(d.innerText) : null, stored }; })()",
+   "notes": "Edit notes is on screen only while the notes are being read. eval.editorOpen must be false."
   },
   {
    "id": "projects.edit.task-status",
@@ -632,8 +703,26 @@
    "expect_text": "Priya Raman",
    "lands_in": "card",
    "hold_ms": 120,
-   "eval": "({ menuStillOpen: !!document.querySelector('[role=dialog] [role=menu]') })",
-   "notes": "MUTATES."
+   "eval": "({ menuStillOpen: !!document.querySelector('[role=dialog] [role=menu]'), stillNamesEmma: /Emma Williams/.test(document.querySelector('[role=dialog]').innerText) })",
+   "notes": "MUTATES. The name beside Assigned is a person link and must follow the reassign at once — this path caught it naming the previous person."
+  },
+  {
+   "id": "projects.person.after-reassign",
+   "module": "projects",
+   "kind": "record",
+   "name": "After a reassign the link opens the NEW person",
+   "start": "#/projects",
+   "path": [
+    "Retire legacy API keys",
+    "Reassign",
+    "Priya Raman",
+    "Priya Raman"
+   ],
+   "clicks": 4,
+   "lands_in": "card",
+   "hold_ms": 120,
+   "eval": "({ hash: location.hash, pageBeneath: location.hash.split('?')[0], dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "notes": "MUTATES. Address must be #/projects?card=person:usr-priya, not usr-emma. Four clicks because it reassigns first."
   },
   {
    "id": "projects.edit.task-fact",
@@ -1038,17 +1127,24 @@
    "id": "projects.edit.project-description",
    "module": "projects",
    "kind": "edit",
-   "name": "Edit a project's description in place",
+   "name": "Edit a project's description in place, and save it with the button",
    "start": "#/projects",
    "path": [
-    "Mobile App Release 4.2",
-    "Project settings",
-    "Edit description"
+    "aria:Open Chicago Office Move",
+    "Edit description",
+    "type: Lobby signage last.",
+    "Save note"
    ],
    "clicks": 3,
-   "expect_text": "Save description",
+   "expect_text": "Lobby signage last.",
    "lands_in": "card",
-   "hold_ms": 120
+   "hold_ms": 120,
+   "requires": [
+    "typing",
+    "scroll"
+   ],
+   "eval": "({ editorOpen: !!document.querySelector('[role=dialog] textarea') })",
+   "notes": "MUTATES. The same NoteField as a task's notes. Three clicks from the landing through the project heading under All."
   },
   {
    "id": "projects.edit.project-fact",
@@ -1293,6 +1389,73 @@
    "hold_ms": 120,
    "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
    "notes": "Opens the company card over this page — or says it is not built yet, until Companies lands. It never navigates."
+  },
+  {
+   "id": "projects.person.assignee",
+   "module": "projects",
+   "kind": "record",
+   "name": "A task's assignee, from its card",
+   "start": "#/projects",
+   "path": [
+    "Retire legacy API keys",
+    "Emma Williams"
+   ],
+   "clicks": 2,
+   "lands_in": "card",
+   "hold_ms": 120,
+   "eval": "({ hash: location.hash, pageBeneath: location.hash.split('?')[0], dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "notes": "Address must be #/projects?card=person:usr-emma with the page beneath still #/projects. The person card itself arrives with the Users branch; until then the frame says so."
+  },
+  {
+   "id": "projects.person.list-row",
+   "module": "projects",
+   "kind": "record",
+   "name": "A task's assignee, from its row in the list",
+   "start": "#/projects",
+   "path": [
+    "Emma"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "eval": "({ hash: location.hash, pageBeneath: location.hash.split('?')[0], dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "notes": "The name in the Assignee column is the link; the chevron beside it is still the picker. Address must be #/projects?card=person:usr-emma."
+  },
+  {
+   "id": "projects.person.project-owner",
+   "module": "projects",
+   "kind": "record",
+   "name": "A project's owner, from the project heading under All",
+   "start": "#/projects",
+   "path": [
+    "Linda Martinez"
+   ],
+   "clicks": 1,
+   "lands_in": "card",
+   "requires": [
+    "scroll"
+   ],
+   "eval": "({ hash: location.hash, pageBeneath: location.hash.split('?')[0], dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "notes": "Address must be #/projects?card=person:usr-linda."
+  },
+  {
+   "id": "projects.person.member",
+   "module": "projects",
+   "kind": "child",
+   "name": "A project member, from the project card",
+   "start": "#/projects",
+   "path": [
+    "Mobile App Release 4.2",
+    "Project settings",
+    "Sam Whitfield"
+   ],
+   "clicks": 3,
+   "lands_in": "card",
+   "hold_ms": 120,
+   "requires": [
+    "scroll"
+   ],
+   "eval": "({ hash: location.hash, pageBeneath: location.hash.split('?')[0], dialogs: document.querySelectorAll('[role=dialog]').length })",
+   "notes": "Address must be #/projects/prj-mobile-release?card=person:usr-sam, one step back to the project."
   },
   {
    "id": "projects.action.board-drag",
