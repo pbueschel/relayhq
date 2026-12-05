@@ -23,12 +23,13 @@ import {
   matchingPolicies, describeApprover, resolveApprovers, STAGE_RULES, TIMEOUT_ACTIONS,
   skipInactive, hasNobodyToDecide,
 } from '@/lib/approvals.js';
-import { PERSON_STATUS_META } from '@/lib/people.js';
+import { PERSON_STATUS_META, offerable } from '@/lib/people.js';
 import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
 import { explain, summarize, countRows } from '@/lib/conditions.js';
 import { openCard } from '@/lib/router.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
+import { CommentThread } from '@/components/CommentThread.jsx';
 import { USR, Q, CAT, SF, POL } from '@/store/seed/ids.js';
 
 /**
@@ -233,16 +234,16 @@ const GROUPS = [
   { key: 'resolved', label: 'Resolved' },
 ];
 
-function groupOf(request, actingId, now) {
+function groupOf(request, actingId, now, directory) {
   if (request.state !== 'awaiting') return 'resolved';
   if (isOverdue(request, now)) return 'overdue';
-  if (canDecide(request, actingId)) return 'you';
+  if (canDecide(request, actingId, directory)) return 'you';
   return 'flight';
 }
 
-function inLens(request, lens, actingId) {
+function inLens(request, lens, actingId, directory) {
   switch (lens) {
-    case 'mine':     return canDecide(request, actingId);
+    case 'mine':     return canDecide(request, actingId, directory);
     case 'open':     return request.state === 'awaiting';
     case 'approved': return request.state === 'approved';
     case 'rejected': return request.state === 'rejected' || request.state === 'expired';
@@ -282,7 +283,7 @@ function currentRule(request) {
  * A request can be in several buckets at once: a stage with three outstanding
  * approvers is waiting on me AND on someone else.
  */
-function waitingBuckets(request, meId, people) {
+function waitingBuckets(request, meId, people, directory) {
   if (request.state !== 'awaiting' || !request.stages.length) return [];
   const stage = request.stages[request.currentStage];
   if (!stage) return [];
@@ -290,7 +291,7 @@ function waitingBuckets(request, meId, people) {
   const pending = (stage.approverIds || []).filter(id => !decided.has(id));
   const myDept = people.get(meId)?.department || null;
   const out = new Set();
-  if (canDecide(request, meId)) out.add('me');
+  if (canDecide(request, meId, directory)) out.add('me');
   for (const id of pending) {
     if (id === meId) continue;
     const dept = people.get(id)?.department || null;
@@ -691,8 +692,8 @@ function peopleMap(directory) {
   return map;
 }
 
-function recordDecision(request, { meId, verdict, comment, people }) {
-  const next = decide(request, { approverId: meId, verdict, comment, now: stampNow() });
+function recordDecision(request, { meId, verdict, comment, people, directory }) {
+  const next = decide(request, { approverId: meId, verdict, comment, now: stampNow(), directory: directory || null });
   if (next === request) return null;
   patchIn('approvals', request.id, next);
   // A decision does not always move the request. On an "any one approves"
@@ -753,7 +754,7 @@ function recordDelegation(request, { meId, toId, people }) {
  */
 export function decideApproval(rawRequest, { approverId, verdict, comment = '', directory }) {
   return recordDecision(normalizeRequest(rawRequest), {
-    meId: approverId, verdict, comment, people: peopleMap(directory),
+    meId: approverId, verdict, comment, people: peopleMap(directory), directory,
   });
 }
 
@@ -844,9 +845,9 @@ export function ApprovalsPanel({ identity, menu, primary }) {
    * headline number that moves when you filter is a number you cannot trust.
    * The view control carries the per-view counts, which do follow the filters. */
   const counts = useMemo(() => ({
-    mine: all.filter(r => canDecide(r, meId)).length,
+    mine: all.filter(r => canDecide(r, meId, directory)).length,
     open: all.filter(r => r.state === 'awaiting').length,
-  }), [all, meId]);
+  }), [all, meId, directory]);
 
   const overdue = useMemo(() => all.filter(r => isOverdue(r, now)), [all, now]);
   const unresolved = useMemo(
@@ -867,7 +868,7 @@ export function ApprovalsPanel({ identity, menu, primary }) {
       if (!passes(filters.state, r.state)) return false;
       if (!passes(filters.policy, r.policyId || null)) return false;
       if (!passes(filters.rule, currentRule(r))) return false;
-      if (!passes(filters.waiting, waitingBuckets(r, meId, people))) return false;
+      if (!passes(filters.waiting, waitingBuckets(r, meId, people, directory))) return false;
       if (!passes(filters.target, r.targetType || null)) return false;
       if (!q) return true;
       // Search layers ON TOP of the filters rather than replacing them.
@@ -878,16 +879,16 @@ export function ApprovalsPanel({ identity, menu, primary }) {
       ].filter(Boolean).join(' ').toLowerCase();
       return hay.includes(q);
     });
-  }, [all, filters, meId, query, people]);
+  }, [all, filters, meId, query, people, directory]);
 
   const visible = useMemo(
-    () => preView.filter(r => inLens(r, view, meId)),
-    [preView, view, meId],
+    () => preView.filter(r => inLens(r, view, meId, directory)),
+    [preView, view, meId, directory],
   );
 
   const grouped = useMemo(() => {
     const buckets = new Map(GROUPS.map(g => [g.key, []]));
-    for (const r of visible) buckets.get(groupOf(r, meId, now))?.push(r);
+    for (const r of visible) buckets.get(groupOf(r, meId, now, directory))?.push(r);
     for (const [key, list] of buckets) {
       list.sort((x, y) => {
         if (key === 'resolved') return (ms(y.resolvedAt) || 0) - (ms(x.resolvedAt) || 0);
@@ -897,14 +898,14 @@ export function ApprovalsPanel({ identity, menu, primary }) {
       });
     }
     return GROUPS.map(g => ({ ...g, items: buckets.get(g.key) || [] })).filter(g => g.items.length);
-  }, [visible, meId, now]);
+  }, [visible, meId, now, directory]);
 
   const flashRequest = flash?.id ? all.find(r => r.id === flash.id) || null : null;
 
   /* --- mutations ------------------------------------------------- */
 
   const onDecide = (request, verdict, comment) => {
-    const said = recordDecision(request, { meId, verdict, comment, people });
+    const said = recordDecision(request, { meId, verdict, comment, people, directory });
     if (said) setFlash(said);
   };
 
@@ -918,8 +919,8 @@ export function ApprovalsPanel({ identity, menu, primary }) {
   };
 
   const viewItems = useMemo(
-    () => LENSES.map(l => ({ ...l, count: preView.filter(r => inLens(r, l.value, meId)).length })),
-    [preView, meId],
+    () => LENSES.map(l => ({ ...l, count: preView.filter(r => inLens(r, l.value, meId, directory)).length })),
+    [preView, meId, directory],
   );
   const actingPerson = people.get(meId) || currentUser;
   const impersonating = !!currentUser && meId !== currentUser.id;
@@ -931,7 +932,7 @@ export function ApprovalsPanel({ identity, menu, primary }) {
     const byState = optionCounts(all, r => r.state);
     const byPolicy = optionCounts(all, r => r.policyId || null);
     const byRule = optionCounts(all, r => currentRule(r));
-    const byWaiting = optionCounts(all, r => waitingBuckets(r, meId, people));
+    const byWaiting = optionCounts(all, r => waitingBuckets(r, meId, people, directory));
     const byTarget = optionCounts(all, r => r.targetType || null);
 
     return [
@@ -965,7 +966,7 @@ export function ApprovalsPanel({ identity, menu, primary }) {
         })),
       },
     ];
-  }, [all, policies, targetTypes, meId, people, a]);
+  }, [all, policies, targetTypes, meId, people, directory, a]);
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
@@ -1135,7 +1136,9 @@ function ActingAsControl({ people, requests, actingId, currentUser, onPick }) {
   }, [requests]);
 
   const acting = people.find(p => p.id === actingId) || currentUser;
-  const candidates = people.filter(p => withPending.has(p.id));
+  // Only people who can still be given work (W17.2); whoever's chair you are
+  // in now stays listed so the switch never hides where you are.
+  const candidates = offerable(people, [actingId]).filter(p => withPending.has(p.id));
   // Whose inbox you are in is this screen's top-level switch. Off its default it
   // wears the module's gradient tint — the same "you are somewhere other than
   // home" treatment v1 gave an active nav item.
@@ -1175,7 +1178,7 @@ function ActingAsControl({ people, requests, actingId, currentUser, onPick }) {
             icon={UserCheck}
             accent="amber"
             label={p.name}
-            hint={`${p.title || 'Employee'} · ${requests.filter(r => canDecide(r, p.id)).length} awaiting`}
+            hint={`${p.title || 'Employee'} · ${requests.filter(r => canDecide(r, p.id, people)).length} awaiting`}
             selected={p.id === actingId}
             onClick={() => { onPick(p.id); setOpen(false); }}
           />
@@ -1199,10 +1202,11 @@ function ActingAsControl({ people, requests, actingId, currentUser, onPick }) {
 
 function RequestRow({ request, people, meId, now, onOpen, onDecide }) {
   const { t } = useTheme();
+  const directory = useStore(s => s.directory);
   const stage = request.stages[request.currentStage];
-  const p = progress(request);
+  const p = progress(request, directory);
   const late = isOverdue(request, now);
-  const mine = canDecide(request, meId);
+  const mine = canDecide(request, meId, directory);
   const requester = people.get(request.requesterId);
   const approverNames = (stage?.approverIds || []).map(id => people.get(id)?.name || id);
 
@@ -1427,7 +1431,7 @@ function ApprovalRecord({ raw, onClose }) {
   );
   const people = useMemo(() => peopleMap(directory), [directory]);
   const policy = (policies || []).find(p => p.id === request.policyId) || null;
-  const nobodyLeft = hasNobodyToDecide(request);
+  const nobodyLeft = hasNobodyToDecide(request, directory || []);
   const meId = actingId || currentUser?.id || USR.ADMIN;
   const now = NOW.getTime();
 
@@ -1440,15 +1444,15 @@ function ApprovalRecord({ raw, onClose }) {
     if (flash?.toIndex != null) setOpenStages(o => ({ ...o, [flash.toIndex]: true }));
   }, [flash]);
 
-  const p = progress(request);
-  const mine = canDecide(request, meId);
+  const p = progress(request, directory || []);
+  const mine = canDecide(request, meId, directory || []);
   const late = isOverdue(request, now);
   const stage = request.stages[request.currentStage];
   const requester = people.get(request.requesterId);
   const actor = people.get(meId) || currentUser;
 
   const submit = (verdict) => {
-    const said = recordDecision(request, { meId, verdict, comment: comment.trim(), people });
+    const said = recordDecision(request, { meId, verdict, comment: comment.trim(), people, directory: directory || [] });
     if (said) setFlash(said);
     setComment('');
   };
@@ -1472,6 +1476,7 @@ function ApprovalRecord({ raw, onClose }) {
       subtitle={<>
         {`${request.policyName || request.policyId || 'No policy on record'} · raised ${ago(request.createdAt, now)} by `}
         <PersonLink id={request.requesterId} name={requester?.name || 'unknown requester'} />
+        <PersonStatusMark person={requester} className="ml-1" />
       </>}
       bodyClassName="p-0"
       footer={
@@ -1584,6 +1589,15 @@ function ApprovalRecord({ raw, onClose }) {
             <Divider className="flex-1" />
           </div>
           {showTrace && <PolicyTrace policy={policy} request={request} />}
+        </div>
+
+        {/* ---------- COMMENTS (W17.9) — last in the scroll ---------- */}
+        <div>
+          <div className="flex items-center gap-2 mb-2">
+            <GroupLabel>Comments</GroupLabel>
+            <Divider className="flex-1" />
+          </div>
+          <CommentThread kind="approval" id={request.id} accent="amber" />
         </div>
       </div>
     </Modal>
@@ -2043,7 +2057,8 @@ function DelegatePicker({ request, directory, meId, onPick }) {
   const stage = request.stages[request.currentStage];
   const already = new Set(stage?.approverIds || []);
   const q = query.trim().toLowerCase();
-  const people = (directory || [])
+  // A delegate is new work for someone, so only people who can be given it (W17.2).
+  const people = offerable(directory || [])
     .filter(p => !already.has(p.id))
     .filter(p => !q || `${p.name} ${p.title || ''} ${p.department || ''}`.toLowerCase().includes(q));
 
