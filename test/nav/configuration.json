@@ -192,15 +192,14 @@
       "Required to close",
       "Add field",
       "nav:Changes",
-      "CHG-1042",
-      "Close change"
+      "CHG-1042"
      ],
-     "clicks": 8,
+     "clicks": 7,
      "lands_in": "card",
      "hold_ms": 120,
      "expect_card_text": "lessons logged is required to close.",
-     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.changes || []).find(x => x.id === 'chg-1042') || {}; return { status: c.status, custom: c.custom || null, placements: (st.fieldPlacements || []).filter(p => p.kind === 'change').map(p => p.sectionId + ':' + p.order + ':' + p.fieldId) }; })()",
-     "notes": "MUTATES. CHG-1042 is in review with its outcome recorded, so Close change is its next step; the strip names the empty required field and the footer button stays disabled. eval: status still 'review'. The path changes module the way a person would — through the sidebar (nav: step); nothing in Configuration links out to another module."
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.changes || []).find(x => x.id === 'chg-1042') || {}; const d = [...document.querySelectorAll('[role=dialog]')].pop(); const b = d && [...d.querySelectorAll('footer button')].find(x => /close change/i.test(x.innerText)); return { status: c.status, closeChangeDisabled: b ? b.disabled : 'no button' }; })()",
+     "notes": "MUTATES. CHG-1042 is in review with its outcome recorded, so Close change is its next step. The strip names the empty required field; the footer's Close change is disabled. The path does not press it: a disabled Button carries pointer-events-none (src/ds/primitives.jsx), so a press falls through to the footer and the replayer reports it as occluded. eval: status still 'review' and closeChangeDisabled true. The path changes module the way a person would — through the sidebar (nav: step); nothing in Configuration links out to another module."
     },
     {
      "probe": true,

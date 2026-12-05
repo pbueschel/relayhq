@@ -616,7 +616,9 @@ function FieldCardBody({ def, state, onClose }) {
   return (
     <Modal record open size="modalLg" accent={HUE} icon={SlidersHorizontal} onClose={onClose}
       title={def.name}
-      subtitle={`Custom field · ${TYPE_LABEL[def.type] || def.type}`}
+      /* The canonical name is read here as text: while a field holds no values it is edited in a
+       * box below, and a box's value is not text a reader (or a test) sees as the card's words. */
+      subtitle={`Custom field · ${TYPE_LABEL[def.type] || def.type} · ${def.key}`}
       bodyClassName="p-0"
       footer={
         <>

@@ -110,3 +110,26 @@ requester). Add `eval` reading `record.custom` from `relayhq.demo.v1`.
 Smoke prints every British spelling in your strings and JSX text with `file:line`. Fix your files' text
 (never store keys, ids or props), then add each cleaned file to `AMERICAN_ENFORCED` at the top of the
 guard in `test/smoke.js`. That list only grows.
+
+## 6. Things that bite (found proving the change card, 2026-12-05)
+
+- **Two names per field** (Phil, 12-05). `name` is the display name; `key` is the canonical name the
+  value is stored under (`record.custom[key]`). The canonical name is suggested as
+  `<sidebar item>_<card kind>_<field>`, editable until a record holds a value, unique across the
+  instance. A display name may repeat across kinds of record, never twice on one kind. Never read a
+  value by display name.
+- `canClose` returns `{ ok, missing }`, not a boolean. Test `.ok`.
+- A software asset is placement kind `license`; pass `kind="asset"` to the slot and `canClose` and
+  they work it out from `record.kind`.
+- **Assert what is text, not what is in a box.** An `<input>`'s value is not in the card's
+  `innerText`, so `expect_card_text` cannot see it. And an open `<select>` puts EVERY option in
+  `innerText`, so asserting a choice while the slot is in edit mode proves nothing — leave edit mode
+  ("Done with custom fields" or the block's own switch) first; the value then shows as text.
+- **Never press a disabled button in a path.** `Button` carries `pointer-events-none` when disabled,
+  so the press falls through and the replayer reports "occluded". Assert the blocker sentence
+  (`missingSentence`) with `expect_card_text`, and read `button.disabled` in `eval`.
+- The company card is configured under Users in the single-company build and under Companies with
+  `?mc=1` — one place each, never both.
+- The spelling guard treats a string that is one lower-case token with no spaces (`'cancelled'`,
+  `'name,email,organisation'`) as a key or id, and skips it. Words people read must not be
+  shaped like that.
