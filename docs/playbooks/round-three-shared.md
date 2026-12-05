@@ -57,7 +57,11 @@ note's label. What each asserts:
 
 - **post** — `aria:Write a comment` → `type:…` → `Post comment`; `expect_text` the body,
   `expect_card_text` `"alex rivera · aug 16, 2026"` (the signature exists only if it posted).
-- **no-edit** — the same presses; `expect_card_absent` an edit control inside the comment.
+- **no-edit** — the same presses, then
+  `"expect_absent": { "within": "[data-relayhq-comment]", "text": "edit" }`. It fails
+  `absent-scope-missing` if no comment is in the card on top (so it cannot pass on an empty thread)
+  and `text-present` if a comment reads, or has an aria-label/title starting with, "edit". The key
+  takes one object or an array of them; `within` is any CSS selector inside the top dialog.
 - **remove** — then `Remove` → `Remove comment`; `expect_card_text` `"removed by alex rivera"`.
 - **history** — save the note twice (`Save …` twice), press `2 versions`;
   `expect_card_text` the FIRST wording in curly quotes, e.g. `"“Restart the sync agent.”"`. The

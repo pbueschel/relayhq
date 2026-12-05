@@ -2167,13 +2167,13 @@
      "clicks": 3,
      "lands_in": "card",
      "expect_card_text": "alex rivera · aug 16, 2026",
-     "expect_card_absent": [
-      "Edit comment",
-      "[data-relayhq-comment] Edit"
-     ],
+     "expect_absent": {
+      "within": "[data-relayhq-comment]",
+      "text": "edit"
+     },
      "hold_ms": 120,
      "probe": true,
-     "notes": "NEW (W17.9). MUTATES. Fails if anything inside a posted comment is labelled or reads Edit."
+     "notes": "NEW (W17.9). MUTATES. expect_absent fails if no comment is on the card, or if anything inside one reads or is labelled \"edit\"."
     },
     {
      "id": "problems.comment.remove",

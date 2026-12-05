@@ -441,6 +441,32 @@ async function replay(p) {
     await waitFor(probe, 1500);
     if (!(await evaluate(probe))) { res.verdict = 'card-text-absent'; res.why = `the card on top does not say "${p.expect_card_text}"`; }
   }
+  /* `expect_absent` — { within: <css selector>, text } or an array of them. Something must NOT be
+   * there: e.g. no edit control inside a posted comment. An absence check passes by accident when
+   * the thing it looks inside is missing, so the scope must exist inside the top dialog or the path
+   * fails 'absent-scope-missing'. Then it fails 'text-present' if any element matching `within`
+   * has innerText containing `text`, or any descendant whose aria-label or title starts with it.
+   * Lower-cased throughout. Added round three, W17.9. */
+  if (p.expect_absent && !['card-text-absent', 'wrong-address', 'wrong-dialog-count'].includes(res.verdict)) {
+    for (const ab of [].concat(p.expect_absent)) {
+      const probe = `(() => {
+        const d = [...document.querySelectorAll('[role=dialog]')].pop();
+        if (!d) return { scope: 0 };
+        const want = ${JSON.stringify(String(ab.text).toLowerCase())};
+        const scopes = [...d.querySelectorAll(${JSON.stringify(ab.within)})];
+        for (const s of scopes) {
+          if ((s.innerText || '').toLowerCase().includes(want)) return { scope: scopes.length, hit: (s.innerText || '').replace(/\\s+/g, ' ').slice(0, 120) };
+          const el = [...s.querySelectorAll('[aria-label],[title]')].find(e =>
+            (e.getAttribute('aria-label') || '').toLowerCase().startsWith(want) || (e.getAttribute('title') || '').toLowerCase().startsWith(want));
+          if (el) return { scope: scopes.length, hit: 'labelled "' + (el.getAttribute('aria-label') || el.getAttribute('title')) + '"' };
+        }
+        return { scope: scopes.length };
+      })()`;
+      const r = await evaluate(probe);
+      if (!r || !r.scope) { res.verdict = 'absent-scope-missing'; res.why = `nothing matches ${ab.within} in the card on top`; break; }
+      if (r.hit) { res.verdict = 'text-present'; res.why = `"${ab.text}" found in ${ab.within}: ${r.hit}`; break; }
+    }
+  }
   if (p.eval) { try { res.evalResult = await evaluate(p.eval); } catch (e) { res.evalResult = 'eval threw: ' + e.message; } }
   if (opt.shots) {
     const shot = await send('Page.captureScreenshot', { format: 'png' });
