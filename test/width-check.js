@@ -232,7 +232,9 @@ const ROUTES = ['#/workspace', '#/assets', '#/workspace/approvals', '#/library/k
   /* A project's band 1 carries the most trailing content in the app — a member
      stack, a curriculum, a grant that constrains, the effort roll-up, a back
      control and a settings button — so it is the band most likely to reflow. */
-  '#/projects', '#/projects/prj-mobile-release', '#/users', '#/users/sync'];
+  '#/projects', '#/projects/prj-mobile-release', '#/users', '#/users/sync',
+  /* Configuration's menu has one entry per sidebar item — the most entries of any header. */
+  '#/configuration', '#/configuration/assets'];
 
 console.log(`width-check: ${CHROME.split('/').pop()} → ${origin}\n`);
 

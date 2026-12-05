@@ -37,6 +37,8 @@ export const RECORD_MODULES = {
   assets:         { list: '#/assets',            path: ['NW-LT-0142'] },
   portal:         { list: '#/portal',            path: ['TKT-4823'] },
   users:          { list: '#/users',             path: ['Sarah Johnson'] },
+  /* Configuration (W17.12): a module's custom fields are a list; a field opens as its card. */
+  configuration:  { list: '#/configuration',     path: ['Customer tier'] },
 };
 
 /**
@@ -63,6 +65,7 @@ export const EXTRA_PROBES = {
   'automations:run':      { list: '#/automations',         path: ['TKT-4805 created'] },
   'portal:request':       { list: '#/portal',              path: ['My requests', 'Cannot sign in to the reporting console'] },
   'portal:course':        { list: '#/portal',              path: ['Academy', 'Change management at Northwind'] },
+  'configuration:field':  { list: '#/configuration/assets', path: ['Business criticality'] },
 };
 
 /** Granted by Phil. Never add one without his say-so. */

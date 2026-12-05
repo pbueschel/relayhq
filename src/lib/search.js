@@ -1,7 +1,7 @@
 import {
   Inbox, CheckSquare, Briefcase, Folder, Layers, Circle, FileQuestion, BookOpen, LayoutGrid,
   GraduationCap, BookMarked, Monitor, Key, MapPin, FileSignature, GitBranch, AlertOctagon,
-  Workflow, History, Stamp, User, ShoppingBag, Globe, Filter, Timer, Building2, Receipt,
+  Workflow, History, Stamp, User, ShoppingBag, Globe, Filter, Timer, Building2, Receipt, SlidersHorizontal,
 } from 'lucide-react';
 import { ownRecords } from './tenancy.js';
 
@@ -48,7 +48,7 @@ const KIND_ORDER = [
   'knowledge', 'form', 'portalform', 'course', 'curriculum', 'person',
   'asset', 'location', 'contract',
   'queue', 'rule', 'policy', 'sla', 'workflow', 'run',
-  'company', 'proposal',
+  'company', 'proposal', 'field',
 ];
 const ORDER = Object.fromEntries(KIND_ORDER.map((k, i) => [k, i]));
 
@@ -93,6 +93,18 @@ export const MODULE_MENUS = {
   users: [
     { value: 'internal', label: 'Internal' }, { value: 'external', label: 'External' },
     { value: 'sync', label: 'Identity sync', aka: ['SAML', 'SCIM'] },
+  ],
+  /* Configuration (W17.12): one menu per sidebar item, in sidebar order. Found as
+   * "Changes configuration", "Assets configuration" and so on. */
+  configuration: [
+    { value: 'workspace', label: 'My Workspace' }, { value: 'projects', label: 'Projects' },
+    { value: 'changes', label: 'Changes' }, { value: 'problems', label: 'Problems' },
+    { value: 'assets', label: 'Assets', aka: ['Agreement record retention'] },
+    { value: 'companies', label: 'Companies', when: 'multiCompany' },
+    { value: 'proposals', label: 'Proposals', when: 'multiCompany' },
+    { value: 'catalog', label: 'Products & Services' }, { value: 'library', label: 'Library' },
+    { value: 'rules', label: 'Business Rules' }, { value: 'automations', label: 'Automations' },
+    { value: 'users', label: 'Users' },
   ],
 };
 
@@ -440,6 +452,16 @@ function recordEntries(state) {
         names: [p.title], keys: [p.key], text: [orgs.get(p.orgId)?.name],
         card: ['proposal', p.id] });
     }
+  }
+
+  /* Custom fields (W17.12): each definition opens its card. Found by its name and its key. */
+  const FIELD_TYPE = { text: 'Text', longtext: 'Long text', number: 'Number', date: 'Date', choice: 'Single choice',
+    multichoice: 'Multiple choice', yesno: 'Yes / no', person: 'Person' };
+  for (const fd of state.fieldDefs || []) {
+    add({ kind: 'field', label: 'Custom field', icon: SlidersHorizontal, hue: 'slate', rid: fd.id,
+      title: fd.name, subtitle: dots(FIELD_TYPE[fd.type], fd.archived && 'Archived'),
+      names: [fd.name], keys: [fd.key], text: [fd.help],
+      card: ['field', fd.id] });
   }
 
   return out;
