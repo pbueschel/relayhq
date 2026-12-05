@@ -26,6 +26,7 @@ import {
   parseCsv, planImport, applyImport, IMPORT_COLUMNS, draftProblem, personFromDraft,
 } from '@/lib/identity.js';
 import { PERSON_FIELDS, PERSON_STATUSES, PERSON_ROLES } from '@/store/seed/identity.js';
+import { statusOf, isActive, PERSON_STATUS_META } from '@/lib/people.js';
 
 /**
  * Users — administration's page for people.
@@ -94,11 +95,8 @@ const SOURCE_META = {
   idp:    { label: 'Identity provider', short: 'Synced',   icon: RefreshCw,       accent: IDP_HUE },
 };
 
-const STATUS_META = {
-  active:        { label: 'Active',        accent: 'emerald', hint: 'Can sign in and be given work' },
-  suspended:     { label: 'Suspended',     accent: 'amber',   hint: 'Sign-in is paused; everything stays theirs' },
-  deprovisioned: { label: 'Deprovisioned', accent: 'red',     hint: 'Access is closed; the record is kept' },
-};
+/* Status words and accents are src/lib/people.js's — one answer to "is this person active?". */
+const STATUS_META = PERSON_STATUS_META;
 
 const ROLE_LABEL = { admin: 'Administrator', agent: 'Agent', manager: 'Manager', employee: 'Requester' };
 
@@ -165,7 +163,6 @@ const SAMPLE_ROWS = {
  * ==================================================================== */
 
 const sourceOf = (p) => (SOURCE_META[p?.source] ? p.source : 'manual');
-const statusOf = (p) => (STATUS_META[p?.status] ? p.status : 'active');
 
 /* A bare `YYYY-MM-DD` is a calendar day, so read it as a local one — the Date
  * constructor reads it as UTC midnight, which is the day before west of Greenwich. */
@@ -659,7 +656,7 @@ function PersonRow({ person, external, db, org, site, multiCompany }) {
   const { t } = useTheme();
   const open = () => openCard('person', person.id);
   const status = statusOf(person);
-  const gone = status === 'deprovisioned';
+  const gone = !!STATUS_META[status].closed;
   const sla = external ? slaForOrg(db, org) : null;
   const dash = <span className={cx('text-xs', t.textMuted)}>—</span>;
 
@@ -755,7 +752,7 @@ function PersonRecord({ id, onClose }) {
   const org = external ? (db.organizations || []).find(o => o.id === person.orgId) || null : null;
   const provider = providerOf(db, person);
   const status = statusOf(person);
-  const still = status === 'active' ? null : stillAttached(db, person.id);
+  const still = isActive(person) ? null : stillAttached(db, person.id);
   const first = String(person.name || '').split(' ')[0] || 'They';
 
   return (
@@ -788,7 +785,7 @@ function PersonRecord({ id, onClose }) {
 
       {still && still.total > 0 && (
         <div className={cx('px-5 pt-4')}>
-          <Banner accent={status === 'deprovisioned' ? 'red' : 'amber'} icon={UserX}
+          <Banner accent={STATUS_META[status].accent} icon={UserX}
             title={`${first} is ${STATUS_META[status].label.toLowerCase()} and nothing of theirs has been moved`}>
             <StatusStory person={person} db={db} />{' '}
             {still.parts.join(' · ')}. Each one is listed under “Still attached” below — open it to
