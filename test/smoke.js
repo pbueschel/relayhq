@@ -2842,6 +2842,59 @@ ok('the push-down writers never write to knowledge or subforms',
 }
 
 /* ------------------------------------------------------------------ *
+ * Round three, W17.4 — a light pop-up on a person's name
+ *
+ * One anchored-panel implementation, in the design system: Projects' private
+ * FloatMenu/usePopup were promoted, so a third copy must not appear. The pop-up
+ * is never a dialog (the replayer reads the topmost role=dialog as "the card"),
+ * PersonLink keeps the props its 61 call sites pass, and its press opens the
+ * pop-up — whose "Open full profile" is what opens the card.
+ * ------------------------------------------------------------------ */
+
+{
+  const read = (rel) => files.find(f => f.rel.endsWith(rel))?.text || '';
+  const code = (rel) => stripComments(read(rel));
+  const overlays = code('src/ds/overlays.jsx');
+  const defines = (name) => files.filter(f => f.rel.startsWith('src/')
+    && new RegExp(`function ${name}\\s*\\(`).test(stripComments(f.text))).map(f => f.rel);
+  ok('Popover, FloatMenu and usePopup are exported by the design system',
+    /export function Popover\(/.test(overlays) && /export function FloatMenu\(/.test(overlays) && /export function usePopup\(/.test(overlays));
+  for (const name of ['FloatMenu', 'usePopup', 'Popover']) {
+    const where = defines(name);
+    ok(`${name} is defined once, in src/ds/overlays.jsx`, where.length === 1 && where[0].endsWith('src/ds/overlays.jsx'), where.join(', '));
+  }
+  const popBody = (overlays.match(/export function Popover\([\s\S]*?\n}\n/) || [''])[0];
+  ok('Popover is role="group", marked data-relayhq-popover, never a dialog',
+    /role="group"/.test(popBody) && /data-relayhq-popover/.test(popBody) && !/role="dialog"/.test(popBody) && /aria-label=\{label\}/.test(popBody));
+  ok('Popover is portalled and fixed above every modal', /createPortal\(/.test(popBody) && /'fixed /.test(popBody) && /LAYOUT\.zPortal/.test(popBody));
+  ok('Popover dismisses through useDismiss', /useDismiss\(open,/.test(popBody));
+
+  const link = code('src/components/PersonLink.jsx');
+  ok('PersonLink keeps its props: { id, name, className, children }', /export function PersonLink\(\{ id, name, className, children \}\)/.test(link));
+  ok('PersonLink opens the pop-up, not the card', /<PersonPopover\b/.test(link) && !/openCard\(/.test(link));
+  ok('PersonLink still keeps the press from the row around it',
+    /onClick=\{\(e\) => \{ e\.stopPropagation\(\);/.test(link) && /onKeyDown=\{\(e\) => \{\s*e\.stopPropagation\(\);/.test(link));
+  const pop = code('src/components/PersonPopover.jsx');
+  ok('the pop-up shows title, department or organization, email, phone and the status mark',
+    /person\.title/.test(pop) && /person\.department/.test(pop) && /organizations/.test(pop) && /person\.email/.test(pop)
+      && /person\.phone/.test(pop) && /<PersonStatusMark\b/.test(pop));
+  ok('"Open full profile" closes the pop-up and opens the person card',
+    /Open full profile/.test(pop) && /onClose\(\);\s*openCard\('person', person\.id\)/.test(pop));
+
+  const prj = code('src/views/Projects.jsx');
+  ok('Projects uses the promoted FloatMenu/usePopup', /FloatMenu, usePopup/.test(prj) && /<FloatMenu\b/.test(prj));
+  ok('the styleguide shows Popover', /<Popover\b/.test(code('src/views/DesignSystem.jsx')) && /title="Popover and FloatMenu"/.test(read('src/views/DesignSystem.jsx')));
+
+  /* Every map that presses a name to reach the person card also asserts the pop-up on its own. */
+  const navDir = join(ROOT, 'test/nav');
+  const maps = readdirSync(navDir).filter(f => f.endsWith('.json'));
+  const withPop = maps.filter(f => /"expect_popover_text"/.test(readFileSync(join(navDir, f), 'utf8')));
+  const viaProfile = maps.filter(f => /"Open full profile"/.test(readFileSync(join(navDir, f), 'utf8')));
+  ok('every map that opens a person card through the pop-up also asserts the pop-up itself',
+    viaProfile.length >= 8 && viaProfile.every(f => withPop.includes(f)), `profile: ${viaProfile.join(',')} · popover: ${withPop.join(',')}`);
+}
+
+/* ------------------------------------------------------------------ *
  * Report
  * ------------------------------------------------------------------ */
 

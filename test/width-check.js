@@ -150,30 +150,94 @@ const PROBE = `
 </script>
 `;
 
+
+/* ------------------------------------------------------------------ *
+ * The pop-up probe (round three, W17.4)
+ *
+ * A person's name opens a light pop-up placed under it, `position: fixed`,
+ * pushed back inside the window at either edge. This opens the pop-up of the
+ * name nearest the RIGHT edge of the page (or of the card on top, when one is
+ * open) and asserts the pop-up is wholly inside the window and drawn on top.
+ * The name must sit close enough to the edge that a pop-up simply hung from its
+ * left edge would overflow — otherwise the measurement proves nothing, and the
+ * probe says so. Same no-timer rules as above: a MutationObserver drives it.
+ * ------------------------------------------------------------------ */
+const POP_PROBE = `
+<script>
+(function () {
+  var HEAD = 'POP' + '_JSON:', TAIL = ':END' + '_POP';
+  var out = null, clicked = null, done = false, count = 0;
+  function emit(data) {
+    if (!out) { out = document.createElement('pre'); out.id = '__pop__'; document.body.appendChild(out); }
+    out.textContent = HEAD + JSON.stringify(data) + TAIL;
+  }
+  function step() {
+    if (done || count++ > 400) return;
+    if (!document.documentElement.hasAttribute('data-relayhq-ready')) return;
+    if (document.querySelector('[data-relayhq-loading]')) return;
+    if (!clicked) {
+      var dialogs = document.querySelectorAll('[role=dialog]');
+      var root = dialogs.length ? dialogs[dialogs.length - 1] : document;
+      var best = null, bestRight = -1;
+      var names = root.querySelectorAll('button[data-relayhq-person]');
+      for (var i = 0; i < names.length; i++) {
+        var r = names[i].getBoundingClientRect();
+        if (!r.width || r.right > window.innerWidth || r.top < 0 || r.bottom > window.innerHeight) continue;
+        if (r.right > bestRight) { bestRight = r.right; best = names[i]; }
+      }
+      if (!best) return;
+      clicked = { name: (best.textContent || '').trim(), left: Math.round(best.getBoundingClientRect().left), right: Math.round(bestRight), inCard: !!dialogs.length };
+      obs.disconnect();
+      best.click();
+      obs.observe(document.documentElement, OPTS);
+      return;
+    }
+    var pops = document.querySelectorAll('[data-relayhq-popover]');
+    var pop = pops[pops.length - 1];
+    if (!pop || getComputedStyle(pop).opacity !== '1') return;
+    var p = pop.getBoundingClientRect();
+    var cx = p.left + p.width / 2, cy = p.top + Math.min(p.height / 2, 20);
+    var hit = document.elementFromPoint(cx, cy);
+    done = true;
+    obs.disconnect();
+    emit({ w: window.innerWidth, h: window.innerHeight, anchor: clicked,
+      pop: { left: Math.round(p.left), right: Math.round(p.right), top: Math.round(p.top), bottom: Math.round(p.bottom), width: Math.round(p.width) },
+      onTop: !!hit && pop.contains(hit), text: (pop.innerText || '').replace(/\\s+/g, ' ').slice(0, 120) });
+  }
+  var OPTS = { childList: true, subtree: true, attributes: true };
+  var obs = new MutationObserver(step);
+  obs.observe(document.documentElement, OPTS);
+  step();
+})();
+</script>
+`;
+
 const MIME = {
   '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
   '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png',
   '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2',
 };
 
-const indexHtml = () => readFileSync(join(DIST, 'index.html'), 'utf8').replace('</body>', `${PROBE}</body>`);
+const indexHtml = (pop) => readFileSync(join(DIST, 'index.html'), 'utf8').replace('</body>', `${pop ? POP_PROBE : PROBE}</body>`);
 
 const server = Bun.serve({
   port: 0,
   fetch(req) {
-    let path = new URL(req.url).pathname;
+    const url = new URL(req.url);
+    const pop = url.searchParams.has('pop');
+    let path = url.pathname;
     if (path.startsWith(BASE)) path = path.slice(BASE.length - 1);
     if (path === '/' || path === '') path = '/index.html';
     const file = join(DIST, path);
     try {
-      if (path === '/index.html') return new Response(indexHtml(), { headers: { 'content-type': 'text/html' } });
+      if (path === '/index.html') return new Response(indexHtml(pop), { headers: { 'content-type': 'text/html' } });
       if (file.startsWith(DIST) && existsSync(file)) {
         return new Response(readFileSync(file), {
           headers: { 'content-type': MIME[extname(file)] || 'application/octet-stream' },
         });
       }
       if (/\.(ico|png|map|json|txt)$/.test(path)) return new Response('', { status: 404 });
-      return new Response(indexHtml(), { headers: { 'content-type': 'text/html' } });
+      return new Response(indexHtml(pop), { headers: { 'content-type': 'text/html' } });
     } catch {
       return new Response('', { status: 404 });
     }
@@ -278,10 +342,37 @@ for (const route of ROUTES) {
   }
 }
 
+/* The pop-up a name opens stays inside the window at 1024px, from a name near the right edge —
+ * on a page, and inside a card (where it must also be drawn ABOVE the card). */
+const POP_ROUTES = ['#/assets', '#/workspace?card=ticket:tkt-4801'];
+const POP_W = 1024;
+async function probePop(route) {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const dom = await dumpDom(`http://localhost:${server.port}${BASE}?pop=1${route}`, POP_W, attempt === 1 ? 20000 : 35000);
+    const m = dom.match(/POP_JSON:([\s\S]*?):END_POP/);
+    if (m) { try { return JSON.parse(m[1]); } catch { /* retry */ } }
+  }
+  return null;
+}
+for (const route of POP_ROUTES) {
+  const r = await probePop(route);
+  if (!r) { console.error(`FAIL  pop-up ${route} @ ${POP_W}px  → no name opened a pop-up after 3 attempts`); failed++; continue; }
+  const where = `"${r.anchor.name}" at ${r.anchor.left}–${r.anchor.right}px${r.anchor.inCard ? ' in a card' : ''} → pop-up ${r.pop.left}–${r.pop.right} × ${r.pop.top}–${r.pop.bottom}`;
+  if (r.anchor.left + r.pop.width <= r.w - 8) {
+    console.error(`FAIL  pop-up ${route} @ ${POP_W}px  → the rightmost name is not near the edge, so this proves nothing: ${where}`); failed++;
+  } else if (r.pop.left < 0 || r.pop.top < 0 || r.pop.right > r.w || r.pop.bottom > r.h) {
+    console.error(`FAIL  pop-up ${route} @ ${POP_W}px  → the pop-up leaves the window: ${where}`); failed++;
+  } else if (!r.onTop) {
+    console.error(`FAIL  pop-up ${route} @ ${POP_W}px  → the pop-up is drawn beneath something: ${where}`); failed++;
+  } else {
+    console.log(`ok    pop-up ${route} @ ${POP_W}px  inside the window and on top: ${where}`);
+  }
+}
+
 server.stop(true);
 
 if (failed) {
   console.error(`\nwidth-check: ${failed} failure${failed === 1 ? '' : 's'} — the header changes shape with the window\n`);
   process.exit(1);
 }
-console.log(`\nwidth-check: ${ROUTES.length} routes hold their shape across ${WIDTHS.join(', ')}px`);
+console.log(`\nwidth-check: ${ROUTES.length} routes hold their shape across ${WIDTHS.join(', ')}px; ${POP_ROUTES.length} pop-ups stay inside the window at ${POP_W}px`);

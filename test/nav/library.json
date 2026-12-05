@@ -401,9 +401,10 @@
      "start": "#/library/knowledge",
      "path": [
       "Reset your Northwind password",
-      "Emma Williams"
+      "Emma Williams",
+      "Open full profile"
      ],
-     "clicks": 2,
+     "clicks": 3,
      "lands_in": "card",
      "expect_text": "",
      "probe": true,
@@ -411,6 +412,23 @@
      "expect_hash": "#/library/knowledge?card=person:usr-emma",
      "notes": "Round two: a person's name is a link. openCard('person', id) over the same page; the person card is the Users branch's.",
      "expect_card_text": "Where this came from"
+    },
+    {
+     "id": "knowledge.person.popover",
+     "name": "An atom owner's name opens the pop-up above the knowledge card",
+     "kind": "child",
+     "start": "#/library/knowledge",
+     "path": [
+      "Reset your Northwind password",
+      "Emma Williams"
+     ],
+     "clicks": 2,
+     "expect_dialogs": 1,
+     "hold_ms": 120,
+     "expect_popover_text": "emma.w@northwind.example",
+     "lands_in": "popover",
+     "probe": true,
+     "notes": "Round three, W17.4: a name opens a light pop-up, not the card. Asserts the pop-up's own content (expect_popover_text) without opening the card."
     },
     {
      "id": "knowledge.view.back-to-list",
@@ -796,9 +814,10 @@
      "start": "#/library/forms",
      "path": [
       "Report a Storefront bug",
-      "Lisa Park"
+      "Lisa Park",
+      "Open full profile"
      ],
-     "clicks": 2,
+     "clicks": 3,
      "lands_in": "card",
      "expect_text": "",
      "probe": true,
@@ -985,9 +1004,10 @@
      "path": [
       "Portals",
       "Employee Help Centre",
-      "Emma Williams"
+      "Emma Williams",
+      "Open full profile"
      ],
-     "clicks": 3,
+     "clicks": 4,
      "lands_in": "card",
      "expect_text": "",
      "probe": true,

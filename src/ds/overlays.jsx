@@ -1,4 +1,4 @@
-import React, { useEffect, createContext, useContext } from 'react';
+import React, { useEffect, useLayoutEffect, useState, useRef, useCallback, createContext, useContext } from 'react';
 import { createPortal } from 'react-dom';
 import { useTheme, cx, useDismiss } from './ThemeContext.jsx';
 import { LAYOUT, DENSITY, ICON } from './tokens.js';
@@ -206,6 +206,171 @@ export function Menu({ open, onClose, align = 'left', side = 'bottom', width = '
     >
       {children}
     </div>
+  );
+}
+
+/* ==================================================================== *
+ * Anchored panels — FloatMenu (a picker) and Popover (a light card).
+ *
+ * `Menu` places itself `absolute`, and many of the places a panel opens are
+ * clipping boxes: a filter row that scrolls sideways, a list that scrolls
+ * sideways, a card's body that scrolls down. An `overflow: auto` box clips its
+ * children on BOTH axes, so an absolute panel under the last row of a list was
+ * cut off at the card's edge. These two are `fixed` instead, placed from their
+ * anchor's on-screen box. Promoted from Projects.jsx (round three, W17.4), where
+ * FloatMenu and usePopup were first written; Projects uses these now.
+ * ==================================================================== */
+
+/**
+ * Where a fixed panel goes. Under its anchor when it fits there, above when it
+ * fits there instead, otherwise on whichever side has more room — held to that
+ * room (`max`) so a long list scrolls inside it and never runs off the window.
+ * Horizontally it starts at the anchor's left edge (`align="right"`: ends at
+ * its right edge) and is pushed back inside an 8px margin at either window
+ * edge. A fixed panel does not follow its anchor, so it re-measures on resize
+ * and on any scroll — captured, because a pane's own scroll does not bubble.
+ */
+function useAnchoredPlacement(open, anchorRef, panelRef, align, width) {
+  const [pos, setPos] = useState(null);
+  const place = useCallback(() => {
+    const el = anchorRef.current;
+    if (!el) return;
+    /* The first line box of an inline anchor, not its bounding box: a name that
+       wraps has a bounding box as wide as the line it wrapped across. */
+    const r = (el.getClientRects && el.getClientRects()[0]) || el.getBoundingClientRect();
+    const w = Math.min(width, window.innerWidth - 16);
+    /* scrollHeight, not offsetHeight: what the panel WANTS, whatever it is held to. */
+    const wants = panelRef.current ? panelRef.current.scrollHeight + 2 : 0;
+    const wanted = align === 'right' ? r.right - w : r.left;
+    const left = Math.round(Math.min(Math.max(8, wanted), Math.max(8, window.innerWidth - w - 8)));
+    const roomBelow = window.innerHeight - 8 - (r.bottom + 4);
+    const roomAbove = r.top - 4 - 8;
+    const under = wants <= roomBelow || (wants > roomAbove && roomBelow >= roomAbove);
+    const max = Math.round(Math.max(96, under ? roomBelow : roomAbove));
+    const top = Math.round(under ? r.bottom + 4 : r.top - 4 - Math.min(wants, max));
+    setPos(prev => (prev && prev.left === left && prev.top === top && prev.max === max && prev.w === w
+      ? prev : { left, top, max, w }));
+  }, [anchorRef, panelRef, align, width]);
+
+  /* Every render while open, not once: the first pass has no height to flip
+   * with, and what is inside can grow. `place` only sets state when the answer
+   * changed, so this settles in two passes. */
+  useLayoutEffect(() => { if (open) place(); });
+  useEffect(() => {
+    if (!open) { setPos(null); return undefined; }
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open, place]);
+  return pos;
+}
+
+/**
+ * State for a trigger and its FloatMenu. Put `ref` on a wrapper that holds BOTH
+ * the trigger and the FloatMenu: the panel stays a DOM descendant, so one
+ * `useDismiss` covers the two, and a press inside the panel is still a press
+ * inside whatever card is around it.
+ */
+export function usePopup() {
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const toggle = useCallback(() => setOpen(o => !o), []);
+  const ref = useDismiss(open, close);
+  return { open, close, toggle, ref };
+}
+
+/** A picker panel, `fixed`, under (or over) `anchorRef`. Pair it with `usePopup`. */
+export function FloatMenu({ open, anchorRef, align = 'left', width = 224, children }) {
+  const { t } = useTheme();
+  const panelRef = useRef(null);
+  const pos = useAnchoredPlacement(open, anchorRef, panelRef, align, width);
+  if (!open) return null;
+  return (
+    <div
+      ref={panelRef}
+      role="menu"
+      /* Transparent until it is placed, NOT hidden: a field inside it asks for
+         focus as it mounts, and a hidden element cannot take focus. */
+      style={{ left: pos ? pos.left : 0, top: pos ? pos.top : 0, width: pos ? pos.w : width, maxHeight: pos ? pos.max : undefined, opacity: pos ? 1 : 0 }}
+      className={cx('fixed rounded-xl border shadow-2xl overflow-auto z-50 py-1', t.modal, t.borderLight)}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Popover — a light card anchored to an element: a person's details under
+ * their name, say. Not a dialog and not a record: it is `role="group"` (the
+ * click-path replayer reads the topmost `role=dialog` as "the card", so a
+ * popover must never be one) and it carries `data-relayhq-popover`.
+ *
+ * - Rendered through a portal on <body>, above every modal (`LAYOUT.zPortal`),
+ *   so a name inside a card shows its popover over that card, unclipped.
+ * - Placed by the same rule as FloatMenu: under the anchor, flipped above when
+ *   it does not fit, held 8px inside both window edges.
+ * - Escape and a press outside close it through `useDismiss` (its stack, so
+ *   Escape closes the popover and not the card beneath). A press on the anchor
+ *   itself is left to the anchor's own click, which toggles — otherwise the
+ *   press would close it and the click reopen it.
+ * - It takes focus when it opens, so Tab reaches what is inside; when it closes
+ *   with focus still inside it, focus goes back to the anchor.
+ * - A click or key inside it does not reach the anchor's React ancestors (a
+ *   portal still bubbles through the component tree), so a popover opened
+ *   from a clickable row never triggers the row.
+ */
+export function Popover({ open, onClose, anchorRef, label, align = 'left', width = 288, className, children }) {
+  const { t } = useTheme();
+  const anchorPressed = useRef(false);
+  const guardedClose = useCallback(() => {
+    if (anchorPressed.current) return;
+    if (onClose) onClose();
+  }, [onClose]);
+  const ref = useDismiss(open, guardedClose);
+  const pos = useAnchoredPlacement(open, anchorRef, ref, align, width);
+
+  /* Capture phase runs before useDismiss's bubble listener: note whether this press is on the anchor. */
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => { anchorPressed.current = !!(anchorRef.current && anchorRef.current.contains(e.target)); };
+    document.addEventListener('mousedown', onDown, true);
+    return () => { document.removeEventListener('mousedown', onDown, true); anchorPressed.current = false; };
+  }, [open, anchorRef]);
+
+  /* Focus in on open; back to the anchor on close if focus was still inside. A layout-effect
+     cleanup runs before the panel leaves the DOM, so activeElement is still readable. */
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    const panel = ref.current;
+    if (panel) panel.focus({ preventScroll: true });
+    return () => {
+      const anchor = anchorRef.current;
+      const active = document.activeElement;
+      if (anchor && panel && (panel.contains(active) || active === document.body || !active)) {
+        anchor.focus({ preventScroll: true });
+      }
+    };
+  }, [open, anchorRef, ref]);
+
+  if (!open) return null;
+  return createPortal(
+    <div
+      ref={ref}
+      role="group"
+      aria-label={label}
+      tabIndex={-1}
+      data-relayhq-popover=""
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+      style={{ left: pos ? pos.left : 0, top: pos ? pos.top : 0, width: pos ? pos.w : width, maxHeight: pos ? pos.max : undefined, opacity: pos ? 1 : 0 }}
+      className={cx('fixed rounded-xl border shadow-2xl overflow-auto outline-none', LAYOUT.zPortal, t.modal, t.borderLight, className)}
+    >
+      {children}
+    </div>,
+    document.body,
   );
 }
 

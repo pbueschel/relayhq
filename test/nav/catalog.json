@@ -594,9 +594,10 @@
      "start": "#/catalog",
      "path": [
       "New category",
-      "Alex Rivera"
+      "Alex Rivera",
+      "Open full profile"
      ],
-     "clicks": 2,
+     "clicks": 3,
      "lands_in": "card",
      "expect_text": "",
      "probe": true,
@@ -896,9 +897,10 @@
      "kind": "record",
      "start": "?mc=1#/catalog/release",
      "path": [
-      "Lisa Park"
+      "Lisa Park",
+      "Open full profile"
      ],
-     "clicks": 1,
+     "clicks": 2,
      "lands_in": "card",
      "expect_text": "",
      "probe": true,
@@ -907,14 +909,30 @@
      "expect_card_text": "Where this came from"
     },
     {
+     "id": "catalog.release.person-popover",
+     "name": "Multi-company: who published the release opens the pop-up",
+     "kind": "child",
+     "start": "?mc=1#/catalog/release",
+     "path": [
+      "Lisa Park"
+     ],
+     "clicks": 1,
+     "expect_dialogs": 0,
+     "expect_popover_text": "lisa.p@northwind.example",
+     "lands_in": "popover",
+     "probe": true,
+     "notes": "Round three, W17.4: a name opens a light pop-up, not the card. Asserts the pop-up's own content (expect_popover_text) without opening the card."
+    },
+    {
      "id": "catalog.company.card.person",
      "name": "Client item card: who made a change is a link (the person's card takes the item card's place)",
      "kind": "record",
      "start": "?mc=1#/catalog/org-halcyon/cat-i-import-catalog",
      "path": [
-      "Alex Rivera"
+      "Alex Rivera",
+      "Open full profile"
      ],
-     "clicks": 1,
+     "clicks": 2,
      "lands_in": "card",
      "expect_text": "",
      "probe": true,

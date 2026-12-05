@@ -1265,9 +1265,10 @@
      "kind": "link",
      "start": "#/rules",
      "path": [
-      "Emma Williams"
+      "Emma Williams",
+      "Open full profile"
      ],
-     "clicks": 1,
+     "clicks": 2,
      "lands_in": "card",
      "expect_text": "forms routed",
      "requires": [],
@@ -1278,15 +1279,33 @@
      "expect_card_text": "Where this came from"
     },
     {
+     "id": "rules.person.popover",
+     "name": "A queue member's name on a list row opens the pop-up, not the queue",
+     "kind": "child",
+     "start": "#/rules",
+     "path": [
+      "Emma Williams"
+     ],
+     "clicks": 1,
+     "expect_text": "forms routed",
+     "expect_dialogs": 0,
+     "requires": [],
+     "expect_popover_text": "emma.w@northwind.example",
+     "lands_in": "popover",
+     "probe": true,
+     "notes": "Round three, W17.4: a name opens a light pop-up, not the card. Asserts the pop-up's own content (expect_popover_text) without opening the card."
+    },
+    {
      "id": "rules.person.queue-member",
      "name": "A queue member, from the queue card",
      "kind": "link",
      "start": "#/rules",
      "path": [
       "IT Support",
-      "Emma Williams"
+      "Emma Williams",
+      "Open full profile"
      ],
-     "clicks": 2,
+     "clicks": 3,
      "lands_in": "card",
      "expect_text": "forms routed",
      "requires": [
@@ -1305,9 +1324,10 @@
      "start": "#/rules",
      "path": [
       "Rules",
-      "Lisa Park"
+      "Lisa Park",
+      "Open full profile"
      ],
-     "clicks": 2,
+     "clicks": 3,
      "lands_in": "card",
      "expect_text": "12 rules · 11 enabled · 1 off",
      "requires": [],
@@ -1325,9 +1345,10 @@
      "path": [
       "Rules",
       "Escalate VIP customers on arrival",
-      "Lisa Park"
+      "Lisa Park",
+      "Open full profile"
      ],
-     "clicks": 3,
+     "clicks": 4,
      "lands_in": "card",
      "expect_text": "12 rules · 11 enabled · 1 off",
      "requires": [
@@ -1346,9 +1367,10 @@
      "start": "#/rules",
      "path": [
       "Approval policies",
-      "Emma Williams"
+      "Emma Williams",
+      "Open full profile"
      ],
-     "clicks": 2,
+     "clicks": 3,
      "lands_in": "card",
      "expect_text": "7 policies · 13 stages · 3 multi-stage",
      "requires": [],
@@ -1366,9 +1388,10 @@
      "path": [
       "Approval policies",
       "Privileged access grant",
-      "Emma Williams"
+      "Emma Williams",
+      "Open full profile"
      ],
-     "clicks": 3,
+     "clicks": 4,
      "lands_in": "card",
      "expect_text": "7 policies · 13 stages · 3 multi-stage",
      "requires": [
@@ -1388,9 +1411,10 @@
      "path": [
       "Approval policies",
       "Spend over $500",
-      "Sarah Johnson"
+      "Sarah Johnson",
+      "Open full profile"
      ],
-     "clicks": 3,
+     "clicks": 4,
      "lands_in": "card",
      "expect_text": "7 policies · 13 stages · 3 multi-stage",
      "requires": [
@@ -1411,9 +1435,10 @@
       "Rules",
       "Test rules",
       "Run test",
-      "Lisa Park"
+      "Lisa Park",
+      "Open full profile"
      ],
-     "clicks": 4,
+     "clicks": 5,
      "lands_in": "card",
      "expect_text": "12 rules · 11 enabled · 1 off",
      "requires": [

@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import { useTheme, cx } from '@/ds';
 import { useStore } from '@/store/store.js';
-import { openCard } from '@/lib/router.js';
+import { PersonPopover } from '@/components/PersonPopover.jsx';
 
 /**
  * PersonLink — a person's name, as a link to their card.
@@ -14,6 +14,12 @@ import { openCard } from '@/lib/router.js';
  * Give it an `id` (a `usr-…` directory id or a `con-…` contact id). It finds the
  * name itself; pass `name` only to override what is shown. When the id matches
  * nobody it prints the text it was given and is not a link — never a dead one.
+ *
+ * Since round three (W17.4) a press does not open the card straight away: it
+ * opens a light pop-up under the name (PersonPopover — name, title, department
+ * or organization, email, phone) whose "Open full profile" opens the card. Click,
+ * Enter or Space open it; a second press on the name, Escape, or a press anywhere
+ * else close it, and Escape puts focus back on the name. Props are unchanged.
  */
 /* The selectors below take NOTHING from props, on purpose. `useStore` caches a selector's answer
  * per state object, and on a store write React asks for a snapshot before the component
@@ -37,14 +43,28 @@ export function PersonLink({ id, name, className, children }) {
       || (contacts || []).find(p => p.id === id)
       || (agents || []).find(p => p.id === id)
       || (currentUser && currentUser.id === id ? currentUser : null);
+  const [open, setOpen] = useState(false);
+  const anchorRef = useRef(null);
+  const close = useCallback(() => setOpen(false), []);
   const label = children || name || person?.name || '';
   if (!person) return label ? <span className={className}>{label}</span> : null;
   return (
-    <button type="button" onClick={(e) => { e.stopPropagation(); openCard('person', person.id); }}
-      /* Inside a clickable row, Enter or Space on the name must open the person, not the row. */
-      onKeyDown={(e) => e.stopPropagation()}
-      className={cx('inline text-left underline decoration-dotted underline-offset-2 rounded', t.text, className)}>
-      {label}
-    </button>
+    <>
+      <button type="button" ref={anchorRef} aria-expanded={open}
+        /* Inside a clickable row, the press is the name's, never the row's. */
+        onClick={(e) => { e.stopPropagation(); setOpen(o => !o); }}
+        /* …and so are Enter and Space. Space becomes the click above on key-up. Enter is handled
+           here, on key-down, with the default prevented so the browser's own Enter-click cannot
+           toggle it a second time — and so a key-down alone (all an automated replay sends) works. */
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') { e.preventDefault(); setOpen(o => !o); }
+        }}
+        data-relayhq-person={person.id}
+        className={cx('inline text-left underline decoration-dotted underline-offset-2 rounded', t.text, className)}>
+        {label}
+      </button>
+      {open && <PersonPopover person={person} anchorRef={anchorRef} onClose={close} />}
+    </>
   );
 }

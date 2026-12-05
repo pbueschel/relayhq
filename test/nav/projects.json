@@ -716,9 +716,10 @@
     "Retire legacy API keys",
     "Reassign",
     "Priya Raman",
-    "Priya Raman"
+    "Priya Raman",
+    "Open full profile"
    ],
-   "clicks": 4,
+   "clicks": 5,
    "lands_in": "card",
    "hold_ms": 120,
    "eval": "({ hash: location.hash, pageBeneath: location.hash.split('?')[0], dialogs: document.querySelectorAll('[role=dialog]').length })",
@@ -1399,9 +1400,10 @@
    "start": "#/projects",
    "path": [
     "Retire legacy API keys",
-    "Emma Williams"
+    "Emma Williams",
+    "Open full profile"
    ],
-   "clicks": 2,
+   "clicks": 3,
    "lands_in": "card",
    "hold_ms": 120,
    "eval": "({ hash: location.hash, pageBeneath: location.hash.split('?')[0], dialogs: document.querySelectorAll('[role=dialog]').length })",
@@ -1415,9 +1417,10 @@
    "name": "A task's assignee, from its row in the list",
    "start": "#/projects",
    "path": [
-    "Emma"
+    "Emma",
+    "Open full profile"
    ],
-   "clicks": 1,
+   "clicks": 2,
    "lands_in": "card",
    "eval": "({ hash: location.hash, pageBeneath: location.hash.split('?')[0], dialogs: document.querySelectorAll('[role=dialog]').length })",
    "notes": "The name in the Assignee column is the link; the chevron beside it is still the picker. Address must be #/projects?card=person:usr-emma.",
@@ -1430,9 +1433,10 @@
    "name": "A project's owner, from the project heading under All",
    "start": "#/projects",
    "path": [
-    "Linda Martinez"
+    "Linda Martinez",
+    "Open full profile"
    ],
-   "clicks": 1,
+   "clicks": 2,
    "lands_in": "card",
    "requires": [
     "scroll"
@@ -1440,6 +1444,25 @@
    "eval": "({ hash: location.hash, pageBeneath: location.hash.split('?')[0], dialogs: document.querySelectorAll('[role=dialog]').length })",
    "notes": "Address must be #/projects?card=person:usr-linda.",
    "expect_card_text": "Where this came from"
+  },
+  {
+   "id": "projects.person.popover",
+   "module": "projects",
+   "name": "A project owner's name opens the pop-up over the list",
+   "kind": "child",
+   "start": "#/projects",
+   "path": [
+    "Linda Martinez"
+   ],
+   "clicks": 1,
+   "expect_dialogs": 0,
+   "expect_popover_text": "linda.m@northwind.example",
+   "requires": [
+    "scroll"
+   ],
+   "lands_in": "popover",
+   "probe": true,
+   "notes": "Round three, W17.4: a name opens a light pop-up, not the card. Asserts the pop-up's own content (expect_popover_text) without opening the card."
   },
   {
    "id": "projects.person.member",
@@ -1450,9 +1473,10 @@
    "path": [
     "Mobile App Release 4.2",
     "Project settings",
-    "Sam Whitfield"
+    "Sam Whitfield",
+    "Open full profile"
    ],
-   "clicks": 3,
+   "clicks": 4,
    "lands_in": "card",
    "hold_ms": 120,
    "requires": [
