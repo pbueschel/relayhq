@@ -904,3 +904,22 @@ date) and said to publish once everything was merged and green.
   this date's docs-only commits (`git log origin/main..main`), which are not yet pushed.
 - **Held/blocked:** unchanged — 14 of the 17 questions were still open when last read on this date;
   the landing pitch is not cleared for sharing; the worktrees await H1.
+
+## 2026-12-04 — Does running the team on Opus stretch the usage limit? What the docs say
+
+Phil asked whether Opus agents give "more bandwidth from a limit standpoint". Looked up in the
+Claude Code docs and help center on this date (by an Opus agent; sources below), not assumed.
+
+- **Changed:** nothing. For the record:
+  - Session and weekly limits are **shared across all models**; on top of them each model family
+    has its own weekly limit, and Max and Ultra plans have a separate weekly limit for Fable
+    (`code.claude.com/docs/en/errors.md`, `support.claude.com/en/articles/11145838`).
+  - A subagent's requests count toward the same limits as the main conversation
+    (`code.claude.com/docs/en/sub-agents.md`).
+  - So Opus agents do not draw on the Fable weekly limit, and do draw on the shared session and
+    weekly limits and on the Opus limit. **The docs do not say how much less an Opus request draws
+    from the shared pool than a Fable one**, nor how large the Opus limit is.
+  - Not established: which limit stopped the team in rounds one and two.
+- **Next:** after the first Opus round, read `/usage` (plan usage bars, with attribution to
+  subagents) to see what the team actually drew, and size the next round from that.
+- **Held/blocked:** unchanged.
