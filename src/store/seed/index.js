@@ -124,6 +124,9 @@ export function buildSeed() {
      * multi-company layer is switched off, not removed. See src/lib/tenancy.js. */
     multiCompany: false,
     businessHours: { start: '09:00', end: '17:00', days: [1, 2, 3, 4, 5], tz: 'America/Chicago' },
+    /* How long the record of an ended agreement is kept (W17.11), in years; null is
+     * forever — Phil's default. An Administrator changes it in Configuration › Assets. */
+    endedAgreementRecordYears: null,
   };
 
   /* EVERY RECORD LANDS IN EXACTLY ONE COMPANY, and this is where that happens.

@@ -22,6 +22,8 @@ import { navigate, openCard } from '@/lib/router.js';
 import { useMultiCompany, ownRecords } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
+import { CustomFieldSlot, useCanClose } from '@/components/CustomFieldSlot.jsx';
+import { missingSentence } from '@/lib/fields.js';
 import { POL, USR } from '@/store/seed/ids.js';
 import {
   joinDots, CardStrip, LifecycleTrack, StripNote, Blocked, PeoplePicker,
@@ -1595,8 +1597,15 @@ function ChangeCardBody({ raw, onClose }) {
   const approval = c.approvalId ? approvals.find(x => x.id === c.approvalId) || null : null;
   const conflicts = useMemo(() => conflictsFor(c, all), [c, all]);
   const freezes = useMemo(() => freezeClashes(c), [c]);
-  const blockers = blockersFor(c, { approval, freezes });
   const next = nextStateOf(c);
+  /* A required custom field that is empty stops the close (W17.12, F6) — named in the
+   * strip with every other blocker, and the footer's Close waits for it. */
+  const closeCheck = useCanClose('change', raw);
+  const blockers = [
+    ...blockersFor(c, { approval, freezes }),
+    ...(next === 'closed' && !closeCheck.ok
+      ? [{ text: missingSentence(closeCheck.missing), fix: 'Fill it in on the card.' }] : []),
+  ];
   const terminal = ['closed', 'cancelled'].includes(c.status);
   const policy = policyFor(c, policies);
   const risk = effectiveRisk(c);
@@ -1742,6 +1751,8 @@ function ChangeCardBody({ raw, onClose }) {
 
           {cancelling && !terminal && <CancelForm change={c} onDone={() => setCancelling(false)} />}
 
+          <ChangeFields change={c} section="strip" />
+
           {c.status === 'cancelled' && (
             <StripNote accent="gray" icon={Ban} title="This change was cancelled">
               <p>{c.cancelReason || 'No reason was recorded.'}</p>
@@ -1770,6 +1781,20 @@ function ChangeCardBody({ raw, onClose }) {
         <ReviewBlock change={c} startOpen={openReview} />
       </div>
     </Modal>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * Custom fields (W17.12) — the fields Configuration placed in one section
+ * of this card, after its built-in facts. `section` is an id from
+ * src/config/sections/changes.js; `editing` is the block's own switch where
+ * it has one, otherwise the slot offers its own "Fill in" for empty fields.
+ * ------------------------------------------------------------------ */
+
+function ChangeFields({ change: c, section, editing }) {
+  return (
+    <CustomFieldSlot kind="change" record={c} sectionId={section} editing={editing} accent={HUE}
+      onChange={(patch) => patchChange(c.id, patch)} />
   );
 }
 
@@ -1830,6 +1855,7 @@ function DescriptionBlock({ change: c }) {
       ) : (
         <ReadText value={c.description} empty="No description has been written yet." />
       )}
+      <ChangeFields change={c} section="what-is-changing" editing={editing} />
     </CardBlock>
   );
 }
@@ -1958,6 +1984,7 @@ function AffectedBlock({ change: c }) {
           ])}
         </p>
       )}
+      <ChangeFields change={c} section="affected" />
     </CardBlock>
   );
 }
@@ -2082,6 +2109,7 @@ function LinksBlock({ change: c, approval }) {
           Link the problem that caused this change and the tickets it resolves.
         </p>
       )}
+      <ChangeFields change={c} section="linked-records" />
     </CardBlock>
   );
 }
@@ -2146,6 +2174,7 @@ function WindowBlock({ change: c, conflicts, freezes }) {
       <p className={cx('text-xs', t.textMuted)}>
         <strong className={t.textSecondary}>Actual:</strong> {fmtDateTime(c.actualStart)} → {fmtDateTime(c.actualEnd)}
       </p>
+      <ChangeFields change={c} section="window" editing={editing} />
     </CardBlock>
   );
 }
@@ -2327,6 +2356,7 @@ function RiskBlock({ change: c, startOpen }) {
           </p>
         </div>
       </div>
+      <ChangeFields change={c} section="risk-assessment" editing={editing} />
     </CardBlock>
   );
 }
@@ -2429,6 +2459,7 @@ function PlanningBlock({ change: c, startOpen }) {
           </div>
         );
       })}
+      <ChangeFields change={c} section="planning" editing={editing} />
     </CardBlock>
   );
 }
@@ -2509,6 +2540,7 @@ function AuthorityBlock({ change: c, approval, policy, onRaise }) {
             : stuck ? 'This change is waiting for an approval that was never raised.'
               : 'No approval run is recorded on this change.'}
         </p>
+        <ChangeFields change={c} section="authority" />
       </CardBlock>
     );
   }
@@ -2637,6 +2669,7 @@ function AuthorityBlock({ change: c, approval, policy, onRaise }) {
           Revise the plan and raise a replacement, or cancel this record.
         </Banner>
       )}
+      <ChangeFields change={c} section="authority" />
     </CardBlock>
   );
 }
@@ -2698,6 +2731,7 @@ function StandardBlock({ change: c }) {
           No template is recorded on this change.
         </p>
       )}
+      <ChangeFields change={c} section="authority" />
     </CardBlock>
   );
 }
@@ -2781,6 +2815,7 @@ function ReviewBlock({ change: c, startOpen }) {
       {c.status === 'review' && !c.outcome && (
         <p className={cx('text-[11px]', t.textMuted)}>Pick an outcome first.</p>
       )}
+      <ChangeFields change={c} section="post-implementation-review" editing={editing} />
     </CardBlock>
   );
 }
