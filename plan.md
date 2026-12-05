@@ -726,6 +726,15 @@ Needs something shown to Phil, or an answer, before it can be briefed:
   page and the sample data use American spelling ("license", "organization", "center", "catalog",
   "enroll", "canceled"…); store keys and identifiers are not renamed; click maps follow the new
   labels; smoke fails on a listed British spelling in any user-visible string in `src/`.
+- **Open questions for Phil from the module pass** (to go on the round-three questions page; none
+  blocks the build):
+  1. *Should a ticket created on the desk run the routing rules, as one raised on the portal does?*
+     Today only the portal runs them (`runRules` is called from `Portal.jsx` alone), so a rule's
+     assignment — and the "was not assigned" line when the person has left — never happens for a
+     desk-created ticket. Found by `m-workspace`, 12-05; left as it is.
+  2. *Should custom fields ever show on the portal?* Not shown this round (the lead's choice).
+  3. *Should the learner card carry its own comment thread?* It does not (the lead's choice): it is
+     a view of a person, whose comments are on the person card.
 - [ ] W17.10 — **Phil's UI change list** — arriving in chat; each item is written here as
   `W17.10.n` with its acceptance check as it arrives.
 
