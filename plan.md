@@ -706,6 +706,13 @@ data (`localStorage`), there is no login, and roles are not enforced by anything
 
 Order: E17 and Phil's UI list first; the research below runs alongside because it changes no code.
 
+**Sequence set by Phil, 2026-12-04:** *"Before we start building out the azure plan, I want to make
+sure that we have the 17 items complete, then I can complete my UI/UX evaluation."* So: (1) the 17
+round-two answers are finished (E17); (2) Phil completes his UI/UX evaluation and that list is
+built; (3) only then does any E18 build item start. W18.1 is written (`r3/uat-arch`, `c7828c3`,
+recommending one container on Azure Container Apps with PostgreSQL, about $26 a month); W18.2, his
+choice of shape, is not needed until step 3. No agent is to be given a W18 build item before then.
+
 - [ ] W18.1 — **Architecture synthesis** — **AC:** `docs/research/2026-12-04-deployable-uat-architecture.md`:
   what in the current build is a seam a server can sit behind and what is not (store, schema, seed,
   ids, engines, identity, search), what is simulated today, two or three Azure shapes with their

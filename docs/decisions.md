@@ -1234,3 +1234,14 @@ quoted as written.
 - **How the round is run:** `docs/playbooks/round-three-build.md` is the builders' contract:
   shared pieces first (`r3-people`, `r3-notes`, then `r3-popover`, `r3-engines`), module agents
   after, one integrator last.
+
+## 2026-12-04 — Sequence: the 17 answers first, then Phil's UI/UX evaluation, then the Azure build
+
+- **Decided (Phil):** *"Before we start building out the azure plan, I want to make sure that we
+  have the 17 items complete, then I can complete my UI/UX evaluation."*
+- **Consequence:** no E18 build item is briefed until E17 is finished and his evaluation's changes
+  are built. The architecture synthesis (W18.1) is done and waits; choosing its shape (W18.2) is
+  not asked of him again until then.
+- **Where the 17 stand on this date:** ten need no work (U1, U3, U4, U5, N1, T1 approved as built;
+  L1–L4 parked); H1 is done; U6, N2, N3 and H2 are being built in round three; A1 and U2 need his
+  pick from an options page before they can be built.
