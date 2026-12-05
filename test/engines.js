@@ -16,6 +16,7 @@ import {
   eligibleApprovers,
 } from '../src/lib/approvals.js';
 import { runRules, ticketPatchFrom, FROM_RECORD } from '../src/lib/rules.js';
+import { isActive, offerable, statusLabel } from '../src/lib/people.js';
 
 let pass = 0;
 const failures = [];
@@ -432,6 +433,34 @@ ok('the patch merges labels onto the record, never replaces them',
 ok('a run that changed nothing produces an empty patch',
   Object.keys(ticketPatchFrom(runRules([], ctx, 'on_create').outcome, {})).length === 0);
 ok('assigneeId is absent when no rule assigned anybody', !('assigneeId' in patch));
+
+/* ================================================================== *
+ * people — is this person active? (W17.1)
+ * ================================================================== */
+
+ok('a person with no status is active', isActive({ id: 'p1' }) && isActive({ id: 'p1', status: undefined }));
+ok('an active person is active', isActive({ status: 'active' }));
+ok('suspended and deprovisioned are not active',
+  !isActive({ status: 'suspended' }) && !isActive({ status: 'deprovisioned' }));
+ok('an unknown status reads as active, as Users always treated it', isActive({ status: 'on-leave' }));
+ok('no person at all is not a crash', isActive(null) === true && isActive(undefined) === true);
+
+const roster = [
+  { id: 'a', status: 'active' }, { id: 'b', status: 'deprovisioned' }, { id: 'c' },
+  { id: 'd', status: 'suspended' }, { id: 'e', status: 'active' },
+];
+const ids = (list) => list.map(p => p.id).join();
+ok('offerable leaves out anyone not active', ids(offerable(roster)) === 'a,c,e', ids(offerable(roster)));
+ok('offerable keeps the person already stored, even when not active',
+  ids(offerable(roster, ['d'])) === 'a,c,d,e', ids(offerable(roster, ['d'])));
+ok('offerable keeps every kept id and preserves the list order',
+  ids(offerable(roster, ['d', 'b'])) === 'a,b,c,d,e', ids(offerable(roster, ['d', 'b'])));
+ok('a kept id that matches nobody adds nobody', ids(offerable(roster, ['zz', null, undefined])) === 'a,c,e');
+ok('offerable of nothing is an empty list', offerable(undefined).length === 0 && offerable(null, ['a']).length === 0);
+ok('offerable does not change the list it was given', roster.length === 5 && ids(roster) === 'a,b,c,d,e');
+ok('statusLabel is empty for an active person and Users\' words otherwise',
+  statusLabel({}) === '' && statusLabel({ status: 'active' }) === ''
+  && statusLabel({ status: 'suspended' }) === 'Suspended' && statusLabel({ status: 'deprovisioned' }) === 'Deprovisioned');
 
 /* ================================================================== */
 

@@ -2758,6 +2758,33 @@ ok('the push-down writers never write to knowledge or subforms',
   'Rule 0, asserted over the only file that could break it');
 
 /* ------------------------------------------------------------------ *
+ * GUARD — one answer to "is this person active?" (W17.1, round three).
+ *
+ * `isActive`, `offerable` and `statusLabel` live in src/lib/people.js. A second
+ * definition of "active" — a view comparing a status to 'suspended' or
+ * 'deprovisioned' on its own — is how one picker hides a leaver while the next
+ * offers them. Only people.js, identity.js (the sync's own rules) and the store
+ * may name those statuses in a comparison.
+ * ------------------------------------------------------------------ */
+{
+  const ALLOWED = (rel) => rel === 'src/lib/people.js' || rel === 'src/lib/identity.js' || rel.startsWith('src/store/');
+  const STATUS_COMPARE = /(?:[!=]==?|\bcase)\s*['"`](?:suspended|deprovisioned)['"`]|['"`](?:suspended|deprovisioned)['"`]\s*[!=]==?/;
+  const hits = [];
+  for (const f of files) {
+    if (ALLOWED(f.rel)) continue;
+    f.text.split('\n').forEach((line, i) => { if (STATUS_COMPARE.test(line)) hits.push(`${f.rel}:${i + 1}`); });
+  }
+  ok("a person's status is compared to 'suspended'/'deprovisioned' only in src/lib/people.js, identity.js and src/store/",
+    hits.length === 0, hits.join(' '));
+  const peopleSrc = files.find(f => f.rel === 'src/lib/people.js')?.text || '';
+  ok('src/lib/people.js exports isActive, offerable and statusLabel',
+    /export function isActive\(/.test(peopleSrc) && /export function offerable\(/.test(peopleSrc) && /export function statusLabel\(/.test(peopleSrc));
+  const usersText = files.find(f => f.rel === 'src/views/Users.jsx')?.text || '';
+  ok('Users.jsx takes its status logic from src/lib/people.js, not a local copy',
+    /from '@\/lib\/people\.js'/.test(usersText) && !/const statusOf\s*=/.test(usersText) && !/function statusOf\(/.test(usersText));
+}
+
+/* ------------------------------------------------------------------ *
  * Report
  * ------------------------------------------------------------------ */
 
