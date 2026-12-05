@@ -104,6 +104,12 @@ export function serviceRequestContext(item, answers = {}, requester = {}, store 
  *
  * Returns the records to write; it does NOT touch the store, so the caller
  * decides ordering and the function stays testable.
+ *
+ * NOBODY IS ASSIGNED HERE, AND A LEAVER IS NEVER ASKED TO APPROVE (W17.3). The
+ * ticket starts with no assignee. Approvers come from `startApproval`, handed
+ * the live `store.directory` in both contexts below, so anyone suspended or
+ * deprovisioned is left out and recorded on the stage's `skipped` list — which
+ * the approval card reads out. Never resolve an approver here by hand.
  */
 export function raiseServiceRequest({
   subform, serviceItem = null, answers = {}, requester = null, actor = null,
