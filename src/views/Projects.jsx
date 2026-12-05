@@ -26,6 +26,12 @@ import { CardMissing } from '@/cards/CardHost.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
 import { PERSONAL_STATUSES } from '@/store/seed/work.js';
 import { canSee, seesRows, RUNG, TYPE_LABEL } from '@/lib/grants.js';
+import { offerable, statusLabel } from '@/lib/people.js';
+import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
+import { CommentThread } from '@/components/CommentThread.jsx';
+import { NoteHistory } from '@/components/NoteHistory.jsx';
+import { CustomFieldSlot, useCanClose } from '@/components/CustomFieldSlot.jsx';
+import { canClose, missingSentence, fieldsIn } from '@/lib/fields.js';
 
 /**
  * Projects — ClickUp-shaped work management on RelayHQ's substrate.
@@ -87,6 +93,10 @@ const MODULE = 'projects';
 const gradKeyFor = (project) => (project?.personal ? 'workspace' : MODULE);
 
 const PERSONAL_ID = 'personal-tasks';
+
+/* How many custom fields are placed in the task card's Linked records section.
+ * It takes nothing from props — the store caches a selector's answer per state. */
+const selectLinkedFieldCount = s => fieldsIn(s, 'task', 'linked-records').length;
 
 /** The four status groups. Not started / Active / Done / Closed. */
 const STATUS_GROUPS = [
@@ -857,6 +867,11 @@ function StatusCell({ project, task, onChange }) {
   );
 }
 
+/** A name in a picker's menu, with the status mark for a stored person who is not active. */
+function PersonName({ person }) {
+  return <>{person.name}{statusLabel(person) ? ' ' : ''}<PersonStatusMark person={person} /></>;
+}
+
 /**
  * A PERSON, IN A CELL. The name is a link to the person's card — a person is a
  * record like any other a row names (Phil, 2026-11-28) — and the chevron beside
@@ -876,6 +891,7 @@ function PersonPick({ label, menuLabel, value, people, options, onChange, full, 
           <PersonLink id={person.id} className="text-xs whitespace-nowrap">
             {full ? person.name : person.name.split(' ')[0]}
           </PersonLink>
+          <PersonStatusMark person={person} />
           <button onClick={pop.toggle} title={label} aria-label={label} aria-expanded={pop.open}
             className={cx('ml-auto p-1 rounded-md flex-shrink-0', t.bgHover, t.textMuted)}>
             <ChevronDown size={ICON.sm} className={pop.open ? 'rotate-180' : undefined} />
@@ -889,14 +905,12 @@ function PersonPick({ label, menuLabel, value, people, options, onChange, full, 
       )}
       <FloatMenu open={pop.open} anchorRef={pop.ref} width={240}>
         <MenuLabel>{menuLabel || label}</MenuLabel>
-        {options.map(id => {
-          const p = people.find(x => x.id === id);
-          if (!p) return null;
-          return (
-            <MenuItem key={id} icon={User} label={p.name} hint={p.title} selected={id === value}
-              onClick={() => { onChange(id); pop.close(); }} />
-          );
-        })}
+        {/* W17.2: only active people are offered — plus the one already stored
+            here, so opening the menu never changes the value by itself. */}
+        {offerable(options.map(id => people.find(x => x.id === id)).filter(Boolean), [value]).map(p => (
+          <MenuItem key={p.id} icon={User} label={<PersonName person={p} />} hint={p.title} selected={p.id === value}
+            onClick={() => { onChange(p.id); pop.close(); }} />
+        ))}
         {clearable && <MenuDivider />}
         {clearable && (
           <MenuItem icon={X} label={clearLabel} selected={!value} onClick={() => { onChange(null); pop.close(); }} />
@@ -1080,7 +1094,7 @@ function CustomChip({ field, value, people }) {
   }
   if (field.type === 'person') {
     const p = people.find(x => x.id === value);
-    return p ? <Chip accent={HUE_PROJECT} icon={User} title={field.label}>{p.name}</Chip> : null;
+    return p ? <Chip accent={HUE_PROJECT} icon={User} title={field.label}>{statusLabel(p) ? `${p.name} (${statusLabel(p).toLowerCase()})` : p.name}</Chip> : null;
   }
   if (field.type === 'checkbox') {
     return value ? <Chip accent="emerald" icon={Check} title={field.label}>{field.label}</Chip> : null;
@@ -1663,7 +1677,7 @@ function ProjectLine({ entry, people, brief }) {
   const parts = [
     KIND[entry.kind].label,
     entry.kind === 'engagement' ? entry.org?.name : null,
-    owner ? <>owner <PersonLink id={owner.id} /></> : null,
+    owner ? <>owner <PersonLink id={owner.id} /><PersonStatusMark person={owner} className="ml-1" /></> : null,
     !brief && entry.project.dueDate
       ? `${entry.kind === 'engagement' ? 'ships' : 'target'} ${fmtDay(entry.project.dueDate)}`
       : null,
@@ -1760,12 +1774,27 @@ function CompanyRollup({ entries, people }) {
  * Store mutations
  * ==================================================================== */
 
+/**
+ * W17.12: a task with a required custom field left empty is not completed or
+ * closed — from the card, a list row, a subtask line or a board drop alike.
+ * Every route comes through `toggleComplete` or `setStatus`, and both ask here.
+ * A refused close opens the task's card, which names the empty field and is
+ * where it is filled in; nothing changes silently. True when the close may go on.
+ */
+function mayFinish(task) {
+  const check = canClose('task', task);
+  if (check.ok) return true;
+  openCard('task', task.id);
+  return false;
+}
+
 function toggleComplete(project, task) {
   const done = isComplete(project, task);
   const target = done
     ? (firstStatusOfGroup(project, 'active') || firstStatusOfGroup(project, 'not_started'))
     : firstStatusOfGroup(project, 'done');
   if (!target) return;
+  if (!done && !mayFinish(task)) return;
   patchIn('tasks', task.id, {
     status: target.id,
     completedAt: done ? null : dayKey(TODAY),
@@ -1781,6 +1810,7 @@ function patchTask(id, patch) {
 function setStatus(project, task, statusId) {
   const meta = statusMetaOf(project, statusId);
   const finished = meta.group === 'done' || meta.group === 'closed';
+  if (finished && !isComplete(project, task) && !mayFinish(task)) return;
   patchTask(task.id, { status: statusId, completedAt: finished ? (task.completedAt || dayKey(TODAY)) : null });
 }
 
@@ -2046,7 +2076,7 @@ function GroupHeaderLabel({ group, people }) {
       <span className="flex items-center gap-1.5 min-w-0">
         {person ? <Avatar name={person.name} size="sm" /> : <User size={ICON.sm} className={t.textMuted} />}
         {person
-          ? <PersonLink id={person.id} className="text-xs font-medium whitespace-nowrap" />
+          ? <><PersonLink id={person.id} className="text-xs font-medium whitespace-nowrap" /><PersonStatusMark person={person} /></>
           : <span className={cx('text-xs font-medium truncate', t.text)}>{group.label}</span>}
       </span>
     );
@@ -2785,6 +2815,8 @@ function TilePicker({ label, pillLabel, icon, value, options, onChange, columns 
 function PeoplePicker({ label, pillLabel, people, value, onChange, allowNone = true, noneHint }) {
   const pop = usePopup();
   const current = people.find(p => p.id === value);
+  /* W17.2: active people, plus whoever is stored here now. */
+  const offered = offerable(people, [value]);
   return (
     <div className="relative" ref={pop.ref}>
       <FilterPill icon={User} label={pillLabel || current?.name || 'Unassigned'} active={!!current} open={pop.open} onClick={pop.toggle} />
@@ -2793,8 +2825,8 @@ function PeoplePicker({ label, pillLabel, people, value, onChange, allowNone = t
         {allowNone && (
           <MenuItem label="Unassigned" hint={noneHint} selected={!value} onClick={() => { onChange(null); pop.close(); }} />
         )}
-        {people.map(p => (
-          <MenuItem key={p.id} label={p.name} hint={line([p.title, p.department])} selected={value === p.id}
+        {offered.map(p => (
+          <MenuItem key={p.id} label={<PersonName person={p} />} hint={line([p.title, p.department])} selected={value === p.id}
             onClick={() => { onChange(p.id); pop.close(); }} />
         ))}
       </FloatMenu>
@@ -2985,6 +3017,9 @@ export function TaskCard({ id, onClose }) {
 
   const task = tasks.find(x => x.id === id) || null;
   const project = task ? projectOf(task) : null;
+  /* W17.12: a required custom field left empty holds the task open. */
+  const closeCheck = useCanClose('task', task);
+  const linkedFields = useStore(selectLinkedFieldCount);
 
   if (gone) return null;
   if (!task || !project) return <CardMissing kind="task" id={id} />;
@@ -3012,6 +3047,12 @@ export function TaskCard({ id, onClose }) {
   const cl = checklistProgress(task);
   const fields = personalTask ? [] : (project.fields || []);
   const links = task.links || [];
+  /* Linked records shows when the task has links, or when a custom field is placed there. */
+  const blockedClose = !done && !closeCheck.ok;
+  const slot = (sectionId) => (
+    <CustomFieldSlot kind="task" record={task} sectionId={sectionId} accent={hue}
+      onChange={(patch) => patchTask(task.id, patch)} />
+  );
   const watchers = (task.watcherIds || []).map(wid => people.find(p => p.id === wid)).filter(Boolean);
 
   /* WHOSE ENGAGEMENT THIS ITEM SERVES. The item's own company is the
@@ -3112,7 +3153,9 @@ export function TaskCard({ id, onClose }) {
                   Reopen
                 </Button>
               ) : (
-                <Button variant="grad" module={gradKeyFor(project)} icon={Check} onClick={() => toggleComplete(project, task)}>
+                <Button variant="grad" module={gradKeyFor(project)} icon={Check} disabled={blockedClose}
+                  title={blockedClose ? missingSentence(closeCheck.missing) : undefined}
+                  onClick={() => toggleComplete(project, task)}>
                   Mark complete
                 </Button>
               )}
@@ -3145,7 +3188,7 @@ export function TaskCard({ id, onClose }) {
               <span className="ml-auto flex items-center gap-1.5">
                 <span className={cx('text-xs', t.textMuted)}>Assigned</span>
                 {assignee
-                  ? <><Avatar name={assignee.name} size="md" /><PersonLink id={assignee.id} className="text-xs" /></>
+                  ? <><Avatar name={assignee.name} size="md" /><PersonLink id={assignee.id} className="text-xs" /><PersonStatusMark person={assignee} /></>
                   : <Chip accent="amber">Unassigned</Chip>}
               </span>
             </div>
@@ -3183,6 +3226,15 @@ export function TaskCard({ id, onClose }) {
                 Waiting on <strong className={t.text}>{blockers.map(b => b.title).join(', ')}</strong>.
               </Banner>
             )}
+
+            {/* W17.12: why Mark complete is off, and where to fix it. */}
+            {blockedClose && (
+              <Banner accent="amber" icon={TriangleAlert} title="Cannot be completed yet">
+                {missingSentence(closeCheck.missing)} Fill it in on this card.
+              </Banner>
+            )}
+
+            {slot('strip')}
           </div>
 
           {/* ---------- 2 · WHAT THIS IS ----------
@@ -3205,24 +3257,32 @@ export function TaskCard({ id, onClose }) {
                 onCommand={runCommand}
                 onSave={(text) => { patchTask(task.id, { description: text }); setEditing(false); }}
                 onIdle={() => setEditing(false)}
+                history={{ kind: 'task', id: task.id, field: 'description' }}
               />
             ) : <Markup text={task.description} accent={hue} />}
+            <NoteHistory kind="task" id={task.id} field="description" />
+            {slot('what-this-is')}
           </Block>
 
           {/* ---------- 3 · THE WORK BENEATH ----------
               What is attached to the task comes before what describes it, so
               its subtasks, what it waits on and what it is linked to are on
               the card on arrival — each one a link. */}
-          <WorkBeneath project={project} task={task} kids={kids} people={people} cl={cl} />
+          <WorkBeneath project={project} task={task} kids={kids} people={people} cl={cl}>
+            {slot('work-beneath')}
+          </WorkBeneath>
 
           {/* ---------- 4 · WHAT IT WAITS ON ---------- */}
           <DependencySection project={project} task={task} siblings={siblings}
-            picker={depPicker} setPicker={setDepPicker} />
+            picker={depPicker} setPicker={setDepPicker}>
+            {slot('what-it-waits-on')}
+          </DependencySection>
 
           {/* ---------- 5 · LINKED RECORDS ---------- */}
-          {links.length > 0 && (
+          {(links.length > 0 || linkedFields > 0) && (
             <Block title="Linked records" note={links.length}>
-              <LinkedRecords links={links} />
+              {links.length > 0 && <LinkedRecords links={links} />}
+              {slot('linked-records')}
             </Block>
           )}
 
@@ -3230,7 +3290,7 @@ export function TaskCard({ id, onClose }) {
               Last, because they merely describe. Read first: every value
               prints as itself and opens its own editor. There is no form to
               fill in and no Save. */}
-          <Block title="Facts" last>
+          <Block title="Facts">
             <div className="grid grid-cols-2 @2xl:grid-cols-4 gap-x-4 gap-y-3">
               <Fact icon={Type} label="Name" span editable>
                 <TextCell value={task.title} label="Name" required strong
@@ -3284,7 +3344,7 @@ export function TaskCard({ id, onClose }) {
               <Fact icon={Eye} label="Watchers" span>
                 <span className="flex items-center gap-2 flex-wrap">
                   {watchers.map(w => (
-                    <Chip key={w.id} accent={hue} icon={Eye}><PersonLink id={w.id} /></Chip>
+                    <span key={w.id} className="inline-flex items-center gap-1"><Chip accent={hue} icon={Eye}><PersonLink id={w.id} /></Chip><PersonStatusMark person={w} /></span>
                   ))}
                   {!watchers.length && <span className={t.textMuted}>Nobody is watching this.</span>}
                   <WatcherMenu task={task} people={people} memberIds={memberIds} accent={hue} />
@@ -3293,13 +3353,21 @@ export function TaskCard({ id, onClose }) {
             </div>
 
             <div className={cx('text-[11px] flex items-center gap-x-3 gap-y-1 flex-wrap', t.textMuted)}>
-              {creator && <span>Raised by <PersonLink id={creator.id} /></span>}
+              {creator && <span>Raised by <PersonLink id={creator.id} /> <PersonStatusMark person={creator} /></span>}
               <span>Created {fmtDayYear(task.createdAt)}</span>
               <span>Updated {fmtDayYear(task.updatedAt)}</span>
               {task.completedAt && <span className={a('emerald').fg}>Completed {fmtDayYear(task.completedAt)}</span>}
             </div>
+            {slot('facts')}
           </Block>
 
+          {/* ---------- 7 · COMMENTS ----------
+              Last in the scroll (W17.9). Signed, dated, never edited; an
+              Administrator can remove one. The notes above are the task's own
+              text and keep their versions. */}
+          <Block title="Comments" last>
+            <CommentThread kind="task" id={task.id} accent={hue} />
+          </Block>
         </div>
       </Modal>
 
@@ -3322,7 +3390,7 @@ export function TaskCard({ id, onClose }) {
  * own heading, its own count and its own progress bar. A reader deciding what
  * to do next wants one answer: how much of this is finished.
  */
-function WorkBeneath({ project, task, kids, people, cl }) {
+function WorkBeneath({ project, task, kids, people, cl, children }) {
   const doneKids = kids.filter(k => isComplete(project, k)).length;
   const total = kids.length + cl.total;
   const finished = doneKids + cl.done;
@@ -3340,14 +3408,17 @@ function WorkBeneath({ project, task, kids, people, cl }) {
     >
       <SubtaskSection project={project} task={task} kids={kids} people={people} />
       <ChecklistSection task={task} />
+      {children}
     </Block>
   );
 }
 
 function WatcherMenu({ task, people, memberIds, accent = HUE_PROJECT }) {
   const pop = usePopup();
-  const options = memberIds.length ? memberIds : people.map(p => p.id);
   const watchers = task.watcherIds || [];
+  /* W17.2: active people, plus anyone already watching (so they can be taken off). */
+  const pool = memberIds.length ? memberIds.map(id => people.find(p => p.id === id)).filter(Boolean) : people;
+  const offered = offerable(pool, watchers);
   const toggle = (id) => {
     const next = watchers.includes(id) ? watchers.filter(w => w !== id) : [...watchers, id];
     patchTask(task.id, { watcherIds: next });
@@ -3357,12 +3428,10 @@ function WatcherMenu({ task, people, memberIds, accent = HUE_PROJECT }) {
       <Button size="xs" variant="soft" accent={accent} icon={Plus} onClick={pop.toggle}>Watcher</Button>
       <FloatMenu open={pop.open} anchorRef={pop.ref} width={240}>
         <MenuLabel>Watching</MenuLabel>
-        {options.map(id => {
-          const p = people.find(x => x.id === id);
-          if (!p) return null;
-          return <MenuItem key={id} icon={Eye} label={p.name} hint={p.title}
-            selected={watchers.includes(id)} onClick={() => toggle(id)} />;
-        })}
+        {offered.map(p => (
+          <MenuItem key={p.id} icon={Eye} label={<PersonName person={p} />} hint={p.title}
+            selected={watchers.includes(p.id)} onClick={() => toggle(p.id)} />
+        ))}
       </FloatMenu>
     </div>
   );
@@ -3378,7 +3447,7 @@ function WatcherMenu({ task, people, memberIds, accent = HUE_PROJECT }) {
  *
  * Choosing what to link is a picker inside the card, not a second dialog.
  */
-function DependencySection({ project, task, siblings, picker, setPicker }) {
+function DependencySection({ project, task, siblings, picker, setPicker, children }) {
   const { t, a } = useTheme();
   const rel = relationsOf(task, siblings);
   // Anything already related — in either direction — is off the menu. Adding the
@@ -3472,6 +3541,7 @@ function DependencySection({ project, task, siblings, picker, setPicker }) {
           </div>
         ))}
       </div>
+      {children}
     </Block>
   );
 }
@@ -3611,7 +3681,7 @@ function ChecklistSection({ task }) {
  * when there is nothing in it to lose — it was saved, it was cancelled, or the
  * field was left untouched.
  */
-function NoteEditor({ value, onSave, onIdle, onCommand, commands: offered = [], accent = HUE_PROJECT, label, placeholder, rows = 6 }) {
+function NoteEditor({ value, onSave, onIdle, onCommand, commands: offered = [], accent = HUE_PROJECT, label, placeholder, rows = 6, history }) {
   const { t } = useTheme();
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState('');
@@ -3662,7 +3732,7 @@ function NoteEditor({ value, onSave, onIdle, onCommand, commands: offered = [], 
   return (
     <div className="relative" onClick={settle}>
       <NoteField
-        ref={field} value={stored} onSave={onSave} accent={accent} rows={rows}
+        ref={field} value={stored} onSave={onSave} history={history} accent={accent} rows={rows}
         aria-label={label} placeholder={placeholder} autoFocus
         /* The caret starts after what is already written, not before it. */
         onFocus={(e) => {
@@ -3891,7 +3961,7 @@ export function ProjectCard({ id, onClose }) {
               <span className="ml-auto flex items-center gap-1.5">
                 <span className={cx('text-xs', t.textMuted)}>Owner</span>
                 {owner
-                  ? <><Avatar name={owner.name} size="md" /><PersonLink id={owner.id} className="text-xs" /></>
+                  ? <><Avatar name={owner.name} size="md" /><PersonLink id={owner.id} className="text-xs" /><PersonStatusMark person={owner} /></>
                   : <Chip accent="amber">No owner</Chip>}
               </span>
             </div>
@@ -3928,12 +3998,14 @@ export function ProjectCard({ id, onClose }) {
                 placeholder="What does done look like?"
                 onSave={(text) => { patchProject({ description: text.trim() }); setDescribing(false); }}
                 onIdle={() => setDescribing(false)}
+                history={{ kind: 'project', id: project.id, field: 'description' }}
               />
             ) : (
               <p className={cx('text-sm leading-relaxed', project.description ? t.text : t.textMuted)}>
                 {project.description || 'Nothing written yet.'}
               </p>
             )}
+            <NoteHistory kind="project" id={project.id} field="description" />
           </Block>
 
           {/* ---------- 2 · WHERE IT STANDS ---------- */}
@@ -4044,16 +4116,18 @@ export function ProjectCard({ id, onClose }) {
           </Block>
 
           {/* ---------- 6 · MEMBERS ---------- */}
-          <Block title="Members" note={members.length} last anchor={membersRef} action={blockToggle('members')}>
+          <Block title="Members" note={members.length} anchor={membersRef} action={blockToggle('members')}>
             {editing === 'members' ? (
               <Card className="p-2 max-h-80 overflow-auto">
-                {people.map(p => {
+                {/* W17.2: anyone active can be added; a member who is no longer
+                    active stays listed, marked, so they can be taken off. */}
+                {offerable(people, memberIds).map(p => {
                   const on = memberIds.includes(p.id);
                   return (
                     <div key={p.id} className={cx('flex items-center gap-2 px-2 py-1.5 rounded-lg', t.bgHover)}>
                       <Avatar name={p.name} size="sm" />
                       <div className="flex-1 min-w-0">
-                        <p className={cx('text-xs truncate', t.text)}>{p.name}</p>
+                        <p className={cx('text-xs truncate', t.text)}>{p.name} <PersonStatusMark person={p} /></p>
                         <p className={cx('text-[10px] truncate', t.textMuted)}>{p.title}</p>
                       </div>
                       {p.id === project.ownerId && <Chip accent={HUE_PROJECT}>Owner</Chip>}
@@ -4072,7 +4146,7 @@ export function ProjectCard({ id, onClose }) {
                       <Avatar name={p.name} size="md" />
                       <div className="min-w-0">
                         <p className={cx('text-xs truncate', t.text)}>
-                          <PersonLink id={p.id} />{p.id === project.ownerId ? ' · owner' : ''}
+                          <PersonLink id={p.id} />{p.id === project.ownerId ? ' · owner' : ''} <PersonStatusMark person={p} />
                         </p>
                         <p className={cx('text-[10px] truncate', t.textMuted)}>{p.title}</p>
                       </div>
@@ -4081,6 +4155,11 @@ export function ProjectCard({ id, onClose }) {
                 </div>
               </>
             )}
+          </Block>
+
+          {/* ---------- 7 · COMMENTS ---------- last in the scroll (W17.9). */}
+          <Block title="Comments" last>
+            <CommentThread kind="project" id={project.id} accent={HUE_PROJECT} />
           </Block>
         </div>
       </Modal>
@@ -4411,7 +4490,7 @@ function NewProjectModal({ open, people, currentUser, tenancy, multiCompany, onC
 
         <Field label="Members">
           <Card className="p-2 max-h-56 overflow-auto">
-            {people.map(p => {
+            {offerable(people, members).map(p => {
               const on = members.includes(p.id);
               return (
                 <div key={p.id} className={cx('flex items-center gap-2 px-2 py-1 rounded-lg', t.bgHover)}>
