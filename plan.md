@@ -656,7 +656,7 @@ Ready to build, from his words:
 
 Needs something shown to Phil, or an answer, before it can be briefed:
 
-- [ ] W17.7 — **Renewal: options for extending or ending an agreement** (A1: *"I want to see a few
+- [x] W17.7 — **Renewal: options for extending or ending an agreement** *(options shown and picked 2026-12-04; built as W17.11)* (A1: *"I want to see a few
   options for how this could extend or terminate an agreement and how it would appear in the
   software/hardware asset. If terminate, we should have a questionnaire built that asks if data
   needs to be extracted from the vendor, this would then open a ticket creation pop-up that would
@@ -664,7 +664,7 @@ Needs something shown to Phil, or an answer, before it can be briefed:
   page (private artifact, with the "Your changes" section) showing two or three ways the decision,
   the questionnaire and the hand-off ticket could work, and how each reads on a unit and on a
   licence; Phil picks; then a build item is written. Carries W16.19 (a task can link an agreement).
-- [ ] W17.8 — **Custom fields** (U2: *"additional/custom fields to be synced from their IDP… an
+- [x] W17.8 — **Custom fields** *(research and options done, picked 2026-12-04; built as W17.12)* (U2: *"additional/custom fields to be synced from their IDP… an
   option in a Configuration page to be listed under Administration. Similarly we will want the
   ability to add custom fields to things like Assets, tickets, changes, projects, etc..."*) —
   **AC:** a dated synthesis in `docs/research/` first (a major feature); then its design choices on
@@ -687,6 +687,27 @@ Needs something shown to Phil, or an answer, before it can be briefed:
   **Who may delete a comment — answered 2026-12-04:** *"Administrator role is fine for deleting
   comments, we can expand this later."* A new Administrator role (Requester and Agent are the only
   roles today), held by the signed-in demo user; no wider permission model in this item.
+- [ ] W17.11 — **Renewals, as Phil picked them** (R1 B, R2 A, R3 A, R4 C; replaces W17.7's
+  options step; carries W16.19) — **AC:** as `docs/playbooks/round-three-build.md` → W17.11: three
+  answers on an agreement (renew as it is, renew with changes, end it); a support group on every
+  license and hardware model; the exit questions are a form Administrators edit in Library; ending
+  raises the owner's task and opens a pre-filled ticket for the support group; units and licenses
+  say what is happening and by when; on the end day seats are released and the license retired
+  automatically, with an audit record kept forever unless an Administrator sets a period in
+  Configuration. Replay paths and `test/engines.js` prove each.
+- [ ] W17.12 — **Custom fields and the Configuration page, as Phil picked them** (F1–F7; replaces
+  W17.8's options step) — **AC:** as the playbook → W17.12: Administration › Configuration with one
+  menu entry per sidebar item; per module, what people can edit and, below it, its custom fields;
+  an add pop-up that picks the card section, names the field, picks one of eight types and places
+  it by drag and drop; a required switch per field; fields defined once and placed on tickets,
+  changes, units, licenses, agreements, project tasks, people, companies and contacts; values
+  editable on the card wherever the record is; a directory attribute mapped to a custom person
+  field in Identity sync. Replay paths prove each.
+- [ ] W17.13 — **American English everywhere a user reads** (Phil, in his F3 note: *"We need to
+  use the american english spelling for this tool."*) — **AC:** the app, the portal, the landing
+  page and the sample data use American spelling ("license", "organization", "center", "catalog",
+  "enroll", "canceled"…); store keys and identifiers are not renamed; click maps follow the new
+  labels; smoke fails on a listed British spelling in any user-visible string in `src/`.
 - [ ] W17.10 — **Phil's UI change list** — arriving in chat; each item is written here as
   `W17.10.n` with its acceptance check as it arrives.
 

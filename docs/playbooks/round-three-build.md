@@ -186,14 +186,142 @@ stay oldest-first. Nothing is reworded, nothing is dropped: prove it by showing 
 plus the remainder equals the original (a `diff` of the concatenation against the file at your
 starting commit, empty). `plan.md` is the lead's and is not part of this item.
 
+### W17.13 — American English everywhere a user reads  (every agent, in its own files)
+
+Phil: *"We need to use the american english spelling for this tool."* Everything a user can read
+— labels, messages, placeholders, sample data, the portal, the landing page — uses American
+spelling: license, organization, center, catalog, color, enroll/enrollment, canceled, behavior,
+favorite, program, authorize, customize, prioritize, recognize, analyze, organize, gray, labeled.
+**Do not rename store keys, collection names, ids, file names, props or variables** (the `licences`
+collection stays `licences`; a rename is a data migration nobody asked for). When a label you
+change is pressed by a click map, change the map in the same commit — as text, not re-serialised.
+`r3-fields` adds the smoke guard (a word list checked against string literals and JSX text in
+`src/`, with an allow-list for identifiers); until it is merged, grep your own files for the list
+above. New text you write is American from the start.
+
+### W17.12 — custom fields and the Configuration page  (agent: `r3-fields` builds the shared parts, then module agents apply them)
+
+Phil's picks, quoted in `docs/decisions.md` (2026-12-04, "picks on the round-three options page").
+Research: `docs/research/2026-12-04-custom-fields.md` (branch `r3/options`). The drawings he
+answered are in the options artifact; its source is
+`<scratchpad>/r3-options/relayhq-round3-options.html` — read the "Custom fields" section of it.
+
+**The model.**
+- `fieldDefs` (top-level collection): `{ id, key, name, type, choices, help, required, archived }`.
+  `type` is one of eight: `text`, `longtext`, `number`, `date`, `choice`, `multichoice`, `yesno`,
+  `person`. `key` never changes once a value exists. A field is **defined once** and can be placed
+  on several kinds of record. Fields are archived, never deleted; archiving hides the field and
+  keeps every value.
+- `fieldPlacements` (top-level collection): `{ id, fieldId, kind, sectionId, order }` — where a
+  field shows: which card kind, which section of that card, in what position.
+- Values live on the record: `record.custom = { [key]: value }`. No second copy anywhere.
+- **Kinds that can carry a field:** `ticket`, `change`, `asset` (unit), license, `contract`
+  (agreement), `task`, `person` (staff and contacts), `company`. Nothing else in this round.
+- Card sections are declared, one file per module: `src/config/sections/<module>.js` exporting, per
+  card kind, `[{ id, label, fields: [{ label, editable }] }]` — the card's sections in order and
+  the built-in fields in each, with whether a person can edit them. `r3-fields` drafts all of them
+  by reading the cards; in the module pass each module agent owns its file and makes it true.
+- `SCHEMA_VERSION` goes up once, in `r3-fields`' branch.
+
+**Shared parts (`r3-fields`).**
+- `CustomFieldSlot` (`src/components/`), props `{ kind, record, sectionId, onChange }`: renders the
+  fields placed in that section, after the built-in facts and in the same visual grid, each marked
+  "custom". A value is edited in place with the control for its type wherever the record itself is
+  editable (Phil: *"if it is editable that it can be changed"*); a person field offers
+  `offerable(...)` people. An empty field shows only while the card is being edited. A required
+  field that is empty shows "Required".
+- `canClose(kind, record)` in `src/lib/fields.js`: false, with the list of missing field names,
+  while a required field placed on that kind is empty. It never applies to a portal requester.
+- **Configuration**, a new sidebar item under Administration (`#/configuration/<module>`),
+  Administrators only (others see the page read-only). Its menu row has **one entry per sidebar
+  item**, in sidebar order. For the chosen module, one block per card kind that module owns:
+  1. **What people can edit** — the card's sections and their built-in fields, from the sections
+     file, each marked editable or fixed. Read-only; it describes the card.
+  2. **Custom fields** — the fields placed on that kind, grouped by section, each row opening the
+     field as a pop-up card (three clicks: Configuration › module › field). Rows drag to reorder
+     within a section and between sections; the order is saved and the card follows it. For a kind
+     that cannot carry fields this round the block says so in one line.
+  3. **Add custom field** — a pop-up card: choose the section of the card it goes in; then either
+     pick an existing field or name a new one and choose its type from the eight (with its choices
+     for the two choice types, help text, and a **Required** switch); then drag it to its position
+     among that section's fields. Save writes the definition and the placement together.
+  Drag and drop must also work from the keyboard (move up / move down controls on each row), and
+  the replayer cannot drag — prove ordering through those controls.
+- The Assets entry also holds one setting for W17.11: **Keep the record of an ended agreement**,
+  "Forever" by default, or a number of years.
+- Seed three example fields so the demo and the proofs have something to show: **Cost center**
+  (choice; people, tickets, units), **Business criticality** (choice; units, licenses, agreements),
+  **Customer tier** (choice; companies, tickets), with a handful of values.
+- Prove it on **one** card, `ChangeCard`, and on the Configuration page, with replay paths: add a
+  field to a section and see it on the card; edit its value on the card; make it required and fail
+  to close; reorder two fields and see the card follow; archive one and see it gone with its value
+  kept. Then write the "custom fields" part of `docs/playbooks/round-three-shared.md` (the file
+  `r3-notes` started): how a module places slots and maintains its sections file.
+- The smoke guard for W17.13 is yours too.
+
+**Module agents** place a `CustomFieldSlot` in every section of every carrying card they own, make
+their sections file true, call `canClose` wherever their record is closed or resolved, and add one
+path that edits a seeded custom field on one of their cards. The Users agent also adds F5: on
+Identity sync, the attribute mapping can point an attribute at a custom person field, with the same
+owner switch (directory owns and locks it, or RelayHQ keeps it); the sample directory sends one
+such attribute (`enterprise.costCenter` → Cost center) and a sync fills it. Projects' existing
+per-project fields are left as they are this round; say so in the Projects sections file.
+
+### W17.11 — renewals  (agent: `r3-renewals`, after the module pass is merged)
+
+Phil picked R1 B, R2 A, R3 A, R4 C. The drawings are in the options artifact's "Renewals" section
+(source path above) — build what option B's four drawings show.
+
+- **Support group (R2 A).** `supportQueueId` on a license and on a hardware model; a unit uses its
+  model's unless it sets its own (the same inheritance the responsible person has). Shown and
+  editable on the license and unit cards beside the responsible person. Seed: fill a license's
+  group from its request form's queue where it has one; otherwise leave it empty and let the card
+  say "No support group set".
+- **The decision (R1 B).** On an agreement: **Renew as it is**, **Renew with changes** (a new end
+  date and, where it covers seats, a new seat count — recorded as terms that take effect at the
+  renewal date), or **End it**. The card lists the work the decision raised (the owner's task, the
+  group's ticket) as links; the task links the agreement (W16.19). Choosing again updates the same
+  task, as today.
+- **The exit form (R3 A).** "Ending an agreement" is a seeded form in Library › Forms, built from
+  the existing field types, that an Administrator can edit like any other form. End it opens that
+  form in the agreement card. Its first question is whether data must be extracted from the vendor
+  (Yes / No / Not sure). The answers are stored on the agreement.
+- **The ticket.** When the answer is Yes or Not sure, saving opens the desk's new-ticket pop-up
+  **pre-filled**: title, the support group as its queue, a description written from the answers,
+  and links to the license, the agreement and the owner's task. Nothing is created until the
+  person presses Create. If the covered things name more than one support group, the group control
+  lists them with the first chosen; if none is set, it opens with no group and Create is refused
+  until one is chosen. (`NewRecordModal` in `Workspace.jsx` must accept a pre-fill; that file is
+  yours for this one change.)
+- **On units and licenses.** A banner on each covered card and a label on its list row: ending
+  (with the date, who decided, what happens to access) or renewing (with the new terms).
+- **The end day (R4 C).** Phil: *"removing the license from the assigned asset would not cause any
+  issues. We will want to keep a historical record of the asset, to make sure that we have
+  auditable records available. The timeframe for this should be defaulted to be kept forever, but
+  should be editable by an administrator in the configuration panel."* A pure function in
+  `src/lib/` applies an ended agreement: every seat on a covered license is released, the license
+  is retired, a covered unit loses its cover and nothing else, and one audit record is written —
+  who held what, released when, under which decision — shown on the agreement, the license and
+  each unit. The audit record is kept forever unless Configuration's setting gives a number of
+  years. It runs when the app starts for any agreement whose end date has passed with an End
+  decision. The demo's clock is pinned (`NOW`, `src/store/store.js`), so also show, before the
+  day, exactly what will be released ("On Oct 31, 2026: 18 seats released, license retired"), and
+  cover the function in `test/engines.js` with a clock argument. Tell the lead how you made the
+  after-the-end state visible in the demo; do not move `NOW`.
+
 ## 4. Order
 
-1. **Now, in parallel:** `r3-people` (W17.1), `r3-notes` (W17.9 shared parts), `r3-journals`
-   (W17.6). They own disjoint files.
-2. **When `r3-people` is merged:** `r3-popover` (W17.4) and `r3-engines` (W17.3).
-3. **When 1 and 2 are merged:** the module agents, one per group of view files, each applying
-   W17.2 and W17.9 to its own module and adding its paths.
-4. **The integrator:** merges, applies W17.5, regenerates the landing screenshots if a pictured
-   screen changed (`CLAUDE.md` → Landing-page shots), runs every gate including the complete
-   `nav-check`, each on its own with its output and exit code in a file, and — only if all are
-   green — pushes `main`.
+1. **Done or finishing:** `r3-people` (W17.1), `r3-notes` (W17.9 shared parts), `r3-journals`
+   (W17.6). The integrator merges them.
+2. **Then, in parallel:** `r3-popover` (W17.4), `r3-engines` (W17.3), `r3-fields` (W17.12 shared
+   parts and the W17.13 guard). The integrator merges them.
+3. **Then the module agents**, one per group of view files, each applying to its own module:
+   W17.2 (pickers), W17.9 (comment thread and note history), W17.12 (slots, sections file,
+   `canClose`), W17.13 (American spelling), and its replay paths. The integrator merges them.
+4. **Then `r3-renewals`** (W17.11), which works in files the module pass has finished with.
+5. **The integrator, last:** applies W17.5, regenerates the landing screenshots
+   (`CLAUDE.md` → Landing-page shots), runs every gate including the complete `nav-check`, each on
+   its own with its output and exit code in a file, and — only if all are green — pushes `main`.
+
+At every merge the integrator runs smoke, engines, build and the three Chrome gates before the
+next group starts, so a break is found by the group that made it.
