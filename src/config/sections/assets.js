@@ -12,6 +12,12 @@
  * owns this file and keeps it true to the card: when a section or a field moves,
  * change it here in the same commit.
  *
+ * W17.11 (r3-renewals, 2026-12-05): the support group sits beside the person
+ * responsible on the unit and license facts; the agreement's renewal section
+ * holds the new terms, the exit form, the end-day line, the work raised and,
+ * once ended, the audit record. The banner a decision puts on a covered unit or
+ * license is not a section: it holds no field.
+ *
  * Every section listed here carries a CustomFieldSlot on the unit, license and
  * agreement cards. The location card carries no custom fields this round, so
  * its sections are descriptive only. The Comments thread closing each card is
@@ -27,7 +33,7 @@ const f = (label, editable = false) => ({ label, editable });
 export const SECTIONS = {
   asset: [
     { id: 'strip', label: 'Where it stands', fields: [f('Status', true), f('Warranty'), f('Note for the next movement', true)] },
-    { id: 'facts', label: 'The facts', fields: [f('Held by', true), f('Managed by'), f('Location', true), f('Contract'), f('Warranty'), f('End of life'), f('Purchased'), f('Cost'), f('Notes', true)] },
+    { id: 'facts', label: 'The facts', fields: [f('Held by', true), f('Managed by'), f('Support group', true), f('Location', true), f('Contract'), f('Warranty'), f('End of life'), f('Purchased'), f('Cost'), f('Notes', true)] },
     { id: 'needs-carries', label: 'What it needs and carries', fields: [f('Needs'), f('Carries')] },
     { id: 'catalog-items', label: 'Catalog items it answers for', fields: [f('Catalog items', true)] },
     { id: 'work', label: 'Work about this record', fields: [f('Tickets'), f('Tasks'), f('Changes')] },
@@ -35,7 +41,7 @@ export const SECTIONS = {
   ],
   license: [
     { id: 'strip', label: 'Where it stands', fields: [f('Position'), f('Term'), f('Renews'), f('Seats allocated', true)] },
-    { id: 'facts', label: 'The facts', fields: [f('Seats owned', true), f('Cost per seat'), f('Annual spend'), f('Renews'), f('License model'), f('Owner'), f('Contract'), f('Notes', true)] },
+    { id: 'facts', label: 'The facts', fields: [f('Seats owned', true), f('Cost per seat'), f('Annual spend'), f('Renews'), f('License model'), f('Owner'), f('Support group', true), f('Contract'), f('Notes', true)] },
     { id: 'seat-holders', label: 'Who holds a seat', fields: [f('Holder', true), f('Seats', true), f('Since')] },
     { id: 'catalog-items', label: 'Catalog items it answers for', fields: [f('Catalog items', true)] },
     { id: 'work', label: 'Work about this record', fields: [f('Tickets'), f('Tasks'), f('Changes')] },
@@ -48,7 +54,7 @@ export const SECTIONS = {
   ],
   contract: [
     { id: 'strip', label: 'Where it stands', fields: [f('In force'), f('Ends'), f('Renewal type'), f('Decision')] },
-    { id: 'renewal', label: 'Renewal', fields: [f('Notice deadline'), f('Decision', true), f('Renewal task')] },
+    { id: 'renewal', label: 'Renewal', fields: [f('Notice deadline'), f('Decision', true), f('New terms', true), f('Exit form', true), f('What the end day releases'), f('Work this decision raised'), f('Audit record')] },
     { id: 'facts', label: 'The facts', fields: [f('Vendor'), f('Owner'), f('Value'), f('Term'), f('Notice period'), f('Time included'), f('Notes', true)] },
     { id: 'covers', label: 'What it covers', fields: [f('Licenses'), f('Units')] },
   ],

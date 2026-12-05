@@ -1,4 +1,5 @@
 import { useSyncExternalStore, useRef, useCallback } from 'react';
+import { applyEndedAgreements } from '../lib/renewals.js';
 
 /**
  * RelayHQ store.
@@ -20,7 +21,12 @@ let state = {};
 const listeners = new Set();
 
 export function initStore(initial) {
-  state = initial;
+  /* THE END DAY RUNS AT START-UP (W17.11, R4 C). Any agreement whose end date
+   * has passed with an ending decision has its seats released, its licenses
+   * retired and its units' cover removed, with one audit record written; the
+   * retention setting then drops any record it has run out on. Idempotent, so a
+   * reload over stored state changes nothing. Read against the pinned clock. */
+  state = applyEndedAgreements(initial, { now: NOW });
   emit();
 }
 
@@ -121,8 +127,11 @@ const STORAGE_KEY = 'relayhq.demo.v1';
  * 5 — round three (2026-12-04): `comments` and `noteVersions` arrived (W17.9). A v4 blob has
  * neither collection, so a thread or a history read from it would be undefined.
  * 6 — round three (2026-12-04): `fieldDefs` and `fieldPlacements` arrived (W17.12), and
- * seeded records carry `custom` values. A v5 blob has no fields to place them in. */
-const SCHEMA_VERSION = 6;
+ * seeded records carry `custom` values. A v5 blob has no fields to place them in.
+ * 7 — round three (2026-12-05): renewals (W17.11). Licenses and models carry `supportQueueId`, a
+ * renewal decision carries terms or exit answers, an ended agreement carries its audit record, and
+ * the seed gained the "Ending an agreement" form and an agreement that has already ended. */
+const SCHEMA_VERSION = 7;
 
 let persistTimer = null;
 let persistEnabled = true;

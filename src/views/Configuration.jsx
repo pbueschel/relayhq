@@ -20,6 +20,7 @@ import {
   FIELD_TYPES, TYPE_LABEL, CARRYING_KINDS, canCarry, hasChoices, placementsOn, kindsOf, usage, inUse,
   withAddedField, withMovedPlacement, withPatchedField, withRemovedPlacement, nameProblem, keyProblem, suggestKey,
 } from '@/lib/fields.js';
+import { RETENTION_KEY } from '@/lib/renewals.js';
 
 /**
  * Configuration — what each module's cards let people edit, and the custom fields
@@ -56,8 +57,9 @@ import {
 const MODULE = 'rules';
 const HUE = 'slate';
 
-/** The setting W17.11 reads: years to keep an ended agreement's record, or null for forever. */
-export const RETENTION_KEY = 'endedAgreementRecordYears';
+/** The setting W17.11 reads: years to keep an ended agreement's record, or null for forever.
+ * Defined beside the function that honors it (`applyEndedAgreements`), so the two cannot drift. */
+export { RETENTION_KEY };
 const RETENTION_OPTIONS = [
   { value: '', label: 'Forever' },
   ...[1, 2, 3, 5, 7, 10].map(n => ({ value: String(n), label: `${n} year${n === 1 ? '' : 's'}` })),

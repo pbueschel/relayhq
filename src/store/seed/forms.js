@@ -647,6 +647,51 @@ export const SUBFORMS = [
       { id: 'nl-shot', type: 'file', label: 'Screenshot', required: false },
     ],
   },
+
+  /* ---------------- Renewals (W17.11) ---------------- */
+
+  /* ENDING AN AGREEMENT (Phil, R3 A). The questions asked before an agreement
+   * ends are an ordinary request form, built from the same field types as every
+   * other one, so an Administrator can add a question ("does a customer need to
+   * be told?") without a change to the product. "End it" on an agreement card
+   * opens it in the card; the answers are stored on the agreement, and Yes or
+   * Not sure to the first question opens the support group's ticket, filled in.
+   * No catalog item offers it: it is answered on an agreement, never on the
+   * portal. The card finds it by `purpose`, so no view writes its id. Its first
+   * question must stay the data question — the card reads the first question as
+   * that answer if the seeded one is removed. */
+  {
+    id: 'sf-agreement-exit',
+    purpose: 'agreement_exit',
+    raises: 'service_request',
+    fulfils: null,
+    name: 'Ending an agreement',
+    description: 'Asked on an agreement before it ends: what has to come out of the vendor, and what replaces it.',
+    audience: 'internal',
+    routing: { queueId: null },
+    submitLabel: 'End it and raise the work',
+    confirmation: 'The owner has a task, and the support group gets a ticket if data has to come out.',
+    ownerId: USR.ADMIN,
+    updatedAt: '2026-12-05T09:00:00',
+    submissions30d: 0,
+    enabled: true,
+    fields: [
+      { id: 'exit-data', type: 'select', label: 'Does data need to be extracted from the vendor before it ends?', required: true,
+        options: ['Yes', 'No', 'Not sure'],
+        help: 'Yes or Not sure opens a ticket for the support group, already filled in.' },
+      { id: 'exit-what', type: 'textarea', label: 'What data?', required: false,
+        placeholder: 'For example: opportunity history and the last two years of forecasts',
+        showIf: { fieldId: 'exit-data', op: 'is_not', value: 'No' } },
+      { id: 'exit-by', type: 'date', label: 'Out by', required: false,
+        help: 'Leave time before the end date: two weeks is usual.',
+        showIf: { fieldId: 'exit-data', op: 'is_not', value: 'No' } },
+      { id: 'exit-replacement', type: 'select', label: 'Is something replacing it?', required: false,
+        options: ['Yes', 'No', 'Not yet'] },
+      { id: 'exit-replacement-what', type: 'text', label: 'What replaces it?', required: false,
+        showIf: { fieldId: 'exit-replacement', op: 'is', value: 'Yes' } },
+      { id: 'exit-notes', type: 'textarea', label: 'Anything the support group should know?', required: false },
+    ],
+  },
 ];
 
 /* ==================================================================== *

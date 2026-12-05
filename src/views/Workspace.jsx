@@ -3969,14 +3969,50 @@ function ContactPicker({ contacts, organizations, value, onChange }) {
 /** How a ticket logged by hand reached the desk. The portal writes its own. */
 const HAND_SOURCES = ['phone', 'email', 'chat'];
 
-function NewRecordModal({ kind, data, meId, onClose, onCreated }) {
+/**
+ * A NEW TICKET THAT OPENS FILLED IN (W17.11).
+ *
+ * Another module can hand the desk's own pop-up a draft — the exit form on an
+ * agreement does, for the support group's ticket — and nothing exists until the
+ * person presses Create. `prefill`:
+ *   title, description, priority   the starting text, all still editable
+ *   queueId                        the group chosen to start with
+ *   queueIds                       the groups to offer; empty or absent offers every queue
+ *   requireQueue                   Create is refused until a group is chosen,
+ *                                  instead of falling back to General
+ *   links, labels                  written on the ticket as they are
+ *   from                           the line under the title saying where it came from
+ * It is always an internal request, in the signed-in person's name.
+ */
+export function PrefilledTicketModal({ prefill, onClose, onCreated }) {
+  const data = useDeskData();
+  return (
+    <NewRecordModal kind="ticket" data={data} meId={data.currentUser?.id || null} prefill={prefill}
+      onClose={onClose} onCreated={(kind, id) => onCreated(id)} />
+  );
+}
+
+/** One record a pre-filled ticket will link, named as its own card names it. */
+function PrefillLink({ link, data }) {
+  const record = link.type === 'contract' ? (data.contracts || []).find(x => x.id === link.id)
+    : link.type === 'task' ? (data.tasks || []).find(x => x.id === link.id)
+    : link.type === 'asset' ? (data.assets || []).find(x => x.id === link.id)
+    : null;
+  const meta = link.type === 'contract'
+    ? { label: 'Agreement', accent: 'lime', icon: FileSignature }
+    : LINK_META[link.type] || { label: link.type, accent: 'gray', icon: Inbox };
+  const name = record ? (record.name || record.title || record.product || record.assetTag) : link.id;
+  return <Chip accent={meta.accent} icon={meta.icon}>{`${meta.label} · ${name}`}</Chip>;
+}
+
+function NewRecordModal({ kind, data, meId, onClose, onCreated, prefill = null }) {
   const { t } = useTheme();
   const isTicket = kind === 'ticket';
   const accent = isTicket ? 'rose' : 'teal';
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
-  const [priority, setPriority] = useState('medium');
-  const [queueId, setQueueId] = useState(null);
+  const [title, setTitle] = useState(prefill?.title || '');
+  const [body, setBody] = useState(prefill?.description || '');
+  const [priority, setPriority] = useState(prefill?.priority || 'medium');
+  const [queueId, setQueueId] = useState(prefill?.queueId || null);
   const [dueAt, setDueAt] = useState('');
   /* WHO IT IS FOR. The desk could only raise a ticket in the agent's own name —
    * `requesterId = me`, the operator's own company, `isExternal: false` — so an
@@ -4008,7 +4044,13 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated }) {
   const sla = ticketOrgId
     ? resolveSlaPolicy({ orgId: ticketOrgId, slaPolicyId: null }, data.slaPolicies, data.organizations)?.policy || null
     : null;
-  const ready = !!title.trim() && (!forCustomer || !!contact);
+  /* A pre-filled ticket names its group or is refused: falling back to General
+   * would land the support group's work with nobody who owns it. */
+  const queueMissing = !!prefill?.requireQueue && !queueId;
+  const offeredQueues = prefill?.queueIds?.length
+    ? (data.queues || []).filter(q => prefill.queueIds.includes(q.id))
+    : (data.queues || []);
+  const ready = !!title.trim() && (!forCustomer || !!contact) && !queueMissing;
 
   const create = () => {
     const at = NOW.toISOString();
@@ -4034,10 +4076,10 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated }) {
         source: forCustomer ? source : 'portal',
         subformId: null,
         catalogItemId: null,
-        labels: [],
+        labels: prefill?.labels || [],
         cc: [],
         comments: [],
-        links: [],
+        links: prefill?.links || [],
         /* Stamped, as intake stamps it: the policy the desk would resolve
          * anyway, on the record, so the clock cannot move under the ticket. */
         slaPolicyId: sla?.id || null,
@@ -4085,10 +4127,13 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated }) {
       size="modalMd"
       icon={isTicket ? Inbox : CheckSquare}
       title={isTicket ? 'New ticket' : 'New task'}
+      subtitle={prefill?.from}
       footer={
         <>
           <span className={cx('text-xs min-w-0 truncate', t.textMuted)}>
             {!isTicket ? 'Assigned to you'
+              : queueMissing ? 'Choose a support group to create it'
+              : prefill ? `Lands in ${(data.queues || []).find(q => q.id === queueId)?.name || 'its group'}, not yet assigned`
               : !forCustomer ? 'Raised as an internal request in your name'
                 : contact ? `Raised for ${contact.name} at ${contactOrg?.name || 'their organization'}`
                   : 'Choose who this ticket is for'}
@@ -4103,7 +4148,7 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated }) {
       }
     >
       <div className="space-y-4">
-        {isTicket && (
+        {isTicket && !prefill && (
           <Field label="Who is it for">
             <TileGroup
               value={audience}
@@ -4169,16 +4214,21 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated }) {
 
         {isTicket ? (
           <>
-            <Field label="Queue">
+            <Field label={prefill ? 'Support group' : 'Queue'} required={!!prefill?.requireQueue}
+              hint={prefill?.queueIds?.length > 1 ? 'What it covers names more than one group; the first is chosen.' : null}>
               <TileGroup
                 value={queueId}
                 onChange={setQueueId}
                 columns={3}
                 accent={accent}
-                options={(data.queues || []).map(q => ({ value: q.id, label: q.name, accent: q.hue || 'gray', icon: Inbox }))}
+                options={offeredQueues.map(q => ({ value: q.id, label: q.name, accent: q.hue || 'gray', icon: Inbox }))}
               />
             </Field>
-            {!queueId && (
+            {queueMissing ? (
+              <Banner accent="amber" icon={AlertCircle} title="No support group set">
+                Nothing this covers names a support group. Choose one: the ticket is not created until it has one.
+              </Banner>
+            ) : !queueId && (
               <Banner accent="amber" icon={AlertCircle} title="No queue chosen">
                 This ticket will land in <strong className={t.text}>{generalQueue?.name || 'General'}</strong>.
               </Banner>
@@ -4187,6 +4237,13 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated }) {
               <Textarea accent={accent} rows={4} value={body} onChange={(e) => setBody(e.target.value)}
                 placeholder={forCustomer ? 'What did they report, in their words?' : 'What is happening, and what have you already tried?'} />
             </Field>
+            {prefill?.links?.length > 0 && (
+              <Field label="Linked">
+                <div className="flex flex-wrap gap-1.5">
+                  {prefill.links.map(link => <PrefillLink key={`${link.type}-${link.id}`} link={link} data={data} />)}
+                </div>
+              </Field>
+            )}
           </>
         ) : (
           <>
