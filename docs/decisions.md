@@ -1245,3 +1245,45 @@ quoted as written.
 - **Where the 17 stand on this date:** ten need no work (U1, U3, U4, U5, N1, T1 approved as built;
   L1–L4 parked); H1 is done; U6, N2, N3 and H2 are being built in round three; A1 and U2 need his
   pick from an options page before they can be built.
+
+## 2026-12-04 — Phil's picks on the round-three options page (renewals R1–R4, custom fields F1–F7)
+
+Read from the artifact's store on this date; the "Your changes" list was empty. His notes are
+quoted as written.
+
+- **R1 → B:** renew as it is, renew with changes (new end date or seat count), or end it with an
+  exit form; the decision raises the owner's task and the support group's ticket.
+- **R2 → A:** a support group on each license and each hardware model.
+- **R3 → A:** the exit questions are a form in Library › Forms that Administrators edit.
+- **R4 → C (released automatically), with a note:** *"As the term is ending regardless, removing
+  the license from the assigned asset would not cause any issues. We will want to keep a historical
+  record of the asset, to make sure that we have auditable records available. The timeframe for
+  this should be defaulted to be kept forever, but should be editable by an administrator in the
+  configuration panel"*
+- **F1 → Something else:** *"We're going to want a top-level menu bar that takes us through each
+  left side panel item and what can be configured/added. Imagine a panel that shows you what is
+  user editable, then a section below that shows custom fields. the custom field will then produce
+  a pop-up that asks what section of the panel item you want to add a custom field to, then a drag
+  and drop item to add the field, name it, and add the common eight"*
+- **F2 → B:** the records he named, plus people and companies.
+- **F3 → A, with a note that applies to the whole product:** *"I was going to cover this in the
+  UI/UX submission, but I want to make it clear here, We need to use the american english spelling
+  for this tool."*
+- **F4 → A, with a note:** *"Lets make sure that if it is editable that it can be changed."*
+- **F5 → A:** a directory attribute maps to a custom field as a row in the existing mapping.
+- **F6 → Something else:** *"It should be administrator toggled when added in the configuration
+  panel to be required or not"*
+- **F7 → Something else:** *"read my comment in F1 for the answer to this question"*
+- **Read by the lead, not said by Phil** (written into W17.8 so he can correct it):
+  - The page is **Configuration**, under Administration. Its menu row has one entry per sidebar
+    item. For each, a panel lists that module's records, their card sections and which built-in
+    fields people can edit; below it, the custom fields on those records.
+  - "Add custom field" opens a pop-up: pick the section of the card, name the field, pick one of
+    the eight types, and drag it into position in that section.
+  - Under F2 = B only the named kinds carry custom fields. A module whose records are not on that
+    list still gets its panel of what is editable, with a line saying custom fields are not offered
+    there yet.
+  - "Required" (F6) is one switch per field. It stops staff saving the record's close or resolve
+    while the field is empty. It never stops a requester on the portal.
+  - American English applies to everything a user reads: the app, the portal, the landing page,
+    the sample data. Store keys and code identifiers are not renamed.
