@@ -668,7 +668,10 @@ export const SUBFORMS = [
     name: 'Ending an agreement',
     description: 'Asked on an agreement before it ends: what has to come out of the vendor, and what replaces it.',
     audience: 'internal',
-    routing: { queueId: null },
+    /* The ticket goes to the support group the covered license or unit names,
+     * chosen on the pop-up; this queue only files the form in Library › Forms
+     * beside IT's, rather than under "No destination", which would be untrue. */
+    routing: { queueId: Q.IT },
     submitLabel: 'End it and raise the work',
     confirmation: 'The owner has a task, and the support group gets a ticket if data has to come out.',
     ownerId: USR.ADMIN,
