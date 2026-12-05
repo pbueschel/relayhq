@@ -544,7 +544,7 @@ export default function Assets({ route }) {
  * ------------------------------------------------------------------ */
 
 /** A definition grid. The dense fact table every card carries. */
-function Facts({ items, columns = 3 }) {
+function Facts({ items, columns = 3, children }) {
   const { t } = useTheme();
   return (
     <div className="grid gap-x-6 gap-y-2.5" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
@@ -555,6 +555,62 @@ function Facts({ items, columns = 3 }) {
           {item.hint && <p className={cx('text-[11px] mt-0.5', t.textMuted)}>{item.hint}</p>}
         </div>
       ))}
+      {/* Custom fields placed in the facts section sit in this same grid,
+          after the built-in facts (W17.12) — a bare CustomFieldSlot. */}
+      {children}
+    </div>
+  );
+}
+
+/**
+ * A CARD SECTION AND THE CUSTOM FIELDS PLACED IN IT (W17.12).
+ *
+ * The block itself (dependencies, catalog items, work, custody, seats…) is
+ * the child; the slot follows it, last in the section. `empty:hidden` keeps a
+ * block that renders nothing, with no field placed under it, from leaving a gap
+ * in the card's spacing.
+ */
+function SlotSection({ kind, record, sectionId, collection, accent, children }) {
+  return (
+    <div className="empty:hidden">
+      {children}
+      <CustomFieldSlot kind={kind} record={record} sectionId={sectionId} accent={accent} className="mt-2"
+        onChange={(patch) => patchIn(collection, record.id, patch)} />
+    </div>
+  );
+}
+
+/**
+ * A RECORD'S NOTES, EDITABLE, WITH THEIR HISTORY (W17.9).
+ *
+ * Phil, 2026-12-04: "Notes should be editable, but have version history." The
+ * unit's, the license's, the site's and the agreement's notes were printed as
+ * read-only text; each is a NoteField now — submitted with Save, never saved
+ * as you type — and every Save is a version NoteHistory lists beneath it.
+ */
+function NotesField({ kind, record, collection, accent }) {
+  const { t } = useTheme();
+  return (
+    <div className={cx('mt-4 pt-3 border-t', t.borderLight)}>
+      <GroupLabel>Notes</GroupLabel>
+      <NoteField className="mt-1" rows={2} accent={accent} value={record.notes || ''}
+        aria-label="Notes" placeholder="Add a note"
+        onSave={(text) => patchIn(collection, record.id, { notes: text })}
+        history={{ kind, id: record.id, field: 'notes' }} />
+      <NoteHistory kind={kind} id={record.id} field="notes" className="mt-1" />
+    </div>
+  );
+}
+
+/**
+ * WHAT PEOPLE SAID ABOUT THE RECORD — last in every card's scroll (W17.9).
+ * Signed, dated and never editable; an Administrator may remove one.
+ */
+function CommentsBlock({ kind, id, accent }) {
+  return (
+    <div>
+      <BlockHead label="Comments" />
+      <CommentThread kind={kind} id={id} accent={accent} />
     </div>
   );
 }
@@ -594,7 +650,16 @@ function LinkChip({ onOpen, accent = 'gray', icon, title, children }) {
  * that points at nobody is given the words to say so, rather than a blank.
  */
 function Who({ directory, id }) {
-  return <PersonLink id={id} name={byId(directory, id) ? undefined : 'Unknown person'} />;
+  /* A LEAVER IS MARKED WHEREVER THEY ARE NAMED (W17.2). A unit, a seat or an
+   * agreement a deprovisioned person still holds is exactly what an estate
+   * review is looking for, so the status rides after the name. Nothing renders
+   * for an active person. */
+  return (
+    <>
+      <PersonLink id={id} name={byId(directory, id) ? undefined : 'Unknown person'} />
+      <PersonStatusMark id={id} className="ml-1" />
+    </>
+  );
 }
 
 /** The same person, with a face. */
@@ -826,7 +891,7 @@ function GrantLine({ org, selfId }) {
       <Chip accent={seen.rung.hue} icon={seen.rung.rows ? Eye : EyeOff}>{seen.rung.label}</Chip>
       <span className="ml-2">
         {sentence}
-        {by && stamp?.at && <> Granted by <PersonLink id={by.id} />, {fmtDate(stamp.at)}.</>}
+        {by && stamp?.at && <> Granted by <PersonLink id={by.id} /><PersonStatusMark id={by.id} className="ml-1" />, {fmtDate(stamp.at)}.</>}
       </span>
     </p>
   );
@@ -1530,12 +1595,27 @@ function UnitCard({ asset, estate, onClose }) {
   const held = !!asset.assignmentType;
   const sites = locations.filter(l => l.type !== 'region');
 
+  /* RETIRING IS CLOSING THE RECORD (W17.12): a required custom field left
+   * empty refuses it, and says which. Repair and lost are not final, so they
+   * are not stopped. */
+  const closeCheck = useCanClose('asset', asset);
+  const retireBlocked = !closeCheck.ok;
+  const blocker = missingSentence(closeCheck.missing);
+
   const move = (target, toId) => {
+    if (target === 'retire' && retireBlocked) return;
     recordMovement(asset, target, toId, estate, note);
     setNote('');
   };
+  const outOfService = OUT_OF_SERVICE.map(o => (o.value === 'retire' && retireBlocked
+    ? { ...o, hint: `Not yet — ${blocker}` } : o));
+  const patchUnit = (patch) => patchIn('assets', asset.id, patch);
 
-  const people = directory.map(p => ({
+  /* ONLY ACTIVE PEOPLE ARE OFFERED (W17.2). A unit cannot be handed to a
+   * leaver; whoever already holds it stays in the list, so the tick beside the
+   * current holder never silently disappears. */
+  const holderId = asset.assignmentType === 'person' ? asset.assignedToId : null;
+  const people = offerable(directory, [holderId]).map(p => ({
     value: p.id, label: p.name, hint: p.title, icon: User,
     selected: asset.assignmentType === 'person' && asset.assignedToId === p.id,
   }));
@@ -1600,7 +1680,7 @@ function UnitCard({ asset, estate, onClose }) {
             <MenuPicker icon={MapPin} label={held ? 'Move to a place' : 'Assign to a place'}
               heading="A shared device at" items={places} onPick={toPlace} accent="emerald" />
             <MenuPicker icon={Wrench} label="Take out of service" heading="Out of service"
-              items={OUT_OF_SERVICE} onPick={(v) => move(v)} accent="amber" width="w-72" />
+              items={outOfService} onPick={(v) => move(v)} accent="amber" width="w-72" />
             <input
               value={note}
               onChange={(e) => setNote(e.target.value)}
@@ -1622,6 +1702,10 @@ function UnitCard({ asset, estate, onClose }) {
             Not saved yet — the note is recorded with the next movement you make.
           </p>
         )}
+        {movable && retireBlocked && (
+          <p className={cx('text-xs', a('amber').fg)}>It cannot be retired yet: {blocker}</p>
+        )}
+        <CustomFieldSlot kind="asset" record={asset} sectionId="strip" accent="cyan" onChange={patchUnit} />
       </CardStrip>
 
       <div className="px-5 py-4 space-y-5">
@@ -1665,12 +1749,10 @@ function UnitCard({ asset, estate, onClose }) {
             { label: 'End of life', value: fmtDate(model?.eol), hint: model ? 'Set on the model' : null },
             { label: 'Purchased', value: fmtDate(asset.purchaseDate), hint: asset.poNumber },
             { label: 'Cost', value: fmtMoney(asset.cost), hint: asset.vendor },
-          ]} />
-          {asset.notes && (
-            <p className={cx('text-sm mt-4 pt-3 border-t leading-relaxed', t.borderLight, t.textSecondary)}>
-              {asset.notes}
-            </p>
-          )}
+          ]}>
+            <CustomFieldSlot bare kind="asset" record={asset} sectionId="facts" accent="cyan" onChange={patchUnit} />
+          </Facts>
+          <NotesField kind="asset" record={asset} collection="assets" accent="cyan" />
           {external && (
             <div className={cx('mt-4 pt-3 border-t', t.borderLight)}>
               <GrantLine org={org} selfId={selfId} />
@@ -1678,13 +1760,23 @@ function UnitCard({ asset, estate, onClose }) {
           )}
         </Card>
 
-        <DependencyBlock asset={asset} estate={estate} />
+        <SlotSection kind="asset" record={asset} sectionId="needs-carries" collection="assets" accent="cyan">
+          <DependencyBlock asset={asset} estate={estate} />
+        </SlotSection>
 
-        <CatalogBlock record={asset} />
+        <SlotSection kind="asset" record={asset} sectionId="catalog-items" collection="assets" accent="cyan">
+          <CatalogBlock record={asset} />
+        </SlotSection>
 
-        <WorkAboutAsset assetId={asset.id} />
+        <SlotSection kind="asset" record={asset} sectionId="work" collection="assets" accent="cyan">
+          <WorkAboutAsset assetId={asset.id} />
+        </SlotSection>
 
-        <HistoryTrail asset={asset} directory={directory} locations={locations} />
+        <SlotSection kind="asset" record={asset} sectionId="custody" collection="assets" accent="cyan">
+          <HistoryTrail asset={asset} directory={directory} locations={locations} />
+        </SlotSection>
+
+        <CommentsBlock kind="asset" id={asset.id} accent="cyan" />
       </div>
     </Modal>
   );
@@ -2254,6 +2346,8 @@ function LicenceCard({ license, estate, onClose }) {
           </span>
         </div>
         <AllocatePickers license={license} estate={estate} />
+        <CustomFieldSlot kind="asset" record={license} sectionId="strip" accent="pink"
+          onChange={(patch) => patchIn('assets', license.id, patch)} />
       </CardStrip>
 
       <div className="px-5 py-4 space-y-5">
@@ -2285,19 +2379,28 @@ function LicenceCard({ license, estate, onClose }) {
                     onOpen={() => openCard('contract', contract.id)}>{contract.name}</LinkChip>
                 : <span className={t.textMuted}>None on file</span>,
               hint: contract ? `Ends ${fmtDate(contract.endDate)}` : 'Paper it before the next renewal' },
-          ]} />
-          {license.notes && (
-            <p className={cx('text-sm mt-4 pt-3 border-t leading-relaxed', t.borderLight, t.textSecondary)}>
-              {license.notes}
-            </p>
-          )}
+          ]}>
+            {/* A software asset is placement kind `license`; the slot reads
+                that from record.kind, so it is given the card kind. */}
+            <CustomFieldSlot bare kind="asset" record={license} sectionId="facts" accent="pink"
+              onChange={(patch) => patchIn('assets', license.id, patch)} />
+          </Facts>
+          <NotesField kind="asset" record={license} collection="assets" accent="pink" />
         </Card>
 
-        <Allocations license={license} position={position} estate={estate} />
+        <SlotSection kind="asset" record={license} sectionId="seat-holders" collection="assets" accent="pink">
+          <Allocations license={license} position={position} estate={estate} />
+        </SlotSection>
 
-        <CatalogBlock record={license} />
+        <SlotSection kind="asset" record={license} sectionId="catalog-items" collection="assets" accent="pink">
+          <CatalogBlock record={license} />
+        </SlotSection>
 
-        <WorkAboutAsset assetId={license.id} />
+        <SlotSection kind="asset" record={license} sectionId="work" collection="assets" accent="pink">
+          <WorkAboutAsset assetId={license.id} />
+        </SlotSection>
+
+        <CommentsBlock kind="asset" id={license.id} accent="pink" />
       </div>
     </Modal>
   );
@@ -2307,7 +2410,8 @@ function LicenceCard({ license, estate, onClose }) {
  * Give a seat to a person or to a place — two pickers, and the pick commits.
  *
  * A person takes one named seat and cannot hold two, so people who already
- * have one are not offered. A place holds seats in bulk (a lab of machines, a
+ * have one are not offered — and nor is anyone who is not active (W17.2): a
+ * seat is never given to a leaver. A place holds seats in bulk (a lab of machines, a
  * support floor, a rack of hosts): picking one adds a seat to the allocation
  * it already has rather than opening a second row for the same site, and the
  * row's own stepper takes it from there.
@@ -2345,8 +2449,8 @@ function AllocatePickers({ license, estate }) {
   return (
     <div className="flex items-center gap-2 flex-wrap">
       <MenuPicker icon={User} label="Allocate to a person" heading="Give a seat to" accent="pink"
-        items={directory.filter(p => !seatedPeople.has(p.id)).map(p => ({ value: p.id, label: p.name, hint: p.title, icon: User }))}
-        empty="Everyone in the directory already holds a seat."
+        items={offerable(directory).filter(p => !seatedPeople.has(p.id)).map(p => ({ value: p.id, label: p.name, hint: p.title, icon: User }))}
+        empty="Everyone active in the directory already holds a seat."
         onPick={toPerson} />
       <MenuPicker icon={MapPin} label="Allocate to a place" heading="Add a seat at" accent="emerald"
         items={sites.map(l => ({
@@ -2694,11 +2798,7 @@ export function LocationCard({ id, onClose }) {
             { label: 'Timezone', value: location.timezone || '—' },
             { label: 'Desks', value: location.seats == null ? '—' : location.seats },
           ]} />
-          {location.notes && (
-            <p className={cx('text-sm mt-4 pt-3 border-t leading-relaxed', t.borderLight, t.textSecondary)}>
-              {location.notes}
-            </p>
-          )}
+          <NotesField kind="location" record={location} collection="locations" accent="emerald" />
         </Card>
 
         <div>
@@ -2738,6 +2838,8 @@ export function LocationCard({ id, onClose }) {
             </div>
           </div>
         )}
+
+        <CommentsBlock kind="location" id={location.id} accent="emerald" />
       </div>
     </Modal>
   );
@@ -3180,6 +3282,7 @@ export function ContractCard({ id, onClose }) {
   const org = companyOf(organizations, contract.orgId);
   const sold = multiCompany && !!org && org.id !== selfId;
   const count = covered.length + licenses.length;
+  const patchContract = (patch) => patchIn('contracts', contract.id, patch);
 
   return (
     <Modal
@@ -3214,10 +3317,13 @@ export function ContractCard({ id, onClose }) {
           {sold && <CompanyLink org={org} />}
           <DecisionChip contract={contract} />
         </div>
+        <CustomFieldSlot kind="contract" record={contract} sectionId="strip" accent="lime" onChange={patchContract} />
       </CardStrip>
 
       <div className="px-5 py-4 space-y-5">
-        <RenewalBlock contract={contract} estate={estate} />
+        <SlotSection kind="contract" record={contract} sectionId="renewal" collection="contracts" accent="lime">
+          <RenewalBlock contract={contract} estate={estate} />
+        </SlotSection>
 
         <Card className={DENSITY.cardPad}>
           <Facts columns={3} items={[
@@ -3230,15 +3336,13 @@ export function ContractCard({ id, onClose }) {
             contract.includedHoursPerMonth
               ? { label: 'Time included', value: `${contract.includedHoursPerMonth}h a month`, hint: 'Work beyond it is billable' }
               : null,
-          ]} />
-          {contract.notes && (
-            <p className={cx('text-sm mt-4 pt-3 border-t leading-relaxed', t.borderLight, t.textSecondary)}>
-              {contract.notes}
-            </p>
-          )}
+          ]}>
+            <CustomFieldSlot bare kind="contract" record={contract} sectionId="facts" accent="lime" onChange={patchContract} />
+          </Facts>
+          <NotesField kind="contract" record={contract} collection="contracts" accent="lime" />
         </Card>
 
-        <div>
+        <SlotSection kind="contract" record={contract} sectionId="covers" collection="contracts" accent="lime">
           <BlockHead label="What it covers"
             hint={count ? `${plural(covered.length, 'unit', 'units')} · ${plural(licenses.length, 'license', 'licenses')}` : null} />
           {count === 0 ? (
@@ -3261,7 +3365,9 @@ export function ContractCard({ id, onClose }) {
               ))}
             </div>
           )}
-        </div>
+        </SlotSection>
+
+        <CommentsBlock kind="contract" id={contract.id} accent="lime" />
       </div>
     </Modal>
   );
