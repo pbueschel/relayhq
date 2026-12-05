@@ -1,0 +1,263 @@
+{
+ "cluster": "configuration",
+ "written": "2026-12-05",
+ "rewrites": "new module (W17.12) — no entries in the frozen audit maps",
+ "modules": [
+  {
+   "module": "configuration",
+   "file": "src/views/Configuration.jsx",
+   "landing": "#/configuration",
+   "menu": "#/configuration/<one entry per sidebar item>",
+   "cards": {
+    "field": "FieldCard"
+   },
+   "counting": "clicks are from the start address; from the nav bar add one. A typed step is not a click; a select is two.",
+   "destinations": [
+    {
+     "probe": true,
+     "requires": [],
+     "id": "configuration.view.landing",
+     "name": "Configuration lands on My Workspace: what people can edit on a ticket, and its custom fields",
+     "kind": "view",
+     "start": "#/configuration",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "page",
+     "expect_text": "What people can edit",
+     "expect_hash": "#/configuration",
+     "expect_dialogs": 0,
+     "notes": "The sidebar item lands on the first menu entry, My Workspace. The ticket block lists Customer tier and Cost center under Who it is from."
+    },
+    {
+     "probe": true,
+     "requires": [],
+     "id": "configuration.view.assets",
+     "name": "The Assets entry: four cards and the ended-agreement retention setting",
+     "kind": "view",
+     "start": "#/configuration",
+     "path": [
+      "Assets"
+     ],
+     "clicks": 1,
+     "lands_in": "page",
+     "expect_text": "Keep the record of an ended agreement",
+     "expect_hash": "#/configuration/assets",
+     "expect_dialogs": 0,
+     "notes": "Menu entry = sidebar item. The setting W17.11 reads sits above the card blocks."
+    },
+    {
+     "probe": true,
+     "requires": [],
+     "id": "configuration.view.no-fields",
+     "name": "A card that cannot carry custom fields says so in one line",
+     "kind": "view",
+     "start": "#/configuration",
+     "path": [
+      "Problems"
+     ],
+     "clicks": 1,
+     "lands_in": "page",
+     "expect_text": "Custom fields are not offered on this card yet",
+     "expect_hash": "#/configuration/problems",
+     "expect_dialogs": 0,
+     "notes": "F2 B: problems are not a carrying kind this round."
+    },
+    {
+     "probe": true,
+     "requires": [],
+     "id": "configuration.field.card",
+     "name": "A custom field opens as its card over the page",
+     "kind": "record",
+     "start": "#/configuration/assets",
+     "path": [
+      "Business criticality"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Where it shows",
+     "expect_card_text": "Where it shows",
+     "expect_hash": "?card=field:fld-business-criticality",
+     "expect_dialogs": 1,
+     "notes": "Three clicks from the nav bar: Configuration › Assets › the field."
+    },
+    {
+     "probe": true,
+     "requires": [],
+     "id": "configuration.retention.set",
+     "name": "An Administrator changes how long an ended agreement's record is kept",
+     "kind": "edit",
+     "start": "#/configuration/assets",
+     "path": [
+      "select:5 years"
+     ],
+     "clicks": 2,
+     "lands_in": "page",
+     "expect_text": "Keep the record of an ended agreement",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return st.settings && st.settings.endedAgreementRecordYears; })()",
+     "notes": "MUTATES. eval: 5 once stored (null, forever, by default)."
+    },
+    {
+     "probe": true,
+     "requires": [],
+     "id": "configuration.add.see-on-card",
+     "name": "Add a new field to a section of the change card and see it on the card",
+     "kind": "edit",
+     "start": "#/configuration/changes",
+     "path": [
+      "Add custom field",
+      "Window",
+      "aria:Field name",
+      "type:Approved window",
+      "Add field",
+      "nav:Changes",
+      "CHG-1046",
+      "Reschedule"
+     ],
+     "clicks": 7,
+     "lands_in": "card",
+     "hold_ms": 120,
+     "expect_text": "Approved window",
+     "expect_card_text": "approved window",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.changes || []).find(x => x.id === 'chg-1046') || {}; return { status: c.status, custom: c.custom || null, placements: (st.fieldPlacements || []).filter(p => p.kind === 'change').map(p => p.sectionId + ':' + p.order + ':' + p.fieldId) }; })()",
+     "notes": "MUTATES. Section, name, type Text (the default), Add field; then the card. An empty field shows only while editing, so Reschedule (the Window block's edit switch) brings it out. Leaves the module on purpose: the card is the proof."
+    },
+    {
+     "probe": true,
+     "requires": [],
+     "id": "configuration.value.edit",
+     "name": "Place an existing field on the change card and fill it in on the card",
+     "kind": "edit",
+     "start": "#/configuration/changes",
+     "path": [
+      "Add custom field",
+      "Where it stands",
+      "Use an existing field",
+      "Cost center",
+      "Add field",
+      "nav:Changes",
+      "CHG-1046",
+      "Fill in 1 empty custom field",
+      "select:CC-200 Sales",
+      "Done with custom fields"
+     ],
+     "clicks": 11,
+     "lands_in": "card",
+     "hold_ms": 120,
+     "expect_card_text": "cc-200 sales",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.changes || []).find(x => x.id === 'chg-1046') || {}; return { status: c.status, custom: c.custom || null, placements: (st.fieldPlacements || []).filter(p => p.kind === 'change').map(p => p.sectionId + ':' + p.order + ':' + p.fieldId) }; })()",
+     "notes": "MUTATES. The value shows as text only once stored (the slot is out of edit mode). eval: custom.cost_center."
+    },
+    {
+     "probe": true,
+     "requires": [],
+     "id": "configuration.required.blocks-close",
+     "name": "A required field left empty stops the change from closing",
+     "kind": "edit",
+     "start": "#/configuration/changes",
+     "path": [
+      "Add custom field",
+      "Post-implementation review",
+      "aria:Field name",
+      "type:Lessons logged",
+      "Required to close",
+      "Add field",
+      "nav:Changes",
+      "CHG-1042",
+      "Close change"
+     ],
+     "clicks": 8,
+     "lands_in": "card",
+     "hold_ms": 120,
+     "expect_card_text": "lessons logged is required to close.",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.changes || []).find(x => x.id === 'chg-1042') || {}; return { status: c.status, custom: c.custom || null, placements: (st.fieldPlacements || []).filter(p => p.kind === 'change').map(p => p.sectionId + ':' + p.order + ':' + p.fieldId) }; })()",
+     "notes": "MUTATES. CHG-1042 is in review with its outcome recorded, so Close change is its next step; the strip names the empty required field and the footer button stays disabled. eval: status still 'review'."
+    },
+    {
+     "probe": true,
+     "requires": [],
+     "id": "configuration.reorder",
+     "name": "Move a field up in Configuration and the card follows the new order",
+     "kind": "edit",
+     "start": "#/configuration/changes",
+     "path": [
+      "Add custom field",
+      "Where it stands",
+      "Use an existing field",
+      "Cost center",
+      "Add field",
+      "Add custom field",
+      "Where it stands",
+      "Use an existing field",
+      "Customer tier",
+      "Add field",
+      "aria:Move Customer tier up",
+      "nav:Changes",
+      "CHG-1046",
+      "Fill in 2 empty custom fields"
+     ],
+     "clicks": 14,
+     "lands_in": "card",
+     "hold_ms": 120,
+     "expect_card_text": "customer tier",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.changes || []).find(x => x.id === 'chg-1046') || {}; return { status: c.status, custom: c.custom || null, placements: (st.fieldPlacements || []).filter(p => p.kind === 'change').map(p => p.sectionId + ':' + p.order + ':' + p.fieldId) }; })()",
+     "notes": "MUTATES. Customer tier is added last, then moved above Cost center with the keyboard control the drag mirrors."
+    },
+    {
+     "probe": true,
+     "requires": [],
+     "id": "configuration.archive.kept",
+     "name": "Archive a field: it leaves the cards and every value is kept",
+     "kind": "edit",
+     "start": "#/configuration/assets",
+     "path": [
+      "Business criticality",
+      "Archive"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_card_text": "Archived: hidden from every card, every value kept.",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const d = (st.fieldDefs || []).find(x => x.id === 'fld-business-criticality') || {}; const lic = (st.assets || []).filter(a => a.custom && a.custom.business_criticality).map(a => a.id + '=' + a.custom.business_criticality); return { archived: d.archived, required: d.required, values: lic }; })()",
+     "notes": "MUTATES. eval: archived true and the license, unit and agreement values still stored."
+    },
+    {
+     "id": "configuration.archive.gone",
+     "name": "An archived field is gone from the card it was filled in on, and its value is kept",
+     "kind": "edit",
+     "start": "#/configuration/changes",
+     "path": [
+      "Add custom field",
+      "Where it stands",
+      "Use an existing field",
+      "Cost center",
+      "Add field",
+      "nav:Changes",
+      "CHG-1046",
+      "Fill in 1 empty custom field",
+      "select:CC-200 Sales",
+      "Done with custom fields",
+      "aria:Close",
+      "nav:Configuration",
+      "Changes",
+      "Cost center",
+      "Archive",
+      "aria:Close",
+      "nav:Changes",
+      "CHG-1046"
+     ],
+     "clicks": 19,
+     "lands_in": "card",
+     "hold_ms": 120,
+     "expect_card_text": "What is changing",
+     "expect_absent": {
+      "within": "div",
+      "text": "cost center"
+     },
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.changes || []).find(x => x.id === 'chg-1046') || {}; const d = (st.fieldDefs || []).find(x => x.id === 'fld-cost-center') || {}; return { archived: d.archived, kept: c.custom || null }; })()",
+     "probe": true,
+     "requires": [],
+     "notes": "MUTATES. Fill Cost center on CHG-1046, archive the field in Configuration, reopen the card: no Cost center anywhere in it. eval: archived true and chg-1046 still holds cost_center."
+    }
+   ]
+  }
+ ]
+}
