@@ -1143,3 +1143,33 @@ agents will perform all build operations."* Three points were asked back the sam
   before it is briefed, or is briefed as a question to bring back, not as a build.
 - **Rejected:** leaving agents at their default effort (the lead's earlier default). Superseded by
   Phil's instruction.
+
+## 2026-12-04 — Phil's answers to the round-two questions (16 of 17; H2 not yet answered)
+
+Read from the artifact's store on this date. The "Your changes" list was empty. His notes are
+quoted as written.
+
+- **Approved as built, no note:** U1, U3, U4, U5, N1, T1.
+- **U6 approved** — "build it next": other modules read a person's status (W16.18).
+- **H1 approved** — remove the fourteen build worktrees and their local `p3/` branches.
+- **L1, L2, L3, L4 — "Not now".** The landing pitch stays as published and stays not cleared for
+  sharing.
+- **U2 approved, with a new requirement:** *"We should have the ability to have additional/custom
+  fields to be synced from their IDP. This will probably need to be an option in a Configuration
+  page to be listed under Administration. Similarly we will want the ability to add ccustom fields
+  to things like Assets, tickets, changes, projects, etc..."*
+- **N2 approved, with a new requirement:** *"I think there should be a differentiation between
+  Notes and Comments. Comments should be uneditable, except to be deleted by an approved permission
+  level, and Notes hsould be editable, but have version history. Notes should only apply to
+  tickets. Notes and comments should be availabel on all other items. Let me know if that makes
+  sense."* The last two sentences contradict each other as written; asked back, not guessed.
+- **N3 changed:** *"I think we should have a light pop-up on the click of a person that shows name,
+  job title, department, email, and phone, as well as a link to see their full profile."*
+- **A1 changed:** *"I want to see a few options for how this could extend or terminate an
+  agreement and how it would appear in the software/hardware asset. If terminate, we should have a
+  questionnaire built that asks if data needs to be extracted from the vendor, this would then open
+  a ticket creation pop-up that would be auto-assigned to the support group responsible for this
+  application."*
+- **Sorted by the lead:** ready to build from these words — U6, N3, H1. Needs something shown to
+  Phil or answered by him first — A1 (he asked for options), U2 (custom fields are a new feature
+  with a Configuration page), N2 (the scoping sentence, and who may delete a comment).
