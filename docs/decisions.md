@@ -1173,3 +1173,21 @@ quoted as written.
 - **Sorted by the lead:** ready to build from these words — U6, N3, H1. Needs something shown to
   Phil or answered by him first — A1 (he asked for options), U2 (custom fields are a new feature
   with a Configuration page), N2 (the scoping sentence, and who may delete a comment).
+
+## 2026-12-04 — H2 approved; the "Your changes" section stays on every questions page
+
+- **H2 approved (Phil), no note.** As the question was worded: publishes stay fast, and now that
+  the replay has had two clean runs on GitHub, a missed path turns the run red without stopping the
+  deploy. To build: remove `continue-on-error` from the `nav-replay` job in
+  `.github/workflows/deploy.yml`; `deploy` keeps needing only `build`. That closes W16.1. All 17
+  round-two questions are now answered.
+- **Decided (Phil):** *"Lets make sure to keep the your changes module for further questions."*
+  Every later questions page carries the same "Your changes" list (collection `changes`). Read by
+  the lead as: reuse the section as built, on each new page.
+- **Decided (Phil):** his list of UI changes for this round comes **in chat**, not on the page:
+  *"I will submit them in this chat rather than the changes page."* The page's list was empty when
+  read on this date. Chat is the source for round three's change list; the lead writes each item
+  into `plan.md` as it arrives, because chat is not the record.
+- **H1 done:** an Opus agent removed the fourteen worktrees and local `p3/` branches (all clean,
+  all ancestors of `main`, nothing forced, no remote touched). The lead read its command log and
+  the repo state: `main` is the only worktree, `~/Developer/relayhq-wt` no longer exists.
