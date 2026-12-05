@@ -485,12 +485,12 @@
       "nav:Library"
      ],
      "clicks": 3,
-     "lands_in": "list",
+     "lands_in": "other-module",
      "expect_text": "Deprovisioned",
      "hold_ms": 120,
      "probe": true,
-     "eval": "[...document.querySelectorAll('[data-person-status]')].map(m => { let r = m; while (r && r.parentElement && !(r.innerText || '').includes('External monitor flickers')) r = r.parentElement; return m.getAttribute('data-person-status') + ' on: ' + (r && (r.innerText || '').split('\\n').find(l => l.includes('External monitor'))); })",
-     "notes": "NEW (W17.2). MUTATES. Only the two atoms Devon owns carry the mark; eval names the rows it is on."
+     "eval": "[...document.querySelectorAll('[data-person-status]')].map(m => m.getAttribute('data-person-status') + ' on: ' + ((m.closest('[role=button]') || {}).innerText || '').split('\\n')[0])",
+     "notes": "NEW (W17.2). MUTATES. Only the two atoms Devon owns carry the mark; eval names the row each mark is on. Starts on Users, so the replayer scores the landing other-module."
     },
     {
      "id": "knowledge.comment.post",
