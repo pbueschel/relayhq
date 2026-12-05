@@ -32,7 +32,7 @@ import {
 
 const SECTIONS = [
   { value: 'foundations', label: 'Foundations', icon: Palette },
-  { value: 'entities', label: 'Entity colours', icon: Circle },
+  { value: 'entities', label: 'Entity colors', icon: Circle },
   { value: 'components', label: 'Components', icon: Layers },
   { value: 'header', label: 'Header', icon: LayoutGrid },
   { value: 'patterns', label: 'Patterns', icon: FileText },
@@ -84,7 +84,7 @@ function Foundations() {
   const { t, a } = useTheme();
   return (
     <div className="space-y-8">
-      <Section title="Surfaces" hint="Every surface in the app comes from these tokens. No component hardcodes a grey.">
+      <Section title="Surfaces" hint="Every surface in the app comes from these tokens. No component hardcodes a gray.">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           <Swatch label="t.bg" className={t.bg} note="page" />
           <Swatch label="t.bgSidebar" className={t.bgSidebar} note="chrome" />
@@ -192,9 +192,9 @@ function Entities() {
     <div className="space-y-8">
       <Banner accent="blue" icon={AlertCircle} title="The load-bearing convention">
         Every entity type has exactly one hue, used everywhere it appears — sidebar, list rail, chip,
-        modal border, icon tile. A reader learns the colour once and it never lies. Note that
+        modal border, icon tile. A reader learns the color once and it never lies. Note that
         <strong className={t.text}> lesson is blue, the same as article</strong>: a lesson <em>is</em> a knowledge
-        atom, and the colour says so. That reuse is the product thesis made visible.
+        atom, and the color says so. That reuse is the product thesis made visible.
       </Banner>
 
       <Section title="Entity registry" hint={`${Object.keys(ENTITIES).length} entity types across service, work, catalog, content, learning and assets.`}>
@@ -234,7 +234,7 @@ function Entities() {
         </div>
       </Section>
 
-      <Section title="Status" hint="Status hues are shared across ticket, task, change and course so a colour means the same thing on every record.">
+      <Section title="Status" hint="Status hues are shared across ticket, task, change and course so a color means the same thing on every record.">
         <Card className={cx(DENSITY.cardPad, 'flex flex-wrap gap-2')}>
           {Object.keys(STATUS).map(k => <StatusPill key={k} status={k} />)}
         </Card>
@@ -316,7 +316,7 @@ function Components() {
       </Demo>
 
       <Demo title="Avatar" code="<Avatar name /> <AvatarStack names max />"
-        hint="Gradient is derived from the name, so one person is the same colour in every view.">
+        hint="Gradient is derived from the name, so one person is the same color in every view.">
         <Avatar name="Alex Rivera" size="xl" />
         <Avatar name="Emma Williams" size="lg" />
         <Avatar name="Devon Okafor" />
@@ -352,7 +352,7 @@ function Components() {
         </div>
       </Demo>
 
-      <Demo title="Overlays" hint="Modals are centred popups rendered through a portal, so nested modals are never clipped.">
+      <Demo title="Overlays" hint="Modals are centered popups rendered through a portal, so nested modals are never clipped.">
         <Button variant="soft" accent="purple" onClick={() => setModal(true)}>Open modal</Button>
         <Button variant="soft" accent="red" onClick={() => setConfirm(true)}>Destructive confirm</Button>
         <div className="relative">
@@ -377,7 +377,7 @@ function Components() {
           </>}>
           <div className="space-y-3">
             <p className={cx('text-sm', t.textSecondary)}>
-              Pinned header, scrolling body, pinned footer. The border colour carries the entity accent
+              Pinned header, scrolling body, pinned footer. The border color carries the entity accent
               so you can tell what you are editing from the frame alone.
             </p>
             <Banner accent="amber" icon={AlertCircle}>
@@ -425,7 +425,7 @@ function Components() {
         </div>
       </Demo>
 
-      <Demo title="List rows and stats" hint="The dense row used by every list surface. The rail carries the entity colour.">
+      <Demo title="List rows and stats" hint="The dense row used by every list surface. The rail carries the entity color.">
         <div className="w-full space-y-3">
           <div className="flex flex-wrap gap-2">
             <Stat label="open" value={12} accent="rose" icon={Inbox} active />
@@ -602,7 +602,7 @@ function Header() {
     <div className="space-y-6">
       <Banner accent="purple" icon={AlertCircle} title="Two bands of fixed height, and neither may wrap">
         The old opening was a top bar, a title band, a stat strip, a lens bar and a filter toolbar — five control radii at
-        three heights, centred controls fighting a left-aligned title, and a stat strip printing the numbers the lens
+        three heights, centered controls fighting a left-aligned title, and a stat strip printing the numbers the lens
         already carried. Everything here is one height (<code>CONTROL_H</code>) and one radius. The stat strip is gone on
         purpose — the lens already carries the counts. Keep <code>Stat</code> for the BODY of a view, where it is content
         rather than chrome.
@@ -614,7 +614,7 @@ function Header() {
         is set, and <code>truncate</code> implies <code>white-space: nowrap</code>, so flexbox breaks lines against the
         FULL string — typing in the search could unwrap the header and clearing it could wrap it back. A header that
         changes shape while you use it reads as broken. Row 1 is now a three-column grid rather than a flex row with
-        spacers, because a spacer centres against whatever happens to flank it; equal side tracks hold the centre still.
+        spacers, because a spacer centers against whatever happens to flank it; equal side tracks hold the center still.
         Row 2 shrinks by scrolling, never by wrapping. Both headers below are live and driven by a twenty-record stand-in
         collection; there is no list underneath them because the band is the subject.
       </Banner>
@@ -622,7 +622,7 @@ function Header() {
       <Demo
         title="ModuleHeader — resting"
         code="<ModuleHeader icon module title subtitle nav primary filterBar />"
-        hint="Identity on the left, the view lens CENTRED, the primary action on the right — then the filter bar below, carrying the scoped search and the filters together because they do the same job. Nothing is filtered yet, so the subtitle carries the resting label. The filter bar is always present: once the search field moved down here it could no longer live in a container another control was able to dismiss. useHeaderFilters() packages the state — the selections and the query, and nothing about a tray, because there is no longer one to open."
+        hint="Identity on the left, the view lens CENTERED, the primary action on the right — then the filter bar below, carrying the scoped search and the filters together because they do the same job. Nothing is filtered yet, so the subtitle carries the resting label. The filter bar is always present: once the search field moved down here it could no longer live in a container another control was able to dismiss. useHeaderFilters() packages the state — the selections and the query, and nothing about a tray, because there is no longer one to open."
       >
         <div className={cx('w-full rounded-lg border overflow-hidden', t.borderLight)}>
           <ModuleHeader
@@ -726,18 +726,18 @@ function Header() {
       <Demo
         title="LensBar — inline and standalone"
         code="<LensBar items value onChange inline />"
-        hint="Two shells, one control. The standalone bar centres itself and sizes off its OWN width with container queries; `container-type: inline-size` CONTAINS the inline axis, which is right for a bar that owns its row but means the pills overflow their box and collide with the search beside them inside a flex row. `inline` drops the shell, sizes to content and shrinks by scrolling. A lens in a ModuleHeader is always inline."
+        hint="Two shells, one control. The standalone bar centers itself and sizes off its OWN width with container queries; `container-type: inline-size` CONTAINS the inline axis, which is right for a bar that owns its row but means the pills overflow their box and collide with the search beside them inside a flex row. `inline` drops the shell, sizes to content and shrinks by scrolling. A lens in a ModuleHeader is always inline."
       >
         <div className="w-full space-y-4">
           <div>
-            <GroupLabel>inline — sits centred in a ModuleHeader's first band</GroupLabel>
+            <GroupLabel>inline — sits centered in a ModuleHeader's first band</GroupLabel>
             <div className="mt-1.5 flex items-center gap-2 flex-wrap">
               <LensBar items={allLensItems} value={inlineLens} onChange={setInlineLens} inline />
               <ScopedSearch value={inlineQuery} onChange={setInlineQuery} scope="20 tickets" accent="teal" />
             </div>
           </div>
           <div>
-            <GroupLabel>standalone — owns its row, centred, container-query sized</GroupLabel>
+            <GroupLabel>standalone — owns its row, centered, container-query sized</GroupLabel>
             <div className="mt-1.5">
               <LensBar items={allLensItems} value={standaloneLens} onChange={setStandaloneLens} />
             </div>
@@ -785,7 +785,7 @@ function Patterns() {
         </div>
       </Section>
 
-      <Section title="Layout" hint="Cap the width, align it left. The header spans the pane, so a list that centres itself under a cap no longer shares an edge with its own title — which reads as two screens stacked rather than one.">
+      <Section title="Layout" hint="Cap the width, align it left. The header spans the pane, so a list that centers itself under a cap no longer shares an edge with its own title — which reads as two screens stacked rather than one.">
         <Card className={DENSITY.cardPad}>
           <div className={cx('rounded-lg border-2 border-dashed p-4 text-xs', t.borderLight, t.textMuted)}>
             <div className="rounded bg-purple-500/20 py-2 mb-2 text-center">header — spans the pane</div>
@@ -808,14 +808,14 @@ const RULES = [
   ['A set filter shows its values', '“Queue · Customer Support +1”, never a bare “Queue”. Same rule as chips: a control that is doing something has to say what it is doing. MultiSelectFilter renders the label for you, so supply options with real names.'],
   ['In-page search names its scope', 'Two search fields on one screen are confusing unless they announce which is which. ScopedSearch puts the set in the placeholder — “Search 24 assets…”, “Search 9 changes…” — and ⌘K in the bar above stays the one that searches everything.'],
   ['The subtitle reports the subset', '“9 of 20 shown” whenever something narrows the list, the resting label when nothing does. subsetLabel() is the only place that decides, so a subset is never read as the whole.'],
-  ['Cap the width, align it left', 'A list shares its left edge with the header above it. PageBody caps the column and aligns it left by default; centring it put the rows on a different edge from the module title — 152px apart at a 1600px window, and on Assets the edge jumped sideways between tabs that used different caps. Pass align="centre" only for a reading surface, where balanced margins genuinely help. This reverses the earlier rule; the header is the thing the body has to agree with.'],
+  ['Cap the width, align it left', 'A list shares its left edge with the header above it. PageBody caps the column and aligns it left by default; centering it put the rows on a different edge from the module title — 152px apart at a 1600px window, and on Assets the edge jumped sideways between tabs that used different caps. Center it with the PageBody align prop only for a reading surface, where balanced margins genuinely help. This reverses the earlier rule; the header is the thing the body has to agree with.'],
   ['Container queries, not viewport breakpoints', 'md:/lg: respond to the window and fire at the wrong moment inside a nested pane. Use container-type: inline-size with clamp(min, Ncqw, max). LensBar is the reference implementation.'],
-  ['Modals are centred popups', 'Pinned header, flex-1 overflow-auto body, pinned footer, border-2 in the entity accent. Rendered through a portal so nesting never clips.'],
+  ['Modals are centered popups', 'Pinned header, flex-1 overflow-auto body, pinned footer, border-2 in the entity accent. Rendered through a portal so nesting never clips.'],
   ['Borrow known patterns', 'If a mature product has solved this interaction, match it. Slack/GitHub for the header, Linear/Notion for ⌘K, ClickUp for projects, Trello for the ticket card, n8n for the automation canvas.'],
   ['Destructive actions earn friction', 'Cascading deletes require typing the record name. Use ConfirmDelete.'],
   ['Gate features by entity type', 'Hide what does not apply rather than showing a disabled control. Subtasks and checklists are tasks-only, never tickets.'],
-  ['Never interpolate a colour class', 'Tailwind resolves classes by scanning source text, so `bg-${hue}-500` silently renders unstyled. Always go through accents.js. v1 shipped this bug.'],
-  ['Every element themes through t', 'No hardcoded greys. If you need a surface that t does not cover, add it to tokens.js rather than inlining it.'],
+  ['Never interpolate a color class', 'Tailwind resolves classes by scanning source text, so `bg-${hue}-500` silently renders unstyled. Always go through accents.js. v1 shipped this bug.'],
+  ['Every element themes through t', 'No hardcoded grays. If you need a surface that t does not cover, add it to tokens.js rather than inlining it.'],
   ['The record is a pop-up card', 'Phil, 2026-08-25: “Never NEVER agree to build a three panel page like these to display ticket/task information again.” A ticket, a task, a request — any record — is list → pop-up card → scroll as needed, and the same card serves the issuer and the agent. One card carries everything: “simplicity is our gift to the end user.” A row calls openCard(kind, id); the card is a named export whose Modal is marked record, mounted by the card host in src/cards, and everything it names that has a card is a link. Two granted exceptions are pages — the Products & Services tree and the Automations canvas. CLAUDE.md is the authority.'],
   ['Three clicks from the nav bar, and never off the page', 'Phil, 2026-11-27: “three clicks from navigation bar item, menu selection if required, then selecting an item from the list, which would show us the atom in the pop-up card style that we have with tickets that is so well defined. We should not bring the user out of the current page to show them an atom of a menu they have already entered.” Nav item → a menu only if the module needs one → item → the card. Anything opened from where you are — an atom, a linked record — opens as a card over the current page, never by navigating to another module. The address says the same thing: #/module/menu names the page and ?card=kind:id names the card.'],
 ];
@@ -825,7 +825,7 @@ function Rules() {
   return (
     <div className="space-y-3">
       <Banner accent="purple" icon={AlertCircle} title="Read this before extending the app">
-        A new feature that does not use <code>t</code>, the entity colour map, the standard modal shell and the
+        A new feature that does not use <code>t</code>, the entity color map, the standard modal shell and the
         density constants will read as foreign no matter how well it works.
       </Banner>
       {RULES.map(([title, body], i) => (

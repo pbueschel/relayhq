@@ -3087,6 +3087,14 @@ const AMERICAN_ENFORCED = [
   'src/views/Changes.jsx',
   'src/views/Problems.jsx',
   'src/store/seed/service.js',
+  // m-portal
+  'src/views/Portal.jsx',
+  'src/views/Landing.jsx',
+  'src/views/DesignSystem.jsx',
+  'src/components/SearchResults.jsx',
+  'src/components/CommandPalette.jsx',
+  'src/components/TopBar.jsx',
+  'src/ds/tokens.js',
 ];
 const BRITISH = new RegExp('\\b(' + [
   'licences?', 'licenced', 'organisations?', 'organisational', 'organis(?:e|es|ed|er|ers|ing)',

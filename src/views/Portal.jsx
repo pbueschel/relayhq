@@ -26,8 +26,10 @@ import {
 import { useStore, getState, addTo, patchIn, uid, nowISO, NOW } from '@/store/store.js';
 import { evaluate } from '@/lib/conditions.js';
 import { serviceRequestContext, annualCost, nextTicketKey } from '@/lib/servicerequest.js';
-import { startApproval, matchingPolicies, progress, canDecide, decide, stageOutcome } from '@/lib/approvals.js';
-import { runRules, ticketPatchFrom, ruleTrace } from '@/lib/rules.js';
+import { startApproval, matchingPolicies, progress, canDecide, decide, stageOutcome, eligibleApprovers } from '@/lib/approvals.js';
+import { runRules, ticketPatchFrom, ruleTrace, notAssignedLines } from '@/lib/rules.js';
+import { offerable, statusLabel } from '@/lib/people.js';
+import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
 import { resolveSlaPolicy } from '@/lib/sla.js';
 import { creditOf, readsBy } from '@/lib/reads.js';
 import { useRoute, navigate, buildHref } from '@/lib/router.js';
@@ -1111,16 +1113,18 @@ export default function Portal({ route }) {
     for (const e of s.enrollments || []) if (e.learnerId) seen.add(e.learnerId);
     const waiting = new Map();
     for (const p of people) {
-      const n = (s.approvals || []).filter(ap => canDecide(ap, p.id)).length;
+      const n = (s.approvals || []).filter(ap => canDecide(ap, p.id, s.directory || [])).length;
       if (n) { waiting.set(p.id, n); seen.add(p.id); }
     }
     if (requester?.id) seen.add(requester.id);
     /* Whoever has something to decide leads the list, in roster order, so
-     * finding an approver never means scrolling a menu for one. */
-    return people.filter(p => seen.has(p.id))
+     * finding an approver never means scrolling a menu for one. Somebody who is
+     * not active cannot sign in to read a portal, so they are not offered —
+     * unless they are who the portal is being read as already (W17.2). */
+    return offerable(people, [requester?.id]).filter(p => seen.has(p.id))
       .map(p => ({ person: p, waiting: waiting.get(p.id) || 0 }))
       .sort((x, y) => (y.waiting > 0 ? 1 : 0) - (x.waiting > 0 ? 1 : 0));
-  }, [s.tickets, s.enrollments, s.approvals, external, people, requester]);
+  }, [s.tickets, s.enrollments, s.approvals, s.directory, external, people, requester]);
 
   /* ---------------- Get Help: the help tree ---------------- */
 
@@ -1386,8 +1390,8 @@ export default function Portal({ route }) {
      can never disagree with the agent view about whose turn it is. */
   const myApprovals = useMemo(
     () => !requester?.id ? []
-      : (s.approvals || []).filter(ap => canDecide(ap, requester.id)),
-    [s.approvals, requester]);
+      : (s.approvals || []).filter(ap => canDecide(ap, requester.id, s.directory || [])),
+    [s.approvals, s.directory, requester]);
 
   /* ...and what this person has ALREADY decided. Approving used to close the
      card and remove the row, with nothing anywhere to say what had been
@@ -1849,6 +1853,14 @@ export default function Portal({ route }) {
     };
     addTo('tickets', ticket);
 
+    /* NOTHING ASSIGNS TO A LEAVER, AND THE RECORD SAYS SO (W17.3). A rule that
+     * names somebody who is no longer active leaves the assignee empty; the
+     * history carries one line per person passed over, and why. */
+    notAssignedLines(rulePass.outcome, {
+      targetType: 'ticket', targetId: ticket.id, targetLabel: `${ticket.key} · ${ticket.title}`,
+      at: now, actorId: null,
+    }).forEach(l => addTo('activity', { id: uid('act'), ...l }));
+
     /* Approval — run it for real so it turns up in the Approvals module.
      *
      * The two catalogs differ here on purpose. A request form ATTACHES a policy
@@ -2020,7 +2032,7 @@ export default function Portal({ route }) {
                 Nothing published yet
               </h1>
               <p className={cx('mt-4 text-base sm:text-lg max-w-xl mx-auto leading-relaxed', t.textSecondary)}>
-                Publish a form in the Library and the help centre appears here.
+                Publish a form in the Library and the help center appears here.
               </p>
               <div className="mt-8 flex justify-center">
                 <Button variant="grad" module="portal" size="lg" icon={ArrowRight} onClick={() => navigate('library', 'forms')}>
@@ -2599,7 +2611,7 @@ function PortalBar({
             It shrinks and truncates now, and the mark never does. */}
         <button onClick={onHome}
           className="flex items-center gap-3 min-w-0 shrink basis-auto max-w-[15rem] mr-1"
-          aria-label="Back to the help centre">
+          aria-label="Back to the help center">
           <span className={cx('w-9 h-9 rounded-xl flex items-center justify-center shadow-md flex-shrink-0',
             moduleGradient('portal', 'tile'))}>
             <Brand size={ICON.lg} className="text-white" />
@@ -2693,7 +2705,7 @@ function PersonPicker({ requester, people, orgs, open, onOpen, onClose, onPick }
   if (list.length < 2) {
     return (
       <span className={cx('text-xs truncate min-w-0', t.textSecondary)}>
-        Reading as <strong className={t.text}>{requester.name}</strong>
+        Reading as <strong className={t.text}>{requester.name}</strong> <PersonStatusMark person={requester} />
       </span>
     );
   }
@@ -2709,6 +2721,7 @@ function PersonPicker({ requester, people, orgs, open, onOpen, onClose, onPick }
       >
         <span className={cx('flex-shrink-0', t.textMuted)}>Reading as</span>
         <span className={cx('font-medium truncate', t.text)}>{requester.name}</span>
+        <PersonStatusMark person={requester} className="flex-shrink-0" />
         <ChevronDown size={ICON.sm}
           className={cx('flex-shrink-0 transition-transform', t.textMuted, open && 'rotate-180')} />
       </button>
@@ -2898,17 +2911,20 @@ function MyWork({ tickets, approvals, blocked, queues, clocks, onTicket, onAppro
  */
 function ApprovalCard({ approval, meId, nameOf, onList, onClose, returnFocusTo }) {
   const { t } = useTheme();
+  /* The live directory, so somebody who left after this request started is no
+   * longer asked, counted or waited on (W17.3). */
+  const directory = useStore(selectPortalDirectory);
   const [note, setNote] = useState('');
   const hue = entityHue('approval');
 
   const stage = approval.stages?.[approval.currentStage] || null;
-  const mine = meId ? canDecide(approval, meId) : false;
+  const mine = meId ? canDecide(approval, meId, directory || []) : false;
   const verdict = myVerdict(approval, meId);
-  const prog = progress(approval);
+  const prog = progress(approval, directory || []);
   const ctx = approval.context || {};
   const askedBy = nameOf ? nameOf(approval.requesterId) : null;
-  const waitingOn = (stage?.approverIds || [])
-    .filter(id => id !== approval.requesterId && !(stage.decisions || []).some(d => d.approverId === id))
+  const waitingOn = eligibleApprovers(stage, approval.requesterId, directory || [])
+    .filter(id => !(stage.decisions || []).some(d => d.approverId === id))
     .map(id => nameOf(id))
     .filter(Boolean);
 
@@ -2921,7 +2937,7 @@ function ApprovalCard({ approval, meId, nameOf, onList, onClose, returnFocusTo }
 
   const settle = (answer) => {
     patchIn('approvals', approval.id,
-      decide(approval, { approverId: meId, verdict: answer, comment: note.trim() || null, now: nowISO() }));
+      decide(approval, { approverId: meId, verdict: answer, comment: note.trim() || null, now: nowISO(), directory: directory || [] }));
   };
 
   /* Where the whole request stands now, in the words of somebody waiting on it. */
@@ -3021,6 +3037,9 @@ function ApprovalCard({ approval, meId, nameOf, onList, onClose, returnFocusTo }
 }
 
 /** What this person answered on a request, at whichever stage they answered it. */
+/* Collection only, never a selector that builds something new on each read. */
+const selectPortalDirectory = s => s.directory;
+
 function myVerdict(approval, meId) {
   if (!meId) return null;
   for (const stg of approval.stages || []) {
@@ -3132,7 +3151,7 @@ function PortalHero({
   const Brand = services ? Store : external ? Building2 : Users;
   const eyebrow = services
     ? `${orgName} service catalog`
-    : external ? `${orgName} support` : `${orgName} help centre`;
+    : external ? `${orgName} support` : `${orgName} help center`;
   const headline = services ? door.headline : (form.headline || form.name || door.headline);
   const sub = services ? null : (form.subhead || form.description || null);
 
@@ -4310,7 +4329,7 @@ function LeafServiceItem({ item, categoryName, atoms, subform, queue, policy, on
       )}
 
       {item.assetModelId && (
-        <Banner accent={entityHue('hardware')} icon={Laptop} title="Fulfilment creates an asset record in your name" />
+        <Banner accent={entityHue('hardware')} icon={Laptop} title="Fulfillment creates an asset record in your name" />
       )}
     </div>
   );
@@ -4798,7 +4817,7 @@ function IntakeField({ field, value, error, people, assets, requesterId, onChang
     return (
       <Field label={field.label} hint={field.help} required={field.required} error={error}>
         <Select {...common} value={value || ''} placeholder="Choose a person…"
-          options={(people || []).map(p => ({ value: p.id, label: p.name + (p.title ? ` — ${p.title}` : '') }))}
+          options={offerable(people, [value]).map(p => ({ value: p.id, label: p.name + (p.title ? ` — ${p.title}` : '') + (statusLabel(p) ? ` (${statusLabel(p).toLowerCase()})` : '') }))}
           onChange={(e) => onChange(e.target.value)} />
       </Field>
     );
@@ -4864,9 +4883,9 @@ function MultiOption({ label, selected, onToggle }) {
 function LeafReceipt({ receipt, queue, approval, directory, onOpen }) {
   const { t, a } = useTheme();
   const c = a(statusMeta('resolved').hue);
-  const prog = approval ? progress(approval) : null;
+  const prog = approval ? progress(approval, directory) : null;
   const stage = approval?.stages?.[approval.currentStage] || null;
-  const approverNames = (stage?.approverIds || [])
+  const approverNames = (stage ? eligibleApprovers(stage, approval.requesterId, directory) : [])
     .map(id => (directory.find(p => p.id === id) || {}).name)
     .filter(Boolean);
   /* The sentence has to survive one approver and five, unanimous and
@@ -4937,7 +4956,7 @@ function LeafReceipt({ receipt, queue, approval, directory, onOpen }) {
       {receipt.delivery && (
         <Banner accent={entityHue('item')} icon={Truck} title={receipt.delivery}>
           {receipt.price && receipt.price !== 'No charge'
-            ? `${receipt.price} for the first year, charged to your cost centre on fulfilment.`
+            ? `${receipt.price} for the first year, charged to your cost center on fulfillment.`
             : null}
           {approval && ' The clock starts when the approval clears.'}
         </Banner>
@@ -4976,7 +4995,7 @@ function RequestsScreen({ tickets, orgTickets, org, queues, clocks, blocked, req
         <section>
           {tickets.length === 0 ? (
             <EmptyState icon={Inbox} title="Nothing raised yet"
-              action={<Button variant="grad" module="portal" onClick={onBrowse}>Browse the help centre</Button>} />
+              action={<Button variant="grad" module="portal" onClick={onBrowse}>Browse the help center</Button>} />
           ) : open.length === 0 ? (
             <EmptyState icon={Inbox} title="Nothing on the go"
               hint="Everything you raised has been closed. It is listed below." />
@@ -6149,7 +6168,7 @@ function PortalFooter({
                 same addresses. Worded as destinations — "Help centre", not a
                 second control called Get Help. */}
             <li>
-              <button onClick={() => onTab('help')} className={cx('text-sm hover:underline', t.textSecondary)}>Help centre home</button>
+              <button onClick={() => onTab('help')} className={cx('text-sm hover:underline', t.textSecondary)}>Help center home</button>
             </li>
             <li>
               <button onClick={() => onTab('services')} className={cx('text-sm hover:underline', t.textSecondary)}>Everything you can order</button>

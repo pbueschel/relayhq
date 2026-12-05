@@ -409,8 +409,8 @@ const PRODUCTS = [
   {
     key: 'external', icon: LifeBuoy, hue: 'purple', to: ['portal', 'support'],
     title: 'External customer service',
-    body: 'The same desk for the customers you support — their contacts, their organisations, their plan and its clock.',
-    figure: (n) => `${plural(n.contacts, 'contact', 'contacts')} · ${plural(n.customerOrgs, 'organisation', 'organisations')} · ${plural(n.slas, 'SLA policy', 'SLA policies')}`,
+    body: 'The same desk for the customers you support — their contacts, their organizations, their plan and its clock.',
+    figure: (n) => `${plural(n.contacts, 'contact', 'contacts')} · ${plural(n.customerOrgs, 'organization', 'organizations')} · ${plural(n.slas, 'SLA policy', 'SLA policies')}`,
   },
   {
     key: 'training', icon: GraduationCap, hue: 'blue', to: ['library', 'courses'],
@@ -626,11 +626,11 @@ function StepAtom({ n }) {
      true and says nothing. */
   const readThere = (k) => (k > 0 ? ` Read there ${plural(k, 'time', 'times')}.` : '');
   const rows = atom ? [
-    ['The help centre', `Offered on ${plural(atom.items, 'catalog item', 'catalog items')}, above the request form.${readThere(atom.reads.deflection)}`],
+    ['The help center', `Offered on ${plural(atom.items, 'catalog item', 'catalog items')}, above the request form.${readThere(atom.reads.deflection)}`],
     ['The desk', `Opened by an agent while working a ticket, without leaving it.${readThere(atom.reads.agent_context)}`],
     ['The course', `A lesson in ${plural(atom.courses, 'course', 'courses')} — by reference, never a copy.${readThere(atom.reads.course)}`],
   ] : [
-    ['The help centre', 'The requester reads it above the request form.'],
+    ['The help center', 'The requester reads it above the request form.'],
     ['The desk', 'The agent opens the same page from the ticket.'],
     ['The course', 'A lesson is that page, by reference and never a copy.'],
   ];
@@ -651,7 +651,7 @@ function StepAtom({ n }) {
               <span className={cx('bg-clip-text text-transparent', GRADIENT.brandBar)}>the same page</span>.
             </h2>
             <p className="text-[15px] leading-relaxed text-white/65 mb-4 max-w-[52ch]">
-              Most companies write it three times — once for the help centre, once for the agent, once
+              Most companies write it three times — once for the help center, once for the agent, once
               for onboarding — in three tools that drift apart from the day they are written.
             </p>
             <p className="text-[15px] leading-relaxed text-white/65 mb-6 max-w-[52ch]">
@@ -685,7 +685,7 @@ function StepAtom({ n }) {
               <strong className="text-white/85">{n.dual} of {n.atoms}</strong> atoms in this demo are both an
               answer on a catalog item and a lesson in a course. Of{' '}
               <strong className="text-white/85">{n.reads}</strong> reads on record, {n.readsCourse} happened
-              in a course, {n.readsHelp} in the help centre and {n.readsDesk} on a ticket — and each counts
+              in a course, {n.readsHelp} in the help center and {n.readsDesk} on a ticket — and each counts
               toward the same atom. Every number on this page is counted from the data you are about to
               look at, not borrowed from anybody's research.
             </p>
@@ -703,14 +703,14 @@ function StepLibrary({ n }) {
     <Step
       num="05" accent="blue" eyebrow="Training" flip
       title="One Library, and a lesson that is the atom"
-      body="Knowledge, Forms, Courses, Curricula and Learners are one place with one menu. A course is a card that lists its lessons; open a lesson and you are reading the atom itself — the page the help centre offers and the agent sends. Read it anywhere and it counts toward the course."
+      body="Knowledge, Forms, Courses, Curricula and Learners are one place with one menu. A course is a card that lists its lessons; open a lesson and you are reading the atom itself — the page the help center offers and the agent sends. Read it anywhere and it counts toward the course."
       points={[
         `${plural(n.atoms, 'knowledge atom', 'knowledge atoms')}, ${plural(n.forms, 'request form', 'request forms')}, ${plural(n.courses, 'course', 'courses')}, ${plural(n.curricula, 'curriculum', 'curricula')}, ${plural(n.learners, 'learner', 'learners')}`,
         /* The sentence has to survive its own data: it claims "every" only while that is so. */
         n.lessonsThatAreAtoms === n.lessons
           ? `All ${n.lessons} lessons in the demo are atoms by reference. Not one is a copy`
           : `${n.lessonsThatAreAtoms} of ${n.lessons} lessons in the demo are atoms by reference`,
-        `${plural(n.threeWay, 'atom has', 'atoms have')} been read all three ways — in a course, in the help centre and on a ticket`,
+        `${plural(n.threeWay, 'atom has', 'atoms have')} been read all three ways — in a course, in the help center and on a ticket`,
       ]}
       cta="Open the Library" to={['library']}
       shots={[
@@ -750,7 +750,7 @@ function StepUsers({ n }) {
       body="Users lists everyone the desk serves — Internal and External — and a person opens as a card like any other record. The card says where each piece of their information came from: entered by hand, imported in bulk, or synced from your identity provider. And because a person is a record, a name anywhere in the product is a link to it."
       points={[
         `${n.staff} staff and ${plural(n.contacts, 'customer contact', 'customer contacts')} in the demo`,
-        'Identity sync is modelled for SAML and SCIM: which fields the identity provider owns, what an import overwrites, and what deprovisioning a leaver does to their tickets, kit and enrolments',
+        'Identity sync is modeled for SAML and SCIM: which fields the identity provider owns, what an import overwrites, and what deprovisioning a leaver does to their tickets, kit and enrollments',
         'Simulated, and it says so. This prototype has no server, so a sync runs against sample changes waiting at the identity provider',
       ]}
       cta="Open Users" to={['users', 'internal']}

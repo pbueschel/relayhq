@@ -1463,6 +1463,54 @@
    "probe": true,
    "eval": "[...document.querySelectorAll('[role=option]')].slice(0, 12).map(b => b.innerText.replace(/\\n/g, ' | '))",
    "notes": "Companies and proposals are indexed only when multi-company is on. test/search.js proves the ?mc=1 half; the replayer cannot start from ?mc=1 without misreading the start module."
+  },
+  {
+   "id": "search.leaver.palette-marks-him",
+   "module": "search",
+   "name": "Sync now deprovisions Devon Okafor; ⌘K still finds him, marked Deprovisioned (W17.2)",
+   "kind": "view",
+   "start": "#/users",
+   "path": [
+    "Identity sync",
+    "Sync now",
+    "key:Meta+k",
+    "type:Devon Okafor"
+   ],
+   "clicks": 2,
+   "lands_in": "menu",
+   "expect_card_text": "Deprovisioned",
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "[...document.querySelectorAll('[role=dialog] [role=option]')].slice(0, 4).map(b => b.innerText.replace(/\\n/g, ' | '))",
+   "notes": "MUTATES. Round three, W17.2: search keeps every status (a leaver must still be found), and a person row that is not active carries PersonStatusMark. The palette is the dialog on top, so the mark is read inside it; before the sync the same row reads only his title and department."
+  },
+  {
+   "id": "search.leaver.topbar-still-finds-him",
+   "module": "search",
+   "name": "After Sync now the top-bar search still finds Devon Okafor and opens his card (W17.2)",
+   "kind": "record",
+   "start": "#/users",
+   "path": [
+    "Identity sync",
+    "Sync now",
+    "aria:Global search",
+    "type:Devon Okafor",
+    "key:Enter"
+   ],
+   "clicks": 3,
+   "lands_in": "card",
+   "expect_card_text": "Deprovisioned",
+   "expect_dialogs": 1,
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "probe": true,
+   "eval": "[...document.querySelectorAll('[data-person-status]')].map(e => e.getAttribute('data-person-status'))",
+   "notes": "MUTATES. The top bar and ⌘K draw rows with the same ResultList, so the mark is proved once in the palette; this path proves the leaver is still a search result that opens his person card."
   }
  ]
 }
