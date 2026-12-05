@@ -248,7 +248,7 @@ points marked in each file — three panes, the record as a page, the class tier
 - [ ] W12.9 — Draw the remaining **36** screen specs (12 ranked first by the coherence critic) — **AC:**
   each drawn screen matches its spec in `docs/design/specs/` or the spec is amended to say why not.
   **Count corrected 2026-08-24: 36, not 24.** `grep -h '^## ' docs/design/specs/*.md | wc -l` → **42**
-  specs (exactly 6 in each of the 7 files), of which 6 are drawn. `docs/worklog.md:367` already said
+  specs (exactly 6 in each of the 7 files), of which 6 are drawn. `docs/archive/worklog-2026-08-16-to-2026-08-24.md:367` already said
   42 = 6 + 36 and was right. Separately, "36 screen specs" in `plan.md:176` and `critiques.md:2` is
   correct for *what the critics reviewed* and wrong as a total — it drops the 6 catalog specs.
   **And the 42 do not include the Portal at all** — see W13.1, which is the larger gap.
