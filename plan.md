@@ -600,10 +600,84 @@ changed, and the landing page to be brought up to date before publishing (`docs/
 - [ ] W16.18 — **Other modules read a person's status** — **AC:** assignee, approver and member
   pickers leave out anyone suspended or deprovisioned; an existing assignment to such a person
   shows a marker; a map path proves each. Asked as U6; recommended next.
+  **Approved 2026-12-04; planned as W17.1–W17.3 in E17.**
 - [ ] W16.19 — **A task can link an agreement** — **AC:** `TaskCard` reads a `contract` link and
   opens the contract card; the renewal task links its agreement and not only the covered kit.
 - [ ] W16.20 — **Roles and deletion in Users** — **AC:** a role picker for people the directory does
   not manage; a delete for a person with nothing attached. Asked as U5; build only if he says so.
+  **Not built: Phil approved U5 as built on 2026-12-04.** A role may come back through W17.9.
+
+### E17 — Round three: Phil's answers to round two, and his UI review (2026-12-04)
+
+Phil answered all 17 round-two questions (`docs/decisions.md`, two entries of 2026-12-04, quoted).
+Built under the arrangement in `CLAUDE.md` → **Who does the work**: Opus agents at medium effort
+build, one Opus integrator merges and runs the gates, the lead plans and reads the raw gate output,
+and a merged green round is pushed without asking. The survey every item below leans on is
+`docs/design/2026-12-04-round-three-inventory.md`.
+
+**The build is held until Phil's list of UI changes is in** (W17.10) — he is reviewing the live
+build and will send the list in chat — so changes to the same screens go out together.
+
+Ready to build, from his words:
+
+- [ ] W17.1 — **One answer to "is this person active?"** (supersedes W16.18, with W17.2 and W17.3)
+  — **AC:** a helper in `src/lib/` (`isActive(person)`; a function that returns the people a picker
+  may offer, keeping any id already stored on the record) and a small status marker component in
+  `src/components/`; `Users.jsx` uses the helper in place of its local `statusOf`; smoke fails if a
+  second definition of "active" appears in `src/`.
+- [ ] W17.2 — **No picker offers a suspended or deprovisioned person** (U6) — **AC:** every control
+  in the inventory's table A.1 goes through W17.1's helper; the lists it names as "must keep every
+  status" are unchanged; a person already assigned who is no longer active still shows, with the
+  marker, and stays selectable on that record only; for each module one replay path runs the
+  sample sync (which deprovisions Devon Okafor) and then proves he is absent from a picker, and one
+  proves the marker on something he still holds.
+- [ ] W17.3 — **Nothing assigns to a leaver automatically** — **AC:** `resolveApprovers`,
+  `eligibleApprovers` and `canDecide` (`src/lib/approvals.js`) leave out anyone not active and the
+  approval says who was skipped and why; a rule or automation action that names a person who is not
+  active leaves the record unassigned and writes that on its timeline; Learning's automatic roster
+  leaves them out; `test/engines.js` covers each. **The lead's recommendation, told to Phil
+  2026-12-04; U6 as asked covered pickers and the marker only** — drop this item if he says so.
+- [ ] W17.4 — **A light pop-up on a person's name** (N3: *"a light pop-up on the click of a person
+  that shows name, job title, department, email, and phone, as well as a link to see their full
+  profile"*) — **AC:** a `Popover` in `src/ds/overlays.jsx` (fixed-position, not clipped by a
+  scrolling card — promote `FloatMenu`/`usePopup` out of `Projects.jsx`), shown on the styleguide;
+  `PersonLink` opens it on click, Enter or Space, Escape closes it and returns focus to the name;
+  it shows name, title, department (for a customer contact, their organisation — contacts have no
+  department), email and phone (a field with no value is left out, not shown empty), the status
+  marker from W17.1, and "Open full profile", which opens the person card over the current page;
+  the pop-up is not a `role=dialog`; the 42 name-press paths (inventory B.1) become two presses
+  with `clicks` one higher and still assert the card; one path per map asserts the pop-up's own
+  content; `width-check` passes with a pop-up open at 1024px.
+- [ ] W17.5 — **A missed click path turns the run red** (H2 approved; closes W16.1) — **AC:**
+  `continue-on-error` is removed from the `nav-replay` job in `.github/workflows/deploy.yml`;
+  `deploy` still needs only `build`; the next push shows the job as a required-looking check that
+  does not hold the deploy.
+- [ ] W17.6 — **Roll the journals** (W7.4) — **AC:** as W7.4.
+
+Needs something shown to Phil, or an answer, before it can be briefed:
+
+- [ ] W17.7 — **Renewal: options for extending or ending an agreement** (A1: *"I want to see a few
+  options for how this could extend or terminate an agreement and how it would appear in the
+  software/hardware asset. If terminate, we should have a questionnaire built that asks if data
+  needs to be extracted from the vendor, this would then open a ticket creation pop-up that would
+  be auto-assigned to the support group responsible for this application."*) — **AC:** an options
+  page (private artifact, with the "Your changes" section) showing two or three ways the decision,
+  the questionnaire and the hand-off ticket could work, and how each reads on a unit and on a
+  licence; Phil picks; then a build item is written. Carries W16.19 (a task can link an agreement).
+- [ ] W17.8 — **Custom fields** (U2: *"additional/custom fields to be synced from their IDP… an
+  option in a Configuration page to be listed under Administration. Similarly we will want the
+  ability to add custom fields to things like Assets, tickets, changes, projects, etc..."*) —
+  **AC:** a dated synthesis in `docs/research/` first (a major feature); then its design choices on
+  the same options page as W17.7 — what a field definition is, which records can carry one, where
+  it shows on a card, how an identity-provider attribute maps to one; Phil picks; then build items.
+- [ ] W17.9 — **Notes and comments are two things** (N2) — **AC:** not written until Phil answers
+  two questions asked 2026-12-04: (1) his scoping sentences conflict — does a ticket get comments
+  only, and every other record both? (2) who may delete a comment — the lead proposed an
+  Administrator role and a "removed by" marker.
+- [ ] W17.10 — **Phil's UI change list** — arriving in chat; each item is written here as
+  `W17.10.n` with its acceptance check as it arrives.
+
+Parked by Phil ("Not now"): L1–L4, the landing page's wording and whether it is cleared for sharing.
 
 ## Held — awaiting Phil's go-ahead
 
@@ -626,6 +700,10 @@ changed, and the landing page to be brought up to date before publishing (`docs/
   with `responses`; an entry there is an instruction from Phil with the same standing as a "Change
   it" note. The page's source is the artifact itself (`Artifact` read, then `path: "index.html"`) —
   the scratchpad copy does not survive a reboot.
+  **Answered in full 2026-12-04** (all 17; `docs/decisions.md`), and the worktrees are removed
+  (H1). The page stays held only in the sense that its URL is not to be sent onward. Phil is
+  sending his own change list in chat, not through the page's list, and wants the "Your changes"
+  section kept on every later questions page. What follows from his answers is E17.
 
 - **The phase 3 questions artifact** (2026-11-28, private, built for Phil at his request): what was
   built, how it was verified, and 47 decisions the build agents made that are his — each answerable
