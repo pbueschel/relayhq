@@ -1441,11 +1441,11 @@
      "clicks": 4,
      "lands_in": "card",
      "expect_text": "NW-LT-0163",
-     "expect_card_text": "devon okafor deprovisioned",
+     "expect_card_text": "deprovisioned",
      "hold_ms": 120,
      "eval": "[...document.querySelectorAll('[role=dialog] [data-person-status]')].map(e => e.dataset.personStatus + ': ' + (e.parentElement ? e.parentElement.innerText.replace(/\\s+/g, ' ').slice(0, 80) : '')).join(' | ')",
      "probe": true,
-     "notes": "NEW (W17.2, m-service). MUTATES (the sync). CHG-1048 names NW-LT-0163, a laptop Devon holds. Nothing in Changes or Problems is assigned to him in the seed; this is the one place a change names him. The phrase exists only when PersonStatusMark follows his name."
+     "notes": "NEW (W17.2, m-service). MUTATES (the sync). CHG-1048 names NW-LT-0163, a laptop Devon holds. Nothing in Changes or Problems is assigned to him in the seed; this is the one place a change names him. The word \"deprovisioned\" can only come from his marker (the pill breaks the line, so name and word are not one phrase in innerText); eval prints the marker's parent text, his name."
     },
     {
      "id": "changes.create",
