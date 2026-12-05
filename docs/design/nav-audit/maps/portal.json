@@ -147,7 +147,7 @@
           "kind": "view",
           "start": "#/portal",
           "path": [
-            "Employee Help Centre",
+            "Employee Help Center",
             "Northwind Storefront Support"
           ],
           "clicks": 2,

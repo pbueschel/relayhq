@@ -93,7 +93,7 @@
           "path": ["Reuse map"],
           "clicks": 1,
           "lands_in": "list",
-          "expect_text": "Help centre (catalog)",
+          "expect_text": "Help center (catalog)",
           "requires": [],
           "probe": true,
           "evidence": "src/views/Knowledge.jsx:415",
