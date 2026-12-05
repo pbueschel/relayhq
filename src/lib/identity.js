@@ -37,6 +37,81 @@ export function fieldLabel(field) {
   return FIELD_LABEL[field] || field;
 }
 
+/* ------------------------------------------------------------------ *
+ * Custom person fields in the attribute mapping (round three, W17.12 F5)
+ *
+ * A mapping row can point a directory attribute at a custom field placed on
+ * people. Its `field` is `custom.` + the field's canonical name (its `key`), so
+ * the value is read and written as `person.custom[key]` — never by display
+ * name — and every rule above that asks "who owns this field?" (ownedFields,
+ * managerOfField) answers for it with no second code path.
+ * ------------------------------------------------------------------ */
+
+export const CUSTOM_FIELD_PREFIX = 'custom.';
+
+/** The canonical name a mapped field stores under, or null for a built-in field. */
+export function customKeyOf(field) {
+  return typeof field === 'string' && field.startsWith(CUSTOM_FIELD_PREFIX)
+    ? field.slice(CUSTOM_FIELD_PREFIX.length) || null
+    : null;
+}
+
+/** The mapped field for a custom field's canonical name. */
+export function customFieldRef(key) {
+  return `${CUSTOM_FIELD_PREFIX}${key}`;
+}
+
+/** The definition a custom mapped field names, or null. */
+export function customDefOf(state, field) {
+  const key = customKeyOf(field);
+  return key ? (state?.fieldDefs || []).find(d => d.key === key) || null : null;
+}
+
+/** The custom fields a mapping row may point at: defined, not archived, and placed on people. */
+export function personCustomFields(state) {
+  const placed = new Set((state?.fieldPlacements || []).filter(p => p.kind === 'person').map(p => p.fieldId));
+  return (state?.fieldDefs || []).filter(d => !d.archived && placed.has(d.id));
+}
+
+/** What the card calls a mapped field, built-in or custom. */
+export function labelOf(state, field) {
+  const key = customKeyOf(field);
+  if (!key) return fieldLabel(field);
+  return customDefOf(state, field)?.name || key;
+}
+
+/** A person's value for a mapped field, built-in or custom. */
+export function valueIn(person, field) {
+  const key = customKeyOf(field);
+  return (key ? person?.custom?.[key] : person?.[field]) ?? null;
+}
+
+/**
+ * Mapped field values as a patch for one person: built-in fields as they are,
+ * custom ones folded into the person's own `custom` object so no other value
+ * in it is lost.
+ */
+export function patchFrom(person, fields) {
+  const out = {};
+  let custom = null;
+  for (const [field, value] of Object.entries(fields || {})) {
+    const key = customKeyOf(field);
+    if (!key) { out[field] = value; continue; }
+    if (!custom) custom = { ...(person?.custom || {}) };
+    if (value == null || value === '') delete custom[key];
+    else custom[key] = value;
+  }
+  if (custom) out.custom = custom;
+  return out;
+}
+
+/** The mapping rows that point at custom fields, with what the card calls each. */
+export function mappedCustomFields(state, provider) {
+  return (provider?.scim?.mapping || [])
+    .filter(m => customKeyOf(m.field))
+    .map(m => ({ ...m, key: customKeyOf(m.field), label: labelOf(state, m.field) }));
+}
+
 /** A customer contact, as opposed to a member of staff. */
 export function isContact(person) {
   return !!person && String(person.id).startsWith('con-');
@@ -124,12 +199,13 @@ export function attachedTo(state, id) {
       && (a.allocations || []).some(al => al.type === 'person' && al.personId === id)),
     assigned: tickets.filter(t => t.assigneeId === id && open(t)),
     raised: tickets.filter(t => (t.requesterId === id || t.contactId === id) && open(t)),
-    approvals: pendingFor(state.approvals || [], id),
+    /* The live directory, so somebody suspended after a request started is not counted as its approver (W17.3). */
+    approvals: pendingFor(state.approvals || [], id, state.directory || null),
     tasks: (state.tasks || []).filter(t => t.assigneeId === id && !t.completedAt),
     queues: (state.queues || []).filter(q => (q.memberIds || []).includes(id)),
     enrollments: (state.enrollments || []).filter(e => e.learnerId === id),
     reports: (state.directory || []).filter(p => p.managerId === id),
-    /* Customer organisations they are the named contact for on our side. */
+    /* Customer organizations they are the named contact for on our side. */
     accounts: (state.organizations || []).filter(o => o.csm === id),
   };
 }
@@ -167,6 +243,28 @@ export function waitingChanges(state, providerId) {
 
 /** A provider's value, turned into the value the person field holds. */
 function translate(state, field, value) {
+  const key = customKeyOf(field);
+  if (key) {
+    const def = (state.fieldDefs || []).find(d => d.key === key);
+    if (!def) return { skip: true, note: `no custom field here has the canonical name ${key}` };
+    if (value == null || value === '') return { value: null };
+    if (def.type === 'number') {
+      const n = Number(value);
+      return Number.isFinite(n) ? { value: n } : { skip: true, note: `${def.name} takes a number, and the directory sent “${value}”` };
+    }
+    if (def.type === 'yesno') return { value: value === true || /^(true|yes|1)$/i.test(String(value)) };
+    if (def.type === 'multichoice') {
+      const list = [].concat(value).map(String);
+      const unknown = list.filter(v => !(def.choices || []).includes(v));
+      return unknown.length
+        ? { skip: true, note: `“${unknown.join('”, “')}” is not one of ${def.name}’s choices` }
+        : { value: list };
+    }
+    if (def.type === 'choice' && !(def.choices || []).includes(String(value))) {
+      return { skip: true, note: `“${value}” is not one of ${def.name}’s choices` };
+    }
+    return { value: String(value) };
+  }
   if (field === 'managerId') {
     const manager = (state.directory || []).find(p => p.externalId && p.externalId === value);
     return manager ? { value: manager.id } : { value: null, note: `nobody here has the manager's id ${value}` };
@@ -183,7 +281,12 @@ function translate(state, field, value) {
 
 /** How one field's value reads in a sentence. */
 export function showValue(state, field, value) {
-  if (value == null || value === '') return 'nothing';
+  if (value == null || value === '' || (Array.isArray(value) && !value.length)) return 'nothing';
+  if (customKeyOf(field)) {
+    if (Array.isArray(value)) return value.join(', ');
+    if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+    return String(value);
+  }
   if (field === 'managerId') return findPerson(state, value)?.name || value;
   if (field === 'locationId') return (state.locations || []).find(l => l.id === value)?.name || value;
   if (field === 'status') return value === 'deprovisioned' ? 'Deprovisioned' : value === 'suspended' ? 'Suspended' : 'Active';
@@ -220,6 +323,7 @@ export function planSync(state, providerId) {
       if (!row) { out.ignored.push({ label: attribute, reason: 'no field is mapped to this attribute' }); continue; }
       const t = translate(state, row.field, raw);
       if (t.note) out.notes.push(t.note);
+      if (t.skip) continue;
       incoming.push({ field: row.field, value: t.value, owner: row.owner });
     }
 
@@ -258,7 +362,7 @@ export function planSync(state, providerId) {
     const takes = {};
     for (const x of incoming) {
       if (x.owner === 'idp') takes[x.field] = x.value;
-      else out.ignored.push({ label: fieldLabel(x.field), reason: `${fieldLabel(x.field)} is kept in RelayHQ, so the directory's value is not taken` });
+      else out.ignored.push({ label: labelOf(state, x.field), reason: `${labelOf(state, x.field)} is kept in RelayHQ, so the directory's value is not taken` });
     }
     const changes = diff(state, person, takes);
     if (!changes.length) {
@@ -272,14 +376,25 @@ export function planSync(state, providerId) {
 function diff(state, person, fields) {
   const out = [];
   for (const [field, to] of Object.entries(fields)) {
-    const from = person[field] ?? null;
-    if ((from ?? '') === (to ?? '')) continue;
-    out.push({ field, label: fieldLabel(field), from, to, text: `${fieldLabel(field)}: ${showValue(state, field, from)} → ${showValue(state, field, to)}` });
+    const from = valueIn(person, field);
+    if (JSON.stringify(from ?? '') === JSON.stringify(to ?? '')) continue;
+    const label = labelOf(state, field);
+    out.push({ field, label, from, to, text: `${label}: ${showValue(state, field, from)} → ${showValue(state, field, to)}` });
   }
   return out;
 }
 
 const ROLE_WORD = { admin: 'Administrator', agent: 'Agent', manager: 'Manager', employee: 'Requester' };
+
+/** Only the custom fields of a set of mapped values. */
+function customOnly(fields) {
+  return Object.fromEntries(Object.entries(fields || {}).filter(([field, v]) => customKeyOf(field) && v != null && v !== ''));
+}
+
+/** "Cost center CC-300 Product" — each custom value a joiner arrives with, for a sentence. */
+export function customFacts(state, fields) {
+  return Object.entries(customOnly(fields)).map(([field, v]) => `${labelOf(state, field)} ${showValue(state, field, v)}`);
+}
 
 /**
  * Apply the plan: write the people, mark the changes taken, write the log.
@@ -319,6 +434,8 @@ export function applySync(state, providerId, { now, byId, runId }) {
         externalId: change.externalId,
         linkedAt: now,
         notes: '',
+        /* Custom fields the directory sent, under their canonical names. */
+        ...patchFrom(null, customOnly(step.fields)),
         ...stamp,
       };
       next = {
@@ -338,12 +455,13 @@ export function applySync(state, providerId, { now, byId, runId }) {
           manager ? `reports to ${manager.name}` : null,
           person.locationId ? showValue(next, 'locationId', person.locationId) : null,
           `role ${ROLE_WORD[role]}${step.role.from ? ` from ${step.role.from}` : ' — in no mapped group'}`,
+          ...customFacts(next, step.fields),
         ].filter(Boolean).join(' · '),
         notes: step.notes,
       });
     } else if (step.action === 'link') {
       next = patchPersonIn(next, step.person.id, {
-        ...step.fields, source: 'idp', externalId: change.externalId, linkedAt: now, ...stamp,
+        ...patchFrom(findPerson(next, step.person.id), step.fields), source: 'idp', externalId: change.externalId, linkedAt: now, ...stamp,
       });
       entries.push({
         kind: 'linked', personId: step.person.id, name: step.person.name,
@@ -351,7 +469,7 @@ export function applySync(state, providerId, { now, byId, runId }) {
         notes: step.notes,
       });
     } else if (step.action === 'update') {
-      next = patchPersonIn(next, step.person.id, { ...step.fields, ...stamp });
+      next = patchPersonIn(next, step.person.id, { ...patchFrom(findPerson(next, step.person.id), step.fields), ...stamp });
       entries.push({
         kind: 'updated', personId: step.person.id, name: step.person.name,
         detail: step.changes.map(c => c.text).join(' · '),
@@ -359,7 +477,7 @@ export function applySync(state, providerId, { now, byId, runId }) {
       });
     } else if (step.action === 'deactivate') {
       next = patchPersonIn(next, step.person.id, {
-        ...step.fields, statusAt: now, statusBy: providerId, ...stamp,
+        ...patchFrom(findPerson(next, step.person.id), step.fields), statusAt: now, statusBy: providerId, ...stamp,
       });
       const still = stillAttached(next, step.person.id);
       entries.push({
@@ -402,7 +520,7 @@ export function applySync(state, providerId, { now, byId, runId }) {
 /** The columns an import understands, and the headings people actually type for them. */
 export const IMPORT_COLUMNS = {
   internal: ['name', 'email', 'title', 'department', 'manager', 'location', 'phone'],
-  external: ['name', 'email', 'organisation', 'title', 'phone', 'timezone'],
+  external: ['name', 'email', 'organization', 'title', 'phone', 'timezone'],
 };
 
 const COLUMN_ALIASES = {
@@ -413,7 +531,7 @@ const COLUMN_ALIASES = {
   manager: ['manager', 'manager email', 'manager_email', 'manageremail', 'reports to'],
   location: ['location', 'site', 'office'],
   phone: ['phone', 'telephone', 'mobile', 'phone number'],
-  organisation: ['organisation', 'organization', 'company', 'org', 'account'],
+  organization: ['organization', 'organisation', 'company', 'org', 'account'],
   timezone: ['timezone', 'time zone', 'tz'],
 };
 
@@ -531,16 +649,16 @@ export function planImport(state, parsed, audience) {
     } else {
       if (cells.timezone) fields.timezone = cells.timezone;
       const domain = norm(email.split('@')[1]);
-      const org = cells.organisation
-        ? customers.find(o => norm(o.name) === norm(cells.organisation))
+      const org = cells.organization
+        ? customers.find(o => norm(o.name) === norm(cells.organization))
         : customers.find(o => norm(o.domain) === domain);
       if (!org) {
-        row.reason = cells.organisation
-          ? `No customer organisation here is called “${cells.organisation}”`
-          : `No organisation given, and none here uses the domain ${domain}`;
+        row.reason = cells.organization
+          ? `No customer organization here is called “${cells.organization}”`
+          : `No organization given, and none here uses the domain ${domain}`;
         continue;
       }
-      if (!cells.organisation) row.notes.push(`Organisation taken from the email domain: ${org.name}`);
+      if (!cells.organization) row.notes.push(`Organization taken from the email domain: ${org.name}`);
       fields.orgId = org.id;
     }
 
@@ -553,7 +671,7 @@ export function planImport(state, parsed, audience) {
     for (const [field, to] of Object.entries(fields)) {
       if ((existing[field] ?? '') === (to ?? '')) continue;
       if (field === 'orgId') {
-        row.ignored.push({ label: 'Organisation', reason: 'An import does not move a contact to another organisation' });
+        row.ignored.push({ label: 'Organization', reason: 'An import does not move a contact to another organization' });
         continue;
       }
       if (owned.has(field)) {
@@ -645,7 +763,7 @@ export function draftProblem(state, draft, external) {
   if (!EMAIL.test(String(draft.email).trim())) return 'That is not an email address.';
   const taken = personByEmail(state, draft.email);
   if (taken) return `${taken.name} already has that email address.`;
-  if (external && !draft.orgId) return 'A customer contact belongs to an organisation.';
+  if (external && !draft.orgId) return 'A customer contact belongs to an organization.';
   return null;
 }
 

@@ -128,6 +128,10 @@ export const IDENTITY_PROVIDERS = [
         { id: 'map-active',  attribute: 'active',                   field: 'status',     owner: 'idp' },
         { id: 'map-phone',   attribute: 'phoneNumbers[work].value', field: 'phone',      owner: 'relayhq' },
         { id: 'map-site',    attribute: 'addresses[work].locality', field: 'locationId', owner: 'relayhq' },
+        /* A custom person field (round three, W17.12 F5): `custom.` + the field's
+         * canonical name, so the value lands in `person.custom.cost_center`. The
+         * owner switch works as it does for the rows above. */
+        { id: 'map-cost-center', attribute: 'enterprise.costCenter', field: 'custom.cost_center', owner: 'idp' },
       ],
       /* Directory group → RelayHQ role. Somebody in none of these is a requester. */
       groups: [
@@ -179,6 +183,7 @@ export const IDENTITY_CHANGES = [
       'enterprise.manager': 'nwd-00118',          // Mike Chen
       active: true,
       'addresses[work].locality': 'New York',
+      'enterprise.costCenter': 'CC-300 Product',
     },
     groups: [],
     jobFunction: 'product',
@@ -191,7 +196,7 @@ export const IDENTITY_CHANGES = [
     personId: USR.SAM,
     changedAt: '2026-08-15T11:05:00',
     state: 'waiting',
-    attributes: { title: 'Support Agent' },
+    attributes: { title: 'Support Agent', 'enterprise.costCenter': 'CC-400 Support' },
   },
   {
     id: 'idc-leaver',
