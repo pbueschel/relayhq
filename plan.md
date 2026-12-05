@@ -615,12 +615,24 @@ build, one Opus integrator merges and runs the gates, the lead plans and reads t
 and a merged green round is pushed without asking. The survey every item below leans on is
 `docs/design/2026-12-04-round-three-inventory.md`.
 
-**The build is held until Phil's list of UI changes is in** (W17.10) — he is reviewing the live
-build and will send the list in chat — so changes to the same screens go out together.
+**Not held any more.** Phil, 2026-12-04: *"lets move forward with all planned changes"* — the
+round is built now and his UI list (W17.10) is a later pass.
+
+**Where the round stands (2026-12-05, `main` at `3f9eb8e`, nothing pushed):**
+- Group 1 merged at `17beda9`: W17.1, W17.6, the shared parts of W17.9.
+- Group 2 merged at `3f9eb8e`: W17.3 (engines), W17.4 (pop-up), the shared parts of W17.12 and the
+  W17.13 guard. Gates on the merged tree, read by the lead from the integrator's files
+  (`<scratchpad>/r3-integrator/g2/`): smoke 2606, engines 191, build, render-check 49 routes,
+  width-check 19 routes + 2 pop-ups, card-check 26 / 0 owed, replays configuration 16/16, service
+  144/144, users 101/101, workspace 107/107 — every one exit 0.
+- **Running:** the module pass, ten agents (`docs/playbooks/round-three-build.md` §5), each on
+  `r3/m-<name>` from `3f9eb8e`: W17.2, the W17.3 hand-offs, W17.9, W17.12 and W17.13 in its own files.
+- **Then:** `r3-renewals` (W17.11); then the integrator's last pass — W17.5, landing shots, every
+  gate including the full `nav-check` — and the push.
 
 Ready to build, from his words:
 
-- [ ] W17.1 — **One answer to "is this person active?"** (supersedes W16.18, with W17.2 and W17.3)
+- [x] W17.1 — *(merged `17beda9`)* **One answer to "is this person active?"** (supersedes W16.18, with W17.2 and W17.3)
   — **AC:** a helper in `src/lib/` (`isActive(person)`; a function that returns the people a picker
   may offer, keeping any id already stored on the record) and a small status marker component in
   `src/components/`; `Users.jsx` uses the helper in place of its local `statusOf`; smoke fails if a
@@ -631,13 +643,13 @@ Ready to build, from his words:
   marker, and stays selectable on that record only; for each module one replay path runs the
   sample sync (which deprovisions Devon Okafor) and then proves he is absent from a picker, and one
   proves the marker on something he still holds.
-- [ ] W17.3 — **Nothing assigns to a leaver automatically** — **AC:** `resolveApprovers`,
+- [x] W17.3 — *(engine part merged `3f9eb8e`; module hand-offs ride with the module pass)* **Nothing assigns to a leaver automatically** — **AC:** `resolveApprovers`,
   `eligibleApprovers` and `canDecide` (`src/lib/approvals.js`) leave out anyone not active and the
   approval says who was skipped and why; a rule or automation action that names a person who is not
   active leaves the record unassigned and writes that on its timeline; Learning's automatic roster
   leaves them out; `test/engines.js` covers each. **The lead's recommendation, told to Phil
   2026-12-04; U6 as asked covered pickers and the marker only** — drop this item if he says so.
-- [ ] W17.4 — **A light pop-up on a person's name** (N3: *"a light pop-up on the click of a person
+- [x] W17.4 — *(merged `3f9eb8e`)* **A light pop-up on a person's name** (N3: *"a light pop-up on the click of a person
   that shows name, job title, department, email, and phone, as well as a link to see their full
   profile"*) — **AC:** a `Popover` in `src/ds/overlays.jsx` (fixed-position, not clipped by a
   scrolling card — promote `FloatMenu`/`usePopup` out of `Projects.jsx`), shown on the styleguide;
@@ -648,9 +660,8 @@ Ready to build, from his words:
   the pop-up is not a `role=dialog`; the 42 name-press paths (inventory B.1) become two presses
   with `clicks` one higher and still assert the card; one path per map asserts the pop-up's own
   content; `width-check` passes with a pop-up open at 1024px.
-  **Built on `r3/popover` `0857b15` (2026-12-05), gates green in the agent's files; awaiting the
-  group-2 merge.** 37 name-press paths gained the press (the five search paths open the card
-  directly — a search result is not a `PersonLink`). **Told to Phil 12-05, his to judge:** a
+  **Built on `r3/popover` `0857b15` (2026-12-05), merged at `3f9eb8e`.** 37 name-press paths gained the press (the five search paths open the card
+  directly — a search result is not a `PersonLink`). **Told to Phil 12-05, who answered *"The pop-up reading is correct, move forward"*:** a
   person's full card reached from a name inside another record is now one press further — 43
   paths exceed three presses from the nav bar (24 at four, 12 at five, 6 at six, one at eight; the
   list is in `r3-popover`'s report). The pop-up itself arrives in the count the card used to, and a
@@ -659,7 +670,7 @@ Ready to build, from his words:
   `continue-on-error` is removed from the `nav-replay` job in `.github/workflows/deploy.yml`;
   `deploy` still needs only `build`; the next push shows the job as a required-looking check that
   does not hold the deploy.
-- [ ] W17.6 — **Roll the journals** (W7.4) — **AC:** as W7.4.
+- [x] W17.6 — *(merged `17beda9`)* **Roll the journals** (W7.4) — **AC:** as W7.4.
 
 Needs something shown to Phil, or an answer, before it can be briefed:
 
