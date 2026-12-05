@@ -901,6 +901,6 @@ date) and said to publish once everything was merged and green.
   answered, write the round-three plan in `plan.md` (W16.18 first if U6 is approved; H2's answer
   decides W16.1; W7.4, rolling the journals, rides in the same round), then brief the team: every
   agent `model: "opus"`, its own worktree, one integrator. The first integrator run also carries
-  the three docs-only commits of this date, which are committed and not yet pushed.
+  this date's docs-only commits (`git log origin/main..main`), which are not yet pushed.
 - **Held/blocked:** unchanged — 14 of the 17 questions were still open when last read on this date;
   the landing pitch is not cleared for sharing; the worktrees await H1.
