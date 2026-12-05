@@ -585,18 +585,33 @@ function SlotSection({ kind, record, sectionId, collection, accent, children }) 
  *
  * Phil, 2026-12-04: "Notes should be editable, but have version history." The
  * unit's, the license's, the site's and the agreement's notes were printed as
- * read-only text; each is a NoteField now — submitted with Save, never saved
- * as you type — and every Save is a version NoteHistory lists beneath it.
+ * read-only text. They still READ as text — the card is read-first, and a note
+ * is something the reader came to see — and "Edit notes" turns them into a
+ * NoteField: submitted with Save, never saved as you type. Every Save is a
+ * version, and NoteHistory sits beneath, outside the toggle, listing them.
  */
 function NotesField({ kind, record, collection, accent }) {
   const { t } = useTheme();
+  const [editing, setEditing] = useState(false);
+  const text = record.notes || '';
   return (
     <div className={cx('mt-4 pt-3 border-t', t.borderLight)}>
-      <GroupLabel>Notes</GroupLabel>
-      <NoteField className="mt-1" rows={2} accent={accent} value={record.notes || ''}
-        aria-label="Notes" placeholder="Add a note"
-        onSave={(text) => patchIn(collection, record.id, { notes: text })}
-        history={{ kind, id: record.id, field: 'notes' }} />
+      <div className="flex items-center gap-2">
+        <GroupLabel>Notes</GroupLabel>
+        <Button variant="ghost" size="xs" className="ml-auto" onClick={() => setEditing(v => !v)}>
+          {editing ? 'Stop editing' : text ? 'Edit notes' : 'Add notes'}
+        </Button>
+      </div>
+      {editing ? (
+        <NoteField className="mt-1" rows={3} accent={accent} value={text} autoFocus
+          aria-label="Notes" placeholder="What anyone looking after this should know"
+          onSave={(next) => { patchIn(collection, record.id, { notes: next }); setEditing(false); }}
+          history={{ kind, id: record.id, field: 'notes' }} />
+      ) : text ? (
+        <p className={cx('text-sm mt-1 leading-relaxed whitespace-pre-line', t.textSecondary)}>{text}</p>
+      ) : (
+        <p className={cx('text-xs mt-1', t.textMuted)}>No notes.</p>
+      )}
       <NoteHistory kind={kind} id={record.id} field="notes" className="mt-1" />
     </div>
   );

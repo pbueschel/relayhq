@@ -1389,6 +1389,178 @@
      "eval": "location.hash",
      "expect_hash": "#/assets/hardware?card=asset:ast-lt-0142",
      "expect_dialogs": 1
+    },
+    {
+     "id": "assets.leaver.not-offered",
+     "name": "After Identity sync deprovisions Devon Okafor, Check out does not offer him (W17.2)",
+     "kind": "facet",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "nav:Assets",
+      "NW-LT-0185",
+      "Check out"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_card_text": "check out to",
+     "expect_absent": {
+      "within": "[role=menu]",
+      "text": "devon okafor"
+     },
+     "hold_ms": 120,
+     "probe": true,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const d = (st.directory || []).find(p => p.id === 'usr-devon') || {}; const m = [...document.querySelectorAll('[role=dialog] [role=menu] [role=menuitem]')]; return { devon: d.status, offered: m.length, emmaOffered: m.some(x => /Emma Williams/.test(x.innerText)) }; })()",
+     "notes": "NEW (W17.2). MUTATES. NW-LT-0185 is in stock, so the footer's Check out opens the person picker. expect_absent fails 'absent-scope-missing' if the menu did not open, and 'text-present' if Devon is offered. eval: devon 'deprovisioned', a non-zero count offered, Emma among them."
+    },
+    {
+     "id": "assets.leaver.marked",
+     "name": "A unit Devon Okafor still holds marks him as deprovisioned beside his name (W17.2)",
+     "kind": "facet",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "nav:Assets",
+      "NW-LT-0163"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_card_text": "deprovisioned",
+     "hold_ms": 120,
+     "probe": true,
+     "eval": "(() => { const d = [...document.querySelectorAll('[role=dialog]')].pop(); const marks = d ? [...d.querySelectorAll('[data-person-status=deprovisioned]')] : []; return { marks: marks.length, besideDevon: marks.some(m => /Devon Okafor/.test((m.parentElement || {}).innerText || '')) }; })()",
+     "notes": "NEW (W17.2). MUTATES. NW-LT-0163 is Devon's laptop; Held by and the chain of custody both name him. Before the sync nothing on this card says deprovisioned. eval: at least one mark, sitting beside his name."
+    },
+    {
+     "id": "assets.comment.post",
+     "name": "Post a comment on a unit and see it signed and dated (W17.9)",
+     "kind": "edit",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0185",
+      "aria:Write a comment",
+      "type:Battery cycle count checked before shelving.",
+      "Post comment"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Battery cycle count checked before shelving.",
+     "expect_card_text": "alex rivera · aug 16, 2026",
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.comments || []).filter(c => c.on.kind === 'asset' && c.on.id === 'ast-lt-0185').map(c => ({ by: c.authorId, body: c.body, removedBy: c.removedBy })); })()",
+     "probe": true,
+     "notes": "NEW (W17.9). MUTATES. No comment is seeded, so the signature exists only if the post landed. eval: the stored comment."
+    },
+    {
+     "id": "assets.comment.no-edit",
+     "name": "A posted comment on a unit offers no way to edit it (W17.9)",
+     "kind": "facet",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0185",
+      "aria:Write a comment",
+      "type:Battery cycle count checked before shelving.",
+      "Post comment"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_card_text": "alex rivera · aug 16, 2026",
+     "expect_absent": {
+      "within": "[data-relayhq-comment]",
+      "text": "edit"
+     },
+     "hold_ms": 120,
+     "probe": true,
+     "notes": "NEW (W17.9). MUTATES. expect_absent fails if no comment is on the card, or if anything inside one reads or is labeled \"edit\"."
+    },
+    {
+     "id": "assets.comment.remove",
+     "name": "An Administrator removes a comment on a unit, after confirming (W17.9)",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0185",
+      "aria:Write a comment",
+      "type:Battery cycle count checked before shelving.",
+      "Post comment",
+      "Remove",
+      "Remove comment"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_card_text": "removed by alex rivera, aug 16, 2026",
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.comments || []).filter(c => c.on.kind === 'asset' && c.on.id === 'ast-lt-0185').map(c => ({ by: c.authorId, body: c.body, removedBy: c.removedBy })); })()",
+     "probe": true,
+     "notes": "NEW (W17.9). MUTATES. The signed-in demo user is role admin. eval: body empty in the store and removedBy usr-admin."
+    },
+    {
+     "id": "assets.note.history",
+     "name": "A unit's notes saved twice keep the first wording in their history (W17.9)",
+     "kind": "edit",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0186",
+      "Add notes",
+      "aria:Notes",
+      "type:Shelf B, top row.",
+      "Save note",
+      "Edit notes",
+      "aria:Notes",
+      "type: Charger missing.",
+      "Save note",
+      "2 versions"
+     ],
+     "clicks": 8,
+     "lands_in": "card",
+     "expect_card_text": "“Shelf B, top row.”",
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const a = (st.assets || []).find(x => x.id === 'ast-lt-0186'); return { notes: a && a.notes, versions: (st.noteVersions || []).filter(v => v.on.kind === 'asset' && v.on.id === 'ast-lt-0186' && v.on.field === 'notes').map(v => v.text) }; })()",
+     "probe": true,
+     "notes": "NEW (W17.9). MUTATES. NW-LT-0186 starts with no notes. The notes read as text and Edit notes turns them into the NoteField; the quoted first wording is printed only by the history (the saved note reads “Shelf B, top row. Charger missing.” with no closing quote after the first sentence). eval: two versions stored."
+    },
+    {
+     "id": "assets.custom.edit",
+     "name": "Change a unit's seeded Cost center on its card and read it back (W17.12)",
+     "kind": "edit",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0142",
+      "aria:Change Cost center",
+      "select:CC-200 Sales"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_card_text": "cc-200 sales",
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const a = (st.assets || []).find(x => x.id === 'ast-lt-0142') || {}; return { custom: a.custom || null, selectOpen: !!document.querySelector('[role=dialog] [data-relayhq-custom-field=cost_center] select') }; })()",
+     "notes": "NEW (W17.12). MUTATES. Seeded CC-300 Product; choosing closes the control, so the new value shows as text only once stored. eval: custom.cost_center 'CC-200 Sales' and no select left open."
+    },
+    {
+     "id": "assets.custom.required-blocks-retire",
+     "name": "A required custom field left empty refuses retiring a unit, naming the field (W17.12)",
+     "kind": "edit",
+     "start": "#/configuration/assets",
+     "path": [
+      "Add custom field",
+      "The facts",
+      "aria:Field name",
+      "type:Disposal certificate",
+      "Required to close",
+      "Add field",
+      "nav:Assets",
+      "NW-LT-0142",
+      "Take out of service",
+      "Retire this unit"
+     ],
+     "clicks": 9,
+     "lands_in": "card",
+     "expect_card_text": "it cannot be retired yet: disposal certificate is required to close.",
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const a = (st.assets || []).find(x => x.id === 'ast-lt-0142') || {}; const d = (st.fieldDefs || []).find(x => x.name === 'Disposal certificate') || {}; return { status: a.status, required: d.required, placed: (st.fieldPlacements || []).filter(p => p.fieldId === d.id).map(p => p.kind + ':' + p.sectionId) }; })()",
+     "notes": "NEW (W17.12). MUTATES. The first Add custom field on Configuration › Assets is the unit card's. Retire this unit is pressed and refused: the strip names the empty required field and the unit stays deployed. eval: status 'deployed', required true, placed asset:facts. The path changes module through the sidebar (nav: step); nothing in Configuration links out."
     }
    ]
   }
