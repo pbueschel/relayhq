@@ -431,6 +431,131 @@
      "notes": "Round three, W17.4: a name opens a light pop-up, not the card. Asserts the pop-up's own content (expect_popover_text) without opening the card."
     },
     {
+     "id": "knowledge.leaver.not-offered",
+     "name": "After Identity sync deprovisions Devon Okafor, an atom's owner picker does not offer him (W17.2)",
+     "kind": "facet",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "nav:Library",
+      "Reset your Northwind password",
+      "Change owner"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_card_text": "Nobody answers for this atom",
+     "expect_absent": {
+      "within": "[role=menu]",
+      "text": "devon okafor"
+     },
+     "hold_ms": 120,
+     "probe": true,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const devon = (st.directory || []).find(p => p.id === 'usr-devon'); const m = document.querySelector('[role=dialog] [role=menu]'); return { devon: devon && devon.status, offered: m ? [...m.querySelectorAll('[role=menuitem]')].map(e => e.innerText.split('\\n')[0]) : null }; })()",
+     "notes": "NEW (W17.2). MUTATES. The menu's 'Unassigned' hint proves the picker is open; expect_absent fails if Devon is among its items. Before W17.2 the picker offered the whole directory. eval: Devon's stored status and the names offered."
+    },
+    {
+     "id": "knowledge.leaver.kept-and-marked",
+     "name": "The atom Devon Okafor still owns names him with the deprovisioned mark, and its own picker still offers him (W17.2)",
+     "kind": "facet",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "nav:Library",
+      "External monitor flickers, blanks or drops out",
+      "Change owner"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_card_text": "deprovisioned",
+     "hold_ms": 120,
+     "probe": true,
+     "eval": "(() => { const d = [...document.querySelectorAll('[role=dialog]')].pop(); const mark = d && d.querySelector('[data-person-status]'); const m = d && d.querySelector('[role=menu]'); return { mark: mark && mark.getAttribute('data-person-status'), beside: mark && mark.previousElementSibling && mark.previousElementSibling.innerText, offeredHere: m ? [...m.querySelectorAll('[role=menuitem]')].some(e => e.innerText.startsWith('Devon Okafor')) : null }; })()",
+     "notes": "NEW (W17.2). MUTATES. Nothing else on the knowledge card says 'deprovisioned', so the text exists only if PersonStatusMark rendered beside the owner. eval: the mark sits right after Devon's name, and offerable keeps the stored owner selectable on his own atom (offeredHere true)."
+    },
+    {
+     "id": "knowledge.leaver.row-marked",
+     "name": "The atom list marks the row whose owner has been deprovisioned (W17.2)",
+     "kind": "view",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "nav:Library"
+     ],
+     "clicks": 3,
+     "lands_in": "list",
+     "expect_text": "Deprovisioned",
+     "hold_ms": 120,
+     "probe": true,
+     "eval": "[...document.querySelectorAll('[data-person-status]')].map(m => { let r = m; while (r && r.parentElement && !(r.innerText || '').includes('External monitor flickers')) r = r.parentElement; return m.getAttribute('data-person-status') + ' on: ' + (r && (r.innerText || '').split('\\n').find(l => l.includes('External monitor'))); })",
+     "notes": "NEW (W17.2). MUTATES. Only the two atoms Devon owns carry the mark; eval names the rows it is on."
+    },
+    {
+     "id": "knowledge.comment.post",
+     "name": "Post a comment on a knowledge atom and see it signed and dated (W17.9)",
+     "kind": "edit",
+     "start": "#/library/knowledge",
+     "path": [
+      "Reset your Northwind password",
+      "aria:Write a comment",
+      "type:Step three needs the new screenshot.",
+      "Post comment"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Step three needs the new screenshot.",
+     "expect_card_text": "alex rivera · aug 16, 2026",
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.comments || []).filter(c => c.on.kind === 'knowledge' && c.on.id === 'kb-reset-password').map(c => ({ by: c.authorId, body: c.body, removedBy: c.removedBy })); })()",
+     "probe": true,
+     "notes": "NEW (W17.9). MUTATES. No comment is seeded, so the signature exists only if the post landed. eval: the stored comment."
+    },
+    {
+     "id": "knowledge.comment.no-edit",
+     "name": "A comment on an atom offers no way to edit it (W17.9)",
+     "kind": "facet",
+     "start": "#/library/knowledge",
+     "path": [
+      "Reset your Northwind password",
+      "aria:Write a comment",
+      "type:Step three needs the new screenshot.",
+      "Post comment"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_card_text": "alex rivera · aug 16, 2026",
+     "expect_absent": {
+      "within": "[data-relayhq-comment]",
+      "text": "edit"
+     },
+     "hold_ms": 120,
+     "probe": true,
+     "notes": "NEW (W17.9). MUTATES. expect_absent fails if no comment is on the card, or if anything inside one reads or is labelled \"edit\"."
+    },
+    {
+     "id": "knowledge.comment.remove",
+     "name": "An Administrator removes a comment on an atom, after confirming; the entry stays and says who removed it (W17.9)",
+     "kind": "action",
+     "start": "#/library/knowledge",
+     "path": [
+      "Reset your Northwind password",
+      "aria:Write a comment",
+      "type:Step three needs the new screenshot.",
+      "Post comment",
+      "Remove",
+      "Remove comment"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_card_text": "removed by alex rivera, aug 16, 2026",
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.comments || []).filter(c => c.on.kind === 'knowledge' && c.on.id === 'kb-reset-password').map(c => ({ by: c.authorId, body: c.body, removedBy: c.removedBy })); })()",
+     "probe": true,
+     "notes": "NEW (W17.9). MUTATES. The signed-in demo user is role admin. eval: body is empty in the store and removedBy is usr-admin."
+    },
+    {
      "id": "knowledge.view.back-to-list",
      "name": "Close the card: the list is still there",
      "kind": "view",
@@ -1215,6 +1340,43 @@
      "lands_in": "card",
      "expect_text": "As a requester sees it",
      "probe": true
+    },
+    {
+     "id": "forms.comment.post",
+     "name": "Post a comment on a request form and see it signed (W17.9)",
+     "kind": "edit",
+     "start": "#/library/forms",
+     "path": [
+      "Report a sign-in problem",
+      "aria:Write a comment",
+      "type:Add a field for the device name.",
+      "Post comment"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Add a field for the device name.",
+     "expect_card_text": "alex rivera · aug 16, 2026",
+     "hold_ms": 120,
+     "probe": true,
+     "notes": "NEW (W17.9). MUTATES. The thread is on the request form card too."
+    },
+    {
+     "id": "forms.comment.post-portal",
+     "name": "Post a comment on a portal and see it signed (W17.9)",
+     "kind": "edit",
+     "start": "#/library/forms?card=portalform:form-employee-help",
+     "path": [
+      "aria:Write a comment",
+      "type:Headline needs the new brand line.",
+      "Post comment"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Headline needs the new brand line.",
+     "expect_card_text": "alex rivera · aug 16, 2026",
+     "hold_ms": 120,
+     "probe": true,
+     "notes": "NEW (W17.9). MUTATES. The thread is on the portal card too. Starts at the card's address so the path is about the thread, not the list."
     }
    ]
   }
