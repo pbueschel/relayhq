@@ -648,6 +648,13 @@ Ready to build, from his words:
   the pop-up is not a `role=dialog`; the 42 name-press paths (inventory B.1) become two presses
   with `clicks` one higher and still assert the card; one path per map asserts the pop-up's own
   content; `width-check` passes with a pop-up open at 1024px.
+  **Built on `r3/popover` `0857b15` (2026-12-05), gates green in the agent's files; awaiting the
+  group-2 merge.** 37 name-press paths gained the press (the five search paths open the card
+  directly — a search result is not a `PersonLink`). **Told to Phil 12-05, his to judge:** a
+  person's full card reached from a name inside another record is now one press further — 43
+  paths exceed three presses from the nav bar (24 at four, 12 at five, 6 at six, one at eight; the
+  list is in `r3-popover`'s report). The pop-up itself arrives in the count the card used to, and a
+  person's own card from Users is still two. `card-check` (primary records in ≤3) is unaffected.
 - [ ] W17.5 — **A missed click path turns the run red** (H2 approved; closes W16.1) — **AC:**
   `continue-on-error` is removed from the `nav-replay` job in `.github/workflows/deploy.yml`;
   `deploy` still needs only `build`; the next push shows the job as a required-looking check that
