@@ -25,6 +25,7 @@ import { CURRICULA, COURSES, ENROLLMENTS } from './learning.js';
 import { LESSON_RECORDS } from './lessonrecords.js';
 import { AUTOMATIONS, AUTOMATION_RUNS } from './automations.js';
 import { ACTIVITY } from './activity.js';
+import { FIELD_DEFS, FIELD_PLACEMENTS, stampCustomValues } from './fields.js';
 
 export function buildSeed() {
   const s = emptyState();
@@ -101,6 +102,12 @@ export function buildSeed() {
    * this browser by a press they can replay. */
   s.comments = [];
   s.noteVersions = [];
+
+  /* Custom fields (W17.12): one definition per field, where each is placed, and
+   * the handful of values the demo starts with, written onto records by id. */
+  s.fieldDefs = FIELD_DEFS;
+  s.fieldPlacements = FIELD_PLACEMENTS;
+  stampCustomValues(s);
 
   s.settings = {
     // RelayHQ runs internal and external service on one instance. The mode
