@@ -441,6 +441,14 @@ async function replay(p) {
     await waitFor(probe, 1500);
     if (!(await evaluate(probe))) { res.verdict = 'card-text-absent'; res.why = `the card on top does not say "${p.expect_card_text}"`; }
   }
+  /* `expect_popover_text` — the text must be inside the topmost `[data-relayhq-popover]` (the light
+   * pop-up a person's name opens; it is role=group, never role=dialog, so `expect_card_text`
+   * cannot see it). Case-insensitive like the others. Added round three, W17.4. */
+  if (p.expect_popover_text && !['card-text-absent', 'wrong-address', 'wrong-dialog-count'].includes(res.verdict)) {
+    const probe = `(() => { const d = [...document.querySelectorAll('[data-relayhq-popover]')].pop(); return !!d && (d.innerText || '').toLowerCase().includes(${JSON.stringify(String(p.expect_popover_text).toLowerCase())}); })()`;
+    await waitFor(probe, 1500);
+    if (!(await evaluate(probe))) { res.verdict = 'popover-text-absent'; res.why = `the pop-up on top does not say "${p.expect_popover_text}"`; }
+  }
   /* `expect_absent` — { within: <css selector>, text } or an array of them. Something must NOT be
    * there: e.g. no edit control inside a posted comment. An absence check passes by accident when
    * the thing it looks inside is missing, so the scope must exist inside the top dialog or the path

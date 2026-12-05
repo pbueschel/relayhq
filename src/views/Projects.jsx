@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback, useEffect, useLayoutEffect } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Briefcase, Plus, ChevronRight, ChevronDown, ChevronLeft, List, Layers,
   SquareKanban, Calendar, ChartGantt, Circle, CircleCheck, Flag, User,
@@ -15,6 +15,7 @@ import {
   Monogram,
   Field, Input, Textarea, NoteField, Select, Checkbox, Toggle, TileGroup,
   Modal, ConfirmDelete, Menu, MenuItem, MenuDivider, MenuLabel, FilterPill, useCardNav,
+  FloatMenu, usePopup,
   SubTabs, ViewSwitcher, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
@@ -820,88 +821,9 @@ function InlineAdd({ placeholder, label, onAdd, accent = HUE_PROJECT, indent = 0
   );
 }
 
-/* ==================================================================== *
- * Pop-ups
- *
- * Every picker in this module — a list cell, a control in the filter row, a
- * pill inside a card — opens the same panel, and the panel is `fixed`.
- *
- * `Menu` places itself `absolute`, and three of the places these open are
- * clipping boxes: the filter row scrolls sideways, the list card scrolls
- * sideways, and a card's body scrolls down. An `overflow: auto` box clips its
- * children on BOTH axes, so an absolute panel under the last row of the list
- * was cut off at the card's edge (the audit noted it and nobody had looked).
- * A fixed panel escapes the clip while staying a DOM descendant, so one
- * `useDismiss` ref on the wrapper covers the trigger and the panel together,
- * and a press inside the panel is still a press inside the card around it.
- * ==================================================================== */
-
-function usePopup() {
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
-  const toggle = useCallback(() => setOpen(o => !o), []);
-  const ref = useDismiss(open, close);
-  return { open, close, toggle, ref };
-}
-
-/**
- * The panel. It opens under its anchor when it fits there, above it when it
- * fits there instead, and otherwise on whichever side has more room — held to
- * that room and scrolling inside it, so a long list can never run off the edge
- * of the window where its last entries could not be reached. A fixed panel
- * does not follow its anchor, so it re-measures on anything that can move it;
- * the scroll listener captures, because a pane's own scroll does not bubble.
- */
-function FloatMenu({ open, anchorRef, align = 'left', width = 224, children }) {
-  const { t } = useTheme();
-  const panelRef = useRef(null);
-  const [pos, setPos] = useState(null);
-
-  const place = useCallback(() => {
-    const el = anchorRef.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    /* scrollHeight, not offsetHeight: what the list WANTS, whatever it is held to. */
-    const wants = panelRef.current ? panelRef.current.scrollHeight + 2 : 0;
-    const wanted = align === 'right' ? r.right - width : r.left;
-    const left = Math.round(Math.min(Math.max(8, wanted), Math.max(8, window.innerWidth - width - 8)));
-    const roomBelow = window.innerHeight - 8 - (r.bottom + 4);
-    const roomAbove = r.top - 4 - 8;
-    const under = wants <= roomBelow || (wants > roomAbove && roomBelow >= roomAbove);
-    const max = Math.round(Math.max(96, under ? roomBelow : roomAbove));
-    const top = Math.round(under ? r.bottom + 4 : r.top - 4 - Math.min(wants, max));
-    setPos(prev => (prev && prev.left === left && prev.top === top && prev.max === max ? prev : { left, top, max }));
-  }, [anchorRef, align, width]);
-
-  /* Every render while open, not once: the first pass has no height to flip
-   * with, and the list inside can grow. `place` only sets state when the
-   * answer changed, so this settles in two passes. */
-  useLayoutEffect(() => { if (open) place(); });
-
-  useEffect(() => {
-    if (!open) return undefined;
-    window.addEventListener('resize', place);
-    window.addEventListener('scroll', place, true);
-    return () => {
-      window.removeEventListener('resize', place);
-      window.removeEventListener('scroll', place, true);
-    };
-  }, [open, place]);
-
-  if (!open) return null;
-  return (
-    <div
-      ref={panelRef}
-      role="menu"
-      /* Transparent until it is placed, NOT hidden: a field inside it asks for
-         focus as it mounts, and a hidden element cannot take focus. */
-      style={{ left: pos ? pos.left : 0, top: pos ? pos.top : 0, width, maxHeight: pos ? pos.max : undefined, opacity: pos ? 1 : 0 }}
-      className={cx('fixed rounded-xl border shadow-2xl overflow-auto z-50 py-1', t.modal, t.borderLight)}
-    >
-      {children}
-    </div>
-  );
-}
+/* Pop-ups: every picker in this module opens `FloatMenu` with `usePopup` from the design
+ * system (src/ds/overlays.jsx) — fixed, so a list or card that scrolls never clips it. They were
+ * written here first and promoted in round three (W17.4). */
 
 /* ==================================================================== *
  * Inline cell editors — read first, edit in place.

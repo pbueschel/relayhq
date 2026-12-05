@@ -709,6 +709,30 @@
    "expect_card_text": "Where this came from"
   },
   {
+   "id": "search.person.popover-in-result-card",
+   "module": "search",
+   "name": "A record found by search: a name in its card opens the pop-up above the card",
+   "kind": "child",
+   "start": "#/design",
+   "path": [
+    "aria:Global search",
+    "type:CHG-1046",
+    "key:Enter",
+    "Priya Raman"
+   ],
+   "clicks": 2,
+   "expect_dialogs": 1,
+   "hold_ms": 120,
+   "requires": [
+    "typing",
+    "keyboard"
+   ],
+   "expect_popover_text": "priya.r@northwind.example",
+   "lands_in": "popover",
+   "probe": true,
+   "notes": "Round three, W17.4: a name opens a light pop-up, not the card. Asserts the pop-up's own content (expect_popover_text) without opening the card."
+  },
+  {
    "id": "search.name.queue",
    "module": "search",
    "name": "Queue by name — queues were not indexed",

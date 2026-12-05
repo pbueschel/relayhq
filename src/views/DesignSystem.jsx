@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
+import { PersonLink } from '@/components/PersonLink.jsx';
+import { USR, CON } from '@/store/seed/ids.js';
 import {
   Palette, Inbox, CheckSquare, Briefcase, BookOpen, GraduationCap, Monitor,
   Key, MapPin, GitBranch, AlertOctagon, Workflow, Stamp, FileQuestion, Folder,
@@ -14,6 +16,7 @@ import {
   Banner, Divider,
   Field, Input, Textarea, Select, Checkbox, Toggle, TileGroup, SearchInput,
   Modal, ConfirmDelete, Menu, MenuItem, MenuLabel, MenuDivider, FilterPill,
+  Popover, FloatMenu, usePopup,
   LensBar, SubTabs, ViewSwitcher, PageBody, Breadcrumbs,
   ModuleHeader, ScopedSearch, FilterBar, MultiSelectFilter,
   subsetLabel, optionCounts, passes, countActive,
@@ -386,6 +389,13 @@ function Components() {
         <ConfirmDelete open={confirm} name="Email Service" kind="product"
           cascadeNote="This also deletes all subcategories and items beneath it."
           onCancel={() => setConfirm(false)} onConfirm={() => setConfirm(false)} />
+      </Demo>
+
+      <Demo title="Popover and FloatMenu" code="<Popover open onClose anchorRef label /> · <FloatMenu open anchorRef /> + usePopup()"
+        hint="Both are position: fixed and placed from their anchor — under it, flipped above when it does not fit, held 8px inside the window — so a scrolling list or card never clips them. Popover is a light card (role=group, never a dialog), portalled above every modal; Escape returns focus to its anchor. A person's name opens one: press the name below.">
+        <PopoverDemo />
+        <FloatMenuDemo />
+        <span className={cx('text-sm', t.textSecondary)}>Owner: <PersonLink id={USR.EMMA} /> · Requester: <PersonLink id={CON.DANA} /></span>
       </Demo>
 
       <Demo title="Navigation" hint="LensBar sizes off its OWN width using container queries — the reference implementation for any control that must condense inside a nested pane.">
@@ -828,6 +838,41 @@ function Rules() {
           </div>
         </Card>
       ))}
+    </div>
+  );
+}
+
+/* Module scope, as every component must be (CLAUDE.md hard rule 5). */
+function PopoverDemo() {
+  const { t } = useTheme();
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  return (
+    <>
+      <span ref={ref} className="inline-block">
+        <Button variant="soft" accent="purple" onClick={() => setOpen(o => !o)}>Open popover</Button>
+      </span>
+      <Popover open={open} onClose={() => setOpen(false)} anchorRef={ref} label="Example popover" width={256}>
+        <div className="p-4 space-y-1">
+          <p className={cx('text-sm font-semibold', t.text)}>A light card</p>
+          <p className={cx('text-xs', t.textSecondary)}>Anchored to its trigger. Escape or a press outside closes it.</p>
+        </div>
+      </Popover>
+    </>
+  );
+}
+
+function FloatMenuDemo() {
+  const pop = usePopup();
+  return (
+    <div className="relative" ref={pop.ref}>
+      <FilterPill icon={Inbox} label="Float menu" active={pop.open} open={pop.open} onClick={pop.toggle} />
+      <FloatMenu open={pop.open} anchorRef={pop.ref} width={224}>
+        <MenuLabel>Status</MenuLabel>
+        <MenuItem label="Open" selected onClick={pop.close} />
+        <MenuItem label="In progress" onClick={pop.close} />
+        <MenuItem label="Done" onClick={pop.close} />
+      </FloatMenu>
     </div>
   );
 }

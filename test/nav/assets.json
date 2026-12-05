@@ -1206,9 +1206,10 @@
      "start": "#/assets",
      "path": [
       "NW-LT-0142",
-      "Mike Chen"
+      "Mike Chen",
+      "Open full profile"
      ],
-     "clicks": 2,
+     "clicks": 3,
      "lands_in": "card",
      "expect_text": "38 tracked units",
      "requires": [],
@@ -1245,9 +1246,10 @@
      "kind": "child",
      "start": "#/assets",
      "path": [
-      "Mike Chen"
+      "Mike Chen",
+      "Open full profile"
      ],
-     "clicks": 1,
+     "clicks": 2,
      "lands_in": "card",
      "expect_text": "38 tracked units",
      "requires": [],
@@ -1257,6 +1259,23 @@
      "expect_hash": "#/assets?card=person:usr-mike",
      "expect_dialogs": 1,
      "expect_card_text": "Where this came from"
+    },
+    {
+     "id": "assets.child.person-popover",
+     "name": "A person named on a list row opens the pop-up, not the row and not the card",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "Mike Chen"
+     ],
+     "clicks": 1,
+     "expect_text": "38 tracked units",
+     "expect_dialogs": 0,
+     "requires": [],
+     "expect_popover_text": "mike.c@northwind.example",
+     "lands_in": "popover",
+     "probe": true,
+     "notes": "Round three, W17.4: a name opens a light pop-up, not the card. Asserts the pop-up's own content (expect_popover_text) without opening the card."
     },
     {
      "id": "assets.address.card",
