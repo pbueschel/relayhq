@@ -453,7 +453,7 @@ const NODE_LIST = Object.entries(NODE_TYPES).map(([type, meta]) => ({ type, ...m
 const FALLBACK_META = {
   label: 'Unknown node', category: 'utility', icon: Circle, hue: 'gray',
   blurb: 'This node type is not installed',
-  outputs: () => MAIN_OUT, describe: () => 'Unrecognised node type', fields: [], output: () => ({}),
+  outputs: () => MAIN_OUT, describe: () => 'Unrecognized node type', fields: [], output: () => ({}),
 };
 
 function nodeMeta(node) {

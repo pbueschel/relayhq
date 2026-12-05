@@ -1436,7 +1436,7 @@ export const KNOWLEDGE = [
     body: `<p>An SLA is a promise about response, not a promise about outcome. Understanding exactly what is being measured is what lets you talk about it honestly.</p>
 <h3>Two clocks</h3>
 <ul>
-<li><strong>First response</strong> — from creation until the first public reply from an agent. An auto-acknowledgement does not stop it.</li>
+<li><strong>First response</strong> — from creation until the first public reply from an agent. An auto-acknowledgment does not stop it.</li>
 <li><strong>Resolution</strong> — from creation until the ticket is marked resolved. Reopening restarts it.</li>
 </ul>
 <h3>Business hours</h3>
@@ -1474,7 +1474,7 @@ export const KNOWLEDGE = [
       },
       {
         id: 'q-sla-3', type: 'boolean',
-        prompt: 'An automatic acknowledgement email satisfies the first-response target.',
+        prompt: 'An automatic acknowledgment email satisfies the first-response target.',
         options: [
           { id: 'o1', label: 'True', correct: false },
           { id: 'o2', label: 'False', correct: true },
@@ -1506,7 +1506,7 @@ export const KNOWLEDGE = [
 <li><strong>Acknowledge the impact, not the emotion.</strong> "You have had checkout down through your busiest hour" lands. "I understand you are frustrated" reads as a script.</li>
 <li><strong>Give back control.</strong> Tell them exactly what happens next and when — a real time, not "as soon as possible".</li>
 <li><strong>Do one visible thing immediately.</strong> Even a small confirmed action changes the temperature more than three paragraphs.</li>
-<li><strong>Then, and only then, ask questions.</strong> Questions before acknowledgement read as stalling.</li>
+<li><strong>Then, and only then, ask questions.</strong> Questions before acknowledgment read as stalling.</li>
 </ul>
 <h3>Sentences that reliably help</h3>
 <ul>

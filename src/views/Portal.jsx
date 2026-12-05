@@ -4905,7 +4905,7 @@ function LeafReceipt({ receipt, queue, approval, directory, onOpen }) {
         <p className={cx('text-base mt-3 leading-relaxed', t.textSecondary)}>
           {receipt.confirmation
             || (receipt.serviceName
-              ? `Your order for ${receipt.serviceName} has been logged and is on its way to the team that fulfils it.`
+              ? `Your order for ${receipt.serviceName} has been logged and is on its way to the team that fulfills it.`
               : 'Your request has been logged and is on its way to the right team.')}
         </p>
         <p className={cx('mt-6 text-4xl font-semibold tracking-tight tabular-nums', t.text)}>{receipt.key}</p>

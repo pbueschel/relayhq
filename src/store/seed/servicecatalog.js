@@ -814,7 +814,7 @@ export const SERVICE_SUBFORMS = [
     enabled: true,
     fields: [
       { id: 'lo-reason', type: 'select', label: 'Why do you need one?', required: true,
-        options: ['My machine is being repaired', 'My machine was lost or stolen', 'Short-term contractor', 'Travelling and cannot risk my own machine'] },
+        options: ['My machine is being repaired', 'My machine was lost or stolen', 'Short-term contractor', 'Traveling and cannot risk my own machine'] },
       { id: 'lo-until', type: 'date', label: 'Needed until', required: true,
         help: 'Loans run 30 days by default. We will chase you a week before this date.' },
       { id: 'lo-collect', type: 'select', label: 'How will you get it?', required: true,

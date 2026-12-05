@@ -460,7 +460,7 @@ export const CANDIDATES = [
       asset: { kind: 'software', cost: 42000, renewalDate: '2026-09-30' },
     },
     script: [
-      { verdict: 'approved', hoursAgo: 90, comment: 'Modelled against last year — the reservation still beats on-demand by 34%.' },
+      { verdict: 'approved', hoursAgo: 90, comment: 'Modeled against last year — the reservation still beats on-demand by 34%.' },
     ],
   },
   {

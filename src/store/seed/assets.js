@@ -145,7 +145,7 @@ export const ASSET_MODELS = [
     id: MDL.X1C11, manufacturer: 'Lenovo', name: 'ThinkPad X1 Carbon Gen 11',
     category: 'laptop', managedById: USR.EMMA, eol: '2027-06-30',
     defaults: { vendor: 'Insight', cost: 1899, warrantyMonths: 36, refreshYears: 4 },
-    notes: 'Legacy standard — being phased out in favour of the Latitude.',
+    notes: 'Legacy standard — being phased out in favor of the Latitude.',
   },
   {
     id: MDL.IPHONE15, manufacturer: 'Apple', name: 'iPhone 15 Pro (256GB)',

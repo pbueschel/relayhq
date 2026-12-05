@@ -412,7 +412,7 @@ const RENEWAL_ALERT = {
       type: 'action.notify',
       name: 'Post the weekly digest',
       x: 880, y: 370,
-      config: { channel: 'slack', target: '#procurement', message: '{{ $json.count }} renewals inside 60 days this week. Total annualised value {{ $json.totalValue }}.' },
+      config: { channel: 'slack', target: '#procurement', message: '{{ $json.count }} renewals inside 60 days this week. Total annualized value {{ $json.totalValue }}.' },
       demo: { items: 1, ms: 316 },
     },
   ],
@@ -1035,7 +1035,7 @@ export const AUTOMATION_RUNS = [
     ['ren-loop', 'success', 34, 1, { batch: 1, of: 1 }],
     ['ren-task', 'success', 480, 1, { task: { title: 'Renewal review — Creative Cloud All Apps (Adobe)', queue: 'Procurement', assignee: 'James Brown', dueInDays: 14, priority: 'medium' } }],
     ['ren-notify', 'success', 163, 1, { notification: { channel: 'email', to: 'Mike Chen', subject: 'Creative Cloud All Apps renews on 2026-10-09', delivered: true } }],
-    ['ren-digest', 'success', 316, 1, { notification: { channel: 'slack', to: '#procurement', message: '1 renewal inside 60 days this week. Total annualised value 8640.', delivered: true } }],
+    ['ren-digest', 'success', 316, 1, { notification: { channel: 'slack', to: '#procurement', message: '1 renewal inside 60 days this week. Total annualized value 8640.', delivered: true } }],
   ]),
 
   /* ---- The one run in the seed that goes end to end across all three

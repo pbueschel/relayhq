@@ -392,7 +392,7 @@ function Components() {
       </Demo>
 
       <Demo title="Popover and FloatMenu" code="<Popover open onClose anchorRef label /> · <FloatMenu open anchorRef /> + usePopup()"
-        hint="Both are position: fixed and placed from their anchor — under it, flipped above when it does not fit, held 8px inside the window — so a scrolling list or card never clips them. Popover is a light card (role=group, never a dialog), portalled above every modal; Escape returns focus to its anchor. A person's name opens one: press the name below.">
+        hint="Both are position: fixed and placed from their anchor — under it, flipped above when it does not fit, held 8px inside the window — so a scrolling list or card never clips them. Popover is a light card (role=group, never a dialog), portaled above every modal; Escape returns focus to its anchor. A person's name opens one: press the name below.">
         <PopoverDemo />
         <FloatMenuDemo />
         <span className={cx('text-sm', t.textSecondary)}>Owner: <PersonLink id={USR.EMMA} /> · Requester: <PersonLink id={CON.DANA} /></span>
