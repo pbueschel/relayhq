@@ -551,3 +551,8 @@ quoted as written.
   wish (`ab87b4a`). The three seeded keys (`cost_center`, `business_criticality`, `customer_tier`)
   keep their short form because each is shared across several kinds, so no single prefix fits
   (the agent's choice).
+
+## 2026-12-05 — Phil confirmed the two-names reading
+- Asked in chat whether the entry above matched what he meant, Phil answered: *"That reading is
+  correct, move forward"*. The canonical-name and display-name design stands as built at `20086a1`,
+  including the three sample fields keeping their short canonical names.
