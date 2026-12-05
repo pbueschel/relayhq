@@ -1223,3 +1223,14 @@ quoted as written.
   database, how the sample data relates to an empty start. All are W18.1's to lay out.
 - **Noted:** an earlier server-side RelayHQ (Bun, Elysia, SQLite) was abandoned and moved to the
   Trash on 2026-08-16. Nothing depends on it and W18.1 does not assume it.
+
+## 2026-12-04 — Go: build everything planned; UAT goes in a separate Azure subscription Phil will provide
+
+- **Decided (Phil):** *"lets move forward with all planned changes."* Round three (E17) starts now
+  and no longer waits for his UI list; that list becomes a later pass on top.
+- **Decided (Phil):** the UAT deployment is **not** to go in the TrueVet subscription; it goes into
+  a separate one *"that I will provide"*. Nothing is created in Azure until he names it.
+- **Asked (Phil):** what Azure will cost. W18.1's synthesis carries the figures.
+- **How the round is run:** `docs/playbooks/round-three-build.md` is the builders' contract:
+  shared pieces first (`r3-people`, `r3-notes`, then `r3-popover`, `r3-engines`), module agents
+  after, one integrator last.
