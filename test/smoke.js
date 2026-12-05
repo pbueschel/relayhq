@@ -3055,6 +3055,9 @@ const AMERICAN_ENFORCED = [
   'src/views/Library.jsx',
   'src/store/seed/knowledge.js',
   'src/store/seed/forms.js',
+  'src/views/Assets.jsx',
+  'src/lib/estate.js',
+  'src/store/seed/assets.js',
 ];
 const BRITISH = new RegExp('\\b(' + [
   'licences?', 'licenced', 'organisations?', 'organisational', 'organis(?:e|es|ed|er|ers|ing)',
