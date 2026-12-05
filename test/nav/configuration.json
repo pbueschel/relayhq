@@ -63,6 +63,36 @@
      "notes": "F2 B: problems are not a carrying kind this round."
     },
     {
+     "id": "configuration.view.company-single",
+     "name": "Single-company build: the company card is configured under Users",
+     "kind": "view",
+     "start": "#/configuration/users",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "page",
+     "expect_text": "Company card",
+     "expect_hash": "#/configuration/users",
+     "expect_dialogs": 0,
+     "probe": true,
+     "requires": [],
+     "notes": "Companies is not in the sidebar in this build; a customer's organization is visible under Users, so its card is described there."
+    },
+    {
+     "id": "configuration.view.company-mc",
+     "name": "Multi-company layer: the company card is configured under Companies",
+     "kind": "view",
+     "start": "?mc=1#/configuration/companies",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "page",
+     "expect_text": "Company card",
+     "expect_hash": "#/configuration/companies",
+     "expect_dialogs": 0,
+     "probe": true,
+     "requires": [],
+     "notes": "With ?mc=1 the Clients group is in the sidebar and the company kind moves to the Companies entry — one place, not two (Users then shows only the person card). The maps mark the layer with ?mc=1 in `start`, not with a `requires` value."
+    },
+    {
      "probe": true,
      "requires": [],
      "id": "configuration.field.card",
@@ -119,7 +149,7 @@
      "expect_text": "Approved window",
      "expect_card_text": "approved window",
      "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.changes || []).find(x => x.id === 'chg-1046') || {}; return { status: c.status, custom: c.custom || null, placements: (st.fieldPlacements || []).filter(p => p.kind === 'change').map(p => p.sectionId + ':' + p.order + ':' + p.fieldId) }; })()",
-     "notes": "MUTATES. Section, name, type Text (the default), Add field; then the card. An empty field shows only while editing, so Reschedule (the Window block's edit switch) brings it out. Leaves the module on purpose: the card is the proof."
+     "notes": "MUTATES. Section, name, type Text (the default), Add field; then the card. An empty field shows only while editing, so Reschedule (the Window block's edit switch) brings it out. Leaves the module on purpose: the card is the proof. The path changes module the way a person would — through the sidebar (nav: step); nothing in Configuration links out to another module."
     },
     {
      "probe": true,
@@ -145,7 +175,7 @@
      "hold_ms": 120,
      "expect_card_text": "cc-200 sales",
      "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.changes || []).find(x => x.id === 'chg-1046') || {}; return { status: c.status, custom: c.custom || null, placements: (st.fieldPlacements || []).filter(p => p.kind === 'change').map(p => p.sectionId + ':' + p.order + ':' + p.fieldId) }; })()",
-     "notes": "MUTATES. The value shows as text only once stored (the slot is out of edit mode). eval: custom.cost_center."
+     "notes": "MUTATES. The value shows as text only once stored (the slot is out of edit mode). eval: custom.cost_center. The path changes module the way a person would — through the sidebar (nav: step); nothing in Configuration links out to another module."
     },
     {
      "probe": true,
@@ -170,7 +200,7 @@
      "hold_ms": 120,
      "expect_card_text": "lessons logged is required to close.",
      "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.changes || []).find(x => x.id === 'chg-1042') || {}; return { status: c.status, custom: c.custom || null, placements: (st.fieldPlacements || []).filter(p => p.kind === 'change').map(p => p.sectionId + ':' + p.order + ':' + p.fieldId) }; })()",
-     "notes": "MUTATES. CHG-1042 is in review with its outcome recorded, so Close change is its next step; the strip names the empty required field and the footer button stays disabled. eval: status still 'review'."
+     "notes": "MUTATES. CHG-1042 is in review with its outcome recorded, so Close change is its next step; the strip names the empty required field and the footer button stays disabled. eval: status still 'review'. The path changes module the way a person would — through the sidebar (nav: step); nothing in Configuration links out to another module."
     },
     {
      "probe": true,
@@ -200,7 +230,7 @@
      "hold_ms": 120,
      "expect_card_text": "customer tier",
      "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.changes || []).find(x => x.id === 'chg-1046') || {}; return { status: c.status, custom: c.custom || null, placements: (st.fieldPlacements || []).filter(p => p.kind === 'change').map(p => p.sectionId + ':' + p.order + ':' + p.fieldId) }; })()",
-     "notes": "MUTATES. Customer tier is added last, then moved above Cost center with the keyboard control the drag mirrors."
+     "notes": "MUTATES. Customer tier is added last, then moved above Cost center with the keyboard control the drag mirrors. The path changes module the way a person would — through the sidebar (nav: step); nothing in Configuration links out to another module."
     },
     {
      "probe": true,
@@ -255,7 +285,7 @@
      "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.changes || []).find(x => x.id === 'chg-1046') || {}; const d = (st.fieldDefs || []).find(x => x.id === 'fld-cost-center') || {}; return { archived: d.archived, kept: c.custom || null }; })()",
      "probe": true,
      "requires": [],
-     "notes": "MUTATES. Fill Cost center on CHG-1046, archive the field in Configuration, reopen the card: no Cost center anywhere in it. eval: archived true and chg-1046 still holds cost_center."
+     "notes": "MUTATES. Fill Cost center on CHG-1046, archive the field in Configuration, reopen the card: no Cost center anywhere in it. eval: archived true and chg-1046 still holds cost_center. The path changes module the way a person would — through the sidebar (nav: step); nothing in Configuration links out to another module."
     }
    ]
   }
