@@ -9,7 +9,6 @@ and internal notes are its notes — do not touch `TicketCard`).
 ```js
 import { CommentThread } from '@/components/CommentThread.jsx';
 import { NoteHistory } from '@/components/NoteHistory.jsx';
-// NoteField is unchanged in where it comes from: import { NoteField } from '@/ds';
 ```
 
 ## 2. The comment thread — last in the card's scroll
@@ -22,9 +21,10 @@ import { NoteHistory } from '@/components/NoteHistory.jsx';
 </CardBlock>
 ```
 
-`kind` is the registry kind; `id` is the record's stored `id` (not its key). It reads and writes
-`comments` itself: posting, the signed and dated list, and Remove for an Administrator (inline
-confirm). Write nothing to `comments` yourself — smoke fails if any other file does.
+`kind` is the registry kind; `id` the record's stored `id` (not its key). It does all the writing
+(post; Remove for an Administrator, confirmed inline). Smoke fails if any other file writes `comments`.
+Administrator is `isAdministrator(person)` in `src/lib/roles.js` — `role === 'admin'`, the role Users
+shows as "Administrator"; follow whatever import `main` has if it moves into `src/lib/people.js`.
 
 ## 3. Note history — two props, one line
 
@@ -37,23 +37,15 @@ entry on each Save, after your `onSave` has written the note:
 <NoteHistory kind="asset" id={record.id} field="notes" className="mt-1" />
 ```
 
-`field` is the property name the note lives in. Put `NoteHistory` directly under the note, and
-**outside** any edit/read toggle, so the history is reachable while the note reads as prose too.
-It renders nothing until the first Save, then a "N versions" button that opens the versions in
-place, newest first (marked Current), each signed and dated. Without `history`, a `NoteField`
-behaves exactly as it did.
+`field` is the note's property name. Put `NoteHistory` directly under the note and **outside** any
+edit/read toggle. It renders nothing until the first Save, then "N versions", which opens them in
+place, newest first. Without `history`, a `NoteField` behaves exactly as before.
 
-## 4. Who is an Administrator
+## 4. Prove it — four paths on one of your cards
 
-`import { isAdministrator, signedInPerson } from '@/lib/roles.js'` — `role === 'admin'`, the role
-Users already shows as "Administrator". You should not need it: `CommentThread` applies it. (The
-integrator may move it into `src/lib/people.js`; follow the import that is on `main`.)
-
-## 5. Prove it — four paths on one of your cards
-
-Copy `problems.comment.post`, `problems.comment.no-edit`, `problems.comment.remove` and
-`problems.note.history` from `test/nav/service.json` and change the start, the record and the
-note's label. What each asserts:
+Copy `problems.comment.post`, `.comment.no-edit`, `.comment.remove` and `problems.note.history`
+from `test/nav/service.json`; change the start, the record and the note's label. All four mutate;
+give each `"hold_ms": 120`.
 
 - **post** — `aria:Write a comment` → `type:…` → `Post comment`; `expect_text` the body,
   `expect_card_text` `"alex rivera · aug 16, 2026"` (the signature exists only if it posted).
@@ -63,9 +55,5 @@ note's label. What each asserts:
   and `text-present` if a comment reads, or has an aria-label/title starting with, "edit". The key
   takes one object or an array of them; `within` is any CSS selector inside the top dialog.
 - **remove** — then `Remove` → `Remove comment`; `expect_card_text` `"removed by alex rivera"`.
-- **history** — save the note twice (`Save …` twice), press `2 versions`;
-  `expect_card_text` the FIRST wording in curly quotes, e.g. `"“Restart the sync agent.”"`. The
-  quotes are what make it strict: the second version prints with a different closing quote.
-  Use a note that starts empty so the caret lands at the end both times.
-
-All four mutate; give each `"hold_ms": 120`.
+- **history** — save twice, press `2 versions`; `expect_card_text` the FIRST wording in curly
+  quotes (`"“Restart the sync agent.”"`) — the quotes make it strict. Use a note that starts empty.
