@@ -625,10 +625,17 @@ round is built now and his UI list (W17.10) is a later pass.
   (`<scratchpad>/r3-integrator/g2/`): smoke 2606, engines 191, build, render-check 49 routes,
   width-check 19 routes + 2 pop-ups, card-check 26 / 0 owed, replays configuration 16/16, service
   144/144, users 101/101, workspace 107/107 — every one exit 0.
-- **Running:** the module pass, ten agents (`docs/playbooks/round-three-build.md` §5), each on
-  `r3/m-<name>` from `3f9eb8e`: W17.2, the W17.3 hand-offs, W17.9, W17.12 and W17.13 in its own files.
-- **Then:** `r3-renewals` (W17.11); then the integrator's last pass — W17.5, landing shots, every
-  gate including the full `nav-check` — and the push.
+- Module pass merged on `r3/integrate` at `d62501a` (2026-12-05, not yet on `main`): ten branches
+  `r3/m-*`, each green in its own files (smoke, engines, build, card-check, its own map), merged one
+  at a time with smoke, engines and build after each — smoke 2621, engines 191 on the merged tree.
+  W17.2, the W17.3 hand-offs, W17.9, W17.12 slots/sections/`canClose`, F5 and W17.13 per module.
+- **Running (from `d62501a`):** the integrator's merged-tree browser gates and full `nav-check`
+  (`<scratchpad>/r3-integrator/m2/`); `r3-renewals` (W17.11); `r3-spelling` (the W17.13 sweep — the
+  guard's word list missed "Fulfilment", "anonymised", "authorisation"; it becomes every file in
+  `src/` against a wider list); `r3-escape` (root-causing: after `key:Escape` closes a rule card,
+  every later replay step takes ~6s, not ~0.6s — found by `m-portal`).
+- **Then:** merge those three; the integrator's last pass — W17.5, landing shots, every gate
+  including the full `nav-check` — and the push.
 
 Ready to build, from his words:
 
@@ -735,6 +742,18 @@ Needs something shown to Phil, or an answer, before it can be briefed:
   2. *Should custom fields ever show on the portal?* Not shown this round (the lead's choice).
   3. *Should the learner card carry its own comment thread?* It does not (the lead's choice): it is
      a view of a person, whose comments are on the person card.
+  4. *Should a run that skipped a leaver still read "Success"?* It does; the skip is an amber banner
+     on the step (`m-rules`).
+  5. *Is canceling a change a close?* It does not check required custom fields (`m-service`).
+  6. *Should a customer see that a staff member who replied has left?* Not shown on the portal
+     (`m-portal`); the portal's "read as" switcher hides leavers.
+  7. *A leaver in a queue / a project's members:* stays listed and marked until removed; not offered
+     for a new pick (`m-rules`, `m-projects`).
+  8. *Asset notes read as text with an "Edit notes" button* rather than an always-open box
+     (`m-assets`); a blocked Retire stays in the menu saying "Not yet".
+  9. *A new directory mapping onto a custom field starts owned by the directory; an archived field
+     cannot be a target* (`m-users`).
+  10. *A leaver is dropped from a curriculum's readiness counts*, history kept (`m-learning`).
 - [ ] W17.10 — **Phil's UI change list** — arriving in chat; each item is written here as
   `W17.10.n` with its acceptance check as it arrives.
 

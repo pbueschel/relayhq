@@ -107,9 +107,14 @@ requester). Add `eval` reading `record.custom` from `relayhq.demo.v1`.
 
 ## 5. American spelling (W17.13)
 
-Smoke prints every British spelling in your strings and JSX text with `file:line`. Fix your files' text
-(never store keys, ids or props), then add each cleaned file to `AMERICAN_ENFORCED` at the top of the
-guard in `test/smoke.js`. That list only grows.
+Every file in `src/` is held to American spelling: smoke scans string literals and JSX text against a
+list of British families (-ise, -our, -re, doubled l, licence, and so on) and fails on any hit, with
+`file:line`. There is no list to add a file to. Fix the text — never a store key, id, prop or status
+value, which the scanner skips. A string that truly must stay British (input matching, a quoted
+name) gets one entry in `AMERICAN_ALLOW` in `test/smoke.js`: file + exact string + reason; an entry
+that stops matching fails the gate. When you change words a click map or a test presses or asserts,
+change that string in the same commit (`test/`, and `docs/design/nav-audit/maps/fixes.json`, which
+`nav-check` also replays; the other audit maps are a dated record and are left alone).
 
 ## 6. Things that bite (found proving the change card, 2026-12-05)
 
