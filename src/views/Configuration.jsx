@@ -115,7 +115,9 @@ export default function Configuration({ route }) {
         subtitle={current ? `${current.label} · ${plural(kinds.length, 'card')} · ${plural(placed, 'custom field')}` : 'Nothing to configure'}
         nav={
           <SubTabs inline value={sub} onChange={(v) => navigate('configuration', v)}
-            items={menu.map(m => ({ value: m.id, label: m.label, icon: m.icon, accent: m.accent }))} />
+            /* No icons: ten entries is the longest menu row in the app, and the sidebar
+             * beside it already pairs each name with its icon. */
+            items={menu.map(m => ({ value: m.id, label: m.label }))} />
         }
       />
       <PageBody width="max-w-5xl">
