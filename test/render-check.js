@@ -198,7 +198,7 @@ const ROUTES = [
   /* Users (2026-11-28): people are records. Each menu, and a person's card with the section
    * Phil asked for by name — where this information came from. */
   ['#/users',          '14 synced'],
-  ['#/users/external', '6 contacts at 4 organisations'],
+  ['#/users/external', '6 contacts at 4 organizations'],
   ['#/users/sync',     'Waiting at the identity provider'],
   ['#/users?card=person:usr-emma', 'Where this came from'],
   /* Configuration (W17.12): a module's cards described section by section, the custom
