@@ -1206,3 +1206,20 @@ quoted as written.
   W17.9's acceptance criteria so he can correct it there.
 - **Open:** who may delete a comment. Proposed: a new Administrator role. Used as the build
   default until he answers.
+
+## 2026-12-04 — An Administrator role may delete comments; a deployable version for UAT is next
+
+- **Decided (Phil):** *"Administrator role is fine for deleting comments, we can expand this
+  later."* W17.9 builds that role and nothing wider.
+- **Asked (Phil):** *"Once we finish these changes and the UI changes I will submit, I will want a
+  deployable version of this application to begin using and performing UAT."*
+- **Decided (Phil), in answer to four questions:** UAT is him and a small team on shared data; it
+  runs in Azure; sign-in must be real on day one — email, identity sync and attachments were
+  offered and not chosen; it starts empty, with no sample data and no separate demo space.
+- **Consequence:** the plan's "client-side only, no backend, no auth" constraint is lifted for a
+  new epic, E18. The Pages demo is unchanged. Per the standing rule, a dated synthesis comes before
+  any code (W18.1); Phil chooses the shape from it (W18.2).
+- **Not decided:** which Azure subscription, the address it is served from, the server stack, the
+  database, how the sample data relates to an empty start. All are W18.1's to lay out.
+- **Noted:** an earlier server-side RelayHQ (Bun, Elysia, SQLite) was abandoned and moved to the
+  Trash on 2026-08-16. Nothing depends on it and W18.1 does not assume it.

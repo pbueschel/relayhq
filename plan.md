@@ -684,13 +684,37 @@ Needs something shown to Phil, or an answer, before it can be briefed:
   shared comments block and one shared history view, in `src/components/` or `src/ds/`, used by
   every card — no per-module copy; (e) replay paths post a comment, fail to edit it, and read a
   note's earlier version, in at least one module per nav group.
-  **Still open — who may delete a comment.** The lead's proposal, used as the build default unless
-  Phil says otherwise: a new Administrator role (Requester and Agent are the only roles today),
-  held by the signed-in demo user.
+  **Who may delete a comment — answered 2026-12-04:** *"Administrator role is fine for deleting
+  comments, we can expand this later."* A new Administrator role (Requester and Agent are the only
+  roles today), held by the signed-in demo user; no wider permission model in this item.
 - [ ] W17.10 — **Phil's UI change list** — arriving in chat; each item is written here as
   `W17.10.n` with its acceptance check as it arrives.
 
 Parked by Phil ("Not now"): L1–L4, the landing page's wording and whether it is cleared for sharing.
+
+### E18 — A deployable RelayHQ for UAT (asked 2026-12-04)
+
+Phil: *"Once we finish these changes and the UI changes I will submit, I will want a deployable
+version of this application to begin using and performing UAT."* His answers the same day: used by
+**him and a small team** on shared data; hosted in **Azure**; **sign-in must be real** on day one
+(email, identity-provider sync and file attachments may stay simulated or absent at first); it
+starts **empty**, with no sample data.
+
+**This lifts the "Client-side only. No backend, no auth." constraint at the top of this file — for
+E18 only.** The GitHub Pages demo stays what it is. Today every browser holds its own copy of the
+data (`localStorage`), there is no login, and roles are not enforced by anything.
+
+Order: E17 and Phil's UI list first; the research below runs alongside because it changes no code.
+
+- [ ] W18.1 — **Architecture synthesis** — **AC:** `docs/research/2026-12-04-deployable-uat-architecture.md`:
+  what in the current build is a seam a server can sit behind and what is not (store, schema, seed,
+  ids, engines, identity, search), what is simulated today, two or three Azure shapes with their
+  monthly cost from Azure's own pricing pages, one recommendation, the order of work, the risks,
+  and what is needed from Phil (which subscription, a domain name, who the first users are). Facts
+  cited to `file:line` or a URL. No code.
+- [ ] W18.2 — **Phil picks the shape** — **AC:** his choice and the reasons are in
+  `docs/decisions.md`; the build items W18.3+ are written from it, each with an acceptance check.
+- [ ] W18.3+ — not written until W18.2.
 
 ## Held — awaiting Phil's go-ahead
 
