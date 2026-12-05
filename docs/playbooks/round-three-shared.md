@@ -133,3 +133,8 @@ guard in `test/smoke.js`. That list only grows.
 - The spelling guard treats a string that is one lower-case token with no spaces (`'cancelled'`,
   `'name,email,organisation'`) as a key or id, and skips it. Words people read must not be
   shaped like that.
+- **`locked`** (m-users, F5, 2026-12-05) — optional `{ [def.key]: 'reason' }`, keyed by canonical
+  name. A locked field shows its value, a lock and the reason as text, offers no control and is not
+  counted by "Fill in N"; the slot refuses to write it even if asked. The person card passes
+  `{ cost_center: 'Managed by Northwind directory' }` while the directory owns that mapping row.
+  Omit it and nothing changes.
