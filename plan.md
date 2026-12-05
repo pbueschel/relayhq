@@ -619,6 +619,13 @@ changed, and the landing page to be brought up to date before publishing (`docs/
   **What it unblocks:** W16.18 (U6 — approve means build it next), W16.20 (U5), clearing the landing
   page for sharing (L4), removing `~/Developer/relayhq-wt/` (H1). Everything unanswered stays as
   built.
+  **Added 2026-12-04 at Phil's request — a "Your changes" list at the bottom of the same page**
+  (artifact version 4): free-text entries for anything no question covers, each added with a
+  button, editable and removable. They are saved to a second collection, **`changes`** (one
+  document per entry: `n` — shown as `C1`, `C2`… — `text`, `at`, `edited`). Read `changes` together
+  with `responses`; an entry there is an instruction from Phil with the same standing as a "Change
+  it" note. The page's source is the artifact itself (`Artifact` read, then `path: "index.html"`) —
+  the scratchpad copy does not survive a reboot.
 
 - **The phase 3 questions artifact** (2026-11-28, private, built for Phil at his request): what was
   built, how it was verified, and 47 decisions the build agents made that are his — each answerable

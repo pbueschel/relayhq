@@ -864,3 +864,29 @@ date) and said to publish once everything was merged and green.
   Then his other answers, then W16.18.
 - **Held/blocked:** unchanged — the round-two questions artifact (17 questions), the landing pitch
   not cleared for sharing, the worktrees in `~/Developer/relayhq-wt/` awaiting H1.
+
+## 2026-12-04 — The questions page has a list for Phil's own changes; the second replay run was green
+
+- **Changed:** nothing in the product. Two things outside it:
+  - **GitHub's replay of `d8b2581`** (the docs-only push that closed 11-28) reached **1,068 of
+    1,068** across 13 maps (run 46191788405; build, deploy and `nav-replay` all green, finished
+    16:05 on 11-28). With `eddeedd` that is two clean runs on the runner with the changed replayer —
+    the condition W16.1 was waiting for. The workflow is unchanged: what a miss should do is H2.
+  - **The round-two questions artifact, version 4** (Phil: "add a section that will allow me to
+    list my changes at the bottom of the questionnaire"): a "Your changes" section after the 17
+    questions, saved to a new collection `changes` in the artifact's store (`plan.md` Held has the
+    shape). An entry is listed only once the store has it; a failed add, edit or remove is undone
+    on the page with the text left in its box. H2's text now says the two later runs were clean,
+    and the sticky bar's section links sit on their own row so the added link does not make it
+    three rows. Checked before publishing in headless Chrome against a stand-in store (38 checks:
+    add, edit, remove, each failure path, numbering, copy; 7 more with no store) and looked at in
+    both themes. **Not checked:** a real add from Phil's browser against the live store — the first
+    entry he adds is that check. After publishing, `changes` read back empty and `responses` held
+    his first three answers (U1–U3, all Approve).
+- **Next:** read both collections of the artifact (`ArtifactData`, `responses` and `changes`). Apply
+  H2 first if answered (default in the 11-28 entry above), then the other answers and every entry in
+  `changes`, then W16.18.
+- **Held/blocked:** unchanged — the artifact awaits the rest of Phil's answers (14 of 17 open on
+  12-04), the landing pitch is not cleared for sharing, the worktrees await H1. This entry and the
+  `plan.md` note are committed but **not pushed**: a push redeploys and reruns the 35-minute replay,
+  and nothing here needs either.
