@@ -184,6 +184,20 @@ export function missingSentence(missing) {
  * Writing — each returns the collections to replace
  * ------------------------------------------------------------------ */
 
+/**
+ * Why a name cannot be saved, or null. A field needs a name, and two active
+ * fields may not share one (compared trimmed, without regard to case): two
+ * fields with one name cannot be told apart on a card. `exceptId` is the field
+ * being renamed. Archived fields do not count.
+ */
+export function nameProblem(state, name, exceptId = null) {
+  const trimmed = String(name ?? '').trim();
+  if (!trimmed) return 'A field needs a name';
+  const clash = (state?.fieldDefs || []).find(d => d.id !== exceptId && !d.archived
+    && String(d.name || '').trim().toLowerCase() === trimmed.toLowerCase());
+  return clash ? `Another field is already called ${clash.name.trim()}` : null;
+}
+
 /** A key from a name: lower-case words joined by underscores, unique among `taken`. */
 export function keyFromName(name, taken = []) {
   const base = String(name || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
@@ -204,6 +218,8 @@ export function withAddedField(state, { kind, sectionId, position, field, ids })
   let fieldDefs = state.fieldDefs || [];
   let fieldId = field.fieldId;
   if (!fieldId) {
+    const problem = nameProblem(state, field.name);
+    if (problem) throw new Error(problem);           // refused: nothing is returned to write
     fieldId = ids.fieldId;
     const type = FIELD_TYPES.some(x => x.value === field.type) ? field.type : 'text';
     fieldDefs = [...fieldDefs, {
@@ -254,6 +270,16 @@ export function withMovedPlacement(state, placementId, sectionId, position) {
 /** Change a definition. The key is never part of a patch: it never changes once a value exists. */
 export function withPatchedField(state, fieldId, patch) {
   const { key, id, ...rest } = patch || {};       // eslint-disable-line no-unused-vars
+  if ('name' in rest) {
+    const problem = nameProblem(state, rest.name, fieldId);
+    if (problem) throw new Error(problem);           // refused: the stored name stays
+    rest.name = String(rest.name).trim();
+  }
+  if (rest.archived === false) {
+    const def = (state.fieldDefs || []).find(d => d.id === fieldId);
+    const problem = def && nameProblem(state, def.name, fieldId);
+    if (problem) throw new Error(`${problem} — rename one before restoring this`);
+  }
   if (rest.choices) rest.choices = rest.choices.map(c => String(c).trim()).filter(Boolean);
   return { fieldDefs: (state.fieldDefs || []).map(d => (d.id === fieldId ? { ...d, ...rest } : d)) };
 }

@@ -286,6 +286,48 @@
      "probe": true,
      "requires": [],
      "notes": "MUTATES. Fill Cost center on CHG-1046, archive the field in Configuration, reopen the card: no Cost center anywhere in it. eval: archived true and chg-1046 still holds cost_center. The path changes module the way a person would — through the sidebar (nav: step); nothing in Configuration links out to another module."
+    },
+    {
+     "id": "configuration.add.empty-name",
+     "name": "A new field with a blank name is refused, and says why",
+     "kind": "edit",
+     "start": "#/configuration/changes",
+     "path": [
+      "Add custom field",
+      "Window",
+      "aria:Field name",
+      "type:   ",
+      "Add field"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "hold_ms": 120,
+     "expect_card_text": "A field needs a name",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return { fields: (st.fieldDefs || []).length, changePlacements: (st.fieldPlacements || []).filter(p => p.kind === 'change').length }; })()",
+     "probe": true,
+     "requires": [],
+     "notes": "MUTATES nothing — that is the point. The pop-up stays open with the message beside the name box; eval: still 3 fields and no placement on changes (the store is untouched; on a fresh start it may be null because nothing was ever written)."
+    },
+    {
+     "id": "configuration.add.duplicate-name",
+     "name": "A new field named like an existing one is refused",
+     "kind": "edit",
+     "start": "#/configuration/changes",
+     "path": [
+      "Add custom field",
+      "Window",
+      "aria:Field name",
+      "type:cost CENTER",
+      "Add field"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "hold_ms": 120,
+     "expect_card_text": "Another field is already called Cost center",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return { fields: (st.fieldDefs || []).length, changePlacements: (st.fieldPlacements || []).filter(p => p.kind === 'change').length }; })()",
+     "probe": true,
+     "requires": [],
+     "notes": "MUTATES nothing. Compared trimmed and without regard to case."
     }
    ]
   }

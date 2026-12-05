@@ -18,7 +18,7 @@ import { navGroups } from '@/App.jsx';
 import { MODULE_SECTIONS, KIND_LABEL, sectionsOf } from '@/config/sections/index.js';
 import {
   FIELD_TYPES, TYPE_LABEL, CARRYING_KINDS, canCarry, hasChoices, placementsOn, kindsOf, usage, inUse,
-  withAddedField, withMovedPlacement, withPatchedField, withRemovedPlacement,
+  withAddedField, withMovedPlacement, withPatchedField, withRemovedPlacement, nameProblem,
 } from '@/lib/fields.js';
 
 /**
@@ -382,17 +382,22 @@ function AddFieldDialog({ kind, state, onClose }) {
   const [existingId, setExistingId] = useState(null);
   const [position, setPosition] = useState(null);    // null = last
   const [failed, setFailed] = useState(null);
+  const [tried, setTried] = useState(false);         // Add field was pressed: say what is missing
 
   const onKind = new Set(placementsOn(state, kind).map(x => x.def.id));
   const reusable = (state.fieldDefs || []).filter(d => !d.archived && !onKind.has(d.id));
   const existing = reusable.find(d => d.id === existingId) || null;
   const choiceList = choices.split('\n').map(s => s.trim()).filter(Boolean);
-  const taken = (state.fieldDefs || []).some(d => d.name.trim().toLowerCase() === name.trim().toLowerCase());
+  /* The name is checked as it is typed once it has anything in it, and on Add field always:
+   * an empty or whitespace-only name, or one another active field already has, is refused. */
+  const nameError = mode === 'new' && (tried || name !== '') ? nameProblem(state, name) : null;
+  const choicesError = mode === 'new' && tried && hasChoices(type) && !choiceList.length ? 'Give it at least one choice' : null;
 
   const fieldName = mode === 'existing' ? existing?.name : name.trim();
+  const canTry = !!sectionId && (mode === 'existing' ? !!existing : true);
   const ready = !!sectionId && (mode === 'existing'
     ? !!existing
-    : !!name.trim() && !taken && (!hasChoices(type) || choiceList.length > 0));
+    : !nameProblem(state, name) && (!hasChoices(type) || choiceList.length > 0));
 
   const sectionRows = sectionId
     ? placementsOn(state, kind).filter(x => !x.def.archived && x.placement.sectionId === sectionId)
@@ -402,6 +407,7 @@ function AddFieldDialog({ kind, state, onClose }) {
   rows.splice(at, 0, { id: NEW_ROW, name: fieldName || 'The new field' });
 
   const save = () => {
+    setTried(true);
     if (!ready) return;
     try {
       write(s => withAddedField(s, {
@@ -426,7 +432,7 @@ function AddFieldDialog({ kind, state, onClose }) {
           </span>
           <div className="flex gap-2 flex-shrink-0">
             <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button variant="grad" module={MODULE} icon={Plus} disabled={!ready} onClick={save}>Add field</Button>
+            <Button variant="grad" module={MODULE} icon={Plus} disabled={!canTry} onClick={save}>Add field</Button>
           </div>
         </>
       }
@@ -456,7 +462,7 @@ function AddFieldDialog({ kind, state, onClose }) {
               items={[{ value: 'new', label: 'A new field' }, { value: 'existing', label: 'Use an existing field', count: reusable.length }]} />
             {mode === 'new' ? (
               <div className="space-y-3">
-                <Field label="Name" error={taken ? 'A field already has this name. Use it from “Use an existing field”.' : null}>
+                <Field label="Name" error={nameError}>
                   <Input accent={HUE} aria-label="Field name" value={name} autoFocus
                     placeholder="e.g. Data owner" onChange={(e) => setName(e.target.value)} />
                 </Field>
@@ -465,7 +471,7 @@ function AddFieldDialog({ kind, state, onClose }) {
                     options={FIELD_TYPES.map(x => ({ value: x.value, label: x.label, hint: x.hint }))} />
                 </Field>
                 {hasChoices(type) && (
-                  <Field label="Choices" hint="One per line.">
+                  <Field label="Choices" hint="One per line." error={choicesError}>
                     <Textarea accent={HUE} rows={4} aria-label="Choices" value={choices}
                       onChange={(e) => setChoices(e.target.value)} />
                   </Field>
@@ -568,8 +574,22 @@ function FieldCardBody({ def, state, onClose }) {
   const used = inUse(state, def);
   const counts = usage(state, def);
   const placements = (state.fieldPlacements || []).filter(p => p.fieldId === def.id);
-  const patch = (fields) => write(s => withPatchedField(s, def.id, fields));
   const [choiceText, setChoiceText] = useState((def.choices || []).join('\n'));
+  const [nameDraft, setNameDraft] = useState(def.name);
+  const [nameError, setNameError] = useState(null);
+  const [refused, setRefused] = useState(null);
+  /* Every write goes through the store-side check; a refused one leaves the store as it was
+   * and says why, beside the control that asked. */
+  const patch = (fields) => {
+    try { write(s => withPatchedField(s, def.id, fields)); return null; } catch (err) { return String(err?.message || err); }
+  };
+  const rename = (value) => {
+    setNameDraft(value);
+    const problem = nameProblem(state, value, def.id);
+    setNameError(problem);
+    if (!problem) setNameError(patch({ name: value }));
+  };
+  const act = (fields) => setRefused(patch(fields));
 
   return (
     <Modal record open size="modalLg" accent={HUE} icon={SlidersHorizontal} onClose={onClose}
@@ -578,14 +598,14 @@ function FieldCardBody({ def, state, onClose }) {
       bodyClassName="p-0"
       footer={
         <>
-          <span className={cx('text-xs min-w-0 truncate', t.textMuted)}>
-            {def.archived ? 'Archived: hidden from every card, every value kept.' : 'Fields are archived, never deleted.'}
+          <span role={refused ? 'alert' : undefined} className={cx('text-xs min-w-0 truncate', t.textMuted)}>
+            {refused ? `Not done — ${refused}` : def.archived ? 'Archived: hidden from every card, every value kept.' : 'Fields are archived, never deleted.'}
           </span>
           <div className="flex gap-2 flex-shrink-0">
             <Button variant="outline" onClick={onClose}>Close</Button>
             {admin && (def.archived
-              ? <Button variant="soft" accent={HUE} icon={ArchiveRestore} onClick={() => patch({ archived: false })}>Restore</Button>
-              : <Button variant="soft" accent="amber" icon={Archive} onClick={() => patch({ archived: true })}>Archive</Button>)}
+              ? <Button variant="soft" accent={HUE} icon={ArchiveRestore} onClick={() => act({ archived: false })}>Restore</Button>
+              : <Button variant="soft" accent="amber" icon={Archive} onClick={() => act({ archived: true })}>Archive</Button>)}
           </div>
         </>
       }
@@ -598,9 +618,10 @@ function FieldCardBody({ def, state, onClose }) {
 
       <CardSection title="The field">
         <div className="grid gap-3 grid-cols-2">
-          <Field label="Name">
+          <Field label="Name" error={nameError}>
             {admin
-              ? <Input accent={HUE} aria-label="Name" value={def.name} onChange={(e) => patch({ name: e.target.value })} />
+              ? <Input accent={HUE} aria-label="Name" value={nameDraft} onChange={(e) => rename(e.target.value)}
+                  onBlur={() => { if (nameError) { setNameDraft(def.name); setNameError(null); } }} />
               : <p className={cx('text-sm', t.text)}>{def.name}</p>}
           </Field>
           <Field label="Type" hint="Set when the field was added.">

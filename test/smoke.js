@@ -2852,6 +2852,7 @@ ok('the push-down writers never write to knowledge or subforms',
  * ------------------------------------------------------------------ */
 {
   const F = await import('../src/lib/fields.js');
+  const FLD_TIER = (st) => st.fieldDefs.find(d => d.name === 'Customer tier').id;
   const { sectionsOf, MODULE_SECTIONS } = await import('../src/config/sections/index.js');
   const defs = seed.fieldDefs || [];
   const defIds = new Set(defs.map(d => d.id));
@@ -2892,6 +2893,22 @@ ok('the push-down writers never write to knowledge or subforms',
     F.placementKind('asset', seed.assets.find(a => a.kind === 'software')) === 'license');
   const key = F.withPatchedField(seed, cc.id, { key: 'renamed' }).fieldDefs.find(d => d.id === cc.id).key;
   ok('a field\'s key never changes through a patch', key === cc.key);
+
+  /* A field needs a name, and no two active fields share one (Phil's lead, 2026-12-05). The store
+   * side refuses — it throws before returning anything to write — so no screen can get past it. */
+  const refused = (fn) => { try { fn(); return null; } catch (e) { return e.message; } };
+  ok('an empty or blank name is refused when renaming',
+    refused(() => F.withPatchedField(seed, cc.id, { name: '   ' })) === 'A field needs a name');
+  ok('a name another active field has is refused, whatever its case or spaces',
+    refused(() => F.withPatchedField(seed, cc.id, { name: '  customer TIER ' })) === 'Another field is already called Customer tier');
+  ok('a field may keep its own name, and a renamed name is stored trimmed',
+    F.withPatchedField(seed, cc.id, { name: ' Cost centre code ' }).fieldDefs.find(d => d.id === cc.id).name === 'Cost centre code'
+    && !refused(() => F.withPatchedField(seed, cc.id, { name: 'cost center' })));
+  ok('a new field with a blank or taken name is refused, so nothing is written',
+    refused(() => F.withAddedField(seed, { kind: 'change', sectionId: 'window', field: { name: '', type: 'text' }, ids: { fieldId: 'f', placementId: 'p' } })) === 'A field needs a name'
+    && refused(() => F.withAddedField(seed, { kind: 'change', sectionId: 'window', field: { name: 'Business Criticality', type: 'text' }, ids: { fieldId: 'f', placementId: 'p' } })) === 'Another field is already called Business criticality');
+  const archivedTier = { ...seed, ...F.withPatchedField(seed, FLD_TIER(seed), { archived: true }) };
+  ok('an archived field\'s name is free to use', F.nameProblem(archivedTier, 'Customer tier') === null);
 
   /* Add, then move within and between sections: the order is a dense 0…n in each. */
   let s2 = { ...seed, ...F.withAddedField(seed, { kind: 'change', sectionId: 'window', position: 0,
