@@ -725,6 +725,18 @@ choice of shape, is not needed until step 3. No agent is to be given a W18 build
 
 ## Held — awaiting Phil's go-ahead
 
+- **The round-three options artifact** (2026-12-04, private, built for Phil at his request — "Create
+  an artifact for A1 and U2 for me to review options"): three ways a renewal decision could work
+  (R1) and three smaller renewal choices (R2–R4); seven custom-field choices (F1–F7); and the "Your
+  changes" list. Each item has one button per option plus "Something else"; the answer is saved to
+  the artifact's store — collection `responses`, document id `R1`…`R4`, `F1`…`F7`, `decision`
+  holding the option's letter (`A`, `B`, `C` or `else`) — and free-text changes to collection
+  `changes`. Read both with `ArtifactData`. Not cleared for sharing; the URL is not to be sent
+  onward: `https://claude.ai/artifact/D2AhEGavz1Bkf4iypLt52q`
+  Drafted by `r3-options` (research note on branch `r3/options`, `e8c4092`); the lead reviewed the
+  wording and replaced day-and-week estimates with relative sizes before publishing.
+  **What it unblocks:** W17.7 and W17.8 — each pick becomes a build item with an acceptance check.
+
 - **The round-two questions artifact** (2026-11-28, private, built for Phil at his standing request
   — "create another artifact that lists them exactly as we have here"): what round two built, how
   it was verified, and 17 decisions that are his — `U1`–`U6` Users and identity sync, `N1`–`N3`
