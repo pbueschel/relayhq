@@ -107,6 +107,23 @@ record's timeline saying so. `test/engines.js` covers each case. The module-side
 (Automations outputs, Learning's `rosterOf`, the renewal task's assignee) belong to those modules'
 agents and follow the same rule: skip, and say so on the record.
 
+**W17.3 hand-offs to the module agents** (from `r3-engines`' report, 2026-12-05 — its engine
+functions take the live `directory` as an optional argument, and without it they behave as before):
+- **Portal** — after the ticket is added (`Portal.jsx`, about line 1840), write the rule pass's
+  skips to the record's history: `notAssignedLines(rulePass.outcome, { targetType: 'ticket',
+  targetId: ticket.id, targetLabel: `${ticket.key} · ${ticket.title}`, at: now, actorId: null })
+  .forEach(l => addTo('activity', { id: uid('act'), ...l }))` (import from `@/lib/rules.js`).
+  Until then a skipped assignment shows only on `ticket.ruleRun`.
+- **Every caller of `canDecide` / `pendingFor` passes the live directory**, or a person suspended
+  after a request started still counts as an approver there: `src/lib/identity.js:127` (Users
+  agent); `Portal.jsx:1114`, `:1389`, `:2905` (Portal); `Changes.jsx:2578` (Service);
+  `Workspace.jsx:1029` and `Approvals.jsx:236`, `:242`, `:290`, `:844`, `:1175` plus `decide()`
+  in `recordDecision` (Workspace and Approvals agent). Line numbers are as of `r3/engines`.
+- Choices `r3-engines` made, which hold for your module too: a rule naming a leaver leaves an
+  earlier rule's assignment in place and does not blank it; `create_task` keeps the task and empties
+  its assignee; a timeout does not auto-approve a stage that leavers emptied; an approver who
+  decided and then left keeps their decision.
+
 ### W17.4 — a light pop-up on a person's name  (agent: `r3-popover`, after W17.1)
 
 Phil: *"a light pop-up on the click of a person that shows name, job title, department, email, and
