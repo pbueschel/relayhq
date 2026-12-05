@@ -21,6 +21,9 @@ import { OPERATORS, operatorLabel, evaluateRow } from '@/lib/conditions.js';
 import { Q } from '@/store/seed/ids.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
+import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
+import { offerable } from '@/lib/people.js';
+import { CommentThread } from '@/components/CommentThread.jsx';
 import {
   CardStrip, CardBlock, LinkChip, LinkChipList, Facts, TilePicker, ListPicker, joinDots, shortDate,
 } from '@/components/AtomCardParts.jsx';
@@ -1164,6 +1167,11 @@ export function RequestFormCard({ id, onClose }) {
 
         {/* ---------- 3 · PROPERTIES ---------- */}
         <FormProperties subform={subform} onPatch={patch} />
+
+        {/* ---------- 4 · COMMENTS — signed, never edited (W17.9) ---------- */}
+        <CardBlock label="Comments">
+          <CommentThread kind="form" id={subform.id} accent={entityHue('subform')} />
+        </CardBlock>
       </Modal>
 
       <ConfirmDelete
@@ -1666,7 +1674,7 @@ function PreviewField({ field, value, onChange, directory, assets }) {
           accent={meta.accent}
           value={value || ''}
           placeholder="Search the directory…"
-          options={(directory || []).map(p => ({ value: p.id, label: `${p.name} — ${p.title || p.department || ''}`.trim() }))}
+          options={offerable(directory, [value]).map(p => ({ value: p.id, label: `${p.name} — ${p.title || p.department || ''}`.trim() }))}
           onChange={(e) => onChange(e.target.value)}
         />
       )}
@@ -1822,7 +1830,7 @@ function FormProperties({ subform, onPatch }) {
           { label: 'Description', value: subform.description || muted('None — say in one line whether this is the right intake') },
           { label: 'Submit button', value: subform.submitLabel || 'Submit request' },
           { label: 'On submission', value: subform.confirmation || muted('No confirmation message — the portal says “Your request has been received.”') },
-          subform.ownerId && { label: 'Owner', value: <PersonLink id={subform.ownerId} className="text-sm" /> },
+          subform.ownerId && { label: 'Owner', value: <><PersonLink id={subform.ownerId} className="text-sm" /> <PersonStatusMark id={subform.ownerId} /></> },
           { label: 'Form id', value: <code className={cx('text-xs', t.textSecondary)}>{subform.id}</code> },
         ]} />
       )}
@@ -1923,6 +1931,7 @@ export function PortalFormCard({ id, onClose }) {
                 <span className={cx('text-xs', t.textMuted)}>Owner</span>
                 <Avatar name={owner.name} size="md" />
                 <PersonLink id={owner.id} className="text-xs" />
+                <PersonStatusMark person={owner} />
               </span>
             )}
           </div>
@@ -2016,6 +2025,11 @@ export function PortalFormCard({ id, onClose }) {
 
         {/* ---------- 4 · PROPERTIES ---------- */}
         <PortalProperties portal={portal} onPatch={patch} />
+
+        {/* ---------- 5 · COMMENTS — signed, never edited (W17.9) ---------- */}
+        <CardBlock label="Comments">
+          <CommentThread kind="portalform" id={portal.id} accent={entityHue('form')} />
+        </CardBlock>
       </Modal>
 
       <ConfirmDelete

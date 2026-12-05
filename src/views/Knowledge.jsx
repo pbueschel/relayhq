@@ -19,6 +19,9 @@ import { useStore, patchIn, addTo, removeFrom, uid, nowISO } from '@/store/store
 import { openCard } from '@/lib/router.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
+import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
+import { offerable } from '@/lib/people.js';
+import { CommentThread } from '@/components/CommentThread.jsx';
 import {
   CardStrip, CardBlock, LinkChip, LinkChipList, Facts, TilePicker, ListPicker, joinDots, shortDate,
 } from '@/components/AtomCardParts.jsx';
@@ -467,6 +470,7 @@ export function KnowledgePanel({ menu }) {
                 atom={a}
                 reuse={reuseIndex.get(a.id) || EMPTY_REUSE}
                 owner={people.get(a.ownerId)?.name || 'Unassigned'}
+                ownerPerson={people.get(a.ownerId) || null}
               />
             ))}
           </div>
@@ -533,7 +537,7 @@ function ReuseChips({ reuse, max = 2, empty = null }) {
   );
 }
 
-function AtomRow({ atom, reuse, owner }) {
+function AtomRow({ atom, reuse, owner, ownerPerson }) {
   const { t } = useTheme();
   const f = fmt(atom);
   const au = aud(atom);
@@ -557,6 +561,8 @@ function AtomRow({ atom, reuse, owner }) {
           <Chip accent="indigo" icon={Clock}>{atom.minutes || 0} min</Chip>
           <StatusPill status={atom.status} />
           <Avatar name={owner} size="sm" />
+          {/* A leaver who still owns the atom says so on the row (W17.2). */}
+          <PersonStatusMark person={ownerPerson} />
         </>
       }
     >
@@ -738,13 +744,13 @@ export function KnowledgeCard({ id, onClose }) {
               label="Owner" pillLabel={owner ? 'Change owner' : 'Set an owner'} icon={User}
               value={atom.ownerId || null} onChange={(v) => touch(atom.id, { ownerId: v })}
               accent={f.hue} none={{ label: 'Unassigned', hint: 'Nobody answers for this atom' }}
-              options={directory.map(p => ({ value: p.id, label: p.name, hint: joinDots([p.title, p.department]) }))}
+              options={offerable(directory, [atom.ownerId]).map(p => ({ value: p.id, label: p.name, hint: joinDots([p.title, p.department]) }))}
             />
             <span className="ml-auto flex items-center gap-1.5">
               <span className={cx('text-xs', t.textMuted)}>Owner</span>
               {owner
                 /* A person is a record: the name opens their card (round two, 2026-11-28). */
-                ? <><Avatar name={owner.name} size="md" /><PersonLink id={owner.id} className="text-xs" /></>
+                ? <><Avatar name={owner.name} size="md" /><PersonLink id={owner.id} className="text-xs" /><PersonStatusMark person={owner} /></>
                 : <Chip accent="amber">Unassigned</Chip>}
             </span>
           </div>
@@ -763,6 +769,11 @@ export function KnowledgeCard({ id, onClose }) {
 
         {/* ---------- 4 · PROPERTIES ---------- */}
         <PropertiesBlock atom={atom} />
+
+        {/* ---------- 5 · COMMENTS — signed, never edited (W17.9) ---------- */}
+        <CardBlock label="Comments">
+          <CommentThread kind="knowledge" id={atom.id} accent={f.hue} />
+        </CardBlock>
       </Modal>
 
       <ConfirmDelete
