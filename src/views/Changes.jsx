@@ -359,7 +359,7 @@ const FREEZE_WINDOWS = [
     reason: 'Halcyon Clinical cutover and hypercare.',
   },
   {
-    id: 'frz-storefront-4', name: 'Storefront 4.0 stabilisation', start: '2026-09-14', end: '2026-09-21', hue: 'amber',
+    id: 'frz-storefront-4', name: 'Storefront 4.0 stabilization', start: '2026-09-14', end: '2026-09-21', hue: 'amber',
     scope: 'Storefront platform and payments',
     reason: 'Hypercare after the 4.0 release. Emergency defect fixes only.',
   },

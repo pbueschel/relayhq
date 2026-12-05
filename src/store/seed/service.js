@@ -270,10 +270,10 @@ export const TICKETS = [
   {
     id: 'tkt-4808',
     key: 'TKT-4808',
-    title: 'Shipment webhook retries exhausted — orders stuck in Awaiting Fulfilment',
+    title: 'Shipment webhook retries exhausted — orders stuck in Awaiting Fulfillment',
     description:
       'Our warehouse endpoint was down for a 25-minute maintenance window last night. '
-      + 'Your retries gave up before we came back, and 1,180 orders are now sitting in Awaiting Fulfilment with no way to force a redelivery.',
+      + 'Your retries gave up before we came back, and 1,180 orders are now sitting in Awaiting Fulfillment with no way to force a redelivery.',
     status: 'in_progress',
     priority: 'urgent',
     queueId: Q.ENGINEERING,
@@ -605,7 +605,7 @@ export const TICKETS = [
     labels: ['hardware', 'austin'],
     cc: [USR.LISA],
     comments: [
-      { id: 'cmt-4818-1', authorId: USR.DEVON, body: 'Three of the 27-inch models we already standardised on. Nothing exotic.', internal: false, at: '2026-08-15T18:30:00' },
+      { id: 'cmt-4818-1', authorId: USR.DEVON, body: 'Three of the 27-inch models we already standardized on. Nothing exotic.', internal: false, at: '2026-08-15T18:30:00' },
     ],
     links: [],
     slaPolicyId: SLA.INTERNAL,
@@ -822,7 +822,7 @@ export const PROBLEMS = [
         'The limit is static — because nothing recalculates it and no alert fires before exhaustion.',
       ],
       contributingFactors: [
-        'No alert on pool utilisation, only on error rate — so the first signal is customer-visible.',
+        'No alert on pool utilization, only on error rate — so the first signal is customer-visible.',
         'Peak windows are predictable but not fed into capacity planning.',
       ],
     },
@@ -1121,7 +1121,7 @@ export const CHANGES = [
     approvalId: null,
     approvalPolicyId: POL.NORMAL_CHANGE,
     implementationPlan:
-      '1. Take a base measurement of connection utilisation and p99 latency.\n'
+      '1. Take a base measurement of connection utilization and p99 latency.\n'
       + '2. Raise PgBouncer default_pool_size 40 → 90 on the replica path first.\n'
       + '3. Restart PgBouncer node by node, thirty-second gap.\n'
       + '4. Raise max_connections on the primary and reload.\n'

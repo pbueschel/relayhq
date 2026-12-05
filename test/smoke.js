@@ -3025,86 +3025,76 @@ ok('the push-down writers never write to knowledge or subforms',
  * a data migration nobody asked for. A string that is one lower-case token with
  * no spaces (`'cancelled'`, `'licence-id'`) is read as a key or an id, not text.
  *
- * Every hit in src/ is PRINTED with file:line and counted. Only the files in
- * AMERICAN_ENFORCED fail the gate: each module agent adds its files here as it
- * cleans them. THIS LIST MUST ONLY GROW — removing a file from it to get green
- * is weakening a guard.
+ * EVERY file the scanner reads (all of src/) is held to it (r3-spelling,
+ * 2026-12-05; this replaced the opt-in AMERICAN_ENFORCED list). Two escape
+ * hatches, both meant to stay short:
+ *   AMERICAN_EXEMPT — whole files. Starts EMPTY; prefer an AMERICAN_ALLOW entry.
+ *   AMERICAN_ALLOW  — one exact string in one file, with the reason it must stay
+ *                     British (input matching, never text we show). An entry
+ *                     that no longer matches anything fails the gate, so the
+ *                     list cannot quietly go stale.
+ * Adding to either list to get green is weakening a guard: fix the text.
  * ------------------------------------------------------------------ */
-const AMERICAN_ENFORCED = [
-  'src/lib/fields.js',
-  'src/components/CustomFieldSlot.jsx',
-  'src/views/Configuration.jsx',
-  'src/store/seed/fields.js',
-  'src/config/sections/index.js',
-  'src/config/sections/workspace.js',
-  'src/config/sections/projects.js',
-  'src/config/sections/changes.js',
-  'src/config/sections/problems.js',
-  'src/config/sections/assets.js',
-  'src/config/sections/companies.js',
-  'src/config/sections/proposals.js',
-  'src/config/sections/catalog.js',
-  'src/config/sections/library.js',
-  'src/config/sections/rules.js',
-  'src/config/sections/automations.js',
-  'src/config/sections/users.js',
-  'src/views/Catalog.jsx',
-  'src/views/ServiceCatalog.jsx',
-  'src/lib/servicerequest.js',
-  'src/store/seed/catalog.js',
-  'src/store/seed/servicecatalog.js',
-  'src/store/seed/childnodes.js',
-  'src/views/BusinessRules.jsx',
-  'src/views/Automations.jsx',
-  'src/store/seed/rules.js',
-  'src/store/seed/automations.js',
-  'src/views/Projects.jsx',
-  'src/views/Learning.jsx',
-  'src/store/seed/learning.js',
-  'src/store/seed/lessonrecords.js',
-  'src/views/Knowledge.jsx',
-  'src/views/Forms.jsx',
-  'src/views/Library.jsx',
-  'src/store/seed/knowledge.js',
-  'src/store/seed/forms.js',
-  'src/views/Assets.jsx',
-  'src/lib/estate.js',
-  'src/store/seed/assets.js',
-  /* m-users, 2026-12-05 */
-  'src/views/Users.jsx',
-  'src/views/Companies.jsx',
-  'src/views/Proposals.jsx',
-  'src/lib/identity.js',
-  'src/store/seed/people.js',
-  'src/store/seed/identity.js',
-  'src/store/seed/companies.js',
-  'src/store/seed/proposals.js',
-  'src/views/Workspace.jsx',
-  'src/views/Approvals.jsx',
-  'src/store/seed/work.js',
-  'src/store/seed/activity.js',
-  'src/store/seed/time.js',
-  'src/views/Changes.jsx',
-  'src/views/Problems.jsx',
-  'src/store/seed/service.js',
-  // m-portal
-  'src/views/Portal.jsx',
-  'src/views/Landing.jsx',
-  'src/views/DesignSystem.jsx',
-  'src/components/SearchResults.jsx',
-  'src/components/CommandPalette.jsx',
-  'src/components/TopBar.jsx',
-  'src/ds/tokens.js',
+const AMERICAN_EXEMPT = [];
+const AMERICAN_ALLOW = [
+  /* none yet. Shape: { file: 'src/…', text: '<the exact string, trimmed>', reason: '…' } */
+];
+/* British forms only — every alternative must be a word American English spells
+ * differently. Words that are -ise in American too (advise, revise, supervise,
+ * exercise, promise, otherwise, precise, expertise, enterprise, franchise,
+ * compromise, premise, surprise, devise, disguise, rise, wise, noise, raise,
+ * praise, concise, likewise, merchandise, paradise, improvise, televise,
+ * comprise, despise, arise, advertise, chastise) are never listed, and
+ * "analyses" is left out because it is also the American plural of analysis. */
+const IZE_STEMS = [
+  'organ', 'author', 'recogn', 'custom', 'priorit', 'anonym', 'pseudonym', 'summar', 'categor', 'standard',
+  'minim', 'maxim', 'optim', 'final', 'normal', 'synchron', 'util', 'apolog', 'emphas', 'special',
+  'initial', 'real', 'annual', 'stabil', 'visual', 'central', 'decentral', 'capital', 'character', 'critic',
+  'digit', 'energ', 'familiar', 'formal', 'general', 'harmon', 'hospital', 'ideal', 'item', 'legal',
+  'local', 'memor', 'mobil', 'modern', 'monet', 'neutral', 'personal', 'penal', 'popular', 'rational',
+  'revital', 'sanit', 'social', 'steril', 'subsid', 'symbol', 'synthes', 'theor', 'token', 'vapor',
+  'global', 'container', 'virtual', 'operational', 'contextual', 'conceptual', 'parameter', 'parametr',
+  'serial', 'deserial', 'incentiv', 'jeopard', 'marginal', 'material', 'monopol', 'patron', 'polar',
+  'privat', 'public', 'random', 'sympath', 'empath', 'trivial', 'victim', 'agon', 'antagon', 'civil',
+  'colon', 'computer', 'crystall', 'dramat', 'equal', 'evangel', 'external', 'internal', 'fantas',
+  'fertil', 'galvan', 'glamor', 'homogen', 'human', 'immun', 'italic', 'legitim', 'liberal', 'magnet',
+  'metabol', 'moistur', 'oxid', 'pasteur', 'plagiar', 'pressur', 'regular', 'scrutin', 'sensit',
+  'stigmat', 'systemat', 'terror', 'union', 'urban', 'vandal', 'western', 'winter', 'econom',
+  'hypothes', 'mesmer', 'national', 'compartmental', 'commercial', 'industrial', 'democrat', 'motor',
 ];
 const BRITISH = new RegExp('\\b(' + [
-  'licences?', 'licenced', 'organisations?', 'organisational', 'organis(?:e|es|ed|er|ers|ing)',
-  'centres?', 'centred', 'catalogues?', 'catalogued', 'colours?', 'coloured', 'colouring', 'colourful',
-  'enrol', 'enrols', 'enrolments?', 'cancelled', 'cancelling', 'behaviours?', 'behavioural',
-  'favourites?', 'favourited', 'programmes?', 'authoris(?:e|es|ed|ing|ation|ations)',
-  'customis(?:e|es|ed|ing|ation|ations)', 'prioritis(?:e|es|ed|ing|ation)', 'recognis(?:e|es|ed|ing)',
-  'analys(?:e|ed|ing)', 'greys?', 'greyed', 'labelled', 'labelling',
+  /* -ise / -isation where American writes -ize / -ization (un-, re-, de-, dis-, pre-, de-prior- forms too) */
+  `(?:un|re|de|dis|pre|over|under)?(?:${IZE_STEMS.join('|')})is(?:e|es|ed|er|ers|ing|ation|ations|able)`,
+  '(?!improvis)[a-z]+isations?',
+  /* -yse */
+  '(?:analys|paralys|catalys|dialys|hydrolys|electrolys)(?:e|ed|er|ers|ing)', 'paralyses', 'catalyses',
+  /* -our */
+  '(?:un|dis|mis)?(?:colour|behaviour|favour|honour|labour|neighbour|flavour|endeavour|rumour|harbour|humour|vapour|savour|valour|vigour|armour|odour|splendour|parlour|clamour|tumour|candour|rancour|ardour|demeanour|fervour|rigour|saviour)(?:s|ed|ing|ful|fully|ite|ites|able|ably|less|er|ers|hood|hoods|al|ally|y|ist|ists)?',
+  /* -re */
+  '(?:epi)?centr(?:e|es|ed|ing)', '(?:kilo|centi|milli)?metres?', 'theatres?', 'fibres?', 'fibreglass', 'calibres?',
+  '(?:milli)?litres?', 'sabres?', 'spectres?', 'sombre', 'lustre', 'meagre', 'sceptres?', 'mitres?',
+  'manoeuvr(?:e|es|ed|ing|able)',
+  /* doubled l */
+  'cancelled', 'cancelling', 'labelled', 'labelling', 'modelled', 'modelling', 'modellers?', 'travelled',
+  'travelling', 'travellers?', 'fuelled', 'fuelling', 'signalled', 'signalling', 'levelled', 'levelling',
+  'dialled', 'dialling', 'counselled', 'counselling', 'counsellors?', 'marvelled', 'marvellous',
+  'channelled', 'channelling', 'tunnelled', 'tunnelling', 'totalled', 'totalling', 'equalled', 'equalling',
+  'panelled', 'panelling', 'pencilled', 'quarrelled', 'rivalled', 'shovelled', 'woollen', 'portalled',
+  'jewellery', 'jewellers?', 'enrol', 'enrols', 'enrolments?', 'fulfil', 'fulfils', 'fulfilments?',
+  'skilful', 'skilfully', 'wilful', 'wilfully', 'instalments?', 'distil', 'distils', 'instil', 'instils',
+  'enthral', 'enthrals', 'appal', 'appals',
+  /* -ence nouns, -ogue, -mme */
+  'licences?', 'licenced', 'defences?', 'offences?', 'pretences?', 'practis(?:e|es|ed|ing)',
+  'catalogues?', 'catalogued', 'analogues?', 'programmes?',
+  /* single words */
+  'grey(?:s|ed|ing|er|est|ish|ness|scale)?', 'cheques?', 'chequebooks?', 'tyres?', 'kerbs?', 'ageing',
+  'judgements?', 'acknowledgements?', 'whilst', 'amongst', 'learnt', 'spelt', 'per cent', 'aluminium',
+  'storeys?', 'plough(?:s|ed|ing)?', 'sceptic(?:s|al|ally|ism)?', 'paediatric(?:s|ian|ians)?', 'mums?',
+  'aeroplanes?', 'artefacts?', 'mould(?:s|ed|ing|y)?', 'smoulder(?:s|ed|ing)?', 'draught(?:s|y)?',
+  'cos(?:y|ier|iest)', 'pyjamas', 'sulphur', 'anaesthe[a-z]*', 'orthopaedic[a-z]*', 'encyclopaedi[a-z]*',
+  'oestrogen', 'haem[a-z]+', 'leukaemia', 'foetus(?:es)?', 'diarrhoea', 'gaols?', 'specialit(?:y|ies)',
+  'yoghurts?', 'moustaches?', 'omelettes?',
 ].join('|') + ')\\b', 'i');
-
 /** String literals and JSX text in one source, each with its line. Comments are skipped. */
 function userText(src) {
   const out = [];
@@ -3171,26 +3161,57 @@ const notUserText = (s) => /^[a-z0-9_.,\-/@:#]*$/.test(s.text.trim())
 
 {
   const hits = [];
+  const allowUsed = new Set();
   for (const f of files) {
+    if (AMERICAN_EXEMPT.includes(f.rel)) continue;
     for (const s of userText(f.text)) {
       if (s.kind === 'string' && notUserText(s)) continue;
       const m = s.text.match(BRITISH);
-      if (m) hits.push({ rel: f.rel, line: s.line, word: m[0], text: s.text.trim().replace(/\s+/g, ' ').slice(0, 70) });
+      if (!m) continue;
+      const allowed = AMERICAN_ALLOW.findIndex(a => a.file === f.rel && a.text === s.text.trim());
+      if (allowed >= 0) { allowUsed.add(allowed); continue; }
+      hits.push({ rel: f.rel, line: s.line, word: m[0], text: s.text.trim().replace(/\s+/g, ' ').slice(0, 70) });
     }
   }
   console.log(`\nAmerican spelling (W17.13): ${hits.length} British spelling${hits.length === 1 ? '' : 's'} in text a user reads, in ${new Set(hits.map(h => h.rel)).size} files`);
   for (const h of hits) console.log(`  ${h.rel}:${h.line}  "${h.word}"  — ${h.text}`);
-  const enforced = hits.filter(h => AMERICAN_ENFORCED.includes(h.rel));
-  ok(`American spelling in the ${AMERICAN_ENFORCED.length} files held to it`, enforced.length === 0,
-    enforced.map(h => `${h.rel}:${h.line} "${h.word}"`).join(', '));
-  ok('every file held to American spelling exists', AMERICAN_ENFORCED.every(r => files.some(f => f.rel === r)),
-    AMERICAN_ENFORCED.filter(r => !files.some(f => f.rel === r)).join(', '));
+  ok(`American spelling in every one of the ${files.length - AMERICAN_EXEMPT.length} files in src/ (${AMERICAN_EXEMPT.length} exempt, ${AMERICAN_ALLOW.length} allowed strings)`,
+    hits.length === 0, hits.map(h => `${h.rel}:${h.line} "${h.word}"`).join(', '));
+  ok('every file exempt from American spelling exists', AMERICAN_EXEMPT.every(r => files.some(f => f.rel === r)),
+    AMERICAN_EXEMPT.filter(r => !files.some(f => f.rel === r)).join(', '));
+  ok('every American-spelling allow-list entry names a file, an exact string and a reason, and still matches',
+    AMERICAN_ALLOW.every((a, i) => a.file && a.text && a.reason && allowUsed.has(i)),
+    AMERICAN_ALLOW.filter((a, i) => !(a.file && a.text && a.reason && allowUsed.has(i))).map(a => `${a.file} "${a.text}"`).join(', '));
   /* The guard must see what it claims to: a planted string, JSX text and a template are caught;
    * a key, an id, an import and a comment are not. */
   const probe = userText(`import x from './licences.js';\n// a colour comment\nconst a = { organisation: 1, status: 'cancelled' };\nconst b = 'The colour of it';\nconst c = \`Your \${n} licences\`;\nconst d = <p>Pick a favourite</p>;\nconst e = /['"]/.test(z) ? 'Grey area' : 'ok';`)
     .filter(s => !(s.kind === 'string' && notUserText(s))).filter(s => BRITISH.test(s.text)).map(s => s.line).sort((x, y) => x - y);
   ok('the American-spelling scanner sees strings, templates and JSX text, and skips keys, ids, imports and comments',
     probe.join(',') === '4,5,6,7', `caught lines ${probe.join(',')}`);
+  /* One British sentence per family (r3-spelling) — each must be caught. */
+  const families = {
+    'ise': 'Please authorise and prioritise it', 'ise-un': 'An unrecognised node type', 'ise-generic': 'Pool utilisation is high',
+    'isation-any': 'A tokenisation step', 'yse': 'We analysed the trend', 'our': 'A behavioural change, in your favour',
+    're': 'The data centre has a fibre link', 're-unit': 'Twelve kilometres away', 'manoeuvre': 'A manoeuvring window',
+    'll': 'Orders awaiting fulfilment', 'll-verb': 'The travelling team modelled it', 'll-enrol': 'Your enrolment is open',
+    'll-skill': 'A skilful instalment', 'ence': 'A licence offence in our defence', 'ogue': 'An analogue programme',
+    'grey': 'A greyed-out row', 'cheque': 'Pay by cheque', 'ageing': 'An ageing report', 'judgement': 'Use your judgement',
+    'acknowledgement': 'An automatic acknowledgement email', 'whilst': 'Whilst you wait', 'amongst': 'Amongst them',
+    'learnt': 'Lessons learnt', 'per cent': 'Ten per cent off', 'aluminium': 'Aluminium chassis', 'storey': 'A ten-storey block',
+    'plough': 'Plough on', 'sceptical': 'A sceptical buyer', 'paediatric': 'Paediatric ward', 'mum': 'Ask your mum',
+    'tyre': 'A flat tyre', 'kerb': 'Kerb side', 'jewellery': 'Jewellery stock', 'counsellor': 'A counsellor',
+  };
+  const missed = Object.entries(families).filter(([, t]) => !BRITISH.test(t)).map(([k]) => k);
+  ok('the American-spelling word list catches one British sentence from every family', missed.length === 0, missed.join(', '));
+  /* …and never an American spelling, nor a word that is -ise / -ll in American too. */
+  const american = ['Please advise, revise and supervise the exercise', 'A promise, otherwise precise expertise',
+    'Enterprise franchise compromise premise surprise', 'Devise a disguise; prices rise, the wise make noise',
+    'Raise, praise, concise, likewise, merchandise, paradise', 'Improvise, televise, comprise, despise, arise, advertise',
+    'An improvisation; the analyses show it', 'Authorize, organize, recognize, customize, prioritize, analyze',
+    'License, center, catalog, color, behavior, favorite, program, gray, canceled, labeled, enrollment, fulfillment',
+    'Controlled, compelled, cancellation, installed, dialogue, glamour, acre, genre, queue', 'Greyhound', 'Kilometers'];
+  const wrong = american.filter(t => BRITISH.test(t)).map(t => `"${t}" (${t.match(BRITISH)[0]})`);
+  ok('the American-spelling word list passes American spellings and words that are -ise in American too', wrong.length === 0, wrong.join(', '));
 }
 
 /* ------------------------------------------------------------------ *

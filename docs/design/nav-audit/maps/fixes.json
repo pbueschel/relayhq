@@ -12,7 +12,7 @@
     "Reuse map"
    ],
    "clicks": 1,
-   "expect_text": "Help centre (catalog)"
+   "expect_text": "Help center (catalog)"
   },
   {
    "id": "fix.cab-vote",
@@ -27,7 +27,7 @@
     "Approve"
    ],
    "clicks": 3,
-   "expect_text": "The board authorised this change"
+   "expect_text": "The board authorized this change"
   },
   {
    "id": "fix.palette-leak",

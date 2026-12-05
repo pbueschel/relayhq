@@ -640,7 +640,7 @@ export const TASKS = [
   {
     id: 'tsk-mov-03', projectId: PRJ.OFFICE_MOVE, parentId: null,
     title: 'Network drops and patch panel install',
-    description: 'Four drops per pod, fibre to the 14th floor comms room. The building will not let us pull cable during trading hours.',
+    description: 'Four drops per pod, fiber to the 14th floor comms room. The building will not let us pull cable during trading hours.',
     status: 'quoting', priority: 'high', assigneeId: USR.EMMA,
     watcherIds: [USR.LINDA], tags: ['it'],
     startDate: '2026-08-17', dueDate: '2026-09-02', completedAt: null,

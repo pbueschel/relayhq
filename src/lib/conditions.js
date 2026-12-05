@@ -120,7 +120,7 @@ export const FIELDS = [
    * no approval at all. Procurement thresholds are annual, so policies test
    * this field and the request context computes it.
    */
-  { id: 'answers.annualAmount',label: 'Annualised spend', type: 'number', group: 'Form answers' },
+  { id: 'answers.annualAmount',label: 'Annualized spend', type: 'number', group: 'Form answers' },
   { id: 'answers.quantity',    label: 'Quantity',         type: 'number', group: 'Form answers' },
   { id: 'answers.accessLevel', label: 'Access level',     type: 'select', group: 'Form answers', options: ['read', 'write', 'admin'] },
   { id: 'answers.startDate',   label: 'Start date',       type: 'date',   group: 'Form answers' },
