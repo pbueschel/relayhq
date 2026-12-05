@@ -20,13 +20,18 @@ import { navigate, openCard, closeCard } from '@/lib/router.js';
 import { useMultiCompany } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
+import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
+import { CustomFieldSlot } from '@/components/CustomFieldSlot.jsx';
+import { CommentThread } from '@/components/CommentThread.jsx';
+import { NoteHistory } from '@/components/NoteHistory.jsx';
 import {
-  findPerson, isContact, patchPersonIn, providerOf, ownedFields, managerOfField, fieldLabel,
+  findPerson, isContact, patchPersonIn, providerOf, ownedFields, managerOfField,
   attachedTo, stillAttached, planSync, applySync, showValue,
   parseCsv, planImport, applyImport, IMPORT_COLUMNS, draftProblem, personFromDraft,
+  labelOf, customKeyOf, customFieldState, customFieldRef, personCustomFields, mappedCustomFields, customFacts,
 } from '@/lib/identity.js';
 import { PERSON_FIELDS, PERSON_STATUSES, PERSON_ROLES } from '@/store/seed/identity.js';
-import { statusOf, isActive, PERSON_STATUS_META } from '@/lib/people.js';
+import { statusOf, isActive, offerable, statusLabel, PERSON_STATUS_META } from '@/lib/people.js';
 
 /**
  * Users — administration's page for people.
@@ -149,7 +154,7 @@ const SAMPLE_ROWS = {
     'Dana Whitmore,dana.w@lumenretail.example,IT Director,,,,',
   ].join('\n'),
   external: [
-    'name,email,organisation,title,phone,timezone',
+    'name,email,organization,title,phone,timezone',
     'Ines Carvalho,ines.c@lumenretail.example,Lumen Retail Group,Regional IT Manager,+1 (312) 555-0155,CST',
     'Jonah Reyes,jonah.r@parkwaylog.example,,Dispatch Systems Admin,+1 (214) 555-0119,CST',
     'Mei Tanaka,mei.t@halcyonclinical.example,Halcyon Clinical,Clinical Systems Lead,,EST',
@@ -245,6 +250,8 @@ function pickUsers(s) {
     slaPolicies: s.slaPolicies, settings: s.settings,
     tickets: s.tickets, assets: s.assets, assetModels: s.assetModels, approvals: s.approvals,
     tasks: s.tasks, queues: s.queues, enrollments: s.enrollments,
+    /* Custom fields (W17.12): the mapping can point at one, and the card locks one the directory owns. */
+    ...customFieldState(s),
   };
 }
 
@@ -257,6 +264,20 @@ function useUsers() {
 /** Change a person, and say who did and when. */
 function editPerson(id, fields) {
   update(s => patchPersonIn(s, id, { ...fields, editedAt: nowISO(), editedById: s.currentUser?.id || null }));
+}
+
+/**
+ * The custom fields on this person that their directory owns (F5), as the
+ * slot's `locked` map: canonical name → why it cannot be changed here. The same
+ * rule as a built-in field — read off the provider's mapping, never stored on
+ * the person — so flipping the owner switch unlocks it on the next render.
+ */
+function lockedCustom(db, person) {
+  const provider = providerOf(db, person);
+  if (!provider) return null;
+  const out = {};
+  for (const m of mappedCustomFields(db, provider)) if (m.owner === 'idp') out[m.key] = `Managed by ${provider.name}`;
+  return Object.keys(out).length ? out : null;
 }
 
 function setPersonStatus(id, status) {
@@ -357,12 +378,12 @@ function OpenLink({ kind, id, accent = 'gray', icon, children, title }) {
 }
 
 /**
- * A customer's organisation. In single-company mode it is named in words — the
+ * A customer's organization. In single-company mode it is named in words — the
  * Companies module is switched off, so there is no card to open. With the
  * multi-company layer on, it is a link like any other record.
  */
 function OrgName({ org, multiCompany, mark }) {
-  if (!org) return <span>No organisation</span>;
+  if (!org) return <span>No organization</span>;
   if (multiCompany) {
     return (
       <span className="inline-flex items-center gap-1.5 min-w-0">
@@ -487,7 +508,7 @@ function StaleNotice() {
  * One component, because a customer contact is not a second-class person: the
  * same columns of provenance and status, the same filters, the same add and
  * import. What differs is what places them — a department and a manager, or an
- * organisation, its plan and the SLA that plan buys.
+ * organization, its plan and the SLA that plan buys.
  * ==================================================================== */
 
 function PeopleMenu({ audience, db, menu }) {
@@ -524,7 +545,7 @@ function PeopleMenu({ audience, db, menu }) {
     const byStatus = optionCounts(people, statusOf);
     const place = external
       ? {
-        id: 'org', label: 'Organisation', icon: Building2,
+        id: 'org', label: 'Organization', icon: Building2,
         options: uniq(people.map(p => p.orgId)).map(id => orgIndex.get(id)).filter(Boolean).sort(byName)
           .map(o => ({ value: o.id, label: o.name, count: people.filter(p => p.orgId === o.id).length })),
       }
@@ -550,7 +571,7 @@ function PeopleMenu({ audience, db, menu }) {
   const provider = (db.identityProviders || []).find(p => p.audience === 'internal') || null;
   const resting = external
     ? joinDots([
-      `${plural(people.length, 'contact')} at ${plural(uniq(people.map(p => p.orgId)).length, 'organisation')}`,
+      `${plural(people.length, 'contact')} at ${plural(uniq(people.map(p => p.orgId)).length, 'organization')}`,
       `${count('import')} imported`,
       `${count('manual')} by hand`,
     ])
@@ -562,7 +583,7 @@ function PeopleMenu({ audience, db, menu }) {
     ]);
 
   const columns = external
-    ? ['Contact', 'Organisation', 'Plan', 'SLA', 'Source', 'Status', '']
+    ? ['Contact', 'Organization', 'Plan', 'SLA', 'Source', 'Status', '']
     : ['Person', 'Department', 'Manager', 'Location', 'Source', 'Status', ''];
 
   return (
@@ -691,7 +712,7 @@ function PersonRow({ person, external, db, org, site, multiCompany }) {
         <>
           <td className={cx('px-3 py-2 text-xs', t.textSecondary)}>{person.department || dash}</td>
           <td className={cx('px-3 py-2 text-xs', t.textSecondary)}>
-            {person.managerId ? <PersonLink id={person.managerId} className="text-xs" /> : dash}
+            {person.managerId ? <><PersonLink id={person.managerId} className="text-xs" />{' '}<PersonStatusMark id={person.managerId} /></> : dash}
           </td>
           <td className={cx('px-3 py-2 text-xs', t.textSecondary)}>{site?.name || dash}</td>
         </>
@@ -710,7 +731,7 @@ function PersonRow({ person, external, db, org, site, multiCompany }) {
  *
  *   header                 who, and what merely identifies them
  *   strip                  staff or customer · status · where the record is kept
- *   1. WHO THEY ARE        name, title, department or organisation, manager,
+ *   1. WHO THEY ARE        name, title, department or organization, manager,
  *                          location, email, phone. A lock marks a field an
  *                          identity provider owns; "Edit details" turns the
  *                          block into its fields, and a managed field refuses.
@@ -720,7 +741,7 @@ function PersonRow({ person, external, db, org, site, multiCompany }) {
  *                          provider owns as against the ones kept here.
  *   3. WHAT IS ATTACHED    what they hold, their open tickets, approvals waiting
  *                          on them, their learning, their manager and reports;
- *                          for a customer their organisation, plan and SLA.
+ *                          for a customer their organization, plan and SLA.
  *                          Every one is a link that opens in the frame. For a
  *                          leaver this block is the list of what still has to
  *                          be moved, and it says so.
@@ -754,6 +775,12 @@ function PersonRecord({ id, onClose }) {
   const status = statusOf(person);
   const still = isActive(person) ? null : stillAttached(db, person.id);
   const first = String(person.name || '').split(' ')[0] || 'They';
+  /* A custom field sits in every section of the card (W17.12); one the directory owns is read-only (F5). */
+  const locked = lockedCustom(db, person);
+  const slot = (sectionId, more) => (
+    <CustomFieldSlot kind="person" record={person} sectionId={sectionId} accent={hue} locked={locked}
+      onChange={(patch) => editPerson(person.id, patch)} {...more} />
+  );
 
   return (
     <Modal
@@ -781,6 +808,7 @@ function PersonRecord({ id, onClose }) {
         {!external && <Chip accent="gray" icon={KeyRound}>{ROLE_LABEL[person.role] || ROLE_LABEL.employee}</Chip>}
         {external && person.vip && <Chip accent="amber" icon={Star}>VIP</Chip>}
         {person.id === db.currentUser?.id && <Chip accent="blue" icon={UserCheck}>This is you</Chip>}
+        {slot('strip', { bare: true })}
       </CardStrip>
 
       {still && still.total > 0 && (
@@ -804,29 +832,40 @@ function PersonRecord({ id, onClose }) {
           ? <WhoFields person={person} db={db} external={external} org={org} hue={hue}
               refused={refused} onRefuse={setRefused} />
           : <WhoFacts person={person} db={db} external={external} org={org} multiCompany={multiCompany} />}
+        {slot('who-they-are', { editing })}
       </CardBlock>
 
       {/* ---------- 2 · WHERE THIS CAME FROM ---------- */}
       <CardBlock label="Where this came from"
         note={db.identityProviders === undefined ? 'not on record in this browser' : SOURCE_META[sourceOf(person)].label}>
         {db.identityProviders === undefined ? <StaleNotice /> : <SourceStory person={person} db={db} />}
+        {slot('where-this-came-from')}
       </CardBlock>
 
       {/* ---------- 3 · WHAT IS ATTACHED ---------- */}
       <CardBlock label={still ? 'Still attached' : 'What is attached'}
         note={still ? 'nothing here moved when their status changed' : 'each one opens in this card'}>
         <Attached person={person} db={db} external={external} org={org} multiCompany={multiCompany} />
+        {slot('what-is-attached')}
       </CardBlock>
 
       {/* ---------- 4 · NOTES ---------- */}
-      <CardBlock label="Notes" note="saved when you press Save note" last>
+      <CardBlock label="Notes" note="saved when you press Save note">
         <NoteField
           value={person.notes || ''}
           accent={hue}
           aria-label="Notes"
           placeholder={`Anything the next person should know about ${first}…`}
           onSave={(text) => editPerson(person.id, { notes: text })}
+          history={{ kind: 'person', id: person.id, field: 'notes' }}
         />
+        <NoteHistory kind="person" id={person.id} field="notes" className="mt-1" />
+        {slot('notes')}
+      </CardBlock>
+
+      {/* ---------- 5 · COMMENTS — last in the scroll (W17.9) ---------- */}
+      <CardBlock label="Comments" note="signed and dated; never edited" last>
+        <CommentThread kind="person" id={person.id} accent={hue} />
       </CardBlock>
     </Modal>
   );
@@ -834,7 +873,7 @@ function PersonRecord({ id, onClose }) {
 
 function FooterNote({ person }) {
   if (person.editedAt) {
-    return <>Last edited here {fmtDateTime(person.editedAt)} by <PersonLink id={person.editedById} name={person.editedById ? undefined : 'somebody'} /></>;
+    return <>Last edited here {fmtDateTime(person.editedAt)} by <PersonLink id={person.editedById} name={person.editedById ? undefined : 'somebody'} />{' '}<PersonStatusMark id={person.editedById} /></>;
   }
   return <>Changes save as you make them. A note is saved when you press Save note.</>;
 }
@@ -844,7 +883,7 @@ function StatusStory({ person, db }) {
   const provider = (db.identityProviders || []).find(p => p.id === person.statusBy);
   const when = person.statusAt ? ` on ${fmtDate(person.statusAt)}` : '';
   if (provider) return <>{provider.name} reported them inactive and a sync applied it{when}.</>;
-  if (person.statusBy) return <>Set here{when} by <PersonLink id={person.statusBy} />.</>;
+  if (person.statusBy) return <>Set here{when} by <PersonLink id={person.statusBy} />{' '}<PersonStatusMark id={person.statusBy} />.</>;
   return <>Their status was changed{when}.</>;
 }
 
@@ -892,13 +931,13 @@ function WhoFacts({ person, db, external, org, multiCompany }) {
       <Fact label="Name" managedBy={managed('name')}>{person.name || none('No name')}</Fact>
       <Fact label="Title" managedBy={managed('title')}>{person.title || none('No title on record')}</Fact>
       {external ? (
-        <Fact label="Organisation"><OrgName org={org} multiCompany={multiCompany} /></Fact>
+        <Fact label="Organization"><OrgName org={org} multiCompany={multiCompany} /></Fact>
       ) : (
         <Fact label="Department" managedBy={managed('department')}>{person.department || none('No department')}</Fact>
       )}
       {!external && (
         <Fact label="Manager" managedBy={managed('managerId')}>
-          {person.managerId ? <PersonLink id={person.managerId} /> : none('Nobody')}
+          {person.managerId ? <><PersonLink id={person.managerId} />{' '}<PersonStatusMark id={person.managerId} /></> : none('Nobody')}
         </Fact>
       )}
       {!external && (
@@ -963,10 +1002,14 @@ function WhoFields({ person, db, external, org, hue, refused, onRefuse }) {
   const managerLock = managerOfField(db, person, 'managerId');
   const siteLock = managerOfField(db, person, 'locationId');
   const sites = (db.locations || []).filter(l => l.type !== 'region');
-  const others = (db.directory || []).filter(p => p.id !== person.id).sort(byName);
+  /* W17.2: only active people are offered; the manager already stored stays selectable here. */
+  const others = offerable((db.directory || []).filter(p => p.id !== person.id), [person.managerId]).sort(byName);
   const provider = providerOf(db, person);
   const kept = provider
-    ? PERSON_FIELDS.filter(f => !ownedFields(provider).has(f.field) && f.field !== 'status').map(f => f.label)
+    ? [
+      ...PERSON_FIELDS.filter(f => !ownedFields(provider).has(f.field) && f.field !== 'status').map(f => f.label),
+      ...mappedCustomFields(db, provider).filter(m => m.owner !== 'idp').map(m => m.label),
+    ]
     : [];
 
   return (
@@ -975,8 +1018,8 @@ function WhoFields({ person, db, external, org, hue, refused, onRefuse }) {
         <PersonInput label="Name" field="name" person={person} db={db} hue={hue} onRefuse={onRefuse} />
         <PersonInput label="Title" field="title" person={person} db={db} hue={hue} onRefuse={onRefuse} />
         {external ? (
-          <Field label="Organisation" hint="Set when the contact is added">
-            <LockedInput label="Organisation" value={org?.name || ''} />
+          <Field label="Organization" hint="Set when the contact is added">
+            <LockedInput label="Organization" value={org?.name || ''} />
           </Field>
         ) : (
           <PersonInput label="Department" field="department" person={person} db={db} hue={hue} onRefuse={onRefuse} />
@@ -986,7 +1029,7 @@ function WhoFields({ person, db, external, org, hue, refused, onRefuse }) {
         ) : (
           <Field label="Manager">
             <Select accent={hue} aria-label="Manager" value={person.managerId || ''} placeholder="Nobody"
-              options={others.map(p => ({ value: p.id, label: joinDots([p.name, p.title]) }))}
+              options={others.map(p => ({ value: p.id, label: joinDots([statusLabel(p) ? `${p.name} (${statusLabel(p).toLowerCase()})` : p.name, p.title]) }))}
               onChange={(e) => editPerson(person.id, { managerId: e.target.value || null })} />
           </Field>
         ))}
@@ -1039,8 +1082,11 @@ function SourceStory({ person, db }) {
   const file = (db.peopleImports || []).find(i => i.id === person.importId) || null;
   const lastFile = (db.peopleImports || []).find(i => i.id === person.lastImportId) || null;
   const owned = provider ? ownedFields(provider) : new Set();
-  const ownedLabels = PERSON_FIELDS.filter(f => owned.has(f.field)).map(f => f.label);
-  const keptLabels = PERSON_FIELDS.filter(f => !owned.has(f.field)).map(f => f.label);
+  const custom = provider ? mappedCustomFields(db, provider) : [];
+  const ownedLabels = [...PERSON_FIELDS.filter(f => owned.has(f.field)).map(f => f.label),
+    ...custom.filter(m => m.owner === 'idp').map(m => m.label)];
+  const keptLabels = [...PERSON_FIELDS.filter(f => !owned.has(f.field)).map(f => f.label),
+    ...custom.filter(m => m.owner !== 'idp').map(m => m.label)];
 
   return (
     <div className="space-y-3">
@@ -1095,13 +1141,13 @@ function SourceStory({ person, db }) {
           <>
             <Fact label="Import">{file?.name || '—'}</Fact>
             <Fact label="Imported">{fmtDate(file?.at || person.createdAt)}</Fact>
-            <Fact label="Run by">{file?.byId ? <PersonLink id={file.byId} /> : '—'}</Fact>
+            <Fact label="Run by">{file?.byId ? <><PersonLink id={file.byId} />{' '}<PersonStatusMark id={file.byId} /></> : '—'}</Fact>
           </>
         )}
         {source === 'manual' && (
           <>
             <Fact label="Entered">{fmtDate(person.createdAt)}</Fact>
-            <Fact label="By">{person.createdById ? <PersonLink id={person.createdById} /> : 'Not on record'}</Fact>
+            <Fact label="By">{person.createdById ? <><PersonLink id={person.createdById} />{' '}<PersonStatusMark id={person.createdById} /></> : 'Not on record'}</Fact>
           </>
         )}
       </div>
@@ -1120,7 +1166,7 @@ function SourceStory({ person, db }) {
       {source === 'idp' && file && (
         <p className={cx('text-xs', t.textMuted)}>
           Before that: first arrived in the bulk import <span className="font-mono">{file.name}</span> on {fmtDate(file.at)},
-          run by <PersonLink id={file.byId} />.
+          run by <PersonLink id={file.byId} />{' '}<PersonStatusMark id={file.byId} />.
         </p>
       )}
       {source === 'import' && file && (
@@ -1157,7 +1203,7 @@ function Attached({ person, db, external, org, multiCompany }) {
     <div className="space-y-2.5">
       {external && (
         <>
-          <LinkGroup label="Organisation" icon={Building2}>
+          <LinkGroup label="Organization" icon={Building2}>
             <span className={cx('text-sm font-medium pt-0.5', t.text)}><OrgName org={org} multiCompany={multiCompany} /></span>
             {org?.plan && <Chip accent="slate">{org.plan} plan</Chip>}
           </LinkGroup>
@@ -1169,12 +1215,20 @@ function Attached({ person, db, external, org, multiCompany }) {
 
       {!external && (
         <LinkGroup label="Reports to" icon={User} empty="Nobody.">
-          {person.managerId && <PersonLink id={person.managerId} className="text-sm pt-0.5" />}
+          {person.managerId && (
+            <span className="inline-flex items-center gap-1.5 pt-0.5">
+              <PersonLink id={person.managerId} className="text-sm" /><PersonStatusMark id={person.managerId} />
+            </span>
+          )}
         </LinkGroup>
       )}
       {at.reports.length > 0 && (
         <LinkGroup label="Their reports" icon={UsersIcon}>
-          {at.reports.sort(byName).map(p => <PersonLink key={p.id} id={p.id} className="text-sm pt-0.5 mr-1.5" />)}
+          {at.reports.sort(byName).map(p => (
+            <span key={p.id} className="inline-flex items-center gap-1.5 pt-0.5 mr-1.5">
+              <PersonLink id={p.id} className="text-sm" /><PersonStatusMark person={p} />
+            </span>
+          ))}
         </LinkGroup>
       )}
 
@@ -1272,7 +1326,8 @@ function PersonDraft({ external, onClose }) {
   const selfOrgId = db.settings?.selfOrgId || null;
   const customers = (db.organizations || []).filter(o => o.id !== selfOrgId).sort(byName);
   const sites = (db.locations || []).filter(l => l.type !== 'region');
-  const staff = [...(db.directory || [])].sort(byName);
+  /* W17.2: a new person's manager is chosen from active people only. */
+  const staff = offerable(db.directory || []).sort(byName);
   const departments = uniq((db.directory || []).map(p => p.department).filter(Boolean)).sort();
   const problem = draftProblem(db, draft, external);
   const touched = !!(draft.name || draft.email);
@@ -1335,8 +1390,8 @@ function PersonDraft({ external, onClose }) {
             <Input accent={hue} aria-label="Title" value={draft.title} onChange={(e) => set({ title: e.target.value })} />
           </Field>
           {external ? (
-            <Field label="Organisation" required hint="Their plan and SLA come from it">
-              <Select accent={hue} aria-label="Organisation" value={draft.orgId} placeholder="Choose an organisation"
+            <Field label="Organization" required hint="Their plan and SLA come from it">
+              <Select accent={hue} aria-label="Organization" value={draft.orgId} placeholder="Choose an organization"
                 options={customers.map(o => ({ value: o.id, label: joinDots([o.name, o.plan]) }))}
                 onChange={(e) => set({ orgId: e.target.value })} />
             </Field>
@@ -1383,7 +1438,7 @@ function PersonDraft({ external, onClose }) {
         )}
         <p className={cx('text-xs', t.textMuted)}>
           {external
-            ? 'A customer contact can raise requests in the portal and be enrolled in the academy. Their organisation decides the plan and the SLA they are under.'
+            ? 'A customer contact can raise requests in the portal and be enrolled in the academy. Their organization decides the plan and the SLA they are under.'
             : 'A person added here raises requests and can be named as a manager. Somebody the staff directory sends later with the same email takes this record over rather than making a second one.'}
         </p>
       </CardBlock>
@@ -1488,7 +1543,7 @@ function ImportDialog({ audience, db, onClose }) {
             <p className={cx('text-xs', t.textSecondary)}>
               The first row names the columns: <span className="font-mono">{columns.join(', ')}</span>. Only
               {' '}<span className="font-mono">name</span> and <span className="font-mono">email</span> are required
-              {external ? '; a missing organisation is taken from the email domain.' : '; manager is the manager’s email address.'}
+              {external ? '; a missing organization is taken from the email domain.' : '; manager is the manager’s email address.'}
               {' '}An email that is already here updates that person instead of making a second one.
             </p>
             <div className="flex items-center gap-2 flex-wrap">
@@ -1767,7 +1822,7 @@ function EntryLine({ entry }) {
       <Icon size={ICON.sm} className={cx('flex-shrink-0 mt-0.5', a(meta.accent).fg)} />
       <span className="min-w-0">
         <span className={cx('font-semibold', t.text)}>{meta.label}</span>{' '}
-        <PersonLink id={entry.personId} name={entry.name} className="text-xs font-medium" />
+        <PersonLink id={entry.personId} name={entry.name} className="text-xs font-medium" />{' '}<PersonStatusMark id={entry.personId} />
         {entry.detail && <> — {entry.detail}</>}
         {(entry.ignored || []).map(x => <span key={x.label} className={t.textMuted}> · left alone: {x.reason}</span>)}
         {(entry.notes || []).map(n => <span key={n} className={t.textMuted}> · {n}</span>)}
@@ -1813,7 +1868,7 @@ function WaitingRow({ step, db }) {
       <span className={cx('p-1.5 rounded-lg flex-shrink-0', c.soft)}><Icon size={ICON.base} className={c.fg} /></span>
       <div className="min-w-0 flex-1">
         <p className={cx('text-sm font-medium flex items-center gap-2 flex-wrap', t.text)}>
-          {step.person ? <PersonLink id={step.person.id} /> : <span>{name}</span>}
+          {step.person ? <><PersonLink id={step.person.id} /><PersonStatusMark person={step.person} /></> : <span>{name}</span>}
           <Chip accent={meta.accent}>{meta.tag}</Chip>
         </p>
         <p className={cx('text-xs', t.textSecondary)}>
@@ -1823,6 +1878,7 @@ function WaitingRow({ step, db }) {
             manager ? `reports to ${manager.name}` : null,
             step.fields.locationId ? showValue(db, 'locationId', step.fields.locationId) : null,
             `role ${ROLE_LABEL[step.role.role]}`,
+            ...customFacts(db, step.fields),
           ])}</>}
           {step.action === 'link' && <>: somebody here already has this email, so the directory takes that record over</>}
           {(step.action === 'update' || step.action === 'link') && step.changes.length > 0 && <> — {step.changes.map(x => x.text).join(' · ')}</>}
@@ -1862,7 +1918,7 @@ function ProviderHead({ provider, kept }) {
       <Chip accent={STAFF_HUE} icon={User}>Staff</Chip>
       <span className={cx('text-xs', t.textMuted)}>
         {plural(kept, 'person', 'people')} kept by it · connected {fmtDate(provider.connectedAt)} by{' '}
-        <PersonLink id={provider.connectedById} className="text-xs" />
+        <PersonLink id={provider.connectedById} className="text-xs" />{' '}<PersonStatusMark id={provider.connectedById} />
       </span>
     </div>
   );
@@ -2039,6 +2095,53 @@ function OwnerSwitch({ label, value, onChange }) {
   );
 }
 
+/** "custom" — the same mark the card's custom fields carry, so the two read as one thing. */
+function CustomTag() {
+  const { t } = useTheme();
+  return (
+    <span className={cx('text-[9px] font-semibold uppercase tracking-wider px-1 rounded border', t.borderLight, t.textMuted)}>
+      custom
+    </span>
+  );
+}
+
+/**
+ * Point a directory attribute at one of the person card's custom fields (F5).
+ * The row it adds starts owned by the identity provider, like a field the
+ * directory is the source of; the switch beside it hands it to RelayHQ.
+ */
+function CustomMappingAdder({ db, mapping, onAdd }) {
+  const { t } = useTheme();
+  const [attribute, setAttribute] = useState('');
+  const [key, setKey] = useState('');
+  const mappedKeys = new Set(mapping.map(m => customKeyOf(m.field)).filter(Boolean));
+  const fields = personCustomFields(db).filter(d => !mappedKeys.has(d.key));
+  const name = attribute.trim();
+  const taken = mapping.some(m => m.attribute === name);
+  const problem = !fields.length ? 'Every custom field on the person card is already mapped.'
+    : taken ? `${name} is already mapped.` : null;
+  const ready = !!name && !!key && !problem;
+  const add = () => { if (!ready) return; onAdd(name, key); setAttribute(''); setKey(''); };
+
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center gap-2 flex-wrap">
+        <div className="w-56">
+          <Input accent={IDP_HUE} aria-label="Directory attribute for a custom field" value={attribute}
+            placeholder="e.g. enterprise.division" className="font-mono" onChange={(e) => setAttribute(e.target.value)} />
+        </div>
+        <ArrowRight size={ICON.sm} className={cx('flex-shrink-0', t.textMuted)} />
+        <div className="w-48">
+          <Select accent={IDP_HUE} aria-label="Custom field" value={key} placeholder="Choose a custom field"
+            options={fields.map(d => ({ value: d.key, label: d.name }))} onChange={(e) => setKey(e.target.value)} />
+        </div>
+        <Button size="xs" variant="soft" accent={IDP_HUE} icon={Plus} disabled={!ready} onClick={add}>Map to a custom field</Button>
+      </div>
+      {problem && <p className={cx('text-xs', t.textMuted)}>{problem}</p>}
+    </div>
+  );
+}
+
 function ScimPanel({ provider, db, kept }) {
   const { t, a } = useTheme();
   const [editing, setEditing] = useState(false);
@@ -2063,6 +2166,10 @@ function ScimPanel({ provider, db, kept }) {
   };
 
   const setOwner = (rowId, owner) => patch(s => ({ mapping: (s.mapping || []).map(m => (m.id === rowId ? { ...m, owner } : m)) }));
+  const addMapping = (attribute, key) => patch(s => ({
+    mapping: [...(s.mapping || []), { id: uid('map'), attribute, field: customFieldRef(key), owner: 'idp' }],
+  }));
+  const dropMapping = (rowId) => patch(s => ({ mapping: (s.mapping || []).filter(m => m.id !== rowId) }));
   const setGroup = (rowId, fields) => patch(s => ({ groups: (s.groups || []).map(g => (g.id === rowId ? { ...g, ...fields } : g)) }));
   const addGroup = () => patch(s => ({ groups: [...(s.groups || []), { id: uid('grp'), group: '', role: 'agent' }] }));
   const dropGroup = (rowId) => patch(s => ({ groups: (s.groups || []).filter(g => g.id !== rowId) }));
@@ -2091,7 +2198,7 @@ function ScimPanel({ provider, db, kept }) {
                 )}
               </div>
               <p className={cx('text-[11px]', t.textMuted)}>
-                Issued {fmtDateTime(token.issuedAt)} by <PersonLink id={token.issuedById} className="text-[11px]" />. Only its last four characters are kept.
+                Issued {fmtDateTime(token.issuedAt)} by <PersonLink id={token.issuedById} className="text-[11px]" />{' '}<PersonStatusMark id={token.issuedById} />. Only its last four characters are kept.
               </p>
             </div>
           </div>
@@ -2142,23 +2249,35 @@ function ScimPanel({ provider, db, kept }) {
                   <tr key={row.id} className={cx('border-b last:border-0', t.borderLight)}>
                     <td className={cx('px-3 py-1.5 font-mono text-xs', t.text)}>{row.attribute}</td>
                     <td className="px-1 py-1.5"><ArrowRight size={ICON.sm} className={t.textMuted} /></td>
-                    <td className={cx('px-3 py-1.5 text-sm', t.text)}>{fieldLabel(row.field)}</td>
+                    <td className={cx('px-3 py-1.5 text-sm', t.text)}>
+                      <span className="inline-flex items-center gap-1.5">
+                        {labelOf(db, row.field)}
+                        {customKeyOf(row.field) && <CustomTag />}
+                      </span>
+                    </td>
                     <td className="px-3 py-1.5">
-                      {editing
-                        ? <OwnerSwitch label={fieldLabel(row.field)} value={row.owner} onChange={(owner) => setOwner(row.id, owner)} />
-                        : row.owner === 'idp'
-                          ? <Chip accent={IDP_HUE} icon={Lock}>Identity provider</Chip>
-                          : <Chip accent="gray" icon={Pencil}>RelayHQ</Chip>}
+                      {editing ? (
+                        <span className="inline-flex items-center gap-1">
+                          <OwnerSwitch label={labelOf(db, row.field)} value={row.owner} onChange={(owner) => setOwner(row.id, owner)} />
+                          {customKeyOf(row.field) && (
+                            <IconButton icon={Trash2} accent="red" label={`Stop mapping ${row.attribute}`} onClick={() => dropMapping(row.id)} />
+                          )}
+                        </span>
+                      ) : row.owner === 'idp'
+                        ? <Chip accent={IDP_HUE} icon={Lock}>Identity provider</Chip>
+                        : <Chip accent="gray" icon={Pencil}>RelayHQ</Chip>}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          {editing && <CustomMappingAdder db={db} mapping={mapping} onAdd={addMapping} />}
           <p className={cx('text-xs', t.textMuted)}>
             A field the identity provider owns takes the directory’s value on every sync, is locked on the
             person’s card, and cannot be overwritten by an import. A field RelayHQ keeps is taken once, when
-            the directory creates the person, and edited here after that.
+            the directory creates the person, and edited here after that. A field marked custom is one of
+            the person card’s custom fields, set up under Configuration.
           </p>
         </div>
 
@@ -2247,7 +2366,7 @@ function RunRow({ run, entries, narrowed }) {
       <p className={cx('text-sm flex items-center gap-2 flex-wrap', t.text)}>
         <span className="font-medium">{fmtDateTime(run.at)}</span>
         <Chip accent="gray">{TRIGGER_LABEL[run.trigger] || run.trigger}</Chip>
-        {run.byId && <span className={cx('text-xs', t.textMuted)}>by <PersonLink id={run.byId} className="text-xs" /></span>}
+        {run.byId && <span className={cx('text-xs', t.textMuted)}>by <PersonLink id={run.byId} className="text-xs" />{' '}<PersonStatusMark id={run.byId} /></span>}
         {run.simulated && <Chip accent="amber" icon={FlaskConical}>Applied in this browser</Chip>}
         <span className={cx('text-xs ml-auto', t.textMuted)}>{tally.length ? tally.join(' · ') : 'No changes'}</span>
       </p>
@@ -2279,8 +2398,8 @@ function CustomerDirectories({ db, multiCompany }) {
       <div className="p-3 space-y-1.5">
         <p className={cx('text-xs px-1 pb-1', t.textSecondary)}>
           External users are people too, and a customer with its own directory could provision its own
-          contacts: one connection per organisation, the same SAML and SCIM record as above, creating and
-          deactivating that organisation’s contacts only. Until that exists, contacts are added by hand or
+          contacts: one connection per organization, the same SAML and SCIM record as above, creating and
+          deactivating that organization’s contacts only. Until that exists, contacts are added by hand or
           by import under External.
         </p>
         {customers.map((o) => {

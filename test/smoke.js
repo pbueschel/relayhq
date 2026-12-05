@@ -279,6 +279,18 @@ for (const c of seed.courses || []) {
 }
 ok('cross-collection references resolve', refProblems.length === 0, refProblems.slice(0, 6).join(' | '));
 
+/**
+ * Whether an identity-provider mapping row may point at `field` (m-users, round three F5):
+ * a built-in person field, or `custom.<key>` naming a field that is defined, not archived,
+ * and placed on `person`. Module scope so the m-users block at the end can test the rule itself.
+ */
+function personMappingTargetOk(state, field, builtIns) {
+  const customKey = String(field || '').startsWith('custom.') ? field.slice(7) : null;
+  if (!customKey) return builtIns.has(field);
+  const def = (state.fieldDefs || []).find(d => d.key === customKey);
+  return !!def && !def.archived && (state.fieldPlacements || []).some(p => p.fieldId === def.id && p.kind === 'person');
+}
+
 /* ------------------------------------------------------------------ *
  * GUARD — a person is a record, and a record says where it came from.
  *
@@ -353,7 +365,7 @@ ok('cross-collection references resolve', refProblems.length === 0, refProblems.
   for (const prov of seed.identityProviders || []) {
     const rows = prov.scim?.mapping || [];
     for (const m of rows) {
-      if (!fieldNames.has(m.field)) providerProblems.push(`${prov.id}: maps onto ${m.field}, which is not a person field`);
+      if (!personMappingTargetOk(seed, m.field, fieldNames)) providerProblems.push(`${prov.id}: maps onto ${m.field}, which is not a person field`);
       if (!['idp', 'relayhq'].includes(m.owner)) providerProblems.push(`${prov.id}: ${m.field} is owned by ${m.owner}`);
     }
     if (new Set(rows.map(m => m.field)).size !== rows.length) providerProblems.push(`${prov.id}: a field is mapped twice`);
@@ -3058,6 +3070,15 @@ const AMERICAN_ENFORCED = [
   'src/views/Assets.jsx',
   'src/lib/estate.js',
   'src/store/seed/assets.js',
+  /* m-users, 2026-12-05 */
+  'src/views/Users.jsx',
+  'src/views/Companies.jsx',
+  'src/views/Proposals.jsx',
+  'src/lib/identity.js',
+  'src/store/seed/people.js',
+  'src/store/seed/identity.js',
+  'src/store/seed/companies.js',
+  'src/store/seed/proposals.js',
 ];
 const BRITISH = new RegExp('\\b(' + [
   'licences?', 'licenced', 'organisations?', 'organisational', 'organis(?:e|es|ed|er|ers|ing)',
@@ -3154,6 +3175,67 @@ const notUserText = (s) => /^[a-z0-9_.,\-/@:#]*$/.test(s.text.trim())
     .filter(s => !(s.kind === 'string' && notUserText(s))).filter(s => BRITISH.test(s.text)).map(s => s.line).sort((x, y) => x - y);
   ok('the American-spelling scanner sees strings, templates and JSX text, and skips keys, ids, imports and comments',
     probe.join(',') === '4,5,6,7', `caught lines ${probe.join(',')}`);
+}
+
+/* ------------------------------------------------------------------ *
+ * m-users (round three, 2026-12-05) — F5: the attribute mapping can point a
+ * directory attribute at a custom person field, with the owner switch. Values
+ * are read and written by canonical name (`person.custom[key]`), never by
+ * display name.
+ * ------------------------------------------------------------------ */
+{
+  const ID = await import('../src/lib/identity.js');
+  const P = (seed.identityProviders || [])[0];
+  const opts = { now: '2026-08-16T09:05:00.000Z', byId: 'usr-admin', runId: 'syn-m-users' };
+  const row = (P?.scim?.mapping || []).find(m => ID.customKeyOf(m.field));
+  const key = row ? ID.customKeyOf(row.field) : null;
+  const def = (seed.fieldDefs || []).find(d => d.key === key);
+  ok('m-users F5: the sample directory maps one attribute onto a custom person field, by canonical name',
+    !!row && row.attribute === 'enterprise.costCenter' && !!def && def.name === 'Cost center'
+    && ID.personCustomFields(seed).some(d => d.id === def.id), JSON.stringify(row));
+  const joinerChange = (seed.identityChanges || []).find(c => c.kind === 'create');
+  const sent = joinerChange?.attributes?.[row?.attribute];
+  const { state: synced, run } = ID.applySync(seed, P.id, opts);
+  const joiner = (synced.directory || []).find(x => x.id === joinerChange?.personId);
+  ok('m-users F5: Sync now fills the custom field on the person it creates, under its canonical name',
+    !!sent && joiner?.custom?.[key] === sent && !(def.name in (joiner?.custom || {}))
+    && run.entries[0].detail.includes(`${def.name} ${sent}`), JSON.stringify(joiner?.custom));
+  ok('m-users F5: a custom field the directory owns is managed on the card, like a built-in one',
+    ID.managerOfField(synced, joiner, row.field)?.id === P.id);
+  const flip = (st, owner) => ({ ...st, identityProviders: st.identityProviders.map(x => (x.id !== P.id ? x
+    : { ...x, scim: { ...x.scim, mapping: x.scim.mapping.map(m => (m.id === row.id ? { ...m, owner } : m)) } })) });
+  ok('m-users F5: handing the field to RelayHQ unlocks it', ID.managerOfField(flip(synced, 'relayhq'), joiner, row.field) === null);
+  /* A person the directory already has: a different value arrives as an update when the directory
+   * owns the field, and is left alone (and said so) when RelayHQ keeps it. Other custom values survive. */
+  const mover = (seed.identityChanges || []).find(c => c.kind === 'update');
+  const other = def.choices.find(c => c !== (seed.directory.find(x => x.id === mover.personId)?.custom || {})[key]);
+  const drift = (st) => ({ ...st,
+    directory: st.directory.map(x => (x.id === mover.personId ? { ...x, custom: { ...(x.custom || {}), kept_elsewhere: 'stay' } } : x)),
+    identityChanges: st.identityChanges.map(c => (c.id === mover.id ? { ...c, attributes: { ...c.attributes, [row.attribute]: other } } : c)) });
+  const owned = ID.applySync(drift(seed), P.id, opts).state.directory.find(x => x.id === mover.personId);
+  const kept = ID.applySync(drift(flip(seed, 'relayhq')), P.id, opts);
+  const keptPerson = kept.state.directory.find(x => x.id === mover.personId);
+  ok('m-users F5: an owned custom field takes the directory\'s value; the person\'s other custom values are kept',
+    owned.custom[key] === other && owned.custom.kept_elsewhere === 'stay', JSON.stringify(owned.custom));
+  ok('m-users F5: a custom field RelayHQ keeps is not overwritten by a sync, and the log says so',
+    keptPerson.custom[key] !== other && kept.run.entries.some(e => (e.ignored || []).some(x => x.label === def.name)),
+    JSON.stringify(keptPerson.custom));
+  /* The mapping guard's own strictness: built-in names pass, and a custom target that is not
+   * defined, is archived, or is not placed on person is reported. */
+  const builtIns = new Set((await import('../src/store/seed/identity.js')).PERSON_FIELDS.map(f => f.field));
+  const tierKey = (seed.fieldDefs || []).find(d => d.name === 'Customer tier')?.key;
+  const archivedSeed = { ...seed, fieldDefs: seed.fieldDefs.map(d => (d.key === key ? { ...d, archived: true } : d)) };
+  ok('m-users F5: the mapping guard accepts a built-in field and the placed custom field, and nothing looser',
+    personMappingTargetOk(seed, 'title', builtIns) && personMappingTargetOk(seed, row.field, builtIns)
+    && !personMappingTargetOk(seed, 'shoeSize', builtIns)
+    && !personMappingTargetOk(seed, 'custom.no_such_field', builtIns)
+    && !!tierKey && !personMappingTargetOk(seed, `custom.${tierKey}`, builtIns)
+    && !personMappingTargetOk(archivedSeed, row.field, builtIns)
+    && !personMappingTargetOk(seed, 'custom.', builtIns));
+  ok('m-users F5: a value that is not one of the field\'s choices is not written, and noted',
+    (() => { const bad = { ...seed, identityChanges: seed.identityChanges.map(c => (c.id === joinerChange.id ? { ...c, attributes: { ...c.attributes, [row.attribute]: 'CC-999 Nowhere' } } : c)) };
+      const r = ID.applySync(bad, P.id, opts); const j = r.state.directory.find(x => x.id === joinerChange.personId);
+      return !(j.custom || {})[key] && (r.run.entries[0].notes || []).some(n => n.includes('CC-999 Nowhere')); })());
 }
 
 /* ------------------------------------------------------------------ *

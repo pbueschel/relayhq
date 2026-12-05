@@ -6,9 +6,14 @@
  * "What people can edit" block reads this, and a section's `id` is where a
  * custom field is placed (`<CustomFieldSlot sectionId="…" />`).
  *
- * DRAFTED by r3-fields from reading the cards on 2026-12-04. The module's agent
- * owns this file and keeps it true to the card: when a section or a field moves,
- * change it here in the same commit.
+ * Drafted by r3-fields on 2026-12-04; checked against `ProposalCard`
+ * (src/views/Proposals.jsx) by m-users on 2026-12-05. When a section or a field
+ * moves on the card, change it here in the same commit.
+ *
+ * A proposal cannot carry custom fields this round, so no slot is placed and
+ * Configuration says so. Lines and quantities change only while it is a draft;
+ * "Before this is sent" shows only while it is a draft or sent. The card ends
+ * with its comment thread, which holds no fields.
  */
 
 const f = (label, editable = false) => ({ label, editable });
@@ -16,7 +21,7 @@ const f = (label, editable = false) => ({ label, editable });
 export const SECTIONS = {
   proposal: [
     { id: 'what-was-offered', label: 'What was offered', fields: [f('Lines', true), f('Quantity', true), f('Recurrence'), f('Price')] },
-    { id: 'totals', label: 'Totals', fields: [f('Today'), f('Every month'), f('Over 12 months')] },
+    { id: 'totals', label: 'Totals', fields: [f('Today'), f('Every month'), f('Every quarter'), f('Over 12 months')] },
     { id: 'before-this-is-sent', label: 'Before this is sent', fields: [f('Blockers')] },
     { id: 'what-acceptance-wrote', label: 'What acceptance wrote', fields: [f('Contract')] },
     { id: 'facts', label: 'Facts', fields: [f('Company'), f('Plan'), f('Sent to'), f('Owner'), f('Sent'), f('Decided')] },
