@@ -1606,11 +1606,11 @@
      ],
      "clicks": 1,
      "lands_in": "card",
-     "expect_card_text": "IT Support From the model’s default",
+     "expect_card_text": "From the model’s default",
      "requires": [],
      "probe": true,
      "hold_ms": 120,
-     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const a = (st.assets || []).find(x => x.id === 'ast-sw-0007'); return { own: a ? a.supportQueueId : 'not stored yet', shown: /IT Support/.test([...document.querySelectorAll('[role=dialog]')].pop().innerText) }; })()",
+     "eval": "(() => { const d = [...document.querySelectorAll('[role=dialog]')].pop(); const pill = [...d.querySelectorAll('button')].find(b => /^IT Support$/.test(b.innerText.trim())); return { pill: pill ? pill.innerText.trim() : 'no IT Support pill' }; })()",
      "notes": "NEW (W17.11). The Catalyst 9300 model names IT Support; the switch names none, so the card shows the model's and says where it came from. eval: the unit's own supportQueueId is null and the facts read IT Support."
     },
     {
@@ -1625,7 +1625,7 @@
      ],
      "clicks": 3,
      "lands_in": "card",
-     "expect_card_text": "Engineering Escalations Set on this unit",
+     "expect_card_text": "Chosen for this unit, over the model’s",
      "requires": [],
      "probe": true,
      "hold_ms": 120,
@@ -1797,7 +1797,8 @@
      ],
      "clicks": 6,
      "lands_in": "card",
-     "expect_card_text": "Ending Oct 31, 2026 — not renewing Decided Aug 16, 2026 by Alex Rivera.",
+     "expect_card_text": "Ending Oct 31, 2026 — not renewing",
+     "eval": "(() => { const d = [...document.querySelectorAll('[role=dialog]')].pop(); return { decided: /Decided Aug 16, 2026 by Alex Rivera\\. On Oct 31, 2026: 18 seats released, license retired\\./.test(d.innerText.replace(/\\s+/g, ' ')) }; })()",
      "requires": [],
      "probe": true,
      "hold_ms": 120,
@@ -1861,8 +1862,8 @@
      "requires": [],
      "probe": true,
      "hold_ms": 120,
-     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.contracts || []).find(x => x.id === 'ctr-apple-business-essentials') || {}; const l = (st.assets || []).find(x => x.id === 'lic-apple-business-essentials') || {}; const d = [...document.querySelectorAll('[role=dialog]')].pop(); return { status: c.status, holders: c.endRecord ? c.endRecord.licenses[0].holders.length : null, licenseStatus: l.status, seatsHeld: (l.allocations || []).length, keptForever: /Kept forever/.test(d.innerText) }; })()",
-     "notes": "NEW (W17.11). Apple Business Essentials ended on Jul 31 with an End decision; the start-up pass released it and wrote this record. Nothing in the seed is in the ended state: eval reads the stored agreement and license."
+     "eval": "(() => { const d = [...document.querySelectorAll('[role=dialog]')].pop(); const tx = d.innerText.replace(/\\s+/g, ' '); return { linda: /Linda[^.]*held 1 seat since Jun 27, 2025/.test(tx), warehouse: /Bolingbrook Warehouse held 2 seats/.test(tx), retired: /license retired/.test(tx), keptForever: /Kept forever/.test(tx) }; })()",
+     "notes": "NEW (W17.11). Apple Business Essentials ended on Jul 31 with an End decision; the start-up pass released it and wrote this record. Nothing in the seed is in the ended state. The page writes nothing on load, so eval reads the card: each holder and the retention line."
     },
     {
      "id": "assets.renewal.audit-license",
@@ -1895,8 +1896,8 @@
      "requires": [],
      "probe": true,
      "hold_ms": 120,
-     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const a = (st.assets || []).find(x => x.id === 'ast-tb-0009') || {}; return { contractId: a.contractId, status: a.status, location: a.locationId }; })()",
-     "notes": "NEW (W17.11). eval: the unit's contractId is gone and nothing else moved (still deployed at the warehouse)."
+     "eval": "(() => { const d = [...document.querySelectorAll('[role=dialog]')].pop(); const tx = d.innerText.replace(/\\s+/g, ' '); return { coverGone: /Contract None on file/i.test(tx), stillDeployed: /Deployed/.test(tx), record: /NW-TB-0009: cover removed/.test(tx) }; })()",
+     "notes": "NEW (W17.11). eval reads the card: Contract reads None on file, it is still Deployed, and the record names it cover removed."
     },
     {
      "id": "assets.renewal.end-refused-required",

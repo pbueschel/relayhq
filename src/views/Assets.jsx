@@ -951,7 +951,7 @@ function SupportGroupPicker({ record, models, accent }) {
 function supportGroupHint(record, models) {
   const from = supportGroupOf(record, models).from;
   if (from === 'license') return 'Set on this license';
-  if (from === 'unit') return 'Set on this unit';
+  if (from === 'unit') return 'Chosen for this unit, over the model’s';
   if (from === 'model') return 'From the model’s default';
   return 'Nothing names one yet';
 }
