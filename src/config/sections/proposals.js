@@ -1,0 +1,24 @@
+/**
+ * Proposals — the card sections Configuration describes (W17.12).
+ *
+ * Per card kind: the card's sections in on-screen order, and the built-in fields
+ * in each with whether a person can change them on the card. Configuration's
+ * "What people can edit" block reads this, and a section's `id` is where a
+ * custom field is placed (`<CustomFieldSlot sectionId="…" />`).
+ *
+ * DRAFTED by r3-fields from reading the cards on 2026-12-04. The module's agent
+ * owns this file and keeps it true to the card: when a section or a field moves,
+ * change it here in the same commit.
+ */
+
+const f = (label, editable = false) => ({ label, editable });
+
+export const SECTIONS = {
+  proposal: [
+    { id: 'what-was-offered', label: 'What was offered', fields: [f('Lines', true), f('Quantity', true), f('Recurrence'), f('Price')] },
+    { id: 'totals', label: 'Totals', fields: [f('Today'), f('Every month'), f('Over 12 months')] },
+    { id: 'before-this-is-sent', label: 'Before this is sent', fields: [f('Blockers')] },
+    { id: 'what-acceptance-wrote', label: 'What acceptance wrote', fields: [f('Contract')] },
+    { id: 'facts', label: 'Facts', fields: [f('Company'), f('Plan'), f('Sent to'), f('Owner'), f('Sent'), f('Decided')] },
+  ],
+};
