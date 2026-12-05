@@ -326,7 +326,7 @@ function approvalOf(item) {
 /** The pseudo-category that catches items whose categoryId resolves to nothing. */
 const UNCATEGORISED = {
   id: '__uncategorised__',
-  name: 'Uncategorised',
+  name: 'Uncategorized',
   icon: 'AlertCircle',
   audience: 'internal',
   order: Number.MAX_SAFE_INTEGER,
@@ -878,7 +878,7 @@ function cascadeNote(pending, items) {
   if (pending.kind === 'category') {
     const held = (items || []).filter(i => i.categoryId === pending.record.id).length;
     if (!held) return 'No items point at this category.';
-    return `${plural(held, 'item points', 'items point')} at this category. They become uncategorised, not deleted.`;
+    return `${plural(held, 'item points', 'items point')} at this category. They become uncategorized, not deleted.`;
   }
   return 'Only this item is removed.';
 }
@@ -1096,8 +1096,8 @@ function ServiceItemRow({ item, queues, policies, fulfilment, onDelete }) {
             {queue.name}
           </Chip>
         ) : (
-          <Chip accent="amber" icon={AlertCircle} title="No fulfilment queue — nobody owns this work">
-            No fulfilment queue
+          <Chip accent="amber" icon={AlertCircle} title="No fulfillment queue — nobody owns this work">
+            No fulfillment queue
           </Chip>
         )}
 
@@ -1152,7 +1152,7 @@ function FulfilChips({ fulfilment }) {
   const label = seatLabel(seats);
   return (
     <>
-      <Chip accent={LICENCE_HUE} icon={Key} title="Ordering provisions a seat on this licence">
+      <Chip accent={LICENCE_HUE} icon={Key} title="Ordering provisions a seat on this license">
         {licenceLabel(fulfilment.licence)}
       </Chip>
       {label && (
@@ -1462,7 +1462,7 @@ function ServiceItemRecord({ item, onClose }) {
       title={item.name || 'Untitled service item'}
       /* The condensed top: which shelf, what it costs, how long it takes —
          what identifies the item, in the header that stays on screen. */
-      subtitle={[category ? category.name : 'Uncategorised', pricePhrase(item), deliveryPhrase(item.deliveryDays)].join(' · ')}
+      subtitle={[category ? category.name : 'Uncategorized', pricePhrase(item), deliveryPhrase(item.deliveryDays)].join(' · ')}
       bodyClassName="p-0"
       footer={
         <>
@@ -1570,12 +1570,12 @@ function ServiceItemRecord({ item, onClose }) {
       {/* ---------- 4 · WHO FULFILS IT ---------- */}
       <div className={cx('px-5 py-4 border-b space-y-3', t.border)}>
         <BlockHead
-          label="Fulfilment"
+          label="Fulfillment"
           note={policy ? 'Signed off, then delivered' : 'Delivered as soon as it is requested'}
           action={
             <div className="flex items-center gap-2">
               <OptionPicker
-                label="Fulfilment queue"
+                label="Fulfillment queue"
                 pillLabel={item.fulfilmentQueueId ? 'Change queue' : 'Choose a queue'}
                 icon={Inbox}
                 value={item.fulfilmentQueueId || ''}
@@ -1588,7 +1588,7 @@ function ServiceItemRecord({ item, onClose }) {
                 icon={Stamp}
                 value={item.approvalPolicyId || ''}
                 onChange={(v) => patch({ approvalPolicyId: v || null })}
-                none={{ label: 'No approval', hint: 'Fulfil as soon as it is requested' }}
+                none={{ label: 'No approval', hint: 'Fulfill as soon as it is requested' }}
                 options={(policies || []).map(p => ({ value: p.id, label: p.name, hint: p.description || '' }))}
               />
             </div>
@@ -1601,7 +1601,7 @@ function ServiceItemRecord({ item, onClose }) {
               kind="queue" id={queue.id} icon={Inbox} accent={queue.hue || QUEUE_HUE}
               title={queue.name}
               subtitle={queue.description || 'The team that owns delivering this'}
-              meta={<Chip accent={queue.hue || QUEUE_HUE} icon={Inbox}>Fulfilment queue</Chip>}
+              meta={<Chip accent={queue.hue || QUEUE_HUE} icon={Inbox}>Fulfillment queue</Chip>}
             />
           ) : item.fulfilmentQueueId ? (
             <LinkRow missing icon={AlertCircle} title="That queue no longer exists"
@@ -1673,7 +1673,7 @@ function ServiceItemRecord({ item, onClose }) {
               <LinkRow
                 kind="asset" id={fulfilment.licence.id} icon={Key} accent={LICENCE_HUE}
                 title={licenceLabel(fulfilment.licence)}
-                subtitle="Ordering provisions a seat on this licence"
+                subtitle="Ordering provisions a seat on this license"
                 meta={seatLabel(seatPosition(fulfilment.licence))
                   ? <Chip accent={seatAccent(seatPosition(fulfilment.licence))} icon={Users}>{seatLabel(seatPosition(fulfilment.licence))}</Chip>
                   : null}

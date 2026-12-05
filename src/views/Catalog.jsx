@@ -103,7 +103,7 @@ function countOf(n, type) {
  * in the filter instead of being folded into Internal. */
 const AUDIENCE = {
   internal: { value: 'internal', label: 'Internal',  hue: 'slate',  icon: Building2,  hint: 'Employees' },
-  external: { value: 'external', label: 'External',  hue: 'green',  icon: Globe,      hint: 'Help centre' },
+  external: { value: 'external', label: 'External',  hue: 'green',  icon: Globe,      hint: 'Help center' },
   both:     { value: 'both',     label: 'Both',      hue: 'violet', icon: Users,      hint: 'Staff + customers' },
   unset:    { value: 'unset',    label: 'Not set',   hue: 'amber',  icon: AlertCircle, hint: 'No audience declared' },
 };
@@ -2573,7 +2573,7 @@ function ChildNodeCard({ org, product, entry, rows, heldVersion, releaseVersion,
             </div>
           )}
           <p className={cx('text-[11px] px-4 py-3', t.textMuted)}>
-            {`One record each, referenced wherever it is needed: 0 derive from these. Customising this node moved a placement. It did not fork an article and it did not fork a request form — ${org.name} and Northwind Systems read the same records.`}
+            {`One record each, referenced wherever it is needed: 0 derive from these. Customizing this node moved a placement. It did not fork an article and it did not fork a request form — ${org.name} and Northwind Systems read the same records.`}
           </p>
         </Panel>
       </div>
