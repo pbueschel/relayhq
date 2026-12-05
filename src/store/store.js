@@ -117,8 +117,10 @@ const STORAGE_KEY = 'relayhq.demo.v1';
  * moved under several modules (automation runs with step data, the general portal request).
  * A browser holding an older blob falls back to the seed rather than showing half of each.
  * 4 — round two (2026-11-28): every person carries a status and a source, and four identity
- * collections arrived with Users. A v3 blob has people with neither, so it is dropped too. */
-const SCHEMA_VERSION = 4;
+ * collections arrived with Users. A v3 blob has people with neither, so it is dropped too.
+ * 5 — round three (2026-12-04): `comments` and `noteVersions` arrived (W17.9). A v4 blob has
+ * neither collection, so a thread or a history read from it would be undefined. */
+const SCHEMA_VERSION = 5;
 
 let persistTimer = null;
 let persistEnabled = true;

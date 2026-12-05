@@ -20,6 +20,8 @@ import { navigate, openCard } from '@/lib/router.js';
 import { useMultiCompany, ownRecords } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
+import { CommentThread } from '@/components/CommentThread.jsx';
+import { NoteHistory } from '@/components/NoteHistory.jsx';
 import {
   joinDots, CardStrip, LifecycleTrack, StripNote, Blocked, TilePicker, PeoplePicker,
   CardBlock, useEditing, useReveal, EditButton, STOP_EDITING, ReadText, Figure, RecordRow, RowPerson, LinkChip, InlinePicker, RecordFooter,
@@ -879,6 +881,11 @@ function ProblemCardBody({ record, onClose }) {
           onPatch={patch}
           onWorkaroundChange={(v) => { patch({ workaround: v }); if (v.trim()) setRefused(false); }}
         />
+
+        {/* ---------- WHAT PEOPLE SAID — last in the scroll (W17.9) ---------- */}
+        <CardBlock title="Comments">
+          <CommentThread kind="problem" id={problem.id} accent={HUE} />
+        </CardBlock>
       </div>
     </Modal>
   );
@@ -1334,6 +1341,7 @@ function RcaBlock({ problem, refused, onPatch, onWorkaroundChange }) {
         <div key={f.id} id={f.id === 'workaround' ? WORKAROUND_ANCHOR : undefined}>
           <RcaField
             field={f}
+            recordId={problem.id}
             editing={editing}
             value={problem[f.id]}
             error={f.id === 'workaround' && needsWorkaround ? 'Required before this problem can be a known error.' : null}
@@ -1361,7 +1369,7 @@ function RcaBlock({ problem, refused, onPatch, onWorkaroundChange }) {
   );
 }
 
-function RcaField({ field, editing, value, error, onChange }) {
+function RcaField({ field, recordId, editing, value, error, onChange }) {
   const { t, a } = useTheme();
   const c = a(field.accent);
   const danger = a('red');
@@ -1387,6 +1395,7 @@ function RcaField({ field, editing, value, error, onChange }) {
             placeholder={field.placeholder}
             saveLabel={`Save ${field.label.toLowerCase()}`}
             onSave={onChange}
+            history={{ kind: 'problem', id: recordId, field: field.id }}
           />
         </Field>
       ) : (
@@ -1395,6 +1404,8 @@ function RcaField({ field, editing, value, error, onChange }) {
           {empty && error && <p className={cx('text-xs mt-0.5', danger.fg)}>{error}</p>}
         </>
       )}
+      {/* What this field said before — shown whether or not the analysis is open for editing. */}
+      <NoteHistory kind="problem" id={recordId} field={field.id} className="mt-1" />
     </div>
   );
 }

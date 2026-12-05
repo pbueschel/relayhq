@@ -399,6 +399,39 @@
  * @property {{row:number, name:string, reason:string}[]} skipped
  */
 
+/**
+ * ============================================================================
+ * NOTES AND COMMENTS ARE TWO THINGS (round three, W17.9, 2026-12-04)
+ * ============================================================================
+ * Phil: "Comments should be uneditable, except to be deleted by an approved
+ * permission level, and Notes should be editable, but have version history."
+ *
+ * A COMMENT is said once and stays said. It is never edited. An Administrator
+ * may remove one: the body is emptied IN THE STORE and `removedBy`/`removedAt`
+ * are set, so the entry stays in the thread and reads "Removed by …". A ticket
+ * has no comments — its public replies and internal notes are its notes.
+ *
+ * @typedef {Object} Comment
+ * @property {string} id
+ * @property {{kind:string, id:string}} on   kind is a card kind from src/cards/registry.js
+ * @property {string} authorId               a `usr-` id
+ * @property {string} at                     ISO timestamp
+ * @property {string} body                   '' once removed
+ * @property {string|null} removedBy         a `usr-` id
+ * @property {string|null} removedAt
+ *
+ * A NOTE stays a field on its own record and is edited with `NoteField`. Each
+ * Save also appends one version here, so the record keeps only the current
+ * text and this collection holds what it said before.
+ *
+ * @typedef {Object} NoteVersion
+ * @property {string} id
+ * @property {{kind:string, id:string, field:string}} on   field is the record's property name
+ * @property {string|null} authorId
+ * @property {string} at
+ * @property {string} text                   the text as it was saved
+ */
+
 export const STATE_KEYS = /** @type {const} */ ([
   // people
   'currentUser', 'agents', 'directory', 'contacts', 'organizations', 'jobFunctions',
@@ -424,6 +457,8 @@ export const STATE_KEYS = /** @type {const} */ ([
   'childNodes',
   // learning
   'curricula', 'courses', 'enrollments', 'lessonRecords',
+  // what people say about a record (never edited) and what each note said before (W17.9)
+  'comments', 'noteVersions',
   // system
   'activity', 'settings',
 ]);

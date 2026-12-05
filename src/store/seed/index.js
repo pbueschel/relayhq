@@ -96,6 +96,12 @@ export function buildSeed() {
 
   s.activity = ACTIVITY;
 
+  /* Notes and comments are two things (W17.9). Both start empty: no seeded
+   * comment and no seeded history, so every entry a reviewer sees was made in
+   * this browser by a press they can replay. */
+  s.comments = [];
+  s.noteVersions = [];
+
   s.settings = {
     // RelayHQ runs internal and external service on one instance. The mode
     // toggle changes vocabulary and which surfaces are emphasised; it does not
