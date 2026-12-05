@@ -17,6 +17,10 @@ import {
 } from '../src/lib/approvals.js';
 import { runRules, ticketPatchFrom, ruleTrace, notAssignedLines, FROM_RECORD } from '../src/lib/rules.js';
 import { isActive, offerable, statusLabel } from '../src/lib/people.js';
+import {
+  applyEndedAgreements, applyEndedAgreement, releasePlan, releaseWords, supportGroupOf, supportGroupsFor,
+  auditRecordsFor, needsExtraction, exitTicketDraft, missingExitAnswers, isDue, RETENTION_KEY,
+} from '../src/lib/renewals.js';
 
 let pass = 0;
 const failures = [];
@@ -607,6 +611,127 @@ const T0 = '2026-08-16T09:00:00.000Z';
     active.outcome.assigneeId.value === 'u-lisa' && active.outcome.tasks[0].assigneeId === 'u-lisa' && active.outcome.notAssigned.length === 0);
   ok('without a directory the rule assigns as it always did',
     runRules([leaverRules[1]], ctx, 'on_create').outcome.assigneeId.value === 'u-lisa');
+}
+
+/* ================================================================== *
+ * renewals — the end day (W17.11, R4 C), with a clock argument
+ * ================================================================== */
+{
+  const lic = (id, extra = {}) => ({
+    id, kind: 'software', product: `Product ${id}`, vendor: 'Vendor', seatsOwned: 60, status: 'deployed',
+    contractId: 'c-end', supportQueueId: null,
+    allocations: [
+      { id: 'a1', type: 'person', personId: 'u-1', locationId: null, seats: 1, since: '2024-01-01' },
+      { id: 'a2', type: 'location', personId: null, locationId: 'loc-1', seats: 17, since: '2024-02-01' },
+    ],
+    ...extra,
+  });
+  const unit = (id, extra = {}) => ({
+    id, kind: 'hardware', assetTag: id.toUpperCase(), modelId: 'm-1', contractId: 'c-end', status: 'deployed',
+    assignmentType: 'person', assignedToId: 'u-2', locationId: 'loc-1', history: [{ id: 'h1' }], supportQueueId: null, ...extra,
+  });
+  const contract = (extra = {}) => ({
+    id: 'c-end', name: 'Sales Cloud', vendor: 'Salesforce', endDate: '2026-10-31', status: 'active',
+    licenseIds: ['l-1'], assetIds: ['u-a', 'u-b'],
+    renewal: { decision: 'end', at: '2026-08-16', byId: 'u-owner', taskId: 't-1' },
+    ...extra,
+  });
+  const state = (extra = {}) => ({
+    contracts: [contract(extra.contract), { id: 'c-other', name: 'Other', endDate: '2026-01-01', status: 'active', licenseIds: [], assetIds: [] }],
+    assets: [lic('l-1'), unit('u-a'), unit('u-b', { contractId: 'c-elsewhere' }), lic('l-untouched', { contractId: null })],
+    settings: extra.settings || {},
+  });
+  const before = new Date('2026-10-31T09:00:00Z');
+  const after = new Date('2026-11-01T09:00:00Z');
+
+  const s0 = state();
+  ok('before the end day nothing is applied (same object back)', applyEndedAgreements(s0, { now: before }) === s0);
+  ok('the day itself is not past it', !isDue(s0.contracts[0], before) && isDue(s0.contracts[0], after));
+
+  const plan = releasePlan(s0.contracts[0], s0.assets);
+  ok('before the day, the plan counts what will be released', plan.seats === 18 && plan.licenses.length === 1 && plan.units.length === 2, plan);
+  ok('...in the card’s words', releaseWords({ ...plan, units: [] }) === '18 seats released, license retired', releaseWords(plan));
+
+  const s1 = applyEndedAgreements(s0, { now: after });
+  const l1 = s1.assets.find(a => a.id === 'l-1');
+  ok('every seat on a covered license is released', l1.allocations.length === 0);
+  ok('the license is retired on the end day', l1.status === 'retired' && l1.retiredOn === '2026-10-31', l1);
+  const ua = s1.assets.find(a => a.id === 'u-a');
+  const ua0 = s0.assets.find(a => a.id === 'u-a');
+  ok('a covered unit loses its cover', ua.contractId === null);
+  ok('...and nothing else', JSON.stringify({ ...ua, contractId: 'c-end' }) === JSON.stringify(ua0), ua);
+  ok('a unit whose own cover is another agreement keeps it', s1.assets.find(a => a.id === 'u-b').contractId === 'c-elsewhere');
+  ok('a license the agreement does not cover is untouched', s1.assets.find(a => a.id === 'l-untouched') === s0.assets.find(a => a.id === 'l-untouched'));
+  ok('the input state is not mutated', s0.assets[0].allocations.length === 2 && s0.contracts[0].status === 'active');
+
+  const c1 = s1.contracts.find(c => c.id === 'c-end');
+  const rec = c1.endRecord;
+  ok('the agreement is marked ended', c1.status === 'ended');
+  ok('one audit record: who held what, released when, under which decision',
+    rec && rec.releasedOn === '2026-10-31' && rec.decision.decision === 'end' && rec.decision.byId === 'u-owner'
+      && rec.licenses[0].holders.map(h => `${h.type}:${h.personId || h.locationId}:${h.seats}:${h.since}`).join()
+        === 'person:u-1:1:2024-01-01,location:loc-1:17:2024-02-01', rec);
+  ok('the record names each unit and whether its cover went',
+    rec.units.map(u => `${u.id}:${u.coverRemoved}`).join() === 'u-a:true,u-b:false', rec.units);
+  ok('the license and each unit find the record', ['l-1', 'u-a', 'u-b'].every(id => auditRecordsFor(id, s1.contracts).length === 1)
+    && auditRecordsFor('l-untouched', s1.contracts).length === 0);
+
+  const s2 = applyEndedAgreements(s1, { now: new Date('2027-03-01T09:00:00Z') });
+  ok('running it twice changes nothing (same object back)', s2 === s1);
+  ok('...and the record is still the one written on the day', s2.contracts[0].endRecord === rec);
+  ok('applying the one agreement again changes nothing', applyEndedAgreement(s1, 'c-end', { now: after }) === s1);
+
+  ok('a renewing decision is never ended',
+    applyEndedAgreements(state({ contract: { renewal: { decision: 'renew_changes' } } }), { now: after }).contracts[0].status === 'active');
+  ok('the decisions before round three still end it',
+    ['notice', 'lapse'].every(d => applyEndedAgreements(state({ contract: { renewal: { decision: d } } }), { now: after }).contracts[0].status === 'ended'));
+  ok('an agreement with no decision is left alone', applyEndedAgreements(state({ contract: { renewal: null } }), { now: after }).contracts[0].status === 'active');
+
+  /* Retention — Configuration › Assets › "Keep the record of an ended agreement". */
+  const late = new Date('2030-01-01T09:00:00Z');
+  const forever = applyEndedAgreements(s1, { now: late });
+  ok('by default the record is kept forever', forever === s1 && forever.contracts[0].endRecord === rec);
+  ok('...the setting read from the state when no argument is given',
+    applyEndedAgreements({ ...s1, settings: { [RETENTION_KEY]: null } }, { now: late }).contracts[0].endRecord === rec);
+  const kept2 = applyEndedAgreements({ ...s1, settings: { [RETENTION_KEY]: 5 } }, { now: late });
+  ok('a record younger than the setting is kept', kept2.contracts[0].endRecord === rec);
+  const gone = applyEndedAgreements({ ...s1, settings: { [RETENTION_KEY]: 2 } }, { now: late });
+  ok('a record older than the setting is removed, and the day it went is kept',
+    gone.contracts[0].endRecord === null && gone.contracts[0].endRecordRemovedOn === '2030-01-01' && gone.contracts[0].status === 'ended', gone.contracts[0]);
+  ok('...and running it again changes nothing', applyEndedAgreements(gone, { now: late }) === gone);
+  ok('the retention argument wins over the stored setting',
+    applyEndedAgreements({ ...s1, settings: { [RETENTION_KEY]: 2 } }, { now: late, keepYears: null }).contracts[0].endRecord === rec);
+
+  /* The support group (R2 A) — a unit inherits its model's unless it names its own. */
+  const models = [{ id: 'm-1', supportQueueId: 'q-it' }, { id: 'm-2', supportQueueId: null }];
+  ok('a unit uses its model’s group', supportGroupOf(unit('x'), models).id === 'q-it' && supportGroupOf(unit('x'), models).from === 'model');
+  ok('a unit’s own group wins', supportGroupOf(unit('x', { supportQueueId: 'q-eng' }), models).from === 'unit');
+  ok('a license has only its own', supportGroupOf(lic('y'), models).id === null && supportGroupOf(lic('y', { supportQueueId: 'q-proc' }), models).from === 'license');
+  const mixed = { ...s0, assets: [lic('l-1', { supportQueueId: 'q-proc' }), unit('u-a'), unit('u-b', { supportQueueId: 'q-proc' })] };
+  ok('the groups an agreement’s cover names: licenses first, each once',
+    supportGroupsFor(mixed.contracts[0], mixed.assets, models).join() === 'q-proc,q-it');
+  ok('none named, none offered', supportGroupsFor(s0.contracts[0], [lic('l-1')], models).length === 0);
+
+  /* The exit form and the ticket draft (R3 A) — nothing is created here. */
+  const form = { fields: [
+    { id: 'exit-data', type: 'select', label: 'Does data need to be extracted?', required: true, options: ['Yes', 'No', 'Not sure'] },
+    { id: 'exit-what', type: 'textarea', label: 'What data?', showIf: { fieldId: 'exit-data', op: 'is_not', value: 'No' } },
+  ] };
+  ok('the first question is required', missingExitAnswers(form, {}).length === 1 && missingExitAnswers(form, { 'exit-data': 'No' }).length === 0);
+  ok('Yes and Not sure open a ticket; No does not',
+    needsExtraction(form, { 'exit-data': 'Yes' }) && needsExtraction(form, { 'exit-data': 'Not sure' }) && !needsExtraction(form, { 'exit-data': 'No' }));
+  const draft = exitTicketDraft({
+    contract: s0.contracts[0], form, answers: { 'exit-data': 'Yes', 'exit-what': 'Opportunity history' },
+    plan, groups: ['q-proc', 'q-it'], licenses: [lic('l-1')], taskId: 't-1',
+  });
+  ok('the draft names the first group and offers them all', draft.queueId === 'q-proc' && draft.queueIds.join() === 'q-proc,q-it' && draft.requireQueue);
+  ok('the draft links the license, the agreement and the owner’s task',
+    draft.links.map(l => `${l.type}:${l.id}`).join() === 'asset:l-1,contract:c-end,task:t-1', draft.links);
+  ok('the description is written from the answers',
+    draft.title === 'Extract our data from Salesforce' && draft.description.includes('What data? Opportunity history')
+      && draft.description.includes('On Oct 31, 2026: 18 seats released'), draft);
+  const none = exitTicketDraft({ contract: s0.contracts[0], form, answers: { 'exit-data': 'Not sure' }, plan, groups: [], licenses: [], taskId: null });
+  ok('with no group named, it starts with none and still requires one', none.queueId === null && none.requireQueue && none.title.startsWith('Check whether'));
 }
 
 /* ================================================================== */
