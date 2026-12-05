@@ -26,6 +26,7 @@ import { summarize } from '@/lib/conditions.js';
 import { matchingPolicies } from '@/lib/approvals.js';
 import { Q } from '@/store/seed/ids.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
+import { CommentThread } from '@/components/CommentThread.jsx';
 import { catalogHref } from '@/catalog/address.js';
 import { AtomBlock, LinkRow, BlockHead, TilePicker } from '@/catalog/atoms.jsx';
 
@@ -1706,7 +1707,7 @@ function ServiceItemRecord({ item, onClose }) {
       </div>
 
       {/* ---------- 7 · WHAT THE REQUESTER READS ---------- */}
-      <div className="px-5 py-4 space-y-3">
+      <div className={cx('px-5 py-4 border-b space-y-3', t.border)}>
         <BlockHead label="What the requester reads" note="Shown on the request screen, under the name" action={editButton('details', 'Edit details')} />
         {editing === 'details' ? (
           <DetailFields item={item} onPatch={patch} />
@@ -1715,6 +1716,12 @@ function ServiceItemRecord({ item, onClose }) {
             {item.description || 'No full description yet.'}
           </p>
         )}
+      </div>
+
+      {/* ---------- 8 · WHAT PEOPLE SAID — last in the scroll (W17.9) ---------- */}
+      <div className="px-5 py-4 space-y-3">
+        <BlockHead label="Comments" />
+        <CommentThread kind="serviceitem" id={item.id} accent={ITEM_HUE} />
       </div>
     </Modal>
   );
