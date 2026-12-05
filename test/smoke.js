@@ -3144,6 +3144,55 @@ const notUserText = (s) => /^[a-z0-9_.,\-/@:#]*$/.test(s.text.trim())
 }
 
 /* ------------------------------------------------------------------ *
+ * m-users (round three, 2026-12-05) — F5: the attribute mapping can point a
+ * directory attribute at a custom person field, with the owner switch. Values
+ * are read and written by canonical name (`person.custom[key]`), never by
+ * display name.
+ * ------------------------------------------------------------------ */
+{
+  const ID = await import('../src/lib/identity.js');
+  const P = (seed.identityProviders || [])[0];
+  const opts = { now: '2026-08-16T09:05:00.000Z', byId: 'usr-admin', runId: 'syn-m-users' };
+  const row = (P?.scim?.mapping || []).find(m => ID.customKeyOf(m.field));
+  const key = row ? ID.customKeyOf(row.field) : null;
+  const def = (seed.fieldDefs || []).find(d => d.key === key);
+  ok('m-users F5: the sample directory maps one attribute onto a custom person field, by canonical name',
+    !!row && row.attribute === 'enterprise.costCenter' && !!def && def.name === 'Cost center'
+    && ID.personCustomFields(seed).some(d => d.id === def.id), JSON.stringify(row));
+  const joinerChange = (seed.identityChanges || []).find(c => c.kind === 'create');
+  const sent = joinerChange?.attributes?.[row?.attribute];
+  const { state: synced, run } = ID.applySync(seed, P.id, opts);
+  const joiner = (synced.directory || []).find(x => x.id === joinerChange?.personId);
+  ok('m-users F5: Sync now fills the custom field on the person it creates, under its canonical name',
+    !!sent && joiner?.custom?.[key] === sent && !(def.name in (joiner?.custom || {}))
+    && run.entries[0].detail.includes(`${def.name} ${sent}`), JSON.stringify(joiner?.custom));
+  ok('m-users F5: a custom field the directory owns is managed on the card, like a built-in one',
+    ID.managerOfField(synced, joiner, row.field)?.id === P.id);
+  const flip = (st, owner) => ({ ...st, identityProviders: st.identityProviders.map(x => (x.id !== P.id ? x
+    : { ...x, scim: { ...x.scim, mapping: x.scim.mapping.map(m => (m.id === row.id ? { ...m, owner } : m)) } })) });
+  ok('m-users F5: handing the field to RelayHQ unlocks it', ID.managerOfField(flip(synced, 'relayhq'), joiner, row.field) === null);
+  /* A person the directory already has: a different value arrives as an update when the directory
+   * owns the field, and is left alone (and said so) when RelayHQ keeps it. Other custom values survive. */
+  const mover = (seed.identityChanges || []).find(c => c.kind === 'update');
+  const other = def.choices.find(c => c !== (seed.directory.find(x => x.id === mover.personId)?.custom || {})[key]);
+  const drift = (st) => ({ ...st,
+    directory: st.directory.map(x => (x.id === mover.personId ? { ...x, custom: { ...(x.custom || {}), kept_elsewhere: 'stay' } } : x)),
+    identityChanges: st.identityChanges.map(c => (c.id === mover.id ? { ...c, attributes: { ...c.attributes, [row.attribute]: other } } : c)) });
+  const owned = ID.applySync(drift(seed), P.id, opts).state.directory.find(x => x.id === mover.personId);
+  const kept = ID.applySync(drift(flip(seed, 'relayhq')), P.id, opts);
+  const keptPerson = kept.state.directory.find(x => x.id === mover.personId);
+  ok('m-users F5: an owned custom field takes the directory\'s value; the person\'s other custom values are kept',
+    owned.custom[key] === other && owned.custom.kept_elsewhere === 'stay', JSON.stringify(owned.custom));
+  ok('m-users F5: a custom field RelayHQ keeps is not overwritten by a sync, and the log says so',
+    keptPerson.custom[key] !== other && kept.run.entries.some(e => (e.ignored || []).some(x => x.label === def.name)),
+    JSON.stringify(keptPerson.custom));
+  ok('m-users F5: a value that is not one of the field\'s choices is not written, and noted',
+    (() => { const bad = { ...seed, identityChanges: seed.identityChanges.map(c => (c.id === joinerChange.id ? { ...c, attributes: { ...c.attributes, [row.attribute]: 'CC-999 Nowhere' } } : c)) };
+      const r = ID.applySync(bad, P.id, opts); const j = r.state.directory.find(x => x.id === joinerChange.personId);
+      return !(j.custom || {})[key] && (r.run.entries[0].notes || []).some(n => n.includes('CC-999 Nowhere')); })());
+}
+
+/* ------------------------------------------------------------------ *
  * Report
  * ------------------------------------------------------------------ */
 

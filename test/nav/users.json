@@ -31,7 +31,7 @@
     },
     {
      "id": "users.view.external",
-     "name": "External — customer contacts, with organisation, plan and SLA",
+     "name": "External — customer contacts, with organization, plan and SLA",
      "kind": "view",
      "start": "#/users",
      "path": [
@@ -39,7 +39,7 @@
      ],
      "clicks": 1,
      "lands_in": "list",
-     "expect_text": "6 contacts at 4 organisations · 2 imported · 4 by hand",
+     "expect_text": "6 contacts at 4 organizations · 2 imported · 4 by hand",
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
@@ -75,7 +75,7 @@
      "path": [],
      "clicks": 0,
      "lands_in": "list",
-     "expect_text": "6 contacts at 4 organisations",
+     "expect_text": "6 contacts at 4 organizations",
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
@@ -135,11 +135,11 @@
     },
     {
      "id": "users.filter.organisation",
-     "name": "Filter customers by organisation",
+     "name": "Filter customers by organization",
      "kind": "filter",
      "start": "#/users/external",
      "path": [
-      "Organisation",
+      "Organization",
       "Halcyon Clinical"
      ],
      "clicks": 2,
@@ -259,7 +259,7 @@
     },
     {
      "id": "users.card.customer",
-     "name": "A customer contact: organisation, plan and SLA",
+     "name": "A customer contact: organization, plan and SLA",
      "kind": "record",
      "start": "#/users/external",
      "path": [
@@ -271,8 +271,8 @@
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "notes": "Single-company build: the organisation is named in words, never a link into Companies.",
-     "eval": "location.hash + ' | organisation is a link: ' + [...document.querySelectorAll('[role=dialog] button')].some(b => /Lumen Retail Group/.test(b.innerText))",
+     "notes": "Single-company build: the organization is named in words, never a link into Companies.",
+     "eval": "location.hash + ' | organization is a link: ' + [...document.querySelectorAll('[role=dialog] button')].some(b => /Lumen Retail Group/.test(b.innerText))",
      "expect_hash": "#/users/external?card=person:con-1",
      "expect_dialogs": 1
     },
@@ -728,7 +728,7 @@
     },
     {
      "id": "users.link.customer.company-mc",
-     "name": "With the multi-company layer on, the organisation is a link to the company",
+     "name": "With the multi-company layer on, the organization is a link to the company",
      "kind": "record",
      "start": "?mc=1#/users/external",
      "path": [
@@ -1080,7 +1080,7 @@
     },
     {
      "id": "users.add.contact",
-     "name": "A customer contact is added the same way, under an organisation",
+     "name": "A customer contact is added the same way, under an organization",
      "kind": "action",
      "start": "#/users/external",
      "path": [
@@ -1094,7 +1094,7 @@
      ],
      "clicks": 6,
      "lands_in": "card",
-     "expect_text": "7 contacts at 4 organisations · 2 imported · 5 by hand",
+     "expect_text": "7 contacts at 4 organizations · 2 imported · 5 by hand",
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
@@ -1381,7 +1381,7 @@
     },
     {
      "id": "users.import.external.domain",
-     "name": "A contact with no organisation takes it from the email domain",
+     "name": "A contact with no organization takes it from the email domain",
      "kind": "action",
      "start": "#/users/external",
      "path": [
@@ -1390,7 +1390,7 @@
      ],
      "clicks": 2,
      "lands_in": "dialog",
-     "expect_text": "Organisation taken from the email domain: Parkway Logistics",
+     "expect_text": "Organization taken from the email domain: Parkway Logistics",
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
@@ -1654,7 +1654,7 @@
      ],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "eval": "[...document.querySelectorAll('main *')].filter(e => e.children.length === 0 && e.innerText === 'Not connected').length + ' organisations, none connected'",
+     "eval": "[...document.querySelectorAll('main *')].filter(e => e.children.length === 0 && e.innerText === 'Not connected').length + ' organizations, none connected'",
      "expect_dialogs": 0
     },
     {
@@ -2015,6 +2015,389 @@
      "evidence": "src/views/Users.jsx",
      "expect_hash": "#/users?card=person:usr-sarah",
      "expect_dialogs": 1
+    },
+    {
+     "id": "users.r3.picker.no-leaver",
+     "name": "After a sync deprovisions Devon Okafor, the manager picker does not offer him",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "Internal",
+      "Priya Raman",
+      "Edit details"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_card_text": "manager",
+     "expect_absent": {
+      "within": "select[aria-label=\"Manager\"]",
+      "text": "devon okafor"
+     },
+     "hold_ms": 120,
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 1,
+     "eval": "[...document.querySelectorAll('[role=dialog] select[aria-label=\"Manager\"] option')].map(o => o.textContent).join(' | ')",
+     "notes": "NEW (W17.2). MUTATES. Priya is entered by hand, so her manager is a picker, not a lock. Before round three the list offered everybody but her. eval: the options offered."
+    },
+    {
+     "id": "users.r3.marker.report",
+     "name": "A deprovisioned report is marked beside his name on his manager's card",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "Internal",
+      "Lisa Park"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_card_text": "deprovisioned",
+     "hold_ms": 120,
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 1,
+     "eval": "[...document.querySelectorAll('[role=dialog] [data-person-status]')].map(m => m.parentElement.innerText.replace(/\\s+/g, ' ')).join(' | ')",
+     "notes": "NEW (W17.2). MUTATES. Devon Okafor reports to Lisa Park; after the sync her card lists him under Their reports with the Deprovisioned mark. Lisa herself is active, so nothing else on her card says deprovisioned."
+    },
+    {
+     "id": "users.r3.comment.post",
+     "name": "Post a comment on a person and see it signed and dated",
+     "kind": "edit",
+     "start": "#/users",
+     "path": [
+      "Priya Raman",
+      "aria:Write a comment",
+      "type:Starts on the Storefront team in September.",
+      "Post comment"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Starts on the Storefront team in September.",
+     "expect_card_text": "alex rivera · aug 16, 2026",
+     "hold_ms": 120,
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 1,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.comments || []).filter(c => c.on.kind === 'person' && c.on.id === 'usr-priya').map(c => ({ by: c.authorId, body: c.body, removedBy: c.removedBy })); })()",
+     "notes": "NEW (W17.9). MUTATES. No comment is seeded, so the signature exists only if the post landed. eval: the stored comment."
+    },
+    {
+     "id": "users.r3.comment.no-edit",
+     "name": "A posted comment on a person offers no way to edit it",
+     "kind": "facet",
+     "start": "#/users",
+     "path": [
+      "Priya Raman",
+      "aria:Write a comment",
+      "type:Starts on the Storefront team in September.",
+      "Post comment"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_card_text": "alex rivera · aug 16, 2026",
+     "expect_absent": {
+      "within": "[data-relayhq-comment]",
+      "text": "edit"
+     },
+     "hold_ms": 120,
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 1,
+     "notes": "NEW (W17.9). MUTATES. Fails if no comment is on the card, or if anything inside one reads or is labelled \"edit\"."
+    },
+    {
+     "id": "users.r3.comment.remove",
+     "name": "An Administrator removes a comment on a person; the entry stays and says who removed it",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Priya Raman",
+      "aria:Write a comment",
+      "type:Starts on the Storefront team in September.",
+      "Post comment",
+      "Remove",
+      "Remove comment"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_card_text": "removed by alex rivera, aug 16, 2026",
+     "hold_ms": 120,
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 1,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.comments || []).filter(c => c.on.kind === 'person' && c.on.id === 'usr-priya').map(c => ({ by: c.authorId, body: c.body, removedBy: c.removedBy })); })()",
+     "notes": "NEW (W17.9). MUTATES. The signed-in demo user is role admin. eval: body empty in the store, removedBy usr-admin."
+    },
+    {
+     "id": "users.r3.note.history",
+     "name": "A person's note saved twice keeps its first wording in its history",
+     "kind": "edit",
+     "start": "#/users",
+     "path": [
+      "Priya Raman",
+      "aria:Notes",
+      "type:Contract ends 30 September.",
+      "Save note",
+      "aria:Notes",
+      "type: Renewal agreed.",
+      "Save note",
+      "2 versions"
+     ],
+     "clicks": 6,
+     "lands_in": "card",
+     "expect_card_text": "“Contract ends 30 September.”",
+     "hold_ms": 120,
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 1,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.noteVersions || []).filter(v => v.on.kind === 'person' && v.on.id === 'usr-priya' && v.on.field === 'notes').map(v => v.text); })()",
+     "notes": "NEW (W17.9). MUTATES. The quoted first wording is printed only by the history; the note itself holds the second wording in a textarea, whose value is not card text. eval: two versions stored."
+    },
+    {
+     "id": "users.r3.custom.edit",
+     "name": "A custom field on a person: set Cost center and read it back",
+     "kind": "edit",
+     "start": "#/users",
+     "path": [
+      "Priya Raman",
+      "Edit details",
+      "select:CC-300 Product",
+      "Done"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_card_text": "cc-300 product",
+     "expect_absent": {
+      "within": "[data-relayhq-custom-field=\"cost_center\"]",
+      "text": "cc-100 operations"
+     },
+     "hold_ms": 120,
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 1,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const p = [...(st.directory || []), ...(st.contacts || [])].find(x => x.id === 'usr-priya'); return p && p.custom; })()",
+     "notes": "NEW (W17.12). MUTATES. Cost center is placed on people in Who they are. Priya is entered by hand, so it edits here. The absent check proves the value is text, not an open select (whose options would all be card text). eval: person.custom in the store."
+    },
+    {
+     "id": "users.r3.f5.sync-fills",
+     "name": "Sync now fills a custom field from the directory: the joiner arrives with Cost center",
+     "kind": "record",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "Aisha Rahman",
+      "Open full profile"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_card_text": "cc-300 product",
+     "hold_ms": 120,
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 1,
+     "expect_hash": "#/users/sync?card=person:usr-aisha",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const p = [...(st.directory || []), ...(st.contacts || [])].find(x => x.id === 'usr-aisha'); return p && p.custom; })()",
+     "notes": "NEW (W17.12 F5). MUTATES. The sample directory sends enterprise.costCenter, mapped to the custom field Cost center; the sync writes it under its canonical name, cost_center. eval: person.custom in the store."
+    },
+    {
+     "id": "users.r3.f5.locked",
+     "name": "A custom field the directory owns is read-only on the card, and says why",
+     "kind": "facet",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Emma Williams",
+      "Open full profile",
+      "Edit details"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_card_text": "cc-100 operations",
+     "expect_absent": [
+      {
+       "within": "[data-relayhq-custom-field=\"cost_center\"]",
+       "text": "change cost center"
+      },
+      {
+       "within": "[data-relayhq-custom-field=\"cost_center\"]",
+       "text": "cc-200 sales"
+      }
+     ],
+     "hold_ms": 120,
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 1,
+     "eval": "(() => { const f = document.querySelector('[role=dialog] [data-relayhq-custom-field=cost_center]'); return f ? f.innerText.replace(/\\s+/g, ' ') + ' | lock: ' + ((f.querySelector('[aria-label^=\"Managed by\"]') || {}).getAttribute ? f.querySelector('[aria-label^=\"Managed by\"]').getAttribute('aria-label') : 'none') : 'no field'; })()",
+     "notes": "NEW (W17.12 F5). Emma is synced from Northwind directory, which owns Cost center. Even with the card in edit mode the field offers no control (no option of the select is in the card) and no press-to-change button. eval: the field's text and its lock label."
+    },
+    {
+     "id": "users.r3.f5.owner-unlocks",
+     "name": "Handing Cost center to RelayHQ on the mapping makes it editable on a synced person's card",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Edit SCIM",
+      "aria:Cost center: RelayHQ keeps it",
+      "Emma Williams",
+      "Open full profile",
+      "aria:Change Cost center",
+      "select:CC-200 Sales"
+     ],
+     "clicks": 8,
+     "lands_in": "card",
+     "expect_card_text": "cc-200 sales",
+     "expect_absent": {
+      "within": "[data-relayhq-custom-field=\"cost_center\"]",
+      "text": "cc-100 operations"
+     },
+     "hold_ms": 120,
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 1,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const p = [...(st.directory || []), ...(st.contacts || [])].find(x => x.id === 'usr-emma'); return p && p.custom; })()",
+     "notes": "NEW (W17.12 F5). MUTATES. The same owner switch the built-in rows have. With the directory owning it there is no Change Cost center control (users.r3.f5.locked), so this path breaks at that step without the switch. eval: the new value stored on Emma."
+    },
+    {
+     "id": "users.r3.company.custom",
+     "name": "Multi-company layer: a company's Customer tier edits in place on its card",
+     "kind": "edit",
+     "start": "?mc=1#/companies/org-parkway",
+     "path": [
+      "aria:Change Customer tier",
+      "select:Premium"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_card_text": "premium",
+     "expect_absent": {
+      "within": "[data-relayhq-custom-field=\"customer_tier\"]",
+      "text": "standard"
+     },
+     "hold_ms": 120,
+     "probe": true,
+     "evidence": "src/views/Companies.jsx",
+     "expect_dialogs": 1,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const o = (st.organizations || []).find(x => x.id === 'org-parkway'); return o && o.custom; })()",
+     "notes": "NEW (W17.12). MUTATES. ?mc=1 turns the hidden layer on; the company card is opened by Companies' own route, not the card registry (W16.4). Parkway starts at Standard. eval: organization.custom in the store."
+    },
+    {
+     "id": "users.r3.company.comment",
+     "name": "Multi-company layer: post a comment on a company and see it signed",
+     "kind": "edit",
+     "start": "?mc=1#/companies/org-parkway",
+     "path": [
+      "aria:Write a comment",
+      "type:Asked for a quarterly review in October.",
+      "Post comment"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_card_text": "alex rivera · aug 16, 2026",
+     "expect_absent": {
+      "within": "[data-relayhq-comment]",
+      "text": "edit"
+     },
+     "hold_ms": 120,
+     "probe": true,
+     "evidence": "src/views/Companies.jsx",
+     "expect_dialogs": 1,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.comments || []).filter(c => c.on.kind === 'company' && c.on.id === 'org-parkway').map(c => ({ by: c.authorId, body: c.body })); })()",
+     "notes": "NEW (W17.9). MUTATES. eval: the stored comment."
+    },
+    {
+     "id": "users.r3.company.marker",
+     "name": "Multi-company layer: after the sync, the company Devon Okafor manages marks him deprovisioned",
+     "kind": "record",
+     "start": "?mc=1#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "Companies",
+      "Parkway Logistics"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_card_text": "deprovisioned",
+     "hold_ms": 120,
+     "probe": true,
+     "evidence": "src/views/Companies.jsx",
+     "expect_dialogs": 1,
+     "eval": "[...document.querySelectorAll('[role=dialog] [data-person-status]')].map(m => m.parentElement.innerText.replace(/\\s+/g, ' ')).join(' | ')",
+     "notes": "NEW (W17.2). MUTATES. Devon is Parkway Logistics' account manager; nothing else on that card says deprovisioned."
+    },
+    {
+     "id": "users.r3.company.picker",
+     "name": "Multi-company layer: after the sync, a new company's account manager picker does not offer Devon Okafor",
+     "kind": "action",
+     "start": "?mc=1#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "Companies",
+      "Add a company"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_card_text": "account manager",
+     "expect_absent": {
+      "within": "select[aria-label=\"Account manager\"]",
+      "text": "devon okafor"
+     },
+     "hold_ms": 120,
+     "probe": true,
+     "evidence": "src/views/Companies.jsx",
+     "expect_dialogs": 1,
+     "notes": "NEW (W17.2). MUTATES."
+    },
+    {
+     "id": "users.r3.proposal.marker",
+     "name": "Multi-company layer: after the sync, the proposal Devon Okafor owns marks him deprovisioned",
+     "kind": "record",
+     "start": "?mc=1#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "Proposals",
+      "PRO-1004"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_card_text": "deprovisioned",
+     "hold_ms": 120,
+     "probe": true,
+     "evidence": "src/views/Proposals.jsx",
+     "expect_dialogs": 1,
+     "eval": "[...document.querySelectorAll('[role=dialog] [data-person-status]')].map(m => m.parentElement.innerText.replace(/\\s+/g, ' ')).join(' | ')",
+     "notes": "NEW (W17.2). MUTATES. PRO-1004 (Parkway, declined) is owned by Devon; its Facts block marks him."
+    },
+    {
+     "id": "users.r3.proposal.comment",
+     "name": "Multi-company layer: post a comment on a proposal and see it signed",
+     "kind": "edit",
+     "start": "?mc=1#/proposals/pro-1004",
+     "path": [
+      "aria:Write a comment",
+      "type:Bea asked us to come back in November.",
+      "Post comment"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_card_text": "alex rivera · aug 16, 2026",
+     "expect_absent": {
+      "within": "[data-relayhq-comment]",
+      "text": "edit"
+     },
+     "hold_ms": 120,
+     "probe": true,
+     "evidence": "src/views/Proposals.jsx",
+     "expect_dialogs": 1,
+     "notes": "NEW (W17.9). MUTATES."
     }
    ]
   }
