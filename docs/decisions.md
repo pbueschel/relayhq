@@ -534,3 +534,20 @@ quoted as written.
     while the field is empty. It never stops a requester on the portal.
   - American English applies to everything a user reads: the app, the portal, the landing page,
     the sample data. Store keys and code identifiers are not renamed.
+
+## 2026-12-05 — A custom field has two names: a canonical name and a display name
+- **Source:** relayed to the lead by the `r3-fields` agent, which reports Phil said it in that
+  agent's own conversation on 12-05; the lead did not see the exchange. As relayed: *"Maybe we do
+  two field names. One being canonical name with a suggestion of blade_form_field and then display
+  name."* Told to Phil in chat the same day so he can correct the record.
+- **Built** on `r3/fields` at `20086a1`: the canonical name is the field's `key`, suggested as
+  `<sidebar item>_<card kind>_<display name>` (for example `workspace_ticket_data_owner`), editable
+  by an Administrator until a record holds a value under it, unique across the instance including
+  archived fields, lower-case letters, digits and underscores only. The display name is what the
+  card shows; it may repeat across kinds of record but never twice on one kind of card.
+- **Why:** two fields that mean different things on different records can share a label (a
+  "Priority" on tickets and another on units) and still be told apart and reported separately.
+- **Rejected:** display names unique across the whole instance — the lead's brief, not Phil's
+  wish (`ab87b4a`). The three seeded keys (`cost_center`, `business_criticality`, `customer_tier`)
+  keep their short form because each is shared across several kinds, so no single prefix fits
+  (the agent's choice).
