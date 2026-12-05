@@ -11,7 +11,8 @@
  * change it here in the same commit.
  *
  * A workflow is a canvas (a granted exception to the record rule), not a card,
- * so only a run is described here.
+ * so only a run is described here. A run carries no custom field this round
+ * (W17.12). Made true to RunCard by m-rules on 2026-12-05.
  */
 
 const f = (label, editable = false) => ({ label, editable });
@@ -20,6 +21,7 @@ export const SECTIONS = {
   run: [
     { id: 'strip', label: 'Where it stands', fields: [f('Status'), f('Mode'), f('Steps ran'), f('Items'), f('Started by'), f('Acted on'), f('Workflow')] },
     { id: 'why-stopped', label: 'Why it stopped', fields: [f('Failed at'), f('Waiting at')] },
-    { id: 'steps', label: 'Steps', fields: [f('Step'), f('Status'), f('Branch taken'), f('Records'), f('Input'), f('Output'), f('Duration')] },
+    { id: 'steps', label: 'Steps', fields: [f('Step'), f('Status'), f('Branch taken'), f('Records'), f('People skipped'), f('Input'), f('Output'), f('Duration')] },
+    { id: 'comments', label: 'Comments', fields: [f('Comments', true)] },
   ],
 };

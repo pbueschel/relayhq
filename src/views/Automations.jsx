@@ -25,6 +25,10 @@ import {
   FIELDS, FIELD_BY_ID, OPERATORS, ALL_OPERATORS, operatorsFor, fieldLabel,
   isNullary, evaluate, summarize, readPath, defaultRowFor, emptyGroup, countRows,
 } from '@/lib/conditions.js';
+import { isActive, offerable, statusLabel } from '@/lib/people.js';
+import { PersonLink } from '@/components/PersonLink.jsx';
+import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
+import { CommentThread } from '@/components/CommentThread.jsx';
 
 /**
  * AUTOMATIONS — the workflow canvas.
@@ -153,7 +157,7 @@ const NODE_TYPES = {
   },
   'trigger.assetRenewalDue': {
     label: 'Asset Renewal Due', category: 'trigger', icon: CalendarClock, hue: 'cyan',
-    blurb: 'A licence, contract or warranty is approaching its renewal date',
+    blurb: 'A license, contract or warranty is approaching its renewal date',
     outputs: () => MAIN_OUT,
     describe: (n) => `${n.config?.days ?? 30} days before renewal · ${n.config?.kind || 'any asset'}`,
     fields: [
@@ -345,7 +349,7 @@ const NODE_TYPES = {
       { key: 'dueDays', label: 'Due in (days)', type: 'number' },
       { key: 'priority', label: 'Priority', type: 'select', options: ['urgent', 'high', 'medium', 'low'] },
     ],
-    output: (n, ctx) => ({ task: { title: resolveExpr(n.config?.title, ctx) || 'Untitled task', queueId: n.config?.queueId || Q.GENERAL, dueInDays: n.config?.dueDays ?? 7 } }),
+    output: (n, ctx) => ({ task: { title: resolveExpr(n.config?.title, ctx) || 'Untitled task', queueId: n.config?.queueId || Q.GENERAL, assigneeId: n.config?.assigneeId || null, dueInDays: n.config?.dueDays ?? 7 } }),
   },
   'action.updateAsset': {
     label: 'Update Asset', category: 'action', icon: Monitor, hue: 'cyan',
@@ -361,7 +365,7 @@ const NODE_TYPES = {
   },
   'action.enrollCourse': {
     label: 'Enroll In Course', category: 'action', icon: GraduationCap, hue: 'indigo',
-    blurb: 'Enrols a person in a course or a whole curriculum',
+    blurb: 'Enrolls a person in a course or a whole curriculum',
     outputs: () => MAIN_OUT,
     describe: (n, L) => `${L.course(n.config?.courseId)} · due in ${n.config?.dueDays ?? 14}d`,
     fields: [
@@ -438,7 +442,7 @@ const NODE_TYPES = {
     describe: (n) => String(n.config?.text || '').slice(0, 60),
     fields: [
       { key: 'text', label: 'Note', type: 'textarea' },
-      { key: 'hue', label: 'Colour', type: 'select', options: ['amber', 'violet', 'indigo', 'rose', 'lime', 'red', 'sky'] },
+      { key: 'hue', label: 'Color', type: 'select', options: ['amber', 'violet', 'indigo', 'rose', 'lime', 'red', 'sky'] },
     ],
     output: () => ({}),
   },
@@ -691,6 +695,12 @@ function capturePointer(el, pointerId) {
  * Never to "undefined".
  * ==================================================================== */
 
+/** A person's name, with the status in words when they are not active — "Devon Okafor (deprovisioned)". */
+function personLabel(p) {
+  const status = statusLabel(p);
+  return `${p.name || p.id}${status ? ` (${status.toLowerCase()})` : ''}`;
+}
+
 function buildLookup(data) {
   const name = (list, id, fallback) => {
     if (!id) return fallback;
@@ -699,14 +709,22 @@ function buildLookup(data) {
   };
   return {
     queue: (id) => name(data.queues, id, 'General (fallback)'),
-    person: (id) => name(data.directory, id, 'Unassigned'),
+    person: (id) => {
+      if (!id) return 'Unassigned';
+      const hit = (data.directory || []).find(p => p && p.id === id);
+      return hit ? personLabel(hit) : id;
+    },
     policy: (id) => name(data.policies, id, 'No policy set'),
     course: (id) => name(data.courses, id, 'No course set'),
     curriculum: (id) => name(data.curricula, id, 'No curriculum set'),
     subform: (id) => name(data.subforms, id, 'Any form'),
-    options: (from) => {
+    /* `keep` is the id already stored: for people, only the active are offered
+     * for a NEW choice, and the stored one stays, labelled with its status (W17.2). */
+    options: (from, keep) => {
+      if (from === 'people') {
+        return offerable(data.directory, [keep]).map(p => ({ value: p.id, label: personLabel(p) }));
+      }
       const list = from === 'queues' ? data.queues
-        : from === 'people' ? data.directory
         : from === 'policies' ? data.policies
         : from === 'courses' ? data.courses
         : from === 'curricula' ? data.curricula
@@ -734,7 +752,7 @@ function describeNode(node, lookup) {
  * record with a card of its own, so wherever this module prints one it prints a
  * link that opens the card over the page you are on. The module used to have no
  * outbound edge at all: every name was a value in a select or a word in a
- * sentence. People stay text — a person has no card.
+ * sentence. A person named in a select or on a node stays text (with their status in words when they are not active); a person a run skipped is a PersonLink on the run card.
  * ==================================================================== */
 
 /** Which card a `ref` field's pick list opens. `people` is absent on purpose. */
@@ -843,7 +861,34 @@ function hashMs(id) {
  * disabled), `waiting` (it ran and is held), or `pending` (not reached, because
  * something upstream is waiting).
  */
-function planRun(automation, startId) {
+/** The node types whose `assigneeId` hands work to a person, and where their output carries it. */
+const ASSIGNING = { 'action.assignQueue': 'ticket', 'action.createTask': 'task' };
+
+/**
+ * NOTHING IS ASSIGNED TO A LEAVER (W17.3). A step that would assign a person
+ * who is not active assigns nobody: the output's assignee is emptied, and the
+ * step records who was skipped and why, so the run says so in words.
+ * Returns `{ output, notAssigned }` — `notAssigned` is empty when nobody was.
+ */
+function skipLeaver(node, output, directory) {
+  const slot = ASSIGNING[node.type];
+  const id = node.config?.assigneeId;
+  if (!slot || !id || !directory) return { output, notAssigned: [] };
+  const person = directory.find(p => p.id === id);
+  if (!person || isActive(person)) return { output, notAssigned: [] };
+  const status = person.status;
+  return {
+    output: { ...output, [slot]: { ...(output?.[slot] || {}), assigneeId: null } },
+    notAssigned: [{ personId: id, name: person.name || id, status }],
+  };
+}
+
+/** "Devon Okafor was skipped: deprovisioned" — one person a step left out, and why. */
+function skippedSentence(x) {
+  return `${x.name} was skipped: ${(statusLabel({ status: x.status }) || 'not active').toLowerCase()}`;
+}
+
+function planRun(automation, startId, directory = null) {
   const all = (automation?.nodes || []).filter(n => n.type !== 'util.sticky');
   const byId = new Map(all.map(n => [n.id, n]));
   const conns = automation?.connections || [];
@@ -959,6 +1004,8 @@ function planRun(automation, startId) {
     } catch {
       output = {};
     }
+    const skip = skipLeaver(node, output, directory);
+    output = skip.output;
 
     steps.push({
       ...base,
@@ -968,6 +1015,10 @@ function planRun(automation, startId) {
       branch,
       error: failed ? (demo.error || 'The node returned an error.') : undefined,
       output: failed ? { error: demo.error || 'Request failed' } : output,
+      ...(skip.notAssigned.length && !failed ? {
+        notAssigned: skip.notAssigned,
+        note: `${skip.notAssigned.map(skippedSentence).join('; ')}. This step assigned nobody.`,
+      } : {}),
     });
 
     if (failed) { stopped = true; continue; }
@@ -1710,7 +1761,7 @@ function AutomationEditor({ automation, runs, lookup }) {
   /* --- running --- */
 
   const startRun = useCallback((fromNodeId) => {
-    const plan = planRun({ ...automation, nodes, connections }, fromNodeId);
+    const plan = planRun({ ...automation, nodes, connections }, fromNodeId, getState().directory || EMPTY);
     if (!plan.ok) {
       setRun({ id: nextRunId(runs), error: plan.reason, steps: [], cursor: 0, playing: false, startedAt: nowISO(), partial: false });
       setLogOpen(true);
@@ -1754,7 +1805,7 @@ function AutomationEditor({ automation, runs, lookup }) {
         records: recordsOfSample(automation.sample),
         steps: run.steps.map(s => ({
           nodeId: s.nodeId, name: s.name, type: s.type, status: s.status, ms: s.ms, items: s.items,
-          branch: s.branch || undefined, error: s.error, note: s.note,
+          branch: s.branch || undefined, error: s.error, note: s.note, notAssigned: s.notAssigned,
           input: s.input, output: s.output || undefined, refs: s.refs,
         })),
       };
@@ -2688,7 +2739,7 @@ function ConfigField({ spec, value, lookup, onChange }) {
   }
 
   if (spec.type === 'ref') {
-    const options = lookup.options(spec.from);
+    const options = lookup.options(spec.from, value);
     const kind = REF_KIND[spec.from];
     return (
       <Field label={spec.label} hint={options.length === 0 ? 'Nothing to pick from yet.' : spec.hint}>
@@ -3394,6 +3445,15 @@ export function RunCard({ id, onClose }) {
           </div>
         ))}
       </div>
+
+      {/* ---------- 4 · COMMENTS — last in the scroll (W17.9) ---------- */}
+      <div className={cx('px-5 py-4 space-y-3 border-t', t.border)}>
+        <div className="flex items-center gap-2">
+          <GroupLabel>Comments</GroupLabel>
+          <Divider className="flex-1" />
+        </div>
+        <CommentThread kind="run" id={run.id} accent="sky" />
+      </div>
     </Modal>
   );
 }
@@ -3452,7 +3512,21 @@ function RunStep({ step, index, approval, type }) {
       {step.error && (
         <Banner accent="red" icon={AlertCircle} className="mt-2">{step.error}</Banner>
       )}
-      {!step.error && step.note && (
+      {!step.error && (step.notAssigned || EMPTY).length > 0 ? (
+        /* A person this step would have assigned had left: said in words, each
+           name a link, with the status beside it (W17.3). */
+        <Banner accent="amber" icon={AlertCircle} className="mt-2">
+          {step.notAssigned.map(x => (
+            <span key={x.personId} className="flex items-center gap-1.5 flex-wrap" data-not-assigned>
+              <span>
+                <PersonLink id={x.personId} name={x.name} className="font-medium" /> was skipped:{' '}
+                {(statusLabel({ status: x.status }) || 'not active').toLowerCase()}. This step assigned nobody.
+              </span>
+              <PersonStatusMark id={x.personId} />
+            </span>
+          ))}
+        </Banner>
+      ) : !step.error && step.note && (
         <p className={cx('text-xs mt-2 pl-[1.625rem]', t.textSecondary)}>{step.note}</p>
       )}
 

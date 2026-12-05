@@ -244,7 +244,7 @@
      "kind": "link",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Schedule — Monday 07:00 CT",
       "Creative Cloud All Apps"
      ],
@@ -300,7 +300,7 @@
      "kind": "page",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts"
+      "License and contract renewal alerts"
      ],
      "clicks": 1,
      "lands_in": "canvas",
@@ -315,7 +315,7 @@
      "kind": "view",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "All workflows"
      ],
      "clicks": 2,
@@ -331,7 +331,7 @@
      "kind": "view",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts"
+      "License and contract renewal alerts"
      ],
      "clicks": 1,
      "lands_in": "canvas",
@@ -346,7 +346,7 @@
      "kind": "record",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Schedule — Monday 07:00 CT"
      ],
      "clicks": 2,
@@ -362,7 +362,7 @@
      "kind": "facet",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "This run"
      ],
      "clicks": 2,
@@ -378,7 +378,7 @@
      "kind": "facet",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Open renewal review"
      ],
      "clicks": 2,
@@ -394,7 +394,7 @@
      "kind": "link",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Open renewal review",
       "Open Procurement"
      ],
@@ -433,7 +433,7 @@
      "start": "#/automations",
      "path": [
       "New hire onboarding",
-      "Enrol in role curriculum",
+      "Enroll in role curriculum",
       "Open Support Foundations"
      ],
      "clicks": 3,
@@ -470,7 +470,7 @@
      "kind": "facet",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Open renewal review"
      ],
      "clicks": 2,
@@ -485,7 +485,7 @@
      "kind": "facet",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Renewal due within 60 days"
      ],
      "clicks": 2,
@@ -515,7 +515,7 @@
      "kind": "edit",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "60 days is the notice period"
      ],
      "clicks": 2,
@@ -530,7 +530,7 @@
      "kind": "view",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "aria:Reset to 100%"
      ],
      "clicks": 2,
@@ -545,7 +545,7 @@
      "kind": "action",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Test workflow"
      ],
      "clicks": 2,
@@ -560,7 +560,7 @@
      "kind": "child",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Test workflow",
       "Open renewal review"
      ],
@@ -576,7 +576,7 @@
      "kind": "action",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Open renewal review",
       "Run from here"
      ],
@@ -593,7 +593,7 @@
      "kind": "action",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Test workflow",
       "Open this run"
      ],
@@ -641,7 +641,7 @@
      "kind": "create",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Add node"
      ],
      "clicks": 2,
@@ -657,7 +657,7 @@
      "kind": "create",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Add node",
       "Send Notification"
      ],
@@ -673,7 +673,7 @@
      "kind": "create",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "aria:Add node after"
      ],
      "clicks": 2,
@@ -738,7 +738,7 @@
      "kind": "action",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Active"
      ],
      "clicks": 2,
@@ -754,7 +754,7 @@
      "kind": "action",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "aria:Workflow actions"
      ],
      "clicks": 2,
@@ -769,7 +769,7 @@
      "kind": "action",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "aria:Workflow actions",
       "Duplicate workflow"
      ],
@@ -785,10 +785,10 @@
      "kind": "action",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "aria:Workflow actions",
       "Delete workflow",
-      "type:Licence and contract renewal alerts",
+      "type:License and contract renewal alerts",
       "Delete workflow"
      ],
      "clicks": 4,
@@ -807,7 +807,7 @@
      "kind": "action",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Open renewal review",
       "Delete"
      ],
@@ -825,7 +825,7 @@
      "kind": "action",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Open renewal review",
       "Delete",
       "Undo delete"
@@ -844,7 +844,7 @@
      "kind": "action",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "aria:Drag to connect"
      ],
      "clicks": 2,
@@ -862,7 +862,7 @@
      "kind": "action",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "<connector line: no text, no label>",
       "aria:Delete connection"
      ],
@@ -882,7 +882,7 @@
      "start": "#/assets",
      "path": [
       "key:Meta+k",
-      "type:Licence and contract renewal alerts",
+      "type:License and contract renewal alerts",
       "key:Enter"
      ],
      "clicks": 0,
@@ -920,6 +920,68 @@
      "expect_text": "That workflow is not here",
      "requires": [],
      "probe": true
+    },
+    {
+     "id": "automations.leaver.run-skipped",
+     "name": "A step that would assign a leaver skips him and the run says so: after Identity sync deprovisions Devon Okafor, the onboarding test run's support task reads \"Devon Okafor was skipped: deprovisioned\" (W17.3)",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "nav:Automations",
+      "New hire onboarding",
+      "Test workflow",
+      "Open this run"
+     ],
+     "clicks": 6,
+     "lands_in": "card",
+     "expect_card_text": "Devon Okafor was skipped: deprovisioned. This step assigned nobody.",
+     "hold_ms": 120,
+     "probe": true,
+     "evidence": "src/views/Automations.jsx",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.automationRuns || []).filter(r => r.mode === 'manual' && r.automationId === 'auto-onboarding').flatMap(r => r.steps.filter(s => s.notAssigned).map(s => ({ step: s.name, notAssigned: s.notAssigned, task: s.output && s.output.task }))); })()",
+     "notes": "NEW (W17.3). MUTATES. The sample's hire is in Support, so the run takes the branch whose task is assigned to Devon Okafor. Without the change the step ran and assigned him. eval: the saved run's step, its notAssigned record and its output task with assigneeId null."
+    },
+    {
+     "id": "automations.leaver.marker",
+     "name": "A leaver a step still names is marked on the canvas: the support task's node reads \"Devon Okafor (deprovisioned)\" (W17.2)",
+     "kind": "facet",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "nav:Automations",
+      "New hire onboarding"
+     ],
+     "clicks": 4,
+     "lands_in": "canvas",
+     "expect_text": "Devon Okafor (deprovisioned)",
+     "hold_ms": 120,
+     "probe": true,
+     "evidence": "src/views/Automations.jsx",
+     "eval": "location.hash",
+     "notes": "NEW (W17.2). MUTATES. The canvas is not a card and a native option cannot hold a component, so the status is in the words: the node's line and the stored choice in its Assign to select."
+    },
+    {
+     "id": "automations.comment.post",
+     "name": "Post a comment on a run and see it signed and dated",
+     "kind": "edit",
+     "start": "#/automations",
+     "path": [
+      "TKT-4805 created",
+      "aria:Write a comment",
+      "type:Lisa confirmed the assignment by hand.",
+      "Post comment"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Lisa confirmed the assignment by hand.",
+     "expect_card_text": "alex rivera · aug 16, 2026",
+     "hold_ms": 120,
+     "probe": true,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.comments || []).filter(c => c.on.kind === 'run').map(c => ({ on: c.on.id, by: c.authorId, body: c.body })); })()",
+     "notes": "NEW (W17.9). MUTATES. The run card's thread, last in its scroll. eval: the stored comment."
     }
    ]
   }

@@ -161,7 +161,7 @@ const TRIAGE = {
 const ONBOARDING = {
   id: AUTO.ONBOARDING,
   name: 'New hire onboarding',
-  description: 'New Hire form → hiring-manager approval → department-specific provisioning tasks, facilities and payroll in parallel, then automatic enrolment in the role curriculum with a 14-day due date.',
+  description: 'New Hire form → hiring-manager approval → department-specific provisioning tasks, facilities and payroll in parallel, then automatic enrollment in the role curriculum with a 14-day due date.',
   active: true,
   ownerId: USR.PATTI,
   audience: 'internal',
@@ -186,7 +186,7 @@ const ONBOARDING = {
       x: 40, y: 100, w: 300, h: 112,
       config: {
         hue: 'violet',
-        text: 'Approval is blocking on purpose. Nothing is provisioned and no licence is bought until the hiring manager has said yes.',
+        text: 'Approval is blocking on purpose. Nothing is provisioned and no license is bought until the hiring manager has said yes.',
       },
     },
     {
@@ -196,7 +196,7 @@ const ONBOARDING = {
       x: 1440, y: 130, w: 280, h: 96,
       config: {
         hue: 'indigo',
-        text: 'Enrolment is the training platform doing service management’s job: day one, the curriculum is already waiting.',
+        text: 'Enrollment is the training platform doing service management’s job: day one, the curriculum is already waiting.',
       },
     },
     {
@@ -276,7 +276,7 @@ const ONBOARDING = {
       type: 'action.createTask',
       name: 'Welcome pack and payroll',
       x: 1180, y: 540,
-      config: { title: 'Welcome pack, payroll and benefits enrolment for {{ $json.hire.name }}', queueId: Q.PEOPLE, assigneeId: USR.PATTI, dueDays: 3, priority: 'high' },
+      config: { title: 'Welcome pack, payroll and benefits enrollment for {{ $json.hire.name }}', queueId: Q.PEOPLE, assigneeId: USR.PATTI, dueDays: 3, priority: 'high' },
       demo: { ms: 146 },
     },
     {
@@ -290,7 +290,7 @@ const ONBOARDING = {
     {
       id: 'onb-course',
       type: 'action.enrollCourse',
-      name: 'Enrol in role curriculum',
+      name: 'Enroll in role curriculum',
       x: 1720, y: 400,
       config: { courseId: CRS.SUPPORT_FOUNDATIONS, curriculumId: CUR.SUPPORT_AGENT, dueDays: 14, notify: true },
       demo: { ms: 288 },
@@ -321,8 +321,8 @@ const ONBOARDING = {
 
 const RENEWAL_ALERT = {
   id: AUTO.RENEWAL_ALERT,
-  name: 'Licence and contract renewal alerts',
-  description: 'Every Monday morning, finds software licences and contracts renewing inside 60 days, opens a procurement review per asset, emails the owner, and posts a digest of the week’s renewals.',
+  name: 'License and contract renewal alerts',
+  description: 'Every Monday morning, finds software licenses and contracts renewing inside 60 days, opens a procurement review per asset, emails the owner, and posts a digest of the week’s renewals.',
   active: true,
   ownerId: USR.JAMES,
   audience: 'internal',
@@ -576,7 +576,7 @@ const BREACH_ESCALATE = {
       x: 40, y: 90, w: 300, h: 104,
       config: {
         hue: 'red',
-        text: 'The sweep is idempotent — a ticket already labelled escalated is filtered out, so a long breach does not page every 15 minutes.',
+        text: 'The sweep is idempotent — a ticket already labeled escalated is filtered out, so a long breach does not page every 15 minutes.',
       },
     },
     {
@@ -632,7 +632,7 @@ const BREACH_ESCALATE = {
       type: 'action.startApproval',
       name: 'Out-of-hours override',
       x: 850, y: 380,
-      config: { policyId: POL.EMERGENCY_CHANGE, waitForDecision: false, dueDays: 1, note: 'Authorise an out-of-hours engineering callout for this breach.' },
+      config: { policyId: POL.EMERGENCY_CHANGE, waitForDecision: false, dueDays: 1, note: 'Authorize an out-of-hours engineering callout for this breach.' },
       demo: { items: 3, ms: 522 },
     },
     {
@@ -1058,7 +1058,7 @@ export const AUTOMATION_RUNS = [
     ['onb-approval', 'success', 640, 1, { approval: { policy: 'New hire onboarding', decision: 'approved' } }],
     ['onb-switch', 'success', 22, 1, { routedOn: 'requester.department', value: 'Support' }, { branch: 'support' }],
     ['onb-support', 'success', 138, 1, { task: { title: 'Build support workstation + Storefront sandbox for Sam Whitfield', queue: 'IT Support', assignee: 'Devon Okafor', dueInDays: 5, priority: 'high' } }],
-    ['onb-people', 'success', 146, 1, { task: { title: 'Welcome pack, payroll and benefits enrolment for Sam Whitfield', queue: 'People Ops', assignee: 'Patricia Davis', dueInDays: 3, priority: 'high' } }],
+    ['onb-people', 'success', 146, 1, { task: { title: 'Welcome pack, payroll and benefits enrollment for Sam Whitfield', queue: 'People Ops', assignee: 'Patricia Davis', dueInDays: 3, priority: 'high' } }],
     ['onb-facilities', 'success', 152, 1, { task: { title: 'Desk, badge and parking at Austin', queue: 'Facilities', assignee: 'Linda Martinez', dueInDays: 7, priority: 'medium' } }],
     ['onb-merge', 'success', 12, 2, { merged: 2, mode: 'append' }],
     ['onb-course', 'success', 288, 1, { enrollment: { learner: 'Sam Whitfield', curriculum: 'Support Agent', courses: 5, status: 'enrolled' } }],
