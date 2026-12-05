@@ -2212,6 +2212,30 @@
      "path": [
       "Identity sync",
       "Emma Williams",
+      "Open full profile"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_card_text": "managed by northwind directory",
+     "expect_absent": {
+      "within": "[data-relayhq-custom-field=\"cost_center\"]",
+      "text": "change cost center"
+     },
+     "hold_ms": 120,
+     "probe": true,
+     "evidence": "src/views/Users.jsx",
+     "expect_dialogs": 1,
+     "eval": "(() => { const f = document.querySelector('[role=dialog] [data-relayhq-custom-field=cost_center]'); return f ? f.innerText.replace(/\\s+/g, ' ') : 'no field'; })()",
+     "notes": "NEW (W17.12 F5). Emma is synced from Northwind directory, which owns Cost center. Read mode: a built-in locked fact shows only a lock icon, so the reason sentence in the card is the custom field's own; and there is no press-to-change button. eval: the field's text (value, then the reason)."
+    },
+    {
+     "id": "users.r3.f5.locked-editing",
+     "name": "…and stays read-only with the card in edit mode",
+     "kind": "facet",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Emma Williams",
       "Open full profile",
       "Edit details"
      ],
@@ -2221,19 +2245,19 @@
      "expect_absent": [
       {
        "within": "[data-relayhq-custom-field=\"cost_center\"]",
-       "text": "change cost center"
+       "text": "cc-200 sales"
       },
       {
        "within": "[data-relayhq-custom-field=\"cost_center\"]",
-       "text": "cc-200 sales"
+       "text": "change cost center"
       }
      ],
      "hold_ms": 120,
      "probe": true,
      "evidence": "src/views/Users.jsx",
      "expect_dialogs": 1,
-     "eval": "(() => { const f = document.querySelector('[role=dialog] [data-relayhq-custom-field=cost_center]'); return f ? f.innerText.replace(/\\s+/g, ' ') + ' | lock: ' + ((f.querySelector('[aria-label^=\"Managed by\"]') || {}).getAttribute ? f.querySelector('[aria-label^=\"Managed by\"]').getAttribute('aria-label') : 'none') : 'no field'; })()",
-     "notes": "NEW (W17.12 F5). Emma is synced from Northwind directory, which owns Cost center. Even with the card in edit mode the field offers no control (no option of the select is in the card) and no press-to-change button. eval: the field's text and its lock label."
+     "eval": "(() => { const f = document.querySelector('[role=dialog] [data-relayhq-custom-field=cost_center]'); return f ? f.innerText.replace(/\\s+/g, ' ') + ' | select: ' + !!f.querySelector('select') : 'no field'; })()",
+     "notes": "NEW (W17.12 F5). Every custom field shows its control while the card is edited — except this one: no option of a select (CC-200 Sales) is in the field. eval: whether a select exists in it."
     },
     {
      "id": "users.r3.f5.owner-unlocks",
