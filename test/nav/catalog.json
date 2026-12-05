@@ -1,6 +1,6 @@
 {
  "cluster": "catalog",
- "note": "Phase 3 map for Products & Services (p3/catalog). Rewritten from docs/design/nav-audit/maps/catalog.json — the frozen 2026-11-27 record — for the UI as built. KINDS: 'node' is a Category, Sub-category or Item shown as the PANE BESIDE ITS TREE at #/catalog/products/<id> — the exception Phil granted, so it opens no dialog; every 'record' opens a card and leaves the path alone; 'atom' is a record opened from another record. MULTI-COMPANY: paths starting ?mc=1 run with that layer on. nav-replay computes their start section as 'home', so its leftModule flag is true for every one of them and means nothing there; a client company's item is three clicks from the operator's landing because the company switch is two of them. CROSS-MODULE CARDS: knowledge, form, asset, queue, policy, company and person cards belong to other modules, so those paths assert the address and the dialog in `eval`, not a string from the card. ROUND TWO (playbook §9): the three catalog.*person* paths press a person's name. There is no save-a-note and no close-without-saving path because this module has no notes, comments or reasons field — its free text is names and descriptions, which are properties.",
+ "note": "Phase 3 map for Products & Services (p3/catalog). Rewritten from docs/design/nav-audit/maps/catalog.json — the frozen 2026-11-27 record — for the UI as built. KINDS: 'node' is a Category, Sub-category or Item shown as the PANE BESIDE ITS TREE at #/catalog/products/<id> — the exception Phil granted, so it opens no dialog; every 'record' opens a card and leaves the path alone; 'atom' is a record opened from another record. MULTI-COMPANY: paths starting ?mc=1 run with that layer on. nav-replay computes their start section as 'home', so its leftModule flag is true for every one of them and means nothing there; a client company's item is three clicks from the operator's landing because the company switch is two of them. CROSS-MODULE CARDS: knowledge, form, asset, queue, policy, company and person cards belong to other modules, so those paths assert the address and the dialog in `eval`, not a string from the card. ROUND TWO (playbook §9): the three catalog.*person* paths press a person's name. There is no save-a-note and no close-without-saving path because this module has no notes or reasons field — its free text is names and descriptions, which are properties. ROUND THREE (W17.9): both cards end with a comment thread; servicecatalog.comment.* and catalog.card.item.comment.post prove it.",
  "modules": [
   {
    "module": "catalog",
@@ -1367,6 +1367,104 @@
      "probe": true,
      "notes": "ServiceItemCard, read-first. Was an edit form ('What it is'). ?card=serviceitem:svc-new-laptop.",
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })"
+    },
+    {
+     "id": "servicecatalog.comment.post",
+     "name": "Post a comment on a service item and see it signed and dated",
+     "kind": "edit",
+     "start": "#/catalog/services",
+     "path": [
+      "New laptop",
+      "aria:Write a comment",
+      "type:Ordered for the new starter in Austin; the 14-inch model.",
+      "Post comment"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "Ordered for the new starter in Austin; the 14-inch model.",
+     "expect_card_text": "alex rivera · aug 16, 2026",
+     "hold_ms": 120,
+     "requires": [
+      "scroll",
+      "typing"
+     ],
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.comments || []).filter(c => c.on.kind === 'serviceitem' && c.on.id === 'svc-new-laptop').map(c => ({ by: c.authorId, body: c.body, removedBy: c.removedBy })); })()",
+     "probe": true,
+     "notes": "NEW (W17.9, m-catalog). MUTATES. The thread is last in the card's scroll. No comment is seeded, so the signature exists only if the post landed. eval: the stored comment."
+    },
+    {
+     "id": "servicecatalog.comment.no-edit",
+     "name": "A posted comment on a service item offers no way to edit it",
+     "kind": "facet",
+     "start": "#/catalog/services",
+     "path": [
+      "New laptop",
+      "aria:Write a comment",
+      "type:Ordered for the new starter in Austin; the 14-inch model.",
+      "Post comment"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_card_text": "alex rivera · aug 16, 2026",
+     "expect_absent": {
+      "within": "[data-relayhq-comment]",
+      "text": "edit"
+     },
+     "hold_ms": 120,
+     "requires": [
+      "scroll",
+      "typing"
+     ],
+     "probe": true,
+     "notes": "NEW (W17.9, m-catalog). MUTATES. expect_absent fails if no comment is on the card, or if anything inside one reads or is labeled \"edit\"."
+    },
+    {
+     "id": "servicecatalog.comment.remove",
+     "name": "An Administrator removes a comment on a service item, after confirming; the entry stays and says who removed it",
+     "kind": "action",
+     "start": "#/catalog/services",
+     "path": [
+      "New laptop",
+      "aria:Write a comment",
+      "type:Ordered for the new starter in Austin; the 14-inch model.",
+      "Post comment",
+      "Remove",
+      "Remove comment"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_card_text": "removed by alex rivera, aug 16, 2026",
+     "hold_ms": 120,
+     "requires": [
+      "scroll",
+      "typing"
+     ],
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.comments || []).filter(c => c.on.kind === 'serviceitem' && c.on.id === 'svc-new-laptop').map(c => ({ by: c.authorId, body: c.body, removedBy: c.removedBy })); })()",
+     "probe": true,
+     "notes": "NEW (W17.9, m-catalog). MUTATES. The signed-in demo user is role admin. eval: body empty in the store, removedBy usr-admin."
+    },
+    {
+     "id": "catalog.card.item.comment.post",
+     "name": "Post a comment on a catalog item card and see it signed and dated",
+     "kind": "edit",
+     "start": "#/catalog/services?card=catalogitem:cat-i-crm-signin",
+     "path": [
+      "aria:Write a comment",
+      "type:Sign-in loops are back after the SSO change.",
+      "Post comment"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Sign-in loops are back after the SSO change.",
+     "expect_card_text": "alex rivera · aug 16, 2026",
+     "hold_ms": 120,
+     "requires": [
+      "scroll",
+      "typing"
+     ],
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.comments || []).filter(c => c.on.kind === 'catalogitem' && c.on.id === 'cat-i-crm-signin').map(c => ({ by: c.authorId, body: c.body, removedBy: c.removedBy })); })()",
+     "probe": true,
+     "notes": "NEW (W17.9, m-catalog). MUTATES. The catalog item card's thread, keyed catalogitem:<node id>. eval: the stored comment."
     },
     {
      "id": "servicecatalog.facet.request-form",
