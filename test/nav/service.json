@@ -1318,6 +1318,136 @@
      "expect_card_text": "Where this came from"
     },
     {
+     "id": "changes.comment.post",
+     "name": "Post a comment on a change and see it signed and dated",
+     "kind": "edit",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "aria:Write a comment",
+      "type:The pool cap was confirmed with the database team.",
+      "Post comment"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_text": "The pool cap was confirmed with the database team.",
+     "expect_card_text": "alex rivera · aug 16, 2026",
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.comments || []).filter(c => c.on.kind === 'change' && c.on.id === 'chg-1046').map(c => ({ by: c.authorId, body: c.body, removedBy: c.removedBy })); })()",
+     "probe": true,
+     "notes": "NEW (W17.9, m-service). MUTATES. No comment is seeded on a change, so the signature line exists only if the post landed. eval: the stored comment."
+    },
+    {
+     "id": "changes.comment.no-edit",
+     "name": "A posted comment on a change offers no way to edit it",
+     "kind": "facet",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "aria:Write a comment",
+      "type:The pool cap was confirmed with the database team.",
+      "Post comment"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_card_text": "alex rivera · aug 16, 2026",
+     "expect_absent": {
+      "within": "[data-relayhq-comment]",
+      "text": "edit"
+     },
+     "hold_ms": 120,
+     "probe": true,
+     "notes": "NEW (W17.9, m-service). MUTATES. expect_absent fails if no comment is on the card, or if anything inside one reads or is labeled \"edit\"."
+    },
+    {
+     "id": "changes.comment.remove",
+     "name": "An Administrator removes a comment on a change, after confirming; the entry says who removed it",
+     "kind": "action",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "aria:Write a comment",
+      "type:The pool cap was confirmed with the database team.",
+      "Post comment",
+      "Remove",
+      "Remove comment"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_card_text": "removed by alex rivera, aug 16, 2026",
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.comments || []).filter(c => c.on.kind === 'change' && c.on.id === 'chg-1046').map(c => ({ by: c.authorId, body: c.body, removedBy: c.removedBy })); })()",
+     "probe": true,
+     "notes": "NEW (W17.9, m-service). MUTATES. The signed-in demo user is role admin. eval: body is empty in the store and removedBy is usr-admin."
+    },
+    {
+     "id": "changes.note.history",
+     "name": "A planning note saved twice keeps its first wording in its history",
+     "kind": "edit",
+     "start": "#/changes",
+     "path": [
+      "CHG-1046",
+      "aria:Justification",
+      "type:Reporting queries starve checkout.",
+      "Save justification",
+      "aria:Justification",
+      "type: The pool is capped at 200.",
+      "Save justification",
+      "2 versions"
+     ],
+     "clicks": 7,
+     "lands_in": "card",
+     "expect_card_text": "“Reporting queries starve checkout.”",
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.changes || []).find(x => x.id === 'chg-1046'); return { justification: c && c.justification, versions: (st.noteVersions || []).filter(v => v.on.id === 'chg-1046' && v.on.field === 'justification').map(v => v.text) }; })()",
+     "probe": true,
+     "notes": "NEW (W17.9, m-service). MUTATES. CHG-1046's justification starts empty. The quoted first wording is printed only by the history; the field holds the second wording in a textarea (not card text), and the second version reads “Reporting queries starve checkout. The pool is capped at 200.”, without the closing quote after the first sentence."
+    },
+    {
+     "id": "changes.picker.leaver-absent",
+     "name": "After Identity sync deprovisions Devon Okafor, the implementer menu does not offer him",
+     "kind": "edit",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "nav:Changes",
+      "CHG-1046",
+      "Reassign"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_text": "The change has no implementer",
+     "expect_absent": {
+      "within": "[role=menu]",
+      "text": "devon okafor"
+     },
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const d = (st.directory || []).find(p => p.id === 'usr-devon'); const m = document.querySelector('[role=dialog] [role=menu]'); return { devon: d && d.status, offered: m ? [...m.querySelectorAll('[role=menuitem]')].length : 'no menu', named: m ? m.innerText.includes('Devon Okafor') : null }; })()",
+     "probe": true,
+     "notes": "NEW (W17.2, m-service). MUTATES (the sync). Without offerable the menu lists the whole directory, Devon included, and expect_absent fails text-present. eval: Devon's stored status and the menu's size."
+    },
+    {
+     "id": "changes.person.leaver-mark",
+     "name": "A deprovisioned holder of an affected unit is marked beside his name on the change",
+     "kind": "facet",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "nav:Changes",
+      "CHG-1048"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_text": "NW-LT-0163",
+     "expect_card_text": "devon okafor deprovisioned",
+     "hold_ms": 120,
+     "eval": "[...document.querySelectorAll('[role=dialog] [data-person-status]')].map(e => e.dataset.personStatus + ': ' + (e.parentElement ? e.parentElement.innerText.replace(/\\s+/g, ' ').slice(0, 80) : '')).join(' | ')",
+     "probe": true,
+     "notes": "NEW (W17.2, m-service). MUTATES (the sync). CHG-1048 names NW-LT-0163, a laptop Devon holds. Nothing in Changes or Problems is assigned to him in the seed; this is the one place a change names him. The phrase exists only when PersonStatusMark follows his name."
+    },
+    {
      "id": "changes.create",
      "name": "New change dialog",
      "kind": "create",
@@ -2357,6 +2487,30 @@
      "probe": true,
      "notes": "NEW. A customer contact: the address must be ?card=person:con-…, not ?card=ticket:…",
      "expect_card_text": "Where this came from"
+    },
+    {
+     "id": "problems.picker.leaver-absent",
+     "name": "After Identity sync deprovisions Devon Okafor, the problem owner menu does not offer him",
+     "kind": "edit",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "nav:Problems",
+      "PRB-202",
+      "Reassign"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_text": "Nobody owns the diagnosis",
+     "expect_absent": {
+      "within": "[role=menu]",
+      "text": "devon okafor"
+     },
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const d = (st.directory || []).find(p => p.id === 'usr-devon'); const m = document.querySelector('[role=dialog] [role=menu]'); return { devon: d && d.status, offered: m ? [...m.querySelectorAll('[role=menuitem]')].length : 'no menu', named: m ? m.innerText.includes('Devon Okafor') : null }; })()",
+     "probe": true,
+     "notes": "NEW (W17.2, m-service). MUTATES (the sync). Without offerable the menu lists the whole directory, Devon included, and expect_absent fails text-present."
     },
     {
      "id": "problems.create",
