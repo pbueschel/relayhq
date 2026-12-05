@@ -1228,9 +1228,10 @@
      "path": [
       "NW-LT-0142",
       "Mike Chen",
+      "Open full profile",
       "aria:Back to NW-LT-0142"
      ],
-     "clicks": 3,
+     "clicks": 4,
      "lands_in": "card",
      "expect_text": "movements on record",
      "requires": [],

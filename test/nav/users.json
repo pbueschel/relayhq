@@ -345,9 +345,10 @@
      "start": "#/users",
      "path": [
       "Emma Williams",
-      "Alex Rivera"
+      "Alex Rivera",
+      "Open full profile"
      ],
-     "clicks": 2,
+     "clicks": 3,
      "lands_in": "card",
      "expect_text": "This is you",
      "requires": [],
@@ -359,6 +360,23 @@
      "expect_dialogs": 1
     },
     {
+     "id": "users.person.popover",
+     "name": "A manager's name inside a person card opens the pop-up above the card; the card stays",
+     "kind": "child",
+     "start": "#/users",
+     "path": [
+      "Emma Williams",
+      "Alex Rivera"
+     ],
+     "clicks": 2,
+     "expect_dialogs": 1,
+     "hold_ms": 120,
+     "expect_popover_text": "alex.rivera@northwind.example",
+     "lands_in": "popover",
+     "probe": true,
+     "notes": "Round three, W17.4: a name opens a light pop-up, not the card. Asserts the pop-up's own content (expect_popover_text) without opening the card."
+    },
+    {
      "id": "users.link.back",
      "name": "…and one step back to the person",
      "kind": "record",
@@ -366,9 +384,10 @@
      "path": [
       "Emma Williams",
       "Alex Rivera",
+      "Open full profile",
       "aria:Back to Emma Williams"
      ],
-     "clicks": 3,
+     "clicks": 4,
      "lands_in": "card",
      "expect_text": "IT Manager",
      "requires": [],
@@ -582,9 +601,10 @@
      "start": "#/users",
      "path": [
       "Jennifer Lopez",
-      "Priya Raman"
+      "Priya Raman",
+      "Open full profile"
      ],
-     "clicks": 2,
+     "clicks": 3,
      "lands_in": "card",
      "expect_text": "Entered by hand",
      "requires": [
@@ -605,9 +625,10 @@
      "start": "#/users",
      "path": [
       "Tom Alvarez",
-      "Alex Rivera"
+      "Alex Rivera",
+      "Open full profile"
      ],
-     "clicks": 2,
+     "clicks": 3,
      "lands_in": "card",
      "expect_text": "This is you",
      "requires": [
@@ -691,9 +712,10 @@
      "start": "#/users/external",
      "path": [
       "Dana Whitmore",
-      "Lisa Park"
+      "Lisa Park",
+      "Open full profile"
      ],
-     "clicks": 2,
+     "clicks": 3,
      "lands_in": "card",
      "expect_text": "Support Team Lead",
      "requires": [],
@@ -1560,11 +1582,12 @@
       "Edit SCIM",
       "aria:Title: RelayHQ keeps it",
       "Sam Whitfield",
+      "Open full profile",
       "Edit details",
       "aria:Title",
       "type: II"
      ],
-     "clicks": 6,
+     "clicks": 7,
      "lands_in": "card",
      "expect_text": "Support Agent (new) II",
      "requires": [
@@ -1689,9 +1712,10 @@
      "start": "#/users",
      "path": [
       "Identity sync",
-      "Devon Okafor"
+      "Devon Okafor",
+      "Open full profile"
      ],
-     "clicks": 2,
+     "clicks": 3,
      "lands_in": "card",
      "expect_text": "Synced from Northwind directory",
      "requires": [],
@@ -1727,9 +1751,10 @@
      "path": [
       "Identity sync",
       "Sync now",
-      "Aisha Rahman"
+      "Aisha Rahman",
+      "Open full profile"
      ],
-     "clicks": 3,
+     "clicks": 4,
      "lands_in": "card",
      "expect_text": "A sync created this person",
      "requires": [],
@@ -1748,9 +1773,10 @@
      "path": [
       "Identity sync",
       "Sync now",
-      "Sam Whitfield"
+      "Sam Whitfield",
+      "Open full profile"
      ],
-     "clicks": 3,
+     "clicks": 4,
      "lands_in": "card",
      "expect_text": "Staff · Support Agent · Support",
      "requires": [],
@@ -1769,9 +1795,10 @@
      "path": [
       "Identity sync",
       "Sync now",
-      "Devon Okafor"
+      "Devon Okafor",
+      "Open full profile"
      ],
-     "clicks": 3,
+     "clicks": 4,
      "lands_in": "card",
      "expect_text": "Devon is deprovisioned and nothing of theirs has been moved",
      "requires": [],
@@ -1791,9 +1818,10 @@
       "Identity sync",
       "Sync now",
       "Devon Okafor",
+      "Open full profile",
       "NW-LT-0163"
      ],
-     "clicks": 4,
+     "clicks": 5,
      "lands_in": "card",
      "expect_text": "NW-LT-0163",
      "requires": [
@@ -1815,9 +1843,10 @@
       "Identity sync",
       "Sync now",
       "Devon Okafor",
+      "Open full profile",
       "TKT-4802"
      ],
-     "clicks": 4,
+     "clicks": 5,
      "lands_in": "card",
      "expect_text": "TKT-4802",
      "requires": [
@@ -1955,9 +1984,10 @@
      "path": [
       "Identity sync",
       "Show all 13",
-      "Nadia Haddad"
+      "Nadia Haddad",
+      "Open full profile"
      ],
-     "clicks": 3,
+     "clicks": 4,
      "lands_in": "card",
      "expect_text": "Synced from Northwind directory",
      "requires": [
