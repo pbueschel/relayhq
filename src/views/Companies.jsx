@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Building2, Inbox, Briefcase, Server, Package, ShieldCheck, Search, Network,
   LayoutList, CreditCard, GraduationCap, Plus, UserCog, HeartPulse, Layers,
-  ShieldOff, Eye, Check, History,
+  ShieldOff, Eye, Check, History, MessageSquare,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON, ENTITIES,
@@ -14,6 +14,10 @@ import {
 import { useStore, patchIn, addTo, uid, nowISO } from '@/store/store.js';
 import { navigate } from '@/lib/router.js';
 import { ActivityFeed } from '@/components/ActivityFeed.jsx';
+import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
+import { CustomFieldSlot } from '@/components/CustomFieldSlot.jsx';
+import { CommentThread } from '@/components/CommentThread.jsx';
+import { offerable, statusLabel } from '@/lib/people.js';
 import {
   GRANT_TYPES, GRANT_LEVELS, RUNG, TYPE_LABEL,
   canSee, openCells, cellCensus, hasCellAt, hasUnstampedCell,
@@ -535,8 +539,7 @@ function CompanyRow({ row, data, onOpen }) {
           <p className={cx('text-[11px] truncate', t.textMuted)}>
             {row.isSelf
               ? `No parent · ${data.organizations.filter(x => x.parentId === o.id).length} companies below`
-              : [data.directory.find(p => p.id === o.csm)?.name || 'No account manager', health]
-                .filter(Boolean).join(' · ')}
+              : <CsmLine csm={data.directory.find(p => p.id === o.csm) || null} health={health} />}
           </p>
         </div>
       </div>
@@ -560,6 +563,17 @@ function CompanyRow({ row, data, onOpen }) {
           )}
       </span>
     </div>
+  );
+}
+
+/** The account manager on a company row, with their status when they are not active (W17.2). */
+function CsmLine({ csm, health }) {
+  return (
+    <>
+      {csm ? csm.name : 'No account manager'}
+      {csm && <>{' '}<PersonStatusMark person={csm} /></>}
+      {health ? ` · ${health}` : ''}
+    </>
   );
 }
 
@@ -626,7 +640,7 @@ function TotalsRow({ totals, whole }) {
       </div>
       <p className={cx('px-3 text-[11px]', t.textMuted)}>
         {whole
-          ? `Every record carries exactly one company and no record carries two, so these columns account for every ticket, project and estate record in the product — a redacted cell included, because the number is ours to know. Learners are people, not enrolments: ${totals.learners} of them hold ${totals.enrollments}.`
+          ? `Every record carries exactly one company and no record carries two, so these columns account for every ticket, project and estate record in the product — a redacted cell included, because the number is ours to know. Learners are people, not enrollments: ${totals.learners} of them hold ${totals.enrollments}.`
           : 'Totals cover the companies shown. Clear the filters to see the whole account.'}
       </p>
     </div>
@@ -774,17 +788,19 @@ function CompanyCard({ org, data, row, onClose }) {
             <Fact label="Plan">{org.plan || 'Operator'}</Fact>
             <Fact label="Seats">{fmtNum(org.seats)}</Fact>
             <Fact label="Customer since">{fmtDate(org.since)}</Fact>
-            <Fact label="Account manager">{csm?.name || 'None'}</Fact>
+            <Fact label="Account manager">{csm ? <>{csm.name}{' '}<PersonStatusMark person={csm} /></> : 'None'}</Fact>
             <Fact label="Agreements">{row ? String(row.contracts) : '—'}</Fact>
             <Fact label="Proposals">{row ? String(row.proposals) : '—'}</Fact>
           </dl>
+          <CustomFieldSlot kind="company" record={org} sectionId="who-they-are" accent={org.hue || HUE}
+            onChange={(patch) => patchIn('organizations', org.id, patch)} className="mt-3" />
           <div className={cx('mt-3 pt-3 border-t', t.borderLight)}>
             <GroupLabel>{isSelf ? 'Staff' : `People · ${contacts.length}`}</GroupLabel>
             <p className={cx('text-xs mt-1', t.textSecondary)}>
               {isSelf
                 ? `${data.directory.length} in the directory. Their work is Northwind’s own, and no company below sees it.`
                 : contacts.length
-                  ? contacts.map(c => `${c.name} · ${c.title}${c.vip ? ' · VIP' : ''}`).join('  ·  ')
+                  ? contacts.map(c => `${c.name} · ${c.title}${c.vip ? ' · VIP' : ''}${statusLabel(c) ? ` (${statusLabel(c).toLowerCase()})` : ''}`).join('  ·  ')
                   : 'Nobody here has contacted us yet.'}
             </p>
           </div>
@@ -799,6 +815,8 @@ function CompanyCard({ org, data, row, onClose }) {
                 see of each company below is agreed on that company&apos;s own record, and is
                 editable there.
               </p>
+              <CustomFieldSlot kind="company" record={org} sectionId="what-we-can-see" accent={org.hue || HUE}
+                onChange={(patch) => patchIn('organizations', org.id, patch)} className="mt-3" />
             </div>
           </Panel>
         ) : (
@@ -831,13 +849,19 @@ function CompanyCard({ org, data, row, onClose }) {
                 >
                   <Select
                     accent="emerald"
+                    aria-label="Agreed by"
                     value={byId}
                     onChange={(e) => setById(e.target.value)}
-                    options={contacts.map(c => ({ value: c.id, label: `${c.name} · ${c.title}` }))}
+                    options={offerable(contacts, [byId]).map(c => ({
+                      value: c.id,
+                      label: `${c.name}${statusLabel(c) ? ` (${statusLabel(c).toLowerCase()})` : ''} · ${c.title}`,
+                    }))}
                     placeholder="Nobody at this company yet"
                   />
                 </Field>
               </div>
+              <CustomFieldSlot kind="company" record={org} sectionId="what-we-can-see" accent={org.hue || HUE}
+                onChange={(patch) => patchIn('organizations', org.id, patch)} className={cx('p-3 border-t', t.borderLight)} />
             </Panel>
 
             {/* WHAT THAT LETS US SEE RIGHT NOW. Changing a rung above changes
@@ -850,6 +874,8 @@ function CompanyCard({ org, data, row, onClose }) {
                   <VisibilityRow key={type} type={type} data={data} org={org} row={row} />
                 ))}
               </div>
+              <CustomFieldSlot kind="company" record={org} sectionId="what-that-lets-us-see" accent={org.hue || HUE}
+                onChange={(patch) => patchIn('organizations', org.id, patch)} className={cx('p-3 border-t', t.borderLight)} />
             </Panel>
           </>
         )}
@@ -869,6 +895,15 @@ function CompanyCard({ org, data, row, onClose }) {
         >
           <div className="p-4">
             <ActivityFeed entries={trail} limit={6} compact />
+            <CustomFieldSlot kind="company" record={org} sectionId="what-changed-here" accent={org.hue || HUE}
+              onChange={(patch) => patchIn('organizations', org.id, patch)} className="mt-3" />
+          </div>
+        </Panel>
+
+        {/* COMMENTS — what people said about this company, last in the scroll (W17.9). */}
+        <Panel icon={MessageSquare} accent="slate" title="Comments" subtitle="Signed and dated; never edited">
+          <div className="p-4">
+            <CommentThread kind="company" id={org.id} accent={org.hue || HUE} />
           </div>
         </Panel>
       </div>
@@ -912,7 +947,7 @@ function GrantRow({ type, cell, contacts, onChange }) {
       <div className="min-w-0 flex-1">
         <p className={cx('text-sm font-medium', t.text)}>{TYPE_LABEL[type]}</p>
         <p className={cx('text-[11px] truncate', t.textMuted)}>
-          {granter ? `${granter.name} · ${granter.title}` : 'No granting contact'}
+          {granter ? <>{granter.name} · {granter.title}{' '}<PersonStatusMark person={granter} /></> : 'No granting contact'}
           {cell.at ? ` · ${fmtDate(cell.at)}` : ''}
         </p>
       </div>
@@ -980,8 +1015,8 @@ function VisibilityRow({ type, data, org, row }) {
     }
     if (type === 'estate') {
       return n === 0
-        ? `0 records. ${verb} the hardware, software and licences recorded against this company, and nothing of theirs is recorded yet.`
-        : `${n} ${n === 1 ? 'record' : 'records'} of hardware, software and licences. ${verb} them.`;
+        ? `0 records. ${verb} the hardware, software and licenses recorded against this company, and nothing of theirs is recorded yet.`
+        : `${n} ${n === 1 ? 'record' : 'records'} of hardware, software and licenses. ${verb} them.`;
     }
     const product = catalogHeldName(data, org);
     if (!product) {
@@ -1210,15 +1245,15 @@ function AddCompanyCard({ data, onClose, onAdded }) {
         </div>
 
         <Field label="Account manager" hint="Optional. Nobody is assigned by default.">
-          <Select accent={HUE} value={csm} onChange={(e) => setCsm(e.target.value)}
-            options={data.directory.map(p => ({ value: p.id, label: `${p.name} · ${p.title}` }))}
+          <Select accent={HUE} aria-label="Account manager" value={csm} onChange={(e) => setCsm(e.target.value)}
+            options={offerable(data.directory).map(p => ({ value: p.id, label: `${p.name} · ${p.title}` }))}
             placeholder="None" />
         </Field>
 
         {!hue && (
           <p className={cx('text-[11px]', t.textMuted)}>
-            The colour ramp is used up, so this company renders as a monogram and a name with no
-            colour. A colour that collides with another company is worse than none.
+            The color ramp is used up, so this company renders as a monogram and a name with no
+            color. A color that collides with another company is worse than none.
           </p>
         )}
       </div>

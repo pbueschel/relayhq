@@ -67,6 +67,11 @@ export function customDefOf(state, field) {
   return key ? (state?.fieldDefs || []).find(d => d.key === key) || null : null;
 }
 
+/** The two collections these helpers read about custom fields, picked from the store state. Read only. */
+export function customFieldState(state) {
+  return { fieldDefs: state?.fieldDefs, fieldPlacements: state?.fieldPlacements };
+}
+
 /** The custom fields a mapping row may point at: defined, not archived, and placed on people. */
 export function personCustomFields(state) {
   const placed = new Set((state?.fieldPlacements || []).filter(p => p.kind === 'person').map(p => p.fieldId));

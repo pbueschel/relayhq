@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Receipt, Search, FileText, Send, CircleCheck, CircleSlash, Building2, Store,
   Plus, Minus, Trash2, Ban, FileSignature, PenLine,
-  CircleDollarSign, Check, TriangleAlert, Package, Tag, Handshake, RotateCcw,
+  CircleDollarSign, Check, TriangleAlert, Package, Tag, Handshake, RotateCcw, MessageSquare,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON,
@@ -15,6 +15,9 @@ import {
   useStore, getState, update, addTo, patchIn, findIn, uid, nowISO,
 } from '@/store/store.js';
 import { navigate } from '@/lib/router.js';
+import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
+import { CommentThread } from '@/components/CommentThread.jsx';
+import { offerable } from '@/lib/people.js';
 import { SVC, ORG, USR, CAT, CTR_SOLD } from '@/store/seed/ids.js';
 
 /**
@@ -944,11 +947,18 @@ function ProposalCard({ proposal, org, gate, shelfRows, itemOf, contacts, direct
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
             <Fact label="Company">{org?.name || '—'}</Fact>
             <Fact label="Plan">{org?.plan || '—'}</Fact>
-            <Fact label="Sent to">{contact ? `${contact.name} · ${contact.title}` : 'Nobody named'}</Fact>
-            <Fact label="Owner">{owner?.name || 'Nobody named'}</Fact>
+            <Fact label="Sent to">{contact ? <>{contact.name} · {contact.title}{' '}<PersonStatusMark person={contact} /></> : 'Nobody named'}</Fact>
+            <Fact label="Owner">{owner ? <>{owner.name}{' '}<PersonStatusMark person={owner} /></> : 'Nobody named'}</Fact>
             <Fact label="Sent">{stamp(proposal.sentAt) || 'Not yet'}</Fact>
             <Fact label="Decided">{stamp(proposal.decidedAt) || 'Not yet'}</Fact>
           </dl>
+        </Panel>
+
+        {/* COMMENTS — what people said about this proposal, last in the scroll (W17.9). */}
+        <Panel icon={MessageSquare} accent="slate" title="Comments" subtitle="Signed and dated; never edited">
+          <div className="p-4">
+            <CommentThread kind="proposal" id={proposal.id} accent={HUE} />
+          </div>
         </Panel>
       </div>
     </Modal>
@@ -1087,7 +1097,11 @@ function GateList({ proposal, org, gate, owner, contact, itemOf }) {
               ? <Check size={ICON.base} className="text-emerald-500 flex-shrink-0 mt-0.5" />
               : <TriangleAlert size={ICON.base} className="text-amber-500 flex-shrink-0 mt-0.5" />}
             <p className={cx('text-sm flex-1 min-w-0', t.textSecondary)}>{r.ok ? r.done : r.todo}</p>
-            {!r.ok && <span className={cx('text-[11px] flex-shrink-0', t.textMuted)}>{r.who}</span>}
+            {!r.ok && (
+              <span className={cx('text-[11px] flex-shrink-0', t.textMuted)}>
+                {r.who}{owner && <>{' '}<PersonStatusMark person={owner} /></>}
+              </span>
+            )}
           </div>
         ))}
       </div>
@@ -1455,7 +1469,8 @@ function ComposeCard({ clients, contacts, onClose }) {
   const [title, setTitle] = useState('');
   const [contactId, setContactId] = useState('');
 
-  const people = contacts.filter(c => c.orgId === orgId);
+  /* W17.2: only active contacts are offered as the person who decides. */
+  const people = offerable(contacts.filter(c => c.orgId === orgId));
   const org = clients.find(o => o.id === orgId) || null;
   const ready = orgId && title.trim();
 
@@ -1503,6 +1518,7 @@ function ComposeCard({ clients, contacts, onClose }) {
         <Field label="Who decides" hint={people.length ? 'The person whose name the decision is recorded under.' : 'This company has no contacts on file yet.'}>
           <Select
             accent={HUE}
+            aria-label="Who decides"
             value={contactId}
             onChange={(e) => setContactId(e.target.value)}
             placeholder="Name them later"
