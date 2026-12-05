@@ -28,6 +28,11 @@ do not design.** A question costs a minute; a wrong guess is repeated in every m
   **`scripts/nav-replay.js` and `test/nav-check.js` take the same lock themselves — run them
   directly, never under `chrome-lock`**, or the wrapper holds the lock while the replayer waits on
   it: a deadlock that blocks every agent for 45 minutes (found the hard way, 2026-12-04).
+- **Never end your turn waiting for a background job's notice.** In this session those notices
+  were lost again and again: agents sat idle for twenty minutes to two hours beside a finished run
+  (2026-12-04 and 12-05). Run a gate in the foreground with a long tool timeout (up to ten
+  minutes). If a job must run longer than that, start it in the background and check its output
+  file yourself every couple of minutes until it has its `exit=` line.
 - **Never weaken a guard to get green**: no `probe: false`, no `KNOWN_VIOLATIONS` entry, no deleted
   assertion, no lengthened wait. If a guard is wrong, say so to the lead with the evidence.
 - **Three products.** Every change must make sense for internal service management, external
