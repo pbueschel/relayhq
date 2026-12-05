@@ -145,8 +145,9 @@ the plan. The Opus agents will perform all build operations."*
 - **The lead session** talks with Phil and writes the plan: `plan.md`, both journals, this file, the
   agents' briefs, and the wording of any questions page. It writes no product code, runs no gates,
   merges nothing and edits no artifact page, however small the change.
-- **Every agent is spawned with `model: "opus"`** — never as a fork, which inherits the lead's
-  model — each in its own worktree under `~/Developer/relayhq-wt/`. As many agents as the work
+- **Every agent is spawned with `model: "opus"` and `effort: "medium"`** (Phil, 12-04: builds from
+  the lead's task list are straightforward) — never as a fork, which inherits the lead's model and
+  effort — each in its own worktree under `~/Developer/relayhq-wt/`. As many agents as the work
   requires (Phil, 12-04); every agent commits as it goes, so a usage-limit stop loses nothing.
 - **One Opus integrator** merges the branches and runs every gate on the merged tree, each on its
   own, writing each gate's full output and exit code to a file. The lead reads those files, not the

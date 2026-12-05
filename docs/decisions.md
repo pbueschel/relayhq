@@ -1127,3 +1127,19 @@ agents will perform all build operations."* Three points were asked back the sam
 - **Rejected:** a cap of five concurrent agents (the lead's recommendation). Not chosen.
 - **Consequence:** a brief is now the only thing an agent knows. Anything the lead learned in
   conversation that a builder needs goes into the brief or the plan, not into chat.
+
+## 2026-12-04 — Build agents run on Opus 5.5 at medium effort; the lead runs at high
+
+- **Decided (Phil):** *"Let's use Opus 5.5 on medium for all build tasks as these should be fairly
+  straightforward builds from your task list."* Every agent is spawned with `model: "opus"`,
+  `effort: "medium"`. He set the lead session to high effort the same day (the lead's
+  recommendation).
+- **Why:** Phil confirmed that it was the **Fable limit** that stopped the team in rounds one and
+  two — the agents then inherited the lead's model. Opus agents do not draw on that limit, so the
+  cause of both stops is removed; only the lead session still uses Fable.
+- **Consequence:** at medium effort an agent should not be left to work out what to build. The
+  task list carries the decisions: each item names the files, the behaviour, the acceptance check
+  and what is out of scope. An item that needs a design judgement is settled by the lead with Phil
+  before it is briefed, or is briefed as a question to bring back, not as a build.
+- **Rejected:** leaving agents at their default effort (the lead's earlier default). Superseded by
+  Phil's instruction.
