@@ -419,7 +419,9 @@ proof. `m-portal` and `m-learning` will skip several; that is expected.
   for the lock" is infrastructure, not a result: run it again, and never report it as a pass.
 - Do everything that needs no browser first, commit, and only then join the Chrome queue.
 
-**Reporting.** When you are done — or stopped — write `<scratchpad>/<your-name>/REPORT.md` (the
-report §2 describes, under 300 words, plus the "other module's map" edits and the proofs you
-skipped and why) **before** you message the lead. The lead watches for that file; messages have been
-lost in this session, files have not.
+**Reporting.** When you are done — or stopped — first append one line to
+`<scratchpad>/<your-name>/done.txt` from the shell (`echo "<branch> <commit> done|stopped" >>
+done.txt`), then send the lead the report §2 describes as a message, under 300 words, plus the
+"other module's map" edits and the proofs you skipped and why. The harness refuses report files
+written by an agent, so the report is the message; the one-line marker is what the lead watches for,
+because messages have been lost in this session and files have not.

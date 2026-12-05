@@ -556,3 +556,13 @@ quoted as written.
 - Asked in chat whether the entry above matched what he meant, Phil answered: *"That reading is
   correct, move forward"*. The canonical-name and display-name design stands as built at `20086a1`,
   including the three sample fields keeping their short canonical names.
+
+## 2026-12-05 — The pop-up on a name stands, with the full profile one press further
+- Told that 43 click paths to a person's full card from inside another record now exceed three
+  presses from the nav bar (24 at four, 12 at five, 6 at six, one at eight), and that the lead read
+  this as what N3 asked for, Phil answered: *"The pop-up reading is correct, move forward"*.
+- **Why:** N3 asked for a quick look first and the full profile behind a link. The pop-up arrives
+  in the count the card used to; a person's own card from Users is still two presses; search
+  results open the card directly; `card-check` (primary records in three) is unaffected.
+- **Rejected:** a second gesture (double-press on the name) that opens the full profile directly —
+  offered by the lead, not taken up.
