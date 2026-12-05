@@ -2891,24 +2891,40 @@ ok('the push-down writers never write to knowledge or subforms',
     F.canClose('ticket', bare, { state: { ...req, ...F.withPatchedField(req, cc.id, { archived: true }) } }).ok);
   ok('canClose: a software asset is asked as a license',
     F.placementKind('asset', seed.assets.find(a => a.kind === 'software')) === 'license');
-  const key = F.withPatchedField(seed, cc.id, { key: 'renamed' }).fieldDefs.find(d => d.id === cc.id).key;
-  ok('a field\'s key never changes through a patch', key === cc.key);
-
-  /* A field needs a name, and no two active fields share one (Phil's lead, 2026-12-05). The store
-   * side refuses — it throws before returning anything to write — so no screen can get past it. */
+  /* Two names (Phil, 2026-12-05): a canonical name the value is stored under, unique across the
+   * instance and fixed once a record holds a value; a display name that may repeat across kinds of
+   * record but never twice on one kind. The store side refuses — it throws before returning
+   * anything to write — so no screen can get past it. */
   const refused = (fn) => { try { fn(); return null; } catch (e) { return e.message; } };
-  ok('an empty or blank name is refused when renaming',
-    refused(() => F.withPatchedField(seed, cc.id, { name: '   ' })) === 'A field needs a name');
-  ok('a name another active field has is refused, whatever its case or spaces',
-    refused(() => F.withPatchedField(seed, cc.id, { name: '  customer TIER ' })) === 'Another field is already called Customer tier');
-  ok('a field may keep its own name, and a renamed name is stored trimmed',
-    F.withPatchedField(seed, cc.id, { name: ' Cost centre code ' }).fieldDefs.find(d => d.id === cc.id).name === 'Cost centre code'
+  const add = (st, kind, field) => F.withAddedField(st, { kind, sectionId: F.CARRYING_KINDS[kind] && sectionsOf(kind)[0].id, field, ids: { fieldId: 'fld-n', placementId: 'fpl-n' } });
+  ok('the suggested canonical name is <sidebar item>_<card kind>_<display name>',
+    F.suggestKey(seed, 'workspace', 'ticket', 'Data owner') === 'workspace_ticket_data_owner');
+  ok('a canonical name in use cannot change', refused(() => F.withPatchedField(seed, cc.id, { key: 'renamed' }))
+    === 'The canonical name cannot change: records hold values under it');
+  ok('a canonical name is unique, archived fields included, and well-formed',
+    refused(() => add(seed, 'change', { name: 'Anything', key: 'cost_center', type: 'text' })) === 'Another field already uses the canonical name cost_center'
+    && refused(() => add(seed, 'change', { name: 'Anything', key: 'Has Spaces', type: 'text' })) === 'A canonical name is lower-case letters, digits and underscores, starting with a letter'
+    && refused(() => add(seed, 'change', { name: 'Anything', key: '', type: 'text' })) === 'A field needs a canonical name');
+  ok('a field not yet holding values can take a new canonical name',
+    (() => { const st = { ...seed, ...add(seed, 'change', { name: 'Fresh', key: 'changes_change_fresh', type: 'text' }) };
+      return F.withPatchedField(st, 'fld-n', { key: 'changes_change_renamed' }).fieldDefs.find(d => d.id === 'fld-n').key === 'changes_change_renamed'; })());
+  ok('an empty or blank display name is refused', refused(() => F.withPatchedField(seed, cc.id, { name: '   ' })) === 'A field needs a name'
+    && refused(() => add(seed, 'change', { name: ' ', key: 'x_y', type: 'text' })) === 'A field needs a name');
+  ok('a display name already on the same kind of card is refused, whatever its case or spaces',
+    refused(() => F.withPatchedField(seed, cc.id, { name: '  customer TIER ' })) === 'Another field on tickets is already called Customer tier'
+    && refused(() => add(seed, 'ticket', { name: 'Customer Tier', key: 'workspace_ticket_tier', type: 'text' })) === 'Another field on tickets is already called Customer tier');
+  ok('the same display name on another kind of record is a separate field with its own canonical name',
+    (() => { const st = { ...seed, ...add(seed, 'change', { name: 'Cost center', key: 'changes_change_cost_center', type: 'text' }) };
+      return st.fieldDefs.filter(d => d.name === 'Cost center').map(d => d.key).sort().join('|') === 'changes_change_cost_center|cost_center'; })());
+  ok('a renamed display name is stored trimmed, and a field may keep its own name',
+    F.withPatchedField(seed, cc.id, { name: ' Cost center code ' }).fieldDefs.find(d => d.id === cc.id).name === 'Cost center code'
     && !refused(() => F.withPatchedField(seed, cc.id, { name: 'cost center' })));
-  ok('a new field with a blank or taken name is refused, so nothing is written',
-    refused(() => F.withAddedField(seed, { kind: 'change', sectionId: 'window', field: { name: '', type: 'text' }, ids: { fieldId: 'f', placementId: 'p' } })) === 'A field needs a name'
-    && refused(() => F.withAddedField(seed, { kind: 'change', sectionId: 'window', field: { name: 'Business Criticality', type: 'text' }, ids: { fieldId: 'f', placementId: 'p' } })) === 'Another field is already called Business criticality');
+  ok('placing an existing field where its display name is already taken is refused',
+    (() => { const st = { ...seed, ...add(seed, 'change', { name: 'Customer tier', key: 'changes_change_tier', type: 'text' }) };
+      return refused(() => F.withAddedField(st, { kind: 'change', sectionId: 'strip', field: { fieldId: FLD_TIER(st) }, ids: { placementId: 'p2' } }))
+        === 'Another field on changes is already called Customer tier'; })());
   const archivedTier = { ...seed, ...F.withPatchedField(seed, FLD_TIER(seed), { archived: true }) };
-  ok('an archived field\'s name is free to use', F.nameProblem(archivedTier, 'Customer tier') === null);
+  ok('an archived field\'s display name is free to use', F.nameProblem(archivedTier, 'Customer tier', null, ['ticket']) === null);
 
   /* Add, then move within and between sections: the order is a dense 0…n in each. */
   let s2 = { ...seed, ...F.withAddedField(seed, { kind: 'change', sectionId: 'window', position: 0,

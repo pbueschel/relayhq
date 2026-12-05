@@ -184,24 +184,67 @@ export function missingSentence(missing) {
  * Writing — each returns the collections to replace
  * ------------------------------------------------------------------ */
 
-/**
- * Why a name cannot be saved, or null. A field needs a name, and two active
- * fields may not share one (compared trimmed, without regard to case): two
- * fields with one name cannot be told apart on a card. `exceptId` is the field
- * being renamed. Archived fields do not count.
+/* TWO NAMES (Phil, 2026-12-05): *"Maybe we do two field names. One being canonical
+ * name with a suggestion of blade_form_field and then display name."*
+ *
+ *   - The CANONICAL name is `key`: what a record stores the value under and what a
+ *     report or an export tracks. Unique across the whole instance, archived fields
+ *     included (their values still sit under it), lower-case letters, digits and
+ *     underscores. Suggested as <sidebar item>_<card kind>_<display name>, e.g.
+ *     `workspace_ticket_priority`. Fixed once any record holds a value under it.
+ *   - The DISPLAY name is `name`: what a person reads on the card. It may repeat
+ *     across kinds of record — "Priority" on tickets and a different "Priority" on
+ *     units are two fields with two canonical names — but never twice on one kind
+ *     of card, where the two could not be told apart.
  */
-export function nameProblem(state, name, exceptId = null) {
+
+const KEY_SHAPE = /^[a-z][a-z0-9_]*$/;
+
+/** Lower-case words joined by underscores. */
+export function slug(text) {
+  return String(text || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+}
+
+/** The suggested canonical name: <sidebar item>_<card kind>_<display name>, unique among the fields. */
+export function suggestKey(state, moduleId, kind, displayName) {
+  const base = [slug(moduleId), slug(kind), slug(displayName) || 'field'].filter(Boolean).join('_');
+  const used = new Set((state?.fieldDefs || []).map(d => d.key));
+  let key = base;
+  for (let n = 2; used.has(key); n++) key = `${base}_${n}`;
+  return key;
+}
+
+/** Why a canonical name cannot be used, or null. `exceptId` is the field that already has it. */
+export function keyProblem(state, key, exceptId = null) {
+  const k = String(key ?? '').trim();
+  if (!k) return 'A field needs a canonical name';
+  if (!KEY_SHAPE.test(k)) return 'A canonical name is lower-case letters, digits and underscores, starting with a letter';
+  const clash = (state?.fieldDefs || []).find(d => d.id !== exceptId && d.key === k);
+  return clash ? `Another field already uses the canonical name ${k}` : null;
+}
+
+/**
+ * Why a display name cannot be used, or null. It must not be empty, and no other
+ * active field on any of `kinds` may be called the same (trimmed, without regard
+ * to case). `kinds` defaults to every kind the field `exceptId` is placed on.
+ */
+export function nameProblem(state, name, exceptId = null, kinds = null) {
   const trimmed = String(name ?? '').trim();
   if (!trimmed) return 'A field needs a name';
-  const clash = (state?.fieldDefs || []).find(d => d.id !== exceptId && !d.archived
-    && String(d.name || '').trim().toLowerCase() === trimmed.toLowerCase());
-  return clash ? `Another field is already called ${clash.name.trim()}` : null;
+  const on = new Set(kinds || (exceptId ? kindsOf(state, exceptId) : []));
+  const same = (d) => String(d.name || '').trim().toLowerCase() === trimmed.toLowerCase();
+  for (const d of state?.fieldDefs || []) {
+    if (d.id === exceptId || d.archived || !same(d)) continue;
+    const shared = kindsOf(state, d.id).find(k => on.has(k));
+    if (shared) return `Another field on ${(CARRYING_KINDS[shared]?.many || shared).toLowerCase()} is already called ${d.name.trim()}`;
+  }
+  return null;
 }
 
 /** A key from a name: lower-case words joined by underscores, unique among `taken`. */
 export function keyFromName(name, taken = []) {
-  const base = String(name || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'field';
+  const base = slug(name) || 'field';
   const used = new Set(taken);
   let key = base;
   for (let n = 2; used.has(key); n++) key = `${base}_${n}`;
@@ -211,20 +254,22 @@ export function keyFromName(name, taken = []) {
 /**
  * Add a field to one section of one kind, at `position` among that section's
  * fields (0 first; past the end means last). `field` is either `{ fieldId }` —
- * an existing definition — or a new one `{ name, type, choices, help, required }`.
+ * an existing definition — or a new one `{ name, key, type, choices, help, required }`
+ * (`key` is the canonical name; left out, it is generated from the name).
  * Save writes the definition and the placement together.
  */
 export function withAddedField(state, { kind, sectionId, position, field, ids }) {
   let fieldDefs = state.fieldDefs || [];
   let fieldId = field.fieldId;
   if (!fieldId) {
-    const problem = nameProblem(state, field.name);
+    const key = field.key == null ? keyFromName(field.name, fieldDefs.map(d => d.key)) : String(field.key).trim();
+    const problem = nameProblem(state, field.name, null, [kind]) || keyProblem(state, key);
     if (problem) throw new Error(problem);           // refused: nothing is returned to write
     fieldId = ids.fieldId;
     const type = FIELD_TYPES.some(x => x.value === field.type) ? field.type : 'text';
     fieldDefs = [...fieldDefs, {
       id: fieldId,
-      key: keyFromName(field.name, fieldDefs.map(d => d.key)),
+      key,
       name: String(field.name || '').trim(),
       type,
       choices: hasChoices(type) ? (field.choices || []).map(c => String(c).trim()).filter(Boolean) : [],
@@ -232,6 +277,13 @@ export function withAddedField(state, { kind, sectionId, position, field, ids })
       required: !!field.required,
       archived: false,
     }];
+  }
+  else {
+    const def = fieldDefs.find(d => d.id === fieldId);
+    const problem = !def ? 'That field no longer exists'
+      : nameProblem(state, def.name, fieldId, [kind])
+        || ((state.fieldPlacements || []).some(p => p.fieldId === fieldId && p.kind === kind) ? `${def.name} is already on this card` : null);
+    if (problem) throw new Error(problem);
   }
   const fieldPlacements = withPlacedAt(state.fieldPlacements || [], { id: ids.placementId, fieldId, kind, sectionId }, position);
   return { fieldDefs, fieldPlacements };
@@ -267,9 +319,22 @@ export function withMovedPlacement(state, placementId, sectionId, position) {
   return { fieldPlacements: next };
 }
 
-/** Change a definition. The key is never part of a patch: it never changes once a value exists. */
+/**
+ * Change a definition. Refused (it throws, so nothing is written) for an empty or
+ * clashing display name, and for a canonical name that is malformed, taken, or on a
+ * field a record already holds a value under.
+ */
 export function withPatchedField(state, fieldId, patch) {
-  const { key, id, ...rest } = patch || {};       // eslint-disable-line no-unused-vars
+  const { id, ...rest } = patch || {};             // eslint-disable-line no-unused-vars
+  const current = (state.fieldDefs || []).find(d => d.id === fieldId);
+  if ('key' in rest) {
+    rest.key = String(rest.key ?? '').trim();
+    if (current && rest.key !== current.key) {
+      if (inUse(state, current)) throw new Error('The canonical name cannot change: records hold values under it');
+      const problem = keyProblem(state, rest.key, fieldId);
+      if (problem) throw new Error(problem);
+    }
+  }
   if ('name' in rest) {
     const problem = nameProblem(state, rest.name, fieldId);
     if (problem) throw new Error(problem);           // refused: the stored name stays

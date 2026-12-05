@@ -18,7 +18,7 @@ import { navGroups } from '@/App.jsx';
 import { MODULE_SECTIONS, KIND_LABEL, sectionsOf } from '@/config/sections/index.js';
 import {
   FIELD_TYPES, TYPE_LABEL, CARRYING_KINDS, canCarry, hasChoices, placementsOn, kindsOf, usage, inUse,
-  withAddedField, withMovedPlacement, withPatchedField, withRemovedPlacement, nameProblem,
+  withAddedField, withMovedPlacement, withPatchedField, withRemovedPlacement, nameProblem, keyProblem, suggestKey,
 } from '@/lib/fields.js';
 
 /**
@@ -132,7 +132,7 @@ export default function Configuration({ route }) {
           {!kinds.length && <p className={cx('text-sm', t.textMuted)}>This module has no cards to configure.</p>}
         </div>
       </PageBody>
-      {adding && <AddFieldDialog kind={adding} state={state} onClose={() => setAdding(null)} />}
+      {adding && <AddFieldDialog kind={adding} moduleId={sub} state={state} onClose={() => setAdding(null)} />}
     </div>
   );
 }
@@ -368,7 +368,7 @@ function FieldRow({ row, state, admin, dragging, onDragStart, onDragEnd, onDrop,
 
 const NEW_ROW = '__new__';
 
-function AddFieldDialog({ kind, state, onClose }) {
+function AddFieldDialog({ kind, moduleId, state, onClose }) {
   const { t, a } = useTheme();
   const sections = sectionsOf(kind);
   const noun = CARRYING_KINDS[kind]?.one || kind;
@@ -383,21 +383,26 @@ function AddFieldDialog({ kind, state, onClose }) {
   const [position, setPosition] = useState(null);    // null = last
   const [failed, setFailed] = useState(null);
   const [tried, setTried] = useState(false);         // Add field was pressed: say what is missing
+  const [keyText, setKeyText] = useState(null);      // null = follow the suggestion
 
   const onKind = new Set(placementsOn(state, kind).map(x => x.def.id));
   const reusable = (state.fieldDefs || []).filter(d => !d.archived && !onKind.has(d.id));
   const existing = reusable.find(d => d.id === existingId) || null;
   const choiceList = choices.split('\n').map(s => s.trim()).filter(Boolean);
-  /* The name is checked as it is typed once it has anything in it, and on Add field always:
-   * an empty or whitespace-only name, or one another active field already has, is refused. */
-  const nameError = mode === 'new' && (tried || name !== '') ? nameProblem(state, name) : null;
+  /* Two names (Phil, 12-05): the display name a person reads, and the canonical name a record
+   * stores the value under — suggested as <sidebar item>_<card kind>_<display name> until the
+   * Administrator types their own. Each is checked as it is typed once it has anything in it,
+   * and on Add field always. */
+  const key = keyText == null ? suggestKey(state, moduleId, kind, name) : keyText;
+  const nameError = mode === 'new' && (tried || name !== '') ? nameProblem(state, name, null, [kind]) : null;
+  const keyError = mode === 'new' && (tried || keyText != null) ? keyProblem(state, key) : null;
   const choicesError = mode === 'new' && tried && hasChoices(type) && !choiceList.length ? 'Give it at least one choice' : null;
 
   const fieldName = mode === 'existing' ? existing?.name : name.trim();
   const canTry = !!sectionId && (mode === 'existing' ? !!existing : true);
   const ready = !!sectionId && (mode === 'existing'
     ? !!existing
-    : !nameProblem(state, name) && (!hasChoices(type) || choiceList.length > 0));
+    : !nameProblem(state, name, null, [kind]) && !keyProblem(state, key) && (!hasChoices(type) || choiceList.length > 0));
 
   const sectionRows = sectionId
     ? placementsOn(state, kind).filter(x => !x.def.archived && x.placement.sectionId === sectionId)
@@ -412,7 +417,7 @@ function AddFieldDialog({ kind, state, onClose }) {
     try {
       write(s => withAddedField(s, {
         kind, sectionId, position: at,
-        field: mode === 'existing' ? { fieldId: existing.id } : { name, type, choices: choiceList, help, required },
+        field: mode === 'existing' ? { fieldId: existing.id } : { name, key, type, choices: choiceList, help, required },
         ids: { fieldId: uid('fld'), placementId: uid('fpl') },
       }));
     } catch (err) {
@@ -462,10 +467,17 @@ function AddFieldDialog({ kind, state, onClose }) {
               items={[{ value: 'new', label: 'A new field' }, { value: 'existing', label: 'Use an existing field', count: reusable.length }]} />
             {mode === 'new' ? (
               <div className="space-y-3">
-                <Field label="Name" error={nameError}>
-                  <Input accent={HUE} aria-label="Field name" value={name} autoFocus
-                    placeholder="e.g. Data owner" onChange={(e) => setName(e.target.value)} />
-                </Field>
+                <div className="grid gap-3 grid-cols-2">
+                  <Field label="Display name" hint="What people read on the card." error={nameError}>
+                    <Input accent={HUE} aria-label="Field name" value={name} autoFocus
+                      placeholder="e.g. Data owner" onChange={(e) => setName(e.target.value)} />
+                  </Field>
+                  <Field label="Canonical name" error={keyError}
+                    hint={keyText == null ? 'Suggested: sidebar item, card, field. Fixed once a record holds a value.' : 'Fixed once a record holds a value.'}>
+                    <Input accent={HUE} aria-label="Canonical name" value={key} className="font-mono"
+                      onChange={(e) => setKeyText(e.target.value)} />
+                  </Field>
+                </div>
                 <Field label="Type" hint="Set once. A field's type cannot change after it is added.">
                   <TileGroup accent={HUE} columns={4} value={type} onChange={setType}
                     options={FIELD_TYPES.map(x => ({ value: x.value, label: x.label, hint: x.hint }))} />
@@ -495,7 +507,7 @@ function AddFieldDialog({ kind, state, onClose }) {
                         on ? cx(a(HUE).soft, a(HUE).borderStrong) : cx(t.borderLight, t.bgHover))}>
                       <span className={cx('text-sm font-medium block', t.text)}>{d.name}</span>
                       <span className={cx('text-xs block', t.textMuted)}>
-                        {[TYPE_LABEL[d.type], where.length ? `on ${where.join(', ')}` : 'not placed anywhere', d.required && 'required to close'].filter(Boolean).join(' · ')}
+                        {[d.key, TYPE_LABEL[d.type], where.length ? `on ${where.join(', ')}` : 'not placed anywhere', d.required && 'required to close'].filter(Boolean).join(' · ')}
                       </span>
                     </button>
                   );
@@ -590,6 +602,14 @@ function FieldCardBody({ def, state, onClose }) {
     if (!problem) setNameError(patch({ name: value }));
   };
   const act = (fields) => setRefused(patch(fields));
+  const [keyDraft, setKeyDraft] = useState(def.key);
+  const [keyError, setKeyError] = useState(null);
+  const rekey = (value) => {
+    setKeyDraft(value);
+    const problem = keyProblem(state, value, def.id);
+    setKeyError(problem);
+    if (!problem) setKeyError(patch({ key: value }));
+  };
 
   return (
     <Modal record open size="modalLg" accent={HUE} icon={SlidersHorizontal} onClose={onClose}
@@ -618,7 +638,7 @@ function FieldCardBody({ def, state, onClose }) {
 
       <CardSection title="The field">
         <div className="grid gap-3 grid-cols-2">
-          <Field label="Name" error={nameError}>
+          <Field label="Display name" error={nameError}>
             {admin
               ? <Input accent={HUE} aria-label="Name" value={nameDraft} onChange={(e) => rename(e.target.value)}
                   onBlur={() => { if (nameError) { setNameDraft(def.name); setNameError(null); } }} />
@@ -627,8 +647,13 @@ function FieldCardBody({ def, state, onClose }) {
           <Field label="Type" hint="Set when the field was added.">
             <p className={cx('text-sm', t.text)}>{TYPE_LABEL[def.type] || def.type}</p>
           </Field>
-          <Field label="Key" hint={used ? 'Cannot change: records hold values under it.' : 'Cannot change.'}>
-            <p className={cx('text-sm font-mono', t.text)}>{def.key}</p>
+          <Field label="Canonical name" error={keyError}
+            hint={used ? 'Fixed: records hold values under it.' : 'Can change until a record holds a value.'}>
+            {admin && !used
+              ? <Input accent={HUE} aria-label="Canonical name" className="font-mono" value={keyDraft}
+                  onChange={(e) => rekey(e.target.value)}
+                  onBlur={() => { if (keyError) { setKeyDraft(def.key); setKeyError(null); } }} />
+              : <p className={cx('text-sm font-mono', t.text)}>{def.key}</p>}
           </Field>
           <Field label="Required">
             {admin
