@@ -9,6 +9,14 @@
  * DRAFTED by r3-fields from reading the cards on 2026-12-04. The module's agent
  * owns this file and keeps it true to the card: when a section or a field moves,
  * change it here in the same commit.
+ *
+ * A PROBLEM DOES NOT CARRY CUSTOM FIELDS THIS ROUND. The kinds that can are
+ * ticket, change, asset (unit), license, contract, task, person and company
+ * (W17.12); `problem` is not one of them, so the problem card has no
+ * CustomFieldSlot and Configuration says so for this kind. The sections below
+ * describe the card ("What people can edit") and are not places a field can go.
+ * Checked against ProblemCard by m-service, 2026-12-05. The card's last block,
+ * Comments (W17.9), holds no fields of the record and is not listed.
  */
 
 const f = (label, editable = false) => ({ label, editable });

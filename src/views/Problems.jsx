@@ -22,6 +22,8 @@ import { CardMissing } from '@/cards/CardHost.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
 import { CommentThread } from '@/components/CommentThread.jsx';
 import { NoteHistory } from '@/components/NoteHistory.jsx';
+import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
+import { offerable, isActive } from '@/lib/people.js';
 import {
   joinDots, CardStrip, LifecycleTrack, StripNote, Blocked, TilePicker, PeoplePicker,
   CardBlock, useEditing, useReveal, EditButton, STOP_EDITING, ReadText, Figure, RecordRow, RowPerson, LinkChip, InlinePicker, RecordFooter,
@@ -101,7 +103,7 @@ const LIFECYCLE = [
   },
   {
     key: 'closed', label: 'Closed', icon: Archive,
-    hint: 'Reviewed and filed. Kept searchable so the next recurrence is recognised in minutes, not weeks.',
+    hint: 'Reviewed and filed. Kept searchable so the next recurrence is recognized in minutes, not weeks.',
   },
 ];
 
@@ -645,7 +647,7 @@ function ProblemRow({ problem, impact, changes, directory }) {
           )}
           <StatusPill status={problem.status} />
           <PriorityFlag priority={problem.priority} withLabel={false} />
-          {owner ? <Avatar name={owner.name} size="sm" /> : <Chip accent="slate">Unassigned</Chip>}
+          {owner ? <><Avatar name={owner.name} size="sm" /><PersonStatusMark person={owner} /></> : <Chip accent="slate">Unassigned</Chip>}
         </>
       }
     >
@@ -764,7 +766,7 @@ function ProblemCardBody({ record, onClose }) {
       /* Identity in one line, in the header that never scrolls away. */
       subtitle={
         <>
-          {problem.key} · {owner ? <>Owned by <PersonLink key={owner.id} id={owner.id} /></> : 'Unassigned'}
+          {problem.key} · {owner ? <>Owned by <PersonLink key={owner.id} id={owner.id} />{' '}<PersonStatusMark person={owner} /></> : 'Unassigned'}
           {impact.firstSeen ? ` · first seen ${fmtDate(impact.firstSeen)}` : ''}
         </>
       }
@@ -808,12 +810,12 @@ function ProblemCardBody({ record, onClose }) {
           <div className="flex items-center gap-2 flex-wrap">
             <span className={cx('text-xs', t.textMuted)}>Owner</span>
             {owner
-              ? <><Avatar name={owner.name} size="sm" /><PersonLink key={owner.id} id={owner.id} className="text-xs" /></>
+              ? <><Avatar name={owner.name} size="sm" /><PersonLink key={owner.id} id={owner.id} className="text-xs" /><PersonStatusMark person={owner} /></>
               : <Chip accent="amber">Nobody owns the diagnosis</Chip>}
             <PeoplePicker
               label="Owner"
               pillLabel={owner ? 'Reassign' : 'Assign'}
-              people={directory}
+              people={offerable(directory, [problem.assigneeId])}
               value={problem.assigneeId}
               noneHint="Nobody owns the diagnosis"
               onChange={(v) => patch({ assigneeId: v })}
@@ -1044,7 +1046,7 @@ function IncidentLine({ ticket, people }) {
   return (
     <>
       {ticketRefOf(ticket)}
-      {who && <> · {who.id ? <RowPerson id={who.id} name={who.name} /> : who.name}</>}
+      {who && <> · {who.id ? <><RowPerson id={who.id} name={who.name} />{' '}<PersonStatusMark id={who.id} /></> : who.name}</>}
       {rest && ` · ${rest}`}
     </>
   );
@@ -1142,6 +1144,7 @@ function FixBlock({ problem }) {
 function RaiseFixForm({ problem, changes, onDone }) {
   const { t, a } = useTheme();
   const currentUser = useStore(s => s.currentUser);
+  const directory = useStore(s => s.directory || []);
   const selfOrgId = useStore(s => s.settings?.selfOrgId || null);
   const [title, setTitle] = useState(`Fix ${problem.key} — ${problem.title}`);
   const [type, setType] = useState('normal');
@@ -1159,7 +1162,11 @@ function RaiseFixForm({ problem, changes, onDone }) {
         description: problem.rootCause || problem.symptom || problem.description,
         changeType: type,
         requestedById: currentUser?.id || null,
-        assigneeId: problem.assigneeId || null,
+        /* The owner carries over as the implementer only while active: a
+         * change is never handed to a leaver automatically (W17.3). The new
+         * card then says "Nobody is named". */
+        assigneeId: problem.assigneeId && isActive(directory.find(p => p.id === problem.assigneeId))
+          ? problem.assigneeId : null,
         orgId: problem.orgId || selfOrgId,
       }),
       // The same starting shapes Change Management's own dialog gives the two types.
@@ -1574,7 +1581,7 @@ function NewProblemModal({ open, onClose, problems, orgId }) {
           <Field label="Owner" hint="Whoever owns the diagnosis.">
             <Select accent={HUE} value={assigneeId} placeholder="Unassigned" aria-label="Owner"
               onChange={(e) => setAssigneeId(e.target.value)}
-              options={directory.map(p => ({ value: p.id, label: `${p.name} — ${p.title || p.department || ''}` }))} />
+              options={offerable(directory, [assigneeId]).map(p => ({ value: p.id, label: `${p.name} — ${p.title || p.department || ''}` }))} />
           </Field>
         </div>
 
