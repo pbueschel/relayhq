@@ -342,3 +342,84 @@ Phil picked R1 B, R2 A, R3 A, R4 C. The drawings are in the options artifact's "
 
 At every merge the integrator runs smoke, engines, build and the three Chrome gates before the
 next group starts, so a break is found by the group that made it.
+
+## 5. The module pass
+
+Ten agents, one per row. Each branches from `main` **after group 2 is merged** (the commit is in
+your brief), in `~/Developer/relayhq-wt/m-<name>`, branch `r3/m-<name>`. Read
+`docs/playbooks/round-three-shared.md` first — it is how each shared piece is used, with the import
+lines — then §3 above for W17.2, W17.3's hand-offs, W17.9, W17.12 and W17.13.
+
+| agent | view and lib files | seed files | sections file | click maps |
+|---|---|---|---|---|
+| `m-workspace` | `Workspace.jsx`, `Approvals.jsx` | `work.js`, `activity.js`, `time.js` | `workspace.js` | `workspace.json` |
+| `m-projects` | `Projects.jsx` | — | `projects.js` | `projects.json` |
+| `m-service` | `Changes.jsx`, `Problems.jsx` | `service.js` | `changes.js`, `problems.js` | `service.json` |
+| `m-assets` | `Assets.jsx`, `lib/estate.js` | `assets.js` | `assets.js` | `assets.json` |
+| `m-catalog` | `Catalog.jsx`, `ServiceCatalog.jsx`, `lib/servicerequest.js` | `catalog.js`, `servicecatalog.js`, `childnodes.js` | `catalog.js` | `catalog.json` |
+| `m-library` | `Knowledge.jsx`, `Forms.jsx`, `Library.jsx` | `knowledge.js`, `forms.js` | `library.js` | `library.json` |
+| `m-learning` | `Learning.jsx` | `learning.js`, `lessonrecords.js` | — | `learning.json` |
+| `m-rules` | `BusinessRules.jsx`, `Automations.jsx` | `rules.js`, `automations.js` | `rules.js`, `automations.js` | `rules.json`, `automations.json` |
+| `m-users` | `Users.jsx`, `Companies.jsx`, `Proposals.jsx`, `lib/identity.js` | `people.js`, `identity.js`, `companies.js`, `proposals.js` | `users.js`, `companies.js`, `proposals.js` | `users.json` |
+| `m-portal` | `Portal.jsx`, `Landing.jsx`, `DesignSystem.jsx`, `components/SearchResults.jsx`, `components/CommandPalette.jsx`, `components/TopBar.jsx`, the one string in `ds/tokens.js` | — | — | `portal.json`, `search.json` |
+
+View files are under `src/views/`, seed files under `src/store/seed/`, sections files under
+`src/config/sections/`, maps under `test/nav/`. **Those are the only files you edit**, plus the
+shared ones below, each in the one narrow way named:
+
+- `test/smoke.js` — add your files to `AMERICAN_ENFORCED` (it only grows), nothing else. A guard of
+  your own goes at the end of the file in a block headed with your agent name.
+- `src/cards/registry.js` — only if a card of yours needs registering; one line.
+- **A seed string another module's map presses.** When you change words in a seed file, grep
+  `test/nav/` for the old words. In **your** maps, change them in the same commit. In another
+  module's map, change that one string only, as a one-line text edit, and list every such edit in
+  your report (file, old, new) — do not touch anything else there.
+- Anything else outside your row: message the lead with the exact change. Do not make it.
+
+**What each agent does, in its own files:**
+
+1. **W17.2** — every picker in the inventory's table A.1 (`docs/design/2026-12-04-round-three-inventory.md`)
+   that sits in your files offers only active people, through `offerable(list, [storedId])`; every
+   place a record shows a person who is not active gets `<PersonStatusMark>`. Lists the inventory
+   marks "must keep every status" do not change.
+2. **W17.3 hand-offs** named for your files in §3 (pass the live directory to `canDecide` /
+   `pendingFor`; Portal writes `notAssignedLines`; Automations outputs and Learning's `rosterOf`
+   skip a person who is not active and say so on the record).
+3. **W17.9** — `CommentThread` last in the scroll of every card kind you own **except `ticket`**;
+   `NoteHistory` beside every `NoteField` you own. `m-assets`: the four read-only asset notes become
+   `NoteField`s with history.
+4. **W17.12** — a `CustomFieldSlot` in every section of every carrying card you own (ticket,
+   change, unit, license, agreement, task, person, company); your sections file made true against
+   the card as it now is; `canClose` wherever your record is closed or resolved. `m-users` also
+   builds F5 (§3, last paragraph of W17.12). `m-projects` leaves per-project fields as they are and
+   says so in its sections file.
+5. **W17.13** — American spelling in every string a user reads in your files, then your files added
+   to `AMERICAN_ENFORCED`. Never a key, id, collection name, prop or file name.
+6. **The pop-up on a name (W17.4) is already merged.** Any path you write that presses a person's
+   name gets the pop-up first; the card is one more press ("Open full profile").
+
+**Proof.** One replay path per behaviour, in your own map, that would fail without it:
+- Sync now deprovisions Devon Okafor → one of your pickers does **not** offer him (`expect_absent`);
+- the marker beside his name on something of yours he still holds (if nothing of yours names him,
+  say so — do not invent data);
+- on one of your cards: post a comment and see it signed; no edit control on it; remove it as
+  Administrator and read "Removed by"; save a note twice and read the first version in its history;
+- edit a seeded custom field on one of your carrying cards and read the new value back;
+- a required custom field left empty refuses the close, naming the field.
+A module with no people picker, no carrying card, or no note says so in its report and skips that
+proof. `m-portal` and `m-learning` will skip several; that is expected.
+
+**Gates for a module agent** — Chrome is one queue shared by ten agents, so the split is:
+- you run, to files in `<scratchpad>/<your-name>/` with `exit=` appended: `smoke`, `engines`,
+  `build` (no Chrome), then **your own map(s)** with `nav-replay --strict` and `card-check` under
+  `chrome-lock`;
+- the integrator runs `render-check`, `width-check` and everything else on the merged tree.
+- One Chrome job at a time. Never start a second while your first is waiting or running — a
+  `chrome-lock` job queued behind your own replay waits 45 minutes and gives up. "Waited 45 minutes
+  for the lock" is infrastructure, not a result: run it again, and never report it as a pass.
+- Do everything that needs no browser first, commit, and only then join the Chrome queue.
+
+**Reporting.** When you are done — or stopped — write `<scratchpad>/<your-name>/REPORT.md` (the
+report §2 describes, under 300 words, plus the "other module's map" edits and the proofs you
+skipped and why) **before** you message the lead. The lead watches for that file; messages have been
+lost in this session, files have not.
