@@ -173,11 +173,11 @@
      ],
      "clicks": 1,
      "lands_in": "list",
-     "expect_text": "13 agreements, soonest to end first",
+     "expect_text": "14 agreements, soonest to end first",
      "requires": [],
      "probe": true,
      "eval": "({ rows: [...document.querySelectorAll('main [role=button]')].filter(e => /→/.test(e.innerText)).length })",
-     "notes": "The band used to omit the three drawn as cards above it. The eval counts the rows under the heading: 13."
+     "notes": "The band used to omit the three drawn as cards above it. The eval counts the rows under the heading: 14 (13 until 2026-12-05, when W17.11 seeded Apple Business Essentials, an agreement that has already ended)."
     },
     {
      "id": "assets.view.compliance",
@@ -997,16 +997,18 @@
      "path": [
       "Contracts",
       "Salesforce Sales Cloud Subscription",
-      "Serve notice"
+      "End it",
+      "No",
+      "End it and raise the work"
      ],
-     "clicks": 3,
+     "clicks": 5,
      "lands_in": "card",
      "expect_text": "The task this decision raised · for Michael Garcia · due Sep 16, 2026",
      "requires": [],
      "probe": true,
      "hold_ms": 120,
-     "eval": "({ decided: /Decided: serve notice/i.test(document.querySelector('[role=dialog]').innerText), by: /Decided Aug 16, 2026 by Alex Rivera/.test(document.querySelector('[role=dialog]').innerText), title: /Serve notice on Salesforce Sales Cloud Subscription/.test(document.querySelector('[role=dialog]').innerText) })",
-     "notes": "Was a ticket in Procurement until 2026-11-28. The task is due on the notice deadline and assigned to the owner of the agreement."
+     "eval": "({ decided: /Decided: end it/i.test(document.querySelector('[role=dialog]').innerText), by: /Decided Aug 16, 2026 by Alex Rivera/.test(document.querySelector('[role=dialog]').innerText), title: /Serve notice on Salesforce Sales Cloud Subscription/.test(document.querySelector('[role=dialog]').innerText) })",
+     "notes": "Was a ticket in Procurement until 2026-11-28. The task is due on the notice deadline and assigned to the owner of the agreement. Since W17.11 (R1 B) the answers are Renew as it is, Renew with changes and End it; End it on an agreement that renews by itself is serving notice, after the exit form (No to the data question raises no ticket)."
     },
     {
      "id": "assets.child.renewal-work-item",
@@ -1016,10 +1018,12 @@
      "path": [
       "Contracts",
       "Salesforce Sales Cloud Subscription",
-      "Serve notice",
+      "End it",
+      "No",
+      "End it and raise the work",
       "Serve notice on Salesforce Sales Cloud Subscription"
      ],
-     "clicks": 4,
+     "clicks": 6,
      "lands_in": "card",
      "expect_text": "Decision: do not renew Salesforce Sales Cloud Subscription.",
      "requires": [],
@@ -1038,10 +1042,12 @@
      "path": [
       "Contracts",
       "Salesforce Sales Cloud Subscription",
-      "Serve notice",
-      "Renew"
+      "End it",
+      "No",
+      "End it and raise the work",
+      "Renew as it is"
      ],
-     "clicks": 4,
+     "clicks": 6,
      "lands_in": "card",
      "expect_text": "Renew Salesforce Sales Cloud Subscription",
      "requires": [],
@@ -1058,13 +1064,15 @@
      "path": [
       "Contracts",
       "Salesforce Sales Cloud Subscription",
-      "Serve notice",
-      "Renew",
+      "End it",
+      "No",
+      "End it and raise the work",
+      "Renew as it is",
       "Renew Salesforce Sales Cloud Subscription"
      ],
-     "clicks": 5,
+     "clicks": 7,
      "lands_in": "card",
-     "expect_text": "Changed from “Serve notice” on Aug 16, 2026.",
+     "expect_text": "Changed from “End it” on Aug 16, 2026.",
      "requires": [],
      "probe": true,
      "hold_ms": 120,
@@ -1080,15 +1088,17 @@
      "path": [
       "Contracts",
       "Cisco SmartNet Total Care",
-      "Let it lapse"
+      "End it",
+      "No",
+      "End it and raise the work"
      ],
-     "clicks": 3,
+     "clicks": 5,
      "lands_in": "card",
      "expect_text": "Let Cisco SmartNet Total Care lapse",
      "requires": [],
      "probe": true,
      "hold_ms": 120,
-     "notes": "An agreement that does not renew by itself offers Renew or Let it lapse; an auto-renewing one offers Renew or Serve notice."
+     "notes": "Every agreement offers Renew as it is, Renew with changes and End it (W17.11, R1 B). Ending one that does not renew by itself is letting it lapse, so that is the task."
     },
     {
      "id": "assets.child.renewal-task-on-unit",
@@ -1098,10 +1108,12 @@
      "path": [
       "Contracts",
       "Cisco SmartNet Total Care",
-      "Let it lapse",
+      "End it",
+      "No",
+      "End it and raise the work",
       "NW-SW-0007"
      ],
-     "clicks": 4,
+     "clicks": 6,
      "lands_in": "card",
      "expect_text": "0 tickets · 1 task · 0 changes",
      "requires": [
@@ -1122,12 +1134,14 @@
      "path": [
       "Contracts",
       "Salesforce Sales Cloud Subscription",
-      "Serve notice",
+      "End it",
+      "No",
+      "End it and raise the work",
       "Close"
      ],
-     "clicks": 4,
+     "clicks": 6,
      "lands_in": "list",
-     "expect_text": "Decided: serve notice",
+     "expect_text": "Decided: end it",
      "requires": [],
      "probe": true,
      "hold_ms": 120,
@@ -1561,6 +1575,352 @@
      "hold_ms": 120,
      "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const a = (st.assets || []).find(x => x.id === 'ast-lt-0142') || {}; const d = (st.fieldDefs || []).find(x => x.name === 'Disposal certificate') || {}; return { status: a.status, required: d.required, placed: (st.fieldPlacements || []).filter(p => p.fieldId === d.id).map(p => p.kind + ':' + p.sectionId) }; })()",
      "notes": "NEW (W17.12). MUTATES. The first Add custom field on Configuration › Assets is the unit card's. Retire this unit is pressed and refused: the strip names the empty required field and the unit stays deployed. eval: status 'deployed', required true, placed asset:facts. The path changes module through the sidebar (nav: step); nothing in Configuration links out."
+    },
+    {
+     "id": "assets.renewal.group-on-license",
+     "name": "Set a support group on a license; the card says it is set there (W17.11, R2 A)",
+     "kind": "edit",
+     "start": "#/assets",
+     "path": [
+      "Software",
+      "Sales Cloud Enterprise",
+      "No support group set",
+      "IT Support"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_card_text": "Set on this license",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.assets || []).find(a => a.id === 'lic-salesforce').supportQueueId; })()",
+     "notes": "NEW (W17.11). MUTATES. Salesforce has no request form, so its license starts with no group. eval: supportQueueId 'queue-it' stored on the license."
+    },
+    {
+     "id": "assets.renewal.group-inherited",
+     "name": "A unit with no group of its own reads its model's: IT Support, from the model (W17.11, R2 A)",
+     "kind": "record",
+     "start": "#/assets",
+     "path": [
+      "NW-SW-0007"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_card_text": "IT Support From the model’s default",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const a = (st.assets || []).find(x => x.id === 'ast-sw-0007'); return { own: a ? a.supportQueueId : 'not stored yet', shown: /IT Support/.test([...document.querySelectorAll('[role=dialog]')].pop().innerText) }; })()",
+     "notes": "NEW (W17.11). The Catalyst 9300 model names IT Support; the switch names none, so the card shows the model's and says where it came from. eval: the unit's own supportQueueId is null and the facts read IT Support."
+    },
+    {
+     "id": "assets.renewal.group-unit-override",
+     "name": "A unit names its own group, which wins over its model's (W17.11, R2 A)",
+     "kind": "edit",
+     "start": "#/assets",
+     "path": [
+      "NW-SW-0007",
+      "IT Support",
+      "Engineering Escalations"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_card_text": "Engineering Escalations Set on this unit",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.assets || []).find(a => a.id === 'ast-sw-0007').supportQueueId; })()",
+     "notes": "NEW (W17.11). MUTATES. The pill reads the inherited group; picking another sets the unit's own. eval: supportQueueId 'queue-engineering'."
+    },
+    {
+     "id": "assets.renewal.renew-as-is",
+     "name": "Renew as it is: the covered license says it is renewing (W17.11, R1 B)",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "Salesforce Sales Cloud Subscription",
+      "Renew as it is",
+      "Sales Cloud Enterprise"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_card_text": "Renewing as it is: another term from Nov 1, 2026",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.contracts || []).find(x => x.id === 'ctr-salesforce'); const t = (st.tasks || []).find(x => x.id === (c.renewal || {}).taskId) || {}; return { decision: (c.renewal || {}).decision, task: t.title }; })()",
+     "notes": "NEW (W17.11). MUTATES. The license card opens over the agreement from What it covers; its banner and nothing else says Renewing as it is. eval: decision 'renew' and a task titled Renew …."
+    },
+    {
+     "id": "assets.renewal.renew-with-changes",
+     "name": "Renew with changes: 20 seats from the renewal, read on the covered license (W17.11, R1 B)",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "Salesforce Sales Cloud Subscription",
+      "Renew with changes",
+      "aria:New seat count for Sales Cloud Enterprise",
+      "type:20",
+      "Renew with these terms",
+      "Sales Cloud Enterprise"
+     ],
+     "clicks": 6,
+     "lands_in": "card",
+     "expect_card_text": "Renewing to Oct 31, 2029 · 20 seats from Nov 1, 2026",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.contracts || []).find(x => x.id === 'ctr-salesforce'); const l = (st.assets || []).find(x => x.id === 'lic-salesforce'); return { terms: (c.renewal || {}).terms, seatsNow: l.seatsOwned }; })()",
+     "notes": "NEW (W17.11). MUTATES. The new end date starts at the same three-year term again (Oct 31, 2029). The seats today stay 60 until the renewal; the new count takes effect on Nov 1. eval: the stored terms and the license's seatsOwned still 60."
+    },
+    {
+     "id": "assets.renewal.release-line",
+     "name": "Before the end day, the agreement says exactly what it will release (W17.11, R4 C)",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "Salesforce Sales Cloud Subscription",
+      "End it",
+      "No",
+      "End it and raise the work"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_card_text": "On Oct 31, 2026: 18 seats released, license retired.",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const l = (st.assets || []).find(x => x.id === 'lic-salesforce'); return { allocations: l.allocations.length, status: l.status }; })()",
+     "notes": "NEW (W17.11). MUTATES. 18 seats are held today (3 people, 9 at Chicago, 6 at New York). eval: the license is untouched until the day — still 5 allocations and not retired."
+    },
+    {
+     "id": "assets.renewal.ticket-prefilled",
+     "name": "End it, Yes: the support group's ticket opens filled in, and nothing exists until Create (W17.11, R3 A)",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "VMware vSphere Production Support",
+      "End it",
+      "Yes",
+      "End it and raise the work"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_card_text": "Lands in IT Support, not yet assigned",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const d = [...document.querySelectorAll('[role=dialog]')].pop(); const title = (d.querySelector('input') || {}).value; const body = (d.querySelector('textarea') || {}).value || ''; return { title, describes: body.startsWith('VMware vSphere Production Support ends Sep 28, 2027 and will not renew.'), ticketExists: (st.tickets || []).some(x => x.title === title), taskStored: (st.tasks || []).some(x => x.title === 'Serve notice on VMware vSphere Production Support'), linked: /Agreement · VMware vSphere Production Support/.test(d.innerText) }; })()",
+     "notes": "NEW (W17.11). MUTATES. The license and the three hosts all name IT Support (the license from its request form, the hosts from their model), so it is chosen. The title and description are inputs, so eval reads their values; it also shows the owner's task was stored (so the store was written) while no ticket with that title exists."
+    },
+    {
+     "id": "assets.renewal.ticket-created",
+     "name": "Create on the pre-filled ticket: the agreement lists the group's ticket beside the owner's task (W17.11, R1 B)",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "VMware vSphere Production Support",
+      "End it",
+      "Yes",
+      "End it and raise the work",
+      "Create ticket"
+     ],
+     "clicks": 6,
+     "lands_in": "card",
+     "expect_card_text": "The support group’s ticket · IT Support",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.contracts || []).find(x => x.id === 'ctr-vmware'); const tk = (st.tickets || []).find(x => x.id === (c.renewal || {}).exitTicketId) || {}; return { queue: tk.queueId, title: tk.title, links: (tk.links || []).map(l => l.type).join() }; })()",
+     "notes": "NEW (W17.11). MUTATES. eval: one ticket in queue-it linking the license, the agreement and the task, and the agreement holds its id."
+    },
+    {
+     "id": "assets.renewal.ticket-needs-group",
+     "name": "End it with no support group set: Create is refused until one is chosen (W17.11)",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "Salesforce Sales Cloud Subscription",
+      "End it",
+      "Yes",
+      "End it and raise the work"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_card_text": "Choose a support group to create it",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const d = [...document.querySelectorAll('[role=dialog]')].pop(); const b = [...d.querySelectorAll('button')].find(x => /create ticket/i.test(x.innerText)); return { createDisabled: b ? b.disabled : 'no button', tickets: (st.tickets || []).filter(x => /Salesforce/.test(x.title || '') && /data/.test(x.title || '')).length }; })()",
+     "notes": "NEW (W17.11). MUTATES. Nothing Salesforce covers names a group, so the pop-up opens with none and says so; Create ticket is disabled and is not pressed (a disabled button falls through). eval: createDisabled true and no ticket stored."
+    },
+    {
+     "id": "assets.renewal.ticket-group-chosen",
+     "name": "Choosing a group lets Create through (W17.11)",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "Salesforce Sales Cloud Subscription",
+      "End it",
+      "Yes",
+      "End it and raise the work",
+      "IT Support"
+     ],
+     "clicks": 6,
+     "lands_in": "card",
+     "expect_card_text": "Lands in IT Support, not yet assigned",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "(() => { const d = [...document.querySelectorAll('[role=dialog]')].pop(); const b = [...d.querySelectorAll('button')].find(x => /create ticket/i.test(x.innerText)); return { createDisabled: b ? b.disabled : 'no button' }; })()",
+     "notes": "NEW (W17.11). MUTATES. eval: createDisabled false once IT Support is chosen."
+    },
+    {
+     "id": "assets.renewal.banner-license",
+     "name": "A covered license wears the ending banner: the date, who decided, what happens to access (W17.11)",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "Salesforce Sales Cloud Subscription",
+      "End it",
+      "No",
+      "End it and raise the work",
+      "Sales Cloud Enterprise"
+     ],
+     "clicks": 6,
+     "lands_in": "card",
+     "expect_card_text": "Ending Oct 31, 2026 — not renewing Decided Aug 16, 2026 by Alex Rivera.",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "NEW (W17.11). MUTATES. The license card opens over the agreement from What it covers."
+    },
+    {
+     "id": "assets.renewal.banner-unit",
+     "name": "A covered unit wears the ending banner (W17.11)",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "Cisco SmartNet Total Care",
+      "End it",
+      "No",
+      "End it and raise the work",
+      "NW-SW-0007"
+     ],
+     "clicks": 6,
+     "lands_in": "card",
+     "expect_card_text": "Cover ends Sep 30, 2026 — Cisco SmartNet Total Care is not being renewed",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "NEW (W17.11). MUTATES."
+    },
+    {
+     "id": "assets.renewal.row-label",
+     "name": "The ending shows on the license's list row (W17.11)",
+     "kind": "view",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "Salesforce Sales Cloud Subscription",
+      "End it",
+      "No",
+      "End it and raise the work",
+      "Close",
+      "Software"
+     ],
+     "clicks": 7,
+     "lands_in": "list",
+     "expect_text": "Ending Oct 31, 2026",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "NEW (W17.11). MUTATES. The card is closed with its Close button, then the Software menu."
+    },
+    {
+     "id": "assets.renewal.audit-agreement",
+     "name": "After the end: the agreement's audit record, who held what (W17.11, R4 C)",
+     "kind": "record",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "Apple Business Essentials Subscription"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_card_text": "Audit record · released Jul 31, 2026 · under “End it”, decided Jun 12, 2026 by Emma",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.contracts || []).find(x => x.id === 'ctr-apple-business-essentials') || {}; const l = (st.assets || []).find(x => x.id === 'lic-apple-business-essentials') || {}; const d = [...document.querySelectorAll('[role=dialog]')].pop(); return { status: c.status, holders: c.endRecord ? c.endRecord.licenses[0].holders.length : null, licenseStatus: l.status, seatsHeld: (l.allocations || []).length, keptForever: /Kept forever/.test(d.innerText) }; })()",
+     "notes": "NEW (W17.11). Apple Business Essentials ended on Jul 31 with an End decision; the start-up pass released it and wrote this record. Nothing in the seed is in the ended state: eval reads the stored agreement and license."
+    },
+    {
+     "id": "assets.renewal.audit-license",
+     "name": "After the end: the retired license shows the same record (W17.11, R4 C)",
+     "kind": "record",
+     "start": "#/assets",
+     "path": [
+      "Software",
+      "Apple Business Essentials"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_card_text": "Ended Jul 31, 2026 — not renewed",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "NEW (W17.11)."
+    },
+    {
+     "id": "assets.renewal.audit-unit",
+     "name": "After the end: a unit it covered lost its cover and shows the record (W17.11, R4 C)",
+     "kind": "record",
+     "start": "#/assets",
+     "path": [
+      "NW-TB-0009"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_card_text": "Cover ended Jul 31, 2026 — Apple Business Essentials Subscription was not renewed",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const a = (st.assets || []).find(x => x.id === 'ast-tb-0009') || {}; return { contractId: a.contractId, status: a.status, location: a.locationId }; })()",
+     "notes": "NEW (W17.11). eval: the unit's contractId is gone and nothing else moved (still deployed at the warehouse)."
+    },
+    {
+     "id": "assets.renewal.end-refused-required",
+     "name": "A required custom field on agreements left empty refuses End it, naming the field (W17.11 + W17.12)",
+     "kind": "edit",
+     "start": "#/configuration/assets",
+     "path": [
+      "Business criticality",
+      "Required to close",
+      "Close",
+      "nav:Assets",
+      "Contracts",
+      "Salesforce Sales Cloud Subscription",
+      "End it",
+      "No"
+     ],
+     "clicks": 8,
+     "lands_in": "card",
+     "expect_card_text": "It cannot be ended yet: business criticality is required to close.",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.contracts || []).find(x => x.id === 'ctr-salesforce') || {}; const d = [...document.querySelectorAll('[role=dialog]')].pop(); const b = [...d.querySelectorAll('button')].find(x => /end it and raise the work/i.test(x.innerText)); return { buttonDisabled: b ? b.disabled : 'no button', decision: (c.renewal || {}).decision || null }; })()",
+     "notes": "NEW (W17.11). MUTATES. Business criticality is placed on agreements; Salesforce's is empty. Ending is closing the agreement, so the form says why it cannot end and its button is disabled (not pressed). eval: buttonDisabled true and no decision stored."
     }
    ]
   }

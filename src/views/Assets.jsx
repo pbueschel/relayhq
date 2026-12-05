@@ -3613,6 +3613,10 @@ function ExitFormEditor({ contract, estate, form, onCancel, onEnded }) {
   const missing = missingExitAnswers(form, answers);
   const plan = releasePlan(contract, estate.assets);
   const named = (label) => label.replace(/\bthe vendor\b/, contract.vendor);
+  /* ENDING IS CLOSING THE AGREEMENT (W17.12): a required custom field placed
+   * on agreements and left empty refuses it, and says which. */
+  const closeCheck = useCanClose('contract', contract);
+  const blocked = !closeCheck.ok;
 
   const save = () => {
     const taskId = decideRenewal(contract, 'end', estate, { exit: { answers }, form });
@@ -3636,9 +3640,13 @@ function ExitFormEditor({ contract, estate, form, onCancel, onEnded }) {
       {missing.length > 0 && (
         <p className={cx('text-xs', t.textMuted)}>Answer “{named(missing[0])}” to end it.</p>
       )}
+      {blocked && (
+        <p className={cx('text-xs', a('amber').fg)}>It cannot be ended yet: {missingSentence(closeCheck.missing)}</p>
+      )}
       <div className="flex items-center justify-end gap-2">
         <Button variant="outline" size="sm" onClick={onCancel}>Not now</Button>
-        <Button variant="solid" accent="red" size="sm" icon={CircleOff} disabled={missing.length > 0} onClick={save}>
+        <Button variant="solid" accent="red" size="sm" icon={CircleOff} disabled={missing.length > 0 || blocked}
+          onClick={() => { if (!blocked) save(); }}>
           {form.submitLabel || 'End it and raise the work'}
         </Button>
       </div>
