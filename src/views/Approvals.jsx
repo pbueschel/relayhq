@@ -21,7 +21,10 @@ import { useStore, setCollection, patchIn, NOW } from '@/store/store.js';
 import {
   canDecide, decide, progress, isOverdue, applyTimeout, startApproval,
   matchingPolicies, describeApprover, resolveApprovers, STAGE_RULES, TIMEOUT_ACTIONS,
+  skipInactive, hasNobodyToDecide,
 } from '@/lib/approvals.js';
+import { PERSON_STATUS_META } from '@/lib/people.js';
+import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
 import { explain, summarize, countRows } from '@/lib/conditions.js';
 import { openCard } from '@/lib/router.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
@@ -1413,9 +1416,18 @@ function ApprovalRecord({ raw, onClose }) {
   const currentUser = useStore(s => s.currentUser);
   const actingId = useActingAs();
 
-  const request = useMemo(() => normalizeRequest(raw), [raw]);
+  /* THE CARD READS THE REQUEST AS IT STANDS TODAY (W17.3). Approvers were
+   * frozen on when it started; anyone suspended or deprovisioned since is taken
+   * off the stages still to run and listed as skipped, so the counts, the
+   * approver lines and who may decide all agree. A decision made here writes
+   * that view, which is how the skip is kept on the record. */
+  const request = useMemo(
+    () => skipInactive(normalizeRequest(raw), directory || [], stampNow()),
+    [raw, directory],
+  );
   const people = useMemo(() => peopleMap(directory), [directory]);
   const policy = (policies || []).find(p => p.id === request.policyId) || null;
+  const nobodyLeft = hasNobodyToDecide(request);
   const meId = actingId || currentUser?.id || USR.ADMIN;
   const now = NOW.getTime();
 
@@ -1513,7 +1525,14 @@ function ApprovalRecord({ raw, onClose }) {
           </Banner>
         )}
 
-        {stage && stage.approverIds.length === 0 && request.state === 'awaiting' && (
+        {nobodyLeft && (
+          <Banner accent="orange" icon={TriangleAlert} title="Nobody is left to decide this stage">
+            Everyone it named has left, so it waits rather than approving itself.
+            {' '}Delegate someone in, or change the policy, to move it on.
+          </Banner>
+        )}
+
+        {!nobodyLeft && stage && stage.approverIds.length === 0 && request.state === 'awaiting' && (
           <Banner accent="orange" icon={TriangleAlert} title="This stage resolved to nobody">
             {(stage.approvers || []).map(sp => describeApprover(sp, { directory, queues })).join(', ') || 'The approver spec'}
             {' '}matched no one in the directory. Delegate someone in to unblock it.
@@ -1672,6 +1691,7 @@ function StageCard({ stage, index, isLast, request, people, directory, queues, m
   const c = a(hue);
   const tally = stageTally(stage);
   const specs = (stage.approvers || []).map(sp => describeApprover(sp, { directory, queues }));
+  const skips = stage.skipped || [];
 
   return (
     <div className="flex gap-3">
@@ -1713,6 +1733,14 @@ function StageCard({ stage, index, isLast, request, people, directory, queues, m
             <StatusPill status={stage.state === 'pending' ? 'todo' : stage.state} />
           </button>
 
+          {/* Who this stage passed over, in words, open or folded — a skip is
+              the thing a reader most needs to see on a stage not yet reached. */}
+          {skips.length > 0 && (
+            <div className={cx('px-3 pb-2 space-y-1', !open && 'pt-0')}>
+              {skips.map(x => <SkipLine key={x.personId} skip={x} people={people} />)}
+            </div>
+          )}
+
           {open && (
             <div className={cx('border-t px-3 py-2.5 space-y-2', t.borderLight)}>
               {specs.length > 0 && (
@@ -1724,7 +1752,8 @@ function StageCard({ stage, index, isLast, request, people, directory, queues, m
 
               {stage.approverIds.length === 0 ? (
                 <p className={cx('text-xs flex items-center gap-1.5', t.textMuted)}>
-                  <TriangleAlert size={ICON.sm} /> No approver resolved for this stage.
+                  <TriangleAlert size={ICON.sm} />
+                  {skips.length ? ' Nobody is left to decide this stage.' : ' No approver resolved for this stage.'}
                 </p>
               ) : (
                 <div className="space-y-1">
@@ -1765,6 +1794,22 @@ function StageCard({ stage, index, isLast, request, people, directory, queues, m
   );
 }
 
+/** "Devon Okafor was skipped: deprovisioned" — one approver the stage left out, and why. */
+function SkipLine({ skip, people }) {
+  const { t } = useTheme();
+  const person = people.get(skip.personId);
+  const name = person?.name || skip.personId;
+  const why = (PERSON_STATUS_META[skip.status]?.label || skip.status || 'not active').toLowerCase();
+  return (
+    <p className={cx('text-xs flex items-center gap-1.5 flex-wrap', t.textSecondary)}>
+      <Ban size={ICON.sm} className={t.textMuted} />
+      <span>
+        <PersonLink id={skip.personId} name={name} className="font-medium" /> was skipped: {why}
+      </span>
+    </p>
+  );
+}
+
 function ApproverLine({ person, personId, decision, isMe, active, delegatedBy, people, now }) {
   const { t, a } = useTheme();
   const verdictHue = decision ? (decision.verdict === 'approved' ? 'emerald' : 'red') : active ? 'amber' : 'gray';
@@ -1779,6 +1824,9 @@ function ApproverLine({ person, personId, decision, isMe, active, delegatedBy, p
           {/* An approver is a person with a card (playbook §9). The line also
               carries their verdict, so this is "who decided" as well. */}
           <PersonLink id={personId} name={name} className="text-sm font-medium truncate" />
+          {/* Someone who decided and has left since: their verdict stands, and
+              the line says they are no longer active. */}
+          <PersonStatusMark person={person} />
           {isMe && <Chip accent="violet">you</Chip>}
           <span className={cx('text-[11px] truncate', t.textMuted)}>{person?.title || 'Not in directory'}</span>
           {delegatedBy && (

@@ -13,9 +13,9 @@ import {
 import {
   resolveApprovers, describeApprover, matchingPolicies, startApproval,
   canDecide, decide, stageOutcome, progress, isOverdue, applyTimeout, cancelApproval,
-  eligibleApprovers,
+  eligibleApprovers, resolveApproversDetailed, skipInactive, skippedApprovers, hasNobodyToDecide,
 } from '../src/lib/approvals.js';
-import { runRules, ticketPatchFrom, FROM_RECORD } from '../src/lib/rules.js';
+import { runRules, ticketPatchFrom, ruleTrace, notAssignedLines, FROM_RECORD } from '../src/lib/rules.js';
 import { isActive, offerable, statusLabel } from '../src/lib/people.js';
 
 let pass = 0;
@@ -461,6 +461,153 @@ ok('offerable does not change the list it was given', roster.length === 5 && ids
 ok('statusLabel is empty for an active person and Users\' words otherwise',
   statusLabel({}) === '' && statusLabel({ status: 'active' }) === ''
   && statusLabel({ status: 'suspended' }) === 'Suspended' && statusLabel({ status: 'deprovisioned' }) === 'Deprovisioned');
+
+/* ================================================================== *
+ * leavers — nothing assigns to a person who is not active (W17.3)
+ *
+ * Each case sets a status itself on a copy of the directory above; the seed
+ * is never touched.
+ * ================================================================== */
+
+const withStatus = (id, status) => directory.map(p => (p.id === id ? { ...p, status } : p));
+const T0 = '2026-08-16T09:00:00.000Z';
+
+// resolution: a leaver is left out and named
+{
+  const dir = withStatus('u-alex', 'deprovisioned');
+  const c = { ...actx, directory: dir };
+  ok('resolveApprovers leaves out a deprovisioned queue member',
+    resolveApprovers({ kind: 'queue', queueId: 'q-it' }, c).join() === 'u-emma',
+    resolveApprovers({ kind: 'queue', queueId: 'q-it' }, c));
+  const d = resolveApproversDetailed({ kind: 'queue', queueId: 'q-it' }, c);
+  ok('resolveApproversDetailed names who was left out and why',
+    d.skipped.length === 1 && d.skipped[0].personId === 'u-alex' && d.skipped[0].status === 'deprovisioned', d);
+  ok('a suspended named user resolves to nobody',
+    resolveApprovers({ kind: 'user', userId: 'u-lisa' }, { ...actx, directory: withStatus('u-lisa', 'suspended') }).length === 0);
+  ok('an active person with no status still resolves',
+    resolveApprovers({ kind: 'user', userId: 'u-lisa' }, actx).join() === 'u-lisa');
+}
+
+// startApproval: an inactive approver is skipped and the skip is recorded
+{
+  const dir = withStatus('u-alex', 'deprovisioned');
+  const queuePolicy = {
+    id: 'pol-q', name: 'Queue', enabled: true, appliesWhen: null,
+    stages: [{ id: 's1', name: 'IT provisioning', approvers: [{ kind: 'queue', queueId: 'q-it' }], rule: 'all', dueInHours: 24, onTimeout: 'wait' }],
+  };
+  const r = startApproval(queuePolicy, { ...actx, directory: dir }, { id: 'apr-leaver', subject: 'x', targetType: 'ticket', targetId: 't', now: T0 });
+  ok('an inactive approver is not put on the stage', r.stages[0].approverIds.join() === 'u-emma', r.stages[0].approverIds);
+  ok('the stage records who was skipped, why and at which step',
+    r.stages[0].skipped.length === 1 && r.stages[0].skipped[0].personId === 'u-alex'
+    && r.stages[0].skipped[0].status === 'deprovisioned' && r.stages[0].skipped[0].stageIndex === 0, r.stages[0].skipped);
+  ok('a stage with someone left is not flagged unresolved', r.stages[0].unresolved === false);
+  ok('skippedApprovers reads the record back with the stage name',
+    skippedApprovers(r).map(x => `${x.personId}@${x.stageName}`).join() === 'u-alex@IT provisioning');
+  ok('the active approver alone decides the stage under rule=all',
+    decide(r, { approverId: 'u-emma', verdict: 'approved', now: T0, directory: dir }).state === 'approved');
+}
+
+// a step with nobody left waits: never auto-approved, never passed over
+{
+  const dir = withStatus('u-lisa', 'deprovisioned');
+  const c = { ...actx, directory: dir };
+  const r = startApproval({
+    ...policy,
+    stages: [{ id: 's1', name: 'Manager', approvers: [{ kind: 'manager' }], rule: 'all', dueInHours: 1, onTimeout: 'auto_approve' },
+             policy.stages[1]],
+  }, c, { id: 'apr-nobody', subject: 'x', targetType: 'ticket', targetId: 't', now: T0 });
+  ok('a step whose only approver left is unresolved', r.stages[0].unresolved === true && r.stages[0].approverIds.length === 0);
+  ok('...and records the leaver', r.stages[0].skipped[0]?.personId === 'u-lisa');
+  ok('...and is not taken for self-approval', r.stages[0].selfApprovalOnly === false);
+  ok('the request waits on that step', r.state === 'awaiting' && r.currentStage === 0);
+  ok('hasNobodyToDecide says so', hasNobodyToDecide(r, dir) === true);
+  ok('hasNobodyToDecide is false while someone can decide', hasNobodyToDecide(req, null) === false);
+  const after = applyTimeout(r, c, late);
+  ok('its timeout does not auto-approve a step emptied by leavers', after === r && after.state === 'awaiting' && after.currentStage === 0,
+    { state: after.state, stage: after.currentStage });
+  ok('nobody can decide it', !directory.some(p => canDecide(r, p.id, dir)));
+}
+
+// canDecide against the live directory: someone who left after the request started
+{
+  const r = startApproval(policy, actx, { id: 'apr-later', subject: 'x', targetType: 'ticket', targetId: 't', now: T0 });
+  const dir = withStatus('u-lisa', 'suspended');
+  ok('canDecide is true for an active approver', canDecide(r, 'u-lisa', directory));
+  ok('canDecide is false for an approver suspended since the request started', !canDecide(r, 'u-lisa', dir));
+  ok('canDecide without a directory keeps its old answer', canDecide(r, 'u-lisa'));
+  ok('decide() from a person who left is a no-op',
+    decide(r, { approverId: 'u-lisa', verdict: 'approved', now: T0, directory: dir }) === r);
+  ok('eligibleApprovers drops the leaver given the directory',
+    eligibleApprovers(r.stages[0], 'u-sam', dir).length === 0 && eligibleApprovers(r.stages[0], 'u-sam').join() === 'u-lisa');
+
+  const moved = skipInactive(r, dir, T0);
+  ok('skipInactive moves the leaver off the stage', moved.stages[0].approverIds.length === 0 && moved !== r);
+  ok('skipInactive records them as suspended at step 0',
+    moved.stages[0].skipped.map(x => `${x.personId}:${x.status}:${x.stageIndex}`).join() === 'u-lisa:suspended:0');
+  ok('skipInactive leaves the original alone', r.stages[0].approverIds.join() === 'u-lisa');
+  ok('skipInactive returns the same request when nobody left', skipInactive(r, directory, T0) === r);
+  ok('skippedApprovers sees a later leaver from the live directory',
+    skippedApprovers(r, dir).map(x => x.personId).join() === 'u-lisa' && skippedApprovers(r).length === 0);
+  ok('the card state: nobody left to decide', hasNobodyToDecide(r, dir));
+}
+
+// a leaver on a later stage is taken off when that stage opens
+{
+  const r = startApproval(policy, actx, { id: 'apr-next', subject: 'x', targetType: 'ticket', targetId: 't', now: T0 });
+  const dir = withStatus('u-mgarcia', 'deprovisioned');
+  const next = decide(r, { approverId: 'u-lisa', verdict: 'approved', now: T0, directory: dir });
+  ok('the request moves to the stage the leaver was on', next.currentStage === 1 && next.state === 'awaiting');
+  ok('that stage waits with nobody, recorded', next.stages[1].approverIds.length === 0
+    && next.stages[1].skipped[0]?.personId === 'u-mgarcia' && next.stages[1].unresolved === true);
+  ok('a decision already given by someone who left later still stands',
+    skipInactive({ ...r, stages: [{ ...r.stages[0], decisions: [{ approverId: 'u-lisa', verdict: 'approved', at: T0 }] }, r.stages[1]] },
+      withStatus('u-lisa', 'deprovisioned'), T0).stages[0].approverIds.join() === 'u-lisa');
+}
+
+// escalation never adds a leaver; it records them
+{
+  const dir = withStatus('u-alex', 'deprovisioned');
+  const c = { ...actx, directory: dir };
+  const r = startApproval(policy, c, { id: 'apr-esc', subject: 'x', targetType: 'ticket', targetId: 't', now: T0 });
+  const e = applyTimeout(r, c, late);
+  ok('escalation to a deprovisioned skip-level adds nobody', !e.stages[0].approverIds.includes('u-alex'), e.stages[0].approverIds);
+  ok('...and records the skip at that step', e.stages[0].skipped.some(x => x.personId === 'u-alex' && x.stageIndex === 0));
+}
+
+// rules: assign_user and create_task naming someone not active
+{
+  const leaverRules = [
+    { id: 'r-a1', name: 'Route to Emma', enabled: true, trigger: 'on_create', conditions: null,
+      actions: [{ type: 'assign_user', userId: 'u-emma' }] },
+    { id: 'r-a2', name: 'Route to Lisa', enabled: true, trigger: 'on_create', conditions: null,
+      actions: [{ type: 'assign_user', userId: 'u-lisa' }, { type: 'create_task', title: 'Reset access', assigneeId: 'u-lisa' }] },
+  ];
+  const dir = withStatus('u-lisa', 'deprovisioned');
+  const only = runRules([leaverRules[1]], { ...ctx, directory: dir }, 'on_create');
+  ok('assign_user to a leaver leaves the assignee empty', only.outcome.assigneeId.value === null && only.outcome.assigneeId.by === null);
+  ok('...and the patch assigns nobody', !('assigneeId' in ticketPatchFrom(only.outcome, {})));
+  ok('create_task for a leaver keeps the task with an empty assignee',
+    only.outcome.tasks.length === 1 && only.outcome.tasks[0].assigneeId === null && only.outcome.tasks[0].title === 'Reset access');
+  ok('both are recorded with who, why and which rule',
+    only.outcome.notAssigned.map(x => `${x.action}:${x.personId}:${x.status}:${x.by}`).join()
+      === 'assign_user:u-lisa:deprovisioned:Route to Lisa,create_task:u-lisa:deprovisioned:Route to Lisa', only.outcome.notAssigned);
+  const both = runRules(leaverRules, { ...ctx, directory: dir }, 'on_create');
+  ok('a leaver named by a later rule does not erase an earlier assignment',
+    both.outcome.assigneeId.value === 'u-emma' && both.outcome.assigneeId.by === 'Route to Emma');
+  const lines = notAssignedLines(only.outcome, { targetType: 'ticket', targetId: 'tkt-9', targetLabel: 'TKT-9 · x', at: T0, actorId: null });
+  ok('each skip becomes a timeline line in the activity shape',
+    lines.length === 2 && lines.every(l => l.targetType === 'ticket' && l.targetId === 'tkt-9' && l.at === T0 && typeof l.verb === 'string'));
+  ok('the line says who was not assigned and why',
+    lines[0].detail.startsWith('Lisa was not assigned') && lines[0].detail.includes('deprovisioned')
+    && lines[1].detail.includes('“Reset access”'), lines.map(l => l.detail));
+  ok('the record carries the skips in its rule trace',
+    ruleTrace(only.results, only.outcome, 'on_create', T0).notAssigned.length === 2);
+  const active = runRules([leaverRules[1]], { ...ctx, directory }, 'on_create');
+  ok('an active person is assigned as before',
+    active.outcome.assigneeId.value === 'u-lisa' && active.outcome.tasks[0].assigneeId === 'u-lisa' && active.outcome.notAssigned.length === 0);
+  ok('without a directory the rule assigns as it always did',
+    runRules([leaverRules[1]], ctx, 'on_create').outcome.assigneeId.value === 'u-lisa');
+}
 
 /* ================================================================== */
 
