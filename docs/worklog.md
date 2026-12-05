@@ -890,3 +890,17 @@ date) and said to publish once everything was merged and green.
   12-04), the landing pitch is not cleared for sharing, the worktrees await H1. This entry and the
   `plan.md` note are committed but **not pushed**: a push redeploys and reruns the 35-minute replay,
   and nothing here needs either.
+
+## 2026-12-04 — New working arrangement: the lead plans, a team of Opus agents builds
+
+- **Changed:** nothing in the product. `CLAUDE.md` has a new section, **Who does the work**, with
+  Phil's instruction of this date and his three answers (an Opus integrator merges and runs the
+  gates; push when merged and green is standing; as many agents as the work requires).
+  `docs/decisions.md` has the entry. No agent has been spawned under it yet.
+- **Next:** read the round-two artifact's two collections (`responses`, `changes`). When Phil has
+  answered, write the round-three plan in `plan.md` (W16.18 first if U6 is approved; H2's answer
+  decides W16.1; W7.4, rolling the journals, rides in the same round), then brief the team: every
+  agent `model: "opus"`, its own worktree, one integrator. The first integrator run also carries
+  the three docs-only commits of this date, which are committed and not yet pushed.
+- **Held/blocked:** unchanged — 14 of the 17 questions were still open when last read on this date;
+  the landing pitch is not cleared for sharing; the worktrees await H1.

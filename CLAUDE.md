@@ -136,6 +136,25 @@ The living styleguide at `#/design` renders the real components, so it cannot dr
 read it before extending anything. The standing rules are listed on its **Rules** tab and in
 `docs/playbooks/design-system.md`.
 
+## Who does the work
+
+**Phil's standing instruction, 2026-12-04:** *"I want you to orchestrate a team of Opus 5.5 agents to
+perform all tasks that are spawned from this project. Your job will be speaking with me and building
+the plan. The Opus agents will perform all build operations."*
+
+- **The lead session** talks with Phil and writes the plan: `plan.md`, both journals, this file, the
+  agents' briefs, and the wording of any questions page. It writes no product code, runs no gates,
+  merges nothing and edits no artifact page, however small the change.
+- **Every agent is spawned with `model: "opus"`** — never as a fork, which inherits the lead's
+  model — each in its own worktree under `~/Developer/relayhq-wt/`. As many agents as the work
+  requires (Phil, 12-04); every agent commits as it goes, so a usage-limit stop loses nothing.
+- **One Opus integrator** merges the branches and runs every gate on the merged tree, each on its
+  own, writing each gate's full output and exit code to a file. The lead reads those files, not the
+  integrator's summary, before anything is called done. Where `docs/playbooks/phase3-build.md` has
+  the lead merging or running gates, read "the integrator".
+- **Push when merged and green** is Phil's standing go-ahead for this repo (12-04). After a push the
+  lead tells him the commit and the gate results. Sharing a link is still held (below).
+
 ## Memory
 
 - `plan.md` — epics, work items, acceptance criteria, **Held** deliverables. Read before working.

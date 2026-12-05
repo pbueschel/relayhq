@@ -1103,3 +1103,27 @@ any CPU speed, and the cause is not established.
 - **Open, and Phil's:** whether a miss should stop the deploy at all. A blocking replay makes every
   publish take about 35 minutes; for an evaluation build that he is iterating on, a red mark on the
   run with the deploy still going out may serve better. Asked as H2 in the round-two artifact.
+
+## 2026-12-04 — The lead plans and talks; Opus agents build, merge and verify; push when green is standing
+
+Phil: *"From now on, I want you to orchestrate a team of Opus 5.5 agents to perform all tasks that
+are spawned from this project. Your job will be speaking with me and building the plan. The Opus
+agents will perform all build operations."* Three points were asked back the same day and answered.
+
+- **Decided (Phil):** the lead session writes only the plan — `plan.md`, the journals, `CLAUDE.md`,
+  the agents' briefs, the wording of questions pages. Everything else is an agent's, however small:
+  code, tests, artifact pages, merges, gate runs, CI.
+- **Decided (Phil):** one Opus integrator merges and runs the gates on the merged tree. The lead
+  reads each gate's raw output and exit code before calling anything done, because the global rule
+  stands: an agent's "tests pass" is a claim, not evidence.
+- **Decided (Phil):** push when a round is merged and every gate is green, without asking each
+  time. This is the durable go-ahead for pushing this repo; it is not a go-ahead to share a link.
+- **Decided (Phil):** as many agents at once as the work requires. Rounds one and two each stopped
+  on the usage limit; the mitigation is that agents commit as they go, not a cap.
+- **Why:** he wants the session he talks to kept for conversation and planning, and expects Opus
+  agents to draw less from his usage limit than the lead's model does.
+- **Rejected:** the lead merging and running gates itself, as in rounds one and two. It was offered
+  and not chosen.
+- **Rejected:** a cap of five concurrent agents (the lead's recommendation). Not chosen.
+- **Consequence:** a brief is now the only thing an agent knows. Anything the lead learned in
+  conversation that a builder needs goes into the brief or the plan, not into chat.
