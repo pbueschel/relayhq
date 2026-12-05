@@ -3198,6 +3198,18 @@ const notUserText = (s) => /^[a-z0-9_.,\-/@:#]*$/.test(s.text.trim())
   ok('m-users F5: a custom field RelayHQ keeps is not overwritten by a sync, and the log says so',
     keptPerson.custom[key] !== other && kept.run.entries.some(e => (e.ignored || []).some(x => x.label === def.name)),
     JSON.stringify(keptPerson.custom));
+  /* The mapping guard's own strictness: built-in names pass, and a custom target that is not
+   * defined, is archived, or is not placed on person is reported. */
+  const builtIns = new Set((await import('../src/store/seed/identity.js')).PERSON_FIELDS.map(f => f.field));
+  const tierKey = (seed.fieldDefs || []).find(d => d.name === 'Customer tier')?.key;
+  const archivedSeed = { ...seed, fieldDefs: seed.fieldDefs.map(d => (d.key === key ? { ...d, archived: true } : d)) };
+  ok('m-users F5: the mapping guard accepts a built-in field and the placed custom field, and nothing looser',
+    personMappingTargetOk(seed, 'title', builtIns) && personMappingTargetOk(seed, row.field, builtIns)
+    && !personMappingTargetOk(seed, 'shoeSize', builtIns)
+    && !personMappingTargetOk(seed, 'custom.no_such_field', builtIns)
+    && !!tierKey && !personMappingTargetOk(seed, `custom.${tierKey}`, builtIns)
+    && !personMappingTargetOk(archivedSeed, row.field, builtIns)
+    && !personMappingTargetOk(seed, 'custom.', builtIns));
   ok('m-users F5: a value that is not one of the field\'s choices is not written, and noted',
     (() => { const bad = { ...seed, identityChanges: seed.identityChanges.map(c => (c.id === joinerChange.id ? { ...c, attributes: { ...c.attributes, [row.attribute]: 'CC-999 Nowhere' } } : c)) };
       const r = ID.applySync(bad, P.id, opts); const j = r.state.directory.find(x => x.id === joinerChange.personId);
