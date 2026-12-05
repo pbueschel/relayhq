@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useTheme, cx } from './ThemeContext.jsx';
 import { ICON } from './tokens.js';
 import { Button } from './primitives.jsx';
+import { addTo, getState, nowISO, uid } from '@/store/store.js';
 
 /* ==================================================================== *
  * NOTE: no <form> elements anywhere in RelayHQ. All submission goes through
@@ -63,8 +64,17 @@ export function Textarea({ accent = 'purple', rows = 4, className, ...rest }) {
  * `value` is what the store holds; `onSave(text)` is the one write. Use it for
  * every notes / comment / remarks field. A reply composer that already has its
  * own Send button is already this rule and does not need wrapping.
+ *
+ * VERSION HISTORY (round three, W17.9). Pass `history={{ kind, id, field }}` —
+ * the card kind, the record's id and the property the note lives in — and every
+ * Save also appends one `noteVersions` entry, AFTER `onSave` has written the
+ * note. Show it with `<NoteHistory kind id field />` (src/components/). Without
+ * `history` the field behaves exactly as before.
+ *
+ * A Save that throws keeps the draft, keeps Save on screen and says it was not
+ * saved; no version is recorded for it.
  */
-export function NoteField({ value = '', onSave, placeholder, rows = 3, accent = 'purple', saveLabel = 'Save note', disabled, className, ...rest }) {
+export function NoteField({ value = '', onSave, history, placeholder, rows = 3, accent = 'purple', saveLabel = 'Save note', disabled, className, ...rest }) {
   const { t } = useTheme();
   const stored = value || '';
   const [draft, setDraft] = useState(stored);
@@ -74,8 +84,20 @@ export function NoteField({ value = '', onSave, placeholder, rows = 3, accent = 
     setDraft(d => (d === base ? stored : d));
     setBase(stored);
   }, [stored]);                                   // eslint-disable-line react-hooks/exhaustive-deps
+  const [failed, setFailed] = useState(false);
   const dirty = draft !== base;
-  const commit = () => { if (onSave) onSave(draft); setBase(draft); };
+  const commit = () => {
+    try {
+      if (onSave) onSave(draft);
+    } catch (err) {
+      console.warn('NoteField: the save threw, so nothing is marked saved', err);   // eslint-disable-line no-console
+      setFailed(true);
+      return;
+    }
+    if (history && history.kind && history.id && history.field) recordNoteVersion(history, draft);
+    setFailed(false);
+    setBase(draft);
+  };
   return (
     <div className={className}>
       <Textarea rows={rows} value={draft} placeholder={placeholder} accent={accent} disabled={disabled}
@@ -84,13 +106,26 @@ export function NoteField({ value = '', onSave, placeholder, rows = 3, accent = 
         {...rest} />
       {dirty && (
         <div className="flex items-center justify-end gap-2 mt-1.5">
-          <span className={cx('text-xs mr-auto', t.textMuted)}>Not saved yet</span>
+          <span role={failed ? 'alert' : undefined} className={cx('text-xs mr-auto', t.textMuted)}>
+            {failed ? 'Not saved — the save failed. Your text is still here.' : 'Not saved yet'}
+          </span>
           <Button variant="ghost" size="sm" onClick={() => setDraft(base)}>Cancel</Button>
           <Button variant="soft" accent={accent} size="sm" onClick={commit}>{saveLabel}</Button>
         </div>
       )}
     </div>
   );
+}
+
+/** One `noteVersions` entry: who saved which text into which record's field, and when. */
+function recordNoteVersion({ kind, id, field }, text) {
+  addTo('noteVersions', {
+    id: uid('nv'),
+    on: { kind, id, field },
+    authorId: getState().currentUser?.id || null,
+    at: nowISO(),
+    text,
+  });
 }
 
 export function Select({ accent = 'purple', options = [], placeholder, className, children, ...rest }) {

@@ -2758,6 +2758,63 @@ ok('the push-down writers never write to knowledge or subforms',
   'Rule 0, asserted over the only file that could break it');
 
 /* ------------------------------------------------------------------ *
+ * NOTES AND COMMENTS ARE TWO THINGS (round three, W17.9)
+ *
+ * A comment is never edited — only an Administrator removes one, and the
+ * removal empties its body in the store. A note keeps a version per Save. A
+ * ticket has no comment thread. These are the parts a module cannot get
+ * wrong by itself, because they live in the shared files.
+ * ------------------------------------------------------------------ */
+
+{
+  const read = (rel) => files.find(f => f.rel.endsWith(rel))?.text || '';
+  const code = (rel) => stripComments(read(rel));
+  ok('comments and noteVersions are state collections', STATE_KEYS.includes('comments') && STATE_KEYS.includes('noteVersions'));
+  ok('the seed starts both empty arrays', Array.isArray(seed.comments) && seed.comments.length === 0
+    && Array.isArray(seed.noteVersions) && seed.noteVersions.length === 0);
+
+  /* Nothing in src/ deletes a comment, and the only write to one is the removal,
+   * which empties the body — so no code path can change what somebody said. */
+  const commentWrites = [];
+  for (const f of files) {
+    if (!f.rel.startsWith('src/')) continue;
+    const c = stripComments(f.text);
+    for (const m of c.matchAll(/(addTo|patchIn|removeFrom|setCollection)\(\s*'comments'[^\n]*/g)) commentWrites.push({ rel: f.rel, call: m[1], line: m[0] });
+  }
+  ok('no code removes a comment row', !commentWrites.some(w => w.call === 'removeFrom' || w.call === 'setCollection'),
+    commentWrites.map(w => `${w.rel}: ${w.line.slice(0, 80)}`).join(' | '));
+  ok('comments are written only by CommentThread', commentWrites.every(w => w.rel.endsWith('src/components/CommentThread.jsx')),
+    commentWrites.map(w => w.rel).join(', '));
+  const thread = code('src/components/CommentThread.jsx');
+  const patches = [...thread.matchAll(/patchIn\(\s*'comments'/g)].length;
+  ok('CommentThread patches a comment in one place, the removal', patches === 1, `${patches} patchIn calls`);
+  ok('the removal empties the body and records who and when',
+    /body:\s*''\s*,\s*removedBy:/.test(thread) && /removedAt:\s*nowISO\(\)/.test(thread));
+  ok('Remove is offered only to an Administrator', /isAdministrator\(/.test(thread) && /canRemove\s*&&/.test(thread));
+  ok('CommentThread has no edit control', !/>\s*Edit\b|aria-label="Edit|label="Edit/.test(thread));
+  ok('removing asks first, without confirm()', !/\bconfirm\(/.test(thread) && /Remove comment/.test(thread));
+
+  const roles = await import('../src/lib/roles.js');
+  ok('isAdministrator is role admin', roles.isAdministrator(seed.currentUser)
+    && !roles.isAdministrator(seed.directory.find(p => p.role === 'agent'))
+    && !roles.isAdministrator(seed.contacts[0]) && !roles.isAdministrator(null));
+
+  const forms = code('src/ds/forms.jsx');
+  const commitBody = (forms.match(/const commit = \(\) => \{([\s\S]*?)\n  \};/) || [])[1] || '';
+  ok('NoteField records a version only after onSave returned',
+    commitBody.indexOf('onSave(draft)') > -1 && commitBody.indexOf('recordNoteVersion(') > commitBody.indexOf('onSave(draft)')
+      && /catch[\s\S]*?return;[\s\S]*recordNoteVersion\(/.test(commitBody));
+  ok('a note version carries kind, id, field, author, time and text',
+    /addTo\('noteVersions',\s*\{[\s\S]*?on:\s*\{\s*kind,\s*id,\s*field\s*\}[\s\S]*?authorId[\s\S]*?at:\s*nowISO\(\)[\s\S]*?text/.test(forms));
+
+  /* A ticket's replies and internal notes are its notes (Phil, 12-04). */
+  ok('the ticket card has no comment thread', !/CommentThread/.test(code('src/views/Workspace.jsx')));
+  ok('the problem card carries the thread and the history',
+    /<CommentThread kind="problem"/.test(code('src/views/Problems.jsx')) && /<NoteHistory kind="problem"/.test(code('src/views/Problems.jsx'))
+      && /history=\{\{ kind: 'problem'/.test(code('src/views/Problems.jsx')));
+}
+
+/* ------------------------------------------------------------------ *
  * Report
  * ------------------------------------------------------------------ */
 
