@@ -752,7 +752,7 @@ function describeNode(node, lookup) {
  * record with a card of its own, so wherever this module prints one it prints a
  * link that opens the card over the page you are on. The module used to have no
  * outbound edge at all: every name was a value in a select or a word in a
- * sentence. People stay text — a person has no card.
+ * sentence. A person named in a select or on a node stays text (with their status in words when they are not active); a person a run skipped is a PersonLink on the run card.
  * ==================================================================== */
 
 /** Which card a `ref` field's pick list opens. `people` is absent on purpose. */
