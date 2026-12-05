@@ -2842,6 +2842,213 @@ ok('the push-down writers never write to knowledge or subforms',
 }
 
 /* ------------------------------------------------------------------ *
+ * GUARD — custom fields (round three, W17.12).
+ *
+ * A field is defined once and placed by kind and section; values live on the
+ * record under the field's key. So: every placement names a field that exists,
+ * a kind that can carry one this round and a section its card declares; every
+ * key is unique; a seeded value sits under a defined key; and `canClose` stops
+ * staff — never the portal — while a required field is empty.
+ * ------------------------------------------------------------------ */
+{
+  const F = await import('../src/lib/fields.js');
+  const { sectionsOf, MODULE_SECTIONS } = await import('../src/config/sections/index.js');
+  const defs = seed.fieldDefs || [];
+  const defIds = new Set(defs.map(d => d.id));
+  ok('three example custom fields are seeded', ['Cost center', 'Business criticality', 'Customer tier']
+    .every(n => defs.some(d => d.name === n && d.type === 'choice' && d.choices.length >= 3)));
+  ok('custom field keys are unique', new Set(defs.map(d => d.key)).size === defs.length);
+  ok('every custom field type is one of the eight', defs.every(d => F.FIELD_TYPES.some(x => x.value === d.type)));
+  const badPlacements = (seed.fieldPlacements || []).filter(p => !defIds.has(p.fieldId) || !F.canCarry(p.kind)
+    || !sectionsOf(p.kind).some(s => s.id === p.sectionId));
+  ok('every placement names a field, a carrying kind and a section its card declares', badPlacements.length === 0,
+    badPlacements.map(p => p.id).join(', '));
+  ok('every carrying kind has its sections declared', Object.keys(F.CARRYING_KINDS).every(k => sectionsOf(k).length > 0));
+  const sectionIdsUnique = Object.values(MODULE_SECTIONS).flatMap(byKind => Object.entries(byKind))
+    .filter(([, secs]) => new Set(secs.map(s => s.id)).size !== secs.length).map(([k]) => k);
+  ok('section ids are unique within each card', sectionIdsUnique.length === 0, sectionIdsUnique.join(', '));
+  const keys = new Set(defs.map(d => d.key));
+  const strayValues = ['tickets', 'changes', 'assets', 'contracts', 'tasks', 'directory', 'contacts', 'organizations']
+    .flatMap(c => (seed[c] || []).filter(r => r.custom && Object.keys(r.custom).some(k => !keys.has(k))).map(r => r.id));
+  ok('every seeded custom value sits under a defined key', strayValues.length === 0, strayValues.join(', '));
+  ok('the seeded values are there (people, tickets, units, licenses, agreements, companies)',
+    F.usage(seed, defs.find(d => d.name === 'Cost center')).person > 0
+    && F.usage(seed, defs.find(d => d.name === 'Business criticality')).license > 0
+    && F.usage(seed, defs.find(d => d.name === 'Business criticality')).contract > 0
+    && F.usage(seed, defs.find(d => d.name === 'Customer tier')).company > 0);
+
+  /* canClose: required stops staff, never the portal; archived never stops anyone. */
+  const cc = defs.find(d => d.name === 'Cost center');
+  const req = { ...seed, ...F.withPatchedField(seed, cc.id, { required: true }) };
+  const bare = seed.tickets.find(tk => !tk.custom);
+  const filled = seed.tickets.find(tk => tk.custom?.cost_center);
+  ok('canClose: a required empty field stops staff and names the field',
+    !F.canClose('ticket', bare, { state: req }).ok && F.canClose('ticket', bare, { state: req }).missing[0] === 'Cost center');
+  ok('canClose: a filled required field does not stop anyone', F.canClose('ticket', filled, { state: req }).ok);
+  ok('canClose: never applies to a portal requester', F.canClose('ticket', bare, { state: req, portal: true }).ok);
+  ok('canClose: an archived required field stops nobody',
+    F.canClose('ticket', bare, { state: { ...req, ...F.withPatchedField(req, cc.id, { archived: true }) } }).ok);
+  ok('canClose: a software asset is asked as a license',
+    F.placementKind('asset', seed.assets.find(a => a.kind === 'software')) === 'license');
+  const key = F.withPatchedField(seed, cc.id, { key: 'renamed' }).fieldDefs.find(d => d.id === cc.id).key;
+  ok('a field\'s key never changes through a patch', key === cc.key);
+
+  /* Add, then move within and between sections: the order is a dense 0…n in each. */
+  let s2 = { ...seed, ...F.withAddedField(seed, { kind: 'change', sectionId: 'window', position: 0,
+    field: { name: 'Change window', type: 'date' }, ids: { fieldId: 'fld-t1', placementId: 'fpl-t1' } }) };
+  s2 = { ...s2, ...F.withAddedField(s2, { kind: 'change', sectionId: 'window', position: 0,
+    field: { fieldId: cc.id }, ids: { placementId: 'fpl-t2' } }) };
+  const order = (st, sec) => F.fieldsIn(st, 'change', sec).map(x => x.def.name);
+  ok('an added field takes the position it was given', order(s2, 'window').join('|') === 'Cost center|Change window');
+  s2 = { ...s2, ...F.withMovedPlacement(s2, 'fpl-t2', 'window', 1) };
+  ok('Move down swaps two fields in a section', order(s2, 'window').join('|') === 'Change window|Cost center');
+  s2 = { ...s2, ...F.withMovedPlacement(s2, 'fpl-t2', 'planning', 0) };
+  ok('a field moves between sections and both renumber',
+    order(s2, 'window').join('|') === 'Change window' && order(s2, 'planning').join('|') === 'Cost center'
+    && s2.fieldPlacements.filter(p => p.kind === 'change').every(p => p.order === 0));
+
+  /* Only Configuration and the lib write the two collections; the slot only writes `custom`. */
+  const writers = files.filter(f => /fieldDefs|fieldPlacements/.test(f.text) && /\bupdate\(|setCollection\(|patchIn\(|addTo\(/.test(f.text)
+    && /(fieldDefs|fieldPlacements)['"]?\s*[,:]/.test(f.text)).map(f => f.rel)
+    .filter(r => !['src/views/Configuration.jsx', 'src/lib/fields.js', 'src/store/seed/index.js', 'src/store/seed/fields.js', 'src/store/schema.js'].includes(r));
+  ok('only Configuration (through src/lib/fields.js) writes field definitions and placements', writers.length === 0, writers.join(', '));
+  ok('Configuration is under Administration, after Users', /id: 'users'[\s\S]{0,400}id: 'configuration'/.test(readFileSync(join(SRC, 'App.jsx'), 'utf8')));
+  ok('the change card carries a slot in every section its sections file declares',
+    sectionsOf('change').every(s => new RegExp(`section="${s.id}"`).test(readFileSync(join(SRC, 'views/Changes.jsx'), 'utf8'))));
+}
+
+/* ------------------------------------------------------------------ *
+ * GUARD — American English everywhere a user reads (round three, W17.13).
+ *
+ * Phil, 2026-12-04: "We need to use the american english spelling for this
+ * tool." The words below are checked against STRING LITERALS and JSX TEXT in
+ * src/ — never against identifiers, object keys, imports or comments, because
+ * renaming a store key (the `licences` collection, a `'cancelled'` status) is
+ * a data migration nobody asked for. A string that is one lower-case token with
+ * no spaces (`'cancelled'`, `'licence-id'`) is read as a key or an id, not text.
+ *
+ * Every hit in src/ is PRINTED with file:line and counted. Only the files in
+ * AMERICAN_ENFORCED fail the gate: each module agent adds its files here as it
+ * cleans them. THIS LIST MUST ONLY GROW — removing a file from it to get green
+ * is weakening a guard.
+ * ------------------------------------------------------------------ */
+const AMERICAN_ENFORCED = [
+  'src/lib/fields.js',
+  'src/components/CustomFieldSlot.jsx',
+  'src/views/Configuration.jsx',
+  'src/store/seed/fields.js',
+  'src/config/sections/index.js',
+  'src/config/sections/workspace.js',
+  'src/config/sections/projects.js',
+  'src/config/sections/changes.js',
+  'src/config/sections/problems.js',
+  'src/config/sections/assets.js',
+  'src/config/sections/companies.js',
+  'src/config/sections/proposals.js',
+  'src/config/sections/catalog.js',
+  'src/config/sections/library.js',
+  'src/config/sections/rules.js',
+  'src/config/sections/automations.js',
+  'src/config/sections/users.js',
+];
+const BRITISH = new RegExp('\\b(' + [
+  'licences?', 'licenced', 'organisations?', 'organisational', 'organis(?:e|es|ed|er|ers|ing)',
+  'centres?', 'centred', 'catalogues?', 'catalogued', 'colours?', 'coloured', 'colouring', 'colourful',
+  'enrol', 'enrols', 'enrolments?', 'cancelled', 'cancelling', 'behaviours?', 'behavioural',
+  'favourites?', 'favourited', 'programmes?', 'authoris(?:e|es|ed|ing|ation|ations)',
+  'customis(?:e|es|ed|ing|ation|ations)', 'prioritis(?:e|es|ed|ing|ation)', 'recognis(?:e|es|ed|ing)',
+  'analys(?:e|ed|ing)', 'greys?', 'greyed', 'labelled', 'labelling',
+].join('|') + ')\\b', 'i');
+
+/** String literals and JSX text in one source, each with its line. Comments are skipped. */
+function userText(src) {
+  const out = [];
+  let i = 0, line = 1;
+  const n = src.length;
+  const code = [];                       // code with strings and comments blanked, newlines kept
+  let lastSig = '';                      // the last significant code character, to tell a regex from division
+  const push = (text, startLine, kind, before) => out.push({ text, line: startLine, kind, before });
+  while (i < n) {
+    const ch = src[i], nx = src[i + 1];
+    if (ch === '\n') { line++; code.push('\n'); i++; continue; }
+    if (ch === '/' && nx === '/') { while (i < n && src[i] !== '\n') i++; continue; }
+    if (ch === '/' && nx === '*') { i += 2; while (i < n && !(src[i] === '*' && src[i + 1] === '/')) { if (src[i] === '\n') { line++; code.push('\n'); } i++; } i += 2; continue; }
+    if (ch === '/' && (lastSig === '' || '(,=:[!&|?{};+-*%>~^'.includes(lastSig))) {
+      // a regex literal: skip it, classes included
+      i++; let cls = false;
+      while (i < n && src[i] !== '\n') { if (src[i] === '\\') { i += 2; continue; } if (src[i] === '[') cls = true; else if (src[i] === ']') cls = false; else if (src[i] === '/' && !cls) break; i++; }
+      if (src[i] === '/') { i++; while (/[a-z]/.test(src[i] || '')) i++; }
+      lastSig = ')'; code.push(' ');
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      const startLine = line, q = ch;
+      const before = code.join('').slice(-40);
+      let text = '';
+      i++;
+      while (i < n && src[i] !== q) {
+        if (src[i] === '\\') { text += src[i + 1] || ''; i += 2; continue; }
+        if (q !== '`' && src[i] === '\n') break;                   // an apostrophe in JSX text, not a string
+        if (q === '`' && src[i] === '$' && src[i + 1] === '{') {   // skip the expression, nested braces counted
+          let depth = 1; i += 2;
+          while (i < n && depth) { if (src[i] === '{') depth++; else if (src[i] === '}') depth--; else if (src[i] === '\n') { line++; code.push('\n'); } i++; }
+          text += ' ';
+          continue;
+        }
+        if (src[i] === '\n') { line++; code.push('\n'); }
+        text += src[i];
+        i++;
+      }
+      i++;
+      push(text, startLine, 'string', before);
+      code.push(' ');
+      lastSig = ')';
+      continue;
+    }
+    code.push(ch);
+    if (!/\s/.test(ch)) lastSig = ch;
+    i++;
+  }
+  /* JSX text: what sits between a tag's `>` and the next `<` or `{`, in code with strings blanked. */
+  const blank = code.join('');
+  const re = /(?<![=\-])>([^<>{}]*[A-Za-z][^<>{}]*)(?=[<{])/g;
+  let m;
+  while ((m = re.exec(blank))) {
+    const startLine = blank.slice(0, m.index).split('\n').length;
+    push(m[1], startLine, 'jsx', '');
+  }
+  return out;
+}
+
+/** True for a string that is a key, an id, a path or an import — not words a person reads. */
+const notUserText = (s) => /^[a-z0-9_.,\-/@:#]*$/.test(s.text.trim())
+  || /\b(from|import)\s*\(?\s*$/.test(s.before);
+
+{
+  const hits = [];
+  for (const f of files) {
+    for (const s of userText(f.text)) {
+      if (s.kind === 'string' && notUserText(s)) continue;
+      const m = s.text.match(BRITISH);
+      if (m) hits.push({ rel: f.rel, line: s.line, word: m[0], text: s.text.trim().replace(/\s+/g, ' ').slice(0, 70) });
+    }
+  }
+  console.log(`\nAmerican spelling (W17.13): ${hits.length} British spelling${hits.length === 1 ? '' : 's'} in text a user reads, in ${new Set(hits.map(h => h.rel)).size} files`);
+  for (const h of hits) console.log(`  ${h.rel}:${h.line}  "${h.word}"  — ${h.text}`);
+  const enforced = hits.filter(h => AMERICAN_ENFORCED.includes(h.rel));
+  ok(`American spelling in the ${AMERICAN_ENFORCED.length} files held to it`, enforced.length === 0,
+    enforced.map(h => `${h.rel}:${h.line} "${h.word}"`).join(', '));
+  ok('every file held to American spelling exists', AMERICAN_ENFORCED.every(r => files.some(f => f.rel === r)),
+    AMERICAN_ENFORCED.filter(r => !files.some(f => f.rel === r)).join(', '));
+  /* The guard must see what it claims to: a planted string, JSX text and a template are caught;
+   * a key, an id, an import and a comment are not. */
+  const probe = userText(`import x from './licences.js';\n// a colour comment\nconst a = { organisation: 1, status: 'cancelled' };\nconst b = 'The colour of it';\nconst c = \`Your \${n} licences\`;\nconst d = <p>Pick a favourite</p>;\nconst e = /['"]/.test(z) ? 'Grey area' : 'ok';`)
+    .filter(s => !(s.kind === 'string' && notUserText(s))).filter(s => BRITISH.test(s.text)).map(s => s.line).sort((x, y) => x - y);
+  ok('the American-spelling scanner sees strings, templates and JSX text, and skips keys, ids, imports and comments',
+    probe.join(',') === '4,5,6,7', `caught lines ${probe.join(',')}`);
+}
+
+/* ------------------------------------------------------------------ *
  * Report
  * ------------------------------------------------------------------ */
 
