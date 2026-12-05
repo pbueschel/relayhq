@@ -169,7 +169,7 @@ export const ASSET_MODELS = [
     id: MDL.MR46, manufacturer: 'Cisco Meraki', name: 'MR46 Access Point',
     category: 'network', managedById: USR.PRIYA, eol: '2030-09-30',
     defaults: { vendor: 'Presidio', cost: 1299, warrantyMonths: 36, refreshYears: 6 },
-    notes: 'Site wireless. Licence is bundled with the hardware term.',
+    notes: 'Site wireless. License is bundled with the hardware term.',
   },
   {
     id: MDL.M479, manufacturer: 'HP', name: 'Color LaserJet Pro M479fdw',
@@ -181,7 +181,7 @@ export const ASSET_MODELS = [
     id: MDL.R650, manufacturer: 'Dell', name: 'PowerEdge R650',
     category: 'server', managedById: USR.PRIYA, eol: '2030-06-30',
     defaults: { vendor: 'Dell Technologies', cost: 12400, warrantyMonths: 36, refreshYears: 5 },
-    notes: 'vSphere hosts. Two CPU sockets each — licence position tracks sockets.',
+    notes: 'vSphere hosts. Two CPU sockets each — license position tracks sockets.',
   },
   {
     id: MDL.IPAD, manufacturer: 'Apple', name: 'iPad Air 11" (M2)',
@@ -964,7 +964,7 @@ const SOFTWARE = [
     contractType: 'perpetual', licenseModel: 'per_device',
     seatsOwned: 16, costPerSeat: 1394, renewalDate: '2027-09-28', contractId: CTR.VMWARE,
     managedById: USR.PRIYA,
-    notes: 'Perpetual licences, support renewed annually. Counted per CPU socket — 8 hosts × 2 sockets.',
+    notes: 'Perpetual licenses, support renewed annually. Counted per CPU socket — 8 hosts × 2 sockets.',
     allocations: [
       alloc('location', LOC.DC1, 16, '2022-08-01', 'Cage 14B — CPU sockets across the vSphere cluster'),
     ],
@@ -1029,7 +1029,7 @@ const SOFTWARE = [
     contractType: 'subscription', licenseModel: 'site',
     seatsOwned: null, costPerSeat: null, annualValue: 18400, renewalDate: '2027-05-15', contractId: null,
     managedById: USR.EMMA,
-    notes: 'Site licence — every identity is covered, so there is no seat position to manage. Allocations below are for visibility only.',
+    notes: 'Site license — every identity is covered, so there is no seat position to manage. Allocations below are for visibility only.',
     allocations: [
       alloc('location', LOC.CHI, 120, '2025-05-16', 'Covered identities'),
       alloc('location', LOC.NYC, 60, '2025-05-16', 'Covered identities'),
@@ -1120,14 +1120,14 @@ export const CONTRACTS = [
     type: 'software_subscription', startDate: '2025-04-01', endDate: '2027-03-31',
     value: 18960, currency: 'USD', autoRenew: true, noticeDays: 60, ownerId: USR.EMMA,
     status: 'active', assetIds: [], licenseIds: [LIC.CROWDSTRIKE],
-    notes: '240 device licences with deliberate headroom for the hiring plan.',
+    notes: '240 device licenses with deliberate headroom for the hiring plan.',
   },
   {
     id: CTR.VMWARE, name: 'VMware vSphere Production Support', vendor: 'Broadcom',
     type: 'support', startDate: '2025-09-29', endDate: '2027-09-28',
     value: 17856, currency: 'USD', autoRenew: true, noticeDays: 30, ownerId: USR.PRIYA,
     status: 'active', assetIds: ['ast-sv-0003', 'ast-sv-0004', 'ast-sv-0009'], licenseIds: [LIC.VMWARE],
-    notes: 'Support only — the licences themselves are perpetual.',
+    notes: 'Support only — the licenses themselves are perpetual.',
   },
   {
     id: CTR.SLACK, name: 'Slack Business+ Annual', vendor: 'Salesforce',

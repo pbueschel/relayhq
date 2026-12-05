@@ -16,12 +16,19 @@ import {
   Modal, Menu, MenuItem, MenuLabel, FilterPill,
   SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
+  NoteField,
 } from '@/ds';
 import { useStore, patchIn, addTo, getState, selfOrgId, uid, nowISO, NOW } from '@/store/store.js';
 import { navigate, openCard } from '@/lib/router.js';
 import { useMultiCompany, ownRecords } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
+import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
+import { CommentThread } from '@/components/CommentThread.jsx';
+import { NoteHistory } from '@/components/NoteHistory.jsx';
+import { CustomFieldSlot, useCanClose } from '@/components/CustomFieldSlot.jsx';
+import { offerable } from '@/lib/people.js';
+import { missingSentence } from '@/lib/fields.js';
 import { nextTicketKey } from '@/lib/servicerequest.js';
 import { Q } from '@/store/seed/ids.js';
 import {
@@ -108,7 +115,7 @@ const LOCATION_TYPE = {
   region:     { label: 'Region',      icon: Layers,    accent: 'slate' },
   office:     { label: 'Office',      icon: Building2, accent: 'emerald' },
   warehouse:  { label: 'Warehouse',   icon: Warehouse, accent: 'amber' },
-  datacenter: { label: 'Data centre', icon: Server,    accent: 'cyan' },
+  datacenter: { label: 'Data center', icon: Server,    accent: 'cyan' },
   remote:     { label: 'Remote',      icon: Home,      accent: 'violet' },
 };
 
@@ -126,9 +133,9 @@ const CONTRACT_TYPE = {
 
 const LICENSE_MODEL = {
   per_seat:   { label: 'Per seat',   hint: 'One seat per named person' },
-  per_device: { label: 'Per device', hint: 'One licence per machine, not per person' },
+  per_device: { label: 'Per device', hint: 'One license per machine, not per person' },
   concurrent: { label: 'Concurrent', hint: 'N people may use it at the same time' },
-  site:       { label: 'Site',       hint: 'Unlimited within the organisation' },
+  site:       { label: 'Site',       hint: 'Unlimited within the organization' },
 };
 
 /** How the licence is bought. Never render the raw enum — it leaks lowercase. */
@@ -170,7 +177,7 @@ const POSITION = {
   compliant: { label: 'Compliant',     hue: 'emerald' },
   over:      { label: 'Over-deployed', hue: 'red' },
   under:     { label: 'Under-used',    hue: 'amber' },
-  site:      { label: 'Site licence',  hue: 'slate' },
+  site:      { label: 'Site license',  hue: 'slate' },
 };
 
 /* Assignment, warranty and renewal are all MULTI-SELECT. "Unassigned or
@@ -632,7 +639,7 @@ function PositionChip({ position }) {
   const meta = POSITION[position.key];
   const label = position.key === 'over' ? `Over by ${Math.abs(position.delta)}`
     : position.key === 'under' ? `${position.delta} idle`
-    : position.key === 'site' ? 'Site licence'
+    : position.key === 'site' ? 'Site license'
     : position.delta === 0 ? 'At limit' : `${position.delta} spare`;
   return <Chip accent={meta.hue} icon={position.key === 'over' ? ShieldAlert : position.key === 'under' ? TrendingDown : ShieldCheck}>{label}</Chip>;
 }
@@ -2032,7 +2039,7 @@ function SoftwareTab({ estate, tabs }) {
       <PageBody width="max-w-6xl">
         <div className="space-y-4">
           {rows.length === 0 ? (
-            <EmptyState icon={Key} title="No licences match"
+            <EmptyState icon={Key} title="No licenses match"
               action={<Button variant="soft" accent="pink" onClick={clearFilters}>Clear filters</Button>} />
           ) : (
             <div className={DENSITY.rowGap}>
@@ -2151,7 +2158,7 @@ function buySeats(license, position, count) {
     title: `Buy ${count} more ${license.product} ${count === 1 ? 'seat' : 'seats'}`,
     description:
       `${license.product} is allocated on ${position.assigned} seats. Entitlement raised from ${owned} to ${owned + count} `
-      + `on the licence record; this request is the purchase.\n\n`
+      + `on the license record; this request is the purchase.\n\n`
       + `${count} × ${fmtMoney(rate)} a seat is ${fmtMoney(count * rate)} a year. Renews ${fmtDate(license.renewalDate)}.`,
     queueId: Q.PROCUREMENT,
     labels: ['software', 'renewal'],
@@ -2218,7 +2225,7 @@ function LicenceCard({ license, estate, onClose }) {
           <span className={cx('text-xs min-w-0', t.textMuted)}>
             {seated
               ? `Adding ${plural(buy, 'seat', 'seats')} raises a purchase with Procurement · ${fmtMoney(buy * rate)} a year`
-              : `${position.assigned} seats in use · a site licence has no limit to raise`}
+              : `${position.assigned} seats in use · a site license has no limit to raise`}
           </span>
           <div className="flex items-center gap-2 flex-shrink-0">
             <Button variant="outline" onClick={onClose}>Close</Button>
@@ -2270,7 +2277,7 @@ function LicenceCard({ license, estate, onClose }) {
             { label: 'Cost per seat', value: fmtMoney(license.costPerSeat), hint: 'Annual' },
             { label: 'Annual spend', value: fmtMoney(annualSpend(license)), hint: license.seatsOwned == null ? 'Flat site fee' : 'Seats × cost' },
             { label: 'Renews', value: fmtDate(license.renewalDate), hint: renewal != null ? `${renewal} days away` : null },
-            { label: 'Licence model', value: LICENSE_MODEL[license.licenseModel]?.label, hint: LICENSE_MODEL[license.licenseModel]?.hint },
+            { label: 'License model', value: LICENSE_MODEL[license.licenseModel]?.label, hint: LICENSE_MODEL[license.licenseModel]?.hint },
             { label: 'Owner', value: license.managedById ? <Person directory={directory} id={license.managedById} /> : '—' },
             { label: 'Contract',
               value: contract
@@ -2936,7 +2943,7 @@ function renewalWork(contract, decision, estate) {
   const licences = (contract.licenseIds || []).length;
   const cover = units + licences === 0
     ? 'Nothing is recorded against it.'
-    : `It covers ${joinDots([units ? plural(units, 'unit', 'units') : null, licences ? plural(licences, 'licence', 'licences') : null])}.`;
+    : `It covers ${joinDots([units ? plural(units, 'unit', 'units') : null, licences ? plural(licences, 'license', 'licenses') : null])}.`;
   const end = fmtDate(contract.endDate);
   const money = `${fmtMoney(contract.value)} over the current term.`;
 
@@ -3233,9 +3240,9 @@ export function ContractCard({ id, onClose }) {
 
         <div>
           <BlockHead label="What it covers"
-            hint={count ? `${plural(covered.length, 'unit', 'units')} · ${plural(licenses.length, 'licence', 'licences')}` : null} />
+            hint={count ? `${plural(covered.length, 'unit', 'units')} · ${plural(licenses.length, 'license', 'licenses')}` : null} />
           {count === 0 ? (
-            <p className={cx('text-xs', t.textMuted)}>No unit or licence names this agreement as its cover.</p>
+            <p className={cx('text-xs', t.textMuted)}>No unit or license names this agreement as its cover.</p>
           ) : (
             <div className={DENSITY.rowGap}>
               {licenses.map(lic => {
@@ -3330,7 +3337,7 @@ function ComplianceTab({ estate, tabs }) {
               hint={`${overs.length} products deployed beyond entitlement`} />
             <ExposureTile label="Reclaimable" value={fmtMoney(totals.reclaim)} accent="emerald" icon={TrendingDown}
               hint={`${unders.length} products with idle seats`} />
-            <ExposureTile label="Annual licence spend" value={fmtMoney(totals.spend)} accent="lime" icon={CircleDollarSign}
+            <ExposureTile label="Annual license spend" value={fmtMoney(totals.spend)} accent="lime" icon={CircleDollarSign}
               hint={`${licenses.length} products · ${totals.unpapered} with no contract on file`} />
           </div>
 
@@ -3356,7 +3363,7 @@ function ComplianceTab({ estate, tabs }) {
             </Section>
           )}
 
-          <Section title="Licence position by product">
+          <Section title="License position by product">
             <Card className="overflow-x-auto">
               <table className="w-full text-left text-sm min-w-[52rem]">
                 <thead>
