@@ -266,7 +266,7 @@ STEP 3
   BREAKS   `kb-laptop-setup` is also lesson 1 of a module in `crs-it-endpoints`
            (`src/store/seed/learning.js:392`), and reading it here counts toward nothing. The record
            that would join the two surfaces — `LessonRecord{ source: 'deflection' }`, W9.3 and
-           `docs/decisions.md:144` — does not exist: `grep -rn "LessonRecord" src/ test/` returns **0
+           `docs/archive/decisions-2026-08-16-to-2026-08-27.md:144` — does not exist: `grep -rn "LessonRecord" src/ test/` returns **0
            matches**. Per contract §6 the portal correctly does not announce the lesson; the finding is
            that it also does not record it.
 

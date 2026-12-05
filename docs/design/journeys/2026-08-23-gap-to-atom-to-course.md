@@ -617,13 +617,13 @@ STEP 6
 
 STEP 7
   MODULE   Library
-  SCREEN   NONE — the reading record (`LessonRecord`, plan.md:144 / docs/decisions.md:144, W9.3)
+  SCREEN   NONE — the reading record (`LessonRecord`, plan.md:144 / docs/archive/decisions-2026-08-16-to-2026-08-27.md:144, W9.3)
   DOES     Goes back to TKT-4805 and answers the customer using what he just read.
   SYSTEM   Would write `LessonRecord { knowledgeId, personId, source: 'course'|'deflection'|
            'agent_context', at }` and let the same record serve completion and provenance.
   SEES     His enrolment moved. Nothing anywhere connects the reading to the ticket he answered.
   BREAKS   `LessonRecord` does not exist. `grep -rn "LessonRecord" src/ test/` → **0 matches**; it
-           appears in `plan.md:144`, `docs/decisions.md:144` and the research notes only. The one
+           appears in `plan.md:144`, `docs/archive/decisions-2026-08-16-to-2026-08-27.md:144` and the research notes only. The one
            collection point that could feed it, `onArticleYes` at `src/views/Portal.jsx:865`,
            rewinds the frame and writes nothing. Sam's `completedLessonIds` entry is the only record
            of the reading in the whole product, and it carries no date of its own and no source.
@@ -833,7 +833,7 @@ STEP 7
   BREAKS   All three legs — reading is not recorded. No `views` increment, no `helpfulYes`
            increment, no record of any kind; `grep -rn "patchIn('knowledge'" src/` returns one hit
            and it is the author's edit helper (`src/views/Knowledge.jsx:217`).
-           `LessonRecord { source: 'deflection' }` — the decision at `docs/decisions.md:144` and the
+           `LessonRecord { source: 'deflection' }` — the decision at `docs/archive/decisions-2026-08-16-to-2026-08-27.md:144` and the
            plan item at `plan.md:144` — has no upstream event to build on:
            `grep -rn "LessonRecord" src/ test/` → **0 matches**. Sam reading this atom to close a
            ticket generates the same evidence as Cole reading it and giving up: none.
@@ -1094,7 +1094,7 @@ ENDS      Mike can say exactly what he wants to happen — fold the activation a
 | Products → Studio | `node.ownerId` — **0 of 267 nodes carry one**, so a gap row cannot be addressed to a person and "the reviewer is the node owner" has no field | the node literal at `src/store/seed/catalog.js:166`; the pill exists unrendered at `src/views/Catalog.jsx:929`, chip at `:947-951` (plan.md:184, W12.2) |
 | Products → Studio | `node.coverageDecision { verdict: 'write'\|'point'\|'none', reason, assignedToId, at }` — the two verdicts that are not "write it" have nowhere to land | `src/store/seed/catalog.js:166`; the decision rail is specced at `docs/design/specs/2026-08-23-library.md#1` |
 | Studio → Library | `module.lessons[] = { knowledgeId, role, framing: { intro, whyItMatters, checkYourself, skipIfKnown }, prerequisiteIds }` — the placement. All 31 modules carry bare strings; the module key set is exactly `id, title, summary, lessonIds, quiz` | replaces the string array at `src/store/seed/learning.js:203` and `:694`. `src/views/Portal.jsx:186` already reads the object shape; `src/views/Learning.jsx:85` does not |
-| Portal → Library | `LessonRecord { knowledgeId, personId, source: 'deflection'\|'course'\|'ticket', at }` — the deflection→training join | collection point at `src/views/Portal.jsx:865`; `grep -rn "LessonRecord" src/ test/` → 0; decided at `docs/decisions.md:144`, planned at `plan.md:144` (W9.3) |
+| Portal → Library | `LessonRecord { knowledgeId, personId, source: 'deflection'\|'course'\|'ticket', at }` — the deflection→training join | collection point at `src/views/Portal.jsx:865`; `grep -rn "LessonRecord" src/ test/` → 0; decided at `docs/archive/decisions-2026-08-16-to-2026-08-27.md:144`, planned at `plan.md:144` (W9.3) |
 | Library → Workspace | `comments[]` on a content record — no atom, slide, course, module or enrolment can hold one, so moderation has no queue | the KnowledgeItem typedef at `src/store/schema.js:49`, reusing the ticket comment shape at `src/store/seed/service.js:218`, surfaced as a sixth Workspace lens beside the five at `src/views/Workspace.jsx:80-85` |
 | Library → Portal | `course.access { kind: 'jobFunction'\|'entitlement'\|'paid', jobFunction?, plans?, price?, recurringPrice?, recurrence?, fulfilmentQueueId? }` — **0 of 9 courses carry any access, price or entitlement field**, so a customer is never refused and never charged | beside `sequencing`/`passingScore` on the course literal in `src/store/seed/learning.js`; the four commerce fields already exist on `ServiceItem` at `src/store/schema.js:185-187` |
 | Studio → Library | `atom.version` and `atom.supersededById` — publishing promotes nothing and retiring points at nothing | the only `version` in the domain is `course.version`, a display string at `src/views/Learning.jsx:1190`; the three publication states are the whole set at `src/ds/tokens.js:256-258` |
@@ -1179,7 +1179,7 @@ Every BREAKS line above, deduplicated. Format: `- **<name>** — <what the perso
 - **Compose from the catalog** — `docs/design/specs/2026-08-23-library.md#4`. Needs the placement object (`module.lessons[]` with `role` and `framing`) and an `AttachDrawer` scoped by catalog address, with a status filter and a permanent create row. W9.5 in `plan.md:145` moves `prerequisiteIds` onto the placement; this is the same change.
 - **The atom's afterlife** — `docs/design/specs/2026-08-23-library.md#5`. Needs `comments[]` on a content record, `atom.supersededById`/`retiredAt`, a reference-repointing verb, and a delete that is greyed until references reach 0.
 - **One access rule** — `docs/design/specs/2026-08-23-library.md#6`. Needs `course.access`, reusing `price`/`recurringPrice`/`recurrence` from `src/store/schema.js:185-187`, plus a fifth item under `svc-cat-customer` that sells a plan change.
-- **The six shared DS components** — `plan.md:198-201` (W12.7), `docs/decisions.md:609`. Every screen above assumes `NodeCard`, `ReadinessStrip`, `AttachDrawer`, `DeltaPanel`, `SelectionBar` and `TraceRail`. 0 of 6 exist.
+- **The six shared DS components** — `plan.md:198-201` (W12.7), `docs/archive/decisions-2026-08-16-to-2026-08-27.md:609`. Every screen above assumes `NodeCard`, `ReadinessStrip`, `AttachDrawer`, `DeltaPanel`, `SelectionBar` and `TraceRail`. 0 of 6 exist.
 
 ### Not yet designed
 

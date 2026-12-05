@@ -802,7 +802,7 @@ TRIPLE: One question — "when will somebody get back to me?" — asked from thr
             promises you" → lessonIds [`kb-sla-explained`], reached through `cur-customer-admin` ·
             clock `enr-dana-admin.dueAt` 2026-08-30, seven days out, 4 of 7 lessons done, current
             lesson `kb-webhook-setup` · audience external, and a *customer* only because of the
-            purchase behind the curriculum, never because of a field (docs/decisions.md:555-563)
+            purchase behind the curriculum, never because of a field (docs/archive/decisions-2026-08-16-to-2026-08-27.md:555-563)
 TRIGGER: One Sunday morning, three people holding the same question against three different clocks:
          an agent who does not know who to escalate to, a customer whose incident has run past its
          target, and a learner who has to be able to explain the promise to her own board.
@@ -877,7 +877,7 @@ STEP 4
   SEES     INTERNAL the card again with the intake block lit — and no intake in it. | EXTERNAL a
            "resolved" frame. | LEARNER "Knowledge check · 1 question · pass at 85%".
   BREAKS   All three legs lose the read. No `views`, no `helpfulYes`, no `LessonRecord{ source:
-           'deflection' }` — the record type is decided at `docs/decisions.md:576` and planned at
+           'deflection' }` — the record type is decided at `docs/archive/decisions-2026-08-16-to-2026-08-27.md:576` and planned at
            `plan.md:144` and has no upstream event; `grep -rn "LessonRecord" src/ test/` → 0. The
            learner leg loses more: the quiz is a plain `<div>` advertising its question count and
            pass mark, with no handler (`src/views/Portal.jsx:3810`), so Dana cannot finish from the
@@ -1138,7 +1138,7 @@ ENDS      Mei has an answer, TKT-4805 reads Resolved on Sam's list, and the cloc
 | Workspace → Products | `ticket.catalogItemId` as an editable address, with a required reason | no control exists on a ticket; `src/views/Workspace.jsx:2330` |
 | Workspace → Workspace | the resolution — `resolvedAt`, `resolvedById`, `resolution`, `csatScore`, `reopenedAt` | `src/views/Workspace.jsx:1563`; `:253` substitutes `updatedAt`; 0 of 23 tickets carry any of them |
 | Portal → Products | a demand figure per node — `node.submissions30d`, or a derived tally of `tickets` by `catalogItemId`, beside the readiness strip | `src/views/Catalog.jsx:151`; `submissions30d` exists on `form` and `subform` and on 0 of 267 catalog nodes, and 0 nodes carry `ownerId` |
-| Library → Portal | a read event — `LessonRecord{ knowledgeId, source: 'deflection' }` | `src/views/Portal.jsx:865`; decided `docs/decisions.md:576`, planned `plan.md:144`, `grep -rn "LessonRecord" src/ test/` → 0 |
+| Library → Portal | a read event — `LessonRecord{ knowledgeId, source: 'deflection' }` | `src/views/Portal.jsx:865`; decided `docs/archive/decisions-2026-08-16-to-2026-08-27.md:576`, planned `plan.md:144`, `grep -rn "LessonRecord" src/ test/` → 0 |
 | Portal → Library | `enrollment.currentLessonId` / `completedLessonIds` — a learner's position | `src/views/Portal.jsx:791`; `enrollment` appears 0 times in the file |
 | Portal → Portal | a composer on the requester's own record, and a rating and a reopen window with it | `src/views/Portal.jsx:3633` |
 | Workspace → Assets | `subform.fulfils` → an allocation | `src/views/Workspace.jsx:2290` — `fulfilmentLabel` prints a sentence and provisions nothing; 10 refs resolve to 4 models + 5 licences. Cluster C owns the estate half |
@@ -1225,7 +1225,7 @@ ENDS      Mei has an answer, TKT-4805 reads Resolved on Sam's list, and the cloc
 - **The portal itself, all of it** — door, drill, address card, atom frame, intake, receipt, my requests, Academy. 2,282 submissions a month and not one drawn screen or written spec.
 - **The requester-side ticket page as a page**, with a composer, the clock it was accepted under, a rating and a reopen window — today a `<Modal>` with a Close button.
 - **A signed-in identity for the portal.** There is no session record anywhere and `requireSignIn` decorates a footer. Everything about audience, plan and manager resolution rests on this.
-- **A per-node demand figure**, so a backlog can be ordered by submissions a month that hit the gap rather than alphabetically (`docs/decisions.md:578-586`).
+- **A per-node demand figure**, so a backlog can be ordered by submissions a month that hit the gap rather than alphabetically (`docs/archive/decisions-2026-08-16-to-2026-08-27.md:578-586`).
 - **The classification and override audit record** — `ticket.classification[]` or an `activity` row with a writer.
 - **`LessonRecord{ knowledgeId, source: 'deflection' }`** — W9.3, with an upstream event to build it from.
 
