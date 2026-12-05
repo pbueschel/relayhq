@@ -6,6 +6,7 @@ import { navigate, openCard } from '@/lib/router.js';
 import { isMultiCompany } from '@/lib/tenancy.js';
 import { searchAll, placeEntries, SEARCH_LIMIT } from '@/lib/search.js';
 import { navGroups, TOP_ITEMS } from '@/App.jsx';
+import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
 
 /**
  * What the top bar and ⌘K share: how a search is run, what a result does, and
@@ -121,7 +122,16 @@ function ResultRow({ id, item, idx, active, showKind, onHover, onPick }) {
         {Icon && <Icon size={ICON.md} className={c.fg} />}
       </span>
       <span className="flex-1 min-w-0">
-        <span className={cx('text-sm block truncate', t.text)}>{item.title}</span>
+        {item.card?.[0] === 'person' ? (
+          /* Search finds everyone, leavers included (a search must still find them);
+           * one who is not active says so beside the name (W17.2). */
+          <span className="flex items-center gap-2 min-w-0">
+            <span className={cx('text-sm truncate', t.text)}>{item.title}</span>
+            <PersonStatusMark id={item.card[1]} className="flex-shrink-0" />
+          </span>
+        ) : (
+          <span className={cx('text-sm block truncate', t.text)}>{item.title}</span>
+        )}
         {item.subtitle && <span className={cx('text-xs block truncate', t.textMuted)}>{item.subtitle}</span>}
       </span>
       {showKind && <span className={cx('flex-shrink-0 text-[11px] font-medium', t.textSecondary)}>{item.label}</span>}
