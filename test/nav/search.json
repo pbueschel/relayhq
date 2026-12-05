@@ -511,7 +511,7 @@
    "start": "#/assets/hardware",
    "path": [
     "aria:Global search",
-    "type:Employee Help Centre",
+    "type:Employee Help Center",
     "key:Enter"
    ],
    "clicks": 1,

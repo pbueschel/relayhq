@@ -4,7 +4,7 @@
  * TWO RECORDS, DELIBERATELY SEPARATE:
  *
  *   FORM     a published portal entry point. It is scoped to products and to an
- *            audience, and it is what a person lands on: "Employee Help Centre",
+ *            audience, and it is what a person lands on: "Employee Help Center",
  *            "Northwind Storefront Support". A form owns no fields.
  *
  *   SUBFORM  an actual request intake, attached to catalog items. THIS is where
@@ -13,7 +13,7 @@
  * The differentiator is that one catalog item carries SEVERAL subforms.
  * "Cannot sign in" has both `sf-report-signin` (report a problem → IT queue) and
  * `sf-request-access` (request access → IT queue behind an access-grant
- * approval). Same item, different intakes, different downstream behaviour. A
+ * approval). Same item, different intakes, different downstream behavior. A
  * single form-per-item model cannot express that, and every helpdesk eventually
  * needs it.
  *
@@ -31,7 +31,7 @@ import { Q, SF, POL, CAT, USR, LIC } from './ids.js';
  * every intake that asks the same question.
  * ------------------------------------------------------------------ */
 
-const SITES = ['Chicago HQ', 'New York', 'Austin Support Centre', 'Elk Grove DC', 'Bolingbrook Warehouse', 'Remote / home office'];
+const SITES = ['Chicago HQ', 'New York', 'Austin Support Center', 'Elk Grove DC', 'Bolingbrook Warehouse', 'Remote / home office'];
 const URGENCY = ['Blocking my work right now', 'Slowing me down', 'Annoying but I can work', 'Planning ahead'];
 const BROWSERS = ['Chrome', 'Safari', 'Edge', 'Firefox', 'Mobile app (iOS)', 'Mobile app (Android)'];
 
@@ -59,11 +59,11 @@ export const SUBFORMS = [
         options: ['Northwind SSO', 'Email / Outlook', 'Salesforce', 'Workday', 'VPN', 'RelayHQ', 'Something else'],
         help: 'Pick the one you were trying to open when it failed.' },
       { id: 'signin-symptom', type: 'select', label: 'What happens when you try?', required: true,
-        options: ['Password rejected', 'Account locked out', 'MFA code never arrives', 'Loops back to the login page', 'An error message I do not recognise'] },
+        options: ['Password rejected', 'Account locked out', 'MFA code never arrives', 'Loops back to the login page', 'An error message I do not recognize'] },
       { id: 'signin-error', type: 'text', label: 'Type the error exactly as it appears', required: false,
         placeholder: 'e.g. AADSTS50126: Invalid username or password',
         help: 'Copying the code verbatim usually saves a round trip.',
-        showIf: { fieldId: 'signin-symptom', op: 'is', value: 'An error message I do not recognise' } },
+        showIf: { fieldId: 'signin-symptom', op: 'is', value: 'An error message I do not recognize' } },
       { id: 'signin-started', type: 'date', label: 'When did it start?', required: false },
       { id: 'signin-tried-reset', type: 'checkbox', label: 'I have already tried resetting my password', required: false },
       { id: 'signin-detail', type: 'textarea', label: 'Anything else we should know?', required: false,
@@ -292,11 +292,11 @@ export const SUBFORMS = [
     raises: 'service_request',
     fulfils: null,
     name: 'Request software',
-    description: 'A licence for an application that is not in the standard bundle.',
+    description: 'A license for an application that is not in the standard bundle.',
     audience: 'internal',
     routing: { queueId: Q.PROCUREMENT },
     approvalPolicyId: POL.SPEND_OVER_500,
-    submitLabel: 'Request licence',
+    submitLabel: 'Request license',
     confirmation: 'If we already hold a spare seat you will have it today. New purchases need approval first.',
     ownerId: USR.JAMES,
     updatedAt: '2026-08-14T10:45:00',
@@ -308,7 +308,7 @@ export const SUBFORMS = [
       { id: 'swr-other', type: 'text', label: 'Which application?', required: true,
         placeholder: 'Vendor and product name, plus a link to their pricing page',
         showIf: { fieldId: 'swr-app', op: 'is', value: 'Something not listed' } },
-      { id: 'swr-licence', type: 'select', label: 'Licence type', required: true,
+      { id: 'swr-licence', type: 'select', label: 'License type', required: true,
         options: ['Single user', 'Team (up to 10)', 'Department', 'Enterprise'] },
       { id: 'swr-seats', type: 'number', label: 'Seats', required: true, placeholder: '1' },
       { id: 'swr-cost', type: 'currency', label: 'Annual cost (USD)', required: true },
@@ -327,7 +327,7 @@ export const SUBFORMS = [
     id: SF.LICENSE_RENEWAL,
     raises: 'service_request',
     fulfils: null,
-    name: 'Renew a software licence',
+    name: 'Renew a software license',
     description: 'A contract is coming up for renewal and someone has to decide.',
     audience: 'internal',
     routing: { queueId: Q.PROCUREMENT },
@@ -338,7 +338,7 @@ export const SUBFORMS = [
     submissions30d: 12,
     enabled: true,
     fields: [
-      { id: 'ren-asset', type: 'asset', label: 'Licence or contract', required: true },
+      { id: 'ren-asset', type: 'asset', label: 'License or contract', required: true },
       { id: 'ren-vendor', type: 'text', label: 'Vendor contact', required: false,
         placeholder: 'Name and email of the account manager, if you have one' },
       { id: 'ren-decision', type: 'select', label: 'What should we do?', required: true,
@@ -436,7 +436,7 @@ export const SUBFORMS = [
       { id: 'exp-type', type: 'select', label: 'Type of spend', required: true,
         options: ['Travel', 'Conference or training', 'Client entertainment', 'Equipment', 'Subscription', 'Other'] },
       { id: 'exp-amount', type: 'currency', label: 'Amount (USD)', required: true },
-      { id: 'exp-cost-centre', type: 'select', label: 'Cost centre', required: true,
+      { id: 'exp-cost-centre', type: 'select', label: 'Cost center', required: true,
         options: ['Operations', 'IT', 'Support', 'Product', 'Sales', 'Marketing', 'People', 'Finance'] },
       { id: 'exp-when', type: 'date', label: 'Date of spend', required: true },
       { id: 'exp-vendor', type: 'text', label: 'Vendor or supplier', required: false, placeholder: 'Who are you paying?' },
@@ -619,7 +619,7 @@ export const SUBFORMS = [
    * cannot name one queue — a Photoshop crash and a checkout fault do not
    * belong to the same desk — so it goes to the queue the fault reports filed
    * beside that item already go to (its sub-category first, then its product).
-   * `queueId` is only where it lands when the neighbours name nothing, and the
+   * `queueId` is only where it lands when the neighbors name nothing, and the
    * receipt says so out loud.
    *
    * Two required questions, both typed. The other 38 forms need at least three
@@ -663,7 +663,7 @@ export const FORMS = [
    * person can reach ends on a card with nothing to do. */
   {
     id: 'form-employee-help',
-    name: 'Employee Help Centre',
+    name: 'Employee Help Center',
     description: 'The one place Northwind staff go for anything IT, workplace, people or finance related.',
     headline: 'How can we help?',
     subhead: 'Search first — most answers are already written down. If not, raise a request and we will pick it up.',

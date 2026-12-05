@@ -33,7 +33,7 @@ import {
  *                              where a submission goes and who approves it. It
  *                              is the second ATOM — a catalog item and a service
  *                              item cite it by id and never copy it (Rule 0).
- *   PORTAL (`forms`)           a published entry point — Employee Help Centre,
+ *   PORTAL (`forms`)           a published entry point — Employee Help Center,
  *                              Technology, Storefront Support — scoped to
  *                              products and an audience.
  *
@@ -51,7 +51,7 @@ import {
  * business rules, approval policies and automation IF-nodes. A form field's
  * `showIf` is one condition row whose `field` is another field's id, evaluated
  * against the answer map. Nothing bespoke, which is why the preview's
- * conditional behaviour is the real behaviour.
+ * conditional behavior is the real behavior.
  */
 
 /* ==================================================================== *
@@ -563,7 +563,7 @@ const NEW_KINDS = {
   },
   portal: {
     title: 'New portal', icon: FileText, create: 'Create portal',
-    namePlaceholder: 'e.g. Employee Help Centre',
+    namePlaceholder: 'e.g. Employee Help Center',
     descPlaceholder: 'What this entry point is for, and who it serves.',
     note: 'Starts as a draft — not visible in the portal',
   },
@@ -1085,7 +1085,7 @@ export function RequestFormCard({ id, onClose }) {
               columns={3} width="w-80" options={AUDIENCES}
             />
             {/* A form that provisions something is a service request by
-                definition (smoke: an incident carries no fulfilment target),
+                definition (smoke: an incident carries no fulfillment target),
                 so the choice is only offered where it is a choice. */}
             {!subform.fulfils && (
               <TilePicker
@@ -1450,7 +1450,7 @@ function ConditionEditor({ field, earlier, fields, onPatch }) {
         </div>
         <Toggle
           accent="violet"
-          /* A <button> centres its text, and the DS knob is positioned from where
+          /* A <button> centers its text, and the DS knob is positioned from where
              text would start — so without this it sits off the end of its track. */
           className="text-left"
           checked={!!showIf}
@@ -1520,7 +1520,7 @@ function ConditionEditor({ field, earlier, fields, onPatch }) {
 /* ------------------------------------------------------------------ *
  * Live preview
  *
- * Renders the record as an end user meets it, conditional behaviour and all.
+ * Renders the record as an end user meets it, conditional behavior and all.
  * It is the same `visibleFields` pass the portal runs, so what an admin sees
  * here is what a customer gets. It stays beside the fields while they scroll.
  * ------------------------------------------------------------------ */
@@ -2066,7 +2066,7 @@ function PortalProperties({ portal, onPatch }) {
         <div className="space-y-3">
           <div className="grid grid-cols-[minmax(0,1fr)_12rem] gap-3">
             <Field label="Portal name" required>
-              <Input value={portal.name} onChange={(e) => onPatch({ name: e.target.value })} placeholder="e.g. Employee Help Centre" />
+              <Input value={portal.name} onChange={(e) => onPatch({ name: e.target.value })} placeholder="e.g. Employee Help Center" />
             </Field>
             <Field label="Portal path" hint="Where it lives under the portal.">
               <Input value={portal.slug || ''} onChange={(e) => onPatch({ slug: e.target.value.trim() })} placeholder="help" />

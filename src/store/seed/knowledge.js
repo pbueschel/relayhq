@@ -105,7 +105,7 @@ export const KNOWLEDGE = [
     id: KB.MFA_SETUP,
     title: 'Set up multi-factor authentication',
     format: 'guide',
-    summary: 'Enrol an authenticator app, save your recovery codes, and add a backup method before you need it.',
+    summary: 'Enroll an authenticator app, save your recovery codes, and add a backup method before you need it.',
     status: 'published',
     audience: 'both',
     tags: ['security', 'mfa', 'account', 'sign-in'],
@@ -114,7 +114,7 @@ export const KNOWLEDGE = [
     views: 6120,
     helpfulYes: 508,
     helpfulNo: 61,
-    objective: 'After this you can enrol a second factor, store recovery codes safely, and register a backup method so a lost phone does not lock you out.',
+    objective: 'After this you can enroll a second factor, store recovery codes safely, and register a backup method so a lost phone does not lock you out.',
     minutes: 5,
     prerequisiteIds: [KB.RESET_PASSWORD],
     slides: [
@@ -137,7 +137,7 @@ export const KNOWLEDGE = [
         url: shot('relay-mfa-qr'),
         heading: 'Scan the code',
         caption: 'Open your authenticator app, add an account, and point the camera at the square. If the camera will not focus, tap <em>enter setup key manually</em> and type the string underneath it.',
-        alt: 'QR enrolment screen with a scannable code and a manual setup key printed below it.',
+        alt: 'QR enrollment screen with a scannable code and a manual setup key printed below it.',
       },
       {
         id: 'sl-mfa-4', type: 'image', seconds: 6,
@@ -194,7 +194,7 @@ export const KNOWLEDGE = [
 <ul>
 <li><strong>Ten failed password attempts in 15 minutes.</strong> The lock lasts 30 minutes and then releases itself. Most people hit this because a phone mail app is quietly retrying an old password in the background.</li>
 <li><strong>Impossible travel.</strong> A sign-in from Chicago followed 20 minutes later by one from Lisbon locks the session until you re-verify with your second factor. This is the one a VPN causes most often.</li>
-<li><strong>Administrative hold.</strong> Placed by IT during an offboarding, a suspected compromise, or a licence reclaim. This one never clears on its own.</li>
+<li><strong>Administrative hold.</strong> Placed by IT during an offboarding, a suspected compromise, or a license reclaim. This one never clears on its own.</li>
 </ul>
 <h3>What to do first</h3>
 <p>Sign out of mail on your phone before you retry anything. A background retry loop will re-lock the account the moment it releases, and from the outside that looks like the unlock did not work.</p>
@@ -248,7 +248,7 @@ export const KNOWLEDGE = [
 <h3>What is not, and why</h3>
 <p>Three categories stay outside:</p>
 <ul>
-<li><strong>Vendor consoles with per-seat billing.</strong> Connecting them to SSO would licence every employee, so we keep them on invited accounts.</li>
+<li><strong>Vendor consoles with per-seat billing.</strong> Connecting them to SSO would license every employee, so we keep them on invited accounts.</li>
 <li><strong>Tools with a shared team login.</strong> These are on a migration list; a shared login cannot be attributed to a person, which is why they are being retired.</li>
 <li><strong>Anything a customer runs.</strong> Customer storefront admin accounts are their identity system, not ours.</li>
 </ul>
@@ -385,7 +385,7 @@ export const KNOWLEDGE = [
     views: 3110,
     helpfulYes: 288,
     helpfulNo: 30,
-    objective: 'After this you can release a legitimate message from quarantine and recognise the ones you should report rather than release.',
+    objective: 'After this you can release a legitimate message from quarantine and recognize the ones you should report rather than release.',
     minutes: 3,
     prerequisiteIds: [],
     body: `<p>Northwind holds suspected spam and phishing for 30 days. Nothing is deleted silently — everything held for you appears in the digest.</p>
@@ -435,15 +435,15 @@ export const KNOWLEDGE = [
         id: 'sl-lap-2', type: 'image', seconds: 7,
         url: shot('relay-laptop-wifi'),
         heading: 'Join a network before signing in',
-        caption: 'Use a home network or a phone hotspot. <strong>Do not</strong> join the guest wifi — enrolment cannot complete through the captive portal and you will have to start over.',
-        alt: 'Setup assistant network screen with a home network selected and the guest network greyed out.',
+        caption: 'Use a home network or a phone hotspot. <strong>Do not</strong> join the guest wifi — enrollment cannot complete through the captive portal and you will have to start over.',
+        alt: 'Setup assistant network screen with a home network selected and the guest network grayed out.',
       },
       {
         id: 'sl-lap-3', type: 'image', seconds: 7,
         url: shot('relay-laptop-enrol'),
         heading: 'Sign in with your work account',
-        caption: 'This triggers automatic enrolment. The machine will restart once on its own. Leave it plugged in — an interrupted enrolment is the number one reason a day-one setup becomes a day-two ticket.',
-        alt: 'Enrolment screen showing the Northwind sign-in prompt with a progress indicator.',
+        caption: 'This triggers automatic enrollment. The machine will restart once on its own. Leave it plugged in — an interrupted enrollment is the number one reason a day-one setup becomes a day-two ticket.',
+        alt: 'Enrollment screen showing the Northwind sign-in prompt with a progress indicator.',
       },
       {
         id: 'sl-lap-4', type: 'image', seconds: 6,
@@ -456,7 +456,7 @@ export const KNOWLEDGE = [
         id: 'sl-lap-5', type: 'image', seconds: 8,
         url: shot('relay-laptop-selfservice'),
         heading: 'Install your apps from Self-Service',
-        caption: 'Everything approved for your team is already listed. Install from here rather than downloading installers — Self-Service builds carry our licence keys and update automatically.',
+        caption: 'Everything approved for your team is already listed. Install from here rather than downloading installers — Self-Service builds carry our license keys and update automatically.',
         alt: 'Self-Service application catalog showing approved apps with Install buttons.',
       },
       {
@@ -468,13 +468,13 @@ export const KNOWLEDGE = [
     check: [
       {
         id: 'q-lap-1', type: 'single',
-        prompt: 'Which network should you use during first-run enrolment?',
+        prompt: 'Which network should you use during first-run enrollment?',
         options: [
           { id: 'o1', label: 'Guest wifi', correct: false },
           { id: 'o2', label: 'A home network or phone hotspot', correct: true },
           { id: 'o3', label: 'It does not matter', correct: false },
         ],
-        explanation: 'Guest wifi sits behind a captive portal that enrolment cannot pass, so setup fails partway and has to be restarted.',
+        explanation: 'Guest wifi sits behind a captive portal that enrollment cannot pass, so setup fails partway and has to be restarted.',
       },
     ],
   },
@@ -549,7 +549,7 @@ export const KNOWLEDGE = [
     id: KB.RETURN_EQUIPMENT,
     title: 'Return Northwind equipment',
     format: 'guide',
-    summary: 'Packing, labelling and the wipe confirmation — the three things that decide whether a return closes cleanly.',
+    summary: 'Packing, labeling and the wipe confirmation — the three things that decide whether a return closes cleanly.',
     status: 'published',
     audience: 'internal',
     tags: ['hardware', 'returns', 'offboarding', 'assets'],
@@ -624,26 +624,26 @@ export const KNOWLEDGE = [
         url: shot('relay-selfservice-open'),
         heading: 'Open Self-Service',
         caption: 'It is already installed on every managed machine. Everything in here is licensed, patched and allowed by policy.',
-        alt: 'Self-Service application window showing categorised application tiles.',
+        alt: 'Self-Service application window showing categorized application tiles.',
       },
       {
         id: 'sl-inst-2', type: 'image', seconds: 6,
         url: shot('relay-selfservice-install'),
         heading: 'Install without a ticket',
-        caption: 'Anything with an <strong>Install</strong> button is pre-approved for your role. No approval, no waiting — the licence is assigned to you automatically and released when you uninstall.',
+        caption: 'Anything with an <strong>Install</strong> button is pre-approved for your role. No approval, no waiting — the license is assigned to you automatically and released when you uninstall.',
         alt: 'Application detail panel with an Install button and a "Licensed for your role" badge.',
       },
       {
         id: 'sl-inst-3', type: 'image', seconds: 7,
         url: shot('relay-selfservice-request'),
         heading: 'Requesting something new',
-        caption: 'Items marked <em>Request</em> need approval. Say what you will use it for and roughly how often — "occasional PDF editing" and "daily production work" get different licence tiers and different answers.',
+        caption: 'Items marked <em>Request</em> need approval. Say what you will use it for and roughly how often — "occasional PDF editing" and "daily production work" get different license tiers and different answers.',
         alt: 'Software request panel with a justification field and an estimated usage dropdown.',
       },
       {
         id: 'sl-inst-4', type: 'text', seconds: 0,
         heading: 'Why downloads get blocked',
-        caption: 'A downloaded installer is unsigned as far as the device policy is concerned, so it is stopped before it runs. It is also, quite often, a licence we already own — check Self-Service before you go looking for a trial.',
+        caption: 'A downloaded installer is unsigned as far as the device policy is concerned, so it is stopped before it runs. It is also, quite often, a license we already own — check Self-Service before you go looking for a trial.',
       },
     ],
     check: [],
@@ -662,10 +662,10 @@ export const KNOWLEDGE = [
     views: 1042,
     helpfulYes: 78,
     helpfulNo: 22,
-    objective: 'After this you can decide whether a request needs procurement involvement and explain the reclaim rule to someone who has just lost a licence.',
+    objective: 'After this you can decide whether a request needs procurement involvement and explain the reclaim rule to someone who has just lost a license.',
     minutes: 6,
     prerequisiteIds: [KB.INSTALL_SOFTWARE],
-    body: `<p>Northwind buys software centrally. The policy exists for two reasons: unmanaged licences cost roughly 30% more per seat, and unmanaged tools hold company data we cannot recover when someone leaves.</p>
+    body: `<p>Northwind buys software centrally. The policy exists for two reasons: unmanaged licenses cost roughly 30% more per seat, and unmanaged tools hold company data we cannot recover when someone leaves.</p>
 <h3>Approval thresholds</h3>
 <ul>
 <li><strong>Under $500 a year</strong> — manager approval only.</li>
@@ -674,9 +674,9 @@ export const KNOWLEDGE = [
 <li><strong>Anything processing customer data</strong> — a security review regardless of price.</li>
 </ul>
 <h3>Reclaim</h3>
-<p>Paid licences that go unused for <strong>60 days</strong> are reclaimed automatically. You get a warning at 45 days and can keep the licence by clicking once in that email. Reclaim is not a punishment; it is why we can approve most new requests same-day.</p>
+<p>Paid licenses that go unused for <strong>60 days</strong> are reclaimed automatically. You get a warning at 45 days and can keep the license by clicking once in that email. Reclaim is not a punishment; it is why we can approve most new requests same-day.</p>
 <h3>Personal and open-source tools</h3>
-<p>Free and open-source tools are allowed if they do not touch customer data and are installed from Self-Service or a package manager we manage. A personal licence for a paid tool is not reimbursable after the fact — get the approval first, and Procurement will usually buy it for less than you would pay.</p>
+<p>Free and open-source tools are allowed if they do not touch customer data and are installed from Self-Service or a package manager we manage. A personal license for a paid tool is not reimbursable after the fact — get the approval first, and Procurement will usually buy it for less than you would pay.</p>
 <h3>Renewals</h3>
 <p>Renewals are handled by Procurement 60 days before the contract date. If a tool is critical to your team, say so on the renewal ticket when it appears. Silence reads as "not needed" during a cost review.</p>`,
     check: [],
@@ -695,14 +695,14 @@ export const KNOWLEDGE = [
     views: 890,
     helpfulYes: 51,
     helpfulNo: 38,
-    objective: 'After this you can recover an activation failure on a pre-migration machine and recognise when the machine simply needs the new licensing package instead.',
+    objective: 'After this you can recover an activation failure on a pre-migration machine and recognize when the machine simply needs the new licensing package instead.',
     minutes: 4,
     prerequisiteIds: [KB.INSTALL_SOFTWARE],
     body: `<p><strong>This article is archived.</strong> Machines moved to shared-device licensing in June do not hit these errors at all. If the sign-in screen shows the Northwind logo, you are on the new package and this article does not apply — raise a software request instead.</p>
 <h3>Error: "You have been signed out"</h3>
-<p>The named-user licence has been claimed by another machine. Sign out of Creative Cloud everywhere from the account page, then sign in once on the machine you want to keep.</p>
+<p>The named-user license has been claimed by another machine. Sign out of Creative Cloud everywhere from the account page, then sign in once on the machine you want to keep.</p>
 <h3>Error: "Your trial has expired"</h3>
-<p>This is a licence assignment problem, not a trial. Confirm your account appears in the Adobe group in Self-Service; if it does not, the assignment did not sync and Procurement can re-push it.</p>
+<p>This is a license assignment problem, not a trial. Confirm your account appears in the Adobe group in Self-Service; if it does not, the assignment did not sync and Procurement can re-push it.</p>
 <h3>Error: code 200.5 or 400.4</h3>
 <ul>
 <li>Quit every Adobe application, including the background updater.</li>
@@ -714,7 +714,7 @@ export const KNOWLEDGE = [
   },
 
   /* ================================================================== *
-   * Customer-facing product help — the external help centre
+   * Customer-facing product help — the external help center
    * ================================================================== */
   {
     id: KB.STOREFRONT_SETUP,
@@ -751,8 +751,8 @@ export const KNOWLEDGE = [
         id: 'sl-sf-3', type: 'image', seconds: 6,
         url: shot('relay-storefront-theme'),
         heading: 'Pick a theme, then stop',
-        caption: 'Choose the closest theme and change only the logo and the two brand colours for now. Deep theme edits before you have real products is the single biggest time sink in onboarding.',
-        alt: 'Theme gallery with a selected theme and a brand colour picker open.',
+        caption: 'Choose the closest theme and change only the logo and the two brand colors for now. Deep theme edits before you have real products is the single biggest time sink in onboarding.',
+        alt: 'Theme gallery with a selected theme and a brand color picker open.',
       },
       {
         id: 'sl-sf-4', type: 'image', seconds: 7,
@@ -869,7 +869,7 @@ export const KNOWLEDGE = [
         id: 'sl-pay-2', type: 'image', seconds: 7,
         url: shot('relay-payments-connect'),
         heading: 'Connect, do not paste keys',
-        caption: 'Use the <strong>Connect</strong> flow. It authorises Northwind against your provider account without you handling secret keys, and it can be revoked from either side.',
+        caption: 'Use the <strong>Connect</strong> flow. It authorizes Northwind against your provider account without you handling secret keys, and it can be revoked from either side.',
         alt: 'OAuth-style connect screen granting Northwind access to a payment provider account.',
       },
       {
@@ -961,7 +961,7 @@ export const KNOWLEDGE = [
 <p>Keys are scoped when created and the scope cannot be widened afterwards. Pick the narrowest set that works:</p>
 <ul>
 <li><code>orders:read</code> — reporting and analytics integrations</li>
-<li><code>orders:write</code> — fulfilment systems that update status</li>
+<li><code>orders:write</code> — fulfillment systems that update status</li>
 <li><code>catalog:write</code> — inventory and pricing sync</li>
 <li><code>webhooks:manage</code> — only for tools that register their own endpoints</li>
 </ul>
@@ -975,7 +975,7 @@ export const KNOWLEDGE = [
 </ul>
 <p>Rotate every 90 days, and always when someone with access to the key leaves.</p>
 <h3>If a key leaks</h3>
-<p>Revoke first, investigate second. A revoked key stops working within seconds and cannot be un-revoked. Then check the key's request log for calls you do not recognise, and raise an <em>Integration help</em> request with the key id — never with the key itself.</p>
+<p>Revoke first, investigate second. A revoked key stops working within seconds and cannot be un-revoked. Then check the key's request log for calls you do not recognize, and raise an <em>Integration help</em> request with the key id — never with the key itself.</p>
 <blockquote>The full key value is shown once, at creation. We store a hash, so support genuinely cannot recover it for you.</blockquote>`,
     check: [
       {
@@ -1053,7 +1053,7 @@ export const KNOWLEDGE = [
     id: KB.TRIAGE_BASICS,
     title: 'Triage basics: the first four minutes',
     format: 'article',
-    summary: 'How to classify, prioritise and route a new ticket quickly enough that the queue never becomes the problem.',
+    summary: 'How to classify, prioritize and route a new ticket quickly enough that the queue never becomes the problem.',
     status: 'published',
     audience: 'internal',
     tags: ['agent-enablement', 'triage', 'tickets', 'support-agent'],
@@ -1274,7 +1274,7 @@ export const KNOWLEDGE = [
     views: 1394,
     helpfulYes: 159,
     helpfulNo: 17,
-    objective: 'After this you can apply a macro, personalise it in under 30 seconds, and recognise the cases where a macro will make things worse.',
+    objective: 'After this you can apply a macro, personalize it in under 30 seconds, and recognize the cases where a macro will make things worse.',
     minutes: 6,
     prerequisiteIds: [KB.WRITING_TO_CUSTOMERS],
     slides: [
@@ -1315,7 +1315,7 @@ export const KNOWLEDGE = [
     check: [
       {
         id: 'q-mac-1', type: 'multi',
-        prompt: 'Which three parts of a macro should you always personalise?',
+        prompt: 'Which three parts of a macro should you always personalize?',
         options: [
           { id: 'o1', label: 'The first line', correct: true },
           { id: 'o2', label: 'Any date or duration', correct: true },
@@ -1357,8 +1357,8 @@ export const KNOWLEDGE = [
         id: 'sl-rt-1', type: 'image', seconds: 7,
         url: shot('relay-ticket-header'),
         heading: 'Read the header, not the subject',
-        caption: 'Requester, organisation, plan and SLA state live in the header. The <strong>subject line is the requester\'s guess</strong> at what is wrong; treat it as a hint, not a diagnosis.',
-        alt: 'Ticket header showing requester, organisation, plan badge, priority and SLA countdown.',
+        caption: 'Requester, organization, plan and SLA state live in the header. The <strong>subject line is the requester\'s guess</strong> at what is wrong; treat it as a hint, not a diagnosis.',
+        alt: 'Ticket header showing requester, organization, plan badge, priority and SLA countdown.',
       },
       {
         id: 'sl-rt-2', type: 'image', seconds: 8,
@@ -1378,8 +1378,8 @@ export const KNOWLEDGE = [
         id: 'sl-rt-4', type: 'image', seconds: 7,
         url: shot('relay-ticket-context'),
         heading: 'Use the context rail',
-        caption: 'Recent tickets from the same organisation, their assets, and their open changes. A "new" problem that is the third one this week from one customer is a different problem.',
-        alt: 'Right-hand context rail listing recent tickets, assets and open changes for the organisation.',
+        caption: 'Recent tickets from the same organization, their assets, and their open changes. A "new" problem that is the third one this week from one customer is a different problem.',
+        alt: 'Right-hand context rail listing recent tickets, assets and open changes for the organization.',
       },
       {
         id: 'sl-rt-5', type: 'image', seconds: 6,
@@ -1516,7 +1516,7 @@ export const KNOWLEDGE = [
 <li>"I have asked <em>[name]</em> to look at it directly; I am staying on the ticket."</li>
 </ul>
 <h3>Do not</h3>
-<p>Do not apologise four times — repeated apology reads as helplessness. Do not explain internal process; the customer is not asking how the sausage is made. Do not match their register, and do not defend a colleague in the reply. If a colleague made a mistake, own it as the company and handle it internally.</p>
+<p>Do not apologize four times — repeated apology reads as helplessness. Do not explain internal process; the customer is not asking how the sausage is made. Do not match their register, and do not defend a colleague in the reply. If a colleague made a mistake, own it as the company and handle it internally.</p>
 <h3>Where the line is</h3>
 <p>Abuse directed at you personally, slurs, or threats end the conversation. Say once, calmly: "I want to help with this, and I need the conversation to stay respectful. I am going to step away and my team lead will pick this up." Then hand it to a lead. You are not required to absorb abuse, and no manager here expects you to.</p>
 <h3>Afterwards</h3>
@@ -1526,7 +1526,7 @@ export const KNOWLEDGE = [
         id: 'q-ha-1', type: 'single',
         prompt: 'What should the first line of a reply to an angry customer do?',
         options: [
-          { id: 'o1', label: 'Apologise for the inconvenience', correct: false },
+          { id: 'o1', label: 'Apologize for the inconvenience', correct: false },
           { id: 'o2', label: 'Acknowledge the concrete impact on them', correct: true },
           { id: 'o3', label: 'Ask for the information you need', correct: false },
         ],
@@ -1539,7 +1539,7 @@ export const KNOWLEDGE = [
           { id: 'o1', label: 'True', correct: false },
           { id: 'o2', label: 'False', correct: true },
         ],
-        explanation: 'State the boundary once, hand the ticket to a lead, and step away. This is policy, not a personal judgement call.',
+        explanation: 'State the boundary once, hand the ticket to a lead, and step away. This is policy, not a personal judgment call.',
       },
       {
         id: 'q-ha-3', type: 'multi',
@@ -1744,7 +1744,7 @@ export const KNOWLEDGE = [
         id: 'sl-onb-1', type: 'image', seconds: 7,
         url: shot('relay-onboard-tminus'),
         heading: 'Ten days before: raise the request',
-        caption: 'The <strong>New hire</strong> request drives everything else — account, laptop, licences, building access. Raised late, it is the reason a day one goes wrong; nothing else on this list can start without it.',
+        caption: 'The <strong>New hire</strong> request drives everything else — account, laptop, licenses, building access. Raised late, it is the reason a day one goes wrong; nothing else on this list can start without it.',
         alt: 'New hire request form with start date, job function and equipment bundle selected.',
       },
       {
@@ -1758,8 +1758,8 @@ export const KNOWLEDGE = [
         id: 'sl-onb-3', type: 'image', seconds: 7,
         url: shot('relay-onboard-morning'),
         heading: 'Day one morning: sign-in and MFA',
-        caption: 'First 90 minutes: sign in, enrol MFA, save recovery codes, join the team channel. Do not schedule anything else in this window — it always takes the full hour and a half.',
-        alt: 'New starter completing first sign-in with an MFA enrolment screen open.',
+        caption: 'First 90 minutes: sign in, enroll MFA, save recovery codes, join the team channel. Do not schedule anything else in this window — it always takes the full hour and a half.',
+        alt: 'New starter completing first sign-in with an MFA enrollment screen open.',
       },
       {
         id: 'sl-onb-4', type: 'image', seconds: 7,
@@ -1771,9 +1771,9 @@ export const KNOWLEDGE = [
       {
         id: 'sl-onb-5', type: 'image', seconds: 7,
         url: shot('relay-onboard-learning'),
-        heading: 'Day one afternoon: enrol in the curriculum',
-        caption: 'Enrol them in the curriculum for their job function. For a support agent that is <strong>Support Agent Foundations</strong>, which is built from the same knowledge articles the team uses live.',
-        alt: 'Learning enrolment screen showing a curriculum assigned to a new starter.',
+        heading: 'Day one afternoon: enroll in the curriculum',
+        caption: 'Enroll them in the curriculum for their job function. For a support agent that is <strong>Support Agent Foundations</strong>, which is built from the same knowledge articles the team uses live.',
+        alt: 'Learning enrollment screen showing a curriculum assigned to a new starter.',
       },
       {
         id: 'sl-onb-6', type: 'text', seconds: 0,
@@ -1790,7 +1790,7 @@ export const KNOWLEDGE = [
           { id: 'o2', label: 'Ten days before', correct: true },
           { id: 'o3', label: 'On the start date', correct: false },
         ],
-        explanation: 'Accounts, hardware, licences and building access all hang off that request. Ten days is what the slowest of them needs.',
+        explanation: 'Accounts, hardware, licenses and building access all hang off that request. Ten days is what the slowest of them needs.',
       },
     ],
   },

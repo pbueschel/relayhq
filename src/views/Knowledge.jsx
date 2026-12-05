@@ -28,7 +28,7 @@ import {
  *
  * The knowledge atom is the most important record in RelayHQ. One authored
  * record serves three surfaces at once:
- *   · deflection  — the help centre article a customer hits before the form
+ *   · deflection  — the help center article a customer hits before the form
  *   · enablement  — the reference an agent opens beside a ticket
  *   · training    — the lesson a course composes to teach a job function
  *
@@ -68,15 +68,15 @@ const fmt = (a) => FORMATS[a?.format] || FORMATS.article;
  * state (someone who has bought something), never an audience. */
 const AUDIENCES = {
   internal: { label: 'Internal', hue: 'slate', icon: Building2, hint: 'Staff only — never served to customers' },
-  external: { label: 'External', hue: 'green', icon: Globe,     hint: 'Customer help centre only' },
+  external: { label: 'External', hue: 'green', icon: Globe,     hint: 'Customer help center only' },
   both:     { label: 'Both',     hue: 'teal',  icon: Users,     hint: 'Staff and customers see the same atom' },
 };
 const aud = (a) => AUDIENCES[a?.audience] || AUDIENCES.internal;
 
 /**
- * Catalog node vocabulary, matching Catalog.jsx. A node's colour comes from the
+ * Catalog node vocabulary, matching Catalog.jsx. A node's color comes from the
  * ENTITIES registry so a catalog item is the same emerald here as it is there —
- * a chip must not invent a second colour for the record it links to.
+ * a chip must not invent a second color for the record it links to.
  */
 const NODE_ICON = { product: Folder, subcategory: Layers, item: Circle };
 const nodeIcon = (type) => NODE_ICON[type] || Package;
@@ -197,21 +197,21 @@ function reuseOf(atom, reuseIndex) {
   return out.length ? out : ['unused'];
 }
 
-/** Why an atom is, or is not, reachable from the customer help centre. */
+/** Why an atom is, or is not, reachable from the customer help center. */
 function externalState(atom, reuse) {
   const external = reuse.catalog.filter(c => c.audience === 'external' || c.audience === 'both');
   if (atom.status !== 'published') {
-    return { live: false, hue: 'gray', headline: `Not in the customer help centre — status is ${atom.status}`, external };
+    return { live: false, hue: 'gray', headline: `Not in the customer help center — status is ${atom.status}`, external };
   }
   if (atom.audience === 'internal') {
-    return { live: false, hue: 'slate', headline: 'Not in the customer help centre — the audience is staff only', external };
+    return { live: false, hue: 'slate', headline: 'Not in the customer help center — the audience is staff only', external };
   }
   if (!external.length) {
     return { live: false, hue: 'amber', headline: 'Published for customers, but no customer-facing item links to it', external };
   }
   return {
     live: true, hue: 'emerald', external,
-    headline: `Live in the customer help centre, from ${external.length} of the catalog items above`,
+    headline: `Live in the customer help center, from ${external.length} of the catalog items above`,
   };
 }
 
@@ -588,7 +588,7 @@ function ReuseMap({ atoms, reuseIndex }) {
         </colgroup>
         <thead>
           <tr className={cx('border-b', t.border)}>
-            {['Atom', 'Help centre (catalog)', 'Services', 'Courses', 'Audience', 'Status'].map(h => (
+            {['Atom', 'Help center (catalog)', 'Services', 'Courses', 'Audience', 'Status'].map(h => (
               <th key={h} className={cx('px-3 py-2 font-semibold', t.textMuted)}>{h}</th>
             ))}
           </tr>
@@ -1029,7 +1029,7 @@ function SlideCard({ slide, index, total, open, onToggle, onPatch, onMove, onRem
           </Field>
 
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Auto-advance" hint="In the course lesson player. The help centre is always paged by the reader.">
+            <Field label="Auto-advance" hint="In the course lesson player. The help center is always paged by the reader.">
               <Select value={String(slide.seconds ?? 0)} accent="purple" options={SECONDS_OPTIONS}
                 onChange={e => onPatch({ seconds: Number(e.target.value) })} />
             </Field>
@@ -1085,7 +1085,7 @@ function UsedInBlock({ atom, reuse, places, courses }) {
           value: <LinkChipList items={reuse.courses} max={8} empty={none} render={course => <CourseChip course={course} />} />,
         },
         {
-          label: 'Help centre',
+          label: 'Help center',
           value: (
             <span className={cx('flex items-start gap-1.5 text-xs', t.textSecondary)}>
               {ext.live
