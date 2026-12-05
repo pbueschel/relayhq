@@ -2051,9 +2051,11 @@
       "Identity sync",
       "Sync now",
       "Internal",
+      "aria:Search 18 people",
+      "type:lisa park",
       "Lisa Park"
      ],
-     "clicks": 4,
+     "clicks": 5,
      "lands_in": "card",
      "expect_card_text": "deprovisioned",
      "hold_ms": 120,
@@ -2061,7 +2063,7 @@
      "evidence": "src/views/Users.jsx",
      "expect_dialogs": 1,
      "eval": "[...document.querySelectorAll('[role=dialog] [data-person-status]')].map(m => m.parentElement.innerText.replace(/\\s+/g, ' ')).join(' | ')",
-     "notes": "NEW (W17.2). MUTATES. Devon Okafor reports to Lisa Park; after the sync her card lists him under Their reports with the Deprovisioned mark. Lisa herself is active, so nothing else on her card says deprovisioned."
+     "notes": "NEW (W17.2). MUTATES. Devon Okafor reports to Lisa Park; the list is searched to her row first, because her name is also a link (a pop-up) in her reports' Manager column. After the sync her card lists him under Their reports with the Deprovisioned mark. Lisa herself is active, so nothing else on her card says deprovisioned."
     },
     {
      "id": "users.r3.comment.post",
@@ -2074,7 +2076,7 @@
       "type:Starts on the Storefront team in September.",
       "Post comment"
      ],
-     "clicks": 2,
+     "clicks": 3,
      "lands_in": "card",
      "expect_text": "Starts on the Storefront team in September.",
      "expect_card_text": "alex rivera · aug 16, 2026",
@@ -2096,7 +2098,7 @@
       "type:Starts on the Storefront team in September.",
       "Post comment"
      ],
-     "clicks": 2,
+     "clicks": 3,
      "lands_in": "card",
      "expect_card_text": "alex rivera · aug 16, 2026",
      "expect_absent": {
@@ -2122,7 +2124,7 @@
       "Remove",
       "Remove comment"
      ],
-     "clicks": 4,
+     "clicks": 5,
      "lands_in": "card",
      "expect_card_text": "removed by alex rivera, aug 16, 2026",
      "hold_ms": 120,
