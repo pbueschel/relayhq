@@ -7,7 +7,7 @@ import {
   Tag, Play, Crown, MapPin, ShieldCheck, Check, Briefcase,
   MonitorSmartphone, Star, Pause, X, Hash, Target, ShoppingCart,
   BookOpen, Monitor, Key,
-  Eye, EyeOff, Ban, Coins, FileSignature,
+  Eye, EyeOff, Ban, Coins, FileSignature, UserX,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON, DENSITY, PRIORITY, STATUS,
@@ -3115,6 +3115,45 @@ function IntakeAnswers({ ticket, data }) {
   );
 }
 
+/* ==================================================================== *
+ * Assignments a rule could not make (W17.3)
+ *
+ * A rule that names someone who has left assigns nobody, and the intake door
+ * that ran it writes one activity line per skip (`notAssignedLines`, from
+ * src/lib/rules.js — the portal today). The card reads those lines from
+ * `activity`, the one source, and prints them as system lines in the
+ * conversation, right after the opening message, because that is when they
+ * happened. The rule trace stored on the ticket is deliberately not read: two sources would be
+ * two answers.
+ * ==================================================================== */
+
+/* Collection only, filtered in render (the same reason PersonLink gives). */
+const selectActivity = s => s.activity;
+/* The shape of notAssignedSentence(): "<name> was not assigned … Rule “…” named them; it is left unassigned." */
+const NOT_ASSIGNED = /\bwas not assigned\b[\s\S]*\bit is left unassigned\.$/;
+
+function SkippedAssignments({ ticketId, now }) {
+  const { t } = useTheme();
+  const activity = useStore(selectActivity);
+  const lines = (activity || [])
+    .filter(e => e && e.targetType === 'ticket' && e.targetId === ticketId && NOT_ASSIGNED.test(String(e.detail || '')))
+    .sort((x, y) => String(x.at).localeCompare(String(y.at)));
+  if (!lines.length) return null;
+  return (
+    <div className="space-y-1.5" data-relayhq-system-lines="not-assigned">
+      {lines.map(e => (
+        <p key={e.id || `${e.at}-${e.detail}`} className={cx('flex items-start gap-1.5 text-xs', t.textSecondary)}>
+          <UserX size={ICON.base} className={cx('flex-shrink-0 mt-0.5', t.textMuted)} />
+          <span className="min-w-0">
+            {e.detail}
+            {e.at && <span className={t.textMuted}>{` · ${fmtStamp(e.at, now)}`}</span>}
+          </span>
+        </p>
+      ))}
+    </div>
+  );
+}
+
 function CommentBubble({ comment, data, now }) {
   const { t, a } = useTheme();
   const author = findPerson(data, comment.authorId);
@@ -3623,6 +3662,8 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
           )}
           {intake && <p className={cx('text-[11px] mt-2', t.textMuted)}>{intake}</p>}
         </div>
+
+        <SkippedAssignments ticketId={ticket.id} now={now} />
 
         {thread.map(comment => (
           <CommentBubble key={comment.id} comment={comment} data={data} now={now} />

@@ -3159,6 +3159,13 @@ const notUserText = (s) => /^[a-z0-9_.,\-/@:#]*$/.test(s.text.trim())
   ok('every canDecide/pendingFor call in Workspace and Approvals passes the live directory',
     twoArgs(ws).length === 0 && twoArgs(ap).length === 0, [...twoArgs(ws), ...twoArgs(ap)].join(' | '));
   ok('recordDecision passes the directory to decide()', /decide\(request, \{[^}]*directory/.test(ap));
+  /* A rule's skipped assignment is said on the ticket card, from `activity` (one source), in the
+   * exact shape notAssignedSentence() writes — so the card's matcher and the engine cannot drift. */
+  const { notAssignedSentence } = await import('../src/lib/rules.js');
+  const notAssignedRe = new RegExp(ws.match(/const NOT_ASSIGNED = \/(.+)\/;/)?.[1] || '^$');
+  ok('the ticket card shows a rule\'s skipped assignment, read from activity and not from ruleRun',
+    /<SkippedAssignments ticketId=\{ticket\.id\}/.test(ws) && !/ruleRun/.test(ws)
+    && ['assign_user', 'create_task'].every(action => notAssignedRe.test(notAssignedSentence({ name: 'Devon Okafor', status: 'deprovisioned', by: 'VIP', action, title: 'Reset' }))));
 }
 
 /* ------------------------------------------------------------------ *
