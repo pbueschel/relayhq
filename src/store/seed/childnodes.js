@@ -97,7 +97,7 @@ export const CHILD_NODES = [
     hiddenById: null,
     hiddenReason: null,
     overrides: {
-      description: over('Read your Halcyon Clinical invoice, or query a line you do not recognise.', '2026-07-14T11:24:00'),
+      description: over('Read your Halcyon Clinical invoice, or query a line you do not recognize.', '2026-07-14T11:24:00'),
     },
     inheritedFrom: ORG.NORTHWIND,
     inheritedVersion: 3,

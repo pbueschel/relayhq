@@ -19,6 +19,8 @@ import { useRoute, useCard, navigate, openCard } from '@/lib/router.js';
 import { useMultiCompany, ownRecords } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
+import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
+import { CommentThread } from '@/components/CommentThread.jsx';
 import {
   AtomBlock, KnowledgeAtomRow, FormAtomRow, AssetLinkRow, BlockHead, TilePicker,
 } from '@/catalog/atoms.jsx';
@@ -103,7 +105,7 @@ function countOf(n, type) {
  * in the filter instead of being folded into Internal. */
 const AUDIENCE = {
   internal: { value: 'internal', label: 'Internal',  hue: 'slate',  icon: Building2,  hint: 'Employees' },
-  external: { value: 'external', label: 'External',  hue: 'green',  icon: Globe,      hint: 'Help centre' },
+  external: { value: 'external', label: 'External',  hue: 'green',  icon: Globe,      hint: 'Help center' },
   both:     { value: 'both',     label: 'Both',      hue: 'violet', icon: Users,      hint: 'Staff + customers' },
   unset:    { value: 'unset',    label: 'Not set',   hue: 'amber',  icon: AlertCircle, hint: 'No audience declared' },
 };
@@ -1159,6 +1161,7 @@ function BranchDetail({
                 {/* A person is a record like any other the pane names: the name
                     opens their card over this page (Phil, 2026-11-28). */}
                 <PersonLink id={owned.id} className="text-sm" />
+                <PersonStatusMark person={owner} />
                 {owned.from && <span className={cx('text-xs', t.textMuted)}>via {owned.from.name}</span>}
               </span>
             )}
@@ -1481,6 +1484,7 @@ function CatalogNodeCard({ node, catalog, onClose }) {
               </span>
               <Avatar name={owner.name} size="md" />
               <PersonLink id={owned.id} className="text-xs" />
+              <PersonStatusMark person={owner} />
             </span>
           )}
         </div>
@@ -1547,6 +1551,12 @@ function CatalogNodeCard({ node, catalog, onClose }) {
           )}
         </div>
       )}
+
+      {/* ---------- 3 · WHAT PEOPLE SAID — last in the scroll (W17.9) ---------- */}
+      <div className="px-5 py-4 space-y-3">
+        <BlockHead label="Comments" />
+        <CommentThread kind="catalogitem" id={node.id} accent={hue} />
+      </div>
     </Modal>
   );
 }
@@ -2540,7 +2550,7 @@ function ChildNodeCard({ org, product, entry, rows, heldVersion, releaseVersion,
                       answerable after that person has left. */}
                   <p className={cx('text-xs', t.textMuted)}>
                     {ev.at ? stampDate(ev.at) : null}
-                    {ev.byId && <>{ev.at ? ' · ' : ''}by <PersonLink id={ev.byId} className="text-xs" /></>}
+                    {ev.byId && <>{ev.at ? ' · ' : ''}by <PersonLink id={ev.byId} className="text-xs" /> <PersonStatusMark id={ev.byId} /></>}
                     {ev.detail ? `${ev.at || ev.byId ? ' · ' : ''}${ev.detail}` : null}
                   </p>
                 </div>
@@ -2573,7 +2583,7 @@ function ChildNodeCard({ org, product, entry, rows, heldVersion, releaseVersion,
             </div>
           )}
           <p className={cx('text-[11px] px-4 py-3', t.textMuted)}>
-            {`One record each, referenced wherever it is needed: 0 derive from these. Customising this node moved a placement. It did not fork an article and it did not fork a request form — ${org.name} and Northwind Systems read the same records.`}
+            {`One record each, referenced wherever it is needed: 0 derive from these. Customizing this node moved a placement. It did not fork an article and it did not fork a request form — ${org.name} and Northwind Systems read the same records.`}
           </p>
         </Panel>
       </div>
@@ -2619,7 +2629,7 @@ function FieldLine({ f, node, knowledge, subforms, onRevert, conflictNote, merge
         {stored && f.stamp && (
           <p className={cx('text-[11px]', t.textMuted)}>
             {`Overridden ${stampDate(f.stamp.at)}`}
-            {f.stamp.byId && <> by <PersonLink id={f.stamp.byId} className="text-[11px]" /></>}
+            {f.stamp.byId && <> by <PersonLink id={f.stamp.byId} className="text-[11px]" /> <PersonStatusMark id={f.stamp.byId} /></>}
           </p>
         )}
       </div>
@@ -2939,7 +2949,7 @@ function ReleaseView({ product, organizations, childNodes, currentUser, rows, to
         subtitle={
           <>
             {`Published ${stampDate(product.publishedAt)}`}
-            {product.publishedById && <> by <PersonLink id={product.publishedById} className="text-sm" /></>}
+            {product.publishedById && <> by <PersonLink id={product.publishedById} className="text-sm" /> <PersonStatusMark id={product.publishedById} /></>}
             {` · ${eligible.length} of ${children.length} companies have shared Catalog & config`}
           </>
         }
