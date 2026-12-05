@@ -28,7 +28,7 @@ import { PersonLink } from '@/components/PersonLink.jsx';
  * THREE TIERS, THE CATALOG'S OWN SHAPE: Curriculum › Course › Lesson, and the
  * last step lands on the lesson ITSELF (audit 2026-11-27, R8). A LESSON IS A
  * REFERENCE to a knowledge atom id, never a copy: a lesson row opens the atom's
- * own card — `openCard('knowledge', atomId)` — the same card the help centre's
+ * own card — `openCard('knowledge', atomId)` — the same card the help center's
  * article and the agent's suggested answer open. Module is a heading inside the
  * course. It narrowed nothing (17 of the 31 seeded modules hold one lesson) and
  * it is never a click.
@@ -43,8 +43,8 @@ import { PersonLink } from '@/components/PersonLink.jsx';
  *                                     the reader's own progress and Resume,
  *                                     settings, quizzes, who is enrolled
  *   CurriculaPanel › CurriculumCard   its courses in order, who it is for,
- *                                     coverage, team readiness, enrolment
- *   LearnersPanel  › LearnerCard      a person's enrolments, where each
+ *                                     coverage, team readiness, enrollment
+ *   LearnersPanel  › LearnerCard      a person's enrollments, where each
  *                                     completion came from, certificates
  *
  * ONE CARD SERVES THE AUTHOR AND THE LEARNER. The course card leads with the
@@ -89,13 +89,13 @@ const AUDIENCE_HUE = { internal: 'violet', external: 'green', both: 'teal' };
  * the atom does not. */
 const SOURCE_META = {
   course:        { label: 'in a course',        hue: ENTITIES.course.hue, icon: BookMarked },
-  deflection:    { label: 'in the help centre', hue: ENTITIES.lesson.hue, icon: Globe },
+  deflection:    { label: 'in the help center', hue: ENTITIES.lesson.hue, icon: Globe },
   agent_context: { label: 'beside a ticket',    hue: ENTITIES.ticket.hue, icon: Inbox },
 };
 const SOURCE_ORDER = ['course', 'deflection', 'agent_context'];
 
 /* Filter vocabularies. Every one of these is MULTI-SELECT: "internal or both"
- * and "not started or overdue" are the questions a programme owner actually
+ * and "not started or overdue" are the questions a program owner actually
  * asks. */
 const AUDIENCE_OPTIONS = ['internal', 'external', 'both'].map(v => ({ value: v, label: AUDIENCE_LABEL[v] }));
 
@@ -200,9 +200,9 @@ function isOverdue(enrollment) {
 
 /* `readsBy` and `creditOf` are '@/lib/reads.js' — one derivation, and the desk
  * and the portal count with it too. A second copy here is the bug where one
- * enrolment reported 0% on the desk and 75% in this module. */
+ * enrollment reported 0% on the desk and 75% in this module. */
 
-/** "4 in a course, 2 in the help centre" — where the credit came from. */
+/** "4 in a course, 2 in the help center" — where the credit came from. */
 function creditLine(credit) {
   const parts = SOURCE_ORDER
     .filter(s => credit.bySource[s] > 0)
@@ -211,7 +211,7 @@ function creditLine(credit) {
 }
 
 /** Progress is DERIVED, and it credits every surface. Adding a lesson to a live
- *  course must move everyone's bar; reading that lesson in the help centre must
+ *  course must move everyone's bar; reading that lesson in the help center must
  *  move it too. */
 function progressOf(enrollment, course, reads) {
   const total = lessonCount(course);
@@ -223,7 +223,7 @@ function progressOf(enrollment, course, reads) {
  * The progress states a learner's enrollments sit in. One person can be in more
  * than one at once — two courses under way and a third overdue — so this is a
  * set of values rather than a single bucket, and `passes` matches any of them.
- * Somebody with no enrolment at all is a state too: they are who you enrol next.
+ * Somebody with no enrollment at all is a state too: they are who you enroll next.
  */
 function progressStates(list, courseIndex, reads) {
   if (!(list || []).length) return ['not_enrolled'];
@@ -250,7 +250,7 @@ function enrollmentRank(e) {
   return e.status === 'in_lesson' ? 1 : 2;
 }
 
-/** Flatten the catalog to its leaf items — the help-centre surface for an atom. */
+/** Flatten the catalog to its leaf items — the help-center surface for an atom. */
 function flatItems(nodes, out = []) {
   for (const n of nodes || []) {
     if (n.type === 'item') out.push(n);
@@ -280,9 +280,9 @@ function authorOnce(course, kb, items, courses) {
 
 /** The author-once argument for one course, in one sentence. */
 function authorOnceLine(stats) {
-  if (!stats.total) return 'A lesson is a knowledge atom, referenced — add one and it is the same record the help centre publishes.';
+  if (!stats.total) return 'A lesson is a knowledge atom, referenced — add one and it is the same record the help center publishes.';
   return joinDots([
-    `${stats.helpLive.length} of ${stats.total} lessons are also live help-centre articles`,
+    `${stats.helpLive.length} of ${stats.total} lessons are also live help-center articles`,
     stats.shared.length ? `${stats.shared.length} shared with another course` : null,
     stats.unpublished.length ? `${stats.unpublished.length} not published yet` : null,
   ]);
@@ -584,7 +584,7 @@ function completeStep(enrollment, course, step, score, credited) {
   const doneQuizzes = step.kind === 'quiz'
     ? Array.from(new Set([...(enrollment.passedQuizIds || []), step.quizId]))
     : (enrollment.passedQuizIds || []);
-  /* A lesson read in the help centre is read. The course does not get to ask
+  /* A lesson read in the help center is read. The course does not get to ask
    * for it a second time, so it counts toward what is left here too. */
   const remaining = lessons.filter(id => !doneLessons.includes(id) && !credited.has(id));
   const quizScores = { ...(enrollment.quizScores || {}) };
@@ -616,7 +616,7 @@ function completeStep(enrollment, course, step, score, credited) {
  * Reading a lesson is an event, and it is recorded once — AGAINST THE ATOM.
  * The record carries the atom's id and the surface it was read on, never a copy
  * of the atom, which is what lets one read count toward this course here and
- * toward deflection in the help centre without a second article existing
+ * toward deflection in the help center without a second article existing
  * anywhere.
  */
 function recordRead(enrollment, course, lessonId) {
@@ -636,7 +636,7 @@ function recordRead(enrollment, course, lessonId) {
 
 /**
  * Put a person on one course or several. Assigned work has an author, a due
- * date and a company: every seeded enrolment names all three, and the one
+ * date and a company: every seeded enrollment names all three, and the one
  * writer that used to exist left the first blank on exactly the rows a person
  * could still ask "who put this on me" about.
  */
@@ -650,7 +650,7 @@ function enrol(person, courses, { curriculumId = null, days = 30 } = {}) {
       id: uid('enr'),
       learnerId: person.id,
       learnerKind: person.kind === 'contact' ? 'contact' : 'employee',
-      /* An enrolment lands in its learner's company, the way the seed stamps it. */
+      /* An enrollment lands in its learner's company, the way the seed stamps it. */
       orgId: person.companyId || st.settings?.selfOrgId || null,
       courseId: course.id,
       curriculumId,
@@ -672,7 +672,7 @@ function enrol(person, courses, { curriculumId = null, days = 30 } = {}) {
   }
 }
 
-/** Taking someone off a course removes the enrolment and nothing else: what
+/** Taking someone off a course removes the enrollment and nothing else: what
  *  they read stays on record, because reading happened whether or not a course
  *  was asking for it. */
 function unenrol(enrollment) {
@@ -717,7 +717,7 @@ function deleteCourse(course) {
 }
 
 /** Deleting a curriculum deletes the grouping, not the work: its courses stay,
- *  and so do the enrolments made under it — they just stop naming it. */
+ *  and so do the enrollments made under it — they just stop naming it. */
 function deleteCurriculum(curriculum) {
   const st = getState();
   DELETED.add(curriculum.id);
@@ -1087,8 +1087,8 @@ function CourseRow({ db, course }) {
               You · {isDone(mine) ? 'finished' : `${progressOf(mine, course, db.reads)}%`}
             </Chip>
           )}
-          <Chip accent="blue" icon={Repeat2} title="Lessons that are also live help-centre content">
-            {stats.helpLive.length}/{stats.total} also help centre
+          <Chip accent="blue" icon={Repeat2} title="Lessons that are also live help-center content">
+            {stats.helpLive.length}/{stats.total} also help center
           </Chip>
           <Chip accent={AUDIENCE_HUE[course.audience]}>{AUDIENCE_LABEL[course.audience]}</Chip>
           {course.certificate && <Chip accent={ENTITIES.certificate.hue} icon={Award}>Certificate</Chip>}
@@ -1390,7 +1390,7 @@ export function LearnersPanel({ menu }) {
 
   /* Everybody who CAN learn, not only those somebody has already enrolled: the
    * employees and the customer contacts. A person with no course is who you
-   * enrol next, and a list that hides them cannot be used to do it. */
+   * enroll next, and a list that hides them cannot be used to do it. */
   const everyone = useMemo(() => {
     const byLearner = new Map();
     for (const e of enrollments) {
@@ -1477,7 +1477,7 @@ export function LearnersPanel({ menu }) {
         <div className="space-y-2">
           <p className={cx('flex items-center gap-1.5 text-xs', t.textMuted)}>
             <Repeat2 size={ICON.sm} className="flex-shrink-0" />
-            {offCourse} lessons on these people's courses are credited from a read outside a course — in the help centre, or beside a ticket.
+            {offCourse} lessons on these people's courses are credited from a read outside a course — in the help center, or beside a ticket.
           </p>
           <Card className="overflow-hidden">
             <div className="overflow-x-auto">
@@ -1564,7 +1564,7 @@ function LearnerRow({ db, row }) {
  *   4. CHECKS AND        how the course closes and what it issues
  *      CERTIFICATION
  *   5. ENROLLED          who is on it and how far along, each a link to the
- *                        learner; enrol one person, un-enrol one person
+ *                        learner; enroll one person, unenroll one person
  *   footer               when it last changed, and one action: Edit
  *
  * READ FIRST, EDIT IN PLACE. "Edit course" turns these same blocks into fields
@@ -1612,7 +1612,7 @@ function CourseRecord({ db, course, onClose }) {
    * reference. When the person opening it is enrolled, that IS the course
    * reading the atom to them: the read is recorded against the atom here, where
    * it is opened (the Academy does the same at the same moment), and the
-   * enrolment moves with it. A locked step still opens — an atom is never
+   * enrollment moves with it. A locked step still opens — an atom is never
    * hidden — but the course does not count it out of turn. */
   const openLesson = (step) => {
     if (learning && kb.get(step.lessonId)) {
@@ -1738,7 +1738,7 @@ function CourseRecord({ db, course, onClose }) {
         open={confirm}
         name={course.title}
         kind="course"
-        cascadeNote={`${plural(enrolled.length, 'enrolment is', 'enrolments are')} deleted with it. The knowledge atoms it referenced are untouched, and so is the record of who read them.`}
+        cascadeNote={`${plural(enrolled.length, 'enrollment is', 'enrollments are')} deleted with it. The knowledge atoms it referenced are untouched, and so is the record of who read them.`}
         onCancel={() => setConfirm(false)}
         onConfirm={() => { setConfirm(false); deleteCourse(course); onClose(); }}
       />
@@ -1761,7 +1761,7 @@ function ProgressBlock({ db, course, enrollment, credit, steps, nextIndex, onOpe
   const quiz = next?.kind === 'quiz' ? module?.quiz : null;
   const assigner = enrollment.assignedById ? db.person(enrollment.assignedById) : null;
   /* Started on THIS course. Credit can arrive before the first step is taken —
-   * a lesson already read in the help centre, or in another course — and a
+   * a lesson already read in the help center, or in another course — and a
    * button that says Resume on a course nobody has opened is a small lie. */
   const started = !!enrollment.startedAt || (enrollment.completedLessonIds || []).length > 0
     || (enrollment.passedQuizIds || []).length > 0;
@@ -2025,7 +2025,7 @@ function StepMark({ learner, children }) {
   const base = 'w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 text-[10px] font-semibold tabular-nums';
   if (learner?.state === 'done') {
     /* Which surface earned the tick. A lesson credited only because the learner
-     * read it in the help centre wears the help centre's glyph, so the outline
+     * read it in the help center wears the help center's glyph, so the outline
      * never claims the course did it. */
     const on = learner.sources;
     const off = on && !on.has('course') ? (on.has('deflection') ? 'deflection' : 'agent_context') : null;
@@ -2050,7 +2050,7 @@ function StepMark({ learner, children }) {
 /**
  * A lesson — which is to say, a knowledge atom, placed. The row IS the link to
  * the atom's card. It wears the knowledge hue inside an indigo card because a
- * lesson is the same record the help centre publishes, and the colour says so.
+ * lesson is the same record the help center publishes, and the colour says so.
  */
 function LessonLine({ db, course, module, lessonId, number, learner, editing, before, drag, onDropHere, onOpen }) {
   const { t, a } = useTheme();
@@ -2428,7 +2428,7 @@ function QuestionEditor({ initial, onSave, onCancel }) {
  * The quiz as a learner takes it — in the course card, where they stand. The
  * score is the one they earned; an attempt is counted whether it passed or not
  * ("1 attempt" on a record that took three is the same kind of lie as a score
- * nobody earned); and passing writes the step to their enrolment at once.
+ * nobody earned); and passing writes the step to their enrollment at once.
  */
 function QuizRunner({ course, quiz, enrollment, step, lock, credited }) {
   const { t, a } = useTheme();
@@ -2648,7 +2648,7 @@ function ChecksBlock({ course }) {
     >
       <p className={cx('text-xs leading-relaxed', t.textSecondary)}>
         The course is finished when every lesson has been read{quizzes ? ' and every module quiz passed' : ''}
-        {course.sequencing === 'linear' ? ', in order' : ''}. A lesson read in the help centre or beside a ticket counts — it is the same atom.{' '}
+        {course.sequencing === 'linear' ? ', in order' : ''}. A lesson read in the help center or beside a ticket counts — it is the same atom.{' '}
         {course.certificate
           ? `Finishing at ${course.passingScore}% or better issues ${course.certificateName || 'a certificate'}.`
           : 'It issues no certificate.'}
@@ -2763,7 +2763,7 @@ function EnrolledBlock({ db, course, enrolled, onOpenLearner, onLeave }) {
       action={
         /* ENROLMENT IS A VISIBLE CONTROL. It used to exist once in the product,
            on hover, on one section of one page, and only for a whole curriculum. */
-        <PickMenu label="Enrol someone" heading={`Not on this course · ${open.length}`}
+        <PickMenu label="Enroll someone" heading={`Not on this course · ${open.length}`}
           options={open.map(personOption)}
           empty="Everyone this course is open to is already on it."
           onPick={(personId) => enrol(db.person(personId), [course])} />
@@ -2802,11 +2802,11 @@ function EnrolledBlock({ db, course, enrolled, onOpenLearner, onLeave }) {
                 {late && <Chip accent="red" icon={CalendarClock}>{Math.abs(daysFromNow(e.dueAt))}d late</Chip>}
                 <StatusPill status={enrollmentStatus(e)} />
                 <span className="flex-shrink-0" onClick={(ev) => ev.stopPropagation()} onKeyDown={(ev) => ev.stopPropagation()}>
-                  <IconButton icon={UserMinus} label={`Un-enrol ${person.name}`} onClick={() => setConfirmId(e.id)} />
+                  <IconButton icon={UserMinus} label={`Unenroll ${person.name}`} onClick={() => setConfirmId(e.id)} />
                 </span>
               </div>
               {confirmId === e.id && (
-                <InlineConfirm confirmLabel="Un-enrol"
+                <InlineConfirm confirmLabel="Unenroll"
                   onCancel={() => setConfirmId(null)}
                   onConfirm={() => { setConfirmId(null); unenrol(e); }}>
                   Take {person.name} off this course? Their progress on it is removed; what they have read stays on record.
@@ -2829,7 +2829,7 @@ function EnrolledBlock({ db, course, enrolled, onOpenLearner, onLeave }) {
  *   3. WHO IT IS FOR       the job function it teaches, the target, what it issues
  *   4. COVERAGE            which course answers for which competency
  *   5. TEAM READINESS      who is on it, how far along — each a link to the
- *                          learner — and enrolment, as a control you can see
+ *                          learner — and enrollment, as a control you can see
  *   footer                 when it last changed, and one action: Edit
  *
  * A curriculum could not be created, renamed, re-targeted, given a certificate
@@ -2947,7 +2947,7 @@ function CurriculumRecord({ db, curriculum, onClose }) {
         {totals.courses.length > 0 && (
           <p className={cx('flex items-start gap-1.5 text-xs', t.textSecondary)}>
             <Repeat2 size={ICON.base} className={cx('flex-shrink-0 mt-0.5', a(ENTITIES.lesson.hue).fg)} />
-            <span>{helpLive} of the {plural(distinct.length, 'distinct atom', 'distinct atoms')} in this curriculum {helpLive === 1 ? 'is' : 'are'} live help-centre content right now.</span>
+            <span>{helpLive} of the {plural(distinct.length, 'distinct atom', 'distinct atoms')} in this curriculum {helpLive === 1 ? 'is' : 'are'} live help-center content right now.</span>
           </p>
         )}
         <div className={DENSITY.rowGap}>
@@ -2980,7 +2980,7 @@ function CurriculumRecord({ db, curriculum, onClose }) {
         open={confirm}
         name={curriculum.name}
         kind="curriculum"
-        cascadeNote="Its courses, and everybody's enrolments and progress on them, are untouched — they simply stop being grouped under it."
+        cascadeNote="Its courses, and everybody's enrollments and progress on them, are untouched — they simply stop being grouped under it."
         onCancel={() => setConfirm(false)}
         onConfirm={() => { setConfirm(false); deleteCurriculum(curriculum); onClose(); }}
       />
@@ -3262,7 +3262,7 @@ function TeamBlock({ db, curriculum, courses, team, memory, onOpenLearner }) {
         ? joinDots([`${plural(holders, 'customer contact', 'customer contacts')} in the academy`, others ? `${others} more enrolled` : null])
         : joinDots([`${plural(holders, 'person holds', 'people hold')} the ${jf?.label || 'job'} function`, others ? `${others} more enrolled` : null])}
       action={
-        <PickMenu label="Enrol someone" heading={`Not on this curriculum · ${outside.length}`}
+        <PickMenu label="Enroll someone" heading={`Not on this curriculum · ${outside.length}`}
           options={outside.map(personOption)}
           empty="Everyone this curriculum is open to is already on it."
           onPick={(personId) => {
@@ -3285,7 +3285,7 @@ function TeamBlock({ db, curriculum, courses, team, memory, onOpenLearner }) {
         ))}
         {!shown.length && (
           <p className={cx('text-xs py-2', t.textMuted)}>
-            {team.length ? 'Nobody on this curriculum is in that state right now.' : 'Nobody is on this curriculum yet. Enrol someone to start.'}
+            {team.length ? 'Nobody on this curriculum is in that state right now.' : 'Nobody is on this curriculum yet. Enroll someone to start.'}
           </p>
         )}
       </div>
@@ -3325,9 +3325,9 @@ function TeamRow({ db, curriculum, courses, row, days, onOpen }) {
         /* A control ON the row: enrolling somebody must not also open them. */
         <span className="flex-shrink-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           <Button variant="soft" accent="indigo" size="xs" icon={UserPlus}
-            title={`Enrol ${person.name} in ${missing.map(c => shortTitle(c.title)).join(', ')}`}
+            title={`Enroll ${person.name} in ${missing.map(c => shortTitle(c.title)).join(', ')}`}
             onClick={() => enrol(person, missing, { curriculumId: curriculum.id, days })}>
-            {missing.length === courses.length ? `Enrol in all ${missing.length}` : `Enrol in ${missing.length} more`}
+            {missing.length === courses.length ? `Enroll in all ${missing.length}` : `Enroll in ${missing.length} more`}
           </Button>
         </span>
       )}
@@ -3348,11 +3348,11 @@ function TeamRow({ db, curriculum, courses, row, days, onOpen }) {
  *   1. WHERE THEY STAND   staff or customer, and the totals
  *   2. ENROLMENTS         each course a link; under it every lesson, marked
  *                         with the surface that earned the tick — in a course,
- *                         in the help centre, beside a ticket — each lesson a
+ *                         in the help center, beside a ticket — each lesson a
  *                         link to its atom
  *   3. READING RECORD     the `lessonRecords` themselves, newest first
  *   4. CERTIFICATES       what has been issued, and what for
- *   footer                one action: enrol them in a course
+ *   footer                one action: enroll them in a course
  * ==================================================================== */
 
 export function LearnerCard({ id, onClose }) {
@@ -3414,7 +3414,7 @@ function LearnerRecord({ db, person, onClose }) {
             <Button variant="outline" onClick={onClose}>Close</Button>
             {/* ONE ACTION IN THE FOOTER — and it opens upward, because a menu
                 under a footer falls outside the card. */}
-            <PickMenu label="Enrol in a course" variant="grad" size="md" side="top" width="w-80" tall
+            <PickMenu label="Enroll in a course" variant="grad" size="md" side="top" width="w-80" tall
               heading={`Not enrolled in · ${open.length}`}
               options={open.map(c => courseOption(c, db.kb))}
               empty={external ? 'Already on every academy course.' : 'Already on every course.'}
@@ -3447,7 +3447,7 @@ function LearnerRecord({ db, person, onClose }) {
 
       {/* ---------- 2 · ENROLMENTS ---------- */}
       <Block
-        label="Enrolments"
+        label="Enrollments"
         note={mine.length ? 'each lesson is marked with where it was read' : 'Not enrolled in anything yet'}
         action={mine.length ? <SourceLegend /> : null}
       >
@@ -3462,8 +3462,8 @@ function LearnerRecord({ db, person, onClose }) {
           {!mine.length && (
             <p className={cx('text-xs', t.textMuted)}>
               {records.length
-                ? `${person.name} has read ${plural(new Set(records.map(r => r.knowledgeId)).size, 'atom', 'atoms')} without being on a course. Enrol them and those reads count from the first day.`
-                : 'Enrol them in a course from the control below.'}
+                ? `${person.name} has read ${plural(new Set(records.map(r => r.knowledgeId)).size, 'atom', 'atoms')} without being on a course. Enroll them and those reads count from the first day.`
+                : 'Enroll them in a course from the control below.'}
             </p>
           )}
         </div>
@@ -3530,7 +3530,7 @@ function SourceLegend() {
   );
 }
 
-/** One enrolment on a person's record: the course (a link), then every step. */
+/** One enrollment on a person's record: the course (a link), then every step. */
 function LearnerEnrolment({ db, person, enrollment, confirming, onAskRemove, onCancelRemove, onOpen, onLeave }) {
   const { t, a } = useTheme();
   const course = db.courseIndex.get(enrollment.courseId);
@@ -3569,13 +3569,13 @@ function LearnerEnrolment({ db, person, enrollment, confirming, onAskRemove, onC
         {late && <Chip accent="red" icon={CalendarClock}>{Math.abs(daysFromNow(enrollment.dueAt))}d late</Chip>}
         <StatusPill status={enrollmentStatus(enrollment)} />
         <span className="flex-shrink-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-          <IconButton icon={UserMinus} label={`Un-enrol from ${course.title}`} onClick={onAskRemove} />
+          <IconButton icon={UserMinus} label={`Unenroll from ${course.title}`} onClick={onAskRemove} />
         </span>
       </div>
 
       {confirming && (
         <div className="px-3 pb-2">
-          <InlineConfirm confirmLabel="Un-enrol" onCancel={onCancelRemove}
+          <InlineConfirm confirmLabel="Unenroll" onCancel={onCancelRemove}
             onConfirm={() => { onCancelRemove(); unenrol(enrollment); }}>
             Take {person.name} off this course? Their progress on it is removed; what they have read stays on record.
           </InlineConfirm>
