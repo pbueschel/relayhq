@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Lock } from 'lucide-react';
 import { useTheme, cx, Chip, Input, Textarea, Select, Button } from '@/ds';
 import { useStore } from '@/store/store.js';
 import { PersonLink } from '@/components/PersonLink.jsx';
@@ -38,7 +39,7 @@ const selectDefs = s => s.fieldDefs;
 const selectPlacements = s => s.fieldPlacements;
 const selectDirectory = s => s.directory;
 
-export function CustomFieldSlot({ kind, record, sectionId, onChange, editing, accent = 'purple', bare = false, className }) {
+export function CustomFieldSlot({ kind, record, sectionId, onChange, editing, accent = 'purple', bare = false, className, locked = null }) {
   const { t } = useTheme();
   const fieldDefs = useStore(selectDefs);
   const fieldPlacements = useStore(selectPlacements);
@@ -54,14 +55,19 @@ export function CustomFieldSlot({ kind, record, sectionId, onChange, editing, ac
   const showAll = editable && (editing === true || (selfManaged && open));
   const filled = (def) => isFilled(def, valueOf(record, def));
   const visible = items.filter(({ def }) => showAll || filled(def) || def.required);
-  const hidden = items.length - visible.length;
+  /* `locked` (F5, m-users): { [def.key]: 'why it cannot change here' }. A locked field is
+   * shown read-only with its reason and is never offered by "Fill in N". */
+  const lockOf = (def) => (locked && locked[def.key]) || null;
+  const hidden = items.filter(({ def }) => !lockOf(def)).length - visible.filter(({ def }) => !lockOf(def)).length;
   if (!visible.length && !(editable && selfManaged && hidden)) return null;
 
-  const set = (def, value) => onChange({ custom: withValue(record, def, value) });
+  /* The lock is checked where the patch is made: a locked value is never written through the slot. */
+  const set = (def, value) => { if (lockOf(def)) return; onChange({ custom: withValue(record, def, value) }); };
 
   const cells = visible.map(({ def }) => (
     <CustomFact key={def.id} def={def} value={valueOf(record, def)} accent={accent}
-      editable={editable}
+      editable={editable && !lockOf(def)}
+      lock={lockOf(def)}
       control={showAll || active === def.id}
       onOpen={() => setActive(def.id)}
       onDone={() => setActive(null)}
@@ -98,7 +104,7 @@ function CustomMark() {
 }
 
 /** One custom fact: its name, the "custom" mark, and the value or its control. */
-function CustomFact({ def, value, editable, control, accent, onOpen, onDone, onSet }) {
+function CustomFact({ def, value, editable, control, accent, onOpen, onDone, onSet, lock = null }) {
   const { t } = useTheme();
   const has = isFilled(def, value);
   return (
@@ -106,6 +112,7 @@ function CustomFact({ def, value, editable, control, accent, onOpen, onDone, onS
       <p className={cx('flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider mb-0.5', t.textMuted)}>
         <span className="truncate">{def.name}</span>
         <CustomMark />
+        {lock && <Lock size={10} aria-label={lock} className="flex-shrink-0" />}
       </p>
       {editable && control ? (
         <>
@@ -123,6 +130,7 @@ function CustomFact({ def, value, editable, control, accent, onOpen, onDone, onS
         </div>
       )}
       {editable && control && def.required && !has && <div className="mt-1"><RequiredMark /></div>}
+      {lock && <p className={cx('text-[11px] mt-0.5', t.textMuted)}>{lock}</p>}
     </div>
   );
 }
