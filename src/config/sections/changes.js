@@ -11,7 +11,11 @@
  * change it here in the same commit.
  *
  * The change card is the worked example: every section below has a
- * CustomFieldSlot (src/views/Changes.jsx).
+ * CustomFieldSlot (src/views/Changes.jsx). Checked by m-service, 2026-12-05:
+ * nine sections, nine slots; "Who signs it" is the Change Advisory Board, the
+ * on-call authorization or the Pre-approved block, by change type, and each has
+ * the `authority` slot. The card's last block, Comments (W17.9), holds no fields
+ * of the record and is not a section a field can be placed in.
  */
 
 const f = (label, editable = false) => ({ label, editable });

@@ -463,7 +463,7 @@
     },
     {
      "id": "changes.facet.emergency-auth",
-     "name": "On-call authorisation (emergency changes)",
+     "name": "On-call authorization (emergency changes)",
      "kind": "facet",
      "start": "#/changes",
      "path": [
@@ -471,7 +471,7 @@
      ],
      "clicks": 1,
      "lands_in": "card",
-     "expect_text": "any one authorises",
+     "expect_text": "any one authorizes",
      "probe": true,
      "notes": ""
     },
@@ -941,7 +941,7 @@
      ],
      "clicks": 3,
      "lands_in": "card",
-     "expect_text": "The board authorised this change",
+     "expect_text": "The board authorized this change",
      "hold_ms": 120,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
@@ -1045,7 +1045,7 @@
      ],
      "clicks": 2,
      "lands_in": "card",
-     "expect_text": "Why is it being cancelled?",
+     "expect_text": "Why is it being canceled?",
      "eval": "document.querySelectorAll('[role=dialog]').length",
      "probe": true,
      "notes": "Id kept from the audit; it is no longer a dialog. Was changes.menu.actions (a footer menu clipped to a sliver — gone) and then a dialog. eval must be 1."
@@ -1063,7 +1063,7 @@
      ],
      "clicks": 3,
      "lands_in": "card",
-     "expect_text": "This change was cancelled",
+     "expect_text": "This change was canceled",
      "hold_ms": 120,
      "eval": "(() => { const c = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.changes || []).find(x => x.id === 'chg-1046'); return c ? c.status : 'no such change in storage'; })()",
      "probe": true,

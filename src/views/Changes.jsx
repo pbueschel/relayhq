@@ -22,6 +22,10 @@ import { navigate, openCard } from '@/lib/router.js';
 import { useMultiCompany, ownRecords } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
+import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
+import { CommentThread } from '@/components/CommentThread.jsx';
+import { NoteHistory } from '@/components/NoteHistory.jsx';
+import { offerable } from '@/lib/people.js';
 import { CustomFieldSlot, useCanClose } from '@/components/CustomFieldSlot.jsx';
 import { missingSentence } from '@/lib/fields.js';
 import { POL, USR } from '@/store/seed/ids.js';
@@ -126,7 +130,7 @@ function nextStateOf(change) {
 function transitionLabel(change, next) {
   const type = change.changeType;
   if (next === 'assess') return 'Start assessment';
-  if (next === 'authorize') return type === 'emergency' ? 'Request on-call authorisation' : 'Submit to CAB';
+  if (next === 'authorize') return type === 'emergency' ? 'Request on-call authorization' : 'Submit to CAB';
   if (next === 'scheduled') return 'Book the window';
   if (next === 'implement') return 'Begin implementation';
   if (next === 'review') return 'Finish implementation';
@@ -407,7 +411,7 @@ const FALLBACK_CAB_POLICY = {
 const FALLBACK_EMERGENCY_POLICY = {
   id: POL.EMERGENCY_CHANGE,
   name: 'Emergency change — on-call change authority',
-  description: 'One on-call authority can authorise immediately, 24/7. The CAB reviews the record retrospectively at the next sitting.',
+  description: 'One on-call authority can authorize immediately, 24/7. The CAB reviews the record retrospectively at the next sitting.',
   onReject: 'stop',
   stages: [{
     id: 'stage-oncall',
@@ -499,7 +503,7 @@ const STANDARD_TEMPLATES = [
     implementationPlan: '1. Build the node from the current image.\n2. Register it with configuration management and wait for convergence.\n3. Add it to the pool at 10% weight, then 100% after 20 minutes clean.',
     backoutPlan: 'Remove the node from the pool. No customer-visible state lives on it, so removal is immediate.',
     testPlan: 'Pool health, error rate and p95 latency compared with the preceding hour.',
-    justification: 'Capacity headroom ahead of the retail peak. Running the tier above 70% utilisation leaves no room for a node loss.',
+    justification: 'Capacity headroom ahead of the retail peak. Running the tier above 70% utilization leaves no room for a node loss.',
     riskAnswers: {
       affectsProduction: true, hasBackout: true, customerFacing: true, testedInStaging: true,
       previouslyExecuted: true, requiresDowntime: false, securityImpact: false, peopleAffected: 'few',
@@ -959,7 +963,7 @@ const VIEW_KEYS = VIEWS.map(v => v.value);
 /** The lifecycle states a change can be filtered to, including the withdrawn one. */
 const STATUS_OPTIONS = [
   ...LIFECYCLE.map(s => ({ key: s.key, label: s.label })),
-  { key: 'cancelled', label: 'Cancelled' },
+  { key: 'cancelled', label: 'Canceled' },
 ];
 
 /**
@@ -1217,6 +1221,7 @@ function ChangeRow({ entry }) {
           <Chip accent={rm.hue} icon={Gauge}>{rm.label} risk</Chip>
           <StatusPill status={c.status} />
           <Avatar name={personName(c.assigneeId, directory)} size="sm" />
+          <PersonStatusMark id={c.assigneeId} />
         </>
       }
     />
@@ -1232,7 +1237,7 @@ function BoardView({ entries }) {
   const columns = useMemo(() => {
     const cols = LIFECYCLE.map(s => ({ ...s, items: entries.filter(e => e.change.status === s.key) }));
     const cancelled = entries.filter(e => e.change.status === 'cancelled');
-    if (cancelled.length) cols.push({ key: 'cancelled', label: 'Cancelled', icon: Ban, blurb: 'Withdrawn before implementation', items: cancelled });
+    if (cancelled.length) cols.push({ key: 'cancelled', label: 'Canceled', icon: Ban, blurb: 'Withdrawn before implementation', items: cancelled });
     return cols;
   }, [entries]);
 
@@ -1294,6 +1299,7 @@ function BoardCard({ entry }) {
         {!!conflicts.length && <ConflictChip other={conflicts[0].other} short />}
         <span className="flex-1" />
         <Avatar name={personName(c.assigneeId, directory)} size="sm" />
+        <PersonStatusMark id={c.assigneeId} />
       </div>
     </Card>
   );
@@ -1683,7 +1689,7 @@ function ChangeCardBody({ raw, onClose }) {
          below may say any of it again. It used to read as a breadcrumb —
          "Changes › Normal change › CHG-1046" — none of whose parts could be
          pressed, and one of which was not a place. */
-      subtitle={<>{c.key} · {type.label} change · raised by <PersonLink key={c.requestedById} id={c.requestedById} name={requester} /> · {fmtWindow(c)}</>}
+      subtitle={<>{c.key} · {type.label} change · raised by <PersonLink key={c.requestedById} id={c.requestedById} name={requester} />{' '}<PersonStatusMark id={c.requestedById} /> · {fmtWindow(c)}</>}
       bodyClassName="p-0"
       footer={
         <RecordFooter
@@ -1724,18 +1730,20 @@ function ChangeCardBody({ raw, onClose }) {
             <span className={cx('text-xs', t.textMuted)}>Requested by</span>
             <Avatar name={requester} size="sm" />
             <PersonLink key={c.requestedById} id={c.requestedById} name={requester} className="text-xs" />
+            <PersonStatusMark id={c.requestedById} />
             <Divider vertical className="h-4" />
             <span className={cx('text-xs', t.textMuted)}>Implementer</span>
             {c.assigneeId
-              ? <><Avatar name={personName(c.assigneeId, directory)} size="sm" /><PersonLink key={c.assigneeId} id={c.assigneeId} name={personName(c.assigneeId, directory)} className="text-xs" /></>
+              ? <><Avatar name={personName(c.assigneeId, directory)} size="sm" /><PersonLink key={c.assigneeId} id={c.assigneeId} name={personName(c.assigneeId, directory)} className="text-xs" /><PersonStatusMark id={c.assigneeId} /></>
               : <Chip accent="amber" icon={CircleAlert}>Nobody is named</Chip>}
             {/* Implementers come from the DIRECTORY, not the agent roster: the
                 people who run changes are engineers, and half of them never
-                take a ticket. */}
+                take a ticket. Only active people are offered (W17.2); the one
+                already named stays in the list so opening the card changes nothing. */}
             <PeoplePicker
               label="Implementer"
               pillLabel={c.assigneeId ? 'Reassign' : 'Assign'}
-              people={directory}
+              people={offerable(directory, [c.assigneeId])}
               value={c.assigneeId}
               noneLabel="Nobody yet"
               noneHint="The change has no implementer"
@@ -1754,7 +1762,7 @@ function ChangeCardBody({ raw, onClose }) {
           <ChangeFields change={c} section="strip" />
 
           {c.status === 'cancelled' && (
-            <StripNote accent="gray" icon={Ban} title="This change was cancelled">
+            <StripNote accent="gray" icon={Ban} title="This change was canceled">
               <p>{c.cancelReason || 'No reason was recorded.'}</p>
             </StripNote>
           )}
@@ -1779,6 +1787,11 @@ function ChangeCardBody({ raw, onClose }) {
 
         {/* ---------- WHAT HAPPENED ---------- */}
         <ReviewBlock change={c} startOpen={openReview} />
+
+        {/* ---------- WHAT PEOPLE SAID — last in the scroll (W17.9) ---------- */}
+        <CardBlock title="Comments">
+          <CommentThread kind="change" id={c.id} accent={HUE} />
+        </CardBlock>
       </div>
     </Modal>
   );
@@ -1807,14 +1820,14 @@ function CancelForm({ change: c, onDone }) {
   const [reason, setReason] = useState('');
   return (
     <div className={cx('rounded-xl border p-3 space-y-2', a('red').border, t.bgCard)}>
-      <p className={cx('text-sm font-medium', t.text)}>Why is it being cancelled?</p>
+      <p className={cx('text-sm font-medium', t.text)}>Why is it being canceled?</p>
       <Textarea accent="red" rows={2} value={reason} autoFocus
-        aria-label="Why is it being cancelled"
+        aria-label="Why is it being canceled"
         onChange={(e) => setReason(e.target.value)}
         placeholder="e.g. Superseded by CHG-1051, which does the same work inside the September window." />
       <div className="flex items-center gap-2 flex-wrap">
         <span className={cx('text-xs flex-1 min-w-0', t.textMuted)}>
-          Cancelling keeps the assessment, the plans and any votes already cast.
+          Canceling keeps the assessment, the plans and any votes already cast.
         </span>
         <Button variant="outline" size="sm" onClick={onDone}>Keep it open</Button>
         <Button variant="solid" accent="red" size="sm" icon={Ban} disabled={!reason.trim()}
@@ -1922,7 +1935,7 @@ function AffectedBlock({ change: c }) {
           onClose={() => setPicking(null)} />
       )}
       {picking === 'asset' && (
-        <InlinePicker accent={HARDWARE_HUE} verb="Add" title="Add an affected asset" hint="A unit or licence this change touches"
+        <InlinePicker accent={HARDWARE_HUE} verb="Add" title="Add an affected asset" hint="A unit or license this change touches"
           placeholder="Search the estate…" rows={assetRows}
           empty="Every asset is already on this change."
           onPick={(id) => setAssets([...c.affectedAssetIds, id])}
@@ -1949,7 +1962,7 @@ function AffectedBlock({ change: c }) {
               <RecordRow key={id} accent={v?.hue} icon={v?.icon} missing={!asset}
                 title={v ? v.name : id}
                 subtitle={v
-                  ? <>{v.detail || v.label}{asset.assignedToId && <> · <RowPerson id={asset.assignedToId} name={personName(asset.assignedToId, directory)} /></>}</>
+                  ? <>{v.detail || v.label}{asset.assignedToId && <> · <RowPerson id={asset.assignedToId} name={personName(asset.assignedToId, directory)} />{' '}<PersonStatusMark id={asset.assignedToId} /></>}</>
                   : 'Asset is not in this workspace'}
                 meta={asset?.status ? <StatusPill status={asset.status} /> : null}
                 onOpen={() => openCard('asset', id)}
@@ -2412,7 +2425,7 @@ function PlanningBlock({ change: c, startOpen }) {
   const early = ['new', 'assess'].includes(c.status);
   const owed = (plan) => (emergency && plan.id !== 'justification'
     ? 'Owed to the retrospective review'
-    : 'Required before authorisation');
+    : 'Required before authorization');
 
   return (
     <CardBlock
@@ -2434,28 +2447,35 @@ function PlanningBlock({ change: c, startOpen }) {
       )}
       {PLANS.map(p => {
         const empty = !String(c[p.id] || '').trim();
-        return editing ? (
-          <Field key={p.id} label={p.label} hint={p.hint} required error={empty ? owed(p) : undefined}>
-            {/* Written, then SAVED — never committed a keystroke at a time. These
-                are the documents the footer's decision is gated on, and half a
-                sentence used to be enough to open the gate. */}
-            <NoteField
-              accent={HUE}
-              rows={p.id === 'justification' ? 2 : 4}
-              aria-label={p.label}
-              value={c[p.id]}
-              placeholder={p.hint}
-              saveLabel={`Save ${p.label.toLowerCase()}`}
-              onSave={(text) => patchChange(c.id, { [p.id]: text })}
-            />
-          </Field>
-        ) : (
+        /* The history sits under the note, outside the read/edit switch (W17.9). */
+        return (
           <div key={p.id}>
-            <div className="flex items-center gap-1.5 mb-0.5">
-              <p.icon size={ICON.sm} className={empty ? a('amber').fg : t.textMuted} />
-              <GroupLabel>{p.label}</GroupLabel>
-            </div>
-            <ReadText value={c[p.id]} empty={`Empty — ${owed(p).toLowerCase()}.`} />
+            {editing ? (
+              <Field label={p.label} hint={p.hint} required error={empty ? owed(p) : undefined}>
+                {/* Written, then SAVED — never committed a keystroke at a time. These
+                    are the documents the footer's decision is gated on, and half a
+                    sentence used to be enough to open the gate. */}
+                <NoteField
+                  accent={HUE}
+                  rows={p.id === 'justification' ? 2 : 4}
+                  aria-label={p.label}
+                  value={c[p.id]}
+                  placeholder={p.hint}
+                  saveLabel={`Save ${p.label.toLowerCase()}`}
+                  onSave={(text) => patchChange(c.id, { [p.id]: text })}
+                  history={{ kind: 'change', id: c.id, field: p.id }}
+                />
+              </Field>
+            ) : (
+              <div>
+                <div className="flex items-center gap-1.5 mb-0.5">
+                  <p.icon size={ICON.sm} className={empty ? a('amber').fg : t.textMuted} />
+                  <GroupLabel>{p.label}</GroupLabel>
+                </div>
+                <ReadText value={c[p.id]} empty={`Empty — ${owed(p).toLowerCase()}.`} />
+              </div>
+            )}
+            <NoteHistory kind="change" id={c.id} field={p.id} className="mt-1" />
           </div>
         );
       })}
@@ -2484,7 +2504,7 @@ function AuthorityBlock({ change: c, approval, policy, onRaise }) {
 
   const oncall = typeMeta(c.changeType).approval === 'oncall';
   const hue = oncall ? 'red' : 'amber';
-  const title = oncall ? 'On-call authorisation' : 'Change Advisory Board';
+  const title = oncall ? 'On-call authorization' : 'Change Advisory Board';
   const policyId = approval?.policyId || policy?.id;
   const policyName = approval?.policyName || policy?.name || (oncall ? 'Emergency change authority' : 'Normal change approval');
 
@@ -2527,11 +2547,14 @@ function AuthorityBlock({ change: c, approval, policy, onRaise }) {
           {/* A spec may name a queue or a role rather than a person, so let the
               approvals engine describe it — `spec.userId` is often undefined. */}
           {(policy?.stages?.[0]?.approvers || []).map((spec, i) => (
-            <Chip key={i} accent={hue} icon={User}>
-              {spec.kind === 'user' && spec.userId
-                ? <PersonLink key={spec.userId} id={spec.userId} name={describeApprover(spec, { directory, queues })} />
-                : describeApprover(spec, { directory, queues })}
-            </Chip>
+            <React.Fragment key={i}>
+              <Chip accent={hue} icon={User}>
+                {spec.kind === 'user' && spec.userId
+                  ? <PersonLink key={spec.userId} id={spec.userId} name={describeApprover(spec, { directory, queues })} />
+                  : describeApprover(spec, { directory, queues })}
+              </Chip>
+              {spec.kind === 'user' && spec.userId && <PersonStatusMark id={spec.userId} />}
+            </React.Fragment>
           ))}
         </div>
         <p className={cx('text-xs', t.textMuted)}>
@@ -2584,7 +2607,7 @@ function AuthorityBlock({ change: c, approval, policy, onRaise }) {
               <Stamp size={ICON.base} className={t.textMuted} />
               <span className={cx('text-sm font-medium flex-1 truncate', t.text)}>{stage.name}</span>
               <Chip accent={yes >= need ? 'emerald' : hue}>
-                {stage.rule === 'any' ? 'any one authorises' : `quorum ${yes} of ${need}`}
+                {stage.rule === 'any' ? 'any one authorizes' : `quorum ${yes} of ${need}`}
               </Chip>
               <StatusPill status={stage.state === 'pending' ? 'todo' : stage.state} />
             </div>
@@ -2606,8 +2629,10 @@ function AuthorityBlock({ change: c, approval, policy, onRaise }) {
                 const isMe = id === currentUser?.id;
                 const open = current && approval.state === 'awaiting' && !d;
                 /* The engine refuses a vote from whoever raised the change. The
-                   row used to offer the button anyway, and pressing it did nothing. */
-                const may = open && canDecide(approval, id);
+                   row used to offer the button anyway, and pressing it did nothing.
+                   The live directory is passed (W17.3): a member suspended or
+                   deprovisioned after the run started can no longer vote. */
+                const may = open && canDecide(approval, id, directory);
                 const own = !d && id === approval.requesterId;
                 const name = personName(id, directory);
                 return (
@@ -2616,7 +2641,7 @@ function AuthorityBlock({ change: c, approval, policy, onRaise }) {
                       <Avatar name={name} size="sm" />
                       <div className="min-w-0 flex-1">
                         <p className={cx('text-xs font-medium truncate', t.text)}>
-                          <PersonLink key={id} id={id} name={name} />{isMe && ' (you)'}
+                          <PersonLink key={id} id={id} name={name} />{isMe && ' (you)'}{' '}<PersonStatusMark id={id} />
                         </p>
                         {d?.comment && <p className={cx('text-[11px] truncate', t.textMuted)}>“{d.comment}”</p>}
                         {!d && current && (
@@ -2629,7 +2654,7 @@ function AuthorityBlock({ change: c, approval, policy, onRaise }) {
                         <>
                           <span className={cx('text-[11px]', t.textMuted)}>{fmtDate(d.at)}</span>
                           <Chip accent={d.verdict === 'approved' ? 'emerald' : 'red'} icon={d.verdict === 'approved' ? Check : X}>
-                            {d.verdict === 'approved' ? (oncall ? 'Authorised' : 'Approved') : (oncall ? 'Refused' : 'Rejected')}
+                            {d.verdict === 'approved' ? (oncall ? 'Authorized' : 'Approved') : (oncall ? 'Refused' : 'Rejected')}
                           </Chip>
                         </>
                       )}
@@ -2653,7 +2678,7 @@ function AuthorityBlock({ change: c, approval, policy, onRaise }) {
       })}
 
       {approval.state === 'approved' && !oncall && (
-        <Banner accent="emerald" icon={CircleCheck} title="The board authorised this change">
+        <Banner accent="emerald" icon={CircleCheck} title="The board authorized this change">
           {c.status === 'authorize'
             ? <>Press <strong>{transitionLabel(c, 'scheduled')}</strong> to book the window.</>
             : 'Its window is booked.'}
@@ -2677,12 +2702,15 @@ function AuthorityBlock({ change: c, approval, policy, onRaise }) {
 /** One decision, recorded on the member's own row. */
 function VoteForm({ approval, approverId, name, onBehalf, signedInAs, onDone }) {
   const { t } = useTheme();
+  const directory = useStore(s => s.directory || []);
   const [comment, setComment] = useState('');
   const reveal = useReveal();
 
+  /* The live directory goes with the vote (W17.3), so a member who left since
+   * the run started is skipped and the record says so. */
   function cast(verdict) {
     patchIn('approvals', approval.id, (prev) =>
-      decide(prev, { approverId, verdict, comment, now: nowISO() }));
+      decide(prev, { approverId, verdict, comment, now: nowISO(), directory }));
     onDone();
   }
 
@@ -2784,6 +2812,7 @@ function ReviewBlock({ change: c, startOpen }) {
               placeholder="e.g. Completed 40 minutes inside the window. Replica lag spiked to 90s during cutover; reporting was stale for six minutes. No backout required."
               saveLabel="Save review notes"
               onSave={(text) => patchChange(c.id, { reviewNotes: text })}
+              history={{ kind: 'change', id: c.id, field: 'reviewNotes' }}
             />
           </Field>
         </>
@@ -2791,6 +2820,7 @@ function ReviewBlock({ change: c, startOpen }) {
         <ReadText value={c.reviewNotes}
           empty={outcome ? 'No review notes were written.' : 'No outcome has been recorded yet.'} />
       )}
+      <NoteHistory kind="change" id={c.id} field="reviewNotes" className="mt-1" />
 
       {!!c.followUps.length && (
         <div>
@@ -2996,7 +3026,7 @@ function NewChangeModal({ open, onClose, existing, orgId }) {
         <Field label="Implementer">
           <Select accent={HUE} value={assigneeId} placeholder="Assign later" aria-label="Implementer"
             onChange={(e) => setAssigneeId(e.target.value)}
-            options={directory.map(p => ({ value: p.id, label: `${p.name} · ${p.title}` }))} />
+            options={offerable(directory, [assigneeId]).map(p => ({ value: p.id, label: `${p.name} · ${p.title}` }))} />
         </Field>
 
         <Field label="Affected services">

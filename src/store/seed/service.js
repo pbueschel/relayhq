@@ -287,9 +287,9 @@ export const TICKETS = [
     labels: ['sla-at-risk', 'webhooks', 'fulfilment'],
     cc: [USR.LISA, USR.DEVON],
     comments: [
-      { id: 'cmt-4808-1', authorId: CON.BEA, body: 'This is holding up same-day dispatch for two distribution centres. We need those events replayed this morning.', internal: false, at: '2026-08-15T16:05:00' },
+      { id: 'cmt-4808-1', authorId: CON.BEA, body: 'This is holding up same-day dispatch for two distribution centers. We need those events replayed this morning.', internal: false, at: '2026-08-15T16:05:00' },
       { id: 'cmt-4808-2', authorId: USR.DEVON, body: 'Beatriz — understood, treating this as urgent. Engineering can replay from the event log; I am confirming the window now.', internal: false, at: '2026-08-15T16:48:00' },
-      { id: 'cmt-4808-3', authorId: USR.MIKE, body: 'Replay script is ready but it is a manual run against production, so it needs a change record. Raised as an emergency change; will execute as soon as it is authorised.', internal: true, at: '2026-08-15T18:22:00' },
+      { id: 'cmt-4808-3', authorId: USR.MIKE, body: 'Replay script is ready but it is a manual run against production, so it needs a change record. Raised as an emergency change; will execute as soon as it is authorized.', internal: true, at: '2026-08-15T18:22:00' },
       { id: 'cmt-4808-4', authorId: USR.MIKE, body: 'Retry budget is five attempts over ten minutes, which is shorter than most maintenance windows. That is the real defect — PRB-203.', internal: true, at: '2026-08-16T08:10:00' },
     ],
     links: [
@@ -1411,7 +1411,7 @@ export const CHANGES = [
     key: 'CHG-1048',
     title: 'Monthly endpoint patch ring rollout — August',
     description:
-      'Standard monthly OS and browser patch rollout across the three rings. Cancelled for August: the vendor pulled the '
+      'Standard monthly OS and browser patch rollout across the three rings. Canceled for August: the vendor pulled the '
       + 'August bundle after a kernel panic report and republished on the 21st, which lands outside this window.',
     changeType: 'standard',
     status: 'cancelled',
@@ -1627,7 +1627,7 @@ export const APPROVALS = [
       {
         id: 'stg-5000-skip',
         index: 2,
-        name: 'Skip-level authorisation',
+        name: 'Skip-level authorization',
         approvers: [{ kind: 'manager_of_manager' }, { kind: 'role', role: 'manager' }],
         approverIds: [USR.ROBERT, USR.DAVID, USR.JEN],
         unresolved: false,
@@ -1820,7 +1820,7 @@ export const APPROVALS = [
       {
         id: 'stg-emergency-oncall',
         index: 0,
-        name: 'On-call authorisation',
+        name: 'On-call authorization',
         approvers: [{ kind: 'queue', queueId: Q.ENGINEERING }, { kind: 'user', userId: USR.EMMA }],
         approverIds: [USR.PRIYA, USR.JEN, USR.MIKE, USR.EMMA],
         unresolved: false,
