@@ -183,7 +183,7 @@ export const PROJECTS = [
       { id: 'ordered',     label: 'Ordered',     hue: 'amber',   group: 'active' },
       { id: 'on_site',     label: 'On Site',     hue: 'orange',  group: 'active' },
       { id: 'done',        label: 'Done',        hue: 'emerald', group: 'done' },
-      { id: 'cancelled',   label: 'Cancelled',   hue: 'gray',    group: 'closed' },
+      { id: 'cancelled',   label: 'Canceled',   hue: 'gray',    group: 'closed' },
     ],
     fields: [
       { id: CF.MOV_VENDOR, label: 'Vendor', type: 'text', width: 11 },
@@ -792,7 +792,7 @@ export const TASKS = [
   {
     id: 'tsk-aca-02', projectId: PRJ.ACADEMY_LAUNCH, parentId: null,
     title: 'Draft the SLA lesson',
-    description: 'The atom serves three surfaces: help centre article, agent side panel, and lesson three of Support Foundations. Write it once.',
+    description: 'The atom serves three surfaces: help center article, agent side panel, and lesson three of Support Foundations. Write it once.',
     status: 'drafting', priority: 'high', assigneeId: USR.DEVON,
     watcherIds: [USR.LISA], tags: ['lesson'],
     startDate: '2026-08-03', dueDate: '2026-08-12', completedAt: null,
@@ -947,7 +947,7 @@ export const TASKS = [
   },
   {
     id: 'tsk-me-04', projectId: null, parentId: null,
-    title: 'Approve the Austin support centre headcount plan',
+    title: 'Approve the Austin support center headcount plan',
     description: 'Two agents in Q4, one in Q1. Lisa has the ramp plan; it needs a decision before the budget lock.',
     status: 'todo', priority: 'high', assigneeId: USR.ADMIN,
     watcherIds: [], tags: ['people'],

@@ -3036,6 +3036,11 @@ const AMERICAN_ENFORCED = [
   'src/config/sections/rules.js',
   'src/config/sections/automations.js',
   'src/config/sections/users.js',
+  'src/views/Workspace.jsx',
+  'src/views/Approvals.jsx',
+  'src/store/seed/work.js',
+  'src/store/seed/activity.js',
+  'src/store/seed/time.js',
 ];
 const BRITISH = new RegExp('\\b(' + [
   'licences?', 'licenced', 'organisations?', 'organisational', 'organis(?:e|es|ed|er|ers|ing)',
@@ -3132,6 +3137,28 @@ const notUserText = (s) => /^[a-z0-9_.,\-/@:#]*$/.test(s.text.trim())
     .filter(s => !(s.kind === 'string' && notUserText(s))).filter(s => BRITISH.test(s.text)).map(s => s.line).sort((x, y) => x - y);
   ok('the American-spelling scanner sees strings, templates and JSX text, and skips keys, ids, imports and comments',
     probe.join(',') === '4,5,6,7', `caught lines ${probe.join(',')}`);
+}
+
+/* ------------------------------------------------------------------ *
+ * m-workspace (round three, module pass) — the ticket and approval cards
+ * ------------------------------------------------------------------ */
+{
+  const { sectionsOf } = await import('../src/config/sections/index.js');
+  const ws = readFileSync(join(SRC, 'views/Workspace.jsx'), 'utf8');
+  const ap = readFileSync(join(SRC, 'views/Approvals.jsx'), 'utf8');
+  ok('the ticket card carries a custom-field slot in every section its sections file declares',
+    sectionsOf('ticket').every(s => new RegExp(`<CustomFieldSlot kind="ticket"[^>]*sectionId="${s.id}"`).test(ws)),
+    sectionsOf('ticket').filter(s => !new RegExp(`<CustomFieldSlot kind="ticket"[^>]*sectionId="${s.id}"`).test(ws)).map(s => s.id).join(', '));
+  ok('the ticket card asks canClose before it resolves', /useCanClose\('ticket', ticket\)/.test(ws) && /disabled=\{!closeCheck\.ok\}/.test(ws));
+  ok('a ticket has no comment thread (its replies and internal notes are its notes)', !/<CommentThread/.test(ws));
+  ok('the approval card has a comment thread', /<CommentThread kind="approval"/.test(ap));
+  /* W17.3: without the live directory, someone suspended after a request
+   * started still counts as its approver. Every call passes a third argument. */
+  const twoArgs = (src) => [...src.matchAll(/\b(canDecide|pendingFor)\(([^()]*(?:\([^()]*\))?[^()]*)\)/g)]
+    .filter(m => m[2].trim() && m[2].split(',').length < 3).map(m => m[0]);   // `canDecide()` in prose is not a call
+  ok('every canDecide/pendingFor call in Workspace and Approvals passes the live directory',
+    twoArgs(ws).length === 0 && twoArgs(ap).length === 0, [...twoArgs(ws), ...twoArgs(ap)].join(' | '));
+  ok('recordDecision passes the directory to decide()', /decide\(request, \{[^}]*directory/.test(ap));
 }
 
 /* ------------------------------------------------------------------ *

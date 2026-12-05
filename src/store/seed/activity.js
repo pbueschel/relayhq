@@ -93,10 +93,10 @@ export const ACTIVITY = [
     "Sam Whitfield's first day. Assigned the whole curriculum — five courses, 4h of lessons, first one due 14 Aug."),
   ev('2026-08-04T08:16:00', USR.LISA, 'enrolled', 'course', CRS.SUPPORT_FOUNDATIONS,
     'Support Foundations: your first week on the queue',
-    'Sam Whitfield · due 14 Aug. Every lesson in it is an atom the help centre already publishes.'),
+    'Sam Whitfield · due 14 Aug. Every lesson in it is an atom the help center already publishes.'),
   ev('2026-08-04T10:05:00', USR.EMMA, 'updated', 'software', LIC.MS365_E3,
     'Microsoft 365 E3 — 180 seats',
-    'Reconciled against the July CSP invoice. Two leavers were still holding a licence; seats released back to the pool.'),
+    'Reconciled against the July CSP invoice. Two leavers were still holding a license; seats released back to the pool.'),
   ev('2026-08-04T14:22:00', USR.DEVON, 'commented', 'ticket', 'tkt-4802',
     'TKT-4802 · Store 214 register cannot sync inventory after the 3.4 upgrade',
     'Asked Ravi for the register log bundle. Sync stops at the same pre-2023 tenant boundary Beatriz hit last month.'),
@@ -128,7 +128,7 @@ export const ACTIVITY = [
 
   /* ================= Fri 7 Aug ================= */
   ev('2026-08-07T09:25:00', USR.ADMIN, 'created', 'task', 'tsk-me-04',
-    'Approve the Austin support centre headcount plan',
+    'Approve the Austin support center headcount plan',
     'Two agents in Q4, one in Q1. Lisa has the ramp plan; it needs a decision before the budget lock.'),
   ev('2026-08-07T10:44:00', USR.SAM, 'completed', 'course', CRS.SUPPORT_FOUNDATIONS,
     'Support Foundations: your first week on the queue',
@@ -211,7 +211,7 @@ export const ACTIVITY = [
     'Priya owns it. Full-volume load into staging on the agreed field map, starting the 17th — the reject rate is the gate on the cutover date.'),
   ev('2026-08-13T16:05:00', USR.LISA, 'published', 'article', KB.HANDLING_ANGRY,
     'Handling an angry customer',
-    'Second revision after the Parkway escalation. One atom doing three jobs: help centre, agent panel, and lesson four of Writing to customers.'),
+    'Second revision after the Parkway escalation. One atom doing three jobs: help center, agent panel, and lesson four of Writing to customers.'),
 
   /* ================= Fri 14 Aug ================= */
   ev('2026-08-14T09:05:00', USR.EMMA, 'assigned', 'ticket', 'tkt-4813',
@@ -254,7 +254,7 @@ export const ACTIVITY = [
     'Standing admin on a sandbox holding production data is an audit finding waiting to happen. Offering a two-week scoped role instead.'),
   ev('2026-08-15T16:05:00', CON.BEA, 'created', 'ticket', 'tkt-4808',
     'TKT-4808 · Shipment webhook retries exhausted — orders stuck in Awaiting Fulfilment',
-    'Parkway took a 40-minute maintenance window and came back to 1,900 orders that never got their fulfilment callback.'),
+    'Parkway took a 40-minute maintenance window and came back to 1,900 orders that never got their fulfillment callback.'),
   ev('2026-08-15T17:40:00', USR.NADIA, 'escalated', 'ticket', 'tkt-4808',
     'TKT-4808 · Shipment webhook retries exhausted — orders stuck in Awaiting Fulfilment',
     'Raised to engineering and attached to PRB-203. Our retry budget is shorter than a normal customer maintenance window.'),
@@ -286,7 +286,7 @@ export const ACTIVITY = [
     'Lumen is Enterprise and this is peak-season revenue. Raised to urgent, engineering paged, linked to PRB-201.'),
   ev('2026-08-16T08:30:00', USR.MIKE, 'created', 'approval', 'apr-6',
     'CHG-1044 · Replay held shipment webhooks for Parkway Logistics',
-    'Emergency change. On-call authorisation, any one of four approvers, due in two hours or it goes to Alex.'),
+    'Emergency change. On-call authorization, any one of four approvers, due in two hours or it goes to Alex.'),
   ev('2026-08-16T08:40:00', CON.MEI, 'created', 'ticket', 'tkt-4805',
     'TKT-4805 · Bulk catalog import stalls at 40% for files over 20,000 rows',
     'Halcyon are migrating 60,000 SKUs this week and the import dies at the same point every run.'),
