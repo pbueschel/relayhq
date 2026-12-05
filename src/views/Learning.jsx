@@ -21,6 +21,10 @@ import { openCard, buildHref } from '@/lib/router.js';
 import { lessonIdsOf, readsBy, creditOf } from '@/lib/reads.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
+import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
+import { CommentThread } from '@/components/CommentThread.jsx';
+import { NoteHistory } from '@/components/NoteHistory.jsx';
+import { isActive, offerable, statusLabel } from '@/lib/people.js';
 
 /**
  * Learning — the training product, inside the Library.
@@ -346,14 +350,14 @@ function personRecord(id, dirIndex, contactIndex, orgIndex) {
   if (p) {
     return {
       id, known: true, kind: 'employee', name: p.name, title: p.title, jobFunction: p.jobFunction,
-      org: null, companyId: null,
+      org: null, companyId: null, status: p.status,
     };
   }
   const c = contactIndex.get(id);
   if (c) {
     return {
       id, known: true, kind: 'contact', name: c.name, title: c.title, jobFunction: 'customer',
-      org: orgIndex.get(c.orgId)?.name || null, companyId: c.orgId || null,
+      org: orgIndex.get(c.orgId)?.name || null, companyId: c.orgId || null, status: c.status,
     };
   }
   return { id, known: false, kind: 'employee', name: id, title: '', jobFunction: null, org: null, companyId: null };
@@ -394,26 +398,54 @@ function learnersFor(curriculum, enrollments) {
  * course is not membership, though: our agents take the academy's launch course
  * as part of their own curriculum, and that does not make them academy
  * customers.
+ *
+ * NOBODY WHO IS NOT ACTIVE IS PUT ON IT AUTOMATICALLY (round three, W17.3). A
+ * suspended or deprovisioned person is left out of the roster — the readiness
+ * counts are about people who can still do the job — and `skippedFrom` says who
+ * was left out and why, so the card can say it in words. What they did stays:
+ * their enrollments are not touched, and they show on the course card and their
+ * learner card with their status beside their name.
  */
-function rosterOf(curriculum, db) {
+function rosterCandidates(curriculum, db) {
   const base = curriculum.audience === 'external'
     ? db.contacts.map(p => p.id)
     : db.directory.filter(p => p.jobFunction === curriculum.jobFunction).map(p => p.id);
   const under = db.enrollments.filter(e => e.curriculumId === curriculum.id).map(e => e.learnerId);
-  const ids = [...new Set([...base, ...under])];
+  return { base, ids: [...new Set([...base, ...under])] };
+}
+
+function rosterOf(curriculum, db) {
+  const { base, ids } = rosterCandidates(curriculum, db);
   const index = new Map(learnersFor(curriculum, db.enrollments).map(l => [l.id, l]));
-  return ids.map(id => {
-    const record = index.get(id) || null;
-    return {
-      person: db.person(id),
-      record,
-      holdsRole: base.includes(id),
-      /* Begun anything: a lesson credited from any surface counts, because it
-       * is progress the moment they are enrolled. */
-      begun: !!record && record.enrollments.some(e => isDone(e) || !!e.startedAt
-        || creditOf(e, db.courseIndex.get(e.courseId), db.reads).credited.size > 0),
-    };
-  });
+  return ids
+    .map(id => db.person(id))
+    .filter(person => isActive(person))
+    .map(person => {
+      const record = index.get(person.id) || null;
+      return {
+        person,
+        record,
+        holdsRole: base.includes(person.id),
+        /* Begun anything: a lesson credited from any surface counts, because it
+         * is progress the moment they are enrolled. */
+        begun: !!record && record.enrollments.some(e => isDone(e) || !!e.startedAt
+          || creditOf(e, db.courseIndex.get(e.courseId), db.reads).credited.size > 0),
+      };
+    });
+}
+
+/** Who the roster left out, and why: `{ person, status, enrollments }`, one per person. */
+function skippedFrom(curriculum, db) {
+  const { ids } = rosterCandidates(curriculum, db);
+  const courseIds = curriculum.courseIds || [];
+  return ids
+    .map(id => db.person(id))
+    .filter(person => person.known && !isActive(person))
+    .map(person => ({
+      person,
+      status: statusLabel(person).toLowerCase(),
+      enrollments: db.enrollments.filter(e => e.learnerId === person.id && courseIds.includes(e.courseId)).length,
+    }));
 }
 
 /** Not started means nothing begun — whether or not anybody has enrolled them. */
@@ -439,11 +471,27 @@ function coursesOpenTo(person, courses) {
   return person.kind === 'contact' ? courses.filter(c => c.audience !== 'internal') : courses;
 }
 
-/** Who can be put on a course. The mirror of `coursesOpenTo`. */
+/**
+ * Who can be put on a course. The mirror of `coursesOpenTo`. Only people who are
+ * active (W17.2): a new enrollment is never offered to someone suspended or
+ * deprovisioned. Nothing is stored yet, so nobody is kept.
+ */
 function peopleOpenTo(audience, db) {
-  const staff = db.directory.map(p => db.person(p.id));
+  const staff = offerable(db.directory).map(p => db.person(p.id));
   if (audience === 'internal') return staff;
-  return [...db.contacts.map(p => db.person(p.id)), ...staff];
+  return [...offerable(db.contacts).map(p => db.person(p.id)), ...staff];
+}
+
+/**
+ * The owner picker: active staff, plus whoever owns it now (so opening Edit never
+ * changes the owner). A native option cannot hold the status mark, so a stored
+ * owner who is not active reads "Name (deprovisioned)".
+ */
+function ownerOptions(directory, ownerId) {
+  return offerable(directory, [ownerId]).map(p => ({
+    value: p.id,
+    label: isActive(p) ? p.name : `${p.name} (${statusLabel(p).toLowerCase()})`,
+  }));
 }
 
 /* ==================================================================== *
@@ -838,6 +886,7 @@ function Person({ id, onLeave, className, children }) {
     /* Inside a row that opens on Enter, a key pressed on the link is the link's. */
     <span onClickCapture={onLeave} onKeyDown={(e) => e.stopPropagation()}>
       <PersonLink id={id} className={className}>{children}</PersonLink>
+      <PersonStatusMark id={id} className="ml-1" />
     </span>
   );
 }
@@ -937,7 +986,10 @@ function PersonLine({ person, size = 'md' }) {
     <span className="flex items-center gap-2 min-w-0">
       <Avatar name={person.name} size={size} />
       <span className="min-w-0">
-        <span className={cx('block text-sm font-medium truncate', t.text)}>{person.name}</span>
+        <span className="flex items-center gap-1.5 min-w-0">
+          <span className={cx('block text-sm font-medium truncate', t.text)}>{person.name}</span>
+          <PersonStatusMark person={person} />
+        </span>
         <span className={cx('block text-[11px] truncate', t.textMuted)}>
           {joinDots([person.title, person.org]) || 'No title on record'}
         </span>
@@ -1733,6 +1785,11 @@ function CourseRecord({ db, course, onClose }) {
       {/* ---------- 5 · ENROLLED ---------- */}
       <EnrolledBlock db={db} course={course} enrolled={enrolled} onLeave={memory.remember}
         onOpenLearner={(personId) => go('learner', personId)} />
+
+      {/* ---------- 6 · COMMENTS (W17.9) — last in the scroll ---------- */}
+      <Block label="Comments">
+        <CommentThread kind="course" id={course.id} accent={ENTITIES.course.hue} />
+      </Block>
 
       <ConfirmDelete
         open={confirm}
@@ -2710,7 +2767,7 @@ function CourseSettings({ db, course }) {
         <Field label="Owner">
           <Select accent="indigo" value={course.ownerId || ''} placeholder="Nobody"
             onChange={(e) => set({ ownerId: e.target.value || null })}
-            options={db.directory.map(p => ({ value: p.id, label: p.name }))} />
+            options={ownerOptions(db.directory, course.ownerId)} />
         </Field>
         <Field label="Version">
           <Input accent="indigo" value={course.version || ''} onChange={(e) => set({ version: e.target.value })} />
@@ -2974,7 +3031,13 @@ function CurriculumRecord({ db, curriculum, onClose }) {
 
       {/* ---------- 5 · TEAM READINESS ---------- */}
       <TeamBlock db={db} curriculum={curriculum} courses={totals.courses} team={team} memory={memory}
+        skipped={skippedFrom(curriculum, db)} onLeave={memory.remember}
         onOpenLearner={(personId) => go('learner', personId)} />
+
+      {/* ---------- 6 · COMMENTS (W17.9) — last in the scroll ---------- */}
+      <Block label="Comments">
+        <CommentThread kind="curriculum" id={curriculum.id} accent={ENTITIES.curriculum.hue} />
+      </Block>
 
       <ConfirmDelete
         open={confirm}
@@ -3041,6 +3104,7 @@ function AudienceBlock({ db, curriculum, courseCount }) {
           hint={curriculum.certificate ? `when all ${plural(courseCount, 'course is', 'courses are')} passed` : undefined} />
       </div>
       {curriculum.note && <p className={cx('text-xs leading-relaxed italic', t.textMuted)}>{curriculum.note}</p>}
+      <NoteHistory kind="curriculum" id={curriculum.id} field="note" />
     </Block>
   );
 }
@@ -3082,7 +3146,7 @@ function CurriculumSettings({ db, curriculum }) {
           <Field label="Owner">
             <Select accent="indigo" value={curriculum.ownerId || ''} placeholder="Nobody"
               onChange={(e) => set({ ownerId: e.target.value || null })}
-              options={db.directory.map(p => ({ value: p.id, label: p.name }))} />
+              options={ownerOptions(db.directory, curriculum.ownerId)} />
           </Field>
         </div>
       </div>
@@ -3105,7 +3169,9 @@ function CurriculumSettings({ db, curriculum }) {
       <Field label="Note" hint="Why it is built the way it is — shown to whoever opens it.">
         <NoteField accent="indigo" rows={2} value={curriculum.note || ''} aria-label="Curriculum note"
           placeholder="Why this curriculum is built the way it is"
-          onSave={(text) => set({ note: text.trim() ? text : null })} />
+          onSave={(text) => set({ note: text.trim() ? text : null })}
+          history={{ kind: 'curriculum', id: curriculum.id, field: 'note' }} />
+        <NoteHistory kind="curriculum" id={curriculum.id} field="note" className="mt-1" />
       </Field>
     </Block>
   );
@@ -3244,7 +3310,7 @@ function inTeamTile(row, tile) {
   return teamState(row) === tile;
 }
 
-function TeamBlock({ db, curriculum, courses, team, memory, onOpenLearner }) {
+function TeamBlock({ db, curriculum, courses, team, skipped = [], memory, onLeave, onOpenLearner }) {
   const { t } = useTheme();
   const tile = memory.ui.team || 'everyone';
   const jf = db.jobFunctions.find(j => j.id === curriculum.jobFunction);
@@ -3271,6 +3337,23 @@ function TeamBlock({ db, curriculum, courses, team, memory, onOpenLearner }) {
           }} />
       }
     >
+      {/* WHO WAS LEFT OUT, IN WORDS (W17.3). The roster never quietly drops a
+          person: it says who it skipped and why, and that what they did stays. */}
+      {skipped.length > 0 && (
+        <div className="space-y-1" data-relayhq-skipped>
+          {skipped.map(({ person, status, enrollments }) => (
+            <p key={person.id} className={cx('flex items-start gap-1.5 text-xs', t.textSecondary)}>
+              <UserMinus size={ICON.sm} className="flex-shrink-0 mt-0.5" />
+              <span>
+                <span onClickCapture={onLeave}><PersonLink id={person.id} className="text-xs" /></span> was skipped: {status}.
+                {' '}{enrollments
+                  ? `Their ${plural(enrollments, 'enrollment', 'enrollments')} on this curriculum's courses and the progress on them stay on record.`
+                  : 'Nothing was enrolled for them, and nothing will be.'}
+              </span>
+            </p>
+          ))}
+        </div>
+      )}
       <div className="flex items-center gap-2 flex-wrap">
         {TEAM_TILES.map(x => (
           <Stat key={x.id} label={x.label} accent={x.accent} icon={x.icon}
@@ -3299,7 +3382,10 @@ function TeamRow({ db, curriculum, courses, row, days, onOpen }) {
   const enrolled = record?.enrollments || [];
   const doneCourses = courses.filter(c => enrolled.some(e => e.courseId === c.id && isDone(e)));
   const pct = courses.length ? Math.round((doneCourses.length / courses.length) * 100) : 0;
-  const missing = coursesOpenTo(person, courses).filter(c => !enrolled.some(e => e.courseId === c.id));
+  /* Never offered to someone who is not active (the roster leaves them out; this holds it here too). */
+  const missing = isActive(person)
+    ? coursesOpenTo(person, courses).filter(c => !enrolled.some(e => e.courseId === c.id))
+    : [];
 
   return (
     <div
@@ -3369,6 +3455,7 @@ function LearnerRecord({ db, person, onClose }) {
   const go = (kind, id) => { memory.remember(); openCard(kind, id); };
 
   const external = person.kind === 'contact';
+  const active = isActive(person);
   const jf = db.jobFunctions.find(j => j.id === person.jobFunction);
   const mine = db.enrollments
     .filter(e => e.learnerId === person.id && db.courseIndex.has(e.courseId))
@@ -3414,11 +3501,19 @@ function LearnerRecord({ db, person, onClose }) {
             <Button variant="outline" onClick={onClose}>Close</Button>
             {/* ONE ACTION IN THE FOOTER — and it opens upward, because a menu
                 under a footer falls outside the card. */}
-            <PickMenu label="Enroll in a course" variant="grad" size="md" side="top" width="w-80" tall
-              heading={`Not enrolled in · ${open.length}`}
-              options={open.map(c => courseOption(c, db.kb))}
-              empty={external ? 'Already on every academy course.' : 'Already on every course.'}
-              onPick={(courseId) => enrol(person, [db.courseIndex.get(courseId)])} />
+            {active ? (
+              <PickMenu label="Enroll in a course" variant="grad" size="md" side="top" width="w-80" tall
+                heading={`Not enrolled in · ${open.length}`}
+                options={open.map(c => courseOption(c, db.kb))}
+                empty={external ? 'Already on every academy course.' : 'Already on every course.'}
+                onPick={(courseId) => enrol(person, [db.courseIndex.get(courseId)])} />
+            ) : (
+              /* W17.2: someone suspended or deprovisioned is not offered for a new
+                 enrollment. What they have done stays on this card. */
+              <span className={cx('self-center text-xs', t.textMuted)}>
+                {statusLabel(person)} — not offered for a new enrollment
+              </span>
+            )}
           </div>
         </>
       }
@@ -3432,6 +3527,7 @@ function LearnerRecord({ db, person, onClose }) {
           {external
             ? <Chip accent={ENTITIES.contact.hue} icon={Building2}>Customer</Chip>
             : <Chip accent="violet" icon={User}>Staff</Chip>}
+          <PersonStatusMark person={person} />
           {person.id === db.meId && <Chip accent="blue" icon={UserCheck}>This is you</Chip>}
           {overdue > 0 && <StatusPill status="overdue" />}
           <span className={cx('ml-auto text-xs tabular-nums', t.textMuted)}>
@@ -3463,7 +3559,7 @@ function LearnerRecord({ db, person, onClose }) {
             <p className={cx('text-xs', t.textMuted)}>
               {records.length
                 ? `${person.name} has read ${plural(new Set(records.map(r => r.knowledgeId)).size, 'atom', 'atoms')} without being on a course. Enroll them and those reads count from the first day.`
-                : 'Enroll them in a course from the control below.'}
+                : active ? 'Enroll them in a course from the control below.' : 'Not enrolled in anything.'}
             </p>
           )}
         </div>
