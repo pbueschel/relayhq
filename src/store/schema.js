@@ -432,6 +432,43 @@
  * @property {string} text                   the text as it was saved
  */
 
+/**
+ * ============================================================================
+ * CUSTOM FIELDS (round three, W17.12, 2026-12-04)
+ * ============================================================================
+ * Phil picked "defined once, shared" (F3 A): a field is ONE definition that can
+ * be placed on several kinds of record, so "Cost center" on a person, a ticket
+ * and a unit is one field with one list of choices.
+ *
+ * A FieldDef is the definition. `key` names the value on every record and never
+ * changes once a value exists. A field is archived, never deleted: archiving
+ * hides it from cards and pickers and keeps every value already entered.
+ *
+ * @typedef {Object} FieldDef
+ * @property {string} id                     `fld-` id
+ * @property {string} key                    the property in `record.custom`
+ * @property {string} name
+ * @property {'text'|'longtext'|'number'|'date'|'choice'|'multichoice'|'yesno'|'person'} type
+ * @property {string[]} choices              for 'choice' and 'multichoice'; [] otherwise
+ * @property {string} help                   shown under the field
+ * @property {boolean} required              staff cannot close the record while it is empty; never the portal
+ * @property {boolean} archived
+ *
+ * A FieldPlacement says where a field shows: which kind of record, which section
+ * of that card (an id from src/config/sections/<module>.js), in what position.
+ * `kind` is a card kind from src/cards/registry.js, except `license` — a software
+ * asset, which the `asset` card shows with its own sections.
+ *
+ * @typedef {Object} FieldPlacement
+ * @property {string} id                     `fpl-` id
+ * @property {string} fieldId                refs `fieldDefs`
+ * @property {'ticket'|'change'|'asset'|'license'|'contract'|'task'|'person'|'company'} kind
+ * @property {string} sectionId
+ * @property {number} order                  position within the section, 0 first
+ *
+ * VALUES LIVE ON THE RECORD: `record.custom = { [key]: value }`. No second copy.
+ */
+
 export const STATE_KEYS = /** @type {const} */ ([
   // people
   'currentUser', 'agents', 'directory', 'contacts', 'organizations', 'jobFunctions',
@@ -459,6 +496,8 @@ export const STATE_KEYS = /** @type {const} */ ([
   'curricula', 'courses', 'enrollments', 'lessonRecords',
   // what people say about a record (never edited) and what each note said before (W17.9)
   'comments', 'noteVersions',
+  // custom fields: one definition each, and where each is placed (W17.12). Values live on the record.
+  'fieldDefs', 'fieldPlacements',
   // system
   'activity', 'settings',
 ]);

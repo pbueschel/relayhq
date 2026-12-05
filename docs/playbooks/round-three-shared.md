@@ -57,3 +57,79 @@ give each `"hold_ms": 120`.
 - **remove** — then `Remove` → `Remove comment`; `expect_card_text` `"removed by alex rivera"`.
 - **history** — save twice, press `2 versions`; `expect_card_text` the FIRST wording in curly
   quotes (`"“Restart the sync agent.”"`) — the quotes make it strict. Use a note that starts empty.
+
+# Custom fields on a card (W17.12)
+
+Written by `r3-fields`, 2026-12-05. Worked example: `ChangeCard` in `src/views/Changes.jsx`
+(search `ChangeFields`). Carrying kinds this round: `ticket`, `change`, `asset` (unit), `license`
+(a software asset — the `asset` card, read as `license`), `contract`, `task`, `person`, `company`.
+
+## 1. Make your sections file true
+
+`src/config/sections/<module>.js` exports `SECTIONS = { kind: [{ id, label, fields: [{ label, editable }] }] }`
+— the card's sections in on-screen order, the built-in fields in each, `editable: true` when a
+person can change it on the card. `r3-fields` drafted it by reading your card; correct it. Configuration
+shows it as "What people can edit", and a section `id` is where a field is placed. Never rename an id a
+placement uses (smoke: every placement's section exists).
+
+## 2. A slot in every section of every carrying card
+
+```js
+import { CustomFieldSlot, useCanClose } from '@/components/CustomFieldSlot.jsx';
+import { missingSentence } from '@/lib/fields.js';
+```
+```jsx
+<CustomFieldSlot kind="asset" record={asset} sectionId="facts" accent={HUE}
+  onChange={(patch) => patchIn('assets', asset.id, patch)} editing={editing} />
+```
+Last thing inside the section, after the built-in facts. `onChange(patch)` gets `{ custom }`; write it
+like any property. Omit `onChange` where the record is read-only (a Read grant, the portal). Pass the
+section's `editing` switch if it has one; omit it otherwise and the slot offers "Fill in N empty custom
+fields". `bare` renders cells only, to sit inside your own facts grid. Required + empty always shows
+"Required". `asset` works for both units and licenses — the slot reads `record.kind`.
+
+## 3. canClose wherever the record is closed or resolved
+
+```jsx
+const closeCheck = useCanClose('ticket', ticket);                 // { ok, missing: ['Cost center'] }
+// disable Close / Resolve while !closeCheck.ok, and say missingSentence(closeCheck.missing)
+```
+Pure form: `canClose(kind, record, { state, portal })` from `@/lib/fields.js`. Pass `{ portal: true }`
+on the portal — a requester is never stopped. Rules and automations do not call it.
+
+## 4. Prove it — one path
+
+Edit a seeded value on one of your cards: `select:` the new choice (a select counts two clicks), press
+"Done with custom fields" or leave edit mode, and `expect_card_text` the value — it shows as text only
+once stored. Seeded: Cost center (people › who-they-are, tickets › requester, units › facts), Business
+criticality (units, licenses, agreements › facts), Customer tier (companies › who-they-are, tickets ›
+requester). Add `eval` reading `record.custom` from `relayhq.demo.v1`.
+
+## 5. American spelling (W17.13)
+
+Smoke prints every British spelling in your strings and JSX text with `file:line`. Fix your files' text
+(never store keys, ids or props), then add each cleaned file to `AMERICAN_ENFORCED` at the top of the
+guard in `test/smoke.js`. That list only grows.
+
+## 6. Things that bite (found proving the change card, 2026-12-05)
+
+- **Two names per field** (Phil, 12-05). `name` is the display name; `key` is the canonical name the
+  value is stored under (`record.custom[key]`). The canonical name is suggested as
+  `<sidebar item>_<card kind>_<field>`, editable until a record holds a value, unique across the
+  instance. A display name may repeat across kinds of record, never twice on one kind. Never read a
+  value by display name.
+- `canClose` returns `{ ok, missing }`, not a boolean. Test `.ok`.
+- A software asset is placement kind `license`; pass `kind="asset"` to the slot and `canClose` and
+  they work it out from `record.kind`.
+- **Assert what is text, not what is in a box.** An `<input>`'s value is not in the card's
+  `innerText`, so `expect_card_text` cannot see it. And an open `<select>` puts EVERY option in
+  `innerText`, so asserting a choice while the slot is in edit mode proves nothing — leave edit mode
+  ("Done with custom fields" or the block's own switch) first; the value then shows as text.
+- **Never press a disabled button in a path.** `Button` carries `pointer-events-none` when disabled,
+  so the press falls through and the replayer reports "occluded". Assert the blocker sentence
+  (`missingSentence`) with `expect_card_text`, and read `button.disabled` in `eval`.
+- The company card is configured under Users in the single-company build and under Companies with
+  `?mc=1` — one place each, never both.
+- The spelling guard treats a string that is one lower-case token with no spaces (`'cancelled'`,
+  `'name,email,organisation'`) as a key or id, and skips it. Words people read must not be
+  shaped like that.

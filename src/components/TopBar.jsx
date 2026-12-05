@@ -28,7 +28,7 @@ const SECTION_LABEL = {
   rules: ['Configure', 'Business Rules'], automations: ['Configure', 'Automations'],
   assets: ['Service', 'Assets'],
   library: ['Content', 'Library'],
-  users: ['Administration', 'Users'],
+  users: ['Administration', 'Users'], configuration: ['Administration', 'Configuration'],
   portal: ['RelayHQ', 'Customer Portal'], design: ['RelayHQ', 'Design System'],
 };
 

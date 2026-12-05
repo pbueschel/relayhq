@@ -201,6 +201,11 @@ const ROUTES = [
   ['#/users/external', '6 contacts at 4 organisations'],
   ['#/users/sync',     'Waiting at the identity provider'],
   ['#/users?card=person:usr-emma', 'Where this came from'],
+  /* Configuration (W17.12): a module's cards described section by section, the custom
+   * fields placed on them, the Assets setting W17.11 reads, and a field as its card. */
+  ['#/configuration',        'What people can edit'],
+  ['#/configuration/assets', 'Keep the record of an ended agreement'],
+  ['#/configuration/assets?card=field:fld-business-criticality', 'Where it shows'],
   ['#/automations', 'Automations'],
   ['#/assets',      'Assets'],
   /* The estate now holds more than one company's kit, and the unit record is a

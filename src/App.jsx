@@ -2,7 +2,7 @@ import React, { Suspense, lazy } from 'react';
 import {
   LayoutGrid, Briefcase, Package, ShoppingBag, FileText, Filter, Server, BookOpen,
   GraduationCap, Workflow, Globe, Palette, GitBranch, AlertOctagon, Stamp,
-  Building2, Receipt, Moon, Sun, ChevronRight, Users as UsersIcon,
+  Building2, Receipt, Moon, Sun, ChevronRight, Users as UsersIcon, Settings2,
 } from 'lucide-react';
 import { useTheme, cx, ICON, GRADIENT, tint } from '@/ds';
 import { useRoute, navigate } from '@/lib/router.js';
@@ -26,6 +26,7 @@ const Learning      = lazy(() => import('@/views/Learning.jsx'));
 const Forms         = lazy(() => import('@/views/Forms.jsx'));
 const Library       = lazy(() => import('@/views/Library.jsx'));
 const Users         = lazy(() => import('@/views/Users.jsx'));
+const Configuration = lazy(() => import('@/views/Configuration.jsx'));
 const BusinessRules = lazy(() => import('@/views/BusinessRules.jsx'));
 const Automations   = lazy(() => import('@/views/Automations.jsx'));
 const Assets        = lazy(() => import('@/views/Assets.jsx'));
@@ -49,6 +50,7 @@ const VIEWS = {
   forms: Forms,
   library: Library,
   users: Users,
+  configuration: Configuration,
   rules: BusinessRules,
   automations: Automations,
   assets: Assets,
@@ -116,6 +118,9 @@ export const NAV_GROUPS = [
     label: 'Administration',
     items: [
       { id: 'users', label: 'Users', icon: UsersIcon, accent: 'violet', tint: 'learning' },
+      /* What each module's cards let people edit, and the custom fields placed on them
+       * (Phil, 2026-12-04, F1). Administrators change it; everyone else reads it. */
+      { id: 'configuration', label: 'Configuration', icon: Settings2, accent: 'slate', tint: 'rules' },
     ],
   },
 ];

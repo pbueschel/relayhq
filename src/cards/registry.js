@@ -36,6 +36,7 @@ const view = {
   companies: () => import('@/views/Companies.jsx'),
   users: () => import('@/views/Users.jsx'),
   proposals: () => import('@/views/Proposals.jsx'),
+  configuration: () => import('@/views/Configuration.jsx'),
 };
 
 /* Two kinds of record do not live in a flat collection, so they say how to be found. */
@@ -80,6 +81,8 @@ export const CARD_KINDS = {
   sla:         { file: view.rules,       name: 'SlaCard',         collection: 'slaPolicies',      noun: 'SLA',             title: r => r.name },
   run:         { file: view.automations, name: 'RunCard',         collection: 'automationRuns',   noun: 'automation run',  title: r => `Run ${String(r.id).replace(/^run-/, '')}` },
   company:     { file: view.companies,   name: 'CompanyCard',     collection: 'organizations',    noun: 'company',         title: r => r.name },
+  /* A custom field's definition (W17.12) — opened from Configuration, three clicks from the nav bar. */
+  field:       { file: view.configuration, name: 'FieldCard',     collection: 'fieldDefs',        noun: 'custom field',    title: r => r.name },
   proposal:    { file: view.proposals,   name: 'ProposalCard',    collection: 'proposals',        noun: 'proposal',        title: r => r.key || r.id },
 };
 

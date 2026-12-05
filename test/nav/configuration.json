@@ -1,0 +1,356 @@
+{
+ "cluster": "configuration",
+ "written": "2026-12-05",
+ "rewrites": "new module (W17.12) — no entries in the frozen audit maps",
+ "modules": [
+  {
+   "module": "configuration",
+   "file": "src/views/Configuration.jsx",
+   "landing": "#/configuration",
+   "menu": "#/configuration/<one entry per sidebar item>",
+   "cards": {
+    "field": "FieldCard"
+   },
+   "counting": "clicks are from the start address; from the nav bar add one. A typed step is not a click; a select is two.",
+   "destinations": [
+    {
+     "probe": true,
+     "requires": [],
+     "id": "configuration.view.landing",
+     "name": "Configuration lands on My Workspace: what people can edit on a ticket, and its custom fields",
+     "kind": "view",
+     "start": "#/configuration",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "page",
+     "expect_text": "What people can edit",
+     "expect_hash": "#/configuration",
+     "expect_dialogs": 0,
+     "notes": "The sidebar item lands on the first menu entry, My Workspace. The ticket block lists Customer tier and Cost center under Who it is from."
+    },
+    {
+     "probe": true,
+     "requires": [],
+     "id": "configuration.view.assets",
+     "name": "The Assets entry: four cards and the ended-agreement retention setting",
+     "kind": "view",
+     "start": "#/configuration",
+     "path": [
+      "Assets"
+     ],
+     "clicks": 1,
+     "lands_in": "page",
+     "expect_text": "Keep the record of an ended agreement",
+     "expect_hash": "#/configuration/assets",
+     "expect_dialogs": 0,
+     "notes": "Menu entry = sidebar item. The setting W17.11 reads sits above the card blocks."
+    },
+    {
+     "probe": true,
+     "requires": [],
+     "id": "configuration.view.no-fields",
+     "name": "A card that cannot carry custom fields says so in one line",
+     "kind": "view",
+     "start": "#/configuration",
+     "path": [
+      "Problems"
+     ],
+     "clicks": 1,
+     "lands_in": "page",
+     "expect_text": "Custom fields are not offered on this card yet",
+     "expect_hash": "#/configuration/problems",
+     "expect_dialogs": 0,
+     "notes": "F2 B: problems are not a carrying kind this round."
+    },
+    {
+     "id": "configuration.view.company-single",
+     "name": "Single-company build: the company card is configured under Users",
+     "kind": "view",
+     "start": "#/configuration/users",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "page",
+     "expect_text": "Company card",
+     "expect_hash": "#/configuration/users",
+     "expect_dialogs": 0,
+     "probe": true,
+     "requires": [],
+     "notes": "Companies is not in the sidebar in this build; a customer's organization is visible under Users, so its card is described there."
+    },
+    {
+     "id": "configuration.view.company-mc",
+     "name": "Multi-company layer: the company card is configured under Companies",
+     "kind": "view",
+     "start": "?mc=1#/configuration/companies",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "page",
+     "expect_text": "Company card",
+     "expect_hash": "#/configuration/companies",
+     "expect_dialogs": 0,
+     "probe": true,
+     "requires": [],
+     "notes": "With ?mc=1 the Clients group is in the sidebar and the company kind moves to the Companies entry — one place, not two (Users then shows only the person card). The maps mark the layer with ?mc=1 in `start`, not with a `requires` value."
+    },
+    {
+     "probe": true,
+     "requires": [],
+     "id": "configuration.field.card",
+     "name": "A custom field opens as its card over the page",
+     "kind": "record",
+     "start": "#/configuration/assets",
+     "path": [
+      "Business criticality"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "Where it shows",
+     "expect_card_text": "Where it shows",
+     "expect_hash": "?card=field:fld-business-criticality",
+     "expect_dialogs": 1,
+     "notes": "Three clicks from the nav bar: Configuration › Assets › the field."
+    },
+    {
+     "probe": true,
+     "requires": [],
+     "id": "configuration.retention.set",
+     "name": "An Administrator changes how long an ended agreement's record is kept",
+     "kind": "edit",
+     "start": "#/configuration/assets",
+     "path": [
+      "select:5 years"
+     ],
+     "clicks": 2,
+     "lands_in": "page",
+     "expect_text": "Keep the record of an ended agreement",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return st.settings && st.settings.endedAgreementRecordYears; })()",
+     "notes": "MUTATES. eval: 5 once stored (null, forever, by default)."
+    },
+    {
+     "probe": true,
+     "requires": [],
+     "id": "configuration.add.see-on-card",
+     "name": "Add a new field to a section of the change card and see it on the card",
+     "kind": "edit",
+     "start": "#/configuration/changes",
+     "path": [
+      "Add custom field",
+      "Window",
+      "aria:Field name",
+      "type:Approved window",
+      "Add field",
+      "nav:Changes",
+      "CHG-1046",
+      "Reschedule"
+     ],
+     "clicks": 7,
+     "lands_in": "card",
+     "hold_ms": 120,
+     "expect_text": "Approved window",
+     "expect_card_text": "approved window",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.changes || []).find(x => x.id === 'chg-1046') || {}; return { status: c.status, custom: c.custom || null, placements: (st.fieldPlacements || []).filter(p => p.kind === 'change').map(p => p.sectionId + ':' + p.order + ':' + p.fieldId) }; })()",
+     "notes": "MUTATES. Section, name, type Text (the default), Add field; then the card. An empty field shows only while editing, so Reschedule (the Window block's edit switch) brings it out. Leaves the module on purpose: the card is the proof. The path changes module the way a person would — through the sidebar (nav: step); nothing in Configuration links out to another module."
+    },
+    {
+     "probe": true,
+     "requires": [],
+     "id": "configuration.value.edit",
+     "name": "Place an existing field on the change card and fill it in on the card",
+     "kind": "edit",
+     "start": "#/configuration/changes",
+     "path": [
+      "Add custom field",
+      "Where it stands",
+      "Use an existing field",
+      "Cost center",
+      "Add field",
+      "nav:Changes",
+      "CHG-1046",
+      "Fill in 1 empty custom field",
+      "select:CC-200 Sales",
+      "Done with custom fields"
+     ],
+     "clicks": 11,
+     "lands_in": "card",
+     "hold_ms": 120,
+     "expect_card_text": "cc-200 sales",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.changes || []).find(x => x.id === 'chg-1046') || {}; return { status: c.status, custom: c.custom || null, placements: (st.fieldPlacements || []).filter(p => p.kind === 'change').map(p => p.sectionId + ':' + p.order + ':' + p.fieldId) }; })()",
+     "notes": "MUTATES. The value shows as text only once stored (the slot is out of edit mode). eval: custom.cost_center. The path changes module the way a person would — through the sidebar (nav: step); nothing in Configuration links out to another module."
+    },
+    {
+     "probe": true,
+     "requires": [],
+     "id": "configuration.required.blocks-close",
+     "name": "A required field left empty stops the change from closing",
+     "kind": "edit",
+     "start": "#/configuration/changes",
+     "path": [
+      "Add custom field",
+      "Post-implementation review",
+      "aria:Field name",
+      "type:Lessons logged",
+      "Required to close",
+      "Add field",
+      "nav:Changes",
+      "CHG-1042"
+     ],
+     "clicks": 7,
+     "lands_in": "card",
+     "hold_ms": 120,
+     "expect_card_text": "lessons logged is required to close.",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.changes || []).find(x => x.id === 'chg-1042') || {}; const d = [...document.querySelectorAll('[role=dialog]')].pop(); const b = d && [...d.querySelectorAll('footer button')].find(x => /close change/i.test(x.innerText)); return { status: c.status, closeChangeDisabled: b ? b.disabled : 'no button' }; })()",
+     "notes": "MUTATES. CHG-1042 is in review with its outcome recorded, so Close change is its next step. The strip names the empty required field; the footer's Close change is disabled. The path does not press it: a disabled Button carries pointer-events-none (src/ds/primitives.jsx), so a press falls through to the footer and the replayer reports it as occluded. eval: status still 'review' and closeChangeDisabled true. The path changes module the way a person would — through the sidebar (nav: step); nothing in Configuration links out to another module."
+    },
+    {
+     "probe": true,
+     "requires": [],
+     "id": "configuration.reorder",
+     "name": "Move a field up in Configuration and the card follows the new order",
+     "kind": "edit",
+     "start": "#/configuration/changes",
+     "path": [
+      "Add custom field",
+      "Where it stands",
+      "Use an existing field",
+      "Cost center",
+      "Add field",
+      "Add custom field",
+      "Where it stands",
+      "Use an existing field",
+      "Customer tier",
+      "Add field",
+      "aria:Move Customer tier up",
+      "nav:Changes",
+      "CHG-1046",
+      "Fill in 2 empty custom fields"
+     ],
+     "clicks": 14,
+     "lands_in": "card",
+     "hold_ms": 120,
+     "expect_card_text": "the service level this customer has bought.\n\ncost center",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.changes || []).find(x => x.id === 'chg-1046') || {}; return { status: c.status, custom: c.custom || null, placements: (st.fieldPlacements || []).filter(p => p.kind === 'change').map(p => p.sectionId + ':' + p.order + ':' + p.fieldId) }; })()",
+     "notes": "MUTATES. Customer tier is added last, then moved above Cost center with the keyboard control the drag mirrors. The path changes module the way a person would — through the sidebar (nav: step); nothing in Configuration links out to another module. The asserted text runs from the end of Customer tier's help line straight into Cost center's label, so it is there only when Customer tier sits directly above Cost center."
+    },
+    {
+     "probe": true,
+     "requires": [],
+     "id": "configuration.archive.kept",
+     "name": "Archive a field: it leaves the cards and every value is kept",
+     "kind": "edit",
+     "start": "#/configuration/assets",
+     "path": [
+      "Business criticality",
+      "Archive"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_card_text": "Archived: hidden from every card, every value kept.",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const d = (st.fieldDefs || []).find(x => x.id === 'fld-business-criticality') || {}; const lic = (st.assets || []).filter(a => a.custom && a.custom.business_criticality).map(a => a.id + '=' + a.custom.business_criticality); return { archived: d.archived, required: d.required, values: lic }; })()",
+     "notes": "MUTATES. eval: archived true and the license, unit and agreement values still stored."
+    },
+    {
+     "id": "configuration.archive.gone",
+     "name": "An archived field is gone from the card it was filled in on, and its value is kept",
+     "kind": "edit",
+     "start": "#/configuration/changes",
+     "path": [
+      "Add custom field",
+      "Where it stands",
+      "Use an existing field",
+      "Cost center",
+      "Add field",
+      "nav:Changes",
+      "CHG-1046",
+      "Fill in 1 empty custom field",
+      "select:CC-200 Sales",
+      "Done with custom fields",
+      "aria:Close",
+      "nav:Configuration",
+      "Changes",
+      "Cost center",
+      "Archive",
+      "aria:Close",
+      "nav:Changes",
+      "CHG-1046"
+     ],
+     "clicks": 19,
+     "lands_in": "card",
+     "hold_ms": 120,
+     "expect_card_text": "What is changing",
+     "expect_absent": {
+      "within": "div",
+      "text": "cost center"
+     },
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.changes || []).find(x => x.id === 'chg-1046') || {}; const d = (st.fieldDefs || []).find(x => x.id === 'fld-cost-center') || {}; return { archived: d.archived, kept: c.custom || null }; })()",
+     "probe": true,
+     "requires": [],
+     "notes": "MUTATES. Fill Cost center on CHG-1046, archive the field in Configuration, reopen the card: no Cost center anywhere in it. eval: archived true and chg-1046 still holds cost_center. The path changes module the way a person would — through the sidebar (nav: step); nothing in Configuration links out to another module."
+    },
+    {
+     "id": "configuration.add.empty-name",
+     "name": "A new field with a blank name is refused, and says why",
+     "kind": "edit",
+     "start": "#/configuration/changes",
+     "path": [
+      "Add custom field",
+      "Window",
+      "aria:Field name",
+      "type:   ",
+      "Add field"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "hold_ms": 120,
+     "expect_card_text": "A field needs a name",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return { fields: (st.fieldDefs || []).length, changePlacements: (st.fieldPlacements || []).filter(p => p.kind === 'change').length }; })()",
+     "probe": true,
+     "requires": [],
+     "notes": "MUTATES nothing — that is the point. The pop-up stays open with the message beside the name box; eval: still 3 fields and no placement on changes (the store is untouched; on a fresh start it may be null because nothing was ever written)."
+    },
+    {
+     "id": "configuration.add.duplicate-name",
+     "name": "A display name already on the same kind of card is refused",
+     "kind": "edit",
+     "start": "#/configuration",
+     "path": [
+      "Add custom field",
+      "Who it is from",
+      "aria:Field name",
+      "type:customer TIER",
+      "Add field"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "hold_ms": 120,
+     "expect_card_text": "Another field on tickets is already called Customer tier",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return { fields: (st.fieldDefs || []).length, changePlacements: (st.fieldPlacements || []).filter(p => p.kind === 'change').length }; })()",
+     "probe": true,
+     "requires": [],
+     "notes": "MUTATES nothing. Compared trimmed and without regard to case, among the fields on tickets (Phil, 12-05: a display name may repeat across kinds of record, never on one)."
+    },
+    {
+     "id": "configuration.add.same-name-own-key",
+     "name": "The same display name on another kind of record is its own field, with its own canonical name",
+     "kind": "edit",
+     "start": "#/configuration/changes",
+     "path": [
+      "Add custom field",
+      "Window",
+      "aria:Field name",
+      "type:Cost center",
+      "Add field",
+      "Cost center"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "hold_ms": 120,
+     "expect_card_text": "changes_change_cost_center",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.fieldDefs || []).filter(d => d.name === 'Cost center').map(d => d.key); })()",
+     "probe": true,
+     "requires": [],
+     "notes": "MUTATES. Phil, 12-05: two names — a display name, and a canonical name suggested as <sidebar item>_<card kind>_<field>. Cost center already exists as cost_center on people, tickets and units; a new Cost center on changes is accepted and stored under changes_change_cost_center. eval: both keys."
+    }
+   ]
+  }
+ ]
+}
