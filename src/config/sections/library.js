@@ -10,6 +10,9 @@
  * owns this file and keeps it true to the card: when a section or a field moves,
  * change it here in the same commit.
  *
+ * knowledge, form and portalform made true against the cards by m-library,
+ * 2026-12-05 (courses, curricula and learners are the Learning agent's).
+ *
  * Knowledge atoms and courses carry no custom fields: Rule 0 makes an atom one
  * shared thing, read by all three products at once (research, 2026-12-04).
  */
@@ -19,24 +22,30 @@ const f = (label, editable = false) => ({ label, editable });
 export const SECTIONS = {
   knowledge: [
     { id: 'strip', label: 'Where it stands', fields: [f('Status', true), f('Audience', true), f('Owner', true)] },
-    { id: 'article', label: 'Article', fields: [f('Summary', true), f('Body', true)] },
+    /* Titled "Article" or "Guide" by the atom's format. The summary leads it but is edited under Properties. */
+    { id: 'article', label: 'Article or guide', fields: [f('Summary'), f('Body or slides', true)] },
     { id: 'used-in', label: 'Used in', fields: [f('Catalog items'), f('Services'), f('Courses', true), f('Help center')] },
     { id: 'lesson', label: 'As a lesson', fields: [f('Objective', true), f('Estimated minutes', true), f('Check questions', true)] },
-    { id: 'properties', label: 'Properties', fields: [f('Title', true), f('Tags', true), f('Read'), f('Atom id')] },
+    { id: 'properties', label: 'Properties', fields: [f('Title', true), f('Summary', true), f('Tags', true), f('Read'), f('Atom id')] },
+    /* People add comments; nobody changes one (W17.9), so the thread is not "editable". */
+    { id: 'comments', label: 'Comments', fields: [f('Comments')] },
   ],
   form: [
-    { id: 'strip', label: 'Where it stands', fields: [f('Accepting submissions', true), f('Audience', true), f('Raises', true), f('Destination queue', true), f('Approval policy', true)] },
+    { id: 'strip', label: 'Where it stands', fields: [f('Accepting submissions', true), f('Audience', true), f('A submission becomes', true), f('Destination queue', true), f('Approval policy', true)] },
     { id: 'fields', label: 'Fields', fields: [f('Fields', true), f('Field order', true), f('Conditions', true)] },
     { id: 'preview', label: 'As a requester sees it', fields: [f('Preview')] },
     { id: 'used-by', label: 'Used by', fields: [f('Catalog items'), f('Services'), f('Portals')] },
     { id: 'properties', label: 'Properties', fields: [f('Name', true), f('Description', true), f('Submit button', true), f('On submission', true), f('Owner'), f('Form id')] },
+    { id: 'comments', label: 'Comments', fields: [f('Comments')] },
   ],
   portalform: [
-    { id: 'strip', label: 'Where it stands', fields: [f('Status', true), f('Audience', true), f('Sign-in required', true), f('Answers before the form', true), f('Owner')] },
-    { id: 'visitor-meets', label: 'What a visitor meets', fields: [f('Headline', true), f('Supporting line', true)] },
+    { id: 'strip', label: 'Where it stands', fields: [f('Status', true), f('Audience', true), f('Who can raise a request', true), f('Before the form', true), f('Owner')] },
+    /* Shown here; the headline and supporting line are edited under Properties. */
+    { id: 'visitor-meets', label: 'What a visitor meets', fields: [f('Headline'), f('Supporting line')] },
     { id: 'products-in-scope', label: 'Products in scope', fields: [f('Products', true)] },
     { id: 'forms-reachable', label: 'Request forms reachable', fields: [f('Request forms')] },
-    { id: 'properties', label: 'Properties', fields: [f('Portal name', true), f('Description', true), f('Portal path', true), f('Portal id')] },
+    { id: 'properties', label: 'Properties', fields: [f('Portal name', true), f('Description', true), f('Portal path', true), f('Headline', true), f('Supporting line', true), f('Portal id')] },
+    { id: 'comments', label: 'Comments', fields: [f('Comments')] },
   ],
   course: [
     { id: 'strip', label: 'Where it stands', fields: [f('Status', true), f('Audience', true), f('Order', true), f('Certificate', true), f('Curricula'), f('Summary', true)] },

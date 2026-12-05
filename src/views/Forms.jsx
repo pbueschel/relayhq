@@ -21,6 +21,9 @@ import { OPERATORS, operatorLabel, evaluateRow } from '@/lib/conditions.js';
 import { Q } from '@/store/seed/ids.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
+import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
+import { offerable } from '@/lib/people.js';
+import { CommentThread } from '@/components/CommentThread.jsx';
 import {
   CardStrip, CardBlock, LinkChip, LinkChipList, Facts, TilePicker, ListPicker, joinDots, shortDate,
 } from '@/components/AtomCardParts.jsx';
@@ -33,7 +36,7 @@ import {
  *                              where a submission goes and who approves it. It
  *                              is the second ATOM — a catalog item and a service
  *                              item cite it by id and never copy it (Rule 0).
- *   PORTAL (`forms`)           a published entry point — Employee Help Centre,
+ *   PORTAL (`forms`)           a published entry point — Employee Help Center,
  *                              Technology, Storefront Support — scoped to
  *                              products and an audience.
  *
@@ -51,7 +54,7 @@ import {
  * business rules, approval policies and automation IF-nodes. A form field's
  * `showIf` is one condition row whose `field` is another field's id, evaluated
  * against the answer map. Nothing bespoke, which is why the preview's
- * conditional behaviour is the real behaviour.
+ * conditional behavior is the real behavior.
  */
 
 /* ==================================================================== *
@@ -563,7 +566,7 @@ const NEW_KINDS = {
   },
   portal: {
     title: 'New portal', icon: FileText, create: 'Create portal',
-    namePlaceholder: 'e.g. Employee Help Centre',
+    namePlaceholder: 'e.g. Employee Help Center',
     descPlaceholder: 'What this entry point is for, and who it serves.',
     note: 'Starts as a draft — not visible in the portal',
   },
@@ -1085,7 +1088,7 @@ export function RequestFormCard({ id, onClose }) {
               columns={3} width="w-80" options={AUDIENCES}
             />
             {/* A form that provisions something is a service request by
-                definition (smoke: an incident carries no fulfilment target),
+                definition (smoke: an incident carries no fulfillment target),
                 so the choice is only offered where it is a choice. */}
             {!subform.fulfils && (
               <TilePicker
@@ -1164,6 +1167,11 @@ export function RequestFormCard({ id, onClose }) {
 
         {/* ---------- 3 · PROPERTIES ---------- */}
         <FormProperties subform={subform} onPatch={patch} />
+
+        {/* ---------- 4 · COMMENTS — signed, never edited (W17.9) ---------- */}
+        <CardBlock label="Comments">
+          <CommentThread kind="form" id={subform.id} accent={entityHue('subform')} />
+        </CardBlock>
       </Modal>
 
       <ConfirmDelete
@@ -1450,7 +1458,7 @@ function ConditionEditor({ field, earlier, fields, onPatch }) {
         </div>
         <Toggle
           accent="violet"
-          /* A <button> centres its text, and the DS knob is positioned from where
+          /* A <button> centers its text, and the DS knob is positioned from where
              text would start — so without this it sits off the end of its track. */
           className="text-left"
           checked={!!showIf}
@@ -1520,7 +1528,7 @@ function ConditionEditor({ field, earlier, fields, onPatch }) {
 /* ------------------------------------------------------------------ *
  * Live preview
  *
- * Renders the record as an end user meets it, conditional behaviour and all.
+ * Renders the record as an end user meets it, conditional behavior and all.
  * It is the same `visibleFields` pass the portal runs, so what an admin sees
  * here is what a customer gets. It stays beside the fields while they scroll.
  * ------------------------------------------------------------------ */
@@ -1666,7 +1674,7 @@ function PreviewField({ field, value, onChange, directory, assets }) {
           accent={meta.accent}
           value={value || ''}
           placeholder="Search the directory…"
-          options={(directory || []).map(p => ({ value: p.id, label: `${p.name} — ${p.title || p.department || ''}`.trim() }))}
+          options={offerable(directory, [value]).map(p => ({ value: p.id, label: `${p.name} — ${p.title || p.department || ''}`.trim() }))}
           onChange={(e) => onChange(e.target.value)}
         />
       )}
@@ -1822,7 +1830,7 @@ function FormProperties({ subform, onPatch }) {
           { label: 'Description', value: subform.description || muted('None — say in one line whether this is the right intake') },
           { label: 'Submit button', value: subform.submitLabel || 'Submit request' },
           { label: 'On submission', value: subform.confirmation || muted('No confirmation message — the portal says “Your request has been received.”') },
-          subform.ownerId && { label: 'Owner', value: <PersonLink id={subform.ownerId} className="text-sm" /> },
+          subform.ownerId && { label: 'Owner', value: <><PersonLink id={subform.ownerId} className="text-sm" /> <PersonStatusMark id={subform.ownerId} /></> },
           { label: 'Form id', value: <code className={cx('text-xs', t.textSecondary)}>{subform.id}</code> },
         ]} />
       )}
@@ -1923,6 +1931,7 @@ export function PortalFormCard({ id, onClose }) {
                 <span className={cx('text-xs', t.textMuted)}>Owner</span>
                 <Avatar name={owner.name} size="md" />
                 <PersonLink id={owner.id} className="text-xs" />
+                <PersonStatusMark person={owner} />
               </span>
             )}
           </div>
@@ -2016,6 +2025,11 @@ export function PortalFormCard({ id, onClose }) {
 
         {/* ---------- 4 · PROPERTIES ---------- */}
         <PortalProperties portal={portal} onPatch={patch} />
+
+        {/* ---------- 5 · COMMENTS — signed, never edited (W17.9) ---------- */}
+        <CardBlock label="Comments">
+          <CommentThread kind="portalform" id={portal.id} accent={entityHue('form')} />
+        </CardBlock>
       </Modal>
 
       <ConfirmDelete
@@ -2066,7 +2080,7 @@ function PortalProperties({ portal, onPatch }) {
         <div className="space-y-3">
           <div className="grid grid-cols-[minmax(0,1fr)_12rem] gap-3">
             <Field label="Portal name" required>
-              <Input value={portal.name} onChange={(e) => onPatch({ name: e.target.value })} placeholder="e.g. Employee Help Centre" />
+              <Input value={portal.name} onChange={(e) => onPatch({ name: e.target.value })} placeholder="e.g. Employee Help Center" />
             </Field>
             <Field label="Portal path" hint="Where it lives under the portal.">
               <Input value={portal.slug || ''} onChange={(e) => onPatch({ slug: e.target.value.trim() })} placeholder="help" />

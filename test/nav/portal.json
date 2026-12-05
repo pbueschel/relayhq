@@ -113,7 +113,7 @@
           "kind": "view",
           "start": "#/portal",
           "path": [
-            "aria:Portal: Employee Help Centre",
+            "aria:Portal: Employee Help Center",
             "Northwind Storefront Support"
           ],
           "clicks": 2,

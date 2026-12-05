@@ -245,7 +245,7 @@ expectFirst('a catalog CATEGORY is a place in the tree', single, 'Devices & Hard
 expectFirst('a sub-category is a place in the tree', single, 'Laptops & desktops', 'to catalog/products/cat-s-computers');
 expectFirst('a workflow opens its canvas', single, 'SLA breach escalation sweep', 'to automations/flow/auto-breach-escalate');
 expectFirst('a service item opens its card', single, 'New laptop', 'card serviceitem:svc-new-laptop');
-expectFirst('a portal opens its card', single, 'Employee Help Centre', 'card portalform:form-employee-help');
+expectFirst('a portal opens its card', single, 'Employee Help Center', 'card portalform:form-employee-help');
 ok('a record that merely mentions the words sorts below the one named for them',
   searchAll(single, 'CRM Migration').slice(1).every(r => r.tier > TIER.exact));
 

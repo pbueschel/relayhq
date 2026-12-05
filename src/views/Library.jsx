@@ -11,7 +11,7 @@ import { navigate } from '@/lib/router.js';
  * courses and curricula compose knowledge atoms; learners are who takes them.
  *
  * This file is only the menu. Each panel lives in its own view file and renders
- * the whole page — the shared two-band header with THIS menu as its centred
+ * the whole page — the shared two-band header with THIS menu as its centered
  * control, its own filter row, its own list. A panel is a named export; until it
  * exists the file's legacy default view is shown in its place, so the module
  * works at every stage of the build.

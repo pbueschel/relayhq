@@ -54,7 +54,7 @@ export const RECORD_MODULES = {
 export const EXTRA_PROBES = {
   'workspace:approval':   { list: '#/workspace/approvals', path: ['TKT-4814'] },
   'library:request-form': { list: '#/library/forms',       path: ['Report a sign-in problem'] },
-  'library:portal':       { list: '#/library/forms',       path: ['Portals', 'Employee Help Centre'] },
+  'library:portal':       { list: '#/library/forms',       path: ['Portals', 'Employee Help Center'] },
   'library:course':       { list: '#/library/courses',     path: ['Support Foundations'] },
   'library:curriculum':   { list: '#/library/curricula',   path: ['Support Agent'] },
   'catalog:service':      { list: '#/catalog/services',    path: ['New laptop'] },

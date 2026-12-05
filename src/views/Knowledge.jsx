@@ -19,6 +19,9 @@ import { useStore, patchIn, addTo, removeFrom, uid, nowISO } from '@/store/store
 import { openCard } from '@/lib/router.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
+import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
+import { offerable } from '@/lib/people.js';
+import { CommentThread } from '@/components/CommentThread.jsx';
 import {
   CardStrip, CardBlock, LinkChip, LinkChipList, Facts, TilePicker, ListPicker, joinDots, shortDate,
 } from '@/components/AtomCardParts.jsx';
@@ -28,7 +31,7 @@ import {
  *
  * The knowledge atom is the most important record in RelayHQ. One authored
  * record serves three surfaces at once:
- *   · deflection  — the help centre article a customer hits before the form
+ *   · deflection  — the help center article a customer hits before the form
  *   · enablement  — the reference an agent opens beside a ticket
  *   · training    — the lesson a course composes to teach a job function
  *
@@ -68,15 +71,15 @@ const fmt = (a) => FORMATS[a?.format] || FORMATS.article;
  * state (someone who has bought something), never an audience. */
 const AUDIENCES = {
   internal: { label: 'Internal', hue: 'slate', icon: Building2, hint: 'Staff only — never served to customers' },
-  external: { label: 'External', hue: 'green', icon: Globe,     hint: 'Customer help centre only' },
+  external: { label: 'External', hue: 'green', icon: Globe,     hint: 'Customer help center only' },
   both:     { label: 'Both',     hue: 'teal',  icon: Users,     hint: 'Staff and customers see the same atom' },
 };
 const aud = (a) => AUDIENCES[a?.audience] || AUDIENCES.internal;
 
 /**
- * Catalog node vocabulary, matching Catalog.jsx. A node's colour comes from the
+ * Catalog node vocabulary, matching Catalog.jsx. A node's color comes from the
  * ENTITIES registry so a catalog item is the same emerald here as it is there —
- * a chip must not invent a second colour for the record it links to.
+ * a chip must not invent a second color for the record it links to.
  */
 const NODE_ICON = { product: Folder, subcategory: Layers, item: Circle };
 const nodeIcon = (type) => NODE_ICON[type] || Package;
@@ -197,21 +200,21 @@ function reuseOf(atom, reuseIndex) {
   return out.length ? out : ['unused'];
 }
 
-/** Why an atom is, or is not, reachable from the customer help centre. */
+/** Why an atom is, or is not, reachable from the customer help center. */
 function externalState(atom, reuse) {
   const external = reuse.catalog.filter(c => c.audience === 'external' || c.audience === 'both');
   if (atom.status !== 'published') {
-    return { live: false, hue: 'gray', headline: `Not in the customer help centre — status is ${atom.status}`, external };
+    return { live: false, hue: 'gray', headline: `Not in the customer help center — status is ${atom.status}`, external };
   }
   if (atom.audience === 'internal') {
-    return { live: false, hue: 'slate', headline: 'Not in the customer help centre — the audience is staff only', external };
+    return { live: false, hue: 'slate', headline: 'Not in the customer help center — the audience is staff only', external };
   }
   if (!external.length) {
     return { live: false, hue: 'amber', headline: 'Published for customers, but no customer-facing item links to it', external };
   }
   return {
     live: true, hue: 'emerald', external,
-    headline: `Live in the customer help centre, from ${external.length} of the catalog items above`,
+    headline: `Live in the customer help center, from ${external.length} of the catalog items above`,
   };
 }
 
@@ -467,6 +470,7 @@ export function KnowledgePanel({ menu }) {
                 atom={a}
                 reuse={reuseIndex.get(a.id) || EMPTY_REUSE}
                 owner={people.get(a.ownerId)?.name || 'Unassigned'}
+                ownerPerson={people.get(a.ownerId) || null}
               />
             ))}
           </div>
@@ -533,7 +537,7 @@ function ReuseChips({ reuse, max = 2, empty = null }) {
   );
 }
 
-function AtomRow({ atom, reuse, owner }) {
+function AtomRow({ atom, reuse, owner, ownerPerson }) {
   const { t } = useTheme();
   const f = fmt(atom);
   const au = aud(atom);
@@ -557,6 +561,8 @@ function AtomRow({ atom, reuse, owner }) {
           <Chip accent="indigo" icon={Clock}>{atom.minutes || 0} min</Chip>
           <StatusPill status={atom.status} />
           <Avatar name={owner} size="sm" />
+          {/* A leaver who still owns the atom says so on the row (W17.2). */}
+          <PersonStatusMark person={ownerPerson} />
         </>
       }
     >
@@ -588,7 +594,7 @@ function ReuseMap({ atoms, reuseIndex }) {
         </colgroup>
         <thead>
           <tr className={cx('border-b', t.border)}>
-            {['Atom', 'Help centre (catalog)', 'Services', 'Courses', 'Audience', 'Status'].map(h => (
+            {['Atom', 'Help center (catalog)', 'Services', 'Courses', 'Audience', 'Status'].map(h => (
               <th key={h} className={cx('px-3 py-2 font-semibold', t.textMuted)}>{h}</th>
             ))}
           </tr>
@@ -738,13 +744,13 @@ export function KnowledgeCard({ id, onClose }) {
               label="Owner" pillLabel={owner ? 'Change owner' : 'Set an owner'} icon={User}
               value={atom.ownerId || null} onChange={(v) => touch(atom.id, { ownerId: v })}
               accent={f.hue} none={{ label: 'Unassigned', hint: 'Nobody answers for this atom' }}
-              options={directory.map(p => ({ value: p.id, label: p.name, hint: joinDots([p.title, p.department]) }))}
+              options={offerable(directory, [atom.ownerId]).map(p => ({ value: p.id, label: p.name, hint: joinDots([p.title, p.department]) }))}
             />
             <span className="ml-auto flex items-center gap-1.5">
               <span className={cx('text-xs', t.textMuted)}>Owner</span>
               {owner
                 /* A person is a record: the name opens their card (round two, 2026-11-28). */
-                ? <><Avatar name={owner.name} size="md" /><PersonLink id={owner.id} className="text-xs" /></>
+                ? <><Avatar name={owner.name} size="md" /><PersonLink id={owner.id} className="text-xs" /><PersonStatusMark person={owner} /></>
                 : <Chip accent="amber">Unassigned</Chip>}
             </span>
           </div>
@@ -763,6 +769,11 @@ export function KnowledgeCard({ id, onClose }) {
 
         {/* ---------- 4 · PROPERTIES ---------- */}
         <PropertiesBlock atom={atom} />
+
+        {/* ---------- 5 · COMMENTS — signed, never edited (W17.9) ---------- */}
+        <CardBlock label="Comments">
+          <CommentThread kind="knowledge" id={atom.id} accent={f.hue} />
+        </CardBlock>
       </Modal>
 
       <ConfirmDelete
@@ -1029,7 +1040,7 @@ function SlideCard({ slide, index, total, open, onToggle, onPatch, onMove, onRem
           </Field>
 
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Auto-advance" hint="In the course lesson player. The help centre is always paged by the reader.">
+            <Field label="Auto-advance" hint="In the course lesson player. The help center is always paged by the reader.">
               <Select value={String(slide.seconds ?? 0)} accent="purple" options={SECONDS_OPTIONS}
                 onChange={e => onPatch({ seconds: Number(e.target.value) })} />
             </Field>
@@ -1085,7 +1096,7 @@ function UsedInBlock({ atom, reuse, places, courses }) {
           value: <LinkChipList items={reuse.courses} max={8} empty={none} render={course => <CourseChip course={course} />} />,
         },
         {
-          label: 'Help centre',
+          label: 'Help center',
           value: (
             <span className={cx('flex items-start gap-1.5 text-xs', t.textSecondary)}>
               {ext.live
