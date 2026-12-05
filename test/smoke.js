@@ -3079,6 +3079,11 @@ const AMERICAN_ENFORCED = [
   'src/store/seed/identity.js',
   'src/store/seed/companies.js',
   'src/store/seed/proposals.js',
+  'src/views/Workspace.jsx',
+  'src/views/Approvals.jsx',
+  'src/store/seed/work.js',
+  'src/store/seed/activity.js',
+  'src/store/seed/time.js',
 ];
 const BRITISH = new RegExp('\\b(' + [
   'licences?', 'licenced', 'organisations?', 'organisational', 'organis(?:e|es|ed|er|ers|ing)',
@@ -3236,6 +3241,35 @@ const notUserText = (s) => /^[a-z0-9_.,\-/@:#]*$/.test(s.text.trim())
     (() => { const bad = { ...seed, identityChanges: seed.identityChanges.map(c => (c.id === joinerChange.id ? { ...c, attributes: { ...c.attributes, [row.attribute]: 'CC-999 Nowhere' } } : c)) };
       const r = ID.applySync(bad, P.id, opts); const j = r.state.directory.find(x => x.id === joinerChange.personId);
       return !(j.custom || {})[key] && (r.run.entries[0].notes || []).some(n => n.includes('CC-999 Nowhere')); })());
+}
+
+/* ------------------------------------------------------------------ *
+ * m-workspace (round three, module pass) — the ticket and approval cards
+ * ------------------------------------------------------------------ */
+{
+  const { sectionsOf } = await import('../src/config/sections/index.js');
+  const ws = readFileSync(join(SRC, 'views/Workspace.jsx'), 'utf8');
+  const ap = readFileSync(join(SRC, 'views/Approvals.jsx'), 'utf8');
+  ok('the ticket card carries a custom-field slot in every section its sections file declares',
+    sectionsOf('ticket').every(s => new RegExp(`<CustomFieldSlot kind="ticket"[^>]*sectionId="${s.id}"`).test(ws)),
+    sectionsOf('ticket').filter(s => !new RegExp(`<CustomFieldSlot kind="ticket"[^>]*sectionId="${s.id}"`).test(ws)).map(s => s.id).join(', '));
+  ok('the ticket card asks canClose before it resolves', /useCanClose\('ticket', ticket\)/.test(ws) && /disabled=\{!closeCheck\.ok\}/.test(ws));
+  ok('a ticket has no comment thread (its replies and internal notes are its notes)', !/<CommentThread/.test(ws));
+  ok('the approval card has a comment thread', /<CommentThread kind="approval"/.test(ap));
+  /* W17.3: without the live directory, someone suspended after a request
+   * started still counts as its approver. Every call passes a third argument. */
+  const twoArgs = (src) => [...src.matchAll(/\b(canDecide|pendingFor)\(([^()]*(?:\([^()]*\))?[^()]*)\)/g)]
+    .filter(m => m[2].trim() && m[2].split(',').length < 3).map(m => m[0]);   // `canDecide()` in prose is not a call
+  ok('every canDecide/pendingFor call in Workspace and Approvals passes the live directory',
+    twoArgs(ws).length === 0 && twoArgs(ap).length === 0, [...twoArgs(ws), ...twoArgs(ap)].join(' | '));
+  ok('recordDecision passes the directory to decide()', /decide\(request, \{[^}]*directory/.test(ap));
+  /* A rule's skipped assignment is said on the ticket card, from `activity` (one source), in the
+   * exact shape notAssignedSentence() writes — so the card's matcher and the engine cannot drift. */
+  const { notAssignedSentence } = await import('../src/lib/rules.js');
+  const notAssignedRe = new RegExp(ws.match(/const NOT_ASSIGNED = \/(.+)\/;/)?.[1] || '^$');
+  ok('the ticket card shows a rule\'s skipped assignment, read from activity and not from ruleRun',
+    /<SkippedAssignments ticketId=\{ticket\.id\}/.test(ws) && !/ruleRun/.test(ws)
+    && ['assign_user', 'create_task'].every(action => notAssignedRe.test(notAssignedSentence({ name: 'Devon Okafor', status: 'deprovisioned', by: 'VIP', action, title: 'Reset' }))));
 }
 
 /* ------------------------------------------------------------------ *

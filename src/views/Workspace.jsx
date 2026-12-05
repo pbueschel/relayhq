@@ -7,7 +7,7 @@ import {
   Tag, Play, Crown, MapPin, ShieldCheck, Check, Briefcase,
   MonitorSmartphone, Star, Pause, X, Hash, Target, ShoppingCart,
   BookOpen, Monitor, Key,
-  Eye, EyeOff, Ban, Coins, FileSignature,
+  Eye, EyeOff, Ban, Coins, FileSignature, UserX,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON, DENSITY, PRIORITY, STATUS,
@@ -32,6 +32,10 @@ import { readsBy, creditOf } from '@/lib/reads.js';
 import { useMultiCompany } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
+import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
+import { CustomFieldSlot, useCanClose } from '@/components/CustomFieldSlot.jsx';
+import { missingSentence } from '@/lib/fields.js';
+import { offerable } from '@/lib/people.js';
 import { ApprovalsPanel, ApprovalNotice, decideApproval, ViewPick } from '@/views/Approvals.jsx';
 import { LOC } from '@/store/seed/ids.js';
 
@@ -131,8 +135,8 @@ const SOURCE_META = {
 const LOCATION_NAMES = {
   [LOC.CHI]: 'Chicago HQ',
   [LOC.NYC]: 'New York office',
-  [LOC.AUS]: 'Austin support centre',
-  [LOC.DC1]: 'Elk Grove data centre',
+  [LOC.AUS]: 'Austin support center',
+  [LOC.DC1]: 'Elk Grove data center',
   [LOC.WAREHOUSE]: 'Bolingbrook warehouse',
   [LOC.REMOTE]: 'Remote / home office',
 };
@@ -568,6 +572,8 @@ function RowPerson({ id, name, className }) {
   return (
     <span onKeyDown={(e) => e.stopPropagation()}>
       <PersonLink id={id} name={name} className={className} />
+      {/* A leaver's name says so wherever it is printed (W17.2). */}
+      <PersonStatusMark id={id} className="ml-1" />
     </span>
   );
 }
@@ -766,7 +772,7 @@ function personName(data, id) {
  * avatar. Anybody already named on the record is included, so a picker can
  * never fail to show the person it is currently displaying.
  */
-function pickablePeople(data, extraIds = []) {
+function pickablePeople(data, extraIds = [], keepIds = extraIds) {
   const out = [...(data.agents || [])];
   const seen = new Set(out.map(p => p.id));
   for (const id of extraIds) {
@@ -776,7 +782,10 @@ function pickablePeople(data, extraIds = []) {
     seen.add(id);
     out.push(person);
   }
-  return out;
+  /* NOBODY WHO HAS LEFT IS OFFERED NEW WORK (W17.2) — except the person this
+   * record already stores (`keepIds`), so opening a card never silently changes
+   * what it says. A picker that only adds new work passes its value alone. */
+  return offerable(out, keepIds);
 }
 
 /** The requester profile, in whichever of the two shapes applies. */
@@ -931,7 +940,7 @@ function approvalItem(request, data, now) {
   const live = request.state === 'awaiting';
   // A request with no stages is a configuration fault, not a reason to crash
   // the workspace — surface it as "0 of 0" and let the Approvals inbox explain.
-  const p = stages.length ? progress(request) : { stageNumber: 0, totalStages: 0, approvals: 0, need: 0 };
+  const p = stages.length ? progress(request, data.directory || []) : { stageNumber: 0, totalStages: 0, approvals: 0, need: 0 };
   return {
     kind: 'approval',
     id: request.id,
@@ -1024,9 +1033,11 @@ function learningItem(enrollment, data, now, reads) {
  * ==================================================================== */
 
 /** canDecide() assumes a well-formed request; a half-built one must not crash a list. */
-function isDecidable(request, userId) {
+function isDecidable(request, userId, directory = null) {
   if (!request || !Array.isArray(request.stages) || !request.stages.length) return false;
-  return canDecide(request, userId);
+  /* The live directory, or someone suspended after a request started still
+   * counts as its approver here (W17.3). */
+  return canDecide(request, userId, directory);
 }
 
 /** Tickets and tasks are "work in flight"; approvals and courses are not. */
@@ -1040,7 +1051,7 @@ function isWorkKind(item) {
  * first thing in the morning, and a single-select control cannot express it.
  * An empty selection means everything.
  */
-function matchesAssignment(item, values, meId) {
+function matchesAssignment(item, values, meId, directory = null) {
   if (!values || values.length === 0) return true;
   return values.some(v => {
     if (v === 'created') return item.ownerId === meId;
@@ -1052,7 +1063,7 @@ function matchesAssignment(item, values, meId) {
      * from the same reading — nobody resolved, or somebody who is not me. */
     if (item.kind === 'approval') {
       const live = item.status === 'awaiting';
-      const mine = isDecidable(item.record, meId);
+      const mine = isDecidable(item.record, meId, directory);
       if (v === 'mine') return mine;
       if (v === 'unassigned') return live && (item.approverIds || []).length === 0;
       if (v === 'others') return live && !mine && (item.approverIds || []).length > 0;
@@ -1860,7 +1871,7 @@ export default function Workspace({ route }) {
     const needle = search.trim().toLowerCase();
     return desk.filter(item => {
       if (!passes(filters.access, item.accessLevel)) return false;
-      if (!matchesAssignment(item, filters.assignment, meId)) return false;
+      if (!matchesAssignment(item, filters.assignment, meId, data.directory)) return false;
       if (!passes(filters.queue, item.queueId)) return false;
       if (!passes(filters.status, item.status)) return false;
       if (!passes(filters.priority, item.priority)) return false;
@@ -1870,7 +1881,7 @@ export default function Workspace({ route }) {
       if (needle && !item.searchText.includes(needle)) return false;
       return true;
     });
-  }, [desk, filters, meId, search, now]);
+  }, [desk, filters, meId, search, now, data.directory]);
 
   /* THE STRIP IS SHOWN WHERE ITS BASIS IS. Its five tiles count tickets, so it
    * belongs to the two menus that list tickets; Time has its own five over
@@ -1941,8 +1952,8 @@ export default function Workspace({ route }) {
    * on your signature, which is that list. Two inboxes used to mean two
    * different numbers here for one person's one queue. */
   const awaitingMe = useMemo(
-    () => (data.approvals || []).filter(r => isDecidable(r, meId)).length,
-    [data.approvals, meId],
+    () => (data.approvals || []).filter(r => isDecidable(r, meId, data.directory)).length,
+    [data.approvals, meId, data.directory],
   );
   const lensItems = LENSES.map(l => ({
     ...l,
@@ -2068,7 +2079,7 @@ export default function Workspace({ route }) {
     const byDue = optionCounts(desk, i => dueBucket(i, now));
     const bySla = optionCounts(desk, i => i.slaState);
     /* One reading of "assigned", for the option's count and for the list. */
-    const assigned = (v) => desk.filter(i => matchesAssignment(i, [v], meId)).length;
+    const assigned = (v) => desk.filter(i => matchesAssignment(i, [v], meId, data.directory)).length;
 
     /* NO `company` PILL AND NO `access` PILL, deliberately (Phil, 2026-08-26).
      *
@@ -2383,7 +2394,7 @@ function WorkRow({ item, data, meId, now, multiCompany, onOpen, onDecide }) {
   const c = a(meta.accent);
   const due = relativeDay(item.due, now);
   const assignee = personName(data, item.assigneeId);
-  const decidable = item.kind === 'approval' && isDecidable(item.record, meId);
+  const decidable = item.kind === 'approval' && isDecidable(item.record, meId, data.directory);
   /* Read-only means the row opens and cannot be acted on. Its actions are
    * ghosted rather than absent, because a control that vanishes reads as a
    * product that has no such feature. */
@@ -2574,7 +2585,7 @@ function slaSentence(sla) {
  * who else receives the reply changes how the reply is written. 20 of the 23
  * seeded tickets carry one.
  */
-function RequesterBlock({ requester, cc = [] }) {
+function RequesterBlock({ requester, cc = [], children }) {
   const { t } = useTheme();
   const hue = requester.external ? 'green' : 'blue';
   /* Parts, not one string: the customer success lead and the manager are people
@@ -2598,7 +2609,8 @@ function RequesterBlock({ requester, cc = [] }) {
   const ccNames = cc.map(person => person.name);
 
   return (
-    <div className={cx('px-5 py-3 border-b flex items-center gap-3', t.border)}>
+    <div className={cx('px-5 py-3 border-b space-y-3', t.border)}>
+    <div className="flex items-center gap-3">
       <Avatar name={requester.name} size="xl" />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
@@ -2607,6 +2619,7 @@ function RequesterBlock({ requester, cc = [] }) {
           <p className={cx('font-medium truncate', t.text)}>
             <PersonLink id={requester.id} name={requester.name} />
           </p>
+          <PersonStatusMark id={requester.id} />
           <Chip accent={hue} icon={requester.external ? Building2 : User}>
             {requester.external ? 'Customer' : 'Employee'}
           </Chip>
@@ -2635,6 +2648,9 @@ function RequesterBlock({ requester, cc = [] }) {
         )}
       </div>
     </div>
+    {/* The section's custom fields, after its built-in facts (W17.12). */}
+    {children}
+    </div>
   );
 }
 
@@ -2660,7 +2676,7 @@ function RequesterBlock({ requester, cc = [] }) {
  * where you read a company's month. The Time desk row already says it per
  * company, and the contract record says the allowance.
  */
-function TimeBlock({ ticket, data, meId, now, canWrite }) {
+function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
   const { t } = useTheme();
   const entries = entriesFor(data, ticket.id);
   const totals = timeTotals(entries);
@@ -2852,7 +2868,7 @@ function TimeBlock({ ticket, data, meId, now, canWrite }) {
                 /* A lead logging an agent's Saturday night is the normal case in
                  * a support team, so the actor is a field and not the signed-in
                  * user — and the list has to include whoever already worked it. */
-                people={pickablePeople(data, [ticket.assigneeId, meId, ...entries.map(e => e.personId)])}
+                people={pickablePeople(data, [ticket.assigneeId, meId, ...entries.map(e => e.personId)], [who])}
                 value={who}
                 onChange={setWho}
                 allowNone={false}
@@ -2906,6 +2922,9 @@ function TimeBlock({ ticket, data, meId, now, canWrite }) {
           </div>
         </Card>
       )}
+
+      <CustomFieldSlot kind="ticket" record={ticket} sectionId="time" accent="rose"
+        onChange={canWrite ? onPatch : undefined} />
     </div>
   );
 }
@@ -3096,6 +3115,45 @@ function IntakeAnswers({ ticket, data }) {
   );
 }
 
+/* ==================================================================== *
+ * Assignments a rule could not make (W17.3)
+ *
+ * A rule that names someone who has left assigns nobody, and the intake door
+ * that ran it writes one activity line per skip (`notAssignedLines`, from
+ * src/lib/rules.js — the portal today). The card reads those lines from
+ * `activity`, the one source, and prints them as system lines in the
+ * conversation, right after the opening message, because that is when they
+ * happened. The rule trace stored on the ticket is deliberately not read: two sources would be
+ * two answers.
+ * ==================================================================== */
+
+/* Collection only, filtered in render (the same reason PersonLink gives). */
+const selectActivity = s => s.activity;
+/* The shape of notAssignedSentence(): "<name> was not assigned … Rule “…” named them; it is left unassigned." */
+const NOT_ASSIGNED = /\bwas not assigned\b[\s\S]*\bit is left unassigned\.$/;
+
+function SkippedAssignments({ ticketId, now }) {
+  const { t } = useTheme();
+  const activity = useStore(selectActivity);
+  const lines = (activity || [])
+    .filter(e => e && e.targetType === 'ticket' && e.targetId === ticketId && NOT_ASSIGNED.test(String(e.detail || '')))
+    .sort((x, y) => String(x.at).localeCompare(String(y.at)));
+  if (!lines.length) return null;
+  return (
+    <div className="space-y-1.5" data-relayhq-system-lines="not-assigned">
+      {lines.map(e => (
+        <p key={e.id || `${e.at}-${e.detail}`} className={cx('flex items-start gap-1.5 text-xs', t.textSecondary)}>
+          <UserX size={ICON.base} className={cx('flex-shrink-0 mt-0.5', t.textMuted)} />
+          <span className="min-w-0">
+            {e.detail}
+            {e.at && <span className={t.textMuted}>{` · ${fmtStamp(e.at, now)}`}</span>}
+          </span>
+        </p>
+      ))}
+    </div>
+  );
+}
+
 function CommentBubble({ comment, data, now }) {
   const { t, a } = useTheme();
   const author = findPerson(data, comment.authorId);
@@ -3106,6 +3164,7 @@ function CommentBubble({ comment, data, now }) {
       <div className="flex items-center gap-2 mb-1.5 flex-wrap">
         <Avatar name={author?.name || 'Unknown'} size="md" />
         <PersonLink id={comment.authorId} name={author?.name || 'Unknown author'} className="text-sm font-medium" />
+        <PersonStatusMark person={author} />
         {author?.external && <Chip accent="green" icon={Building2}>Customer</Chip>}
         {internal
           ? <Chip accent="amber" icon={Lock}>Internal note</Chip>
@@ -3187,7 +3246,8 @@ function Composer({ onSend, accent = 'rose' }) {
  * into six renderings inside one 60-pixel band. Left unset — as the task card
  * leaves it — the pill still reads its own value.
  */
-function TilePicker({ label, icon, value, options, onChange, columns = 3, accent = 'purple', width = 'w-72', pillLabel }) {
+function TilePicker({ label, icon, value, options, onChange, columns = 3, accent = 'purple', width = 'w-72', pillLabel, note }) {
+  const { t } = useTheme();
   const [open, setOpen] = useState(false);
   const current = options.find(o => o.value === value);
   return (
@@ -3209,6 +3269,7 @@ function TilePicker({ label, icon, value, options, onChange, columns = 3, accent
             columns={columns}
             accent={accent}
           />
+          {note && <p className={cx('text-[11px] mt-2', t.textMuted)}>{note}</p>}
         </div>
       </Menu>
     </div>
@@ -3310,6 +3371,7 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
   const thread = opener ? comments.slice(1) : comments;
 
   const patch = (fields) => patchIn('tickets', ticket.id, { ...fields, updatedAt: now.toISOString() });
+  const closeCheck = useCanClose('ticket', ticket);
 
   /* Status goes through here rather than through `patch`, because a status
    * change is the only thing that starts and stops the resolution clock, and
@@ -3319,6 +3381,9 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
    * resolving a second time. */
   const setStatus = (status) => {
     const stopping = DONE_GROUPS.includes(statusMeta(status).group);
+    /* A required custom field left empty stops staff resolving or closing it
+     * (W17.12) — here as well as on the controls, so no path around them. */
+    if (stopping && !DONE_GROUPS.includes(statusMeta(ticket.status).group) && !closeCheck.ok) return;
     patchIn('tickets', ticket.id, (current) => ({
       status,
       resolvedAt: stopping ? (current.resolvedAt || now.toISOString()) : null,
@@ -3345,7 +3410,7 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
        * so a task raised off a client ticket lands on our own books. */
       orgId: data.settings?.selfOrgId || null,
       title: `Follow-up for ${ticket.key || ticket.id}: ${ticket.title}`,
-      description: `> Raised from ${ticket.key || ticket.id}\n\n[ ] Reproduce the reported behaviour\n[ ] Agree the fix with the requester`,
+      description: `> Raised from ${ticket.key || ticket.id}\n\n[ ] Reproduce the reported behavior\n[ ] Agree the fix with the requester`,
       status: 'todo',
       priority: ticket.priority,
       assigneeId: meId,
@@ -3415,7 +3480,8 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
                 Reopen ticket
               </Button>
             ) : (
-              <Button variant="grad" module={MODULE} icon={Check} onClick={() => setStatus('resolved')}>
+              <Button variant="grad" module={MODULE} icon={Check} onClick={() => setStatus('resolved')}
+                disabled={!closeCheck.ok} title={closeCheck.ok ? undefined : missingSentence(closeCheck.missing)}>
                 Resolve ticket
               </Button>
             )}
@@ -3454,6 +3520,7 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
                 <>
                   <Avatar name={personName(data, ticket.assigneeId) || 'Unknown'} size="md" />
                   <PersonLink id={ticket.assigneeId} className="text-xs" />
+                  <PersonStatusMark id={ticket.assigneeId} />
                 </>
               )
               : <Chip accent="amber">Unassigned</Chip>}
@@ -3479,9 +3546,12 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
                 onChange={setStatus}
                 columns={3}
                 accent="rose"
-                options={['open', 'in_progress', 'pending', 'on_hold', 'resolved', 'closed'].map(s => ({
-                  value: s, label: statusMeta(s).label, accent: statusMeta(s).hue, icon: Target,
-                }))}
+                options={['open', 'in_progress', 'pending', 'on_hold', 'resolved', 'closed']
+                  .filter(s => closeCheck.ok || done || s === ticket.status || !DONE_GROUPS.includes(statusMeta(s).group))
+                  .map(s => ({
+                    value: s, label: statusMeta(s).label, accent: statusMeta(s).hue, icon: Target,
+                  }))}
+                note={closeCheck.ok || done ? null : missingSentence(closeCheck.missing)}
               />
               <TilePicker
                 label="Priority"
@@ -3532,10 +3602,24 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
           <Timer size={ICON.base} className="flex-shrink-0 mt-0.5" />
           <span className="min-w-0">{slaSentence(sla)}</span>
         </div>
+
+        {/* What stops it closing, said where the status is changed (W17.12). */}
+        {canWork && !done && !closeCheck.ok && (
+          <p className={cx('flex items-start gap-1.5 text-xs', t.textSecondary)}>
+            <AlertCircle size={ICON.base} className="flex-shrink-0 mt-0.5" />
+            <span className="min-w-0">{missingSentence(closeCheck.missing)}</span>
+          </p>
+        )}
+
+        <CustomFieldSlot kind="ticket" record={ticket} sectionId="strip" accent="rose"
+          onChange={canWork ? patch : undefined} />
       </div>
 
       {/* ---------- 2 · WHO IT IS FROM ---------- */}
-      <RequesterBlock requester={requester} cc={cc} />
+      <RequesterBlock requester={requester} cc={cc}>
+        <CustomFieldSlot kind="ticket" record={ticket} sectionId="requester" accent="rose"
+          onChange={canWork ? patch : undefined} />
+      </RequesterBlock>
 
       {!ticket.queueId && (
         <div className="px-5 pt-3">
@@ -3563,6 +3647,7 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
           <div className="flex items-center gap-2 mb-1.5 flex-wrap">
             <Avatar name={requester.name} size="md" />
             <PersonLink id={requester.id} name={requester.name} className="text-sm font-medium" />
+            <PersonStatusMark id={requester.id} />
             {requester.external && <Chip accent="green" icon={Building2}>Customer</Chip>}
             <Chip accent="rose" icon={Inbox}>Opened the ticket</Chip>
             <span className={cx('text-xs ml-auto', t.textMuted)}>{fmtStamp(ticket.createdAt, now)}</span>
@@ -3578,6 +3663,8 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
           {intake && <p className={cx('text-[11px] mt-2', t.textMuted)}>{intake}</p>}
         </div>
 
+        <SkippedAssignments ticketId={ticket.id} now={now} />
+
         {thread.map(comment => (
           <CommentBubble key={comment.id} comment={comment} data={data} now={now} />
         ))}
@@ -3590,6 +3677,8 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
         ) : (
           <Banner accent="gray" icon={Lock} title="This conversation is read-only here" />
         )}
+        <CustomFieldSlot kind="ticket" record={ticket} sectionId="conversation" accent="rose"
+          onChange={canWork ? patch : undefined} />
       </div>
 
       {/* ---------- 4 · LINKED ITEMS ----------
@@ -3615,11 +3704,13 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
             )}
           </div>
           <LinkedItems links={ticket.links} data={data} />
+          <CustomFieldSlot kind="ticket" record={ticket} sectionId="linked-items" accent="rose"
+            onChange={canWork ? patch : undefined} />
         </div>
       )}
 
       {/* ---------- 5 · TIME ---------- */}
-      <TimeBlock ticket={ticket} data={data} meId={meId} now={now} canWrite={canWork} />
+      <TimeBlock ticket={ticket} data={data} meId={meId} now={now} canWrite={canWork} onPatch={canWork ? patch : undefined} />
     </Modal>
   );
 }
@@ -3798,7 +3889,7 @@ function NewServiceRequestModal({ data, meId, onClose, onCreated }) {
         <div className="grid grid-cols-2 gap-3">
           <Field label="For">
             <Select value={requesterId} onChange={(e) => setRequesterId(e.target.value)}
-              options={(data.directory || []).map(p => ({ value: p.id, label: p.name }))} />
+              options={offerable(data.directory || [], [requesterId]).map(p => ({ value: p.id, label: p.name }))} />
           </Field>
           <Field label="Quantity">
             <Input type="number" min="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
@@ -3903,10 +3994,11 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated }) {
    * tickets at Read is one we open and do not write to, so its people are not
    * offered. With it off, every customer is simply a customer. */
   const contacts = useMemo(
-    () => (data.contacts || [])
+    /* Only contacts who are still active (W17.2), plus the one already chosen. */
+    () => offerable(data.contacts || [], [contactId])
       .filter(c => GRANT_RANK[accessFor(data, c.orgId, 'ticket').level] >= GRANT_RANK.work)
       .sort((x, y) => (x.name || '').localeCompare(y.name || '')),
-    [data],
+    [data, contactId],
   );
   const contact = forCustomer ? contacts.find(c => c.id === contactId) || null : null;
   const contactOrg = contact ? companyOf(data, contact.orgId) : null;
@@ -3998,7 +4090,7 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated }) {
           <span className={cx('text-xs min-w-0 truncate', t.textMuted)}>
             {!isTicket ? 'Assigned to you'
               : !forCustomer ? 'Raised as an internal request in your name'
-                : contact ? `Raised for ${contact.name} at ${contactOrg?.name || 'their organisation'}`
+                : contact ? `Raised for ${contact.name} at ${contactOrg?.name || 'their organization'}`
                   : 'Choose who this ticket is for'}
           </span>
           <div className="flex gap-2 flex-shrink-0">
@@ -4020,7 +4112,7 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated }) {
               accent={accent}
               options={[
                 { value: 'internal', label: 'One of us', hint: 'An internal request, in your name', icon: User, accent: 'blue' },
-                { value: 'customer', label: 'A customer', hint: 'A contact and their organisation', icon: Building2, accent: 'green' },
+                { value: 'customer', label: 'A customer', hint: 'A contact and their organization', icon: Building2, accent: 'green' },
               ]}
             />
           </Field>
@@ -4037,7 +4129,7 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated }) {
                   contactOrg?.plan ? `${contactOrg.plan} plan` : null,
                   sla ? `timed by ${sla.name}` : 'no policy will time this ticket',
                 ])
-                : 'The ticket takes the contact’s organisation, and the clock their plan promises.'}
+                : 'The ticket takes the contact’s organization, and the clock their plan promises.'}
             >
               <ContactPicker
                 contacts={contacts}

@@ -115,7 +115,7 @@ export const TIME_ENTRIES = [
   /* ---- Northwind Systems · 4 entries · staff work is never chargeable ---- */
   {
     id: 'tme-0014', ticketId: TKT.NW_MFA_CONSOLE, personId: USR.EMMA, minutes: 30,
-    at: '2026-08-16T08:05:00', note: 'Reset the reporting console MFA enrolment.',
+    at: '2026-08-16T08:05:00', note: 'Reset the reporting console MFA enrollment.',
     billable: false, contractId: null,
   },
   {
