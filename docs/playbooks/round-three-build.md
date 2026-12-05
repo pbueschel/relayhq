@@ -23,8 +23,11 @@ do not design.** A question costs a minute; a wrong guess is repeated in every m
   else's file or a shared one, message the lead with the exact change; do not make it.
 - **bun, not node/npm. There is no `timeout` command.** Never suppress stderr. Never pipe a gate
   into `tail`/`head` and then read `$?` — run it plainly, redirect to a file, read the exit code.
-- **Chrome runs one at a time, across all agents.** Every command that drives Chrome goes through
-  `bun scripts/chrome-lock.js <command>`. Never start Chrome any other way.
+- **Chrome runs one at a time, across all agents.** `render-check`, `width-check`, `card-check`,
+  `gen-shots` and any Chrome you start yourself go through `bun scripts/chrome-lock.js <command>`.
+  **`scripts/nav-replay.js` and `test/nav-check.js` take the same lock themselves — run them
+  directly, never under `chrome-lock`**, or the wrapper holds the lock while the replayer waits on
+  it: a deadlock that blocks every agent for 45 minutes (found the hard way, 2026-12-04).
 - **Never weaken a guard to get green**: no `probe: false`, no `KNOWN_VIOLATIONS` entry, no deleted
   assertion, no lengthened wait. If a guard is wrong, say so to the lead with the evidence.
 - **Three products.** Every change must make sense for internal service management, external
@@ -44,9 +47,9 @@ bun scripts/chrome-lock.js bun test/width-check.js  > width.txt  2>&1; echo "exi
 bun scripts/chrome-lock.js bun test/card-check.js   > card.txt   2>&1; echo "exit=$?" >> card.txt
 ```
 
-Then replay **your own maps only** — every map in `test/nav/` you changed — through
-`bun scripts/chrome-lock.js bun scripts/nav-replay.js <map>` (see `phase3-build.md` §7 for the
-exact form), output to a file the same way. The integrator runs the complete `nav-check`.
+Then replay **your own maps only** — every map in `test/nav/` you changed — with
+`bun scripts/nav-replay.js --strict --shots <a scratch dir> test/nav/<map>.json` (the form in
+`phase3-build.md` §7; **not** under `chrome-lock`, see §1), output to a file the same way. The integrator runs the complete `nav-check`.
 
 **Every behaviour you add gets a replay path that would fail without it.** A path that presses a
 thing and checks only that "something opened" proves nothing; assert the text that only the right
