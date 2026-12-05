@@ -2020,7 +2020,7 @@ export default function Portal({ route }) {
                 Nothing published yet
               </h1>
               <p className={cx('mt-4 text-base sm:text-lg max-w-xl mx-auto leading-relaxed', t.textSecondary)}>
-                Publish a form in the Library and the help centre appears here.
+                Publish a form in the Library and the help center appears here.
               </p>
               <div className="mt-8 flex justify-center">
                 <Button variant="grad" module="portal" size="lg" icon={ArrowRight} onClick={() => navigate('library', 'forms')}>
@@ -2599,7 +2599,7 @@ function PortalBar({
             It shrinks and truncates now, and the mark never does. */}
         <button onClick={onHome}
           className="flex items-center gap-3 min-w-0 shrink basis-auto max-w-[15rem] mr-1"
-          aria-label="Back to the help centre">
+          aria-label="Back to the help center">
           <span className={cx('w-9 h-9 rounded-xl flex items-center justify-center shadow-md flex-shrink-0',
             moduleGradient('portal', 'tile'))}>
             <Brand size={ICON.lg} className="text-white" />
@@ -3132,7 +3132,7 @@ function PortalHero({
   const Brand = services ? Store : external ? Building2 : Users;
   const eyebrow = services
     ? `${orgName} service catalog`
-    : external ? `${orgName} support` : `${orgName} help centre`;
+    : external ? `${orgName} support` : `${orgName} help center`;
   const headline = services ? door.headline : (form.headline || form.name || door.headline);
   const sub = services ? null : (form.subhead || form.description || null);
 
@@ -4310,7 +4310,7 @@ function LeafServiceItem({ item, categoryName, atoms, subform, queue, policy, on
       )}
 
       {item.assetModelId && (
-        <Banner accent={entityHue('hardware')} icon={Laptop} title="Fulfilment creates an asset record in your name" />
+        <Banner accent={entityHue('hardware')} icon={Laptop} title="Fulfillment creates an asset record in your name" />
       )}
     </div>
   );
@@ -4937,7 +4937,7 @@ function LeafReceipt({ receipt, queue, approval, directory, onOpen }) {
       {receipt.delivery && (
         <Banner accent={entityHue('item')} icon={Truck} title={receipt.delivery}>
           {receipt.price && receipt.price !== 'No charge'
-            ? `${receipt.price} for the first year, charged to your cost centre on fulfilment.`
+            ? `${receipt.price} for the first year, charged to your cost center on fulfillment.`
             : null}
           {approval && ' The clock starts when the approval clears.'}
         </Banner>
@@ -4976,7 +4976,7 @@ function RequestsScreen({ tickets, orgTickets, org, queues, clocks, blocked, req
         <section>
           {tickets.length === 0 ? (
             <EmptyState icon={Inbox} title="Nothing raised yet"
-              action={<Button variant="grad" module="portal" onClick={onBrowse}>Browse the help centre</Button>} />
+              action={<Button variant="grad" module="portal" onClick={onBrowse}>Browse the help center</Button>} />
           ) : open.length === 0 ? (
             <EmptyState icon={Inbox} title="Nothing on the go"
               hint="Everything you raised has been closed. It is listed below." />
@@ -6149,7 +6149,7 @@ function PortalFooter({
                 same addresses. Worded as destinations — "Help centre", not a
                 second control called Get Help. */}
             <li>
-              <button onClick={() => onTab('help')} className={cx('text-sm hover:underline', t.textSecondary)}>Help centre home</button>
+              <button onClick={() => onTab('help')} className={cx('text-sm hover:underline', t.textSecondary)}>Help center home</button>
             </li>
             <li>
               <button onClick={() => onTab('services')} className={cx('text-sm hover:underline', t.textSecondary)}>Everything you can order</button>

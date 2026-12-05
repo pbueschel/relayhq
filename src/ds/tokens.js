@@ -218,7 +218,7 @@ export const STATUS = {
   resolved:     { hue: 'emerald', label: 'Resolved',     group: 'done' },
   completed:    { hue: 'emerald', label: 'Completed',    group: 'done' },
   closed:       { hue: 'gray',    label: 'Closed',       group: 'closed' },
-  cancelled:    { hue: 'gray',    label: 'Cancelled',    group: 'closed' },
+  cancelled:    { hue: 'gray',    label: 'Canceled',     group: 'closed' },
 
   // approval states
   awaiting:     { hue: 'amber',   label: 'Awaiting',     group: 'active' },
