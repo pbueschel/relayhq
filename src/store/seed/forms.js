@@ -317,7 +317,7 @@ export const SUBFORMS = [
         help: 'Shown once the annual cost passes $500, which is the approval threshold.',
         showIf: { fieldId: 'swr-cost', op: 'gt', value: 500 } },
       { id: 'swr-data', type: 'select', label: 'Will it hold customer data?', required: true,
-        options: ['No customer data', 'Customer data — anonymised', 'Customer data — identifiable', 'Not sure'],
+        options: ['No customer data', 'Customer data — anonymized', 'Customer data — identifiable', 'Not sure'],
         help: 'Anything identifiable triggers a security review before purchase.' },
       { id: 'swr-needed-by', type: 'date', label: 'Needed by', required: false },
     ],
