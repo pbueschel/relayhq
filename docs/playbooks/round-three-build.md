@@ -374,6 +374,9 @@ shared ones below, each in the one narrow way named:
   `test/nav/` for the old words. In **your** maps, change them in the same commit. In another
   module's map, change that one string only, as a one-line text edit, and list every such edit in
   your report (file, old, new) — do not touch anything else there.
+- **A seed string a test file asserts** (`test/search.js` and the like): the same rule — the one
+  string, as text, listed in your report; never the assertion's logic. (Asked by `m-library`,
+  12-05.)
 - Anything else outside your row: message the lead with the exact change. Do not make it.
 
 **What each agent does, in its own files:**
