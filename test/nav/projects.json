@@ -1501,6 +1501,206 @@
    "lands_in": "list",
    "probe": false,
    "notes": "A drag. A press that travels 6px moves the card and the click that follows is swallowed; one that does not opens it."
+  },
+  {
+   "id": "projects.leaver.not-offered",
+   "module": "projects",
+   "kind": "facet",
+   "name": "Identity sync deprovisions Devon Okafor, and a task's assignee picker no longer offers him (W17.2)",
+   "start": "#/users",
+   "path": [
+    "Identity sync",
+    "Sync now",
+    "nav:Projects",
+    "Certification badge artwork",
+    "Reassign"
+   ],
+   "clicks": 5,
+   "lands_in": "card",
+   "hold_ms": 120,
+   "expect_card_text": "nadia haddad",
+   "expect_absent": {
+    "within": "[role=menu]",
+    "text": "devon okafor"
+   },
+   "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const d = (st.directory || []).find(p => p.id === 'usr-devon') || {}; const m = [...document.querySelectorAll('[role=dialog] [role=menu]')].pop(); return { devon: d.status, offered: m ? [...m.querySelectorAll('[role=menuitem]')].map(b => b.innerText.split('\\n')[0]) : 'no menu' }; })()",
+   "notes": "NEW (W17.2). MUTATES (the sync). Devon is a member of Northwind Academy Launch, so before the sync the Assign to menu lists him; after it, only active members (Nadia Haddad is the positive control that the menu is open). expect_absent fails if the menu is missing or names him."
+  },
+  {
+   "id": "projects.leaver.marked",
+   "module": "projects",
+   "kind": "facet",
+   "name": "A task Devon Okafor still holds shows him marked deprovisioned (W17.2)",
+   "start": "#/users",
+   "path": [
+    "Identity sync",
+    "Sync now",
+    "nav:Projects",
+    "Draft the SLA lesson"
+   ],
+   "clicks": 4,
+   "lands_in": "card",
+   "hold_ms": 120,
+   "expect_card_text": "deprovisioned",
+   "eval": "(() => { const d = [...document.querySelectorAll('[role=dialog]')].pop(); return d ? [...d.querySelectorAll('[data-person-status]')].map(e => e.getAttribute('data-person-status') + ' after ' + (e.previousElementSibling ? e.previousElementSibling.innerText : '?')) : 'no card'; })()",
+   "notes": "NEW (W17.2). MUTATES (the sync). Draft the SLA lesson stays assigned to Devon; the card's Assigned line reads his name and the Deprovisioned mark. Nothing else on this card says \"deprovisioned\". eval: each mark and the name before it."
+  },
+  {
+   "id": "projects.comment.post",
+   "module": "projects",
+   "kind": "edit",
+   "name": "Post a comment on a task and see it signed and dated (W17.9)",
+   "start": "#/projects",
+   "path": [
+    "Certification badge artwork",
+    "aria:Write a comment",
+    "type:Mike has the first two badges in review.",
+    "Post comment"
+   ],
+   "clicks": 3,
+   "lands_in": "card",
+   "hold_ms": 120,
+   "expect_text": "Mike has the first two badges in review.",
+   "expect_card_text": "alex rivera · aug 16, 2026",
+   "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.comments || []).filter(c => c.on.kind === 'task' && c.on.id === 'tsk-aca-06').map(c => ({ by: c.authorId, body: c.body, removedBy: c.removedBy })); })()",
+   "notes": "NEW (W17.9). MUTATES. No comment is seeded, so the signature exists only if the post landed. eval: the stored comment."
+  },
+  {
+   "id": "projects.comment.no-edit",
+   "module": "projects",
+   "kind": "facet",
+   "name": "A posted comment on a task offers no way to edit it (W17.9)",
+   "start": "#/projects",
+   "path": [
+    "Certification badge artwork",
+    "aria:Write a comment",
+    "type:Mike has the first two badges in review.",
+    "Post comment"
+   ],
+   "clicks": 3,
+   "lands_in": "card",
+   "hold_ms": 120,
+   "expect_card_text": "alex rivera · aug 16, 2026",
+   "expect_absent": {
+    "within": "[data-relayhq-comment]",
+    "text": "edit"
+   },
+   "notes": "NEW (W17.9). MUTATES. Fails if no comment is on the card, or if anything inside one reads or is labeled \"edit\"."
+  },
+  {
+   "id": "projects.comment.remove",
+   "module": "projects",
+   "kind": "action",
+   "name": "An Administrator removes a comment on a task; the entry stays and says who removed it (W17.9)",
+   "start": "#/projects",
+   "path": [
+    "Certification badge artwork",
+    "aria:Write a comment",
+    "type:Mike has the first two badges in review.",
+    "Post comment",
+    "Remove",
+    "Remove comment"
+   ],
+   "clicks": 5,
+   "lands_in": "card",
+   "hold_ms": 120,
+   "expect_card_text": "removed by alex rivera, aug 16, 2026",
+   "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.comments || []).filter(c => c.on.kind === 'task' && c.on.id === 'tsk-aca-06').map(c => ({ by: c.authorId, body: c.body, removedBy: c.removedBy })); })()",
+   "notes": "NEW (W17.9). MUTATES. The signed-in demo user is role admin. eval: body empty in the store, removedBy usr-admin."
+  },
+  {
+   "id": "projects.note.history",
+   "module": "projects",
+   "kind": "edit",
+   "name": "A task's notes saved twice keep the first wording in their history (W17.9)",
+   "start": "#/projects",
+   "path": [
+    "Submit Q3 expense report",
+    "Edit notes",
+    "type: Receipts attached.",
+    "Save note",
+    "Edit notes",
+    "type: Filed with finance.",
+    "Save note",
+    "2 versions"
+   ],
+   "clicks": 6,
+   "lands_in": "card",
+   "hold_ms": 120,
+   "expect_card_text": "“Two conference nights and the Austin trip. Finance closes the quarter on the 20th. Receipts attached.”",
+   "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.noteVersions || []).filter(v => v.on.kind === 'task' && v.on.id === 'tsk-me-02').map(v => v.text); })()",
+   "notes": "NEW (W17.9). MUTATES. The editor opens with the caret after the stored text, so each typed sentence is appended. The curly quotes are NoteHistory's, so the assertion matches only the first saved version, whole."
+  },
+  {
+   "id": "projects.field.edit",
+   "module": "projects",
+   "kind": "edit",
+   "name": "Place Cost center in the task card's Facts and fill it in on a task (W17.12)",
+   "start": "#/configuration/projects",
+   "path": [
+    "Add custom field",
+    "Facts",
+    "Use an existing field",
+    "Cost center",
+    "Add field",
+    "nav:Projects",
+    "Certification badge artwork",
+    "Fill in 1 empty custom field",
+    "select:CC-200 Sales",
+    "Done with custom fields"
+   ],
+   "clicks": 11,
+   "lands_in": "card",
+   "hold_ms": 120,
+   "expect_card_text": "cc-200 sales",
+   "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const x = (st.tasks || []).find(t => t.id === 'tsk-aca-06') || {}; return { status: x.status, completedAt: x.completedAt, custom: x.custom || null, placements: (st.fieldPlacements || []).filter(p => p.kind === 'task').map(p => p.sectionId + ':' + p.fieldId), hash: location.hash }; })()",
+   "notes": "NEW (W17.12). MUTATES. Cost center is a seeded field (people, tickets, units); this places it on the task card and sets it. The value shows as text only once stored, out of edit mode. eval: custom.cost_center on tsk-aca-06."
+  },
+  {
+   "id": "projects.field.required-card",
+   "module": "projects",
+   "kind": "edit",
+   "name": "A required custom field left empty stops a task being completed from its card (W17.12)",
+   "start": "#/configuration/projects",
+   "path": [
+    "Add custom field",
+    "Where it stands",
+    "aria:Field name",
+    "type:Sign-off reference",
+    "Required to close",
+    "Add field",
+    "nav:Projects",
+    "Certification badge artwork"
+   ],
+   "clicks": 7,
+   "lands_in": "card",
+   "hold_ms": 120,
+   "expect_card_text": "sign-off reference is required to close.",
+   "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const x = (st.tasks || []).find(t => t.id === 'tsk-aca-06') || {}; return { status: x.status, completedAt: x.completedAt, custom: x.custom || null, placements: (st.fieldPlacements || []).filter(p => p.kind === 'task').map(p => p.sectionId + ':' + p.fieldId), hash: location.hash, markDone: (() => { const d = [...document.querySelectorAll('[role=dialog]')].pop(); const b = d && [...d.querySelectorAll('button')].find(b => /^mark complete$/i.test(b.innerText.trim())); return b ? b.disabled : 'no button'; })() }; })()",
+   "notes": "NEW (W17.12). MUTATES. The strip names the empty field and Mark complete is disabled; the path does not press it (a disabled Button is pointer-events-none and the press would fall through). eval: status still drafting, markDone true."
+  },
+  {
+   "id": "projects.field.required-list",
+   "module": "projects",
+   "kind": "edit",
+   "name": "Completing that task from its list row is refused too: its card opens naming the field (W17.12)",
+   "start": "#/configuration/projects",
+   "path": [
+    "Add custom field",
+    "Where it stands",
+    "aria:Field name",
+    "type:Sign-off reference",
+    "Required to close",
+    "Add field",
+    "nav:Projects",
+    "aria:Mark complete"
+   ],
+   "clicks": 7,
+   "lands_in": "card",
+   "hold_ms": 120,
+   "expect_card_text": "sign-off reference is required to close.",
+   "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const id = (location.hash.match(/card=task:([^&]+)/) || [])[1]; const x = (st.tasks || []).find(t => t.id === id) || {}; return { hash: location.hash, task: id, status: x.status, completedAt: x.completedAt }; })()",
+   "notes": "NEW (W17.12). MUTATES. Every completion route asks canClose: the row's circle does not complete the task, it opens the task's card with the sentence. eval: the opened task's status is not a done or closed one and completedAt is null."
   }
  ]
 }
