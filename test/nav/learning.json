@@ -214,9 +214,9 @@
           "evidence": "src/views/Learning.jsx › ProgressBlock"
         },
         {
-          "id": "learning.facet.author-once", "name": "How many of a course's lessons are live help-centre articles", "kind": "facet",
+          "id": "learning.facet.author-once", "name": "How many of a course's lessons are live help-center articles", "kind": "facet",
           "start": "#/library/courses", "path": ["Support Foundations"], "clicks": 1, "lands_in": "card",
-          "expect_text": "5 of 5 lessons are also live help-centre articles", "requires": [], "probe": true,
+          "expect_text": "5 of 5 lessons are also live help-center articles", "requires": [], "probe": true,
           "evidence": "src/views/Learning.jsx › OutlineBlock"
         },
         {
@@ -248,13 +248,13 @@
         {
           "id": "learning.facet.learner-sources", "name": "Where a learner's completions came from", "kind": "facet",
           "start": "#/library/learners", "path": ["Sam Whitfield"], "clicks": 1, "lands_in": "card",
-          "expect_text": "3 in a course, 1 in the help centre", "requires": [], "probe": true,
+          "expect_text": "3 in a course, 1 in the help center", "requires": [], "probe": true,
           "evidence": "src/views/Learning.jsx › LearnerEnrolment"
         },
         {
           "id": "learning.facet.learner-reading-record", "name": "A learner's reading record (lessonRecords)", "kind": "facet",
           "start": "#/library/learners", "path": ["Sam Whitfield"], "clicks": 1, "lands_in": "card",
-          "expect_text": "12 reads · 9 in a course · 2 in the help centre · 1 beside a ticket", "requires": ["scroll"], "probe": true,
+          "expect_text": "12 reads · 9 in a course · 2 in the help center · 1 beside a ticket", "requires": ["scroll"], "probe": true,
           "evidence": "src/views/Learning.jsx › LearnerRecord"
         },
         {
@@ -307,7 +307,7 @@
         },
         {
           "id": "learning.atom.start-course", "name": "Start: the control opens the next lesson", "kind": "atom",
-          "start": "#/library/courses", "path": ["Support Foundations", "Enrol someone", "Alex Rivera", "Start"], "clicks": 4, "lands_in": "card",
+          "start": "#/library/courses", "path": ["Support Foundations", "Enroll someone", "Alex Rivera", "Start"], "clicks": 4, "lands_in": "card",
           "expect_text": "How to read a ticket",
           "expect_hash": "#/library/courses?card=knowledge:kb-reading-a-ticket",
           "eval": "location.hash === '#/library/courses?card=knowledge:kb-reading-a-ticket'",
@@ -317,7 +317,7 @@
         },
         {
           "id": "learning.action.complete-lesson", "name": "Opening a lesson you are enrolled on records the read", "kind": "action",
-          "start": "#/library/courses", "path": ["Support Foundations", "Enrol someone", "Alex Rivera", "Start", "aria:Back to Support Foundations"], "clicks": 5, "lands_in": "card",
+          "start": "#/library/courses", "path": ["Support Foundations", "Enroll someone", "Alex Rivera", "Start", "aria:Back to Support Foundations"], "clicks": 5, "lands_in": "card",
           "expect_text": "2 of 5 lessons · 2 in a course", "requires": ["scroll", "specific-record-state"], "probe": true, "hold_ms": 120,
           "evidence": "src/views/Learning.jsx › recordRead",
           "notes": "The read is written against the atom (lessonRecords, source 'course') where the atom is opened, and the enrolment moves with it. Replaces the seven-click player path. Stepping back returns to the course card, which now reads 2 of 5: the lesson just opened, and one the same person had already read as a lesson of another course."
@@ -493,28 +493,28 @@
         },
         {
           "id": "learning.action.enrol-in-course", "name": "Enrol one person in one course", "kind": "action",
-          "start": "#/library/courses", "path": ["Support Foundations", "Enrol someone", "Alex Rivera"], "clicks": 3, "lands_in": "card",
+          "start": "#/library/courses", "path": ["Support Foundations", "Enroll someone", "Alex Rivera"], "clicks": 3, "lands_in": "card",
           "expect_text": "5 people · 4 passed", "requires": ["scroll"], "probe": true, "hold_ms": 120,
           "evidence": "src/views/Learning.jsx › enrol",
           "notes": "New: one person could not be enrolled in one course."
         },
         {
           "id": "learning.action.unenrol-from-course", "name": "Un-enrol one person from a course", "kind": "action",
-          "start": "#/library/courses", "path": ["Support Foundations", "aria:Un-enrol Devon Okafor", "Un-enrol"], "clicks": 3, "lands_in": "card",
+          "start": "#/library/courses", "path": ["Support Foundations", "aria:Unenroll Devon Okafor", "Unenroll"], "clicks": 3, "lands_in": "card",
           "expect_text": "3 people · 3 passed", "requires": ["scroll"], "probe": true, "hold_ms": 120,
           "evidence": "src/views/Learning.jsx › unenrol",
           "notes": "New: nobody could be un-enrolled. Confirmed in place; what the person read stays on record."
         },
         {
           "id": "learning.action.enrol-learner-in-course", "name": "Enrol a learner from their own card", "kind": "action",
-          "start": "#/library/learners", "path": ["Sarah Johnson", "Enrol in a course", "Identity and access support"], "clicks": 3, "lands_in": "card",
-          "expect_text": "2 of 6 lessons · 2 in the help centre", "requires": [], "probe": true, "hold_ms": 120,
+          "start": "#/library/learners", "path": ["Sarah Johnson", "Enroll in a course", "Identity and access support"], "clicks": 3, "lands_in": "card",
+          "expect_text": "2 of 6 lessons · 2 in the help center", "requires": [], "probe": true, "hold_ms": 120,
           "evidence": "src/views/Learning.jsx › LearnerRecord",
-          "notes": "The thesis in one click: she had read two of this course's atoms in the help centre before anybody enrolled her, and they count from the first second."
+          "notes": "The thesis in one click: she had read two of this course's atoms in the help center before anybody enrolled her, and they count from the first second."
         },
         {
           "id": "learning.action.unenrol-learner", "name": "Un-enrol a learner from one course, on their card", "kind": "action",
-          "start": "#/library/learners", "path": ["Sam Whitfield", "aria:Un-enrol from Writing to customers", "Un-enrol"], "clicks": 3, "lands_in": "card",
+          "start": "#/library/learners", "path": ["Sam Whitfield", "aria:Unenroll from Writing to customers", "Unenroll"], "clicks": 3, "lands_in": "card",
           "expect_text": "4 courses · 1 passed", "requires": [], "probe": true, "hold_ms": 120,
           "evidence": "src/views/Learning.jsx › LearnerEnrolment"
         },
@@ -533,16 +533,82 @@
         },
         {
           "id": "learning.action.enrol-in-curriculum", "name": "Enrol a person in the courses of a curriculum they are missing", "kind": "action",
-          "start": "#/library/curricula", "path": ["Storefront Administrator (Academy)", "Enrol in 1 more", "Ravi Menon"], "clicks": 3, "lands_in": "card",
-          "expect_text": "3 of 7 lessons · 1 in a course, 2 in the help centre", "requires": ["scroll"], "probe": true, "hold_ms": 120,
+          "start": "#/library/curricula", "path": ["Storefront Administrator (Academy)", "Enroll in 1 more", "Ravi Menon"], "clicks": 3, "lands_in": "card",
+          "expect_text": "3 of 7 lessons · 1 in a course, 2 in the help center", "requires": ["scroll"], "probe": true, "hold_ms": 120,
           "evidence": "src/views/Learning.jsx › TeamRow",
-          "notes": "Replaces learning.action.assign-curriculum ('Assign N', hover-only). The control is always visible; the third click opens the customer's learner card, where the new enrolment already shows three lessons credited — two read in the help centre and one as a lesson of the launch course."
+          "notes": "Replaces learning.action.assign-curriculum ('Assign N', hover-only). The control is always visible; the third click opens the customer's learner card, where the new enrolment already shows three lessons credited — two read in the help center and one as a lesson of the launch course."
         },
         {
           "id": "learning.action.enrol-someone-in-curriculum", "name": "Put somebody new on a curriculum", "kind": "action",
-          "start": "#/library/curricula", "path": ["IT Support", "Enrol someone", "Sam Whitfield"], "clicks": 3, "lands_in": "card",
+          "start": "#/library/curricula", "path": ["IT Support", "Enroll someone", "Sam Whitfield"], "clicks": 3, "lands_in": "card",
           "expect_text": "1 person holds the IT Support function · 6 more enrolled", "requires": ["scroll"], "probe": true, "hold_ms": 120,
           "evidence": "src/views/Learning.jsx › TeamBlock"
+        },
+
+        {
+          "id": "learning.leaver.roster-skip", "name": "A leaver is left off a curriculum's roster, in words: Sync now deprovisions Devon Okafor, and Support Agent says he was skipped (W17.3)", "kind": "record",
+          "start": "#/users", "path": ["Identity sync", "Sync now", "nav:Library", "aria:Curricula", "Support Agent"], "clicks": 5, "lands_in": "card",
+          "expect_text": "Team readiness", "expect_card_text": "Devon Okafor was skipped: deprovisioned", "requires": ["scroll"], "probe": true, "hold_ms": 120,
+          "eval": "[...document.querySelectorAll('[role=dialog] [data-relayhq-skipped] p')].map(p => p.innerText).join(' | ')",
+          "evidence": "src/views/Learning.jsx › rosterOf, skippedFrom, TeamBlock",
+          "notes": "Round three. MUTATES. Before the sync Devon holds the Support Agent function and is on the roster; after it he is left out of the readiness counts, the card says so and why, and his four enrollments stay on record."
+        },
+        {
+          "id": "learning.leaver.not-offered", "name": "A leaver is not offered for a new enrollment: after Sync now, a course's Enroll someone does not list Devon Okafor (W17.2)", "kind": "action",
+          "start": "#/users", "path": ["Identity sync", "Sync now", "nav:Library", "aria:Courses", "Identity and access support", "Enroll someone"], "clicks": 6, "lands_in": "card",
+          "expect_card_text": "Not on this course",
+          "expect_absent": { "within": "[role=menu]", "text": "devon okafor" },
+          "requires": [], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › peopleOpenTo (offerable)",
+          "notes": "Round three. MUTATES. Devon is not on this course, so before the sync he is in this menu; expect_absent fails 'text-present' if he still is, and 'absent-scope-missing' if the menu did not open."
+        },
+        {
+          "id": "learning.leaver.mark-on-course", "name": "A leaver keeps his history on a course, with his status beside his name (W17.2)", "kind": "record",
+          "start": "#/users", "path": ["Identity sync", "Sync now", "nav:Library", "aria:Courses", "Support Foundations"], "clicks": 5, "lands_in": "card",
+          "expect_text": "Checks and certification", "expect_card_text": "deprovisioned", "requires": ["scroll"], "probe": true, "hold_ms": 120,
+          "eval": "[...document.querySelectorAll('[role=dialog] [data-person-status]')].map(e => e.getAttribute('data-person-status') + ': ' + e.parentElement.innerText.replace(/\\s+/g, ' ')).join(' | ')",
+          "evidence": "src/views/Learning.jsx › EnrolledBlock › PersonLine (PersonStatusMark)",
+          "notes": "Round three. MUTATES. Devon passed Support Foundations; the enrollment stays, and the only 'deprovisioned' on this card is the mark beside his name. eval: each mark and the line it sits in."
+        },
+        {
+          "id": "learning.leaver.learner-card", "name": "A leaver's learner card keeps his record and offers no new enrollment (W17.2)", "kind": "record",
+          "start": "#/users", "path": ["Identity sync", "Sync now", "nav:Library", "aria:Learners", "Devon Okafor"], "clicks": 5, "lands_in": "card",
+          "expect_text": "cert-devon-comms", "expect_card_text": "Deprovisioned — not offered for a new enrollment", "requires": ["scroll"], "probe": true, "hold_ms": 120,
+          "evidence": "src/views/Learning.jsx › LearnerRecord",
+          "notes": "Round three. MUTATES. The Learners list keeps every status (inventory A.1); the card keeps his enrollments and certificate, wears the mark, and the footer's Enroll in a course is replaced by the sentence."
+        },
+        {
+          "id": "learning.comment.post", "name": "Post a comment on a course and see it signed and dated", "kind": "edit",
+          "start": "#/library/courses", "path": ["Support Foundations", "aria:Write a comment", "type:Module two needs a newer screenshot.", "Post comment"], "clicks": 3, "lands_in": "card",
+          "expect_text": "Module two needs a newer screenshot.", "expect_card_text": "alex rivera · aug 16, 2026", "requires": ["scroll", "typing"], "probe": true, "hold_ms": 120,
+          "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.comments || []).filter(c => c.on.kind === 'course' && c.on.id === 'crs-support-foundations').map(c => ({ by: c.authorId, body: c.body, removedBy: c.removedBy })); })()",
+          "evidence": "src/views/Learning.jsx › CourseRecord (CommentThread)",
+          "notes": "Round three, W17.9. MUTATES. No comment is seeded, so the signature exists only if the post landed."
+        },
+        {
+          "id": "learning.comment.no-edit", "name": "A posted comment on a course offers no way to edit it", "kind": "facet",
+          "start": "#/library/courses", "path": ["Support Foundations", "aria:Write a comment", "type:Module two needs a newer screenshot.", "Post comment"], "clicks": 3, "lands_in": "card",
+          "expect_card_text": "alex rivera · aug 16, 2026",
+          "expect_absent": { "within": "[data-relayhq-comment]", "text": "edit" },
+          "requires": ["scroll", "typing"], "probe": true, "hold_ms": 120,
+          "evidence": "src/components/CommentThread.jsx, on the course card",
+          "notes": "Round three, W17.9. MUTATES. Fails if no comment is on the card, or if anything inside one reads or is labeled \"edit\"."
+        },
+        {
+          "id": "learning.comment.remove", "name": "An Administrator removes a comment on a course; the entry stays and says who removed it", "kind": "action",
+          "start": "#/library/courses", "path": ["Support Foundations", "aria:Write a comment", "type:Module two needs a newer screenshot.", "Post comment", "Remove", "Remove comment"], "clicks": 5, "lands_in": "card",
+          "expect_card_text": "removed by alex rivera, aug 16, 2026", "requires": ["scroll", "typing"], "probe": true, "hold_ms": 120,
+          "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.comments || []).filter(c => c.on.kind === 'course' && c.on.id === 'crs-support-foundations').map(c => ({ by: c.authorId, body: c.body, removedBy: c.removedBy })); })()",
+          "evidence": "src/components/CommentThread.jsx, on the course card",
+          "notes": "Round three, W17.9. MUTATES. The signed-in demo user is an Administrator. eval: the body is empty in the store and removedBy is usr-admin."
+        },
+        {
+          "id": "learning.note.history", "name": "A curriculum's note saved twice keeps its first wording in its history", "kind": "edit",
+          "start": "#/library/curricula", "path": ["IT Support", "Edit curriculum", "aria:Curriculum note", "type:Endpoints come first.", "Save note", "aria:Curriculum note", "type: Access follows.", "Save note", "2 versions"], "clicks": 7, "lands_in": "card",
+          "expect_card_text": "“Endpoints come first.”", "requires": ["scroll", "typing"], "probe": true, "hold_ms": 120,
+          "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.curricula || []).find(x => x.id === 'cur-it-support'); return { note: c && c.note, versions: (st.noteVersions || []).filter(v => v.on.kind === 'curriculum' && v.on.id === 'cur-it-support' && v.on.field === 'note').map(v => v.text) }; })()",
+          "evidence": "src/views/Learning.jsx › CurriculumSettings (NoteField + NoteHistory)",
+          "notes": "Round three, W17.9. MUTATES. IT Support's note starts empty. The quoted first wording is printed only by the history; the second version prints as “Endpoints come first. Access follows.”, which has no closing quote after the first sentence."
         },
 
         {

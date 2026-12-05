@@ -17,14 +17,14 @@
  *
  * THE THREE SOURCES, AND WHERE EACH ONE COMES FROM
  *
- *   'course'        DERIVED, not authored. Every entry in an enrolment's
+ *   'course'        DERIVED, not authored. Every entry in an enrollment's
  *                   `completedLessonIds` is a read that already happened —
- *                   the enrolment says so. Authoring these by hand would let
+ *                   the enrollment says so. Authoring these by hand would let
  *                   the two drift, so they are computed from ENROLLMENTS at
  *                   build time and a lesson removed from a course cannot leave
  *                   a read behind it.
  *
- *   'deflection'    AUTHORED. The help centre's `views` counters are anonymous
+ *   'deflection'    AUTHORED. The help center's `views` counters are anonymous
  *                   aggregates — 12,480 people opened the storefront guide.
  *                   These are the reads the product can put a NAME against,
  *                   which is what a rollup needs, so they are a deliberate
@@ -42,7 +42,7 @@
  *                   happening in the record.
  *
  * The same atom appears under more than one source on purpose. `kb-screen-flicker`
- * is read by Emma from a ticket, by Tom in the help centre and by Priya as a
+ * is read by Emma from a ticket, by Tom in the help center and by Priya as a
  * lesson — one atom, three surfaces, three records, no copies.
  *
  * THE DEMO CLOCK IS 2026-08-16T09:00 (see `NOW` in store.js), and every
@@ -55,7 +55,7 @@
 import { KB, USR, CON } from './ids.js';
 import { ENROLLMENTS } from './learning.js';
 
-/* The anchor the seed is authored against. An enrolment still in progress has
+/* The anchor the seed is authored against. An enrollment still in progress has
  * no completion date, so its reads are spread up to here rather than to a wall
  * clock that would put them in the demo's future. */
 const ANCHOR = '2026-08-16T09:00:00';
@@ -67,11 +67,11 @@ function rec(knowledgeId, personId, source, courseId, at) {
 }
 
 /* ------------------------------------------------------------------ *
- * 'course' — derived from the enrolments, never authored twice.
+ * 'course' — derived from the enrollments, never authored twice.
  *
  * A study window runs 09:15 on the day work started to 16:45 on the day it
  * finished, and the lessons are spaced evenly inside it, so the reads sit in
- * the order the course lists them and inside the dates the enrolment claims.
+ * the order the course lists them and inside the dates the enrollment claims.
  *
  * The even spread alone puts lessons at 01:00 in the morning, which no learner
  * did. Each mark therefore keeps its DATE and has its time of day compressed
@@ -111,12 +111,12 @@ const COURSE_READS = ENROLLMENTS.flatMap((e) => {
 });
 
 /* ------------------------------------------------------------------ *
- * 'deflection' — reads in the help centre and the Academy's public side.
+ * 'deflection' — reads in the help center and the Academy's public side.
  *
  * Ordered by date. Each one is anchored to something the rest of the seed
  * already says: the ticket it precedes, the course the reader is enrolled on,
  * or the account event behind it. Contacts (`con-`) and staff (`usr-`) both
- * appear, because the help centre serves both audiences from one atom.
+ * appear, because the help center serves both audiences from one atom.
  * ------------------------------------------------------------------ */
 
 const DEFLECTION_READS = [

@@ -5,7 +5,7 @@
  * THE POINT OF THIS FILE
  * ============================================================================
  * There is not one lesson body in here. Every lesson is a REFERENCE to a
- * knowledge atom id from `knowledge.js` — the same atom that the help centre
+ * knowledge atom id from `knowledge.js` — the same atom that the help center
  * publishes and the agent workspace surfaces next to a ticket. A course is an
  * ORDERING and a FRAME around atoms somebody already wrote:
  *
@@ -102,7 +102,7 @@ export const COURSES = [
                 { id: 'o2', label: 'Read the requester record and recent history before replying', correct: true },
                 { id: 'o3', label: 'Escalate to engineering', correct: false },
               ],
-              explanation: 'Most "it is broken" tickets are already explained by the requester\'s last three tickets or their organisation\'s open incidents.',
+              explanation: 'Most "it is broken" tickets are already explained by the requester\'s last three tickets or their organization\'s open incidents.',
             },
             {
               id: 'q-sfi-2', type: 'multi',
@@ -199,7 +199,7 @@ export const COURSES = [
       {
         id: 'mod-st-access',
         title: 'Access questions, end to end',
-        summary: 'The highest-volume cluster on both desks. These are the same three atoms the help centre publishes.',
+        summary: 'The highest-volume cluster on both desks. These are the same three atoms the help center publishes.',
         lessonIds: [KB.RESET_PASSWORD, KB.MFA_SETUP, KB.ACCOUNT_LOCKED],
         quiz: {
           id: 'quiz-st-access',
@@ -371,7 +371,7 @@ export const COURSES = [
    * ---------------------------------------------------------------- */
   {
     id: CRS.IT_ENDPOINTS,
-    title: 'Endpoint support: laptops, displays and licences',
+    title: 'Endpoint support: laptops, displays and licenses',
     summary:
       'Everything the internal helpdesk touches that has a serial number on it, from day-one setup to the wipe confirmation on a return.',
     audience: 'internal',
@@ -397,9 +397,9 @@ export const COURSES = [
           questions: [
             {
               id: 'q-ied-1', type: 'single',
-              prompt: 'A new starter cannot complete enrolment at their desk in the office. Most likely cause?',
+              prompt: 'A new starter cannot complete enrollment at their desk in the office. Most likely cause?',
               options: [
-                { id: 'o1', label: 'They joined the guest wifi and enrolment cannot pass the captive portal', correct: true },
+                { id: 'o1', label: 'They joined the guest wifi and enrollment cannot pass the captive portal', correct: true },
                 { id: 'o2', label: 'The laptop is faulty', correct: false },
                 { id: 'o3', label: 'Their account has not been created', correct: false },
               ],
@@ -477,7 +477,7 @@ export const COURSES = [
       {
         id: 'mod-ia-mfa',
         title: 'Second factors',
-        summary: 'Enrolment, recovery codes and the backup method that prevents the 40-minute lost-phone ticket.',
+        summary: 'Enrollment, recovery codes and the backup method that prevents the 40-minute lost-phone ticket.',
         lessonIds: [KB.MFA_SETUP],
         quiz: null,
       },
@@ -535,7 +535,7 @@ export const COURSES = [
                 { id: 'o2', label: 'Normal', correct: false },
                 { id: 'o3', label: 'Emergency', correct: false },
               ],
-              explanation: 'Standard changes are pre-authorised by their template. Sending them to the CAB is how a CAB becomes a bottleneck.',
+              explanation: 'Standard changes are pre-authorized by their template. Sending them to the CAB is how a CAB becomes a bottleneck.',
             },
             {
               id: 'q-cmp-2', type: 'boolean',
@@ -552,7 +552,7 @@ export const COURSES = [
       {
         id: 'mod-cm-approvals',
         title: 'Who has to say yes',
-        summary: 'Spend thresholds, licence implications and the approvals that are policy rather than opinion.',
+        summary: 'Spend thresholds, license implications and the approvals that are policy rather than opinion.',
         lessonIds: [KB.APPROVAL_THRESHOLDS, KB.LICENSE_POLICY],
         quiz: null,
       },
@@ -573,7 +573,7 @@ export const COURSES = [
     id: CRS.CUSTOMER_ONBOARDING,
     title: 'Northwind Storefront: launch in a week',
     summary:
-      'The external academy course every new customer is enrolled in on signature. Built entirely from the help-centre guides — the customer reads them once, in order, with a check at the end.',
+      'The external academy course every new customer is enrolled in on signature. Built entirely from the help-center guides — the customer reads them once, in order, with a check at the end.',
     audience: 'external',
     jobFunction: JF.CUSTOMER,
     status: 'published',
@@ -636,7 +636,7 @@ export const COURSES = [
                 { id: 'o1', label: 'True', correct: false },
                 { id: 'o2', label: 'False', correct: true },
               ],
-              explanation: 'Use the Connect flow. It authorises without either side handling secret keys and can be revoked from either end.',
+              explanation: 'Use the Connect flow. It authorizes without either side handling secret keys and can be revoked from either end.',
             },
             {
               id: 'q-com-2', type: 'single',
@@ -817,7 +817,7 @@ export const CURRICULA = [
     note: null,
     competencies: [
       { id: 'cmp-it-identity', label: 'Resolve any sign-in or MFA problem', detail: 'Including the ones that need an administrative unlock.', courseIds: [CRS.IT_ACCESS] },
-      { id: 'cmp-it-sso', label: 'Explain what is and is not behind SSO', detail: 'And recognise a credential-phishing report on sight.', courseIds: [CRS.IT_ACCESS] },
+      { id: 'cmp-it-sso', label: 'Explain what is and is not behind SSO', detail: 'And recognize a credential-phishing report on sight.', courseIds: [CRS.IT_ACCESS] },
       { id: 'cmp-it-endpoint', label: 'Take a machine from box to enrolled', detail: 'Without producing a day-two ticket.', courseIds: [CRS.IT_ENDPOINTS] },
       { id: 'cmp-it-peripheral', label: 'Diagnose a display or dock fault', detail: 'Cable, dock, refresh rate, driver — in that order.', courseIds: [CRS.IT_ENDPOINTS] },
       { id: 'cmp-it-licence', label: 'Apply the licensing policy', detail: 'Thresholds, reclaim and what needs a security review.', courseIds: [CRS.IT_ENDPOINTS, CRS.CHANGE_MANAGEMENT] },
@@ -840,7 +840,7 @@ export const CURRICULA = [
     certificateName: 'Northwind Certified Storefront Administrator',
     courseIds: [CRS.CUSTOMER_ONBOARDING, CRS.CUSTOMER_ADMIN],
     note:
-      'Every lesson here is a live help-centre article. The academy is a sequence over content the customer could already read — which is exactly why it costs nothing to run.',
+      'Every lesson here is a live help-center article. The academy is a sequence over content the customer could already read — which is exactly why it costs nothing to run.',
     competencies: [
       { id: 'cmp-ca-launch', label: 'Launch a storefront end to end', detail: 'Domain, theme, tax, first test order.', courseIds: [CRS.CUSTOMER_ONBOARDING] },
       { id: 'cmp-ca-catalog', label: 'Import and correct a product catalog', detail: 'Dry run, read the report, revert inside 24 hours.', courseIds: [CRS.CUSTOMER_ONBOARDING] },
