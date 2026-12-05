@@ -279,6 +279,18 @@ for (const c of seed.courses || []) {
 }
 ok('cross-collection references resolve', refProblems.length === 0, refProblems.slice(0, 6).join(' | '));
 
+/**
+ * Whether an identity-provider mapping row may point at `field` (m-users, round three F5):
+ * a built-in person field, or `custom.<key>` naming a field that is defined, not archived,
+ * and placed on `person`. Module scope so the m-users block at the end can test the rule itself.
+ */
+function personMappingTargetOk(state, field, builtIns) {
+  const customKey = String(field || '').startsWith('custom.') ? field.slice(7) : null;
+  if (!customKey) return builtIns.has(field);
+  const def = (state.fieldDefs || []).find(d => d.key === customKey);
+  return !!def && !def.archived && (state.fieldPlacements || []).some(p => p.fieldId === def.id && p.kind === 'person');
+}
+
 /* ------------------------------------------------------------------ *
  * GUARD — a person is a record, and a record says where it came from.
  *
@@ -353,7 +365,7 @@ ok('cross-collection references resolve', refProblems.length === 0, refProblems.
   for (const prov of seed.identityProviders || []) {
     const rows = prov.scim?.mapping || [];
     for (const m of rows) {
-      if (!fieldNames.has(m.field)) providerProblems.push(`${prov.id}: maps onto ${m.field}, which is not a person field`);
+      if (!personMappingTargetOk(seed, m.field, fieldNames)) providerProblems.push(`${prov.id}: maps onto ${m.field}, which is not a person field`);
       if (!['idp', 'relayhq'].includes(m.owner)) providerProblems.push(`${prov.id}: ${m.field} is owned by ${m.owner}`);
     }
     if (new Set(rows.map(m => m.field)).size !== rows.length) providerProblems.push(`${prov.id}: a field is mapped twice`);
