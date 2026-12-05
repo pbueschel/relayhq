@@ -62,7 +62,7 @@ export const QUEUES = [
   {
     id: Q.PROCUREMENT,
     name: 'Procurement',
-    description: 'Hardware and software purchasing, vendor onboarding and licence renewals.',
+    description: 'Hardware and software purchasing, vendor onboarding and license renewals.',
     hue: 'amber',
     isDefault: false,
     audience: 'internal',
@@ -269,7 +269,7 @@ export const RULES = [
   {
     id: 'rule-billing-autolabel',
     name: 'Auto-label billing questions and loop in Finance',
-    description: 'Support keeps the ticket — Finance just needs to see it. Labelling here is what makes the billing deflection report possible. Gated on the requester being a customer: an employee asking for access to the billing console is an IT request, not a billing question, and without that gate this rule stole those tickets.',
+    description: 'Support keeps the ticket — Finance just needs to see it. Labeling here is what makes the billing deflection report possible. Gated on the requester being a customer: an employee asking for access to the billing console is an IT request, not a billing question, and without that gate this rule stole those tickets.',
     enabled: true,
     trigger: 'on_create',
     conditions: {
@@ -318,7 +318,7 @@ export const RULES = [
       { type: 'assign_queue', queueId: Q.ENGINEERING },
       { type: 'add_label', label: 'emergency-change' },
       { type: 'start_approval', policyId: POL.EMERGENCY_CHANGE },
-      { type: 'notify', target: { kind: 'queue', queueId: Q.ENGINEERING }, message: 'Emergency change raised — on-call authorisation required within 2 hours.' },
+      { type: 'notify', target: { kind: 'queue', queueId: Q.ENGINEERING }, message: 'Emergency change raised — on-call authorization required within 2 hours.' },
     ],
   },
   {
@@ -363,7 +363,7 @@ export const RULES = [
   {
     id: 'rule-offboarding-revoke',
     name: 'Offboarding starts the revoke chain',
-    description: 'Fires when People Ops picks the ticket up rather than on submission, so a cancelled resignation does not revoke anybody.',
+    description: 'Fires when People Ops picks the ticket up rather than on submission, so a canceled resignation does not revoke anybody.',
     enabled: true,
     trigger: 'on_status_change',
     conditions: {
@@ -472,7 +472,7 @@ export const APPROVAL_POLICIES = [
       },
       {
         id: 'stg-5000-skip',
-        name: 'Skip-level authorisation',
+        name: 'Skip-level authorization',
         approvers: [{ kind: 'manager_of_manager' }, { kind: 'role', role: 'manager' }],
         rule: 'quorum',
         quorum: 2,
@@ -630,7 +630,7 @@ export const APPROVAL_POLICIES = [
     stages: [
       {
         id: 'stg-emergency-oncall',
-        name: 'On-call authorisation',
+        name: 'On-call authorization',
         approvers: [{ kind: 'queue', queueId: Q.ENGINEERING }, { kind: 'user', userId: USR.EMMA }],
         rule: 'any',
         quorum: 1,
@@ -732,7 +732,7 @@ export const SLA_POLICIES = [
   {
     id: SLA.STARTER,
     name: 'Starter — next business day',
-    description: 'Self-serve tier. The help centre carries most of this plan; the target exists so a Starter ticket cannot be forgotten.',
+    description: 'Self-serve tier. The help center carries most of this plan; the target exists so a Starter ticket cannot be forgotten.',
     appliesTo: { kind: 'plan', plan: 'Starter' },
     firstResponseHours: 8,
     resolutionHours: 72,

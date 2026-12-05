@@ -244,7 +244,7 @@
      "kind": "link",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Schedule — Monday 07:00 CT",
       "Creative Cloud All Apps"
      ],
@@ -300,7 +300,7 @@
      "kind": "page",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts"
+      "License and contract renewal alerts"
      ],
      "clicks": 1,
      "lands_in": "canvas",
@@ -315,7 +315,7 @@
      "kind": "view",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "All workflows"
      ],
      "clicks": 2,
@@ -331,7 +331,7 @@
      "kind": "view",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts"
+      "License and contract renewal alerts"
      ],
      "clicks": 1,
      "lands_in": "canvas",
@@ -346,7 +346,7 @@
      "kind": "record",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Schedule — Monday 07:00 CT"
      ],
      "clicks": 2,
@@ -362,7 +362,7 @@
      "kind": "facet",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "This run"
      ],
      "clicks": 2,
@@ -378,7 +378,7 @@
      "kind": "facet",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Open renewal review"
      ],
      "clicks": 2,
@@ -394,7 +394,7 @@
      "kind": "link",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Open renewal review",
       "Open Procurement"
      ],
@@ -433,7 +433,7 @@
      "start": "#/automations",
      "path": [
       "New hire onboarding",
-      "Enrol in role curriculum",
+      "Enroll in role curriculum",
       "Open Support Foundations"
      ],
      "clicks": 3,
@@ -470,7 +470,7 @@
      "kind": "facet",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Open renewal review"
      ],
      "clicks": 2,
@@ -485,7 +485,7 @@
      "kind": "facet",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Renewal due within 60 days"
      ],
      "clicks": 2,
@@ -515,7 +515,7 @@
      "kind": "edit",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "60 days is the notice period"
      ],
      "clicks": 2,
@@ -530,7 +530,7 @@
      "kind": "view",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "aria:Reset to 100%"
      ],
      "clicks": 2,
@@ -545,7 +545,7 @@
      "kind": "action",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Test workflow"
      ],
      "clicks": 2,
@@ -560,7 +560,7 @@
      "kind": "child",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Test workflow",
       "Open renewal review"
      ],
@@ -576,7 +576,7 @@
      "kind": "action",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Open renewal review",
       "Run from here"
      ],
@@ -593,7 +593,7 @@
      "kind": "action",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Test workflow",
       "Open this run"
      ],
@@ -641,7 +641,7 @@
      "kind": "create",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Add node"
      ],
      "clicks": 2,
@@ -657,7 +657,7 @@
      "kind": "create",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Add node",
       "Send Notification"
      ],
@@ -673,7 +673,7 @@
      "kind": "create",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "aria:Add node after"
      ],
      "clicks": 2,
@@ -738,7 +738,7 @@
      "kind": "action",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Active"
      ],
      "clicks": 2,
@@ -754,7 +754,7 @@
      "kind": "action",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "aria:Workflow actions"
      ],
      "clicks": 2,
@@ -769,7 +769,7 @@
      "kind": "action",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "aria:Workflow actions",
       "Duplicate workflow"
      ],
@@ -785,10 +785,10 @@
      "kind": "action",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "aria:Workflow actions",
       "Delete workflow",
-      "type:Licence and contract renewal alerts",
+      "type:License and contract renewal alerts",
       "Delete workflow"
      ],
      "clicks": 4,
@@ -807,7 +807,7 @@
      "kind": "action",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Open renewal review",
       "Delete"
      ],
@@ -825,7 +825,7 @@
      "kind": "action",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "Open renewal review",
       "Delete",
       "Undo delete"
@@ -844,7 +844,7 @@
      "kind": "action",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "aria:Drag to connect"
      ],
      "clicks": 2,
@@ -862,7 +862,7 @@
      "kind": "action",
      "start": "#/automations",
      "path": [
-      "Licence and contract renewal alerts",
+      "License and contract renewal alerts",
       "<connector line: no text, no label>",
       "aria:Delete connection"
      ],
@@ -882,7 +882,7 @@
      "start": "#/assets",
      "path": [
       "key:Meta+k",
-      "type:Licence and contract renewal alerts",
+      "type:License and contract renewal alerts",
       "key:Enter"
      ],
      "clicks": 0,

@@ -25,12 +25,15 @@ import {
   APPROVER_KINDS, STAGE_RULES, TIMEOUT_ACTIONS,
   resolveApprovers, describeApprover, startApproval, progress,
 } from '@/lib/approvals.js';
-import { runRules } from '@/lib/rules.js';
+import { runRules, notAssignedSentence } from '@/lib/rules.js';
+import { offerable, statusLabel } from '@/lib/people.js';
 import { resolveSlaPolicy } from '@/lib/sla.js';
 import { useMultiCompany } from '@/lib/tenancy.js';
 import { navigate, openCard, closeCard } from '@/lib/router.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
+import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
+import { CommentThread } from '@/components/CommentThread.jsx';
 import { Q, USR, SF, CAT } from '@/store/seed/ids.js';
 
 /**
@@ -190,11 +193,26 @@ function appendAt(group, path, node) {
   return updateAt(group, path, (g) => ({ ...g, rows: [...(g.rows || []), node] }));
 }
 
-/** Keep a stored id selectable even when its source collection has not loaded. */
-function withCurrent(options, value) {
+/**
+ * Keep a stored id selectable even when its source collection has not loaded —
+ * or, given `pool`, when the list offered for a NEW choice leaves it out: a
+ * person who is no longer active stays selectable on the record that already
+ * names them, labelled from the pool ("Devon Okafor (deprovisioned) · …").
+ */
+function withCurrent(options, value, pool = null) {
   if (value == null || value === '' || Array.isArray(value)) return options;
   if (options.some((o) => o.value === value)) return options;
-  return [...options, { value, label: String(value) }];
+  const kept = (pool || []).find((o) => o.value === value);
+  return [...options, kept || { value, label: String(value) }];
+}
+
+/**
+ * A person as a native option. An option cannot hold a component, so a person
+ * who is not active carries the status in the label's own words (W17.2).
+ */
+function personOption(p) {
+  const status = statusLabel(p);
+  return { value: p.id, label: `${p.name}${status ? ` (${status.toLowerCase()})` : ''} · ${p.title}` };
 }
 
 function labelIn(options, value, fallback = '—') {
@@ -306,7 +324,10 @@ function useRulesData() {
     subforms: subforms.map((s) => ({ value: s.id, label: s.name })),
     catalogItems: flattenCatalogItems(catalog).map((n) => ({ value: n.id, label: n.name })),
     departments: uniq(directory.map((p) => p.department)).sort().map((d) => ({ value: d, label: d })),
-    people: directory.map((p) => ({ value: p.id, label: `${p.name} · ${p.title}` })),
+    /* Offered for a new choice: active people only. `everyone` is the pool a
+     * stored choice is labelled from (withCurrent's third argument). */
+    people: offerable(directory).map(personOption),
+    everyone: directory.map(personOption),
     policies: policies.map((p) => ({ value: p.id, label: p.name })),
     automations: automations.map((a) => ({ value: a.id, label: a.name })),
     roles: uniq(directory.map((p) => p.role)).map((r) => ({ value: r, label: r })),
@@ -503,6 +524,7 @@ function PersonChip({ id, directory, accent = 'violet', icon = User, lead, title
   return (
     <Chip accent={accent} icon={icon} title={title}>
       {lead}<PersonLink id={id} name={personName(directory, id)} />
+      <PersonStatusMark id={id} className="ml-1" />
     </Chip>
   );
 }
@@ -875,13 +897,16 @@ export function QueueCard({ id, onClose }) {
 
   const { directory, queues, rules, policies, subforms } = data;
 
+  /* Offered as a NEW member: active people only. A member who has since left
+   * stays in the grid, ticked, so they can be taken off (W17.2). */
+  const memberIds = queue?.memberIds;
   const people = useMemo(() => {
     const needle = memberSearch.trim().toLowerCase();
-    return directory
+    return offerable(directory, memberIds || [])
       .filter((p) => !needle || `${p.name} ${p.title} ${p.department}`.toLowerCase().includes(needle))
       .slice()
       .sort((x, y) => `${x.department || ''} ${x.name}`.localeCompare(`${y.department || ''} ${y.name}`));
-  }, [directory, memberSearch]);
+  }, [directory, memberSearch, memberIds]);
 
   if (gone) return null;
   if (!queue) return <CardMissing kind="queue" id={id} />;
@@ -986,7 +1011,7 @@ export function QueueCard({ id, onClose }) {
                 options={AUDIENCE_TILES}
               />
             </Field>
-            <Field label="Colour">
+            <Field label="Color">
               <HuePicker value={hue} onChange={(next) => patch({ hue: next })} />
             </Field>
           </div>
@@ -1054,7 +1079,7 @@ export function QueueCard({ id, onClose }) {
         label="Who picks it up"
         note={plural(members.length, 'member')}
         action={<SearchInput value={memberSearch} onChange={setMemberSearch} placeholder="Find people…" width="w-44" accent={hue} />}
-        last
+        last={isNew}
       >
         {members.length === 0 ? (
           <Banner accent="amber" icon={AlertTriangle}>
@@ -1066,7 +1091,7 @@ export function QueueCard({ id, onClose }) {
              checkbox's own label, and pressing it ticks the box. */
           <PeopleChips ids={members} directory={directory} max={members.length} accent={hue} />
         )}
-        <div className="grid sm:grid-cols-2 gap-1.5">
+        <div className="grid sm:grid-cols-2 gap-1.5" data-queue-member-picker>
           {people.map((p) => (
             <div key={p.id} className={cx('flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg border',
               members.includes(p.id) ? cx(c.soft, c.border) : cx(t.bgCard, t.borderLight))}>
@@ -1079,6 +1104,7 @@ export function QueueCard({ id, onClose }) {
                 onChange={() => toggleMember(p.id)}
                 accent={hue}
               />
+              <PersonStatusMark person={p} />
             </div>
           ))}
         </div>
@@ -1086,6 +1112,13 @@ export function QueueCard({ id, onClose }) {
           <p className={cx('text-sm text-center py-3', t.textMuted)}>Nobody matches “{memberSearch}”.</p>
         )}
       </CardBlock>
+
+      {/* ---------- COMMENTS — last in the scroll (W17.9) ---------- */}
+      {!isNew && (
+        <CardBlock label="Comments" last>
+          <CommentThread kind="queue" id={queue.id} accent={hue} />
+        </CardBlock>
+      )}
     </Modal>
   );
 }
@@ -1675,7 +1708,7 @@ export function RuleCard({ id, onClose }) {
       </CardBlock>
 
       {/* ---------- 4 · TEST ---------- */}
-      <CardBlock label="Test" note="Runs this rule against a sample record" last>
+      <CardBlock label="Test" note="Runs this rule against a sample record" last={isNew}>
         <RuleTester
           rules={testRules}
           data={data}
@@ -1686,6 +1719,13 @@ export function RuleCard({ id, onClose }) {
           single
         />
       </CardBlock>
+
+      {/* ---------- COMMENTS — last in the scroll (W17.9) ---------- */}
+      {!isNew && (
+        <CardBlock label="Comments" last>
+          <CommentThread kind="rule" id={rule.id} accent="rose" />
+        </CardBlock>
+      )}
     </Modal>
   );
 }
@@ -2076,7 +2116,7 @@ function ActionConfig({ action, onChange, data }) {
           <div className="min-w-[14rem] flex-1">
             <Select accent="violet" aria-label="Person to assign" value={action.userId || ''} placeholder="Choose a person…"
               onChange={(e) => onChange({ userId: e.target.value })}
-              options={withCurrent(options.people, action.userId)} />
+              options={withCurrent(options.people, action.userId, options.everyone)} />
           </div>
           {action.userId && (
             <>
@@ -2120,7 +2160,7 @@ function ActionConfig({ action, onChange, data }) {
                 <div className="min-w-[12rem] flex-1">
                   <Select accent="amber" aria-label="Person to notify" value={action.target.userId || ''} placeholder="Choose a person…"
                     onChange={(e) => onChange({ target: { kind: 'user', userId: e.target.value } })}
-                    options={withCurrent(options.people, action.target.userId)} />
+                    options={withCurrent(options.people, action.target.userId, options.everyone)} />
                 </div>
                 <PersonChip id={action.target.userId} directory={directory} accent="amber" />
               </>
@@ -2158,7 +2198,7 @@ function ActionConfig({ action, onChange, data }) {
           <div className="min-w-[12rem] flex-1">
             <Select accent="teal" aria-label="Task assignee" value={action.assigneeId || ''} placeholder="Unassigned"
               onChange={(e) => onChange({ assigneeId: e.target.value })}
-              options={withCurrent(options.people, action.assigneeId)} />
+              options={withCurrent(options.people, action.assigneeId, options.everyone)} />
           </div>
           <PersonChip id={action.assigneeId} directory={directory} accent="teal" />
         </div>
@@ -2210,7 +2250,7 @@ const SAMPLE_PRESETS = [
   {
     id: 'software-spend',
     label: 'Design software request — Sarah Johnson',
-    hint: '$1,450 of Adobe licences, internal, Marketing',
+    hint: '$1,450 of Adobe licenses, internal, Marketing',
     ctx: {
       requesterId: USR.SARAH,
       ticket: {
@@ -2365,9 +2405,12 @@ function RuleTester({ rules, data, sample, onSample, event, onEvent, single, dor
    * below the fold of the very screen you pressed the button on. */
   const [showSample, setShowSample] = useState(false);
 
+  /* The live directory goes in with the sample, so the tester skips a person
+   * who is no longer active exactly as a real rule pass does (W17.3). */
+  const directory = data.directory;
   const { results, outcome } = useMemo(
-    () => runRules(rules, sample, event),
-    [rules, sample, event],
+    () => runRules(rules, { ...sample, directory }, event),
+    [rules, sample, event, directory],
   );
 
   const fired = results.filter((r) => r.state === 'fired');
@@ -2510,7 +2553,8 @@ function SampleEditor({ sample, onChange, data }) {
       <div className="max-w-xs">
         <Field label="Requester">
           <Select accent="emerald" aria-label="Requester" value={sample.requesterId || ''} placeholder="Nobody"
-            onChange={(e) => set('requesterId', e.target.value)} options={options.people} />
+            onChange={(e) => set('requesterId', e.target.value)}
+            options={withCurrent(options.people, sample.requesterId, options.everyone)} />
         </Field>
       </div>
     </div>
@@ -2685,10 +2729,27 @@ function OutcomePanel({ outcome, data, fired, rules, linkRules }) {
             ? <div className="flex items-center gap-1.5">
                 <Avatar name={personName(directory, outcome.assigneeId.value)} size="sm" />
                 <PersonLink id={outcome.assigneeId.value} name={personName(directory, outcome.assigneeId.value)} className="text-xs" />
+                <PersonStatusMark id={outcome.assigneeId.value} />
               </div>
             : <span className={cx('text-xs', t.textMuted)}>Unassigned — picked up from the queue</span>}
         </OutcomeCell>
       </div>
+
+      {/* Who a rule named but was not given the work, because they have left —
+          the engine's own words, as the record's timeline will carry them. */}
+      {(outcome.notAssigned || []).length > 0 && (
+        <Banner accent="amber" icon={AlertTriangle}
+          title={outcome.notAssigned.length === 1 ? 'One person was not assigned' : `${outcome.notAssigned.length} people were not assigned`}>
+          <ul className="space-y-1" data-not-assigned>
+            {outcome.notAssigned.map((x, i) => (
+              <li key={i} className="flex items-center gap-1.5 flex-wrap">
+                <span>{notAssignedSentence(x)}</span>
+                <PersonStatusMark id={x.personId} />
+              </li>
+            ))}
+          </ul>
+        </Banner>
+      )}
 
       <div className="space-y-2">
         <OutcomeList label="Labels" icon={Tag} accent="teal"
@@ -2713,7 +2774,7 @@ function OutcomePanel({ outcome, data, fired, rules, linkRules }) {
           items={outcome.notifications.map((n) => ({
             text: describeNotifyTarget(n.target, data),
             node: n.target?.kind === 'user' && n.target.userId
-              ? <PersonLink id={n.target.userId} name={personName(directory, n.target.userId)} />
+              ? <><PersonLink id={n.target.userId} name={personName(directory, n.target.userId)} /><PersonStatusMark id={n.target.userId} className="ml-1" /></>
               : null,
             by: n.by,
             kind: n.target?.kind === 'queue' && hasQueue(n.target.queueId) ? 'queue' : null,
@@ -2905,7 +2966,7 @@ function newStage() {
 }
 
 const REJECT_TILES = [
-  { value: 'stop', label: 'Stop the request', icon: Ban, accent: 'red', hint: 'The usual behaviour' },
+  { value: 'stop', label: 'Stop the request', icon: Ban, accent: 'red', hint: 'The usual behavior' },
   { value: 'continue', label: 'Continue anyway', icon: SkipForward, accent: 'gray', hint: 'Advisory approvers' },
 ];
 
@@ -3093,7 +3154,7 @@ export function PolicyCard({ id, onClose }) {
       </CardBlock>
 
       {/* ---------- 4 · TEST ---------- */}
-      <CardBlock label="Test" note="who this policy would ask" last={running.length === 0}>
+      <CardBlock label="Test" note="who this policy would ask" last={isNew}>
         <PolicyPreview policy={policy} data={data} />
       </CardBlock>
 
@@ -3101,7 +3162,7 @@ export function PolicyCard({ id, onClose }) {
           The approvals this policy has in flight. Each froze the stages it was
           raised with, so editing the policy above does not move them. */}
       {running.length > 0 && (
-        <CardBlock label="Running now" note={plural(running.length, 'approval')} last>
+        <CardBlock label="Running now" note={plural(running.length, 'approval')}>
           <div className={DENSITY.rowGap}>
             {running.map((ap) => {
               const at = progress(ap);
@@ -3118,6 +3179,13 @@ export function PolicyCard({ id, onClose }) {
               );
             })}
           </div>
+        </CardBlock>
+      )}
+
+      {/* ---------- COMMENTS — last in the scroll (W17.9) ---------- */}
+      {!isNew && (
+        <CardBlock label="Comments" last>
+          <CommentThread kind="policy" id={policy.id} accent="amber" />
         </CardBlock>
       )}
     </Modal>
@@ -3240,7 +3308,7 @@ function ApproverSpecEditor({ spec, data, onChange, onRemove }) {
         <div className="min-w-[12rem] flex-1">
           <Select accent="violet" aria-label="Approver" value={spec.userId || ''} placeholder="Choose a person…"
             onChange={(e) => onChange({ kind: 'user', userId: e.target.value })}
-            options={withCurrent(options.people, spec.userId)} />
+            options={withCurrent(options.people, spec.userId, options.everyone)} />
         </div>
       )}
       {spec?.kind === 'queue' && (
@@ -3311,18 +3379,19 @@ function PolicyPreview({ policy, data }) {
       <div className="grid sm:grid-cols-2 gap-3">
         <Field label="Preview as requester">
           <Select accent="emerald" aria-label="Preview as requester" value={requesterId} onChange={(e) => setRequesterId(e.target.value)}
-            options={data.options.people} />
+            options={withCurrent(data.options.people, requesterId, data.options.everyone)} />
         </Field>
         <div className={cx('rounded-lg border p-2.5 flex items-center gap-2.5', t.bgCard, t.borderLight)}>
           {requester && <Avatar name={requester.name} size="lg" />}
           <div className="min-w-0">
             <p className={cx('text-sm font-medium truncate', t.text)}>
               <PersonLink id={requesterId} name={requester?.name || 'Unknown'} />
+              <PersonStatusMark id={requesterId} className="ml-1.5" />
             </p>
             <p className={cx('text-xs truncate', t.textMuted)}>
               {requester?.title} · {requester?.department} · manager:{' '}
               {requester?.managerId
-                ? <PersonLink id={requester.managerId} name={nameOf(requester.managerId)} className="text-xs" />
+                ? <><PersonLink id={requester.managerId} name={nameOf(requester.managerId)} className="text-xs" /><PersonStatusMark id={requester.managerId} className="ml-1" /></>
                 : 'none on record'}
             </p>
           </div>
@@ -3365,12 +3434,22 @@ function PolicyPreview({ policy, data }) {
               )}
             </div>
 
+            {/* A person the stage names who is no longer active is left out of
+                it, and the preview says so in the approval card's words (W17.3). */}
+            {(stage.skipped || []).map((x) => (
+              <p key={x.personId} className={cx('text-xs flex items-center gap-1.5 flex-wrap', t.textSecondary)}>
+                <SkipForward size={ICON.sm} className={t.textMuted} />
+                <PersonLink id={x.personId} name={nameOf(x.personId)} className="text-xs font-medium" /> was skipped:{' '}
+                {statusLabel(directory.find((p) => p.id === x.personId) || { status: x.status }).toLowerCase() || 'not active'}
+              </p>
+            ))}
+
             {stage.onTimeout === 'escalate' && stage.escalateTo && (
               <p className={cx('text-xs flex items-center gap-1.5', t.textSecondary)}>
                 <CornerDownRight size={ICON.sm} className={t.textMuted} />
                 After {stage.dueInHours}h, adds{' '}
                 {stage.escalateTo.kind === 'user' && stage.escalateTo.userId
-                  ? <PersonLink id={stage.escalateTo.userId} name={nameOf(stage.escalateTo.userId)} className="text-xs" />
+                  ? <><PersonLink id={stage.escalateTo.userId} name={nameOf(stage.escalateTo.userId)} className="text-xs" /><PersonStatusMark id={stage.escalateTo.userId} className="ml-1" /></>
                   : describeApprover(stage.escalateTo, { directory, queues })}
                 {resolveApprovers(stage.escalateTo, ctx).length === 0 && (
                   <span className={cx('font-medium', t.text)}> — which also resolves to nobody</span>
@@ -3741,11 +3820,17 @@ export function SlaCard({ id, onClose }) {
           note={measured.length
             ? `${plural(open.length, 'open ticket')} · ${measured.length - open.length} resolved or closed`
             : null}
-          last
         >
           {open.length > 0
             ? <TicketRows tickets={open} max={6} />
             : <p className={cx('text-sm', t.textMuted)}>No open ticket is being measured against this policy.</p>}
+        </CardBlock>
+      )}
+
+      {/* ---------- COMMENTS — last in the scroll (W17.9) ---------- */}
+      {!isNew && (
+        <CardBlock label="Comments" last>
+          <CommentThread kind="sla" id={sla.id} accent={accent} />
         </CardBlock>
       )}
     </Modal>
