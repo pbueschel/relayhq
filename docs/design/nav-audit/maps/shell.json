@@ -631,7 +631,7 @@
     },
     {
       "id": "shell.search.broken.form", "module": "shell", "name": "BROKEN — search to a portal form lands on the list, no editor", "kind": "record",
-      "start": "#/workspace", "path": ["aria:Global search", "type:Employee Help Center", "key:Enter"], "clicks": 1, "lands_in": "other-module",
+      "start": "#/workspace", "path": ["aria:Global search", "type:Employee Help Centre", "key:Enter"], "clicks": 1, "lands_in": "other-module",
       "expect_text": "New form", "requires": ["typing", "keyboard"], "probe": true,
       "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, editorOpen: document.body.innerText.includes('Headline visitors see') })",
       "evidence": "src/lib/search.js:103; src/views/Forms.jsx:247-252, :381, :663", "notes": "Expected hash #/forms/form-employee-help, dialogs 0, editorOpen false. No URL opens a portal form."
