@@ -57,3 +57,56 @@ give each `"hold_ms": 120`.
 - **remove** — then `Remove` → `Remove comment`; `expect_card_text` `"removed by alex rivera"`.
 - **history** — save twice, press `2 versions`; `expect_card_text` the FIRST wording in curly
   quotes (`"“Restart the sync agent.”"`) — the quotes make it strict. Use a note that starts empty.
+
+# Custom fields on a card (W17.12)
+
+Written by `r3-fields`, 2026-12-05. Worked example: `ChangeCard` in `src/views/Changes.jsx`
+(search `ChangeFields`). Carrying kinds this round: `ticket`, `change`, `asset` (unit), `license`
+(a software asset — the `asset` card, read as `license`), `contract`, `task`, `person`, `company`.
+
+## 1. Make your sections file true
+
+`src/config/sections/<module>.js` exports `SECTIONS = { kind: [{ id, label, fields: [{ label, editable }] }] }`
+— the card's sections in on-screen order, the built-in fields in each, `editable: true` when a
+person can change it on the card. `r3-fields` drafted it by reading your card; correct it. Configuration
+shows it as "What people can edit", and a section `id` is where a field is placed. Never rename an id a
+placement uses (smoke: every placement's section exists).
+
+## 2. A slot in every section of every carrying card
+
+```js
+import { CustomFieldSlot, useCanClose } from '@/components/CustomFieldSlot.jsx';
+import { missingSentence } from '@/lib/fields.js';
+```
+```jsx
+<CustomFieldSlot kind="asset" record={asset} sectionId="facts" accent={HUE}
+  onChange={(patch) => patchIn('assets', asset.id, patch)} editing={editing} />
+```
+Last thing inside the section, after the built-in facts. `onChange(patch)` gets `{ custom }`; write it
+like any property. Omit `onChange` where the record is read-only (a Read grant, the portal). Pass the
+section's `editing` switch if it has one; omit it otherwise and the slot offers "Fill in N empty custom
+fields". `bare` renders cells only, to sit inside your own facts grid. Required + empty always shows
+"Required". `asset` works for both units and licenses — the slot reads `record.kind`.
+
+## 3. canClose wherever the record is closed or resolved
+
+```jsx
+const closeCheck = useCanClose('ticket', ticket);                 // { ok, missing: ['Cost center'] }
+// disable Close / Resolve while !closeCheck.ok, and say missingSentence(closeCheck.missing)
+```
+Pure form: `canClose(kind, record, { state, portal })` from `@/lib/fields.js`. Pass `{ portal: true }`
+on the portal — a requester is never stopped. Rules and automations do not call it.
+
+## 4. Prove it — one path
+
+Edit a seeded value on one of your cards: `select:` the new choice (a select counts two clicks), press
+"Done with custom fields" or leave edit mode, and `expect_card_text` the value — it shows as text only
+once stored. Seeded: Cost center (people › who-they-are, tickets › requester, units › facts), Business
+criticality (units, licenses, agreements › facts), Customer tier (companies › who-they-are, tickets ›
+requester). Add `eval` reading `record.custom` from `relayhq.demo.v1`.
+
+## 5. American spelling (W17.13)
+
+Smoke prints every British spelling in your strings and JSX text with `file:line`. Fix your files' text
+(never store keys, ids or props), then add each cleaned file to `AMERICAN_ENFORCED` at the top of the
+guard in `test/smoke.js`. That list only grows.
