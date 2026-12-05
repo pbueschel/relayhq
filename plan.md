@@ -670,10 +670,23 @@ Needs something shown to Phil, or an answer, before it can be briefed:
   **AC:** a dated synthesis in `docs/research/` first (a major feature); then its design choices on
   the same options page as W17.7 — what a field definition is, which records can carry one, where
   it shows on a card, how an identity-provider attribute maps to one; Phil picks; then build items.
-- [ ] W17.9 — **Notes and comments are two things** (N2) — **AC:** not written until Phil answers
-  two questions asked 2026-12-04: (1) his scoping sentences conflict — does a ticket get comments
-  only, and every other record both? (2) who may delete a comment — the lead proposed an
-  Administrator role and a "removed by" marker.
+- [ ] W17.9 — **Notes and comments are two things** (N2) — scope answered by Phil 2026-12-04:
+  *"Tickets get Notes only as currently configured, with the option to do public and private notes,
+  everything else gets both."* **AC:** (a) a ticket's thread is **unchanged** — its public replies
+  and internal notes are its notes, public or private, and it gets no comment thread; (b) every
+  other record card gets a **comment thread**: a comment is signed and dated, cannot be edited once
+  posted, and can be deleted only by a permitted person, leaving "removed by <name>, <when>" in its
+  place; (c) every other record card gets **notes that keep their history**: the fields that
+  already wait for Save (`NoteField`: task notes, project description, a change's planning
+  documents and review notes, a problem's symptom, root cause and workaround, a curriculum's note,
+  a person's notes) record each saved version with who and when, and an earlier version can be
+  read; the four read-only asset notes (unit, licence, site, agreement) become such notes; (d) one
+  shared comments block and one shared history view, in `src/components/` or `src/ds/`, used by
+  every card — no per-module copy; (e) replay paths post a comment, fail to edit it, and read a
+  note's earlier version, in at least one module per nav group.
+  **Still open — who may delete a comment.** The lead's proposal, used as the build default unless
+  Phil says otherwise: a new Administrator role (Requester and Agent are the only roles today),
+  held by the signed-in demo user.
 - [ ] W17.10 — **Phil's UI change list** — arriving in chat; each item is written here as
   `W17.10.n` with its acceptance check as it arrives.
 

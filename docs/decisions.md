@@ -1191,3 +1191,18 @@ quoted as written.
 - **H1 done:** an Opus agent removed the fourteen worktrees and local `p3/` branches (all clean,
   all ancestors of `main`, nothing forced, no remote touched). The lead read its command log and
   the repo state: `main` is the only worktree, `~/Developer/relayhq-wt` no longer exists.
+
+## 2026-12-04 — Notes and comments: a ticket keeps its notes as they are; everything else gets both
+
+- **Decided (Phil), answering the lead's question on his N2 note:** *"Tickets get Notes only as
+  currently configured, with the option to do public and private notes, everything else gets
+  both."*
+- **Read by the lead as:** a ticket's thread does not change — its public replies and internal
+  notes are its notes — and a ticket gets no separate comment thread. Every other record gets a
+  comment thread (signed, dated, not editable, deletable only with permission) and notes (editable,
+  with version history), per his N2 note of the same date.
+- **Read by the lead, not said by Phil:** the fields that already wait for Save become the "notes
+  with history"; the four read-only asset notes become editable notes of the same kind. Written as
+  W17.9's acceptance criteria so he can correct it there.
+- **Open:** who may delete a comment. Proposed: a new Administrator role. Used as the build
+  default until he answers.
