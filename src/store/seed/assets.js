@@ -28,7 +28,7 @@
  * warranty, renewal and compliance screens all have real findings.
  */
 
-import { LOC, USR, CAT, MDL, LIC, CTR_SOLD, ORG } from './ids.js';
+import { LOC, USR, CAT, MDL, LIC, CTR_SOLD, ORG, Q } from './ids.js';
 
 /* Region nodes are location-internal — nothing outside this domain references
  * them, so they are not in ids.js. The sites themselves always use LOC ids. */
@@ -51,7 +51,12 @@ const CTR = {
   APPLECARE:    'ctr-applecare',
   VERIZON:      'ctr-verizon',
   COLO:         'ctr-colo-elk-grove',
+  APPLE_ABE:    'ctr-apple-business-essentials',
 };
+
+/* The one license nothing outside this file names: it belongs to the agreement
+ * that has already ended (below), so it is local, like the contract ids. */
+const LIC_APPLE_ABE = 'lic-apple-business-essentials';
 
 /* Catalog links. Every asset points at the catalog nodes a support request for
  * it would start from, so a ticket traces back to the physical or licensed
@@ -125,67 +130,67 @@ export const LOCATIONS = [
 export const ASSET_MODELS = [
   {
     id: MDL.MBP14, manufacturer: 'Apple', name: 'MacBook Pro 14" (M3 Pro)',
-    category: 'laptop', managedById: USR.EMMA, eol: '2028-06-30',
+    category: 'laptop', managedById: USR.EMMA, supportQueueId: Q.IT, eol: '2028-06-30',
     defaults: { vendor: 'CDW', cost: 2399, warrantyMonths: 36, refreshYears: 3 },
     notes: 'Standard issue for engineering, design and leadership.',
   },
   {
     id: MDL.MBP16, manufacturer: 'Apple', name: 'MacBook Pro 16" (M3 Max)',
-    category: 'laptop', managedById: USR.EMMA, eol: '2028-06-30',
+    category: 'laptop', managedById: USR.EMMA, supportQueueId: Q.IT, eol: '2028-06-30',
     defaults: { vendor: 'CDW', cost: 3499, warrantyMonths: 36, refreshYears: 3 },
     notes: 'Exception build — requires a manager approval on the request form.',
   },
   {
     id: MDL.LAT7440, manufacturer: 'Dell', name: 'Latitude 7440',
-    category: 'laptop', managedById: USR.EMMA, eol: '2027-12-31',
+    category: 'laptop', managedById: USR.EMMA, supportQueueId: Q.IT, eol: '2027-12-31',
     defaults: { vendor: 'Dell Technologies', cost: 1749, warrantyMonths: 36, refreshYears: 4 },
     notes: 'Standard Windows build. Covered by Dell ProSupport Plus.',
   },
   {
     id: MDL.X1C11, manufacturer: 'Lenovo', name: 'ThinkPad X1 Carbon Gen 11',
-    category: 'laptop', managedById: USR.EMMA, eol: '2027-06-30',
+    category: 'laptop', managedById: USR.EMMA, supportQueueId: Q.IT, eol: '2027-06-30',
     defaults: { vendor: 'Insight', cost: 1899, warrantyMonths: 36, refreshYears: 4 },
     notes: 'Legacy standard — being phased out in favor of the Latitude.',
   },
   {
     id: MDL.IPHONE15, manufacturer: 'Apple', name: 'iPhone 15 Pro (256GB)',
-    category: 'phone', managedById: USR.EMMA, eol: '2029-09-30',
+    category: 'phone', managedById: USR.EMMA, supportQueueId: Q.IT, eol: '2029-09-30',
     defaults: { vendor: 'Verizon Business', cost: 1099, warrantyMonths: 18, refreshYears: 3 },
     notes: 'Issued to on-call, field sales and leadership only.',
   },
   {
     id: MDL.U2723, manufacturer: 'Dell', name: 'UltraSharp U2723QE 27"',
-    category: 'monitor', managedById: USR.EMMA, eol: '2030-01-01',
+    category: 'monitor', managedById: USR.EMMA, supportQueueId: Q.IT, eol: '2030-01-01',
     defaults: { vendor: 'Dell Technologies', cost: 579, warrantyMonths: 36, refreshYears: 6 },
     notes: 'One per desk; hot-desk banks get two.',
   },
   {
     id: MDL.C9300, manufacturer: 'Cisco', name: 'Catalyst 9300-24T',
-    category: 'network', managedById: USR.PRIYA, eol: '2031-04-30',
+    category: 'network', managedById: USR.PRIYA, supportQueueId: Q.IT, eol: '2031-04-30',
     defaults: { vendor: 'Presidio', cost: 6850, warrantyMonths: 44, refreshYears: 7 },
     notes: 'Top-of-rack switching in Elk Grove. SmartNet covered.',
   },
   {
     id: MDL.MR46, manufacturer: 'Cisco Meraki', name: 'MR46 Access Point',
-    category: 'network', managedById: USR.PRIYA, eol: '2030-09-30',
+    category: 'network', managedById: USR.PRIYA, supportQueueId: Q.IT, eol: '2030-09-30',
     defaults: { vendor: 'Presidio', cost: 1299, warrantyMonths: 36, refreshYears: 6 },
     notes: 'Site wireless. License is bundled with the hardware term.',
   },
   {
     id: MDL.M479, manufacturer: 'HP', name: 'Color LaserJet Pro M479fdw',
-    category: 'printer', managedById: USR.LINDA, eol: '2029-12-31',
+    category: 'printer', managedById: USR.LINDA, supportQueueId: Q.FACILITIES, eol: '2029-12-31',
     defaults: { vendor: 'CDW', cost: 749, warrantyMonths: 12, refreshYears: 5 },
     notes: 'Facilities owns print. IT owns the driver package only.',
   },
   {
     id: MDL.R650, manufacturer: 'Dell', name: 'PowerEdge R650',
-    category: 'server', managedById: USR.PRIYA, eol: '2030-06-30',
+    category: 'server', managedById: USR.PRIYA, supportQueueId: Q.IT, eol: '2030-06-30',
     defaults: { vendor: 'Dell Technologies', cost: 12400, warrantyMonths: 36, refreshYears: 5 },
     notes: 'vSphere hosts. Two CPU sockets each — license position tracks sockets.',
   },
   {
     id: MDL.IPAD, manufacturer: 'Apple', name: 'iPad Air 11" (M2)',
-    category: 'tablet', managedById: USR.EMMA, eol: '2029-06-30',
+    category: 'tablet', managedById: USR.EMMA, supportQueueId: Q.IT, eol: '2029-06-30',
     defaults: { vendor: 'CDW', cost: 799, warrantyMonths: 24, refreshYears: 4 },
     notes: 'Shared devices — receiving scanner, facilities walkthroughs.',
   },
@@ -211,6 +216,9 @@ function hw(o) {
     assignedToId: null,
     locationId: null,
     managedById: null,
+    /* The support group (W17.11, R2 A): a unit uses its model's unless it
+     * names its own, the same way the responsible person works. */
+    supportQueueId: null,
     notes: '',
     catalogItemIds: CI_DEVICE,
     contractId: null,
@@ -259,6 +267,9 @@ function sw(o) {
     costPerSeat: null,
     contractId: null,
     managedById: USR.JAMES,
+    /* The support group responsible for the application (W17.11, R2 A).
+     * Filled from the request form that provisions it where there is one. */
+    supportQueueId: null,
     catalogItemIds: CI_SOFTWARE,
     allocations: [],
     notes: '',
@@ -675,7 +686,7 @@ const HARDWARE = [
     id: 'ast-tb-0009', assetTag: 'NW-TB-0009', serial: 'DMPX1K2L3M', modelId: MDL.IPAD,
     status: 'deployed', assignmentType: 'location', assignedToId: null, locationId: LOC.WAREHOUSE,
     purchaseDate: '2024-11-05', cost: 799, vendor: 'CDW', warrantyExpires: '2026-11-05',
-    poNumber: 'PO-2024-0888', managedById: USR.JAMES,
+    poNumber: 'PO-2024-0888', contractId: CTR.APPLE_ABE, managedById: USR.JAMES,
     notes: 'Shared — receiving station scanner. Kiosk mode, no personal sign-in.',
     history: [
       hev('2024-11-12', 'received', USR.JAMES, 'location', LOC.WAREHOUSE, 'Received and enrolled in kiosk mode.'),
@@ -686,7 +697,7 @@ const HARDWARE = [
     id: 'ast-tb-0012', assetTag: 'NW-TB-0012', serial: 'DMPX9Z8Y7X', modelId: MDL.IPAD,
     status: 'deployed', assignmentType: 'person', assignedToId: USR.LINDA, locationId: LOC.CHI,
     purchaseDate: '2025-06-18', cost: 799, vendor: 'CDW', warrantyExpires: '2027-06-18',
-    poNumber: 'PO-2025-0312',
+    poNumber: 'PO-2025-0312', contractId: CTR.APPLE_ABE,
     notes: 'Facilities walkthrough checklists.',
     history: [
       hev('2025-06-25', 'received', USR.JAMES, 'location', LOC.WAREHOUSE, 'Received and enrolled.'),
@@ -851,7 +862,7 @@ const SOFTWARE = [
     id: LIC.MS365_E3, vendor: 'Microsoft', product: 'Microsoft 365 E3', version: '2026 CSP',
     contractType: 'subscription', licenseModel: 'per_seat',
     seatsOwned: 180, costPerSeat: 396, renewalDate: '2027-01-31', contractId: CTR.MSFT_EA,
-    managedById: USR.JAMES,
+    managedById: USR.JAMES, supportQueueId: Q.IT,
     notes: 'Company-wide productivity baseline. True-up runs each January with the EA anniversary.',
     allocations: [
       alloc('location', LOC.CHI, 68, '2024-02-01', 'Chicago HQ headcount'),
@@ -864,7 +875,7 @@ const SOFTWARE = [
     id: LIC.FIGMA, vendor: 'Figma', product: 'Figma Organization', version: 'Org plan',
     contractType: 'subscription', licenseModel: 'per_seat',
     seatsOwned: 25, costPerSeat: 540, renewalDate: '2026-11-30', contractId: null,
-    managedById: USR.MIKE,
+    managedById: USR.MIKE, supportQueueId: Q.PROCUREMENT,
     notes: 'Bought on a design-team card and never papered. Seats were added ad hoc through 2026.',
     allocations: [
       alloc('person', USR.MIKE, 1, '2024-01-15', 'Design lead'),
@@ -881,7 +892,7 @@ const SOFTWARE = [
     id: LIC.ADOBE_CC, vendor: 'Adobe', product: 'Creative Cloud All Apps', version: '2026',
     contractType: 'subscription', licenseModel: 'per_seat',
     seatsOwned: 12, costPerSeat: 720, renewalDate: '2026-10-09', contractId: CTR.ADOBE_VIP,
-    managedById: USR.MIKE,
+    managedById: USR.MIKE, supportQueueId: Q.PROCUREMENT,
     notes: 'Auto-renews 9 Oct. Deployment already exceeds the entitlement — fix before renewal or buy up.',
     allocations: [
       alloc('person', USR.MIKE, 1, '2023-10-10', 'Design lead'),
@@ -922,7 +933,7 @@ const SOFTWARE = [
   sw({
     id: LIC.SLACK, vendor: 'Salesforce', product: 'Slack Business+', version: 'Business+',
     contractType: 'subscription', licenseModel: 'per_seat',
-    seatsOwned: 190, costPerSeat: 180, renewalDate: '2027-05-31', contractId: CTR.SLACK,
+    seatsOwned: 200, costPerSeat: 180, renewalDate: '2026-05-31', contractId: CTR.SLACK,
     managedById: USR.JAMES,
     notes: 'Company-wide messaging. Seat count tracks headcount closely.',
     allocations: [
@@ -963,7 +974,7 @@ const SOFTWARE = [
     id: LIC.VMWARE, vendor: 'Broadcom', product: 'VMware vSphere Standard', version: '8.0 U3',
     contractType: 'perpetual', licenseModel: 'per_device',
     seatsOwned: 16, costPerSeat: 1394, renewalDate: '2027-09-28', contractId: CTR.VMWARE,
-    managedById: USR.PRIYA,
+    managedById: USR.PRIYA, supportQueueId: Q.IT,
     notes: 'Perpetual licenses, support renewed annually. Counted per CPU socket — 8 hosts × 2 sockets.',
     allocations: [
       alloc('location', LOC.DC1, 16, '2022-08-01', 'Cage 14B — CPU sockets across the vSphere cluster'),
@@ -1028,7 +1039,7 @@ const SOFTWARE = [
     id: LIC.DUO, vendor: 'Cisco', product: 'Duo Advantage', version: 'Advantage',
     contractType: 'subscription', licenseModel: 'site',
     seatsOwned: null, costPerSeat: null, annualValue: 18400, renewalDate: '2027-05-15', contractId: null,
-    managedById: USR.EMMA,
+    managedById: USR.EMMA, supportQueueId: Q.IT,
     notes: 'Site license — every identity is covered, so there is no seat position to manage. Allocations below are for visibility only.',
     allocations: [
       alloc('location', LOC.CHI, 120, '2025-05-16', 'Covered identities'),
@@ -1036,6 +1047,23 @@ const SOFTWARE = [
       alloc('location', LOC.AUS, 70, '2025-05-16', 'Covered identities'),
       alloc('location', LOC.REMOTE, 25, '2025-05-16', 'Covered identities'),
       alloc('location', LOC.DC1, 6, '2025-05-16', 'Service accounts with MFA'),
+    ],
+  }),
+  /* ENDED BEFORE THE DEMO'S DAY (W17.11, R4 C). Its agreement ended on 31 July
+   * with an End decision, so the start-up pass (`applyEndedAgreements`, run by
+   * `initStore`) releases these seats, retires the license and takes the two
+   * iPads off its cover, and writes the audit record every card then shows. The
+   * seed holds it as it stood on 31 July; nobody edits it into the ended state. */
+  sw({
+    id: LIC_APPLE_ABE, vendor: 'Apple', product: 'Apple Business Essentials', version: 'Essentials',
+    contractType: 'subscription', licenseModel: 'per_seat',
+    seatsOwned: 10, costPerSeat: 72, renewalDate: '2026-07-31', contractId: CTR.APPLE_ABE,
+    managedById: USR.EMMA, supportQueueId: Q.IT,
+    notes: 'Device management and repair cover for the shared iPads. Replaced by Intune under the Microsoft agreement.',
+    allocations: [
+      alloc('person', USR.LINDA, 1, '2025-06-27', 'Facilities walkthroughs'),
+      alloc('person', USR.JAMES, 1, '2024-11-12', 'Receiving lead'),
+      alloc('location', LOC.WAREHOUSE, 2, '2024-11-13', 'Receiving station kiosks'),
     ],
   }),
 ];
@@ -1130,11 +1158,20 @@ export const CONTRACTS = [
     notes: 'Support only — the licenses themselves are perpetual.',
   },
   {
+    /* RENEWED BEFORE THE DEMO'S DAY (W17.11). The seed holds it as it stood
+     * on 31 May: 200 seats, ending that day, with a Renew with changes decision
+     * recorded in April. The start-up pass (`applyRenewedAgreements`) moves it to
+     * its new term — to 31 May 2027 at 190 seats — and logs the line its card
+     * and the license's show. Nobody edits it into the renewed state here. */
     id: CTR.SLACK, name: 'Slack Business+ Annual', vendor: 'Salesforce',
-    type: 'software_subscription', startDate: '2025-06-01', endDate: '2027-05-31',
+    type: 'software_subscription', startDate: '2025-06-01', endDate: '2026-05-31',
     value: 34200, currency: 'USD', autoRenew: true, noticeDays: 30, ownerId: USR.JAMES,
     status: 'active', assetIds: [], licenseIds: [LIC.SLACK],
-    notes: 'Two-year term negotiated at the 2025 renewal.',
+    notes: 'Renewed in 2026 for a year, ten seats down: the seat count now tracks headcount.',
+    renewal: {
+      decision: 'renew_changes', at: '2026-04-20', byId: USR.JAMES, taskId: null,
+      terms: { endDate: '2027-05-31', from: '2026-06-01', seats: { [LIC.SLACK]: 190 } },
+    },
   },
   {
     id: CTR.ATLASSIAN, name: 'Atlassian Cloud Premium', vendor: 'Atlassian',
@@ -1151,6 +1188,30 @@ export const CONTRACTS = [
     assetIds: ['ast-sw-0007', 'ast-sw-0008', 'ast-sv-0003', 'ast-sv-0004', 'ast-sv-0009'],
     licenseIds: [],
     notes: 'Two cabinets in cage 14B, 8kW each, with cross-connects. Five-year term.',
+  },
+  {
+    /* THE AGREEMENT THAT HAS ALREADY ENDED. Decided on 12 June with the exit
+     * form answered; it ended on 31 July, sixteen days before the demo's day,
+     * so the end day has run by the time anyone opens it. Its audit record is
+     * written by the start-up pass, not here. */
+    id: CTR.APPLE_ABE, name: 'Apple Business Essentials Subscription', vendor: 'Apple',
+    type: 'software_subscription', startDate: '2024-08-01', endDate: '2026-07-31',
+    value: 1440, currency: 'USD', autoRenew: true, noticeDays: 30, ownerId: USR.EMMA,
+    status: 'active', assetIds: ['ast-tb-0009', 'ast-tb-0012'], licenseIds: [LIC_APPLE_ABE],
+    notes: 'Moved to Intune under the Microsoft agreement. The iPads keep their hardware warranty.',
+    renewal: {
+      decision: 'end', at: '2026-06-12', byId: USR.EMMA, taskId: null,
+      exit: {
+        at: '2026-06-12', byId: USR.EMMA,
+        answers: {
+          'exit-data': 'Yes',
+          'exit-what': 'Device inventory and enrollment history',
+          'exit-by': '2026-07-17',
+          'exit-replacement': 'Yes',
+          'exit-replacement-what': 'Microsoft Intune, under the Microsoft agreement',
+        },
+      },
+    },
   },
 
   /* ------------------------------------------------------------------ *

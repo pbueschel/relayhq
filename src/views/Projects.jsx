@@ -7,6 +7,7 @@ import {
   ToggleRight, CalendarClock, Eye, BookMarked, GraduationCap,
   MoreHorizontal, Building2, Timer, Lock, EyeOff, Target, Inbox,
   GitBranch, AlertOctagon, Stamp, MonitorSmartphone, CheckSquare,
+  FileSignature,
 } from 'lucide-react';
 import {
   useTheme, useDismiss, cx, ICON, DENSITY, ENTITIES, PRIORITY, priorityMeta, CONTROL_H,
@@ -2924,6 +2925,8 @@ const LINK_KINDS = {
   change:   { label: 'Change',   icon: GitBranch,         collection: 'changes' },
   approval: { label: 'Approval', icon: Stamp,             collection: 'approvals' },
   asset:    { label: 'Asset',    icon: MonitorSmartphone, collection: 'assets', hue: 'cyan' },
+  /* W16.19 — a renewal task links the agreement it is about. */
+  contract: { label: 'Agreement', icon: FileSignature,     collection: 'contracts', hue: 'lime' },
 };
 
 /**
@@ -2937,7 +2940,7 @@ function LinkedRecords({ links }) {
    * selector's answer per state, so a selector must not depend on a prop. */
   const held = useStore(s => ({
     tickets: s.tickets, tasks: s.tasks, problems: s.problems,
-    changes: s.changes, approvals: s.approvals, assets: s.assets,
+    changes: s.changes, approvals: s.approvals, assets: s.assets, contracts: s.contracts,
   }));
 
   return (

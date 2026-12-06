@@ -7,6 +7,7 @@ import {
   ShieldAlert, TrendingDown, Layers, Tag, Link2, Recycle, Gauge,
   CircleDollarSign, LogOut, LogIn, Users, Boxes, Inbox, GitBranch, Check,
   Share2, Eye, EyeOff, Building, RefreshCw, Send, Hourglass, LayoutList, CheckSquare,
+  PencilLine, CircleOff, Archive, LifeBuoy, ClipboardList,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON, DENSITY, GRADIENT, CONTROL_H, CONTROL_R, useDismiss,
@@ -16,7 +17,7 @@ import {
   Modal, Menu, MenuItem, MenuLabel, FilterPill,
   SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
-  NoteField,
+  NoteField, Field, Input, Textarea, Select, Checkbox,
 } from '@/ds';
 import { useStore, patchIn, addTo, getState, selfOrgId, uid, nowISO, NOW } from '@/store/store.js';
 import { navigate, openCard } from '@/lib/router.js';
@@ -27,7 +28,14 @@ import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
 import { CommentThread } from '@/components/CommentThread.jsx';
 import { NoteHistory } from '@/components/NoteHistory.jsx';
 import { CustomFieldSlot, useCanClose } from '@/components/CustomFieldSlot.jsx';
-import { offerable } from '@/lib/people.js';
+import { offerable, isActive, statusLabel as personStatusLabel } from '@/lib/people.js';
+import {
+  isEnding, isRenewing, nextEndDate, coveredBy, agreementsCovering, releasePlan, releaseWords,
+  supportGroupOf, supportGroupsFor, exitFormOf, visibleExitFields, missingExitAnswers,
+  needsExtraction, exitAnswerLines, exitTicketDraft, auditRecordsFor, seatsHeld, RETENTION_KEY,
+  renewalPlan, renewalWords, renewalLinesFor,
+} from '@/lib/renewals.js';
+import { PrefilledTicketModal } from '@/views/Workspace.jsx';
 import { missingSentence } from '@/lib/fields.js';
 import { nextTicketKey } from '@/lib/servicerequest.js';
 import { Q } from '@/store/seed/ids.js';
@@ -178,6 +186,9 @@ const POSITION = {
   over:      { label: 'Over-deployed', hue: 'red' },
   under:     { label: 'Under-used',    hue: 'amber' },
   site:      { label: 'Site license',  hue: 'slate' },
+  /* An agreement that ended took its seats back (W17.11, R4 C). A retired
+   * license holds nothing and owes nothing, so it is no finding. */
+  retired:   { label: 'Retired',       hue: 'gray' },
 };
 
 /* Assignment, warranty and renewal are all MULTI-SELECT. "Unassigned or
@@ -232,24 +243,28 @@ const VIEW_OPTIONS = [
 ];
 
 /**
- * The renewal decision.
+ * The renewal decision (Phil, round three R1 B).
  *
- * Which answers are real depends on the paper. An auto-renewing agreement
- * renews unless notice is served, so "do nothing" IS renewing and there is no
- * lapse to choose; a manual one ends unless it is renewed, so there is no
- * notice to serve. Offering all three on both would put a choice on screen
- * that the contract does not allow.
+ * Three answers on every agreement: renew it as it is, renew it with changes
+ * (a new end date and, where it covers seats, a new seat count — terms that take
+ * effect at the renewal date), or end it, which opens the exit form. How the
+ * paper renews still decides what the owner's task says: on an auto-renewing
+ * agreement, ending means serving notice by the deadline; on a manual one it
+ * means letting it lapse.
+ *
+ * `notice` and `lapse` were the answers before round three. A decision stored
+ * with one of them still reads, and still ends the agreement on its end day;
+ * neither is offered again.
  */
 const RENEWAL_DECISION = {
-  renew:  { label: 'Renew',        icon: RefreshCw, accent: 'emerald', hint: 'Keep it for another term' },
-  notice: { label: 'Serve notice', icon: Send,      accent: 'amber',   hint: 'Tell them it will not renew' },
-  lapse:  { label: 'Let it lapse', icon: Hourglass, accent: 'slate',   hint: 'Do nothing and let it end' },
+  renew:         { label: 'Renew as it is',     icon: RefreshCw,  accent: 'emerald', hint: 'Same terms' },
+  renew_changes: { label: 'Renew with changes', icon: PencilLine, accent: 'blue',    hint: 'New date or seats' },
+  end:           { label: 'End it',             icon: CircleOff,  accent: 'red',     hint: 'Opens the exit form' },
+  notice:        { label: 'Serve notice',       icon: Send,       accent: 'amber',   hint: 'Tell them it will not renew' },
+  lapse:         { label: 'Let it lapse',       icon: Hourglass,  accent: 'slate',   hint: 'Do nothing and let it end' },
 };
 
-function renewalChoices(contract) {
-  return (contract.autoRenew ? ['renew', 'notice'] : ['renew', 'lapse'])
-    .map(value => ({ value, ...RENEWAL_DECISION[value] }));
-}
+const RENEWAL_CHOICES = ['renew', 'renew_changes', 'end'].map(value => ({ value, ...RENEWAL_DECISION[value] }));
 
 /* ------------------------------------------------------------------ *
  * Small pure helpers
@@ -352,6 +367,7 @@ function seatsUsed(license) {
  * would shout, and the screen would stop being read.
  */
 function licensePosition(license) {
+  if (license.status === 'retired') return { key: 'retired', assigned: 0, owned: null, delta: 0, exposure: 0 };
   const assigned = seatsUsed(license);
   if (license.licenseModel === 'site' || license.seatsOwned == null) {
     return { key: 'site', assigned, owned: null, delta: 0, exposure: 0 };
@@ -366,6 +382,7 @@ function licensePosition(license) {
 }
 
 function annualSpend(license) {
+  if (license.status === 'retired') return 0;
   if (license.annualValue != null) return license.annualValue;
   if (license.seatsOwned == null || license.costPerSeat == null) return 0;
   return license.seatsOwned * license.costPerSeat;
@@ -430,6 +447,8 @@ function useEstate() {
   const currentUser = useStore(s => s.currentUser);
   const organizations = useStore(s => s.organizations);
   const selfId = useStore(s => s.settings?.selfOrgId) || null;
+  /* How long an ended agreement's audit record is kept — Configuration › Assets. */
+  const retentionYears = useStore(s => s.settings?.[RETENTION_KEY] ?? null);
   const multiCompany = useMultiCompany();
 
   return useMemo(() => {
@@ -444,9 +463,9 @@ function useEstate() {
        * switch that has been filtered off the screen still carries the host
        * that survived the filter. */
       index: dependencyIndex(assets),
-      models, locations, directory, currentUser, organizations, selfId, multiCompany,
+      models, locations, directory, currentUser, organizations, selfId, multiCompany, retentionYears,
     };
-  }, [allAssets, allContracts, models, locations, directory, currentUser, organizations, selfId, multiCompany]);
+  }, [allAssets, allContracts, models, locations, directory, currentUser, organizations, selfId, multiCompany, retentionYears]);
 }
 
 /* ------------------------------------------------------------------ *
@@ -720,8 +739,9 @@ function PositionChip({ position }) {
   const label = position.key === 'over' ? `Over by ${Math.abs(position.delta)}`
     : position.key === 'under' ? `${position.delta} idle`
     : position.key === 'site' ? 'Site license'
+    : position.key === 'retired' ? 'Retired'
     : position.delta === 0 ? 'At limit' : `${position.delta} spare`;
-  return <Chip accent={meta.hue} icon={position.key === 'over' ? ShieldAlert : position.key === 'under' ? TrendingDown : ShieldCheck}>{label}</Chip>;
+  return <Chip accent={meta.hue} icon={position.key === 'over' ? ShieldAlert : position.key === 'under' ? TrendingDown : position.key === 'retired' ? Archive : ShieldCheck}>{label}</Chip>;
 }
 
 function DaysChip({ days, label }) {
@@ -732,9 +752,240 @@ function DaysChip({ days, label }) {
 
 /** What has been decided about an agreement's renewal, as the chip a list row wears. */
 function DecisionChip({ contract }) {
+  if (contract.status === 'ended') return <Chip accent="gray" icon={Archive}>Ended {fmtDate(contract.endDate)}</Chip>;
   const meta = RENEWAL_DECISION[contract.renewal?.decision];
   if (!meta) return null;
   return <Chip accent={meta.accent} icon={meta.icon}>Decided: {meta.label.toLowerCase()}</Chip>;
+}
+
+/* ------------------------------------------------------------------ *
+ * Renewals on the things an agreement covers (W17.11)
+ * ------------------------------------------------------------------ */
+
+/** "Oct 31, 2027 · 20 seats from Nov 1, 2026" — the new terms as a covered license or unit reads them. */
+function termsWords(contract, record) {
+  const renewal = contract.renewal || {};
+  const from = fmtDate(addDays(contract.endDate, 1));
+  if (renewal.decision !== 'renew_changes' || !renewal.terms) return `Renewing as it is: another term from ${from}`;
+  const seats = record?.kind === 'software' ? renewal.terms.seats?.[record.id] : null;
+  return joinDots([
+    `Renewing to ${fmtDate(renewal.terms.endDate)}`,
+    seats != null ? `${plural(seats, 'seat', 'seats')} from ${from}` : `from ${from}`,
+  ]);
+}
+
+/**
+ * What the agreements covering a license or unit mean for it, as the label its
+ * list row wears. The first that says something wins: an ended agreement's
+ * record, then an ending, then a renewal.
+ */
+function coverLabel(record, contracts) {
+  const unit = record.kind !== 'software';
+  if (!unit && record.status === 'retired') {
+    return { text: `Retired ${fmtDate(record.retiredOn)}`, accent: 'gray', icon: Archive };
+  }
+  const covering = agreementsCovering(record, contracts);
+  const ended = covering.find(c => c.status === 'ended');
+  if (ended && unit) return { text: `Cover ended ${fmtDate(ended.endDate)}`, accent: 'gray', icon: Archive };
+  const ending = covering.find(c => c.status !== 'ended' && isEnding(c.renewal?.decision));
+  if (ending) {
+    return { text: `${unit ? 'Cover ending' : 'Ending'} ${fmtDate(ending.endDate)}`, accent: 'red', icon: CircleOff };
+  }
+  const renewing = covering.find(c => c.status !== 'ended' && isRenewing(c.renewal?.decision));
+  if (renewing) {
+    const to = renewing.renewal.decision === 'renew_changes' && renewing.renewal.terms?.endDate;
+    return { text: `${unit ? 'Cover renewing' : 'Renewing'}${to ? ` to ${fmtDate(to)}` : ''}`, accent: 'emerald', icon: RefreshCw };
+  }
+  return null;
+}
+
+function CoverChip({ record, contracts }) {
+  const label = coverLabel(record, contracts);
+  if (!label) return null;
+  return <Chip accent={label.accent} icon={label.icon}>{label.text}</Chip>;
+}
+
+/**
+ * WHAT A DECISION MEANS FOR THIS LICENSE OR UNIT — a banner at the top of its
+ * card, one per agreement that has decided something about it. Ending says the
+ * date, who decided, and what happens to access on the day; renewing says the
+ * new terms; an ended agreement shows its audit record.
+ */
+function CoverNotices({ record, estate }) {
+  const { contracts, directory, assets } = estate;
+  const unit = record.kind !== 'software';
+  const notices = [];
+  for (const c of agreementsCovering(record, contracts)) {
+    const renewal = c.renewal || {};
+    const by = renewal.byId ? <>Decided {fmtDate(renewal.at)} by <Who directory={directory} id={renewal.byId} />.</> : null;
+    const link = (
+      <LinkChip accent="lime" icon={FileSignature} title={`Open ${c.name}`} onOpen={() => openCard('contract', c.id)}>{c.name}</LinkChip>
+    );
+
+    if (c.status === 'ended') {
+      const audit = auditRecordsFor(record.id, [c])[0] || null;
+      notices.push(
+        <Banner key={c.id} accent="gray" icon={Archive}
+          title={unit ? `Cover ended ${fmtDate(c.endDate)} — ${c.name} was not renewed` : `Ended ${fmtDate(c.endDate)} — not renewed`}>
+          <div className="space-y-2">
+            <p>{by} {unit
+              ? (audit?.entry?.coverRemoved ? 'On the end day this unit lost its cover from it; nothing else about it changed.' : 'This unit was named on it; its own cover was another agreement’s.')
+              : 'On the end day its seats were released and the license was retired.'}</p>
+            {audit ? <AuditRecord contract={c} only={record.id} estate={estate} />
+              : <p>The record of what it released was removed on {fmtDate(c.endRecordRemovedOn)}, as the retention setting in Configuration asks.</p>}
+            <div>{link}</div>
+          </div>
+        </Banner>,
+      );
+      continue;
+    }
+
+    if (isEnding(renewal.decision)) {
+      const plan = releasePlan(c, assets);
+      const dataBy = renewal.exit?.answers?.['exit-by'];
+      notices.push(
+        <Banner key={c.id} accent="red" icon={CircleOff}
+          title={unit
+            ? `Cover ends ${fmtDate(c.endDate)} — ${c.name} is not being renewed`
+            : `Ending ${fmtDate(c.endDate)} — not renewing`}>
+          <div className="space-y-1.5">
+            <p>
+              {by}{dataBy ? ` Data out by ${fmtDate(dataBy)}.` : ''}{' '}
+              {unit
+                ? `On ${fmtDate(c.endDate)} this unit loses its cover from it; nothing else about it changes. After that, a fault is a paid repair.`
+                : `On ${fmtDate(c.endDate)}: ${plural(seatsHeld(record), 'seat', 'seats')} released, license retired. Access for whoever holds one goes with it.`}
+            </p>
+            {!unit && plan.licenses.length > 1 && <p>Everything it covers: {releaseWords(plan)}.</p>}
+            <div>{link}</div>
+          </div>
+        </Banner>,
+      );
+      continue;
+    }
+
+    if (isRenewing(renewal.decision)) {
+      const plan = renewalPlan(c, assets);
+      const mine = plan.seats.find(x => x.id === record.id);
+      notices.push(
+        <Banner key={c.id} accent="emerald" icon={RefreshCw} title={termsWords(c, record)}>
+          <div className="space-y-1.5">
+            <p>{by} {unit ? 'Its cover carries on under the renewed agreement.' : 'Seats and access carry on as they are.'}</p>
+            <p>On {fmtDate(c.endDate)}: renews to {fmtDate(plan.endDate)}{mine ? `, ${plural(mine.to, 'seat', 'seats')}` : ''}.
+              {mine && mine.held > mine.to ? ` ${plural(mine.held, 'seat is', 'seats are')} held, so it will be over its new count by ${mine.held - mine.to}; nobody's seat is taken away.` : ''}</p>
+            <div>{link}</div>
+          </div>
+        </Banner>,
+      );
+    }
+  }
+  /* A RENEWAL THAT HAS TAKEN EFFECT — the line the renewal day wrote. */
+  if (!unit) {
+    for (const { contract: c, line, seats } of renewalLinesFor(record.id, contracts)) {
+      const over = seats && seatsHeld(record) > (record.seatsOwned ?? Infinity) ? seatsHeld(record) - record.seatsOwned : 0;
+      notices.push(
+        <Banner key={`${c.id}-${line.appliedOn}-${line.new.endDate}`} accent={over ? 'amber' : 'emerald'} icon={RefreshCw}
+          title={`Renewed ${fmtDate(line.new.startDate)} — runs to ${fmtDate(line.new.endDate)}`}>
+          <RenewalLine contract={c} line={line} directory={directory} only={record.id} />
+          {over > 0 && <p className="mt-1">It is over its new count by {over}: nobody’s seat was taken away, so release {over === 1 ? 'one' : over} or buy up.</p>}
+        </Banner>,
+      );
+    }
+  }
+  return notices.length ? <div className="space-y-2">{notices}</div> : null;
+}
+
+/** One line of an agreement's renewal log: who decided, old terms, new terms, when applied. */
+function RenewalLine({ contract, line, directory, only = null }) {
+  const seats = (line.seats || []).filter(x => !only || x.id === only);
+  const decision = RENEWAL_DECISION[line.decision]?.label || 'Renew';
+  return (
+    <p data-relayhq-renewal-line={contract.id}>
+      Under “{decision}”{line.byId && <>, decided {fmtDate(line.at)} by <Who directory={directory} id={line.byId} /></>}.
+      {' '}Term {fmtDate(line.old.startDate)} → {fmtDate(line.old.endDate)} became {fmtDate(line.new.startDate)} → {fmtDate(line.new.endDate)}
+      {seats.map(x => `; ${x.product} ${x.from ?? 'unlimited'} → ${plural(x.to, 'seat', 'seats')}`).join('')}.
+      {' '}Applied {fmtDate(line.appliedOn)}.
+    </p>
+  );
+}
+
+/**
+ * THE AUDIT RECORD OF AN ENDED AGREEMENT (Phil, R4 C: "we will want to keep a
+ * historical record of the asset"). Written once on the end day by
+ * `applyEndedAgreements`, read here on the agreement, the license and each unit.
+ * `only` narrows it to one license or unit.
+ */
+function AuditRecord({ contract, only = null, estate }) {
+  const { t } = useTheme();
+  const { directory, locations } = estate;
+  const rec = contract.endRecord;
+  if (!rec) return null;
+  const licenses = (rec.licenses || []).filter(l => !only || l.id === only);
+  const units = (rec.units || []).filter(u => !only || u.id === only);
+  const decision = RENEWAL_DECISION[rec.decision?.decision]?.label || 'End it';
+  return (
+    <div className={cx('rounded-lg border px-3 py-2 space-y-1.5', t.bgCard, t.borderLight)} data-relayhq-audit={contract.id}>
+      <p className={cx('text-xs font-medium', t.text)}>
+        Audit record · released {fmtDate(rec.releasedOn)} · under “{decision}”
+        {rec.decision?.byId && <>, decided {fmtDate(rec.decision.at)} by <Who directory={directory} id={rec.decision.byId} /></>}
+      </p>
+      {licenses.map(l => (
+        <div key={l.id}>
+          <p className={cx('text-xs', t.textSecondary)}>
+            {l.product}: {plural(l.holders.reduce((n, h) => n + (h.seats || 1), 0), 'seat', 'seats')} released of {l.seatsOwned ?? 'unlimited'}, license retired.
+          </p>
+          <ul className={cx('text-xs mt-0.5 space-y-0.5', t.textMuted)}>
+            {l.holders.map((h, i) => (
+              <li key={i}>
+                {h.type === 'person' ? <Who directory={directory} id={h.personId} /> : locationName(locations, h.locationId)}
+                {' '}held {plural(h.seats || 1, 'seat', 'seats')}{h.since ? ` since ${fmtDate(h.since)}` : ''}
+              </li>
+            ))}
+            {l.holders.length === 0 && <li>Nobody held a seat.</li>}
+          </ul>
+        </div>
+      ))}
+      {units.map(u => (
+        <p key={u.id} className={cx('text-xs', t.textSecondary)}>
+          {u.assetTag}: {u.coverRemoved ? 'cover removed' : 'named on it, covered by another agreement'}.
+        </p>
+      ))}
+      <p className={cx('text-[11px]', t.textMuted)}>
+        Kept {estate.retentionYears == null ? 'forever' : `for ${plural(estate.retentionYears, 'year', 'years')} after the end`}, as set in Configuration.
+      </p>
+    </div>
+  );
+}
+
+/**
+ * THE SUPPORT GROUP (Phil, R2 A) — the group responsible for a license or a
+ * unit, beside the person responsible for it. A unit uses its model's group
+ * unless it names its own, the way the responsible person already works.
+ */
+function SupportGroupPicker({ record, models, accent }) {
+  const queues = useStore(s => s.queues);
+  const group = supportGroupOf(record, models);
+  const unit = record.kind !== 'software';
+  const model = unit ? byId(models, record.modelId) : null;
+  const name = byId(queues, group.id)?.name || null;
+  const items = [
+    ...(queues || []).map(q => ({ value: q.id, label: q.name, icon: LifeBuoy, selected: q.id === group.id })),
+    ...(unit && record.supportQueueId
+      ? [{ value: '', label: 'Use the model’s group', hint: byId(queues, model?.supportQueueId)?.name || 'The model names none' }]
+      : []),
+    ...(!unit && record.supportQueueId ? [{ value: '', label: 'No support group', hint: 'Clear it' }] : []),
+  ];
+  return (
+    <MenuPicker icon={LifeBuoy} label={name || 'No support group set'} heading="Supported by" accent={accent}
+      items={items} onPick={(v) => patchIn('assets', record.id, { supportQueueId: v || null })} />
+  );
+}
+
+function supportGroupHint(record, models) {
+  const from = supportGroupOf(record, models).from;
+  if (from === 'license') return 'Set on this license';
+  if (from === 'unit') return 'Chosen for this unit, over the model’s';
+  if (from === 'model') return 'From the model’s default';
+  return 'Nothing names one yet';
 }
 
 /* ------------------------------------------------------------------ *
@@ -1412,7 +1663,7 @@ function groupHardware(rows, view, { models, locations, organizations }) {
 }
 
 function HardwareRow({ asset, estate }) {
-  const { models, locations, directory, organizations, multiCompany } = estate;
+  const { models, locations, directory, organizations, multiCompany, contracts } = estate;
   const model = byId(models, asset.modelId);
   const meta = categoryMeta(model?.category);
   const warranty = warrantyState(asset);
@@ -1438,6 +1689,8 @@ function HardwareRow({ asset, estate }) {
               {warranty.key === 'expired' ? 'Out of warranty' : `${warranty.days}d cover`}
             </Chip>
           )}
+          {/* What a renewal decision means for this unit's cover (W17.11). */}
+          <CoverChip record={asset} contracts={contracts} />
           {/* Whose it is, on every row and not only the client ones: a list that
               marks the exceptions teaches the reader that unmarked means ours,
               and that is the assumption a leak is made of. With one company on
@@ -1724,6 +1977,7 @@ function UnitCard({ asset, estate, onClose }) {
       </CardStrip>
 
       <div className="px-5 py-4 space-y-5">
+        <CoverNotices record={asset} estate={estate} />
         {asset.status === 'lost' && (
           <Banner accent="red" icon={AlertTriangle} title="Recorded as lost or stolen">
             Last known holder: {asset.assignmentType === 'person'
@@ -1748,6 +2002,11 @@ function UnitCard({ asset, estate, onClose }) {
               ? <Person directory={directory} id={owner.id} />
               : <span className={t.textMuted}>Nobody</span>,
               hint: owner.id ? (owner.inherited ? 'Inherited from the model default' : 'Set on this unit') : null },
+            /* Beside the person responsible: the group that supports it, and
+             * the group the exit ticket goes to when its cover ends (W17.11). */
+            { label: 'Support group',
+              value: <SupportGroupPicker record={asset} models={models} accent="cyan" />,
+              hint: supportGroupHint(asset, models) },
             { label: 'Location',
               value: site
                 ? <LinkChip accent="emerald" icon={MapPin} title={`Open ${site.name}`}
@@ -2082,12 +2341,15 @@ function SoftwareTab({ estate, tabs }) {
     for (const lic of licenses) {
       const pos = licensePosition(lic);
       spend += annualSpend(lic);
-      if (pos.key === 'site') continue;
+      if (pos.key === 'site' || pos.key === 'retired') continue;
       owned += lic.seatsOwned || 0;
       assigned += pos.assigned;
     }
     return { owned, assigned, spend };
   }, [licenses]);
+  /* An agreement that ended retired its license (W17.11). It stays in the list,
+   * because its card holds the audit record, but it is no longer a product held. */
+  const retiredCount = licenses.filter(l => l.status === 'retired').length;
 
   const FILTER_DEFS = useMemo(() => {
     const byPosition = optionCounts(licenses, lic => licensePosition(lic).key);
@@ -2129,7 +2391,12 @@ function SoftwareTab({ estate, tabs }) {
         accent="pink"
         title="Assets"
         subtitle={subsetLabel(rows.length, licenses.length,
-          `${licenses.length} licensed products · ${totals.assigned} of ${totals.owned} seats allocated · ${fmtMoney(totals.spend)} a year`)}
+          joinDots([
+            `${licenses.length - retiredCount} licensed products`,
+            retiredCount ? `${retiredCount} retired` : null,
+            `${totals.assigned} of ${totals.owned} seats allocated`,
+            `${fmtMoney(totals.spend)} a year`,
+          ]))}
         nav={tabs}
         filterBar={
           <FilterBar
@@ -2185,8 +2452,10 @@ function LicenseRow({ license, position, contracts }) {
           {position.exposure > 0 && (
             <Chip accent={meta.hue} icon={CircleDollarSign}>{fmtMoney(position.exposure)}</Chip>
           )}
-          <PositionChip position={position} />
-          {renewal != null && <DaysChip days={renewal} label={`Renews ${fmtDate(license.renewalDate)}`} />}
+          {/* A retired license says so once, with its date, in the label below. */}
+          {position.key !== 'retired' && <PositionChip position={position} />}
+          <CoverChip record={license} contracts={contracts} />
+          {renewal != null && position.key !== 'retired' && <DaysChip days={renewal} label={`Renews ${fmtDate(license.renewalDate)}`} />}
         </>
       }
     />
@@ -2295,12 +2564,14 @@ function buySeats(license, position, count) {
  */
 function LicenceCard({ license, estate, onClose }) {
   const { t } = useTheme();
-  const { contracts, directory, organizations, multiCompany } = estate;
+  const { contracts, directory, organizations, multiCompany, models } = estate;
   const position = licensePosition(license);
   const contract = byId(contracts, license.contractId);
-  const renewal = daysUntil(license.renewalDate);
+  const retired = position.key === 'retired';
+  const renewal = retired ? null : daysUntil(license.renewalDate);
   const org = companyOf(organizations, license.orgId);
-  const seated = position.key !== 'site';
+  /* A retired license has no seats to buy or give: its agreement ended. */
+  const seated = position.key !== 'site' && !retired;
   const shortfall = position.key === 'over' ? Math.abs(position.delta) : 1;
   /* How many to buy. Until the reader steps it, the number FOLLOWS the
    * shortfall — so on an over-deployed licence the footer already says the
@@ -2330,9 +2601,11 @@ function LicenceCard({ license, estate, onClose }) {
       footer={
         <>
           <span className={cx('text-xs min-w-0', t.textMuted)}>
-            {seated
-              ? `Adding ${plural(buy, 'seat', 'seats')} raises a purchase with Procurement · ${fmtMoney(buy * rate)} a year`
-              : `${position.assigned} seats in use · a site license has no limit to raise`}
+            {retired
+              ? `Retired ${fmtDate(license.retiredOn)} when its agreement ended`
+              : seated
+                ? `Adding ${plural(buy, 'seat', 'seats')} raises a purchase with Procurement · ${fmtMoney(buy * rate)} a year`
+                : `${position.assigned} seats in use · a site license has no limit to raise`}
           </span>
           <div className="flex items-center gap-2 flex-shrink-0">
             <Button variant="outline" onClick={onClose}>Close</Button>
@@ -2357,15 +2630,16 @@ function LicenceCard({ license, estate, onClose }) {
           {renewal != null && <DaysChip days={renewal} label={`Renews ${fmtDate(license.renewalDate)}`} />}
           {multiCompany && <CompanyLink org={org} />}
           <span className={cx('ml-auto text-xs tabular-nums', t.textMuted)}>
-            {position.assigned} of {license.seatsOwned ?? '∞'} seats allocated
+            {retired ? 'No seats held' : `${position.assigned} of ${license.seatsOwned ?? '∞'} seats allocated`}
           </span>
         </div>
-        <AllocatePickers license={license} estate={estate} />
+        {!retired && <AllocatePickers license={license} estate={estate} />}
         <CustomFieldSlot kind="asset" record={license} sectionId="strip" accent="pink"
           onChange={(patch) => patchIn('assets', license.id, patch)} />
       </CardStrip>
 
       <div className="px-5 py-4 space-y-5">
+        <CoverNotices record={license} estate={estate} />
         {position.key === 'over' && (
           <Banner accent="red" icon={ShieldAlert} title={`Over-deployed by ${Math.abs(position.delta)} seats`}>
             <strong className={t.text}>{fmtMoney(position.exposure)}</strong> of unlicensed use. Reclaim{' '}
@@ -2388,6 +2662,11 @@ function LicenceCard({ license, estate, onClose }) {
             { label: 'Renews', value: fmtDate(license.renewalDate), hint: renewal != null ? `${renewal} days away` : null },
             { label: 'License model', value: LICENSE_MODEL[license.licenseModel]?.label, hint: LICENSE_MODEL[license.licenseModel]?.hint },
             { label: 'Owner', value: license.managedById ? <Person directory={directory} id={license.managedById} /> : '—' },
+            /* Beside the person responsible: the group that supports the
+             * application, and the group the exit ticket goes to (W17.11). */
+            { label: 'Support group',
+              value: <SupportGroupPicker record={license} models={models} accent="pink" />,
+              hint: supportGroupHint(license, models) },
             { label: 'Contract',
               value: contract
                 ? <LinkChip accent="lime" icon={FileSignature} title={`Open ${contract.name}`}
@@ -2978,10 +3257,10 @@ function ContractsTab({ estate, tabs }) {
                         {sold && <CompanyChip org={companyOf(organizations, contract.orgId)} compact />}
                         <DecisionChip contract={contract} />
                         <Chip accent="lime" icon={CircleDollarSign}>{fmtMoney(contract.value)}</Chip>
-                        {contract.autoRenew
+                        {contract.status !== 'ended' && (contract.autoRenew
                           ? <Chip accent="violet">Auto-renews</Chip>
-                          : <Chip accent="gray">Manual renewal</Chip>}
-                        <DaysChip days={days} label={`Ends ${fmtDate(contract.endDate)}`} />
+                          : <Chip accent="gray">Manual renewal</Chip>)}
+                        {contract.status !== 'ended' && <DaysChip days={days} label={`Ends ${fmtDate(contract.endDate)}`} />}
                       </>
                     }
                   />
@@ -3050,9 +3329,10 @@ function RenewalCard({ contract, days, noticeBy, noticeDays, directory }) {
  *
  * The title is the instruction and the description is everything the person
  * picking it up would otherwise have to open the agreement to find: the dates
- * that bind them, the money, and what loses cover.
+ * that bind them, the money, what loses cover — and, since round three, the
+ * new terms or the exit form's answers, and what the end day releases.
  */
-function renewalWork(contract, decision, estate) {
+function renewalWork(contract, decision, estate, extra = {}) {
   const { noticeBy } = contractClock(contract);
   const covered = [...(contract.assetIds || []), ...(contract.licenseIds || [])]
     .filter(id => estate.assets.some(a => a.id === id));
@@ -3062,31 +3342,60 @@ function renewalWork(contract, decision, estate) {
     ? 'Nothing is recorded against it.'
     : `It covers ${joinDots([units ? plural(units, 'unit', 'units') : null, licences ? plural(licences, 'license', 'licenses') : null])}.`;
   const end = fmtDate(contract.endDate);
+  const from = fmtDate(addDays(contract.endDate, 1));
   const money = `${fmtMoney(contract.value)} over the current term.`;
 
   if (decision === 'renew') return {
     covered,
     title: `Renew ${contract.name}`,
-    description: `Decision: renew ${contract.name} with ${contract.vendor} for another term.\n\n`
+    description: `Decision: renew ${contract.name} with ${contract.vendor} as it is, for another term.\n\n`
       + (contract.autoRenew
         ? `It renews by itself on ${end}. Confirm the quantities and the price before ${fmtDate(noticeBy)}, the last day notice could be served.`
         : `It does not renew by itself — place the renewal with ${contract.vendor} before it ends on ${end}.`)
       + `\n\n${money} ${cover}`,
   };
 
-  if (decision === 'notice') return {
+  if (decision === 'renew_changes') {
+    const terms = extra.terms || {};
+    const { licenses } = coveredBy(contract, estate.assets);
+    const seatLines = licenses
+      .filter(l => terms.seats?.[l.id] != null)
+      .map(l => `${l.product}: ${plural(terms.seats[l.id], 'seat', 'seats')} (${l.seatsOwned ?? 'unlimited'} now, ${seatsHeld(l)} in use).`);
+    return {
+      covered,
+      title: `Renew ${contract.name} with new terms`,
+      description: `Decision: renew ${contract.name} with ${contract.vendor} on new terms, from ${from}.\n\n`
+        + `New end date: ${fmtDate(terms.endDate)}.`
+        + (seatLines.length ? `\n${seatLines.join('\n')}` : '')
+        + '\n\n'
+        + (contract.autoRenew
+          ? `It renews by itself on ${end} at the current terms, so agree the new ones with ${contract.vendor} before ${fmtDate(noticeBy)}.`
+          : `It does not renew by itself — place the renewal on these terms before it ends on ${end}.`)
+        + `\n\n${money} ${cover}`,
+    };
+  }
+
+  /* Ending. How the paper renews decides the instruction: notice on an
+   * agreement that renews by itself, nothing to send on one that does not. */
+  const plan = releasePlan(contract, estate.assets);
+  const form = extra.form || null;
+  const answers = form ? exitAnswerLines(form, extra.exit?.answers || {}) : [];
+  const exitText = answers.length
+    ? `\n\nThe exit form:\n${answers.map(l => `${l.label.replace(/\bthe vendor\b/, contract.vendor)} ${l.text}`).join('\n')}`
+    : '';
+  const dayText = `\n\nOn ${end}: ${releaseWords(plan)}.`;
+  if (contract.autoRenew) return {
     covered,
     title: `Serve notice on ${contract.name}`,
     description: `Decision: do not renew ${contract.name}.\n\n`
       + `Notice has to reach ${contract.vendor} by ${fmtDate(noticeBy)} — a ${contract.noticeDays}-day notice period — or it renews on ${end}.`
-      + `\n\n${money} ${cover} Plan what replaces that cover before ${end}.`,
+      + `\n\n${money} ${cover} Plan what replaces that cover before ${end}.${dayText}${exitText}`,
   };
-
   return {
     covered,
     title: `Let ${contract.name} lapse`,
     description: `Decision: let ${contract.name} run out on ${end}. Nothing is sent to ${contract.vendor}.`
-      + `\n\n${money} ${cover} Plan what replaces that cover before ${end}.`,
+      + `\n\n${money} ${cover} Plan what replaces that cover before ${end}.${dayText}${exitText}`,
   };
 }
 
@@ -3102,28 +3411,46 @@ function renewalWork(contract, decision, estate) {
  *
  * A TASK, NOT A TICKET. Phil, 2026-11-28: "I like it raising a task instead of
  * a ticket". A renewal is one person's job with a date on it — the agreement's
- * owner, by its deadline — and that is what a task is. A ticket is a request
- * waiting in a queue for whoever picks it up; the seat purchase is one of
- * those and stays one.
+ * owner, by its deadline — and that is what a task is. The support group's
+ * extraction ticket is the one exception, and it is raised by a person on the
+ * desk's own pop-up (`RenewalBlock`), never written here.
  *
  * Changing the answer UPDATES that same task while it is still open, and the
  * task says what it was changed from — one renewal, one piece of work,
  * whatever the answer ends up being. Only once the task is finished does a new
  * decision raise a new one.
  *
+ * `extra` carries what the answer needs: `terms` for Renew with changes
+ * (`{ endDate, from, seats: { [licenseId]: n } }`), `exit` and `form` for End
+ * it (`{ answers }` keyed by the form's field ids). Both are stored on the
+ * decision, so the card and the covered records can say them back.
+ *
+ * NOBODY IS ASSIGNED A LEAVER (W17.3). An owner who is suspended or
+ * deprovisioned is not given the task: it is raised with nobody on it, and its
+ * description says who was skipped and why.
+ *
  * It is stamped like every other task: the operator's company (the labour is
- * ours even when the agreement was sold to a client), no project, and the
- * covered units and licences as `{ type: 'asset' }` links, which the task card
- * opens.
+ * ours even when the agreement was sold to a client), no project, and links to
+ * the agreement itself and to every unit and license it covers (W16.19).
+ * Returns the task's id.
  */
-function decideRenewal(contract, decision, estate) {
+function decideRenewal(contract, decision, estate, extra = {}) {
   const st = getState();
   const me = st.currentUser?.id || null;
-  const work = renewalWork(contract, decision, estate);
+  const work = renewalWork(contract, decision, estate, extra);
   const { noticeDays, days } = contractClock(contract);
   const left = contract.autoRenew ? noticeDays : days;
   const priority = left != null && left <= 30 ? 'high' : 'medium';
   const dueDate = renewalDue(contract);
+  const links = [{ type: 'contract', id: contract.id }, ...work.covered.map(id => ({ type: 'asset', id }))];
+
+  const ownerId = contract.ownerId || me;
+  const owner = byId(st.directory, ownerId);
+  const skipped = owner && !isActive(owner) ? owner : null;
+  const assigneeId = skipped ? null : ownerId;
+  const skipNote = skipped
+    ? `\n\n${skipped.name} was not assigned: ${personStatusLabel(skipped).toLowerCase()}. Give this task to whoever looks after ${contract.name} now.`
+    : '';
 
   const existing = contract.renewal?.taskId ? byId(st.tasks, contract.renewal.taskId) : null;
   const live = existing && !existing.completedAt;
@@ -3133,9 +3460,11 @@ function decideRenewal(contract, decision, estate) {
     const was = RENEWAL_DECISION[contract.renewal.decision]?.label || 'undecided';
     patchIn('tasks', existing.id, {
       title: work.title,
-      description: `${work.description}\n\n> Changed from “${was}” on ${fmtDate(today())}.`,
+      description: `${work.description}${skipNote}\n\n> Changed from “${was}” on ${fmtDate(today())}.`,
       dueDate,
       priority,
+      links,
+      ...(skipped ? { assigneeId: null } : {}),
       updatedAt: today(),
     });
   } else {
@@ -3147,10 +3476,10 @@ function decideRenewal(contract, decision, estate) {
        * operator's: the work is ours to do whoever the agreement is with. */
       orgId: selfOrgId(),
       title: work.title,
-      description: work.description,
+      description: `${work.description}${skipNote}`,
       status: 'todo',
       priority,
-      assigneeId: contract.ownerId || me,
+      assigneeId,
       createdById: me,
       watcherIds: [],
       tags: ['contract', 'renewal'],
@@ -3163,7 +3492,7 @@ function decideRenewal(contract, decision, estate) {
       dependencies: [],
       checklists: [],
       fields: {},
-      links: work.covered.map(id => ({ type: 'asset', id })),
+      links,
       createdAt: today(),
       updatedAt: today(),
     };
@@ -3171,7 +3500,17 @@ function decideRenewal(contract, decision, estate) {
     taskId = task.id;
   }
 
-  patchIn('contracts', contract.id, { renewal: { decision, at: today(), byId: me, taskId } });
+  /* The ticket a person raised from an earlier exit form stays this
+   * renewal's: it exists, and the card keeps listing it. */
+  const keep = contract.renewal?.exitTicketId ? { exitTicketId: contract.renewal.exitTicketId } : {};
+  patchIn('contracts', contract.id, {
+    renewal: {
+      decision, at: today(), byId: me, taskId, ...keep,
+      ...(decision === 'renew_changes' ? { terms: extra.terms } : {}),
+      ...(decision === 'end' ? { exit: { at: today(), byId: me, formId: extra.form?.id || null, answers: extra.exit?.answers || {} } } : {}),
+    },
+  });
+  return taskId;
 }
 
 /**
@@ -3183,25 +3522,255 @@ function renewalDue(contract) {
   return contract.autoRenew ? contractClock(contract).noticeBy : contract.endDate;
 }
 
+/**
+ * RENEW WITH CHANGES — the new terms, in the card. A new end date (the same
+ * term length again, to start with) and, for each license it covers that is
+ * counted in seats, a new seat count; empty keeps today's.
+ */
+function TermsEditor({ contract, estate, onCancel }) {
+  const { t } = useTheme();
+  const { licenses } = coveredBy(contract, estate.assets);
+  const seated = licenses.filter(l => l.seatsOwned != null && l.status !== 'retired');
+  const was = contract.renewal?.decision === 'renew_changes' ? contract.renewal.terms : null;
+  const [endDate, setEndDate] = useState(was?.endDate || nextEndDate(contract) || '');
+  const [seats, setSeats] = useState(() => Object.fromEntries(
+    seated.map(l => [l.id, was?.seats?.[l.id] != null ? String(was.seats[l.id]) : '']),
+  ));
+  const valid = !!endDate && endDate > contract.endDate
+    && Object.values(seats).every(v => v === '' || (Number.isInteger(Number(v)) && Number(v) >= 0));
+
+  const save = () => {
+    const chosen = {};
+    for (const [id, v] of Object.entries(seats)) if (v !== '') chosen[id] = Number(v);
+    decideRenewal(contract, 'renew_changes', estate, {
+      terms: { endDate, from: addDays(contract.endDate, 1), seats: chosen },
+    });
+    onCancel();
+  };
+
+  return (
+    <Card className={cx(DENSITY.cardPad, 'space-y-3')}>
+      <p className={cx('text-xs', t.textMuted)}>
+        The new terms take effect at the renewal, on {fmtDate(addDays(contract.endDate, 1))}.
+      </p>
+      <div className="grid sm:grid-cols-2 gap-3">
+        <Field label="New end date" hint={`Ends ${fmtDate(contract.endDate)} now`}>
+          <Input accent="blue" type="date" aria-label="New end date" value={endDate} min={addDays(contract.endDate, 1)}
+            onChange={(e) => setEndDate(e.target.value)} />
+        </Field>
+        {seated.map(l => (
+          <Field key={l.id} label={seated.length > 1 ? `Seats · ${l.product}` : 'Seats'}
+            hint={`${l.seatsOwned} now · ${seatsHeld(l)} in use · empty keeps ${l.seatsOwned}`}>
+            <Input accent="blue" type="number" min={0} aria-label={`New seat count for ${l.product}`}
+              placeholder={String(l.seatsOwned)} value={seats[l.id]}
+              onChange={(e) => setSeats(v => ({ ...v, [l.id]: e.target.value }))} />
+          </Field>
+        ))}
+      </div>
+      {endDate && endDate <= contract.endDate && (
+        <p className={cx('text-xs', t.textMuted)}>The new end date has to fall after {fmtDate(contract.endDate)}.</p>
+      )}
+      <div className="flex items-center justify-end gap-2">
+        <Button variant="outline" size="sm" onClick={onCancel}>Not now</Button>
+        <Button variant="solid" accent="blue" size="sm" icon={PencilLine} disabled={!valid} onClick={save}>
+          Renew with these terms
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+/** One question of the exit form, as the control its type calls for. */
+function ExitQuestion({ field, label, value, onChange, directory }) {
+  if (field.type === 'checkbox') {
+    return <Checkbox accent="red" label={label} hint={field.help} checked={!!value} onChange={onChange} />;
+  }
+  /* A short choice is a row of tiles — Yes / No / Not sure in one glance and
+   * one press. A long one is a list. */
+  const short = field.type === 'select' && (field.options || []).length <= 4;
+  return (
+    <Field label={label} required={field.required} hint={field.help}>
+      {short && (
+        <TileGroup value={value || null} onChange={onChange} columns={(field.options || []).length} accent="red"
+          options={(field.options || []).map(o => ({ value: o, label: o }))} />
+      )}
+      {field.type === 'select' && !short && (
+        <Select accent="red" value={value || ''} placeholder="Choose…" options={field.options || []}
+          onChange={(e) => onChange(e.target.value)} />
+      )}
+      {field.type === 'multiselect' && (
+        <div className="flex flex-wrap gap-1.5">
+          {(field.options || []).map(o => {
+            const on = Array.isArray(value) && value.includes(o);
+            return (
+              <button key={o} className="cursor-pointer" aria-pressed={on}
+                onClick={() => onChange(on ? value.filter(v => v !== o) : [...(value || []), o])}>
+                <Chip accent={on ? 'red' : 'gray'} icon={on ? Check : undefined}>{o}</Chip>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {field.type === 'textarea' && (
+        <Textarea accent="red" rows={2} value={value || ''} placeholder={field.placeholder} aria-label={label}
+          onChange={(e) => onChange(e.target.value)} />
+      )}
+      {field.type === 'user' && (
+        <Select accent="red" value={value || ''} placeholder="Choose a person…"
+          options={offerable(directory, [value]).map(p => ({ value: p.id, label: p.name }))}
+          onChange={(e) => onChange(e.target.value)} />
+      )}
+      {!['checkbox', 'select', 'multiselect', 'textarea', 'user'].includes(field.type) && (
+        <Input accent="red" aria-label={label}
+          type={field.type === 'date' ? 'date' : (field.type === 'number' || field.type === 'currency') ? 'number' : 'text'}
+          value={value ?? ''} placeholder={field.placeholder}
+          onChange={(e) => onChange(e.target.value)} />
+      )}
+    </Field>
+  );
+}
+
+/**
+ * END IT — the "Ending an agreement" form, opened in the agreement card (Phil,
+ * R3 A). It is the request form an Administrator edits in Library › Forms, read
+ * live, so a question added there is asked here. Saving records the decision
+ * and the answers, raises the owner's task, and — when data has to come out —
+ * hands the support group's ticket, filled in, to the desk's pop-up.
+ */
+function ExitFormEditor({ contract, estate, form, onCancel, onEnded }) {
+  const { t, a } = useTheme();
+  const was = contract.renewal?.exit?.answers || {};
+  const [answers, setAnswers] = useState(was);
+  const fields = visibleExitFields(form, answers);
+  const missing = missingExitAnswers(form, answers);
+  const plan = releasePlan(contract, estate.assets);
+  const named = (label) => label.replace(/\bthe vendor\b/, contract.vendor);
+  /* ENDING IS CLOSING THE AGREEMENT (W17.12): a required custom field placed
+   * on agreements and left empty refuses it, and says which. */
+  const closeCheck = useCanClose('contract', contract);
+  const blocked = !closeCheck.ok;
+
+  const save = () => {
+    const taskId = decideRenewal(contract, 'end', estate, { exit: { answers }, form });
+    onEnded({ answers, taskId });
+  };
+
+  return (
+    <Card className={cx(DENSITY.cardPad, 'space-y-3')}>
+      <div className="flex items-center gap-2">
+        <IconTile icon={ClipboardList} accent="red" size="sm" />
+        <div className="min-w-0">
+          <p className={cx('text-sm font-medium', t.text)}>{form.name}</p>
+          <p className={cx('text-xs', t.textMuted)}>Edited in Library › Forms</p>
+        </div>
+      </div>
+      {fields.map(f => (
+        <ExitQuestion key={f.id} field={f} label={named(f.label)} value={answers[f.id]} directory={estate.directory}
+          onChange={(v) => setAnswers(x => ({ ...x, [f.id]: v }))} />
+      ))}
+      <p className={cx('text-xs', a('red').fg)}>On {fmtDate(contract.endDate)}: {releaseWords(plan)}.</p>
+      {missing.length > 0 && (
+        <p className={cx('text-xs', t.textMuted)}>Answer “{named(missing[0])}” to end it.</p>
+      )}
+      {blocked && (
+        <p className={cx('text-xs', a('amber').fg)}>It cannot be ended yet: {missingSentence(closeCheck.missing)}</p>
+      )}
+      <div className="flex items-center justify-end gap-2">
+        <Button variant="outline" size="sm" onClick={onCancel}>Not now</Button>
+        <Button variant="solid" accent="red" size="sm" icon={CircleOff} disabled={missing.length > 0 || blocked}
+          onClick={() => { if (!blocked) save(); }}>
+          {form.submitLabel || 'End it and raise the work'}
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+/**
+ * END IT WITHOUT ITS FORM (lead's ruling, 2026-12-05). If "Ending an
+ * agreement" has been deleted from Library › Forms, or has stopped accepting
+ * submissions, End it does not end the agreement with no questions asked: the
+ * card says the form is missing and where to restore it, and nothing is written.
+ */
+function ExitFormMissing({ form, onCancel }) {
+  return (
+    <Banner accent="amber" icon={AlertTriangle}
+      title={form ? 'The exit form is closed — reopen it in Library › Forms' : 'The exit form is missing — restore it in Library › Forms'}>
+      <div className="space-y-2">
+        <p>{form
+          ? '“Ending an agreement” has stopped accepting submissions. An agreement is not ended without its questions: press Accept submissions on the form, then End it here.'
+          : '“Ending an agreement” is no longer in Library › Forms. An agreement is not ended without its questions: restore the form, then End it here.'}</p>
+        <div className="flex justify-end">
+          <Button variant="outline" size="sm" onClick={onCancel}>Not now</Button>
+        </div>
+      </div>
+    </Banner>
+  );
+}
+
 /** The renewal block of the agreement card: the deadline, the decision, and the work it raised. */
 function RenewalBlock({ contract, estate }) {
-  const { t } = useTheme();
+  const { t, a } = useTheme();
   const tasks = useStore(s => s.tasks);
   const tickets = useStore(s => s.tickets);
-  const { directory } = estate;
+  const subforms = useStore(s => s.subforms);
+  const queues = useStore(s => s.queues);
+  const { directory, assets, models } = estate;
   const { days, noticeBy, noticeDays } = contractClock(contract);
   const renewal = contract.renewal || null;
+  const [mode, setMode] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const form = exitFormOf(subforms);
   const task = renewal?.taskId ? byId(tasks, renewal.taskId) : null;
   /* A renewal decided before 2026-11-28 raised a ticket. It is still that
    * decision's work, so it is still the link — a card that forgot it would
    * show a decision with nothing behind it. A new answer raises a task. */
   const ticket = !task && renewal?.ticketId ? byId(tickets, renewal.ticketId) : null;
+  const exitTicket = renewal?.exitTicketId ? byId(tickets, renewal.exitTicketId) : null;
   /* A task can be deleted from its own card. The decision then stands with
    * nothing behind it, so the same answer may be chosen again to raise the
    * work again — otherwise the only way to get a task back would be to decide
    * something else first. */
   const orphaned = !!renewal && !task && !ticket;
-  const choices = renewalChoices(contract);
+  const ended = contract.status === 'ended';
+  const ending = isEnding(renewal?.decision);
+  const plan = releasePlan(contract, assets);
+  const extraction = ending && form && needsExtraction(form, renewal?.exit?.answers || {});
+
+  /* The support group's ticket, written from the answers — a draft until a
+   * person presses Create. */
+  const openDraft = (answers, taskId) => {
+    const { licenses } = coveredBy(contract, assets);
+    setDraft(exitTicketDraft({
+      contract, form, answers, plan,
+      groups: supportGroupsFor(contract, assets, models),
+      licenses, taskId,
+    }));
+  };
+
+  const choose = (decision) => {
+    if (decision === 'renew_changes' || decision === 'end') { setMode(decision); return; }
+    setMode(null);
+    if (decision !== renewal?.decision || orphaned) decideRenewal(contract, decision, estate);
+  };
+
+  if (ended) {
+    return (
+      <div>
+        <BlockHead label="Renewal"
+          hint={renewal?.byId ? <>Decided {fmtDate(renewal.at)} by <Who directory={directory} id={renewal.byId} /></> : null} />
+        <div className="space-y-2.5">
+          <Banner accent="gray" icon={Archive} title={`Ended ${fmtDate(contract.endDate)} — not renewed`}>
+            On the end day RelayHQ released what it covered and wrote one record of who held what. Nothing else was changed.
+          </Banner>
+          {contract.endRecord
+            ? <AuditRecord contract={contract} estate={estate} />
+            : <p className={cx('text-xs', t.textMuted)}>Its audit record was removed on {fmtDate(contract.endRecordRemovedOn)}, as the retention setting in Configuration asks.</p>}
+          {renewal?.exit && form && <ExitAnswers contract={contract} form={form} />}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -3229,16 +3798,44 @@ function RenewalBlock({ contract, estate }) {
         {/* The tiles sit in a tray: an unchosen tile is the card's own colour,
             and on the card's own ground it read as a caption, not a button. */}
         <div className={cx('rounded-2xl p-1.5', t.bgSubtle)}>
-          <TileGroup value={renewal?.decision || null} columns={choices.length} options={choices}
-            onChange={(decision) => { if (decision !== renewal?.decision || orphaned) decideRenewal(contract, decision, estate); }} />
+          <TileGroup value={mode || (ending ? 'end' : renewal?.decision) || null} columns={3} options={RENEWAL_CHOICES}
+            onChange={choose} />
         </div>
 
+        {mode === 'renew_changes' && <TermsEditor contract={contract} estate={estate} onCancel={() => setMode(null)} />}
+        {mode === 'end' && (form && form.enabled !== false ? (
+          <ExitFormEditor contract={contract} estate={estate} form={form} onCancel={() => setMode(null)}
+            onEnded={({ answers, taskId }) => {
+              setMode(null);
+              if (needsExtraction(form, answers) && !exitTicket) openDraft(answers, taskId);
+            }} />
+        ) : (
+          <ExitFormMissing form={form} onCancel={() => setMode(null)} />
+        ))}
+
+        {/* WHAT THE DECISION MEANS, before the day. */}
+        {!mode && isRenewing(renewal?.decision) && (
+          <p className={cx('text-xs font-medium', a('emerald').fg)} data-relayhq-renewal>
+            On {fmtDate(contract.endDate)}: {renewalWords(renewalPlan(contract, assets))}.
+          </p>
+        )}
+        {!mode && ending && (
+          <p className={cx('text-xs font-medium', a('red').fg)} data-relayhq-release>
+            On {fmtDate(contract.endDate)}: {releaseWords(plan)}.
+          </p>
+        )}
+        {!mode && ending && renewal?.exit && form && <ExitAnswers contract={contract} form={form} />}
+
+        {/* THE WORK THIS DECISION RAISED — the owner's task and the group's ticket. */}
+        {(task || ticket || exitTicket) && <GroupLabel>Work this decision raised</GroupLabel>}
         {task ? (
           <ListRow
             accent="teal"
             icon={CheckSquare}
             title={task.title}
-            subtitle={<>The task this decision raised · for <Who directory={directory} id={task.assigneeId} /> · due {fmtDate(task.dueDate)}</>}
+            subtitle={task.assigneeId
+              ? <>The task this decision raised · for <Who directory={directory} id={task.assigneeId} /> · due {fmtDate(task.dueDate)}</>
+              : <>The task this decision raised · nobody assigned · due {fmtDate(task.dueDate)}</>}
             meta={<StatusPill status={task.status} />}
             onClick={() => openCard('task', task.id)}
           />
@@ -3252,6 +3849,25 @@ function RenewalBlock({ contract, estate }) {
             onClick={() => openCard('ticket', ticket.id)}
           />
         ) : null}
+        {exitTicket && (
+          <ListRow
+            accent="rose"
+            icon={Inbox}
+            title={`${exitTicket.key} · ${exitTicket.title}`}
+            subtitle={`The support group’s ticket · ${byId(queues, exitTicket.queueId)?.name || 'no group'}`}
+            meta={<StatusPill status={exitTicket.status} />}
+            onClick={() => openCard('ticket', exitTicket.id)}
+          />
+        )}
+        {!mode && extraction && !exitTicket && (
+          <div className="flex items-center gap-2 flex-wrap">
+            <p className={cx('text-xs flex-1 min-w-0', t.textMuted)}>Data has to come out of {contract.vendor}, and no ticket has been raised for it.</p>
+            <Button variant="soft" accent="rose" size="sm" icon={Inbox}
+              onClick={() => openDraft(renewal.exit.answers || {}, renewal.taskId)}>
+              Raise the extraction ticket
+            </Button>
+          </div>
+        )}
         <p className={cx('text-xs', t.textMuted)}>
           {task
             ? 'Choosing another answer updates that same task.'
@@ -3259,7 +3875,45 @@ function RenewalBlock({ contract, estate }) {
               ? 'The task this decision raised has been deleted. Choose the answer again to raise it again.'
               : <>{ticket ? 'A new answer raises' : 'Deciding raises'} the work as a task for <Who directory={directory} id={contract.ownerId} />, due {fmtDate(renewalDue(contract))}, and this card links to it.</>}
         </p>
+
+        {/* RENEWALS THAT HAVE TAKEN EFFECT, newest first — one line each. */}
+        {(contract.renewalLog || []).length > 0 && (
+          <div className={cx('rounded-lg border px-3 py-2 space-y-1 text-xs', t.bgCard, t.borderLight, t.textSecondary)}>
+            <GroupLabel>Renewals applied</GroupLabel>
+            {[...contract.renewalLog].reverse().map(line => (
+              <RenewalLine key={`${line.appliedOn}-${line.new.endDate}`} contract={contract} line={line} directory={directory} />
+            ))}
+          </div>
+        )}
       </div>
+
+      {draft && (
+        <PrefilledTicketModal prefill={draft} onClose={() => setDraft(null)}
+          onCreated={(id) => {
+            patchIn('contracts', contract.id, current => ({ renewal: { ...(current.renewal || {}), exitTicketId: id } }));
+            setDraft(null);
+          }} />
+      )}
+    </div>
+  );
+}
+
+/** The exit form's answers, as stored on the agreement. */
+function ExitAnswers({ contract, form }) {
+  const { t } = useTheme();
+  const lines = exitAnswerLines(form, contract.renewal?.exit?.answers || {});
+  if (!lines.length) return null;
+  return (
+    <div className={cx('rounded-lg border px-3 py-2', t.bgCard, t.borderLight)}>
+      <GroupLabel>Before it ends — the exit form</GroupLabel>
+      <dl className="mt-1 space-y-0.5">
+        {lines.map(l => (
+          <div key={l.id} className="text-xs flex gap-1.5 flex-wrap">
+            <dt className={t.textMuted}>{l.label.replace(/\bthe vendor\b/, contract.vendor)}</dt>
+            <dd className={t.text}>{l.text}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }
@@ -3324,11 +3978,9 @@ export function ContractCard({ id, onClose }) {
     >
       <CardStrip>
         <div className="flex items-center gap-2 flex-wrap">
-          {contract.status === 'active'
-            ? <Chip accent="emerald" icon={Check}>In force</Chip>
-            : <Chip accent="gray">Ended</Chip>}
-          <DaysChip days={days} label={`Ends ${fmtDate(contract.endDate)}`} />
-          {contract.autoRenew ? <Chip accent="violet">Auto-renews</Chip> : <Chip accent="gray">Manual renewal</Chip>}
+          {contract.status === 'active' && <Chip accent="emerald" icon={Check}>In force</Chip>}
+          {contract.status !== 'ended' && <DaysChip days={days} label={`Ends ${fmtDate(contract.endDate)}`} />}
+          {contract.status !== 'ended' && (contract.autoRenew ? <Chip accent="violet">Auto-renews</Chip> : <Chip accent="gray">Manual renewal</Chip>)}
           {sold && <CompanyLink org={org} />}
           <DecisionChip contract={contract} />
         </div>
@@ -3394,7 +4046,10 @@ export function ContractCard({ id, onClose }) {
 
 function ComplianceTab({ estate, tabs }) {
   const { t, a } = useTheme();
-  const { licenses, hardware, models, contracts, locations } = estate;
+  const { hardware, models, contracts, locations } = estate;
+  /* A license retired when its agreement ended holds no seats and owes nothing:
+   * it is history, not a position (W17.11). */
+  const licenses = useMemo(() => estate.licenses.filter(l => l.status !== 'retired'), [estate.licenses]);
   const [q, setQ] = useState('');
 
   const needle = q.trim().toLowerCase();
