@@ -347,6 +347,118 @@ export function applyEndedAgreements(state, { now, keepYears = state?.settings?.
   return next;
 }
 
+/* ------------------------------------------------------------------ *
+ * The renewal day — a Renew decision takes effect
+ * ------------------------------------------------------------------ */
+
+/** Is this agreement past its end with a renewing decision, not yet applied? */
+export function isRenewalDue(contract, now) {
+  return !!contract
+    && isRenewing(contract.renewal?.decision)
+    && contract.status !== 'ended'
+    && !!contract.endDate
+    && contract.endDate < dayOf(now);
+}
+
+/**
+ * What the renewal day will do, before it comes: the new end date and each
+ * seated license's new count. Renew as it is runs the same term again;
+ * Renew with changes runs the recorded terms.
+ */
+export function renewalPlan(contract, assets) {
+  const renewal = contract?.renewal || {};
+  const changes = renewal.decision === 'renew_changes' && renewal.terms;
+  const endDate = changes ? renewal.terms.endDate : nextEndDate(contract);
+  const { licenses } = coveredBy(contract, assets);
+  return {
+    on: contract?.endDate || null,
+    from: contract?.endDate ? addDaysTo(contract.endDate, 1) : null,
+    endDate,
+    seats: licenses
+      .filter(l => changes && renewal.terms.seats?.[l.id] != null)
+      .map(l => ({ id: l.id, product: l.product, from: l.seatsOwned ?? null, to: renewal.terms.seats[l.id], held: seatsHeld(l) })),
+  };
+}
+
+/** "renews to Oct 31, 2027, 20 seats" — the renewal day in the card's words. */
+export function renewalWords(plan) {
+  const seats = plan.seats.map(x => (plan.seats.length > 1 ? `${x.product} ${x.to} seats` : `${x.to} ${x.to === 1 ? 'seat' : 'seats'}`));
+  return [`renews to ${longDate(plan.endDate)}`, ...seats].join(', ');
+}
+
+/**
+ * Apply ONE renewal whose day has passed: the term moves on, each seated
+ * license takes its new count, and one line is added to the agreement's
+ * `renewalLog` — who decided, the old terms, the new, and when applied. Nobody's
+ * seat is taken away: a license renewed below the seats it holds keeps them
+ * and is over its new count, which its card says.
+ */
+export function applyRenewedAgreement(state, contractId, { now }) {
+  const contract = byId(state.contracts, contractId);
+  if (!isRenewalDue(contract, now)) return state;
+  const plan = renewalPlan(contract, state.assets);
+  if (!plan.endDate || plan.endDate <= contract.endDate) return state;
+  const seatsTo = new Map(plan.seats.map(x => [x.id, x.to]));
+  const { licenses } = coveredBy(contract, state.assets);
+  const covered = new Set(licenses.map(l => l.id));
+
+  const line = {
+    appliedOn: dayOf(now),
+    decision: contract.renewal.decision,
+    at: contract.renewal.at || null,
+    byId: contract.renewal.byId || null,
+    old: { startDate: contract.startDate || null, endDate: contract.endDate },
+    new: { startDate: plan.from, endDate: plan.endDate },
+    seats: plan.seats.map(x => ({ id: x.id, product: x.product, from: x.from, to: x.to, held: x.held })),
+  };
+
+  return {
+    ...state,
+    assets: state.assets.map(a => {
+      if (!covered.has(a.id)) return a;
+      const next = { ...a };
+      if (seatsTo.has(a.id)) next.seatsOwned = seatsTo.get(a.id);
+      if (a.renewalDate === contract.endDate) next.renewalDate = plan.endDate;
+      return next;
+    }),
+    contracts: state.contracts.map(c => (c.id !== contract.id ? c : {
+      ...c,
+      startDate: plan.from,
+      endDate: plan.endDate,
+      renewal: null,
+      renewalLog: [...(c.renewalLog || []), line],
+    })),
+  };
+}
+
+/** Every renewal whose day has passed. Returns the same object when nothing changes. */
+export function applyRenewedAgreements(state, { now } = {}) {
+  if (!state || !Array.isArray(state.contracts) || !Array.isArray(state.assets)) return state;
+  let next = state;
+  for (const c of state.contracts) {
+    if (isRenewalDue(c, now)) next = applyRenewedAgreement(next, c.id, { now });
+  }
+  return next;
+}
+
+/** The start-up pass: renewals take effect, then ended agreements are applied and old records dropped. */
+export function applyRenewalDay(state, opts = {}) {
+  return applyEndedAgreements(applyRenewedAgreements(state, opts), opts);
+}
+
+/** The renewal lines that name this license: [{ contract, line, seats }]. */
+export function renewalLinesFor(recordId, contracts) {
+  const out = [];
+  for (const c of contracts || []) {
+    for (const line of c.renewalLog || []) {
+      if ((c.licenseIds || []).includes(recordId) || (c.assetIds || []).includes(recordId)) {
+        out.push({ contract: c, line, seats: (line.seats || []).find(x => x.id === recordId) || null });
+      }
+    }
+  }
+  return out;
+}
+
 /** The audit records that name this license or unit: [{ contract, record, entry }]. */
 export function auditRecordsFor(recordId, contracts) {
   const out = [];

@@ -1,5 +1,5 @@
 import { useSyncExternalStore, useRef, useCallback } from 'react';
-import { applyEndedAgreements } from '../lib/renewals.js';
+import { applyRenewalDay } from '../lib/renewals.js';
 
 /**
  * RelayHQ store.
@@ -21,12 +21,13 @@ let state = {};
 const listeners = new Set();
 
 export function initStore(initial) {
-  /* THE END DAY RUNS AT START-UP (W17.11, R4 C). Any agreement whose end date
-   * has passed with an ending decision has its seats released, its licenses
-   * retired and its units' cover removed, with one audit record written; the
+  /* THE RENEWAL DAY RUNS AT START-UP (W17.11). An agreement past its end date
+   * with a Renew decision moves to its new term (new seat counts included) and
+   * logs one line; one with an ending decision has its seats released, its
+   * licenses retired and its units' cover removed, with one audit record; the
    * retention setting then drops any record it has run out on. Idempotent, so a
    * reload over stored state changes nothing. Read against the pinned clock. */
-  state = applyEndedAgreements(initial, { now: NOW });
+  state = applyRenewalDay(initial, { now: NOW });
   emit();
 }
 

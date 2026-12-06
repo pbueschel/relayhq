@@ -33,6 +33,7 @@ import {
   isEnding, isRenewing, nextEndDate, coveredBy, agreementsCovering, releasePlan, releaseWords,
   supportGroupOf, supportGroupsFor, exitFormOf, visibleExitFields, missingExitAnswers,
   needsExtraction, exitAnswerLines, exitTicketDraft, auditRecordsFor, seatsHeld, RETENTION_KEY,
+  renewalPlan, renewalWords, renewalLinesFor,
 } from '@/lib/renewals.js';
 import { PrefilledTicketModal } from '@/views/Workspace.jsx';
 import { missingSentence } from '@/lib/fields.js';
@@ -863,17 +864,48 @@ function CoverNotices({ record, estate }) {
     }
 
     if (isRenewing(renewal.decision)) {
+      const plan = renewalPlan(c, assets);
+      const mine = plan.seats.find(x => x.id === record.id);
       notices.push(
         <Banner key={c.id} accent="emerald" icon={RefreshCw} title={termsWords(c, record)}>
           <div className="space-y-1.5">
             <p>{by} {unit ? 'Its cover carries on under the renewed agreement.' : 'Seats and access carry on as they are.'}</p>
+            <p>On {fmtDate(c.endDate)}: renews to {fmtDate(plan.endDate)}{mine ? `, ${plural(mine.to, 'seat', 'seats')}` : ''}.
+              {mine && mine.held > mine.to ? ` ${plural(mine.held, 'seat is', 'seats are')} held, so it will be over its new count by ${mine.held - mine.to}; nobody's seat is taken away.` : ''}</p>
             <div>{link}</div>
           </div>
         </Banner>,
       );
     }
   }
+  /* A RENEWAL THAT HAS TAKEN EFFECT — the line the renewal day wrote. */
+  if (!unit) {
+    for (const { contract: c, line, seats } of renewalLinesFor(record.id, contracts)) {
+      const over = seats && seatsHeld(record) > (record.seatsOwned ?? Infinity) ? seatsHeld(record) - record.seatsOwned : 0;
+      notices.push(
+        <Banner key={`${c.id}-${line.appliedOn}-${line.new.endDate}`} accent={over ? 'amber' : 'emerald'} icon={RefreshCw}
+          title={`Renewed ${fmtDate(line.new.startDate)} — runs to ${fmtDate(line.new.endDate)}`}>
+          <RenewalLine contract={c} line={line} directory={directory} only={record.id} />
+          {over > 0 && <p className="mt-1">It is over its new count by {over}: nobody’s seat was taken away, so release {over === 1 ? 'one' : over} or buy up.</p>}
+        </Banner>,
+      );
+    }
+  }
   return notices.length ? <div className="space-y-2">{notices}</div> : null;
+}
+
+/** One line of an agreement's renewal log: who decided, old terms, new terms, when applied. */
+function RenewalLine({ contract, line, directory, only = null }) {
+  const seats = (line.seats || []).filter(x => !only || x.id === only);
+  const decision = RENEWAL_DECISION[line.decision]?.label || 'Renew';
+  return (
+    <p data-relayhq-renewal-line={contract.id}>
+      Under “{decision}”{line.byId && <>, decided {fmtDate(line.at)} by <Who directory={directory} id={line.byId} /></>}.
+      {' '}Term {fmtDate(line.old.startDate)} → {fmtDate(line.old.endDate)} became {fmtDate(line.new.startDate)} → {fmtDate(line.new.endDate)}
+      {seats.map(x => `; ${x.product} ${x.from ?? 'unlimited'} → ${plural(x.to, 'seat', 'seats')}`).join('')}.
+      {' '}Applied {fmtDate(line.appliedOn)}.
+    </p>
+  );
 }
 
 /**
@@ -3655,28 +3687,21 @@ function ExitFormEditor({ contract, estate, form, onCancel, onEnded }) {
 }
 
 /**
- * END IT WITH THE EXIT FORM DELETED. An Administrator can delete "Ending an
- * agreement" in Library › Forms (its card warns that End it depends on it).
- * Ending an agreement must still be possible, so the card says plainly that
- * nothing will be asked and no support-group ticket will be raised, and ends
- * it on a second press. A required custom field still refuses it.
+ * END IT WITHOUT ITS FORM (lead's ruling, 2026-12-05). If "Ending an
+ * agreement" has been deleted from Library › Forms, or has stopped accepting
+ * submissions, End it does not end the agreement with no questions asked: the
+ * card says the form is missing and where to restore it, and nothing is written.
  */
-function EndWithoutForm({ contract, estate, onCancel }) {
-  const { a } = useTheme();
-  const closeCheck = useCanClose('contract', contract);
-  const plan = releasePlan(contract, estate.assets);
+function ExitFormMissing({ form, onCancel }) {
   return (
-    <Banner accent="amber" icon={AlertTriangle} title="The exit form has been deleted">
+    <Banner accent="amber" icon={AlertTriangle}
+      title={form ? 'The exit form is closed — reopen it in Library › Forms' : 'The exit form is missing — restore it in Library › Forms'}>
       <div className="space-y-2">
-        <p>“Ending an agreement” is no longer in Library › Forms, so nothing is asked before ending and no ticket is raised for the support group. The owner still gets the task.</p>
-        <p className={a('red').fg}>On {fmtDate(contract.endDate)}: {releaseWords(plan)}.</p>
-        {!closeCheck.ok && <p className={a('amber').fg}>It cannot be ended yet: {missingSentence(closeCheck.missing)}</p>}
-        <div className="flex items-center justify-end gap-2">
+        <p>{form
+          ? '“Ending an agreement” has stopped accepting submissions. An agreement is not ended without its questions: press Accept submissions on the form, then End it here.'
+          : '“Ending an agreement” is no longer in Library › Forms. An agreement is not ended without its questions: restore the form, then End it here.'}</p>
+        <div className="flex justify-end">
           <Button variant="outline" size="sm" onClick={onCancel}>Not now</Button>
-          <Button variant="solid" accent="red" size="sm" icon={CircleOff} disabled={!closeCheck.ok}
-            onClick={() => { if (closeCheck.ok) { decideRenewal(contract, 'end', estate, { exit: { answers: {} } }); onCancel(); } }}>
-            End it without the form
-          </Button>
         </div>
       </div>
     </Banner>
@@ -3778,23 +3803,20 @@ function RenewalBlock({ contract, estate }) {
         </div>
 
         {mode === 'renew_changes' && <TermsEditor contract={contract} estate={estate} onCancel={() => setMode(null)} />}
-        {mode === 'end' && (form ? (
+        {mode === 'end' && (form && form.enabled !== false ? (
           <ExitFormEditor contract={contract} estate={estate} form={form} onCancel={() => setMode(null)}
             onEnded={({ answers, taskId }) => {
               setMode(null);
               if (needsExtraction(form, answers) && !exitTicket) openDraft(answers, taskId);
             }} />
         ) : (
-          <EndWithoutForm contract={contract} estate={estate} onCancel={() => setMode(null)} />
+          <ExitFormMissing form={form} onCancel={() => setMode(null)} />
         ))}
 
         {/* WHAT THE DECISION MEANS, before the day. */}
-        {!mode && renewal?.decision === 'renew_changes' && renewal.terms && (
-          <p className={cx('text-xs', a('blue').fg)}>New terms: {termsWords(contract, null)}
-            {Object.entries(renewal.terms.seats || {}).map(([id, n]) => {
-              const lic = byId(assets, id);
-              return lic ? ` · ${lic.product} at ${plural(n, 'seat', 'seats')}` : null;
-            })}.
+        {!mode && isRenewing(renewal?.decision) && (
+          <p className={cx('text-xs font-medium', a('emerald').fg)} data-relayhq-renewal>
+            On {fmtDate(contract.endDate)}: {renewalWords(renewalPlan(contract, assets))}.
           </p>
         )}
         {!mode && ending && (
@@ -3853,6 +3875,16 @@ function RenewalBlock({ contract, estate }) {
               ? 'The task this decision raised has been deleted. Choose the answer again to raise it again.'
               : <>{ticket ? 'A new answer raises' : 'Deciding raises'} the work as a task for <Who directory={directory} id={contract.ownerId} />, due {fmtDate(renewalDue(contract))}, and this card links to it.</>}
         </p>
+
+        {/* RENEWALS THAT HAVE TAKEN EFFECT, newest first — one line each. */}
+        {(contract.renewalLog || []).length > 0 && (
+          <div className={cx('rounded-lg border px-3 py-2 space-y-1 text-xs', t.bgCard, t.borderLight, t.textSecondary)}>
+            <GroupLabel>Renewals applied</GroupLabel>
+            {[...contract.renewalLog].reverse().map(line => (
+              <RenewalLine key={`${line.appliedOn}-${line.new.endDate}`} contract={contract} line={line} directory={directory} />
+            ))}
+          </div>
+        )}
       </div>
 
       {draft && (

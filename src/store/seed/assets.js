@@ -933,7 +933,7 @@ const SOFTWARE = [
   sw({
     id: LIC.SLACK, vendor: 'Salesforce', product: 'Slack Business+', version: 'Business+',
     contractType: 'subscription', licenseModel: 'per_seat',
-    seatsOwned: 190, costPerSeat: 180, renewalDate: '2027-05-31', contractId: CTR.SLACK,
+    seatsOwned: 200, costPerSeat: 180, renewalDate: '2026-05-31', contractId: CTR.SLACK,
     managedById: USR.JAMES,
     notes: 'Company-wide messaging. Seat count tracks headcount closely.',
     allocations: [
@@ -1158,11 +1158,20 @@ export const CONTRACTS = [
     notes: 'Support only — the licenses themselves are perpetual.',
   },
   {
+    /* RENEWED BEFORE THE DEMO'S DAY (W17.11). The seed holds it as it stood
+     * on 31 May: 200 seats, ending that day, with a Renew with changes decision
+     * recorded in April. The start-up pass (`applyRenewedAgreements`) moves it to
+     * its new term — to 31 May 2027 at 190 seats — and logs the line its card
+     * and the license's show. Nobody edits it into the renewed state here. */
     id: CTR.SLACK, name: 'Slack Business+ Annual', vendor: 'Salesforce',
-    type: 'software_subscription', startDate: '2025-06-01', endDate: '2027-05-31',
+    type: 'software_subscription', startDate: '2025-06-01', endDate: '2026-05-31',
     value: 34200, currency: 'USD', autoRenew: true, noticeDays: 30, ownerId: USR.JAMES,
     status: 'active', assetIds: [], licenseIds: [LIC.SLACK],
-    notes: 'Two-year term negotiated at the 2025 renewal.',
+    notes: 'Renewed in 2026 for a year, ten seats down: the seat count now tracks headcount.',
+    renewal: {
+      decision: 'renew_changes', at: '2026-04-20', byId: USR.JAMES, taskId: null,
+      terms: { endDate: '2027-05-31', from: '2026-06-01', seats: { [LIC.SLACK]: 190 } },
+    },
   },
   {
     id: CTR.ATLASSIAN, name: 'Atlassian Cloud Premium', vendor: 'Atlassian',

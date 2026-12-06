@@ -20,6 +20,7 @@ import { isActive, offerable, statusLabel } from '../src/lib/people.js';
 import {
   applyEndedAgreements, applyEndedAgreement, releasePlan, releaseWords, supportGroupOf, supportGroupsFor,
   auditRecordsFor, needsExtraction, exitTicketDraft, missingExitAnswers, isDue, RETENTION_KEY,
+  applyRenewedAgreements, applyRenewalDay, renewalPlan, renewalWords, isRenewalDue, renewalLinesFor,
 } from '../src/lib/renewals.js';
 
 let pass = 0;
@@ -732,6 +733,60 @@ const T0 = '2026-08-16T09:00:00.000Z';
       && draft.description.includes('On Oct 31, 2026: 18 seats released'), draft);
   const none = exitTicketDraft({ contract: s0.contracts[0], form, answers: { 'exit-data': 'Not sure' }, plan, groups: [], licenses: [], taskId: null });
   ok('with no group named, it starts with none and still requires one', none.queueId === null && none.requireQueue && none.title.startsWith('Check whether'));
+}
+
+/* ================================================================== *
+ * renewals — the renewal day: a Renew decision takes effect (W17.11)
+ * ================================================================== */
+{
+  const lic = (id, extra = {}) => ({
+    id, kind: 'software', product: `Product ${id}`, seatsOwned: 60, status: 'deployed', contractId: 'c-r',
+    renewalDate: '2026-10-31',
+    allocations: [{ id: 'a1', type: 'location', locationId: 'loc-1', seats: 18 }], ...extra,
+  });
+  const base = (renewal, extra = {}) => ({
+    contracts: [{
+      id: 'c-r', name: 'Sales Cloud', vendor: 'Salesforce', startDate: '2023-11-01', endDate: '2026-10-31',
+      status: 'active', licenseIds: ['l-r'], assetIds: ['u-r'], renewal, ...extra,
+    }],
+    assets: [lic('l-r'), { id: 'u-r', kind: 'hardware', assetTag: 'U-R', contractId: 'c-r' }],
+    settings: {},
+  });
+  const before = new Date('2026-10-31T09:00:00Z');
+  const after = new Date('2026-11-01T09:00:00Z');
+  const changes = { decision: 'renew_changes', at: '2026-08-16', byId: 'u-owner', taskId: 't-1',
+    terms: { endDate: '2027-10-31', from: '2026-11-01', seats: { 'l-r': 20 } } };
+
+  const s0 = base(changes);
+  ok('before the renewal day nothing changes', applyRenewedAgreements(s0, { now: before }) === s0 && !isRenewalDue(s0.contracts[0], before));
+  ok('before the day, the card can say what will happen',
+    renewalWords(renewalPlan(s0.contracts[0], s0.assets)) === 'renews to Oct 31, 2027, 20 seats', renewalWords(renewalPlan(s0.contracts[0], s0.assets)));
+
+  const s1 = applyRenewedAgreements(s0, { now: after });
+  const c1 = s1.contracts[0];
+  const l1 = s1.assets.find(a => a.id === 'l-r');
+  ok('with changes: the term moves to the recorded end date', c1.startDate === '2026-11-01' && c1.endDate === '2027-10-31', c1);
+  ok('...each seated license takes its new count', l1.seatsOwned === 20);
+  ok('...and its renewal date follows the agreement', l1.renewalDate === '2027-10-31');
+  ok('nobody is released when the new count is below the seats held', l1.allocations.length === 1 && l1.allocations[0].seats === 18);
+  ok('the unit is untouched', s1.assets.find(a => a.id === 'u-r') === s0.assets.find(a => a.id === 'u-r'));
+  ok('the decision is used up and the agreement stays in force', c1.renewal === null && c1.status === 'active');
+  const line = (c1.renewalLog || [])[0];
+  ok('one log line: who decided, old terms, new terms, when applied',
+    c1.renewalLog.length === 1 && line.byId === 'u-owner' && line.at === '2026-08-16' && line.decision === 'renew_changes'
+      && line.old.endDate === '2026-10-31' && line.new.endDate === '2027-10-31' && line.appliedOn === '2026-11-01'
+      && line.seats[0].from === 60 && line.seats[0].to === 20 && line.seats[0].held === 18, line);
+  ok('the license finds the line', renewalLinesFor('l-r', s1.contracts).length === 1);
+  ok('running it twice changes nothing', applyRenewedAgreements(s1, { now: new Date('2027-03-01T09:00:00Z') }) === s1);
+  ok('...nor does the whole start-up pass', applyRenewalDay(s1, { now: new Date('2027-03-01T09:00:00Z') }) === s1);
+
+  const asIs = applyRenewedAgreements(base({ decision: 'renew', at: '2026-08-16', byId: 'u-owner' }), { now: after });
+  ok('as it is: the same term again (three years)', asIs.contracts[0].endDate === '2029-10-31' && asIs.contracts[0].startDate === '2026-11-01', asIs.contracts[0]);
+  ok('...and the seat count stays', asIs.assets.find(a => a.id === 'l-r').seatsOwned === 60);
+  ok('an ending decision is not renewed', applyRenewedAgreements(base({ decision: 'end' }), { now: after }).contracts[0].endDate === '2026-10-31');
+  ok('no decision, no renewal', applyRenewedAgreements(base(null), { now: after }).contracts[0].endDate === '2026-10-31');
+  const both = applyRenewalDay(base(changes), { now: after });
+  ok('the start-up pass renews rather than ends a renewing agreement', both.contracts[0].status === 'active' && both.contracts[0].endDate === '2027-10-31');
 }
 
 /* ================================================================== */

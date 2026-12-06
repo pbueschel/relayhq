@@ -264,7 +264,7 @@ const EMPTY_USAGE = { catalog: [], services: [], portals: [], general: [], produ
  * Library would delete it and leave End it with nothing to ask.
  */
 const PRODUCT_USES = {
-  [EXIT_FORM_PURPOSE]: { label: 'Asked when an agreement is ended', hint: 'End it on an agreement card opens this form; its first question decides whether the support group gets a ticket.' },
+  [EXIT_FORM_PURPOSE]: { label: 'Asked when an agreement is ended', hint: 'End it on an agreement card opens this form; its first question decides whether the support group gets a ticket. Closed or deleted, no agreement can be ended until it is back.' },
 };
 
 /**
