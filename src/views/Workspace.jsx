@@ -160,6 +160,8 @@ const LINK_META = {
   approval: { label: 'Approval', accent: 'amber',   icon: Stamp,             card: 'approval' },
   task:     { label: 'Task',     accent: 'teal',    icon: CheckSquare,       card: 'task' },
   asset:    { label: 'Asset',    accent: 'cyan',    icon: MonitorSmartphone, card: 'asset' },
+  /* An agreement — the exit ticket a renewal raises links the one it ends (W17.11). */
+  contract: { label: 'Agreement', accent: 'lime',   icon: FileSignature,     card: 'contract' },
 };
 
 const SLASH_BLOCKS = [
@@ -2979,6 +2981,7 @@ function LinkedItems({ links, data }) {
     if (link.type === 'approval') return (data.approvals || []).find(x => x.id === link.id);
     if (link.type === 'task') return (data.tasks || []).find(x => x.id === link.id);
     if (link.type === 'asset') return (data.assets || []).find(x => x.id === link.id);
+    if (link.type === 'contract') return (data.contracts || []).find(x => x.id === link.id);
     return null;
   };
 
@@ -3009,7 +3012,7 @@ function LinkedItems({ links, data }) {
 
         const view = link.type === 'asset' ? assetView(record, data.assetModels) : null;
         const typeLabel = view?.label || meta.label;
-        const label = view?.title || record.title || record.subject || link.id;
+        const label = view?.title || record.title || record.subject || record.name || link.id;
         const keyLabel = record.key || record.assetTag || null;
         /* HOW IT IS DOING. Most records say it in `status`; an approval says it
          * in `state`, and has a stage. Reading `status` off one found nothing,
