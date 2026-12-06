@@ -18,6 +18,7 @@ import { join, extname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { spawn } from 'node:child_process';
+import { acquireLock, releaseLock } from './chrome-lock-core.js';
 
 const args = process.argv.slice(2);
 const opt = { cpu: 1, strict: false, shots: null, out: null, only: null, dist: join(fileURLToPath(new URL('..', import.meta.url)), 'dist'), budget: 1500 };
@@ -77,22 +78,12 @@ const server = Bun.serve({
 });
 const ORIGIN = `http://localhost:${server.port}`;
 
-/* ONE headless Chrome at a time, whoever starts it. Several worktrees replay in
- * parallel during a build, and a second Chrome mid-run hangs both. The lock is a
- * directory (mkdir is atomic) holding the owner's pid; a lock whose owner has
- * died is taken over. */
-const LOCK = join(tmpdir(), 'relayhq-chrome.lock');
+/* ONE headless Chrome at a time, whoever starts it — the lock and its rules live in
+ * scripts/chrome-lock-core.js, shared with scripts/chrome-lock.js so the two cannot differ. */
 let holdsLock = false;
 async function acquireChrome(maxMs = 45 * 60 * 1000) {
-  const end = Date.now() + maxMs;
-  for (;;) {
-    try { mkdirSync(LOCK); writeFileSync(join(LOCK, 'owner'), String(process.pid)); holdsLock = true; return; } catch {}
-    let alive = false;
-    try { process.kill(Number(readFileSync(join(LOCK, 'owner'), 'utf8')), 0); alive = true; } catch {}
-    if (!alive) { try { rmSync(LOCK, { recursive: true, force: true }); } catch {} continue; }
-    if (Date.now() > end) { console.error('replay: another Chrome held the lock for 45 minutes — giving up (infrastructure, not a finding)'); process.exit(2); }
-    await new Promise(r => setTimeout(r, 1500));
-  }
+  if (!await acquireLock({ maxMs })) { console.error('replay: another Chrome held the lock for 45 minutes — giving up (infrastructure, not a finding)'); process.exit(2); }
+  holdsLock = true;
 }
 await acquireChrome();
 
@@ -110,7 +101,7 @@ function shutdown(code) {
   try { chrome.kill('SIGKILL'); } catch {}
   server.stop(true);
   try { rmSync(profile, { recursive: true, force: true }); } catch {}
-  if (holdsLock) { try { rmSync(LOCK, { recursive: true, force: true }); } catch {} }
+  if (holdsLock) releaseLock();
   process.exit(code);
 }
 const killTimer = setTimeout(() => { console.error(`replay: timed out after ${opt.budget}s`); flush(); shutdown(3); }, opt.budget * 1000);
@@ -335,6 +326,20 @@ async function pressKey(spec) {
   const vk = named[key] ?? key.toUpperCase().charCodeAt(0);
   const code = named[key] ? key : `Key${key.toUpperCase()}`;
   const base = { modifiers, key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk };
+  /* Unmodified Escape, Enter and space are sent WITHOUT `nativeVirtualKeyCode`. With it, headless
+   * Chrome 158.0.8127.108 on macOS held every later `Input.dispatchMouseEvent` mouseMoved for
+   * about 5 s (5003–5012 ms instead of 2–5 ms), for the rest of the Chrome session: every click
+   * after a path's first Escape cost five seconds, across probes and page loads (2026-12-05,
+   * r3/escape). Even the correct macOS code (53 for Escape) stalled; so did keyDown without text
+   * and `commands`. Without the field the page sees the same keydown (key, code, keyCode 27/13/32)
+   * and no keypress, exactly as before, and later mouse moves take 1–18 ms. Tab, Meta+Enter and
+   * Meta+k never stalled and keep their dispatch. No wait or timeout was changed. */
+  if (!modifiers && (key === 'Escape' || key === 'Enter' || key === ' ')) {
+    const { nativeVirtualKeyCode, ...k } = base;
+    await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...k });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', ...k });
+    return;
+  }
   await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...base });
   await send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
 }

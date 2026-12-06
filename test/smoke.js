@@ -3305,6 +3305,58 @@ const notUserText = (s) => /^[a-z0-9_.,\-/@:#]*$/.test(s.text.trim())
 }
 
 /* ------------------------------------------------------------------ *
+ * The Chrome lock (r3/escape, 2026-12-05). The old lock was `mkdir` then `write owner`; a poller
+ * that read the lock in between took it as stale and deleted it, and two Chromes ran at once
+ * (20 runs of 20 overlapped in a race test of eight takers). The lock now lives in one module both
+ * takers import. Proved here on a throwaway lock path with real processes: six take it at once and
+ * no two hold it together; the same with a lock left behind by a dead process; and a lock whose
+ * owner cannot be read is held, never reclaimed.
+ * ------------------------------------------------------------------ */
+{
+  const { spawn } = await import('node:child_process');
+  const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const corePath = join(ROOT, 'scripts/chrome-lock-core.js');
+  const core = await import(corePath);
+  const worker = `const m = await import(${JSON.stringify(corePath)}); const [lock, log] = process.argv.slice(-2);
+    if (!await m.acquireLock({ path: lock, pollMs: 5, maxMs: 20000 })) process.exit(3);
+    const a = performance.timeOrigin + performance.now(); await new Promise(r => setTimeout(r, 40));
+    const b = performance.timeOrigin + performance.now(); m.releaseLock(lock);
+    (await import('node:fs')).appendFileSync(log, a + ' ' + b + '\\n');`;
+  const race = async (stale) => {
+    const dir = mkdtempSync(join(tmpdir(), 'relayhq-lock-smoke-'));
+    const lock = join(dir, 'l.lock'), log = join(dir, 'log');
+    try {
+      if (stale) {
+        const d = spawn('bun', ['-e', '0']); await new Promise(res => d.on('exit', res));
+        mkdirSync(lock); writeFileSync(join(lock, 'owner'), String(d.pid));
+      }
+      const kids = Array.from({ length: 6 }, () => spawn('bun', ['-e', worker, lock, log], { stdio: ['ignore', 'ignore', 'inherit'] }));
+      const codes = await Promise.all(kids.map(k => new Promise(res => k.on('exit', res))));
+      const rows = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map(l => l.split(' ').map(Number)).sort((x, y) => x[0] - y[0]) : [];
+      const overlaps = rows.filter((r, i) => i && r[0] < rows[i - 1][1]).length;
+      return { done: rows.length, codes: [...new Set(codes)].join(','), overlaps, left: existsSync(lock) };
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  };
+  const r1 = await race(false);
+  ok('six processes taking the Chrome lock at once never hold it together', r1.done === 6 && r1.overlaps === 0 && !r1.left, JSON.stringify(r1));
+  const r2 = await race(true);
+  ok('a lock left by a dead process is reclaimed, by one taker at a time', r2.done === 6 && r2.overlaps === 0 && !r2.left, JSON.stringify(r2));
+  {
+    const dir = mkdtempSync(join(tmpdir(), 'relayhq-lock-smoke-'));
+    const lock = join(dir, 'l.lock');
+    mkdirSync(lock);   // a lock with no readable owner
+    const got = await core.acquireLock({ path: lock, pollMs: 20, maxMs: 150 });
+    ok('a lock whose owner cannot be read is held, not reclaimed', got === false && existsSync(lock));
+    rmSync(dir, { recursive: true, force: true });
+  }
+  const navReplay = readFileSync(join(ROOT, 'scripts/nav-replay.js'), 'utf8');
+  const chromeLock = readFileSync(join(ROOT, 'scripts/chrome-lock.js'), 'utf8');
+  ok('nav-replay.js and chrome-lock.js take the lock only through scripts/chrome-lock-core.js',
+    [navReplay, chromeLock].every(s => /from '\.\/chrome-lock-core\.js'/.test(s) && !/relayhq-chrome\.lock/.test(s)));
+}
+
+/* ------------------------------------------------------------------ *
  * Report
  * ------------------------------------------------------------------ */
 
