@@ -638,8 +638,9 @@ round is built now and his UI list (W17.10) is a later pass.
   render-check 49 routes, width-check 19 routes + 2 pop-ups, card-check 26 / 0 owed, `nav-check`
   1211 paths reached across 14 maps (1215 mapped; the 4 others are the known not-replayable ones),
   46m 38s. W17.5 applied (`a6d7bf8`); the 22 landing pictures regenerated (`b8ea037`).
-- **Push:** the integrator fast-forwards `main` to this tree and pushes (standing go-ahead); the
-  outcome, the CI run and the live check are in `docs/worklog.md` (2026-12-05 and the entry after).
+- **Pushed 2026-12-05 as `a7d2d1b`** (`d8b2581..a7d2d1b`, fast-forward). CI run 47599208298:
+  build, deploy and `nav-replay` all success — the replay with the same 1211 of 1215 on the Linux
+  runner. Live; the detail is in `docs/worklog.md`.
 
 Ready to build, from his words:
 
@@ -767,6 +768,10 @@ Needs something shown to Phil, or an answer, before it can be briefed:
       organization where staff show a department; Escape closes the pop-up first, then the card.
   **Owed: the round-three questions page** — a private artifact with these questions, what was
   built and how it was verified, and the "Your changes" section; then W17.10 (his UI list).
+- [ ] W17.14 — **The build that ships is the build that was checked** — **AC:** the workflow pins
+  bun to one version (not `latest`) and `CLAUDE.md` names it; the local toolchain is the same
+  version; after a push, the live bundle's name equals the local build's. Found 2026-12-05: CI built
+  with bun 1.4.5, this machine with 1.3.6 — same source, same size, different hash.
 - [ ] W17.10 — **Phil's UI change list** — arriving in chat; each item is written here as
   `W17.10.n` with its acceptance check as it arrives.
 

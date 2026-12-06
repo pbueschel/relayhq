@@ -545,3 +545,28 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   the separate subscription — not TrueVet's.
 - **Held/blocked:** the landing pitch is still not cleared for sharing; both artifacts' URLs are
   not to be sent onward; the round-three questions page is owed (plan.md **Held**).
+
+## 2026-12-05 — Round three is live: pushed, deployed, and the replay green on GitHub
+
+- **Changed:** `origin/main` moved `d8b2581` → `a7d2d1b` (a plain fast-forward push by the
+  integrator, under Phil's standing go-ahead, after smoke 2637 / engines 246 / build on the pushed
+  tree and the full gate set on `b8ea037`; nothing in `src/`, `test/`, `scripts/` or `public/`
+  differs between the two). The workflow's comment and step name now say what the replay job does
+  (`e4e95d6`).
+- **Verified by the lead, not only from the integrator's report:** CI run 47599208298 for
+  `a7d2d1b` — `build` success, `deploy` success, `nav-replay` success with the same line as the
+  local run, "nav-check: 1211 paths reached across 14 maps (1215 mapped)", in about 46 minutes on
+  the Linux runner — the first run since `continue-on-error` came off. The live site serves that
+  run's bundle (`assets/index-DAyucpk-.js`, the name in the run's own build log; the round-two
+  bundle name returns 404), and its code carries round-three text ("Canonical name", "Post
+  comment", "End it", "over its new count").
+- **A check that read wrong, and why:** "live bundle name equals local bundle name" came back a
+  mismatch. CI installs `bun-version: latest` (1.4.5 on the day); this machine has 1.3.6; the same
+  source builds to the same size (755.08 kB) under a different hash. Not stale content — but a
+  local build is not the build that ships. Written up as W17.14.
+- **Next:** as the entry above — the round-three questions page first; then Phil's UI/UX list
+  (W17.10); the worktree clean-up (about twenty-six merged `r3/*` branches and worktrees — ask Phil
+  before removing, H1 covered round two's only); roll the journals; W17.14. Nothing in E18 until
+  his evaluation is in.
+- **Held/blocked:** unchanged — the landing pitch is not cleared for sharing; no artifact URL is
+  to be sent onward; the round-three questions page is owed.
