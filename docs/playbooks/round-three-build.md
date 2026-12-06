@@ -28,6 +28,8 @@ do not design.** A question costs a minute; a wrong guess is repeated in every m
   **`scripts/nav-replay.js` and `test/nav-check.js` take the same lock themselves — run them
   directly, never under `chrome-lock`**, or the wrapper holds the lock while the replayer waits on
   it: a deadlock that blocks every agent for 45 minutes (found the hard way, 2026-12-04).
+  Closing a card with `key:Escape` is fine again as of the `r3/escape` fix: the replayer no
+  longer stalls about five seconds per click after an Escape, Enter or space press (2026-12-05).
 - **Never end your turn waiting for a background job's notice.** In this session those notices
   were lost again and again: agents sat idle for twenty minutes to two hours beside a finished run
   (2026-12-04 and 12-05). Run a gate in the foreground with a long tool timeout (up to ten

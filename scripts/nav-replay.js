@@ -335,6 +335,27 @@ async function pressKey(spec) {
   const vk = named[key] ?? key.toUpperCase().charCodeAt(0);
   const code = named[key] ? key : `Key${key.toUpperCase()}`;
   const base = { modifiers, key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk };
+  /* Unmodified Escape, Enter and space are sent WITHOUT `nativeVirtualKeyCode`. With it, headless
+   * Chrome 158.0.8127.108 on macOS held every later `Input.dispatchMouseEvent` mouseMoved for
+   * about 5 s (5003–5012 ms instead of 2–5 ms), for the rest of the Chrome session: every click
+   * after a path's first Escape cost five seconds, across probes and page loads (2026-12-05,
+   * r3/escape). Even the correct macOS code (53 for Escape) stalled. Without it the page still
+   * sees the same keydown (key, code, keyCode), and the mouse moves take 1–18 ms. Tab, Meta+Enter and
+   * Meta+k never stalled and keep their dispatch. Enter is a `keyDown` carrying '\r', as a real
+   * keyboard sends it (so a keypress fires too); Escape and space stay character-free.
+   * No wait or timeout was changed. */
+  if (!modifiers && key === 'Enter') {
+    const { nativeVirtualKeyCode, ...k } = base;
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', ...k, text: '\r', unmodifiedText: '\r' });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', ...k });
+    return;
+  }
+  if (!modifiers && (key === 'Escape' || key === ' ')) {
+    const { nativeVirtualKeyCode, ...k } = base;
+    await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...k });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', ...k });
+    return;
+  }
   await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...base });
   await send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
 }
