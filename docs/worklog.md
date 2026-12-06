@@ -490,3 +490,58 @@ Claude Code docs and help center on this date (by an Opus agent; sources below),
 - **Next:** after the first Opus round, read `/usage` (plan usage bars, with attribution to
   subagents) to see what the team actually drew, and size the next round from that.
 - **Held/blocked:** unchanged.
+
+## 2026-12-05 — Round three built: Phil's 17 answers, by a team of Opus agents
+
+The first round under the arrangement in `CLAUDE.md` → **Who does the work**. The lead wrote the
+plan, the contract (`docs/playbooks/round-three-build.md`) and the briefs, and read every gate from
+its file; about twenty-five Opus agents at medium effort built; one Opus integrator merged.
+
+- **Changed** (all on `r3/integrate`, tip `b8ea037`, fast-forwarded to `main` at the push):
+  - **W17.1–W17.3** — one answer to "is this person active?" (`src/lib/people.js`,
+    `PersonStatusMark`); no picker in any module offers a suspended or deprovisioned person, and one
+    already on a record stays there, marked; approvals, rules, automations and Learning's roster
+    skip a leaver and say so on the record — including a line on the ticket card when a rule named
+    one ("Devon Okafor was not assigned this record: deprovisioned").
+  - **W17.4** — a light pop-up on a person's name (`Popover` in `src/ds/overlays.jsx`); the full
+    profile is one press further, which Phil confirmed.
+  - **W17.9** — comments (signed, uneditable, removable by an Administrator) and notes with version
+    history on every card except the ticket.
+  - **W17.12** — custom fields: `fieldDefs` / `fieldPlacements`, values on `record.custom[key]`, a
+    canonical name and a display name per field (Phil, 12-05), a Configuration page under
+    Administration, slots on tickets, changes, units, licenses, agreements, tasks, people and
+    companies, required fields that block a close, and a directory attribute mapped to a custom
+    person field (F5).
+  - **W17.11, W16.19** — renewals: support group, three decisions, the exit form, the pre-filled
+    ticket, the end day and the renewal day applied by a pure function at start-up
+    (`src/lib/renewals.js`), an audit record kept forever unless Configuration says otherwise.
+  - **W17.13** — American spelling in everything a user reads; smoke holds every file in `src/`.
+  - **W17.5** — `continue-on-error` removed from the `nav-replay` job. **W17.6** — journals rolled.
+  - **Tooling, found on the way:** the click replayer no longer stalls five seconds after Escape,
+    Enter or space (`scripts/nav-replay.js`; a service-map replay went from 24 minutes to 6), and
+    the Chrome lock is taken atomically (`scripts/chrome-lock-core.js`; the old one let two jobs in
+    — 20 of 20 contention runs).
+  - `SCHEMA_VERSION` 4 → 7: a browser's saved demo data resets to the sample data on first load.
+- **Verified** (the integrator's files in `<scratchpad>/r3-integrator/final/`, read by the lead,
+  every one exit 0): smoke 2637; engines 246; build; render-check 49 routes; width-check 19 routes
+  and 2 pop-ups; card-check 26 passed, 0 owed; `nav-check` 1211 paths reached across 14 maps (1215
+  mapped; the other 4 are the known ones a click cannot replay), 46m 38s. Round two's numbers for
+  comparison: smoke 2437 at the start of this round, engines 148, 46 routes, 24 cards.
+- **What went wrong, and what it changed:** notices from background jobs and from agents were lost
+  all through both days — agents sat idle beside finished runs for up to two hours until the lead
+  read their files and told them. The lead's contract also told agents to run the replayer under
+  `chrome-lock` (a deadlock, found by `r3-notes`). Both are now rules in `CLAUDE.md` and the
+  contract. The first full replay on the merged tree was red on two stale strings in an audit map
+  `nav-check` also runs (`docs/design/nav-audit/maps/fixes.json`) — the spelling pass had not looked
+  there.
+- **Next:** (1) build the round-three questions page — a private artifact with the twelve open
+  questions in `plan.md` E17, what was built and how it was verified, and the "Your changes"
+  section; the lead writes the wording, an Opus agent builds the page. (2) Take Phil's UI/UX change
+  list as it arrives in chat and write each item into `plan.md` as `W17.10.n`. (3) Remove the
+  merged `r3/*` worktrees and branches by the safe procedure (clean tree, tip an ancestor of
+  `main`, no force) — about twenty-six. (4) Roll the journals again: both are past 500 lines.
+  (5) Nothing in E18 (Azure) starts until his UI/UX evaluation is in; then ask him to pick the
+  shape (`docs/research/2026-12-04-deployable-uat-architecture.md`, Shape B recommended) and for
+  the separate subscription — not TrueVet's.
+- **Held/blocked:** the landing pitch is still not cleared for sharing; both artifacts' URLs are
+  not to be sent onward; the round-three questions page is owed (plan.md **Held**).
