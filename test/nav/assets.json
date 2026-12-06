@@ -2014,6 +2014,21 @@
      "hold_ms": 120,
      "eval": "location.hash",
      "notes": "NEW (W17.11). MUTATES. Pressed through from the ticket's linked records."
+    },
+    {
+     "id": "assets.renewal.exit-form-in-use",
+     "name": "The exit form reads as in use, and its card says where (W17.11)",
+     "kind": "record",
+     "start": "#/library/forms",
+     "path": [
+      "Ending an agreement"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_card_text": "Asked when an agreement is ended",
+     "requires": [],
+     "probe": true,
+     "notes": "NEW (W17.11). No catalog item cites it; the agreement card asks it. Counted in use, so the Library reads 40 request forms · 40 in use and Delete's warning names End it."
     }
    ]
   }
