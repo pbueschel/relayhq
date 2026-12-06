@@ -72,10 +72,8 @@ jobs:
         uses: actions/deploy-pages@v4
 
   # Every click path in test/nav/, replayed with real mouse presses (audit 2026-11-27, R1;
-  # plan.md W16.1). Its OWN job, so its ~40 minutes never delay a deploy, and ADVISORY until
-  # one run here has proven it on this runner: it was written and proven on macOS Chrome, and
-  # a deploy must not be lost to a font-metric difference. Once a run is green, drop
-  # continue-on-error and add `needs: nav-replay` to the deploy job.
+  # plan.md W16.1, W17.5). Its OWN job, so its minutes never delay a deploy: `deploy` needs only
+  # `build`. A missed path turns the run red (Phil, 2026-12-04, H2) without holding the deploy.
   nav-replay:
     runs-on: ubuntu-latest
     steps:
@@ -85,5 +83,5 @@ jobs:
           bun-version: latest
       - run: bun install --frozen-lockfile
       - run: bun run build
-      - name: Navigation replay (headless, advisory)
+      - name: Navigation replay (headless)
         run: bun test/nav-check.js
