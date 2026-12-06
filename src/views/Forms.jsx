@@ -24,6 +24,7 @@ import { PersonLink } from '@/components/PersonLink.jsx';
 import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
 import { offerable } from '@/lib/people.js';
 import { CommentThread } from '@/components/CommentThread.jsx';
+import { EXIT_FORM_PURPOSE } from '@/lib/renewals.js';
 import {
   CardStrip, CardBlock, LinkChip, LinkChipList, Facts, TilePicker, ListPicker, joinDots, shortDate,
 } from '@/components/AtomCardParts.jsx';
@@ -254,7 +255,17 @@ function reachableIds(portal, catalog, serviceItems, subformById) {
   return ids;
 }
 
-const EMPTY_USAGE = { catalog: [], services: [], portals: [], general: [] };
+const EMPTY_USAGE = { catalog: [], services: [], portals: [], general: [], product: [] };
+
+/**
+ * WHERE THE PRODUCT ITSELF ASKS A FORM (W17.11). "Ending an agreement" is
+ * cited by no catalog item: an agreement card opens it when someone presses
+ * End it. It is in use all the same, and must read so, or someone tidying the
+ * Library would delete it and leave End it with nothing to ask.
+ */
+const PRODUCT_USES = {
+  [EXIT_FORM_PURPOSE]: { label: 'Asked when an agreement is ended', hint: 'End it on an agreement card opens this form; its first question decides whether the support group gets a ticket.' },
+};
 
 /**
  * subformId -> { catalog:  [{id,name,path,type}],   items that cite it
@@ -266,7 +277,7 @@ function buildUsage(catalog, serviceItems, portals, subforms) {
   const index = new Map();
   const bucket = (id) => {
     let e = index.get(id);
-    if (!e) { e = { catalog: [], services: [], portals: [], general: [] }; index.set(id, e); }
+    if (!e) { e = { catalog: [], services: [], portals: [], general: [], product: [] }; index.set(id, e); }
     return e;
   };
   walkCatalog(catalog, (node, trail) => {
@@ -282,14 +293,18 @@ function buildUsage(catalog, serviceItems, portals, subforms) {
     for (const sid of reachableIds(portal, catalog, serviceItems, subformById)) bucket(sid).portals.push(portal);
     if (portal.fallbackSubformId) bucket(portal.fallbackSubformId).general.push(portal);
   }
+  for (const sf of subforms || []) {
+    if (sf.purpose && PRODUCT_USES[sf.purpose]) bucket(sf.id).product.push(PRODUCT_USES[sf.purpose]);
+  }
   return index;
 }
 
 /** How many records CITE the form by id: items, services, and portals naming it as their general request. */
-const citesOf = (u) => u.catalog.length + u.services.length + u.general.length;
+const citesOf = (u) => u.catalog.length + u.services.length + u.general.length + (u.product || []).length;
 
 const citedByNames = (u) => [
   ...u.catalog.map(c => c.name), ...u.services.map(s => s.name), ...u.general.map(p => `${p.name} (general request)`),
+  ...(u.product || []).map(x => `${x.label.toLowerCase()} (End it would have nothing to ask)`),
 ];
 
 function usedBy(u) {
@@ -297,6 +312,7 @@ function usedBy(u) {
   if (u.catalog.length) out.push('catalog');
   if (u.services.length) out.push('service');
   if (u.general.length) out.push('portal');
+  if ((u.product || []).length) out.push('product');
   return out.length ? out : ['unused'];
 }
 
@@ -458,6 +474,7 @@ export function FormsPanel({ menu }) {
           { value: 'catalog', label: 'A catalog item', count: byUse.get('catalog') || 0 },
           { value: 'service', label: 'A service',      count: byUse.get('service') || 0 },
           { value: 'portal',  label: 'A portal, as its general request', count: byUse.get('portal') || 0 },
+          { value: 'product', label: 'An agreement, when it is ended', count: byUse.get('product') || 0 },
           { value: 'unused',  label: 'Nothing yet',    count: byUse.get('unused') || 0 },
         ] },
     ];
@@ -773,6 +790,7 @@ function SubformRow({ subform, policies, usage }) {
             usage.catalog.length && `${usage.catalog.length} catalog item${usage.catalog.length === 1 ? '' : 's'}`,
             usage.services.length && `${usage.services.length} service${usage.services.length === 1 ? '' : 's'}`,
             usage.general.length && `${usage.general.length} portal${usage.general.length === 1 ? '' : 's'} as the general request`,
+            (usage.product || []).length && 'agreements, when one is ended',
           ])}`
           : 'Not used by any catalog item, service or portal yet'}
       </p>
@@ -1737,6 +1755,15 @@ function UsedByBlock({ usage, cites }) {
         : `${cites} place${cites === 1 ? '' : 's'} cite it — one form, never a copy`}
     >
       <Facts rows={[
+        ...(usage.product || []).map(x => ({
+          label: 'In the product',
+          value: (
+            <span className="space-y-1 block">
+              <span className={cx('block text-sm', t.text)}>{x.label}</span>
+              <span className={cx('block text-xs', t.textMuted)}>{x.hint}</span>
+            </span>
+          ),
+        })),
         usage.general.length > 0 && {
           label: 'General request',
           value: (

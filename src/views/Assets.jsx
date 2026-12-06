@@ -3654,6 +3654,35 @@ function ExitFormEditor({ contract, estate, form, onCancel, onEnded }) {
   );
 }
 
+/**
+ * END IT WITH THE EXIT FORM DELETED. An Administrator can delete "Ending an
+ * agreement" in Library › Forms (its card warns that End it depends on it).
+ * Ending an agreement must still be possible, so the card says plainly that
+ * nothing will be asked and no support-group ticket will be raised, and ends
+ * it on a second press. A required custom field still refuses it.
+ */
+function EndWithoutForm({ contract, estate, onCancel }) {
+  const { a } = useTheme();
+  const closeCheck = useCanClose('contract', contract);
+  const plan = releasePlan(contract, estate.assets);
+  return (
+    <Banner accent="amber" icon={AlertTriangle} title="The exit form has been deleted">
+      <div className="space-y-2">
+        <p>“Ending an agreement” is no longer in Library › Forms, so nothing is asked before ending and no ticket is raised for the support group. The owner still gets the task.</p>
+        <p className={a('red').fg}>On {fmtDate(contract.endDate)}: {releaseWords(plan)}.</p>
+        {!closeCheck.ok && <p className={a('amber').fg}>It cannot be ended yet: {missingSentence(closeCheck.missing)}</p>}
+        <div className="flex items-center justify-end gap-2">
+          <Button variant="outline" size="sm" onClick={onCancel}>Not now</Button>
+          <Button variant="solid" accent="red" size="sm" icon={CircleOff} disabled={!closeCheck.ok}
+            onClick={() => { if (closeCheck.ok) { decideRenewal(contract, 'end', estate, { exit: { answers: {} } }); onCancel(); } }}>
+            End it without the form
+          </Button>
+        </div>
+      </div>
+    </Banner>
+  );
+}
+
 /** The renewal block of the agreement card: the deadline, the decision, and the work it raised. */
 function RenewalBlock({ contract, estate }) {
   const { t, a } = useTheme();
@@ -3756,9 +3785,7 @@ function RenewalBlock({ contract, estate }) {
               if (needsExtraction(form, answers) && !exitTicket) openDraft(answers, taskId);
             }} />
         ) : (
-          <Banner accent="amber" icon={AlertTriangle} title="The exit form is missing">
-            “Ending an agreement” is not in Library › Forms, so there is nothing to ask before ending. Restore it there first.
-          </Banner>
+          <EndWithoutForm contract={contract} estate={estate} onCancel={() => setMode(null)} />
         ))}
 
         {/* WHAT THE DECISION MEANS, before the day. */}

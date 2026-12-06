@@ -1922,6 +1922,98 @@
      "hold_ms": 120,
      "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.contracts || []).find(x => x.id === 'ctr-salesforce') || {}; const d = [...document.querySelectorAll('[role=dialog]')].pop(); const b = [...d.querySelectorAll('button')].find(x => /end it and raise the work/i.test(x.innerText)); return { buttonDisabled: b ? b.disabled : 'no button', decision: (c.renewal || {}).decision || null }; })()",
      "notes": "NEW (W17.11). MUTATES. Business criticality is placed on agreements; Salesforce's is empty. Ending is closing the agreement, so the form says why it cannot end and its button is disabled (not pressed). eval: buttonDisabled true and no decision stored."
+    },
+    {
+     "id": "assets.renewal.task-links-agreement",
+     "name": "The owner's task names its agreement as a link (W16.19)",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "Salesforce Sales Cloud Subscription",
+      "End it",
+      "No",
+      "End it and raise the work",
+      "Serve notice on Salesforce Sales Cloud Subscription"
+     ],
+     "clicks": 6,
+     "lands_in": "card",
+     "expect_card_text": "Decision: do not renew Salesforce Sales Cloud Subscription.",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "(() => { const d = [...document.querySelectorAll('[role=dialog]')].pop(); const rows = [...d.querySelectorAll('button')].map(b => b.innerText.replace(/\\s+/g, ' ').trim()).filter(x => /Agreement$/.test(x)); return rows; })()",
+     "notes": "NEW (W16.19). MUTATES. The task card's Linked records list the agreement first, labeled Agreement, then the license. eval: the row's text."
+    },
+    {
+     "id": "assets.renewal.task-opens-agreement",
+     "name": "The agreement link on the task opens the agreement card over the page (W16.19)",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "Salesforce Sales Cloud Subscription",
+      "End it",
+      "No",
+      "End it and raise the work",
+      "Serve notice on Salesforce Sales Cloud Subscription",
+      "Salesforce Sales Cloud Subscription"
+     ],
+     "clicks": 7,
+     "lands_in": "card",
+     "expect_card_text": "Notice deadline Sep 16, 2026",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "location.hash",
+     "notes": "NEW (W16.19). MUTATES. openCard('contract', id) from the task card: the address keeps #/assets/contracts and only the card changes."
+    },
+    {
+     "id": "assets.renewal.ticket-links",
+     "name": "The created ticket shows its license, agreement and task links (W17.11)",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "VMware vSphere Production Support",
+      "End it",
+      "Yes",
+      "End it and raise the work",
+      "Create ticket",
+      "TKT-4824"
+     ],
+     "clicks": 7,
+     "lands_in": "card",
+     "expect_card_text": "Extract our data from Broadcom",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "(() => { const d = [...document.querySelectorAll('[role=dialog]')].pop(); const tx = d.innerText.replace(/\\s+/g, ' '); return { license: /VMware vSphere Standard/.test(tx), agreement: /Agreement/.test(tx), task: /Serve notice on VMware vSphere Production Support/.test(tx) }; })()",
+     "notes": "NEW (W17.11). MUTATES. The exit ticket opened from the agreement's Work this decision raised. eval: the linked rows' labels."
+    },
+    {
+     "id": "assets.renewal.ticket-opens-agreement",
+     "name": "The agreement link on the exit ticket opens the agreement card (W17.11)",
+     "kind": "child",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "VMware vSphere Production Support",
+      "End it",
+      "Yes",
+      "End it and raise the work",
+      "Create ticket",
+      "TKT-4824",
+      "VMware vSphere Production Support"
+     ],
+     "clicks": 8,
+     "lands_in": "card",
+     "expect_card_text": "The support group’s ticket · IT Support",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "location.hash",
+     "notes": "NEW (W17.11). MUTATES. Pressed through from the ticket's linked records."
     }
    ]
   }
