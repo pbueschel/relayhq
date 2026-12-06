@@ -458,7 +458,7 @@ Approved order: W16.12 + W16.1 → W16.2 + W16.3 proved on W16.7 → W16.4 + W16
 time → W16.9 → W16.13's freeze → infrastructure. The modules were then built in parallel overnight,
 at Phil's request (same entry).
 
-- [ ] W16.1 (R1) — **The rule is the gate, counted from the nav bar** — **AC:** `scripts/nav-replay.js`
+- [x] W16.1 (R1) — *(closed by W17.5, 2026-12-05)* **The rule is the gate, counted from the nav bar** — **AC:** `scripts/nav-replay.js`
   runs under the gate command and in CI over the full map in `docs/design/nav-audit/maps/`; misses are
   listed against work items and the list only shrinks; counting starts at the sidebar click.
   **BUILT 2026-11-28, not yet a blocking gate.** `bun test/nav-check.js` replays every map in
@@ -601,7 +601,7 @@ changed, and the landing page to be brought up to date before publishing (`docs/
   pickers leave out anyone suspended or deprovisioned; an existing assignment to such a person
   shows a marker; a map path proves each. Asked as U6; recommended next.
   **Approved 2026-12-04; planned as W17.1–W17.3 in E17.**
-- [ ] W16.19 — **A task can link an agreement** — **AC:** `TaskCard` reads a `contract` link and
+- [x] W16.19 — *(`e08b055`, with W17.11)* **A task can link an agreement** — **AC:** `TaskCard` reads a `contract` link and
   opens the contract card; the renewal task links its agreement and not only the covered kit.
 - [ ] W16.20 — **Roles and deletion in Users** — **AC:** a role picker for people the directory does
   not manage; a delete for a person with nothing attached. Asked as U5; build only if he says so.
@@ -629,13 +629,17 @@ round is built now and his UI list (W17.10) is a later pass.
   `r3/m-*`, each green in its own files (smoke, engines, build, card-check, its own map), merged one
   at a time with smoke, engines and build after each — smoke 2621, engines 191 on the merged tree.
   W17.2, the W17.3 hand-offs, W17.9, W17.12 slots/sections/`canClose`, F5 and W17.13 per module.
-- **Running (from `d62501a`):** the integrator's merged-tree browser gates and full `nav-check`
-  (`<scratchpad>/r3-integrator/m2/`); `r3-renewals` (W17.11); `r3-spelling` (the W17.13 sweep — the
-  guard's word list missed "Fulfilment", "anonymised", "authorisation"; it becomes every file in
-  `src/` against a wider list); `r3-escape` (root-causing: after `key:Escape` closes a rule card,
-  every later replay step takes ~6s, not ~0.6s — found by `m-portal`).
-- **Then:** merge those three; the integrator's last pass — W17.5, landing shots, every gate
-  including the full `nav-check` — and the push.
+- After the module pass, three more branches from `d62501a`, merged one at a time: `r3/spelling`
+  (`e261bfe`; the guard now holds every file in `src/` against whole word families),
+  `r3/escape` (`e7c5da5`; the replayer's key dispatch and an atomic Chrome lock — tooling, no
+  product change), `r3/renewals` (`f5d8ddb`; W17.11 and W16.19).
+- **Final pass, `r3/integrate` at `b8ea037` (2026-12-05), read by the lead from
+  `<scratchpad>/r3-integrator/final/`, every one exit 0:** smoke 2637, engines 246, build,
+  render-check 49 routes, width-check 19 routes + 2 pop-ups, card-check 26 / 0 owed, `nav-check`
+  1211 paths reached across 14 maps (1215 mapped; the 4 others are the known not-replayable ones),
+  46m 38s. W17.5 applied (`a6d7bf8`); the 22 landing pictures regenerated (`b8ea037`).
+- **Push:** the integrator fast-forwards `main` to this tree and pushes (standing go-ahead); the
+  outcome, the CI run and the live check are in `docs/worklog.md` (2026-12-05 and the entry after).
 
 Ready to build, from his words:
 
@@ -644,7 +648,7 @@ Ready to build, from his words:
   may offer, keeping any id already stored on the record) and a small status marker component in
   `src/components/`; `Users.jsx` uses the helper in place of its local `statusOf`; smoke fails if a
   second definition of "active" appears in `src/`.
-- [ ] W17.2 — **No picker offers a suspended or deprovisioned person** (U6) — **AC:** every control
+- [x] W17.2 — *(module pass, merged `d62501a`)* **No picker offers a suspended or deprovisioned person** (U6) — **AC:** every control
   in the inventory's table A.1 goes through W17.1's helper; the lists it names as "must keep every
   status" are unchanged; a person already assigned who is no longer active still shows, with the
   marker, and stays selectable on that record only; for each module one replay path runs the
@@ -673,7 +677,7 @@ Ready to build, from his words:
   paths exceed three presses from the nav bar (24 at four, 12 at five, 6 at six, one at eight; the
   list is in `r3-popover`'s report). The pop-up itself arrives in the count the card used to, and a
   person's own card from Users is still two. `card-check` (primary records in ≤3) is unaffected.
-- [ ] W17.5 — **A missed click path turns the run red** (H2 approved; closes W16.1) — **AC:**
+- [x] W17.5 — *(`a6d7bf8`)* **A missed click path turns the run red** (H2 approved; closes W16.1) — **AC:**
   `continue-on-error` is removed from the `nav-replay` job in `.github/workflows/deploy.yml`;
   `deploy` still needs only `build`; the next push shows the job as a required-looking check that
   does not hold the deploy.
@@ -695,7 +699,7 @@ Needs something shown to Phil, or an answer, before it can be briefed:
   **AC:** a dated synthesis in `docs/research/` first (a major feature); then its design choices on
   the same options page as W17.7 — what a field definition is, which records can carry one, where
   it shows on a card, how an identity-provider attribute maps to one; Phil picks; then build items.
-- [ ] W17.9 — **Notes and comments are two things** (N2) — scope answered by Phil 2026-12-04:
+- [x] W17.9 — *(shared parts `17beda9`, module pass `d62501a`)* **Notes and comments are two things** (N2) — scope answered by Phil 2026-12-04:
   *"Tickets get Notes only as currently configured, with the option to do public and private notes,
   everything else gets both."* **AC:** (a) a ticket's thread is **unchanged** — its public replies
   and internal notes are its notes, public or private, and it gets no comment thread; (b) every
@@ -712,7 +716,7 @@ Needs something shown to Phil, or an answer, before it can be briefed:
   **Who may delete a comment — answered 2026-12-04:** *"Administrator role is fine for deleting
   comments, we can expand this later."* A new Administrator role (Requester and Agent are the only
   roles today), held by the signed-in demo user; no wider permission model in this item.
-- [ ] W17.11 — **Renewals, as Phil picked them** (R1 B, R2 A, R3 A, R4 C; replaces W17.7's
+- [x] W17.11 — *(`r3/renewals` `f5d8ddb`, merged `e76b257`)* **Renewals, as Phil picked them** (R1 B, R2 A, R3 A, R4 C; replaces W17.7's
   options step; carries W16.19) — **AC:** as `docs/playbooks/round-three-build.md` → W17.11: three
   answers on an agreement (renew as it is, renew with changes, end it); a support group on every
   license and hardware model; the exit questions are a form Administrators edit in Library; ending
@@ -720,7 +724,7 @@ Needs something shown to Phil, or an answer, before it can be briefed:
   say what is happening and by when; on the end day seats are released and the license retired
   automatically, with an audit record kept forever unless an Administrator sets a period in
   Configuration. Replay paths and `test/engines.js` prove each.
-- [ ] W17.12 — **Custom fields and the Configuration page, as Phil picked them** (F1–F7; replaces
+- [x] W17.12 — *(shared parts `3f9eb8e`, module pass and F5 `d62501a`; two names per field, Phil 12-05)* **Custom fields and the Configuration page, as Phil picked them** (F1–F7; replaces
   W17.8's options step) — **AC:** as the playbook → W17.12: Administration › Configuration with one
   menu entry per sidebar item; per module, what people can edit and, below it, its custom fields;
   an add pop-up that picks the card section, names the field, picks one of eight types and places
@@ -728,7 +732,7 @@ Needs something shown to Phil, or an answer, before it can be briefed:
   changes, units, licenses, agreements, project tasks, people, companies and contacts; values
   editable on the card wherever the record is; a directory attribute mapped to a custom person
   field in Identity sync. Replay paths prove each.
-- [ ] W17.13 — **American English everywhere a user reads** (Phil, in his F3 note: *"We need to
+- [x] W17.13 — *(module pass `d62501a`, sweep `e261bfe`)* **American English everywhere a user reads** (Phil, in his F3 note: *"We need to
   use the american english spelling for this tool."*) — **AC:** the app, the portal, the landing
   page and the sample data use American spelling ("license", "organization", "center", "catalog",
   "enroll", "canceled"…); store keys and identifiers are not renamed; click maps follow the new
@@ -754,6 +758,15 @@ Needs something shown to Phil, or an answer, before it can be briefed:
   9. *A new directory mapping onto a custom field starts owned by the directory; an archived field
      cannot be a target* (`m-users`).
   10. *A leaver is dropped from a curriculum's readiness counts*, history kept (`m-learning`).
+  11. *Renewals, where the spec was silent* (`r3-renewals`; the lead's rules marked †): renewed
+      terms apply on the renewal day by themselves†; a new seat count below the seats held releases
+      nobody and the license says it is over by N†; End it refuses while the exit form is missing
+      or closed; deleting an in-use form is a warning, not a refusal (as for every form); every
+      hardware model was given a support group (printers → Facilities, the rest → IT).
+  12. *The pop-up on a name* (`r3-popover`): 288px, under the name; a contact shows their
+      organization where staff show a department; Escape closes the pop-up first, then the card.
+  **Owed: the round-three questions page** — a private artifact with these questions, what was
+  built and how it was verified, and the "Your changes" section; then W17.10 (his UI list).
 - [ ] W17.10 — **Phil's UI change list** — arriving in chat; each item is written here as
   `W17.10.n` with its acceptance check as it arrives.
 
@@ -780,7 +793,7 @@ built; (3) only then does any E18 build item start. W18.1 is written (`r3/uat-ar
 recommending one container on Azure Container Apps with PostgreSQL, about $26 a month); W18.2, his
 choice of shape, is not needed until step 3. No agent is to be given a W18 build item before then.
 
-- [ ] W18.1 — **Architecture synthesis** — **AC:** `docs/research/2026-12-04-deployable-uat-architecture.md`:
+- [x] W18.1 — *(on `main` since `17beda9`)* **Architecture synthesis** — **AC:** `docs/research/2026-12-04-deployable-uat-architecture.md`:
   what in the current build is a seam a server can sit behind and what is not (store, schema, seed,
   ids, engines, identity, search), what is simulated today, two or three Azure shapes with their
   monthly cost from Azure's own pricing pages, one recommendation, the order of work, the risks,
@@ -791,6 +804,14 @@ choice of shape, is not needed until step 3. No agent is to be given a W18 build
 - [ ] W18.3+ — not written until W18.2.
 
 ## Held — awaiting Phil's go-ahead
+
+- **The round-three questions page — not built yet** (owed since 2026-12-05). Round three is live;
+  the twelve open questions in E17 ("Open questions for Phil from the module pass") are his to
+  answer, and every questions page carries the "Your changes" section. **What would unblock it:**
+  build it as a private artifact (the lead writes the wording; an Opus agent builds the page), read
+  its `responses` and `changes` collections, and write the answers into E17 as build items. Not
+  cleared for sharing; nothing in E18 (Azure) starts before his UI/UX evaluation is in (his
+  sequence, 2026-12-04).
 
 - **The round-three options artifact** (2026-12-04, private, built for Phil at his request — "Create
   an artifact for A1 and U2 for me to review options"): three ways a renewal decision could work

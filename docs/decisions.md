@@ -566,3 +566,53 @@ quoted as written.
   results open the card directly; `card-check` (primary records in three) is unaffected.
 - **Rejected:** a second gesture (double-press on the name) that opens the full profile directly —
   offered by the lead, not taken up.
+
+## 2026-12-05 — Round three: the lead's calls during the module pass and after
+Each was told to Phil in chat as it was made; none is his decision unless it says so. The ones he
+may want differently are also listed as questions in `plan.md` (E17, "Open questions for Phil").
+
+- **The module pass ran as ten agents, one per group of screens** (`round-three-build.md` §5), each
+  editing only its own view, seed, sections and map files. **Why:** one file, one writer — the ten
+  branches merged with conflicts only where independent additions met (`test/smoke.js`).
+  **Rejected:** one agent per work item across all modules (every agent in every file).
+- **Exceptions granted to "stay in your files"**, each asked for with the exact change: `m-users`
+  added a `locked` prop to `CustomFieldSlot.jsx`, extended (not loosened) the identity-provider
+  smoke guard for custom fields, and changed one string in `test/render-check.js`; `m-library`
+  changed "Employee Help Centre" → "Center" in two other maps, `test/search.js` and
+  `test/record-rule.js`; `r3-renewals` added agreement link readers to `Projects.jsx` and
+  `Workspace.jsx` and an in-use rule to `Forms.jsx`. **Rule that came out of it:** a renamed seed or
+  label string that another module's map or a test file presses is changed there as that one
+  string, listed in the report — never the assertion's logic.
+- **A ticket created on the desk still does not run the routing rules** (only the portal does).
+  Found by `m-workspace`. **Why left:** a behavior change nobody asked for. Put to Phil.
+- **No custom fields on the portal; no comment thread on the learner card; a customer is not shown
+  that a staff member has left.** **Why:** internal fields and internal facts are not put in front
+  of a customer on the lead's say-so; the learner card is a view of the person, whose thread is
+  the one conversation. Put to Phil.
+- **The frozen audit maps of 2026-11-27 stay as recorded**; only `fixes.json`, which `nav-check`
+  replays, follows the American words. **Why** (`r3-spelling`'s judgment, accepted): a dated record
+  is not edited to match today's app, and those maps fail for reasons unrelated to spelling.
+- **The spelling guard holds every file in `src/`**, against whole word families, with an allow
+  list of file + exact string + reason that starts empty. **Why:** the opt-in list of files and
+  short word list let "Fulfilment", "anonymised" and "Cancelled" through ten agents.
+  **Rejected:** growing the word list while keeping the opt-in file list.
+- **The click replayer sends Escape, Enter and space without a native key code** (`r3/escape`).
+  **Why:** with it, headless Chrome 158 held every later mouse move ~5 s after such a key — a
+  service-map replay took 24 minutes, 6 after. The page receives the same key event; no wait or
+  timeout was changed. **Rejected:** scaling the 45-second per-path cap with path length (the
+  lead's first guess at the cause; `m-portal` measured it and showed one step, not length).
+- **The Chrome lock is one shared module and is taken atomically** (`scripts/chrome-lock-core.js`).
+  **Why:** the old mkdir-then-write let a poller see an ownerless lock and delete it — two holders
+  in 20 of 20 contention runs, and two Chrome jobs at once on 12-05; 0 of 20 after. The lock is a
+  symlink to its owner directory, not the rename the lead proposed (a rename lands on an old-code
+  taker's momentarily empty directory).
+- **Agents never end a turn waiting on a background job's notice.** **Why:** the notices were lost
+  repeatedly on 12-04 and 12-05; agents sat idle from twenty minutes to two hours beside finished
+  runs. Gates run in the foreground or the agent polls the file. The lead watches result files and
+  one-line `done.txt` markers, not messages.
+- **Renewals, where the spec was silent** (`r3-renewals`; the lead's rules marked †): renewed terms
+  apply automatically on the renewal day with a log line†; a new seat count below the seats held
+  releases nobody and the license says it is over by N†; the exit form counts as in use in Library
+  and says where it is asked†; End it refuses, saying why, while the exit form is missing or
+  closed; the after-states are shown by two seeded agreements whose day has passed, not by moving
+  `NOW`. Put to Phil with the rest.

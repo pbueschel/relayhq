@@ -97,7 +97,7 @@ bun run build              # must be clean
 bun test/render-check.js   # headless Chrome over all routes — RUN THIS ALONE
 bun test/width-check.js    # header shape across four widths — RUN THIS ALONE
 bun test/card-check.js     # every record opens as a pop-up card in ≤3 clicks — RUN THIS ALONE
-bun test/nav-check.js      # EVERY click path in test/nav/, with a real mouse — RUN THIS ALONE (~40 min)
+bun test/nav-check.js      # EVERY click path in test/nav/, with a real mouse — RUN THIS ALONE (~47 min)
 ```
 
 `engines.js` was missing from this list for a long time while CI ran it
@@ -153,6 +153,10 @@ the plan. The Opus agents will perform all build operations."*
   own, writing each gate's full output and exit code to a file. The lead reads those files, not the
   integrator's summary, before anything is called done. Where `docs/playbooks/phase3-build.md` has
   the lead merging or running gates, read "the integrator".
+- **Nobody waits on a notice.** Background-job and agent notices were lost again and again on
+  12-04 and 12-05. An agent runs a gate in the foreground or polls its output file; it marks done
+  with a one-line `done.txt` in its scratch folder, and the lead watches those files and the gate
+  files, not messages. A brief that leaves this out will stall.
 - **Push when merged and green** is Phil's standing go-ahead for this repo (12-04). After a push the
   lead tells him the commit and the gate results. Sharing a link is still held (below).
 
