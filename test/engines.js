@@ -17,6 +17,8 @@ import {
 } from '../src/lib/approvals.js';
 import { runRules, ticketPatchFrom, ruleTrace, notAssignedLines, FROM_RECORD } from '../src/lib/rules.js';
 import { isActive, offerable, statusLabel } from '../src/lib/people.js';
+import { runStatusOf, skippedSomeone } from '../src/lib/runstatus.js';
+import { STATUS } from '../src/ds/tokens.js';
 import {
   applyEndedAgreements, applyEndedAgreement, releasePlan, releaseWords, supportGroupOf, supportGroupsFor,
   auditRecordsFor, needsExtraction, exitTicketDraft, missingExitAnswers, isDue, RETENTION_KEY,
@@ -787,6 +789,30 @@ const T0 = '2026-08-16T09:00:00.000Z';
   ok('no decision, no renewal', applyRenewedAgreements(base(null), { now: after }).contracts[0].endDate === '2026-10-31');
   const both = applyRenewalDay(base(changes), { now: after });
   ok('the start-up pass renews rather than ends a renewing agreement', both.contracts[0].status === 'active' && both.contracts[0].endDate === '2027-10-31');
+}
+
+/* ================================================================== *
+ * automation runs — a run that skipped someone does not read "Success" (W17.16)
+ * ================================================================== */
+
+{
+  const okStep = { nodeId: 'n1', status: 'success' };
+  const skipStep = { nodeId: 'n2', status: 'success', notAssigned: [{ personId: 'u-x', name: 'Devon Okafor', status: 'deprovisioned' }] };
+  const errStep = { nodeId: 'n3', status: 'error' };
+  const heldStep = { nodeId: 'n4', status: 'waiting' };
+  ok('no skips → Success', runStatusOf({ steps: [okStep, okStep] }) === 'success');
+  ok('a skip → Completed with skips', runStatusOf({ steps: [okStep, skipStep] }) === 'skipped_some');
+  ok('a skip and an error → Error', runStatusOf({ steps: [skipStep, errStep] }) === 'error');
+  ok('a skip and a held step → Waiting', runStatusOf({ steps: [skipStep, heldStep] }) === 'waiting');
+  ok('a playing run → Running, skip or not', runStatusOf({ playing: true, steps: [skipStep] }) === 'running');
+  ok('a stored run with a skip reads the same, whatever it was saved as',
+    runStatusOf({ status: 'success', steps: [okStep, skipStep] }) === 'skipped_some');
+  ok('a stored error stays Error', runStatusOf({ status: 'error', steps: [okStep] }) === 'error');
+  ok('a stored run with no steps keeps its status', runStatusOf({ status: 'waiting' }) === 'waiting' && runStatusOf({}) === 'success');
+  ok('an empty notAssigned is not a skip', !skippedSomeone({ notAssigned: [] }) && skippedSomeone(skipStep));
+  ok('the token says "Completed with skips", amber, a finished state',
+    STATUS.skipped_some?.label === 'Completed with skips' && STATUS.skipped_some.hue === 'amber' && STATUS.skipped_some.group === 'done',
+    STATUS.skipped_some);
 }
 
 /* ================================================================== */

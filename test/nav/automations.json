@@ -944,6 +944,54 @@
      "notes": "NEW (W17.3). MUTATES. The sample's hire is in Support, so the run takes the branch whose task is assigned to Devon Okafor. Without the change the step ran and assigned him. eval: the saved run's step, its notAssigned record and its output task with assigneeId null."
     },
     {
+     "id": "automations.leaver.run-completed-with-skips",
+     "name": "A run that skipped someone does not read Success: after Identity sync deprovisions Devon Okafor, the onboarding test run's card reads \"Completed with skips\" (W17.16)",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "nav:Automations",
+      "New hire onboarding",
+      "Test workflow",
+      "Open this run"
+     ],
+     "clicks": 6,
+     "lands_in": "card",
+     "expect_card_text": "Completed with skips",
+     "hold_ms": 120,
+     "probe": true,
+     "evidence": "src/lib/runstatus.js",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.automationRuns || []).filter(r => r.mode === 'manual' && r.automationId === 'auto-onboarding').map(r => ({ run: r.id, status: r.status, skipped: r.steps.filter(s => s.notAssigned).map(s => s.name) })); })()",
+     "notes": "NEW (W17.16). MUTATES. The same run as automations.leaver.run-skipped; its status pill read Success while the step's banner said Devon was skipped. runStatusOf() decides it. eval: the saved run's status is skipped_some."
+    },
+    {
+     "id": "automations.leaver.filter-completed-with-skips",
+     "name": "The Last run filter counts a run that skipped someone as Completed with skips (W17.16)",
+     "kind": "action",
+     "start": "#/users",
+     "path": [
+      "Identity sync",
+      "Sync now",
+      "nav:Automations",
+      "New hire onboarding",
+      "Test workflow",
+      "Open this run",
+      "Back to the canvas",
+      "All workflows",
+      "Last run",
+      "Completed with skips"
+     ],
+     "clicks": 10,
+     "lands_in": "list",
+     "expect_text": "1 of 5 shown",
+     "hold_ms": 120,
+     "probe": true,
+     "evidence": "src/views/Automations.jsx",
+     "eval": "[...document.querySelectorAll('main button')].filter(b => /Manual test run/.test(b.innerText)).map(b => b.innerText.split('\\n')[0])",
+     "notes": "NEW (W17.16). MUTATES. New hire onboarding's last run is the test run that skipped Devon, so the option exists, counts it and filters to it; without the change the option is not there and the run was filed under Succeeded. eval: the Recent runs line for the test run leads with Completed with skips."
+    },
+    {
      "id": "automations.leaver.marker",
      "name": "A leaver a step still names is marked on the canvas: the support task's node reads \"Devon Okafor (deprovisioned)\" (W17.2)",
      "kind": "facet",

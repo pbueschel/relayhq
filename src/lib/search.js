@@ -4,6 +4,8 @@ import {
   Workflow, History, Stamp, User, ShoppingBag, Globe, Filter, Timer, Building2, Receipt, SlidersHorizontal,
 } from 'lucide-react';
 import { ownRecords } from './tenancy.js';
+import { runStatusOf } from './runstatus.js';
+import { statusMeta } from '../ds/tokens.js';
 
 /**
  * One search index across every record that has a card, used by both the top
@@ -433,7 +435,7 @@ function recordEntries(state) {
   for (const run of state.automationRuns || []) {
     add({ kind: 'run', label: 'Automation run', icon: History, accent: 'automation', rid: run.id,
       title: dots(run.id, automations.get(run.automationId)?.name),
-      subtitle: dots(human(run.status), run.trigger),
+      subtitle: dots(statusMeta(runStatusOf(run)).label, run.trigger),
       card: ['run', run.id] });
   }
 
