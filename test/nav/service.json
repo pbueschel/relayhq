@@ -1035,6 +1035,67 @@
      "notes": "MUTATES. \"Close change\" was in the review panel AND the footer; it is the footer’s only."
     },
     {
+     "id": "changes.action.close-refused-required",
+     "name": "Close change stays enabled with a required custom field empty; the press is refused and the card names the field (W17.17)",
+     "kind": "action",
+     "start": "#/configuration/changes",
+     "path": [
+      "Add custom field",
+      "Where it stands",
+      "aria:Field name",
+      "type:Approval reference",
+      "Required to close",
+      "Add field",
+      "nav:Changes",
+      "CHG-1042",
+      "Successful",
+      "Close change"
+     ],
+     "clicks": 9,
+     "lands_in": "card",
+     "expect_card_text": "approval reference is required to close. fill it in on this card.",
+     "expect_absent": {
+      "within": "footer",
+      "text": "reopen"
+     },
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.changes || []).find(x => x.id === 'chg-1042') || {}; const d = [...document.querySelectorAll('[role=dialog]')].pop(); const b = d && [...d.querySelectorAll('footer button')].find(x => /close change/i.test(x.innerText)); return { status: c.status, custom: c.custom || null, closeChangeDisabled: b ? b.disabled : 'no button', line: (document.querySelector('[data-relayhq-close-blocked]') || {}).innerText || null }; })()",
+     "probe": true,
+     "notes": "NEW (W17.17). MUTATES. A required field is placed in the change card's strip; CHG-1042's review is recorded, so Close change is its next step. It is enabled and pressed; nothing changes. The line is drawn only while the change's next step is closing. eval: status 'review', closeChangeDisabled false."
+    },
+    {
+     "id": "changes.action.close-filled-closes",
+     "name": "Fill the required custom field and Close change works (W17.17)",
+     "kind": "action",
+     "start": "#/configuration/changes",
+     "path": [
+      "Add custom field",
+      "Where it stands",
+      "aria:Field name",
+      "type:Approval reference",
+      "Required to close",
+      "Add field",
+      "nav:Changes",
+      "CHG-1042",
+      "Successful",
+      "aria:Change Approval reference",
+      "type:CAB-2026-118",
+      "key:Enter",
+      "Close change"
+     ],
+     "clicks": 10,
+     "lands_in": "card",
+     "expect_card_text": "cab-2026-118",
+     "expect_absent": {
+      "within": "footer",
+      "text": "close change"
+     },
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.changes || []).find(x => x.id === 'chg-1042') || {}; const d = [...document.querySelectorAll('[role=dialog]')].pop(); const b = d && [...d.querySelectorAll('footer button')].find(x => /close change/i.test(x.innerText)); return { status: c.status, custom: c.custom || null, closeChangeDisabled: b ? b.disabled : 'no button', line: (document.querySelector('[data-relayhq-close-blocked]') || {}).innerText || null }; })()",
+     "probe": true,
+     "notes": "NEW (W17.17). MUTATES. The field is pressed in the strip, typed and closed with Enter; Close change then closes the change and the footer no longer offers it. eval: status 'closed'."
+    },
+    {
      "id": "changes.action.cancel-dialog",
      "name": "Cancel a change — the reason is asked in the strip",
      "kind": "action",

@@ -1660,7 +1660,7 @@
    "id": "projects.field.required-card",
    "module": "projects",
    "kind": "edit",
-   "name": "A required custom field left empty stops a task being completed from its card (W17.12)",
+   "name": "Mark complete stays enabled with a required custom field empty; the press is refused and the card names the field (W17.12, W17.17)",
    "start": "#/configuration/projects",
    "path": [
     "Add custom field",
@@ -1670,14 +1670,19 @@
     "Required to close",
     "Add field",
     "nav:Projects",
-    "Certification badge artwork"
+    "Certification badge artwork",
+    "Mark complete"
    ],
-   "clicks": 7,
+   "clicks": 8,
    "lands_in": "card",
    "hold_ms": 120,
-   "expect_card_text": "sign-off reference is required to close.",
-   "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const x = (st.tasks || []).find(t => t.id === 'tsk-aca-06') || {}; return { status: x.status, completedAt: x.completedAt, custom: x.custom || null, placements: (st.fieldPlacements || []).filter(p => p.kind === 'task').map(p => p.sectionId + ':' + p.fieldId), hash: location.hash, markDone: (() => { const d = [...document.querySelectorAll('[role=dialog]')].pop(); const b = d && [...d.querySelectorAll('button')].find(b => /^mark complete$/i.test(b.innerText.trim())); return b ? b.disabled : 'no button'; })() }; })()",
-   "notes": "NEW (W17.12). MUTATES. The strip names the empty field and Mark complete is disabled; the path does not press it (a disabled Button is pointer-events-none and the press would fall through). eval: status still drafting, markDone true."
+   "expect_card_text": "sign-off reference is required to close. fill it in on this card.",
+   "expect_absent": {
+    "within": "footer",
+    "text": "reopen"
+   },
+   "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const x = (st.tasks || []).find(t => t.id === 'tsk-aca-06') || {}; const d = [...document.querySelectorAll('[role=dialog]')].pop(); const b = d && [...d.querySelectorAll('button')].find(b => /^mark complete$/i.test(b.innerText.trim())); return { status: x.status, completedAt: x.completedAt || null, custom: x.custom || null, markCompleteDisabled: b ? b.disabled : 'no button', line: (document.querySelector('[data-relayhq-close-blocked]') || {}).innerText || null }; })()",
+   "notes": "REWRITTEN (W17.17; was: Mark complete disabled and not pressed). MUTATES. Mark complete is enabled and pressed; nothing changes. The line is drawn only while the task is not done and the footer has no Reopen. eval: status still drafting, completedAt null, markCompleteDisabled false."
   },
   {
    "id": "projects.field.required-list",
@@ -1701,6 +1706,37 @@
    "expect_card_text": "sign-off reference is required to close.",
    "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const id = (location.hash.match(/card=task:([^&]+)/) || [])[1]; const x = (st.tasks || []).find(t => t.id === id) || {}; return { hash: location.hash, task: id, status: x.status, completedAt: x.completedAt }; })()",
    "notes": "NEW (W17.12). MUTATES. Every completion route asks canClose: the row's circle does not complete the task, it opens the task's card with the sentence. eval: the opened task's status is not a done or closed one and completedAt is null."
+  },
+  {
+   "id": "projects.field.required-filled-completes",
+   "module": "projects",
+   "kind": "edit",
+   "name": "Fill the required custom field and Mark complete works (W17.17)",
+   "start": "#/configuration/projects",
+   "path": [
+    "Add custom field",
+    "Where it stands",
+    "aria:Field name",
+    "type:Sign-off reference",
+    "Required to close",
+    "Add field",
+    "nav:Projects",
+    "Certification badge artwork",
+    "aria:Change Sign-off reference",
+    "type:SO-2291",
+    "key:Enter",
+    "Mark complete"
+   ],
+   "clicks": 9,
+   "lands_in": "card",
+   "hold_ms": 120,
+   "expect_card_text": "reopen",
+   "expect_absent": {
+    "within": "footer",
+    "text": "mark complete"
+   },
+   "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const x = (st.tasks || []).find(t => t.id === 'tsk-aca-06') || {}; const d = [...document.querySelectorAll('[role=dialog]')].pop(); const b = d && [...d.querySelectorAll('button')].find(b => /^mark complete$/i.test(b.innerText.trim())); return { status: x.status, completedAt: x.completedAt || null, custom: x.custom || null, markCompleteDisabled: b ? b.disabled : 'no button', line: (document.querySelector('[data-relayhq-close-blocked]') || {}).innerText || null }; })()",
+   "notes": "NEW (W17.17). MUTATES. The empty required field is pressed in the strip, typed and closed with Enter; Mark complete then completes the task: the footer offers Reopen instead. eval: a done status, completedAt set, custom holds SO-2291."
   }
  ]
 }

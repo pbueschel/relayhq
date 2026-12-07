@@ -192,14 +192,20 @@
       "Required to close",
       "Add field",
       "nav:Changes",
-      "CHG-1042"
+      "CHG-1042",
+      "Successful",
+      "Close change"
      ],
-     "clicks": 7,
+     "clicks": 9,
      "lands_in": "card",
      "hold_ms": 120,
      "expect_card_text": "lessons logged is required to close.",
+     "expect_absent": {
+      "within": "footer",
+      "text": "reopen"
+     },
      "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.changes || []).find(x => x.id === 'chg-1042') || {}; const d = [...document.querySelectorAll('[role=dialog]')].pop(); const b = d && [...d.querySelectorAll('footer button')].find(x => /close change/i.test(x.innerText)); return { status: c.status, closeChangeDisabled: b ? b.disabled : 'no button' }; })()",
-     "notes": "MUTATES. CHG-1042 is in review with its outcome recorded, so Close change is its next step. The strip names the empty required field; the footer's Close change is disabled. The path does not press it: a disabled Button carries pointer-events-none (src/ds/primitives.jsx), so a press falls through to the footer and the replayer reports it as occluded. eval: status still 'review' and closeChangeDisabled true. The path changes module the way a person would — through the sidebar (nav: step); nothing in Configuration links out to another module."
+     "notes": "REWRITTEN (W17.17; was: Close change disabled and not pressed). MUTATES. CHG-1042 is in review; recording Successful leaves the empty required field as the only thing holding the close. Close change stays enabled (W17.17) and is pressed; nothing changes, and the strip's shared line names the field (it is drawn only while closing is the next step). eval: status still 'review' and closeChangeDisabled false. The path changes module the way a person would — through the sidebar (nav: step); nothing in Configuration links out to another module."
     },
     {
      "probe": true,

@@ -1554,7 +1554,7 @@
     },
     {
      "id": "assets.custom.required-blocks-retire",
-     "name": "A required custom field left empty refuses retiring a unit, naming the field (W17.12)",
+     "name": "Retire this unit stays in the menu, unrelabeled, with a required custom field empty; the press is refused and the card names the field (W17.12, W17.17)",
      "kind": "edit",
      "start": "#/configuration/assets",
      "path": [
@@ -1571,10 +1571,42 @@
      ],
      "clicks": 9,
      "lands_in": "card",
-     "expect_card_text": "it cannot be retired yet: disposal certificate is required to close.",
+     "expect_card_text": "disposal certificate is required to close. fill it in on this card.",
      "hold_ms": 120,
-     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const a = (st.assets || []).find(x => x.id === 'ast-lt-0142') || {}; const d = (st.fieldDefs || []).find(x => x.name === 'Disposal certificate') || {}; return { status: a.status, required: d.required, placed: (st.fieldPlacements || []).filter(p => p.fieldId === d.id).map(p => p.kind + ':' + p.sectionId) }; })()",
-     "notes": "NEW (W17.12). MUTATES. The first Add custom field on Configuration › Assets is the unit card's. Retire this unit is pressed and refused: the strip names the empty required field and the unit stays deployed. eval: status 'deployed', required true, placed asset:facts. The path changes module through the sidebar (nav: step); nothing in Configuration links out."
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const a = (st.assets || []).find(x => x.id === 'ast-lt-0142') || {}; const d = (st.fieldDefs || []).find(x => x.name === 'Disposal certificate') || {}; const retire = [...document.querySelectorAll('[role=dialog] [role=menuitem], [role=dialog] button')].some(b => /retire this unit/i.test(b.innerText)); return { status: a.status, custom: a.custom || null, required: d.required, placed: (st.fieldPlacements || []).filter(p => p.fieldId === d.id).map(p => p.kind + ':' + p.sectionId), line: (document.querySelector('[data-relayhq-close-blocked]') || {}).innerText || null }; })()",
+     "notes": "REWRITTEN (W17.17; was: the menu entry read \"Not yet — …\" and the strip said \"It cannot be retired yet\"). MUTATES. The first Add custom field on Configuration › Assets is the unit card's. Retire this unit is offered as always (its hint is \"Final — no further movement\") and pressed; it is refused. The line is drawn only while the unit can still move, so it proves the unit was not retired. eval: status 'deployed', required true, placed asset:facts."
+    },
+    {
+     "id": "assets.custom.required-filled-retires",
+     "name": "Fill the required custom field and Retire this unit works (W17.17)",
+     "kind": "edit",
+     "start": "#/configuration/assets",
+     "path": [
+      "Add custom field",
+      "The facts",
+      "aria:Field name",
+      "type:Disposal certificate",
+      "Required to close",
+      "Add field",
+      "nav:Assets",
+      "NW-LT-0142",
+      "aria:Change Disposal certificate",
+      "aria:Disposal certificate",
+      "type:DC-0142",
+      "key:Enter",
+      "Take out of service",
+      "Retire this unit"
+     ],
+     "clicks": 11,
+     "lands_in": "card",
+     "expect_card_text": "dc-0142",
+     "expect_absent": {
+      "within": "button",
+      "text": "take out of service"
+     },
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const a = (st.assets || []).find(x => x.id === 'ast-lt-0142') || {}; const d = (st.fieldDefs || []).find(x => x.name === 'Disposal certificate') || {}; const retire = [...document.querySelectorAll('[role=dialog] [role=menuitem], [role=dialog] button')].some(b => /retire this unit/i.test(b.innerText)); return { status: a.status, custom: a.custom || null, required: d.required, placed: (st.fieldPlacements || []).filter(p => p.fieldId === d.id).map(p => p.kind + ':' + p.sectionId), line: (document.querySelector('[data-relayhq-close-blocked]') || {}).innerText || null }; })()",
+     "notes": "NEW (W17.17). MUTATES. The empty required field is pressed in The facts, typed and closed with Enter; Retire this unit then retires the unit, and the card no longer offers Take out of service (a retired unit does not move). eval: status 'retired', custom holds DC-0142."
     },
     {
      "id": "assets.renewal.group-on-license",
@@ -1901,7 +1933,7 @@
     },
     {
      "id": "assets.renewal.end-refused-required",
-     "name": "A required custom field on agreements left empty refuses End it, naming the field (W17.11 + W17.12)",
+     "name": "End it stays enabled with a required custom field on agreements empty; the press is refused and the card names the field (W17.11 + W17.12, W17.17)",
      "kind": "edit",
      "start": "#/configuration/assets",
      "path": [
@@ -1912,16 +1944,48 @@
       "Contracts",
       "Salesforce Sales Cloud Subscription",
       "End it",
-      "No"
+      "No",
+      "End it and raise the work"
      ],
-     "clicks": 8,
+     "clicks": 9,
      "lands_in": "card",
-     "expect_card_text": "It cannot be ended yet: business criticality is required to close.",
+     "expect_card_text": "business criticality is required to close. fill it in on this card.",
      "requires": [],
      "probe": true,
      "hold_ms": 120,
-     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.contracts || []).find(x => x.id === 'ctr-salesforce') || {}; const d = [...document.querySelectorAll('[role=dialog]')].pop(); const b = [...d.querySelectorAll('button')].find(x => /end it and raise the work/i.test(x.innerText)); return { buttonDisabled: b ? b.disabled : 'no button', decision: (c.renewal || {}).decision || null }; })()",
-     "notes": "NEW (W17.11). MUTATES. Business criticality is placed on agreements; Salesforce's is empty. Ending is closing the agreement, so the form says why it cannot end and its button is disabled (not pressed). eval: buttonDisabled true and no decision stored."
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.contracts || []).find(x => x.id === 'ctr-salesforce') || {}; const d = [...document.querySelectorAll('[role=dialog]')].pop(); const b = d && [...d.querySelectorAll('button')].find(x => /end it and raise the work/i.test(x.innerText)); return { buttonDisabled: b ? b.disabled : 'no button', decision: (c.renewal || {}).decision || null, custom: c.custom || null, line: (document.querySelector('[data-relayhq-close-blocked]') || {}).innerText || null }; })()",
+     "notes": "REWRITTEN (W17.17; was: End it and raise the work disabled and not pressed, the form saying \"It cannot be ended yet\"). MUTATES. Business criticality is placed on agreements; Salesforce's is empty. The exit form's own questions are answered, so the button is enabled; it is pressed and refused, and the form stays open with the line (the form closes when an agreement is ended). eval: buttonDisabled false and no decision stored."
+    },
+    {
+     "id": "assets.renewal.end-filled-ends",
+     "name": "Fill the agreement's required custom field and End it works (W17.17)",
+     "kind": "edit",
+     "start": "#/configuration/assets",
+     "path": [
+      "Business criticality",
+      "Required to close",
+      "Close",
+      "nav:Assets",
+      "Contracts",
+      "Salesforce Sales Cloud Subscription",
+      "aria:Change Business criticality",
+      "select:High",
+      "End it",
+      "No",
+      "End it and raise the work"
+     ],
+     "clicks": 12,
+     "lands_in": "card",
+     "expect_card_text": "high",
+     "expect_absent": {
+      "within": "button",
+      "text": "end it and raise the work"
+     },
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.contracts || []).find(x => x.id === 'ctr-salesforce') || {}; const d = [...document.querySelectorAll('[role=dialog]')].pop(); const b = d && [...d.querySelectorAll('button')].find(x => /end it and raise the work/i.test(x.innerText)); return { buttonDisabled: b ? b.disabled : 'no button', decision: (c.renewal || {}).decision || null, custom: c.custom || null, line: (document.querySelector('[data-relayhq-close-blocked]') || {}).innerText || null }; })()",
+     "notes": "NEW (W17.17). MUTATES. Business criticality is chosen on the card (a select is two clicks), then End it is answered and pressed; the agreement ends and the exit form closes, so its button is gone (the path pressed it last, so it was there). eval: decision 'end', custom.business_criticality High."
     },
     {
      "id": "assets.renewal.task-links-agreement",
