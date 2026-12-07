@@ -3135,19 +3135,25 @@ function IntakeAnswers({ ticket, data }) {
 const selectActivity = s => s.activity;
 /* The shape of notAssignedSentence(): "<name> was not assigned … Rule “…” named them; it is left unassigned." */
 const NOT_ASSIGNED = /\bwas not assigned\b[\s\S]*\bit is left unassigned\.$/;
+/* The shape of keptSentence() (W17.15): "Rule “…” would have sent this to …; the group chosen on the form, …, was kept."
+ * A choice made by hand that a rule asked to change, said in the same place. */
+const KEPT = /^Rule “[^”]*” would have (?:sent|assigned) this to [\s\S]*, was kept\.$/;
 
 function SkippedAssignments({ ticketId, now }) {
   const { t } = useTheme();
   const activity = useStore(selectActivity);
   const lines = (activity || [])
-    .filter(e => e && e.targetType === 'ticket' && e.targetId === ticketId && NOT_ASSIGNED.test(String(e.detail || '')))
+    .filter(e => e && e.targetType === 'ticket' && e.targetId === ticketId
+      && (NOT_ASSIGNED.test(String(e.detail || '')) || KEPT.test(String(e.detail || ''))))
     .sort((x, y) => String(x.at).localeCompare(String(y.at)));
   if (!lines.length) return null;
   return (
     <div className="space-y-1.5" data-relayhq-system-lines="not-assigned">
       {lines.map(e => (
         <p key={e.id || `${e.at}-${e.detail}`} className={cx('flex items-start gap-1.5 text-xs', t.textSecondary)}>
-          <UserX size={ICON.base} className={cx('flex-shrink-0 mt-0.5', t.textMuted)} />
+          {KEPT.test(String(e.detail || ''))
+            ? <Check size={ICON.base} className={cx('flex-shrink-0 mt-0.5', t.textMuted)} />
+            : <UserX size={ICON.base} className={cx('flex-shrink-0 mt-0.5', t.textMuted)} />}
           <span className="min-w-0">
             {e.detail}
             {e.at && <span className={t.textMuted}>{` · ${fmtStamp(e.at, now)}`}</span>}
@@ -4175,7 +4181,7 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated, prefill = null }
           <span className={cx('text-xs min-w-0 truncate', t.textMuted)}>
             {!isTicket ? 'Assigned to you'
               : queueMissing ? 'Choose a support group to create it'
-              : prefill ? `Lands in ${(data.queues || []).find(q => q.id === queueId)?.name || 'its group'}, not yet assigned`
+              : prefill ? `Lands in ${(data.queues || []).find(q => q.id === queueId)?.name || 'its group'}. A routing rule may assign it.`
               : !forCustomer ? 'Raised as an internal request in your name'
                 : contact ? `Raised for ${contact.name} at ${contactOrg?.name || 'their organization'}`
                   : 'Choose who this ticket is for'}

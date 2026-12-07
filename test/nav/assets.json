@@ -1735,12 +1735,12 @@
      ],
      "clicks": 5,
      "lands_in": "card",
-     "expect_card_text": "Lands in IT Support, not yet assigned",
+     "expect_card_text": "Lands in IT Support. A routing rule may assign it.",
      "requires": [],
      "probe": true,
      "hold_ms": 120,
      "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const d = [...document.querySelectorAll('[role=dialog]')].pop(); const title = (d.querySelector('input') || {}).value; const body = (d.querySelector('textarea') || {}).value || ''; return { title, describes: body.startsWith('VMware vSphere Production Support ends Sep 28, 2027 and will not renew.'), ticketExists: (st.tickets || []).some(x => x.title === title), taskStored: (st.tasks || []).some(x => x.title === 'Serve notice on VMware vSphere Production Support'), linked: /Agreement · VMware vSphere Production Support/.test(d.innerText) }; })()",
-     "notes": "NEW (W17.11). MUTATES. The license and the three hosts all name IT Support (the license from its request form, the hosts from their model), so it is chosen. The title and description are inputs, so eval reads their values; it also shows the owner's task was stored (so the store was written) while no ticket with that title exists."
+     "notes": "W17.15: expect_card_text REWRITTEN from \"Lands in IT Support, not yet assigned\", untrue once the routing rules run on the pre-filled ticket. NEW (W17.11). MUTATES. The license and the three hosts all name IT Support (the license from its request form, the hosts from their model), so it is chosen. The title and description are inputs, so eval reads their values; it also shows the owner's task was stored (so the store was written) while no ticket with that title exists."
     },
     {
      "id": "assets.renewal.ticket-created",
@@ -1781,14 +1781,14 @@
      ],
      "clicks": 7,
      "lands_in": "card",
-     "expect_card_text": "possible-incident",
+     "expect_card_text": "Rule “Production down means urgent, no exceptions” would have sent this to Engineering; the group chosen on the form, IT Support, was kept.",
      "requires": [
       "typing"
      ],
      "probe": true,
      "hold_ms": 120,
      "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.contracts || []).find(x => x.id === 'ctr-vmware'); const tk = (st.tickets || []).find(x => x.id === (c.renewal || {}).exitTicketId) || {}; const rr = tk.ruleRun || {}; return { proved: tk.queueId === 'queue-it' && tk.priority === 'urgent' && (tk.labels || []).includes('possible-incident') && (rr.kept || []).some(k => k.field === 'queueId' && k.ruleValue === 'queue-engineering'), title: tk.title, queue: tk.queueId, priority: tk.priority, labels: (tk.labels || []).join(), fired: (rr.fired || []).map(f => f.ruleName), kept: rr.kept }; })()",
-     "notes": "NEW (W17.15). MUTATES. The pre-filled ticket goes through the same createTicket as the portal and the desk. Typing ' outage' into its (focused) title makes 'Production down means urgent, no exceptions' fire: priority Urgent and the possible-incident label apply, and the rule's Engineering queue is overruled because the support group IT Support was chosen on the form (the lead's call: a hand-picked group is kept, and ruleRun.kept says so). The last press opens the ticket from the agreement card; the label shows there. eval reads the stored ticket."
+     "notes": "NEW (W17.15). MUTATES. The pre-filled ticket goes through the same createTicket as the portal and the desk. Typing ' outage' into its (focused) title makes 'Production down means urgent, no exceptions' fire: priority Urgent and the possible-incident label apply, and the rule's Engineering queue is overruled because the support group IT Support was chosen on the form (the lead's call: a hand-picked group is kept, and ruleRun.kept says so). The last press opens the ticket from the agreement card, which says so in the history line createTicket writes (keptSentence). eval reads the stored ticket, the label included."
     },
     {
      "id": "assets.renewal.ticket-needs-group",
@@ -1826,12 +1826,12 @@
      ],
      "clicks": 6,
      "lands_in": "card",
-     "expect_card_text": "Lands in IT Support, not yet assigned",
+     "expect_card_text": "Lands in IT Support. A routing rule may assign it.",
      "requires": [],
      "probe": true,
      "hold_ms": 120,
      "eval": "(() => { const d = [...document.querySelectorAll('[role=dialog]')].pop(); const b = [...d.querySelectorAll('button')].find(x => /create ticket/i.test(x.innerText)); return { createDisabled: b ? b.disabled : 'no button' }; })()",
-     "notes": "NEW (W17.11). MUTATES. eval: createDisabled false once IT Support is chosen."
+     "notes": "W17.15: expect_card_text REWRITTEN from \"Lands in IT Support, not yet assigned\", untrue once the routing rules run on the pre-filled ticket. NEW (W17.11). MUTATES. eval: createDisabled false once IT Support is chosen."
     },
     {
      "id": "assets.renewal.banner-license",

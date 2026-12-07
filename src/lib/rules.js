@@ -238,11 +238,46 @@ export function createTicket({ draft, rules = [], ctx = {}, chosen = {}, now, wr
   const ticket = { ...draft, ...patch, ruleRun: { ...trace, kept } };
   if (write) {
     write.addTo('tickets', ticket);
-    /* NOTHING ASSIGNS TO A LEAVER, AND THE RECORD SAYS SO (W17.3). */
-    notAssignedLines(outcome, {
+    const target = {
       targetType: 'ticket', targetId: ticket.id, targetLabel: `${ticket.key} · ${ticket.title}`,
       at: now, actorId: null,
-    }).forEach((l) => write.addTo('activity', { id: write.uid('act'), ...l }));
+    };
+    /* NOTHING ASSIGNS TO A LEAVER, AND THE RECORD SAYS SO (W17.3). */
+    notAssignedLines(outcome, target)
+      .forEach((l) => write.addTo('activity', { id: write.uid('act'), ...l }));
+    /* A KEPT CHOICE IS READABLE ON THE RECORD, in the same place. */
+    keptLines(kept, { ...target, queues: ctx.queues, directory: ctx.directory })
+      .forEach((l) => write.addTo('activity', { id: write.uid('act'), ...l }));
   }
   return { ticket, outcome, results };
+}
+
+/**
+ * The record's timeline lines for every choice the creator made by hand that a
+ * rule asked to change (W17.15) — same activity shape as `notAssignedLines`,
+ * so the ticket card shows them where it shows those.
+ *
+ * @param kept    `ticket.ruleRun.kept`
+ * @param record  `{ targetType, targetId, targetLabel, at, actorId, queues, directory }`
+ *                — the queues and directory name the group or person
+ */
+export function keptLines(kept, { targetType, targetId, targetLabel, at, actorId = null, queues = [], directory = [] } = {}) {
+  return (kept || []).map((k) => ({
+    at,
+    actorId,
+    verb: 'updated',
+    targetType,
+    targetId,
+    targetLabel,
+    detail: keptSentence(k, { queues, directory }),
+  }));
+}
+
+/** "Rule “Production down” would have sent this to Engineering; the group chosen on the form, IT Support, was kept." */
+export function keptSentence(k, { queues = [], directory = [] } = {}) {
+  const queueName = (id) => (queues || []).find((q) => q.id === id)?.name || id;
+  const personName = (id) => (directory || []).find((p) => p.id === id)?.name || id;
+  return k.field === 'queueId'
+    ? `Rule “${k.by}” would have sent this to ${queueName(k.ruleValue)}; the group chosen on the form, ${queueName(k.value)}, was kept.`
+    : `Rule “${k.by}” would have assigned this to ${personName(k.ruleValue)}; the assignee chosen on the form, ${personName(k.value)}, was kept.`;
 }

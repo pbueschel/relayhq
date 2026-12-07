@@ -15,7 +15,7 @@ import {
   canDecide, decide, stageOutcome, progress, isOverdue, applyTimeout, cancelApproval,
   eligibleApprovers, resolveApproversDetailed, skipInactive, skippedApprovers, hasNobodyToDecide,
 } from '../src/lib/approvals.js';
-import { runRules, ticketPatchFrom, ruleTrace, notAssignedLines, createTicket, FROM_RECORD } from '../src/lib/rules.js';
+import { runRules, ticketPatchFrom, ruleTrace, notAssignedLines, createTicket, keptLines, FROM_RECORD } from '../src/lib/rules.js';
 import { isActive, offerable, statusLabel } from '../src/lib/people.js';
 import { raiseServiceRequest } from '../src/lib/servicerequest.js';
 import {
@@ -668,6 +668,22 @@ const T0 = '2026-08-16T09:00:00.000Z';
   ok('...while every other action applies as on the portal',
     handAssignee.ticket.priority === 'urgent' && handAssignee.ticket.queueId === 'q-support'
     && handAssignee.ticket.labels.includes('vip'), handAssignee.ticket);
+  {
+    const kw = [];
+    const named = { queues: [{ id: 'q-it', name: 'IT Support' }, { id: 'q-support', name: 'Customer Support' }],
+      directory: [{ id: 'u-emma', name: 'Emma' }, { id: 'u-lisa', name: 'Lisa' }] };
+    createTicket({ draft: draft({ queueId: 'q-it', assigneeId: 'u-emma' }), rules: routeRules, ctx: { ...vipCtx, ...named },
+      chosen: { queueId: true, assigneeId: true }, now: T0,
+      write: { addTo: (k, r) => { kw.push([k, r]); return r; }, uid: (p) => `${p}-${kw.length}` } });
+    const lines = kw.filter(([k]) => k === 'activity').map(([, r]) => r);
+    ok('a kept choice writes one history line per field, in the activity shape, after the ticket',
+      kw[0][0] === 'tickets' && lines.length === 2 && lines.every(l => l.targetType === 'ticket' && l.targetId === 'tkt-new' && l.at === T0 && l.id), lines);
+    ok('...naming the rule, what it asked for and the group kept',
+      lines.some(l => l.detail === 'Rule “VIP to Support” would have sent this to Customer Support; the group chosen on the form, IT Support, was kept.'), lines.map(l => l.detail));
+    ok('...and the assignee kept',
+      lines.some(l => l.detail === 'Rule “VIP to Support” would have assigned this to Lisa; the assignee chosen on the form, Emma, was kept.'), lines.map(l => l.detail));
+    ok('no kept choice, no line', keptLines([], { targetType: 'ticket' }).length === 0);
+  }
   ok('a field marked chosen but left empty is filled by the rule',
     createTicket({ draft: draft(), rules: routeRules, ctx: vipCtx, chosen: { assigneeId: true }, now: T0 })
       .ticket.assigneeId === 'u-lisa');

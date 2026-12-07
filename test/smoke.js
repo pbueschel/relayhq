@@ -1749,9 +1749,24 @@ ok('createTicket runs on_create and stamps the trace that produced its queue',
  * which calls it), and nothing but the rule tester calls runRules itself. */
 ok('the shared service-request builder runs the rules through createTicket',
   /createTicket\(\{/.test(stripComments(files.find(f => f.rel.endsWith('src/lib/servicerequest.js'))?.text || '')));
+/* Files that may put a ticket in the store without createTicket, each for a
+ * stated reason. Add one only with the lead: a new entry is a door the routing
+ * rules do not see.
+ *   src/lib/rules.js — createTicket itself, the one writer.
+ *   src/store/       — the store's own verbs (addTo, setCollection), the seed
+ *                      and a reset: records loaded, not created.
+ *   Automation- and rule-created tickets are out of scope for W17.15, but none
+ *   exists today (no automation or rule action creates a ticket), so nothing
+ *   is listed for them; when one is built it is listed here with its file. */
+const TICKET_WRITERS_ALLOWED = ['src/lib/rules.js'];
+const TICKET_WRITERS_ALLOWED_DIRS = ['src/store/'];
 for (const f of files) {
-  if (!f.rel.startsWith('src/') || f.rel.startsWith('src/store/') || f.rel.endsWith('src/lib/rules.js')) continue;
+  if (!f.rel.startsWith('src/') || TICKET_WRITERS_ALLOWED_DIRS.some(d => f.rel.startsWith(d))
+    || TICKET_WRITERS_ALLOWED.some(a => f.rel.endsWith(a))) continue;
   const code = stripComments(f.text);
+  ok(`no ticket is put in the store around createTicket by another route: ${f.rel}`,
+    !/setCollection\(\s*['"]tickets['"]/.test(code) && !/\btickets:\s*\[\s*\.\.\./.test(code),
+    'write a new ticket with createTicket({ ..., write: { addTo, uid } }) so the routing rules run on it');
   ok(`no new ticket runs the rules outside createTicket: ${f.rel}`,
     !/\brunRules\(/.test(code) || f.rel.endsWith('src/views/BusinessRules.jsx'),
     'call createTicket from src/lib/rules.js; only the rule tester calls runRules directly');
@@ -3337,6 +3352,13 @@ const notUserText = (s) => /^[a-z0-9_.,\-/@:#]*$/.test(s.text.trim())
   ok('the ticket card shows a rule\'s skipped assignment, read from activity and not from ruleRun',
     /<SkippedAssignments ticketId=\{ticket\.id\}/.test(ws) && !/ruleRun/.test(ws)
     && ['assign_user', 'create_task'].every(action => notAssignedRe.test(notAssignedSentence({ name: 'Devon Okafor', status: 'deprovisioned', by: 'VIP', action, title: 'Reset' }))));
+  /* W17.15: a choice kept against a rule is said in the same place, in keptSentence()'s shape. */
+  const { keptSentence } = await import('../src/lib/rules.js');
+  const keptRe = new RegExp(ws.match(/const KEPT = \/(.+)\/;/)?.[1] || '^$');
+  ok('the ticket card shows a kept choice, in the exact shape keptSentence() writes',
+    /KEPT\.test\(/.test(ws) && ['queueId', 'assigneeId'].every(field => keptRe.test(keptSentence(
+      { field, value: 'x', ruleValue: 'y', by: 'Production down' },
+      { queues: [{ id: 'x', name: 'IT Support' }, { id: 'y', name: 'Engineering' }], directory: [] }))));
 }
 
 /* ------------------------------------------------------------------ *
