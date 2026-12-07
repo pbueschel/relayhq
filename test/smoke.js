@@ -3285,7 +3285,27 @@ const notUserText = (s) => /^[a-z0-9_.,\-/@:#]*$/.test(s.text.trim())
   ok('the ticket card carries a custom-field slot in every section its sections file declares',
     sectionsOf('ticket').every(s => new RegExp(`<CustomFieldSlot kind="ticket"[^>]*sectionId="${s.id}"`).test(ws)),
     sectionsOf('ticket').filter(s => !new RegExp(`<CustomFieldSlot kind="ticket"[^>]*sectionId="${s.id}"`).test(ws)).map(s => s.id).join(', '));
-  ok('the ticket card asks canClose before it resolves', /useCanClose\('ticket', ticket\)/.test(ws) && /disabled=\{!closeCheck\.ok\}/.test(ws));
+  ok('the ticket card asks canClose before it resolves', /useCloseBlock\('ticket', ticket\)/.test(ws) && /closeCheck\.tryClose\(\)/.test(ws));
+  /* W17.17 (Phil F3, 12-07): a close blocked by an empty required custom field looks the same on
+   * every card — the action stays enabled and in its menu, a press is refused, and ONE shared line
+   * (CloseBlockedLine) names the field. So no card disables, filters or relabels on the check, and
+   * the sentence is written only by that component. */
+  {
+    const cards = { 'views/Workspace.jsx': 'ticket', 'views/Projects.jsx': 'task', 'views/Assets.jsx': 'asset', 'views/Changes.jsx': 'change' };
+    const bad = [];
+    for (const [file, kind] of Object.entries(cards)) {
+      const src = readFileSync(join(SRC, file), 'utf8');
+      if (!new RegExp(`useCloseBlock\\('${kind}'`).test(src)) bad.push(`${file}: no useCloseBlock('${kind}')`);
+      if (!/<CloseBlockedLine block=\{closeCheck\}/.test(src)) bad.push(`${file}: no <CloseBlockedLine>`);
+      if (/useCanClose\(/.test(src)) bad.push(`${file}: useCanClose (use useCloseBlock)`);
+      if (/missingSentence\(/.test(src)) bad.push(`${file}: writes missingSentence itself`);
+      if (/disabled=\{[^}]*(closeCheck|blockedClose|retireBlocked)/.test(src)) bad.push(`${file}: disables on the required-field check`);
+      if (/Not yet —/.test(src)) bad.push(`${file}: relabels "Not yet —"`);
+      if (/\.filter\([^)]*closeCheck/.test(src)) bad.push(`${file}: filters a menu on the check`);
+    }
+    if (!/useCloseBlock\('contract'/.test(readFileSync(join(SRC, 'views/Assets.jsx'), 'utf8'))) bad.push('Assets.jsx: the agreement does not use useCloseBlock');
+    ok('a blocked close is the same on every card: enabled, refused on press, one shared line (W17.17)', bad.length === 0, bad.join(' | '));
+  }
   ok('a ticket has no comment thread (its replies and internal notes are its notes)', !/<CommentThread/.test(ws));
   ok('the approval card has a comment thread', /<CommentThread kind="approval"/.test(ap));
   /* W17.3: without the live directory, someone suspended after a request

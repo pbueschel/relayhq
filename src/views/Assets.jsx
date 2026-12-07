@@ -27,7 +27,7 @@ import { PersonLink } from '@/components/PersonLink.jsx';
 import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
 import { CommentThread } from '@/components/CommentThread.jsx';
 import { NoteHistory } from '@/components/NoteHistory.jsx';
-import { CustomFieldSlot, useCanClose } from '@/components/CustomFieldSlot.jsx';
+import { CustomFieldSlot, useCloseBlock, CloseBlockedLine } from '@/components/CustomFieldSlot.jsx';
 import { offerable, isActive, statusLabel as personStatusLabel } from '@/lib/people.js';
 import {
   isEnding, isRenewing, nextEndDate, coveredBy, agreementsCovering, releasePlan, releaseWords,
@@ -36,7 +36,6 @@ import {
   renewalPlan, renewalWords, renewalLinesFor,
 } from '@/lib/renewals.js';
 import { PrefilledTicketModal } from '@/views/Workspace.jsx';
-import { missingSentence } from '@/lib/fields.js';
 import { nextTicketKey } from '@/lib/servicerequest.js';
 import { Q } from '@/store/seed/ids.js';
 import {
@@ -1865,18 +1864,16 @@ function UnitCard({ asset, estate, onClose }) {
 
   /* RETIRING IS CLOSING THE RECORD (W17.12): a required custom field left
    * empty refuses it, and says which. Repair and lost are not final, so they
-   * are not stopped. */
-  const closeCheck = useCanClose('asset', asset);
-  const retireBlocked = !closeCheck.ok;
-  const blocker = missingSentence(closeCheck.missing);
+   * are not stopped. W17.17: Retire this unit stays in the menu as it is; the
+   * press changes nothing and the strip's line names the field. */
+  const closeCheck = useCloseBlock('asset', asset);
 
   const move = (target, toId) => {
-    if (target === 'retire' && retireBlocked) return;
+    if (target === 'retire' && !closeCheck.tryClose()) return;
     recordMovement(asset, target, toId, estate, note);
     setNote('');
   };
-  const outOfService = OUT_OF_SERVICE.map(o => (o.value === 'retire' && retireBlocked
-    ? { ...o, hint: `Not yet — ${blocker}` } : o));
+  const outOfService = OUT_OF_SERVICE;
   const patchUnit = (patch) => patchIn('assets', asset.id, patch);
 
   /* ONLY ACTIVE PEOPLE ARE OFFERED (W17.2). A unit cannot be handed to a
@@ -1970,9 +1967,7 @@ function UnitCard({ asset, estate, onClose }) {
             Not saved yet — the note is recorded with the next movement you make.
           </p>
         )}
-        {movable && retireBlocked && (
-          <p className={cx('text-xs', a('amber').fg)}>It cannot be retired yet: {blocker}</p>
-        )}
+        {movable && <CloseBlockedLine block={closeCheck} />}
         <CustomFieldSlot kind="asset" record={asset} sectionId="strip" accent="cyan" onChange={patchUnit} />
       </CardStrip>
 
@@ -3646,9 +3641,10 @@ function ExitFormEditor({ contract, estate, form, onCancel, onEnded }) {
   const plan = releasePlan(contract, estate.assets);
   const named = (label) => label.replace(/\bthe vendor\b/, contract.vendor);
   /* ENDING IS CLOSING THE AGREEMENT (W17.12): a required custom field placed
-   * on agreements and left empty refuses it, and says which. */
-  const closeCheck = useCanClose('contract', contract);
-  const blocked = !closeCheck.ok;
+   * on agreements and left empty refuses it, and says which. W17.17: the button
+   * is not disabled for it (the form's own unanswered questions still disable
+   * it); a press changes nothing and the line names the field. */
+  const closeCheck = useCloseBlock('contract', contract);
 
   const save = () => {
     const taskId = decideRenewal(contract, 'end', estate, { exit: { answers }, form });
@@ -3672,13 +3668,11 @@ function ExitFormEditor({ contract, estate, form, onCancel, onEnded }) {
       {missing.length > 0 && (
         <p className={cx('text-xs', t.textMuted)}>Answer “{named(missing[0])}” to end it.</p>
       )}
-      {blocked && (
-        <p className={cx('text-xs', a('amber').fg)}>It cannot be ended yet: {missingSentence(closeCheck.missing)}</p>
-      )}
+      <CloseBlockedLine block={closeCheck} />
       <div className="flex items-center justify-end gap-2">
         <Button variant="outline" size="sm" onClick={onCancel}>Not now</Button>
-        <Button variant="solid" accent="red" size="sm" icon={CircleOff} disabled={missing.length > 0 || blocked}
-          onClick={() => { if (!blocked) save(); }}>
+        <Button variant="solid" accent="red" size="sm" icon={CircleOff} disabled={missing.length > 0}
+          onClick={() => { if (closeCheck.tryClose()) save(); }}>
           {form.submitLabel || 'End it and raise the work'}
         </Button>
       </div>
