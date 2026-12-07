@@ -26,6 +26,7 @@ import {
   isNullary, evaluate, summarize, readPath, defaultRowFor, emptyGroup, countRows,
 } from '@/lib/conditions.js';
 import { isActive, offerable, statusLabel } from '@/lib/people.js';
+import { runStatusOf } from '@/lib/runstatus.js';
 import { PersonLink } from '@/components/PersonLink.jsx';
 import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
 import { CommentThread } from '@/components/CommentThread.jsx';
@@ -1058,12 +1059,6 @@ function planRun(automation, startId, directory = null) {
   return { ok: true, steps, stopped };
 }
 
-/** Where a run ended, from its steps: one error fails it, one held step holds it. */
-function outcomeOf(steps) {
-  if (steps.some(s => s.status === 'error')) return 'error';
-  if (steps.some(s => s.status === 'waiting')) return 'waiting';
-  return 'success';
-}
 
 /**
  * A run's id is what its card and its address say, so a run made here continues
@@ -1157,10 +1152,13 @@ function triggerTypeOf(automation) {
 function lastRunState(automation, runsBy) {
   const last = (runsBy.get(automation.id) || [])[0];
   if (!last) return 'never';
-  if (last.status === 'error') return 'errored';
+  const status = runStatusOf(last);
+  if (status === 'error') return 'errored';
   // Held on an approval or a merge: neither finished nor failed, so it is not
   // filed under either.
-  if (last.status === 'waiting') return 'waiting';
+  if (status === 'waiting') return 'waiting';
+  // Finished, but a step skipped a person who has left (W17.16).
+  if (status === 'skipped_some') return 'skipped_some';
   return 'succeeded';
 }
 
@@ -1252,6 +1250,7 @@ function AutomationList({ automations, runs, lookup, missingId }) {
         id: 'lastRun', label: 'Last run', icon: History,
         options: [
           { value: 'succeeded', label: 'Succeeded', count: byLastRun.get('succeeded') || 0 },
+          { value: 'skipped_some', label: statusMeta('skipped_some').label, count: byLastRun.get('skipped_some') || 0 },
           { value: 'errored', label: 'Errored', count: byLastRun.get('errored') || 0 },
           { value: 'waiting', label: 'Waiting', count: byLastRun.get('waiting') || 0 },
           { value: 'never', label: 'Never run', count: byLastRun.get('never') || 0 },
@@ -1480,7 +1479,7 @@ function RunLine({ run, workflow }) {
       onClick={() => openCard('run', run.id)}
       className={cx('w-full flex items-center gap-3 px-4 py-2 text-left transition-colors', t.bgHover, FOCUS)}
     >
-      <StatusPill status={run.status} />
+      <StatusPill status={runStatusOf(run)} />
       <span className="min-w-0 flex-1">
         <span className={cx('text-sm block truncate', t.text)}>{workflow || run.trigger}</span>
         <span className={cx('text-xs block truncate', t.textMuted)}>
@@ -1793,7 +1792,7 @@ function AutomationEditor({ automation, runs, lookup }) {
       const record = {
         id: run.id,
         automationId: automation.id,
-        status: outcomeOf(run.steps),
+        status: runStatusOf({ steps: run.steps }),
         mode: 'manual',
         trigger: run.partial
           ? `Partial run from “${run.fromName || 'a node'}” — ${currentUserName()}`
@@ -3113,8 +3112,7 @@ function ExecutionLog({ open, onToggle, tab, onTab, run, history, onSelectNode }
     const done = run.steps.slice(0, run.cursor);
     return {
       ms: done.reduce((n, s) => n + (s.ms || 0), 0),
-      errors: done.filter(s => s.status === 'error').length,
-      held: done.filter(s => s.status === 'waiting').length,
+      status: runStatusOf({ playing: run.playing, steps: done }),
       items: done.reduce((n, s) => Math.max(n, s.items || 0), 0),
       total: run.steps.length,
       done: done.length,
@@ -3137,7 +3135,7 @@ function ExecutionLog({ open, onToggle, tab, onTab, run, history, onSelectNode }
         {run?.error && <span className={cx('text-xs', a('red').fg)}>{run.error}</span>}
         {summary && (
           <div className="flex items-center gap-2">
-            <StatusPill status={run.playing ? 'running' : summary.errors ? 'error' : summary.held ? 'waiting' : 'success'} />
+            <StatusPill status={summary.status} />
             <span className={cx('text-xs tabular-nums', t.textMuted)}>
               {summary.done}/{summary.total} nodes · {plural(summary.items, 'item')} · {fmtMs(summary.ms)}
             </span>
@@ -3305,6 +3303,7 @@ export function RunCard({ id, onClose }) {
   const failed = steps.find(s => s.status === 'error') || null;
   const held = steps.find(s => s.status === 'waiting') || null;
   const executed = steps.filter(ran).length;
+  const status = runStatusOf(run);
 
   /* The approval a step started is a record too. A run does not store its id —
    * approvals are another domain's — so it is found the way a person would
@@ -3345,7 +3344,7 @@ export function RunCard({ id, onClose }) {
         <>
           {/* How long it took is said here and nowhere else on the card. */}
           <span className={cx('text-xs truncate', t.textMuted)}>
-            {run.status === 'waiting' ? `${fmtMs(run.durationMs)} of work before it was held` : `Took ${fmtMs(run.durationMs)}`}
+            {status === 'waiting' ? `${fmtMs(run.durationMs)} of work before it was held` : `Took ${fmtMs(run.durationMs)}`}
           </span>
           <div className="flex gap-2">
             <Button variant="outline" onClick={onClose}>Close</Button>
@@ -3361,7 +3360,7 @@ export function RunCard({ id, onClose }) {
       {/* ---------- 1 · WHERE IT ENDED, AND WHAT IT IS ATTACHED TO ---------- */}
       <div className={cx('px-5 py-3 border-b space-y-2.5', t.border, t.bgSubtle)}>
         <div className="flex items-center gap-2 flex-wrap">
-          <StatusPill status={run.status} />
+          <StatusPill status={status} />
           <Chip accent="gray" icon={mode.icon}>{mode.label}</Chip>
           <span className={cx('text-xs tabular-nums', t.textSecondary)}>
             {executed} of {plural(steps.length, 'step')} ran · {plural(run.items, 'item')}

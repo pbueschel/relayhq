@@ -251,6 +251,9 @@ export const STATUS = {
   error:        { hue: 'red',     label: 'Error',         group: 'closed' },
   running:      { hue: 'sky',     label: 'Running',       group: 'active' },
   waiting:      { hue: 'amber',   label: 'Waiting',       group: 'active' },
+  // finished with no error, but a step skipped a person who has left (W17.16);
+  // decided by runStatusOf() in src/lib/runstatus.js
+  skipped_some: { hue: 'amber',   label: 'Completed with skips', group: 'done' },
 
   // learning progress states
   not_started:  { hue: 'gray',    label: 'Not started',   group: 'open' },
