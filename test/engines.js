@@ -679,10 +679,20 @@ const T0 = '2026-08-16T09:00:00.000Z';
     ok('a kept choice writes one history line per field, in the activity shape, after the ticket',
       kw[0][0] === 'tickets' && lines.length === 2 && lines.every(l => l.targetType === 'ticket' && l.targetId === 'tkt-new' && l.at === T0 && l.id), lines);
     ok('...naming the rule, what it asked for and the group kept',
-      lines.some(l => l.detail === 'Rule “VIP to Support” would have sent this to Customer Support; the group chosen on the form, IT Support, was kept.'), lines.map(l => l.detail));
+      lines.some(l => l.detail === 'Rule “VIP to Support” would have sent this to Customer Support. IT Support was chosen when it was created and was kept.'), lines.map(l => l.detail));
     ok('...and the assignee kept',
-      lines.some(l => l.detail === 'Rule “VIP to Support” would have assigned this to Lisa; the assignee chosen on the form, Emma, was kept.'), lines.map(l => l.detail));
+      lines.some(l => l.detail === 'Rule “VIP to Support” would have assigned Lisa. Emma was chosen when it was created and was kept.'), lines.map(l => l.detail));
     ok('no kept choice, no line', keptLines([], { targetType: 'ticket' }).length === 0);
+    const linesFor = (extra, chosen, rules = routeRules) => {
+      const w = [];
+      createTicket({ draft: draft(extra), rules, ctx: { ...vipCtx, ...named }, chosen, now: T0,
+        write: { addTo: (k, r) => { w.push([k, r]); return r; }, uid: (p) => `${p}-${w.length}` } });
+      return w.filter(([k]) => k === 'activity').length;
+    };
+    ok('no line when the rule asked for the group the person chose',
+      linesFor({ queueId: 'q-support', assigneeId: 'u-lisa' }, { queueId: true, assigneeId: true }) === 0);
+    ok('no line when no rule touched the chosen field',
+      linesFor({ queueId: 'q-it' }, { queueId: true }, [{ ...routeRules[0], actions: [{ type: 'add_label', label: 'x' }] }]) === 0);
   }
   ok('a field marked chosen but left empty is filled by the rule',
     createTicket({ draft: draft(), rules: routeRules, ctx: vipCtx, chosen: { assigneeId: true }, now: T0 })
