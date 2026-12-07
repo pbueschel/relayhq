@@ -1740,6 +1740,32 @@
      "notes": "NEW (W17.11). MUTATES. eval: one ticket in queue-it linking the license, the agreement and the task, and the agreement holds its id."
     },
     {
+     "id": "assets.renewal.ticket-prefilled-routed",
+     "name": "The pre-filled ticket runs the routing rules: its support group is kept, the rest applies (W17.15)",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "VMware vSphere Production Support",
+      "End it",
+      "Yes",
+      "End it and raise the work",
+      "type: outage",
+      "Create ticket",
+      "The support group’s ticket · IT Support"
+     ],
+     "clicks": 7,
+     "lands_in": "card",
+     "expect_card_text": "possible-incident",
+     "requires": [
+      "typing"
+     ],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.contracts || []).find(x => x.id === 'ctr-vmware'); const tk = (st.tickets || []).find(x => x.id === (c.renewal || {}).exitTicketId) || {}; const rr = tk.ruleRun || {}; return { proved: tk.queueId === 'queue-it' && tk.priority === 'urgent' && (tk.labels || []).includes('possible-incident') && (rr.kept || []).some(k => k.field === 'queueId' && k.ruleValue === 'queue-engineering'), title: tk.title, queue: tk.queueId, priority: tk.priority, labels: (tk.labels || []).join(), fired: (rr.fired || []).map(f => f.ruleName), kept: rr.kept }; })()",
+     "notes": "NEW (W17.15). MUTATES. The pre-filled ticket goes through the same createTicket as the portal and the desk. Typing ' outage' into its (focused) title makes 'Production down means urgent, no exceptions' fire: priority Urgent and the possible-incident label apply, and the rule's Engineering queue is overruled because the support group IT Support was chosen on the form (the lead's call: a hand-picked group is kept, and ruleRun.kept says so). The last press opens the ticket from the agreement card; the label shows there. eval reads the stored ticket."
+    },
+    {
      "id": "assets.renewal.ticket-needs-group",
      "name": "End it with no support group set: Create is refused until one is chosen (W17.11)",
      "kind": "action",
