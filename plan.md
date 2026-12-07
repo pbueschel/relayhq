@@ -769,10 +769,57 @@ Needs something shown to Phil, or an answer, before it can be briefed:
   **Put to Phil 2026-12-07 on the round-three questions page** (see **Held**) as sixteen choices
   (`P1`–`P5`, `N1`–`N3`, `F1`–`F4`, `R1`–`R4`) and three yes/no items (`H1`–`H3`). Each "Change it"
   becomes a build item here with an acceptance check; then W17.10 (his UI list).
-- [ ] W17.14 — **The build that ships is the build that was checked** — **AC:** the workflow pins
-  bun to one version (not `latest`) and `CLAUDE.md` names it; the local toolchain is the same
-  version; after a push, the live bundle's name equals the local build's. Found 2026-12-05: CI built
-  with bun 1.4.5, this machine with 1.3.6 — same source, same size, different hash.
+  **Answered 2026-12-07** (all nineteen, read back from the page's store; no notes, no "Your
+  changes" entries): *Change it* on `P1`, `P2`, `F3` → W17.15–W17.17 below. *Approve* on the other
+  thirteen choices — they stay as built and are closed. `H1` *Remove them* → W17.18. `H2` *Pin it*
+  → W17.14. `H3` *I'm starting* — his UI/UX evaluation has begun on the live build → W17.10.
+- [ ] W17.14 — **The build that ships is the build that was checked** (Phil, H2, 12-07: *Pin it*)
+  — **AC:** one file, `.bun-version`, holds the version (1.3.6, the one every local gate ran on);
+  both `setup-bun` steps in the workflow read it (`bun-version-file`), neither says `latest`; smoke
+  fails when the workflow says `latest` or the running bun is not the pinned version; `CLAUDE.md`
+  names the file; after the push, the live bundle's name equals the local build's — or, if the
+  two operating systems still build different names, that is reported with the evidence. Found
+  2026-12-05: CI built with bun 1.4.5, this machine with 1.3.6 — same source, same size, different
+  hash.
+- [ ] W17.15 — **A ticket a person creates anywhere runs the routing rules** (Phil, P1, 12-07) —
+  **AC:** one helper creates a ticket and runs the `on_create` rules; the portal, the desk's New
+  ticket form and the pre-filled ticket (`PrefilledTicketModal`) all call it, and nothing else
+  calls `runRules` for a new ticket. A desk-created ticket shows the same rule trace as a portal
+  one, and the same "was not assigned this record: deprovisioned" line when a rule names a leaver.
+  **The lead's call, to tell Phil:** an assignee or a group the creator chose by hand on the form
+  is kept — a rule fills those two only where they were left empty, and the trace says it kept the
+  choice; every other action applies as on the portal. Tickets created by an automation or by a
+  rule are out of scope and unchanged. Proofs: engine tests for the helper (fills empty, keeps a
+  hand-picked assignee, names a leaver); click paths in `test/nav/workspace.json` (desk ticket is
+  routed; desk ticket whose rule names Devon Okafor after the sync shows the line) and one for the
+  pre-filled ticket; `portal.json` still green unchanged. No `SCHEMA_VERSION` change.
+- [ ] W17.16 — **A run that skipped someone does not read "Success"** (Phil, P2, 12-07) — **AC:** a
+  third run status, shown as "Completed with skips" (amber), wherever a run's status is shown: the
+  run itself, the run list, the automation's card and any count or filter that groups runs by
+  status. It applies when the run finished without an error and at least one step skipped a
+  person; an error still reads Error. One function decides it; the label and color are a token in
+  `src/ds/tokens.js`. The step's amber banner stays. Proofs: an engine or smoke test for the
+  function (no skips → Success; a skip → Completed with skips; a skip and an error → Error); a
+  click path in `test/nav/automations.json` that syncs the directory, runs the automation that
+  assigns Devon Okafor and reads "Completed with skips". No `SCHEMA_VERSION` change.
+- [ ] W17.17 — **A blocked close looks the same everywhere** (Phil, F3, 12-07: make them behave like
+  the task) — **AC:** wherever a required custom field that is empty stops a record being closed —
+  ticket (Resolve, and Resolved / Closed in the status menu), task, unit (Retire), change (close),
+  license and agreement where they check — the closing action stays visible and enabled; pressing
+  it changes nothing and shows, on the record's card, a line naming each empty required field; from
+  a list or a board the same press opens the card, which shows that line. No action is disabled,
+  removed from a menu or relabeled "Not yet" because of a required field. One shared piece renders
+  the line. Canceling a change still does not check (F2, approved). Proofs: one click path per
+  record kind in its own map (press the closing action with a required field empty → status
+  unchanged, the line names the field; fill it → the action works); existing paths that asserted a
+  disabled button or a missing menu entry are rewritten to the new behavior, not deleted.
+- [ ] W17.18 — **Remove round three's worktrees and branches** (Phil, H1, 12-07: *Remove them*) —
+  **AC:** every worktree under `~/Developer/relayhq-wt/` on an `r3/*` branch whose tree is clean
+  and whose tip is an ancestor of `main` is removed with `git worktree remove` (never `--force`)
+  and its branch deleted with `git branch -d` (never `-D`); `r3/integrate` stays until this pass
+  is pushed; anything dirty or not merged is left and reported by name (`r3/spelling` is expected:
+  its tip `30667c0` is a duplicate playbook edit left out on purpose). Nothing remote is touched
+  (there are no remote `r3/*` branches).
 - [ ] W17.10 — **Phil's UI change list** — arriving in chat; each item is written here as
   `W17.10.n` with its acceptance check as it arrives.
 

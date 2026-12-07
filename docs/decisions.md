@@ -616,3 +616,32 @@ may want differently are also listed as questions in `plan.md` (E17, "Open quest
   and says where it is asked†; End it refuses, saying why, while the exit form is missing or
   closed; the after-states are shown by two seeded agreements whose day has passed, not by moving
   `NOW`. Put to Phil with the rest.
+
+## 2026-12-07 — Phil's answers on the round-three page, and three calls the lead made writing them up
+
+- **Phil's answers** (all nineteen, read back from the page's store, no notes): *Change it* on P1
+  (a desk-created ticket runs the routing rules), P2 (a run that skipped a leaver must not read
+  "Success") and F3 (a blocked close behaves like the task everywhere). *Approve* on P3–P5, N1–N3,
+  F1, F2, F4, R1–R4 — those stay as built and are not asked again. H1 *Remove them* (round three's
+  worktrees and branches), H2 *Pin it* (the build tool's version), H3 *I'm starting* (his UI/UX
+  evaluation, on the live build). Work items W17.14–W17.18.
+- **P1 — a hand-picked assignee or group is kept** (the lead's call; Phil's answer did not cover
+  it). On the desk an agent can choose an assignee or a group on the New ticket form; on the portal
+  a requester cannot. A rule fills those two only where the creator left them empty, and the trace
+  says the choice was kept; every other rule action applies as on the portal. **Why:** a rule that
+  silently moves a ticket away from the person the agent just named reads as a bug; filling only
+  the empty is how assignment rules usually behave in service desks. **Rejected:** rules override
+  everything (simplest, but undoes a deliberate choice); rules skipped entirely when anything was
+  hand-picked (loses escalation and priority actions). Tickets created by an automation or a rule
+  stay out of scope — a rule run on a rule-created ticket can loop.
+- **P2 — the label is "Completed with skips", amber** (the example on the page; he changed it
+  without a note). Derived, not stored: a run with no error and at least one skipped person.
+- **F3 — the rule is applied to every close a required field can block**, not only the three named
+  on the page (ticket, task, unit): the change's close and the license / agreement closes follow
+  the same pattern. **Why:** his answer was "make all three behave like the task"; leaving a fourth
+  and fifth card on the old pattern would recreate the question.
+- **H2 — pin to 1.3.6, in a `.bun-version` file** (the lead's call). **Why:** every local gate of
+  round three ran on 1.3.6; pinning CI down to it changes nothing on this machine. **Rejected:**
+  pinning to CI's 1.4.5 — it needs a tool upgrade on Phil's machine, which he did not ask for.
+- **No `SCHEMA_VERSION` change in this pass** — Phil is evaluating the live build; a bump would
+  reset what he has entered in the demo. An agent that needs one stops and asks.
