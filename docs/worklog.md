@@ -570,3 +570,25 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   his evaluation is in.
 - **Held/blocked:** unchanged — the landing pitch is not cleared for sharing; no artifact URL is
   to be sent onward; the round-three questions page is owed.
+
+## 2026-12-07 — The round-three questions page is published (private) and in front of Phil
+
+- **Changed:** no product code. The round-three questions artifact is published privately
+  (`plan.md` **Held** has the URL, the nineteen ids and the two collections). Wording by the lead
+  (sections: what he asked for and what is there now; how it was checked; sixteen choices made on
+  his behalf; three yes/no items; "Your changes"); page built by `r3-questions` from the round-two
+  page; the lead read the whole file against the wording, looked at its 1280px and 400px renders,
+  and confirmed with `ArtifactData` that `responses` is reachable and empty. `plan.md`: the E17
+  "owed" line and the **Held** entry now say published. CI run 47603179619 (the docs-only commit
+  `340faaf`) finished with `build`, `deploy` and `nav-replay` all success.
+- **Not verified:** nobody has pressed a button on the published page yet. A saved answer landing
+  in `responses` is confirmed only when Phil's first answer is read back.
+- **Next:** (1) read `responses` and `changes` on the round-three artifact with `ArtifactData`;
+  write each "Change it" into E17 as a build item with an acceptance check and give them to Opus
+  agents (`model: "opus"`, `effort: "medium"`, own worktree). (2) `H1` yes → remove the ~26 merged
+  `r3/*` worktrees and branches by the safe procedure; `H2` yes → W17.14. (3) Phil's UI/UX list
+  arrives in chat → `W17.10.n`. (4) Roll both journals (past 500 lines). (5) Nothing in E18 until
+  his evaluation is in; then his choice of shape and the separate Azure subscription (not
+  TrueVet's).
+- **Held/blocked:** the landing pitch is not cleared for sharing; none of the three artifact URLs
+  is to be sent onward; E18 waits on the UI/UX evaluation.

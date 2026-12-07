@@ -766,8 +766,9 @@ Needs something shown to Phil, or an answer, before it can be briefed:
       hardware model was given a support group (printers → Facilities, the rest → IT).
   12. *The pop-up on a name* (`r3-popover`): 288px, under the name; a contact shows their
       organization where staff show a department; Escape closes the pop-up first, then the card.
-  **Owed: the round-three questions page** — a private artifact with these questions, what was
-  built and how it was verified, and the "Your changes" section; then W17.10 (his UI list).
+  **Put to Phil 2026-12-07 on the round-three questions page** (see **Held**) as sixteen choices
+  (`P1`–`P5`, `N1`–`N3`, `F1`–`F4`, `R1`–`R4`) and three yes/no items (`H1`–`H3`). Each "Change it"
+  becomes a build item here with an acceptance check; then W17.10 (his UI list).
 - [ ] W17.14 — **The build that ships is the build that was checked** — **AC:** the workflow pins
   bun to one version (not `latest`) and `CLAUDE.md` names it; the local toolchain is the same
   version; after a push, the live bundle's name equals the local build's. Found 2026-12-05: CI built
@@ -810,13 +811,22 @@ choice of shape, is not needed until step 3. No agent is to be given a W18 build
 
 ## Held — awaiting Phil's go-ahead
 
-- **The round-three questions page — not built yet** (owed since 2026-12-05). Round three is live;
-  the twelve open questions in E17 ("Open questions for Phil from the module pass") are his to
-  answer, and every questions page carries the "Your changes" section. **What would unblock it:**
-  build it as a private artifact (the lead writes the wording; an Opus agent builds the page), read
-  its `responses` and `changes` collections, and write the answers into E17 as build items. Not
-  cleared for sharing; nothing in E18 (Azure) starts before his UI/UX evaluation is in (his
-  sequence, 2026-12-04).
+- **The round-three questions artifact** (published 2026-12-07, private; wording by the lead, page
+  built by `r3-questions`, read in full by the lead before publishing): what round three built
+  against each of his round-two answers, how it was checked, and nineteen items that are his —
+  sixteen choices made on his behalf (`P1`–`P5` people who have left, `N1`–`N3` the pop-up, comments
+  and notes, `F1`–`F4` custom fields, `R1`–`R4` renewals), each Approve / Change it / Not now with
+  a note, and three yes/no items: `H1` remove round three's ~26 merged worktrees and branches, `H2`
+  pin the build tool's version (W17.14), `H3` he is starting his UI/UX evaluation on this build.
+  Plus the "Your changes" list. Saved to the artifact's store — collection `responses`, document
+  id = the question id, `decision` = `approve` | `change` | `notnow` (`yes` | `no` for `H1`–`H3`),
+  `note`, `title`, `at`; collection `changes`, fields `n`, `text`, `at`, `edited`. Read both with
+  `ArtifactData`. Both collections were empty at publish. Not cleared for sharing; the URL is not
+  to be sent onward: `https://claude.ai/artifact/Smwa3FxWJfyYPNFaDC1NmL`
+  **What it unblocks:** each "Change it" becomes a W17 build item; `H1` yes → remove the worktrees
+  by the safe procedure (clean tree, tip an ancestor of `main`, never forced); `H2` yes → W17.14;
+  `H3` → W17.10 and, after it, E18. Everything unanswered stays as built. Nothing in E18 (Azure)
+  starts before his UI/UX evaluation is in (his sequence, 2026-12-04).
 
 - **The round-three options artifact** (2026-12-04, private, built for Phil at his request — "Create
   an artifact for A1 and U2 for me to review options"): three ways a renewal decision could work
