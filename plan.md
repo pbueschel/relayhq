@@ -789,7 +789,11 @@ Needs something shown to Phil, or an answer, before it can be briefed:
   **The lead's call, to tell Phil:** an assignee or a group the creator chose by hand on the form
   is kept — a rule fills those two only where they were left empty, and the trace says it kept the
   choice; every other action applies as on the portal. Tickets created by an automation or by a
-  rule are out of scope and unchanged. Proofs: engine tests for the helper (fills empty, keeps a
+  rule are out of scope and unchanged. **Widened 12-07** after `b-desk-rules` found two more doors:
+  the desk's New service request (`raiseServiceRequest`) and Assets › Buy seats (`estateTicket`)
+  go through the helper too; a group the person sees preselected and can change counts as chosen
+  by hand; a smoke guard fails when a ticket-creating call site in `src/` bypasses the helper.
+  Proofs: engine tests for the helper (fills empty, keeps a
   hand-picked assignee, names a leaver); click paths in `test/nav/workspace.json` (desk ticket is
   routed; desk ticket whose rule names Devon Okafor after the sync shows the line) and one for the
   pre-filled ticket; `portal.json` still green unchanged. No `SCHEMA_VERSION` change.
