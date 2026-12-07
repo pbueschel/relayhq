@@ -182,3 +182,102 @@ export function notAssignedSentence(x) {
     : 'this record';
   return `${x.name} was not assigned ${what}: ${why}. Rule “${x.by}” named them; it is left unassigned.`;
 }
+
+/** The two fields a creator's own choice on the form outranks a rule for. */
+const KEPT_FIELDS = ['assigneeId', 'queueId'];
+
+/**
+ * CREATE A TICKET A PERSON RAISED, AND RUN THE `on_create` RULES ON IT (W17.15).
+ *
+ * The one place a new ticket meets the routing rules. The portal, the desk's
+ * New ticket form and the pre-filled ticket (`PrefilledTicketModal`) all call
+ * it, so a ticket typed in by an agent is routed exactly as one a requester
+ * submitted, carries the same frozen trace (`ruleRun`) and writes the same
+ * "was not assigned this record" line when a rule names a leaver.
+ *
+ * WHAT THE CREATOR CHOSE BY HAND IS KEPT. `chosen` names the fields the person
+ * picked on the form — only `assigneeId` and `queueId` count. A rule fills
+ * those two only where they were left empty; where it asked for something
+ * else, the choice stays and `ruleRun.kept` says which rule asked for what.
+ * Every other action (priority, labels, …) applies exactly as on the portal.
+ * Tickets created by an automation or by a rule do not come through here.
+ *
+ * It writes through `write` — `{ addTo, uid }` from the store — so the helper
+ * stays free of the store and the engine tests can watch what it writes.
+ *
+ * @param draft   the whole ticket as the creator submitted it, `id` and `key`
+ *                included, before any rule has touched it
+ * @param rules   the live rule list (`st.rules`)
+ * @param ctx     what the conditions read: requesterId, directory, queues,
+ *                answers, requester, org; `ticket` defaults to the draft
+ * @param chosen  `{ assigneeId?: true, queueId?: true }` — picked by hand
+ * @param now     the demo clock's ISO stamp
+ * @returns `{ ticket, outcome, results }` — the ticket as written
+ */
+export function createTicket({ draft, rules = [], ctx = {}, chosen = {}, now, write }) {
+  const ruleCtx = { ...ctx, ticket: ctx.ticket || draft, __now: now };
+  const { results, outcome } = runRules(rules || [], ruleCtx, 'on_create');
+  const patch = ticketPatchFrom(outcome, draft);
+
+  const kept = [];
+  for (const field of KEPT_FIELDS) {
+    const mine = draft[field];
+    if (!chosen[field] || mine == null || mine === '') continue;
+    if (field in patch && patch[field] !== mine) {
+      kept.push({ field, value: mine, ruleValue: patch[field], by: outcome[field]?.by || null });
+    }
+    delete patch[field];
+  }
+
+  const trace = ruleTrace(results, outcome, 'on_create', now);
+  for (const k of kept) {
+    if (k.field === 'queueId') trace.queueBy = null;
+    if (k.field === 'assigneeId') trace.assigneeBy = null;
+  }
+
+  const ticket = { ...draft, ...patch, ruleRun: { ...trace, kept } };
+  if (write) {
+    write.addTo('tickets', ticket);
+    const target = {
+      targetType: 'ticket', targetId: ticket.id, targetLabel: `${ticket.key} · ${ticket.title}`,
+      at: now, actorId: null,
+    };
+    /* NOTHING ASSIGNS TO A LEAVER, AND THE RECORD SAYS SO (W17.3). */
+    notAssignedLines(outcome, target)
+      .forEach((l) => write.addTo('activity', { id: write.uid('act'), ...l }));
+    /* A KEPT CHOICE IS READABLE ON THE RECORD, in the same place. */
+    keptLines(kept, { ...target, queues: ctx.queues, directory: ctx.directory })
+      .forEach((l) => write.addTo('activity', { id: write.uid('act'), ...l }));
+  }
+  return { ticket, outcome, results };
+}
+
+/**
+ * The record's timeline lines for every choice the creator made by hand that a
+ * rule asked to change (W17.15) — same activity shape as `notAssignedLines`,
+ * so the ticket card shows them where it shows those.
+ *
+ * @param kept    `ticket.ruleRun.kept`
+ * @param record  `{ targetType, targetId, targetLabel, at, actorId, queues, directory }`
+ *                — the queues and directory name the group or person
+ */
+export function keptLines(kept, { targetType, targetId, targetLabel, at, actorId = null, queues = [], directory = [] } = {}) {
+  return (kept || []).map((k) => ({
+    at,
+    actorId,
+    verb: 'updated',
+    targetType,
+    targetId,
+    targetLabel,
+    detail: keptSentence(k, { queues, directory }),
+  }));
+}
+
+/** "Rule “Production down” would have sent this to Engineering; IT Support, set when the ticket was created, was kept." */
+export function keptSentence(k, { queues = [], directory = [] } = {}) {
+  const queueName = (id) => (queues || []).find((q) => q.id === id)?.name || id;
+  const personName = (id) => (directory || []).find((p) => p.id === id)?.name || id;
+  return k.field === 'queueId'
+    ? `Rule “${k.by}” would have sent this to ${queueName(k.ruleValue)}; ${queueName(k.value)}, set when the ticket was created, was kept.`
+    : `Rule “${k.by}” would have assigned this to ${personName(k.ruleValue)}; ${personName(k.value)}, set when the ticket was created, was kept.`;
+}

@@ -27,6 +27,7 @@ import { navigate, openCard } from '@/lib/router.js';
 import { canDecide, progress, startApproval, matchingPolicies } from '@/lib/approvals.js';
 import { raiseServiceRequest, nextTicketKey } from '@/lib/servicerequest.js';
 import { resolveSlaPolicy } from '@/lib/sla.js';
+import { createTicket } from '@/lib/rules.js';
 import { RUNG, TYPE_LABEL, canSee, grantCellOf } from '@/lib/grants.js';
 import { readsBy, creditOf } from '@/lib/reads.js';
 import { useMultiCompany } from '@/lib/tenancy.js';
@@ -3133,19 +3134,25 @@ function IntakeAnswers({ ticket, data }) {
 const selectActivity = s => s.activity;
 /* The shape of notAssignedSentence(): "<name> was not assigned … Rule “…” named them; it is left unassigned." */
 const NOT_ASSIGNED = /\bwas not assigned\b[\s\S]*\bit is left unassigned\.$/;
+/* The shape of keptSentence() (W17.15): "Rule “…” would have sent this to …; …, set when the ticket was created, was kept."
+ * A choice made by hand that a rule asked to change, said in the same place. */
+const KEPT = /^Rule “[^”]*” would have (?:sent|assigned) this to [\s\S]*, set when the ticket was created, was kept\.$/;
 
 function SkippedAssignments({ ticketId, now }) {
   const { t } = useTheme();
   const activity = useStore(selectActivity);
   const lines = (activity || [])
-    .filter(e => e && e.targetType === 'ticket' && e.targetId === ticketId && NOT_ASSIGNED.test(String(e.detail || '')))
+    .filter(e => e && e.targetType === 'ticket' && e.targetId === ticketId
+      && (NOT_ASSIGNED.test(String(e.detail || '')) || KEPT.test(String(e.detail || ''))))
     .sort((x, y) => String(x.at).localeCompare(String(y.at)));
   if (!lines.length) return null;
   return (
     <div className="space-y-1.5" data-relayhq-system-lines="not-assigned">
       {lines.map(e => (
         <p key={e.id || `${e.at}-${e.detail}`} className={cx('flex items-start gap-1.5 text-xs', t.textSecondary)}>
-          <UserX size={ICON.base} className={cx('flex-shrink-0 mt-0.5', t.textMuted)} />
+          {KEPT.test(String(e.detail || ''))
+            ? <Check size={ICON.base} className={cx('flex-shrink-0 mt-0.5', t.textMuted)} />
+            : <UserX size={ICON.base} className={cx('flex-shrink-0 mt-0.5', t.textMuted)} />}
           <span className="min-w-0">
             {e.detail}
             {e.at && <span className={t.textMuted}>{` · ${fmtStamp(e.at, now)}`}</span>}
@@ -3830,23 +3837,29 @@ function NewServiceRequestModal({ data, meId, onClose, onCreated }) {
   const requester = (data.directory || []).find(p => p.id === requesterId) || null;
   const target = fulfilmentLabel(data, subform);
 
+  /* The routing rules the request runs (W17.15), read here rather than added
+   * to the desk's slice: only raising a ticket needs them. */
+  const rules = useStore(s => s.rules);
+
   const create = () => {
     if (!item) return;
     const now = NOW.toISOString();
+    /* raiseServiceRequest runs the routing rules through createTicket and
+     * writes the ticket (and any "was not assigned" line) through `write`. */
     const { ticket, approval } = raiseServiceRequest({
       subform,
       serviceItem: item,
       answers: { quantity: Number(quantity) || 1, priority, __description: note.trim() },
       requester,
       actor: { id: meId },
-      store: data,
+      store: { ...data, rules: rules || [] },
       now,
       key: nextTicketKey(data.tickets),
       ids: { ticketId: uid('tkt'), approvalId: uid('apr') },
       startApproval,
       matchingPolicies,
+      write: { addTo, uid },
     });
-    addTo('tickets', ticket);
     if (approval) addTo('approvals', approval);
     onCreated(ticket.id);
   };
@@ -4048,18 +4061,23 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated, prefill = null }
     ? (data.queues || []).filter(q => prefill.queueIds.includes(q.id))
     : (data.queues || []);
   const ready = !!title.trim() && (!forCustomer || !!contact) && !queueMissing;
+  /* The routing rules a new ticket runs (W17.15). Read here rather than added
+   * to the desk's slice: only creating a ticket needs them. */
+  const rules = useStore(s => s.rules);
 
   const create = () => {
     const at = NOW.toISOString();
     if (isTicket) {
       const id = uid('tkt');
-      addTo('tickets', {
+      const draft = {
         id,
         key: nextTicketKey(data.tickets),
         title: title.trim(),
         description: body.trim(),
         status: 'open',
         priority,
+        /* No group chosen starts in General, as the portal's form-routed queue
+         * starts where the form sends it — and a rule may move it from there. */
         queueId: queueId || generalQueue?.id || null,
         assigneeId: null,
         /* The flag is derived everywhere new — it is written here only because
@@ -4086,6 +4104,33 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated, prefill = null }
         resolvedAt: null,
         createdAt: at,
         updatedAt: at,
+      };
+      /* WHO THE RULES SEE — described the way the portal describes its
+       * requester, so a rule keyed on a VIP customer or an Enterprise plan
+       * fires on the desk exactly as it does on a portal submission. */
+      const person = forCustomer ? contact : (data.directory || []).find(p => p.id === meId) || null;
+      /* THE ONE PLACE A NEW TICKET MEETS THE RULES (W17.15), shared with the
+       * portal. A group the person chose on the form is kept: a rule fills it
+       * only when it was left empty, and the trace says so. */
+      createTicket({
+        draft,
+        rules: rules || [],
+        ctx: {
+          requesterId: person?.id,
+          directory: data.directory || [],
+          queues: data.queues || [],
+          answers: {},
+          ticket: { ...draft, serviceCategoryId: null, grantsAccess: false },
+          requester: {
+            department: forCustomer ? null : person?.department || null,
+            isExternal: forCustomer,
+            vip: !!person?.vip,
+          },
+          org: { plan: forCustomer ? contactOrg?.plan || null : null },
+        },
+        chosen: { queueId: !!queueId },
+        now: at,
+        write: { addTo, uid },
       });
       onCreated('ticket', id);
       return;
@@ -4130,7 +4175,7 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated, prefill = null }
           <span className={cx('text-xs min-w-0 truncate', t.textMuted)}>
             {!isTicket ? 'Assigned to you'
               : queueMissing ? 'Choose a support group to create it'
-              : prefill ? `Lands in ${(data.queues || []).find(q => q.id === queueId)?.name || 'its group'}, not yet assigned`
+              : prefill ? `Lands in ${(data.queues || []).find(q => q.id === queueId)?.name || 'its group'}. A routing rule may assign it.`
               : !forCustomer ? 'Raised as an internal request in your name'
                 : contact ? `Raised for ${contact.name} at ${contactOrg?.name || 'their organization'}`
                   : 'Choose who this ticket is for'}
@@ -4227,7 +4272,7 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated, prefill = null }
               </Banner>
             ) : !queueId && (
               <Banner accent="amber" icon={AlertCircle} title="No queue chosen">
-                This ticket will land in <strong className={t.text}>{generalQueue?.name || 'General'}</strong>.
+                This ticket will land in <strong className={t.text}>{generalQueue?.name || 'General'}</strong> unless a routing rule sends it elsewhere.
               </Banner>
             )}
             <Field label="Description">

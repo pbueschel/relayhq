@@ -1724,12 +1724,59 @@ ok('the portal writes on the demo clock, not the wall clock',
   !/new Date\(\)\.toISOString\(\)/.test(stripComments(portalSrc)),
   'a record stamped with new Date() lands nine days off the clock that measures it');
 
-/* THE RULE PASS RUNS ON A REAL SUBMISSION, and the record says which rule
- * classified it. */
-ok('a portal submission runs the rule pass',
-  /runRules\(st\.rules \|\| \[\], ruleCtx, 'on_create'\)/.test(portalSrc));
-ok('the record carries the trace that produced its queue',
-  /ruleRun: ruleTrace\(/.test(portalSrc));
+/* THE RULE PASS RUNS ON EVERY TICKET A PERSON CREATES, and the record says
+ * which rule classified it. W17.15: one helper, createTicket() in
+ * src/lib/rules.js, creates the ticket and runs `on_create`; the portal, the
+ * desk's New ticket form and the pre-filled ticket all call it, and no view
+ * calls runRules itself except the rule tester, which previews and writes
+ * nothing. A second caller would be a second set of routing semantics. */
+const rulesLibSrc = files.find(f => f.rel.endsWith('src/lib/rules.js'))?.text || '';
+const deskSrc = files.find(f => f.rel.endsWith('src/views/Workspace.jsx'))?.text || '';
+ok('a portal submission runs the rule pass through createTicket',
+  /createTicket\(\{\s*draft, rules: st\.rules \|\| \[\], ctx: ruleCtx/.test(portalSrc));
+ok('the desk\'s New ticket form (and the pre-filled ticket) run the rule pass through createTicket',
+  /createTicket\(\{\s*draft,\s*rules: rules \|\| \[\]/.test(stripComments(deskSrc))
+  && /export function PrefilledTicketModal[\s\S]{0,400}<NewRecordModal kind="ticket"/.test(deskSrc));
+ok('createTicket runs on_create and stamps the trace that produced its queue',
+  /export function createTicket\(/.test(rulesLibSrc)
+  && /runRules\(rules \|\| \[\], ruleCtx, 'on_create'\)/.test(rulesLibSrc)
+  && /ruleRun: \{ \.\.\.trace, kept \}/.test(rulesLibSrc));
+/* EVERY DOOR, INCLUDING THE NEXT ONE. A ticket a person creates anywhere —
+ * the desk's New service request and Assets' Buy seats were found after the
+ * first three — reaches the store only through createTicket's writer. So no
+ * file but rules.js writes to `tickets` with addTo, a file that mints a ticket
+ * id must hand it to createTicket (directly, or through raiseServiceRequest,
+ * which calls it), and nothing but the rule tester calls runRules itself. */
+ok('the shared service-request builder runs the rules through createTicket',
+  /createTicket\(\{/.test(stripComments(files.find(f => f.rel.endsWith('src/lib/servicerequest.js'))?.text || '')));
+/* Files that may put a ticket in the store without createTicket, each for a
+ * stated reason. Add one only with the lead: a new entry is a door the routing
+ * rules do not see.
+ *   src/lib/rules.js — createTicket itself, the one writer.
+ *   src/store/       — the store's own verbs (addTo, setCollection), the seed
+ *                      and a reset: records loaded, not created.
+ *   Automation- and rule-created tickets are out of scope for W17.15, but none
+ *   exists today (no automation or rule action creates a ticket), so nothing
+ *   is listed for them; when one is built it is listed here with its file. */
+const TICKET_WRITERS_ALLOWED = ['src/lib/rules.js'];
+const TICKET_WRITERS_ALLOWED_DIRS = ['src/store/'];
+for (const f of files) {
+  if (!f.rel.startsWith('src/') || TICKET_WRITERS_ALLOWED_DIRS.some(d => f.rel.startsWith(d))
+    || TICKET_WRITERS_ALLOWED.some(a => f.rel.endsWith(a))) continue;
+  const code = stripComments(f.text);
+  ok(`no ticket is put in the store around createTicket by another route: ${f.rel}`,
+    !/setCollection\(\s*['"]tickets['"]/.test(code) && !/\btickets:\s*\[\s*\.\.\./.test(code),
+    'write a new ticket with createTicket({ ..., write: { addTo, uid } }) so the routing rules run on it');
+  ok(`no new ticket runs the rules outside createTicket: ${f.rel}`,
+    !/\brunRules\(/.test(code) || f.rel.endsWith('src/views/BusinessRules.jsx'),
+    'call createTicket from src/lib/rules.js; only the rule tester calls runRules directly');
+  ok(`no new ticket is written around createTicket: ${f.rel}`,
+    !/addTo\(\s*['"]tickets['"]/.test(code),
+    'write a new ticket with createTicket({ ..., write: { addTo, uid } }) so the routing rules run on it');
+  ok(`a ticket minted in ${f.rel} goes through createTicket`,
+    !/uid\(\s*['"]tkt['"]\s*\)/.test(code) || /\bcreateTicket\(|\braiseServiceRequest\(/.test(code),
+    'a file that builds a new ticket must create it with createTicket');
+}
 
 /* ONE EXECUTOR AND ONE RESOLUTION ORDER, both in lib/ where two callers can
  * reach them. A view importing another view to run rules is what made the
@@ -2310,7 +2357,10 @@ ok('the renewal task is stamped with the operator\'s company', /\borgId:\s*selfO
 ok('the agreement card opens the task it raised as a card', assetsKinds.includes('task'));
 const buyBlock = assetsCode.slice(assetsCode.indexOf('function buySeats('), assetsCode.indexOf('function LicenceCard('));
 ok('the seat purchase is still a ticket',
-  buyBlock.length > 200 && /estateTicket\(/.test(buyBlock) && /addTo\('tickets',/.test(buyBlock) && !/addTo\('tasks',/.test(buyBlock));
+  buyBlock.length > 200 && /estateTicket\(/.test(buyBlock)
+  /* W17.15: written through createTicket, so the routing rules run on it. */
+  && /createTicket\(\{\s*draft: ticket/.test(buyBlock) && /write: \{ addTo, uid \}/.test(buyBlock)
+  && !/addTo\('tasks',/.test(buyBlock));
 
 /* A PERSON THE ESTATE NAMES IS A LINK TO THAT PERSON (X5, playbook §9).
  *
@@ -3322,6 +3372,13 @@ const notUserText = (s) => /^[a-z0-9_.,\-/@:#]*$/.test(s.text.trim())
   ok('the ticket card shows a rule\'s skipped assignment, read from activity and not from ruleRun',
     /<SkippedAssignments ticketId=\{ticket\.id\}/.test(ws) && !/ruleRun/.test(ws)
     && ['assign_user', 'create_task'].every(action => notAssignedRe.test(notAssignedSentence({ name: 'Devon Okafor', status: 'deprovisioned', by: 'VIP', action, title: 'Reset' }))));
+  /* W17.15: a choice kept against a rule is said in the same place, in keptSentence()'s shape. */
+  const { keptSentence } = await import('../src/lib/rules.js');
+  const keptRe = new RegExp(ws.match(/const KEPT = \/(.+)\/;/)?.[1] || '^$');
+  ok('the ticket card shows a kept choice, in the exact shape keptSentence() writes',
+    /KEPT\.test\(/.test(ws) && ['queueId', 'assigneeId'].every(field => keptRe.test(keptSentence(
+      { field, value: 'x', ruleValue: 'y', by: 'Production down' },
+      { queues: [{ id: 'x', name: 'IT Support' }, { id: 'y', name: 'Engineering' }], directory: [] }))));
 }
 
 /* ------------------------------------------------------------------ *

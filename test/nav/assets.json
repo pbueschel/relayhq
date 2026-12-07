@@ -893,6 +893,31 @@
      "notes": "Replaces assets.action.add-seats-dialog. The footer opens at the shortfall. The card stays open and gains the ticket under Work about this record."
     },
     {
+     "id": "assets.action.add-seats-routed",
+     "name": "Buy seats runs the routing rules: Procurement is kept, the rest applies (W17.15)",
+     "kind": "action",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Escalate VIP customers on arrival",
+      "ANY",
+      "select:is false",
+      "Close",
+      "nav:Assets",
+      "Software",
+      "Figma Organization",
+      "Add 6 seats",
+      "TKT-4824"
+     ],
+     "clicks": 11,
+     "lands_in": "card",
+     "expect_card_text": "Rule “Escalate VIP customers on arrival” would have sent this to Customer Support; Procurement, set when the ticket was created, was kept.",
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1')).state; const tk = st.tickets.find(x => location.hash.includes(x.id)) || {}; const rr = tk.ruleRun || {}; return { proved: tk.queueId === 'queue-procurement' && tk.priority === 'urgent' && (tk.labels || []).includes('vip') && (rr.kept || []).some(k => k.field === 'queueId' && k.ruleValue === 'queue-support'), title: tk.title, queue: tk.queueId, assignee: tk.assigneeId, priority: tk.priority, labels: (tk.labels || []).join(), kept: rr.kept }; })()",
+     "notes": "NEW (W17.15). MUTATES. No seeded rule fires on a seat purchase, so the path loosens the VIP rule in the Rules UI (no seed edit): ANY instead of ALL, and 'Requester is VIP is false'. Add 6 seats then raises the Procurement ticket through createTicket. Its group is set by the press itself, so it counts as chosen (the lead's call) and the rule's Customer Support is overruled; Urgent, Lisa Park and the vip label apply. The last press opens the ticket from the license card, which shows the kept line createTicket writes (keptSentence); eval reads ruleRun.kept. No seeded rule would move Procurement; the line appears only because the path loosens the VIP rule."
+    },
+    {
      "id": "assets.exit.add-seats-ticket",
      "name": "The Procurement ticket a seat purchase raised, opened from the licence",
      "kind": "child",
@@ -1742,12 +1767,12 @@
      ],
      "clicks": 5,
      "lands_in": "card",
-     "expect_card_text": "Lands in IT Support, not yet assigned",
+     "expect_card_text": "Lands in IT Support. A routing rule may assign it.",
      "requires": [],
      "probe": true,
      "hold_ms": 120,
      "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const d = [...document.querySelectorAll('[role=dialog]')].pop(); const title = (d.querySelector('input') || {}).value; const body = (d.querySelector('textarea') || {}).value || ''; return { title, describes: body.startsWith('VMware vSphere Production Support ends Sep 28, 2027 and will not renew.'), ticketExists: (st.tickets || []).some(x => x.title === title), taskStored: (st.tasks || []).some(x => x.title === 'Serve notice on VMware vSphere Production Support'), linked: /Agreement · VMware vSphere Production Support/.test(d.innerText) }; })()",
-     "notes": "NEW (W17.11). MUTATES. The license and the three hosts all name IT Support (the license from its request form, the hosts from their model), so it is chosen. The title and description are inputs, so eval reads their values; it also shows the owner's task was stored (so the store was written) while no ticket with that title exists."
+     "notes": "W17.15: expect_card_text REWRITTEN from \"Lands in IT Support, not yet assigned\", untrue once the routing rules run on the pre-filled ticket. NEW (W17.11). MUTATES. The license and the three hosts all name IT Support (the license from its request form, the hosts from their model), so it is chosen. The title and description are inputs, so eval reads their values; it also shows the owner's task was stored (so the store was written) while no ticket with that title exists."
     },
     {
      "id": "assets.renewal.ticket-created",
@@ -1770,6 +1795,32 @@
      "hold_ms": 120,
      "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.contracts || []).find(x => x.id === 'ctr-vmware'); const tk = (st.tickets || []).find(x => x.id === (c.renewal || {}).exitTicketId) || {}; return { queue: tk.queueId, title: tk.title, links: (tk.links || []).map(l => l.type).join() }; })()",
      "notes": "NEW (W17.11). MUTATES. eval: one ticket in queue-it linking the license, the agreement and the task, and the agreement holds its id."
+    },
+    {
+     "id": "assets.renewal.ticket-prefilled-routed",
+     "name": "The pre-filled ticket runs the routing rules: its support group is kept, the rest applies (W17.15)",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "VMware vSphere Production Support",
+      "End it",
+      "Yes",
+      "End it and raise the work",
+      "type: outage",
+      "Create ticket",
+      "The support group’s ticket · IT Support"
+     ],
+     "clicks": 7,
+     "lands_in": "card",
+     "expect_card_text": "Rule “Production down means urgent, no exceptions” would have sent this to Engineering Escalations; IT Support, set when the ticket was created, was kept.",
+     "requires": [
+      "typing"
+     ],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.contracts || []).find(x => x.id === 'ctr-vmware'); const tk = (st.tickets || []).find(x => x.id === (c.renewal || {}).exitTicketId) || {}; const rr = tk.ruleRun || {}; return { proved: tk.queueId === 'queue-it' && tk.priority === 'urgent' && (tk.labels || []).includes('possible-incident') && (rr.kept || []).some(k => k.field === 'queueId' && k.ruleValue === 'queue-engineering'), title: tk.title, queue: tk.queueId, priority: tk.priority, labels: (tk.labels || []).join(), fired: (rr.fired || []).map(f => f.ruleName), kept: rr.kept }; })()",
+     "notes": "NEW (W17.15). MUTATES. The pre-filled ticket goes through the same createTicket as the portal and the desk. Typing ' outage' into its (focused) title makes 'Production down means urgent, no exceptions' fire: priority Urgent and the possible-incident label apply, and the rule's Engineering queue is overruled because the support group IT Support was chosen on the form (the lead's call: a hand-picked group is kept, and ruleRun.kept says so). The last press opens the ticket from the agreement card, which says so in the history line createTicket writes (keptSentence). eval reads the stored ticket, the label included."
     },
     {
      "id": "assets.renewal.ticket-needs-group",
@@ -1807,12 +1858,12 @@
      ],
      "clicks": 6,
      "lands_in": "card",
-     "expect_card_text": "Lands in IT Support, not yet assigned",
+     "expect_card_text": "Lands in IT Support. A routing rule may assign it.",
      "requires": [],
      "probe": true,
      "hold_ms": 120,
      "eval": "(() => { const d = [...document.querySelectorAll('[role=dialog]')].pop(); const b = [...d.querySelectorAll('button')].find(x => /create ticket/i.test(x.innerText)); return { createDisabled: b ? b.disabled : 'no button' }; })()",
-     "notes": "NEW (W17.11). MUTATES. eval: createDisabled false once IT Support is chosen."
+     "notes": "W17.15: expect_card_text REWRITTEN from \"Lands in IT Support, not yet assigned\", untrue once the routing rules run on the pre-filled ticket. NEW (W17.11). MUTATES. eval: createDisabled false once IT Support is chosen."
     },
     {
      "id": "assets.renewal.banner-license",

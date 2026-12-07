@@ -1,3 +1,5 @@
+import { createTicket } from './rules.js';
+
 /**
  * The approval context for a service-catalog order.
  *
@@ -114,7 +116,7 @@ export function serviceRequestContext(item, answers = {}, requester = {}, store 
 export function raiseServiceRequest({
   subform, serviceItem = null, answers = {}, requester = null, actor = null,
   store = {}, now = new Date().toISOString(), key, ids = {},
-  startApproval, matchingPolicies,
+  startApproval, matchingPolicies, write = null,
 }) {
   const queues = store.queues || [];
   const policies = store.approvalPolicies || [];
@@ -129,7 +131,7 @@ export function raiseServiceRequest({
     ? `Request: ${serviceItem.name}`
     : subform?.name || 'Service request';
 
-  const ticket = {
+  const draft = {
     id: ids.ticketId,
     key,
     title,
@@ -168,6 +170,32 @@ export function raiseServiceRequest({
     updatedAt: now,
   };
 
+  /* THE ROUTING RULES RUN HERE TOO (W17.15), through the one helper the
+   * portal and the desk's New ticket form use, and BEFORE the approval so the
+   * policy sees the priority, group and labels the rules gave the ticket — the
+   * order the portal takes. The group comes from the service item, not from a
+   * choice on the form, so a rule may move it, exactly as it may move the same
+   * item ordered on the portal. The requester is described the way the portal
+   * describes one. With `write` ({ addTo, uid }) the ticket and any
+   * "was not assigned" lines are written; without it nothing is, and the
+   * routed ticket is still returned. */
+  const { ticket } = createTicket({
+    draft,
+    rules: store.rules || [],
+    ctx: {
+      requesterId: requester?.id,
+      directory: store.directory || [],
+      queues,
+      answers: { ...answers },
+      ticket: { ...draft, serviceCategoryId: serviceItem?.categoryId || null, grantsAccess: !!serviceItem?.grantsAccess },
+      requester: { department: requester?.department || null, isExternal: false, vip: !!requester?.vip },
+      org: { plan: null },
+    },
+    chosen: {},
+    now,
+    write,
+  });
+
   const policyId = serviceItem?.approvalPolicyId || subform?.approvalPolicyId || null;
   const policy = policyId ? policies.find(p => p.id === policyId) || null : null;
   let approval = null;
@@ -186,13 +214,13 @@ export function raiseServiceRequest({
     const ctx = ordered
       ? { ...ordered,
           ticket: { ...ordered.ticket, title: ticket.title, priority: ticket.priority,
-                    status: ticket.status, queueId: ticket.queueId },
+                    status: ticket.status, queueId: ticket.queueId, labels: ticket.labels },
           __now: now }
       : { requesterId: requester?.id,
           directory: store.directory || [], queues,
           answers,
           ticket: { title: ticket.title, priority: ticket.priority, status: ticket.status,
-                    queueId: ticket.queueId, source: 'agent', labels: [],
+                    queueId: ticket.queueId, source: 'agent', labels: ticket.labels,
                     subformId: subform?.id || null, catalogItemId: null },
           requester: { department: who.department, isExternal: false, vip: who.vip },
           org: who.org,
@@ -212,7 +240,8 @@ export function raiseServiceRequest({
     }
   }
 
-  return { ticket, approval, queue, policy };
+  /* The group it actually landed in — a rule may have moved it. */
+  return { ticket, approval, queue: queues.find(q => q.id === ticket.queueId) || queue, policy };
 }
 
 /**
