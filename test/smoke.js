@@ -3357,6 +3357,32 @@ const notUserText = (s) => /^[a-z0-9_.,\-/@:#]*$/.test(s.text.trim())
 }
 
 /* ------------------------------------------------------------------ *
+ * GUARD — the build that ships is the build that was checked (W17.14).
+ *
+ * CI built with `bun-version: latest` (1.4.5 on 2026-12-05) while every local
+ * gate ran on 1.3.6: same source, same bundle size, a different file hash — so
+ * the bundle that shipped was not the one the gates had passed. One file,
+ * `.bun-version`, now names the version; every setup-bun step in the workflow
+ * reads it, none says `latest`, and the bun running these gates is that version.
+ * ------------------------------------------------------------------ */
+{
+  const { existsSync } = await import('node:fs');
+  const pinPath = join(ROOT, '.bun-version');
+  const pinned = existsSync(pinPath) ? readFileSync(pinPath, 'utf8').trim() : '';
+  ok('.bun-version exists and names one exact bun version', /^\d+\.\d+\.\d+$/.test(pinned), JSON.stringify(pinned));
+  const wf = readFileSync(join(ROOT, '.github/workflows/deploy.yml'), 'utf8');
+  ok('deploy.yml never installs `bun-version: latest`', !/bun-version:\s*['"]?latest/.test(wf));
+  // Each setup-bun step: its `uses:` line up to the next step (`- `) or the next job.
+  const steps = [...wf.matchAll(/uses:\s*oven-sh\/setup-bun@[^\n]*\n((?:(?!\s*- |\S)[^\n]*\n)*)/g)].map(m => m[1]);
+  ok('deploy.yml has the two setup-bun steps (build, nav-replay)', steps.length === 2, `${steps.length} found`);
+  ok('every setup-bun step reads .bun-version and names no version of its own',
+    steps.length > 0 && steps.every(s => /^\s*bun-version-file:\s*['"]?\.bun-version['"]?\s*$/m.test(s) && !/^\s*bun-version:/m.test(s)),
+    steps.map(s => JSON.stringify(s.trim())).join(' | '));
+  ok(`the running bun is the pinned version (.bun-version ${pinned})`, Bun.version === pinned,
+    `running ${Bun.version} — install ${pinned}, or change .bun-version on purpose`);
+}
+
+/* ------------------------------------------------------------------ *
  * Report
  * ------------------------------------------------------------------ */
 
