@@ -3135,9 +3135,9 @@ function IntakeAnswers({ ticket, data }) {
 const selectActivity = s => s.activity;
 /* The shape of notAssignedSentence(): "<name> was not assigned … Rule “…” named them; it is left unassigned." */
 const NOT_ASSIGNED = /\bwas not assigned\b[\s\S]*\bit is left unassigned\.$/;
-/* The shape of keptSentence() (W17.15): "Rule “…” would have sent this to …. … was chosen when it was created and was kept."
+/* The shape of keptSentence() (W17.15): "Rule “…” would have sent this to …; …, set when the ticket was created, was kept."
  * A choice made by hand that a rule asked to change, said in the same place. */
-const KEPT = /^Rule “[^”]*” would have (?:sent this to|assigned) [\s\S]*\. [\s\S]* was chosen when it was created and was kept\.$/;
+const KEPT = /^Rule “[^”]*” would have (?:sent|assigned) this to [\s\S]*, set when the ticket was created, was kept\.$/;
 
 function SkippedAssignments({ ticketId, now }) {
   const { t } = useTheme();

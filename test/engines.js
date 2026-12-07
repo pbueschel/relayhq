@@ -679,9 +679,9 @@ const T0 = '2026-08-16T09:00:00.000Z';
     ok('a kept choice writes one history line per field, in the activity shape, after the ticket',
       kw[0][0] === 'tickets' && lines.length === 2 && lines.every(l => l.targetType === 'ticket' && l.targetId === 'tkt-new' && l.at === T0 && l.id), lines);
     ok('...naming the rule, what it asked for and the group kept',
-      lines.some(l => l.detail === 'Rule “VIP to Support” would have sent this to Customer Support. IT Support was chosen when it was created and was kept.'), lines.map(l => l.detail));
+      lines.some(l => l.detail === 'Rule “VIP to Support” would have sent this to Customer Support; IT Support, set when the ticket was created, was kept.'), lines.map(l => l.detail));
     ok('...and the assignee kept',
-      lines.some(l => l.detail === 'Rule “VIP to Support” would have assigned Lisa. Emma was chosen when it was created and was kept.'), lines.map(l => l.detail));
+      lines.some(l => l.detail === 'Rule “VIP to Support” would have assigned this to Lisa; Emma, set when the ticket was created, was kept.'), lines.map(l => l.detail));
     ok('no kept choice, no line', keptLines([], { targetType: 'ticket' }).length === 0);
     const linesFor = (extra, chosen, rules = routeRules) => {
       const w = [];

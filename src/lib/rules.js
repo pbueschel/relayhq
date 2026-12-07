@@ -273,11 +273,11 @@ export function keptLines(kept, { targetType, targetId, targetLabel, at, actorId
   }));
 }
 
-/** "Rule “Production down” would have sent this to Engineering. IT Support was chosen when it was created and was kept." */
+/** "Rule “Production down” would have sent this to Engineering; IT Support, set when the ticket was created, was kept." */
 export function keptSentence(k, { queues = [], directory = [] } = {}) {
   const queueName = (id) => (queues || []).find((q) => q.id === id)?.name || id;
   const personName = (id) => (directory || []).find((p) => p.id === id)?.name || id;
   return k.field === 'queueId'
-    ? `Rule “${k.by}” would have sent this to ${queueName(k.ruleValue)}. ${queueName(k.value)} was chosen when it was created and was kept.`
-    : `Rule “${k.by}” would have assigned ${personName(k.ruleValue)}. ${personName(k.value)} was chosen when it was created and was kept.`;
+    ? `Rule “${k.by}” would have sent this to ${queueName(k.ruleValue)}; ${queueName(k.value)}, set when the ticket was created, was kept.`
+    : `Rule “${k.by}” would have assigned this to ${personName(k.ruleValue)}; ${personName(k.value)}, set when the ticket was created, was kept.`;
 }

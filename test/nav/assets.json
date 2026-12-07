@@ -911,7 +911,7 @@
      ],
      "clicks": 11,
      "lands_in": "card",
-     "expect_card_text": "Rule “Escalate VIP customers on arrival” would have sent this to Customer Support. Procurement was chosen when it was created and was kept.",
+     "expect_card_text": "Rule “Escalate VIP customers on arrival” would have sent this to Customer Support; Procurement, set when the ticket was created, was kept.",
      "probe": true,
      "hold_ms": 120,
      "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1')).state; const tk = st.tickets.find(x => location.hash.includes(x.id)) || {}; const rr = tk.ruleRun || {}; return { proved: tk.queueId === 'queue-procurement' && tk.priority === 'urgent' && (tk.labels || []).includes('vip') && (rr.kept || []).some(k => k.field === 'queueId' && k.ruleValue === 'queue-support'), title: tk.title, queue: tk.queueId, assignee: tk.assigneeId, priority: tk.priority, labels: (tk.labels || []).join(), kept: rr.kept }; })()",
@@ -1781,7 +1781,7 @@
      ],
      "clicks": 7,
      "lands_in": "card",
-     "expect_card_text": "Rule “Production down means urgent, no exceptions” would have sent this to Engineering Escalations. IT Support was chosen when it was created and was kept.",
+     "expect_card_text": "Rule “Production down means urgent, no exceptions” would have sent this to Engineering Escalations; IT Support, set when the ticket was created, was kept.",
      "requires": [
       "typing"
      ],
