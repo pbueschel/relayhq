@@ -3837,23 +3837,29 @@ function NewServiceRequestModal({ data, meId, onClose, onCreated }) {
   const requester = (data.directory || []).find(p => p.id === requesterId) || null;
   const target = fulfilmentLabel(data, subform);
 
+  /* The routing rules the request runs (W17.15), read here rather than added
+   * to the desk's slice: only raising a ticket needs them. */
+  const rules = useStore(s => s.rules);
+
   const create = () => {
     if (!item) return;
     const now = NOW.toISOString();
+    /* raiseServiceRequest runs the routing rules through createTicket and
+     * writes the ticket (and any "was not assigned" line) through `write`. */
     const { ticket, approval } = raiseServiceRequest({
       subform,
       serviceItem: item,
       answers: { quantity: Number(quantity) || 1, priority, __description: note.trim() },
       requester,
       actor: { id: meId },
-      store: data,
+      store: { ...data, rules: rules || [] },
       now,
       key: nextTicketKey(data.tickets),
       ids: { ticketId: uid('tkt'), approvalId: uid('apr') },
       startApproval,
       matchingPolicies,
+      write: { addTo, uid },
     });
-    addTo('tickets', ticket);
     if (approval) addTo('approvals', approval);
     onCreated(ticket.id);
   };

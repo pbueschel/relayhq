@@ -893,6 +893,31 @@
      "notes": "Replaces assets.action.add-seats-dialog. The footer opens at the shortfall. The card stays open and gains the ticket under Work about this record."
     },
     {
+     "id": "assets.action.add-seats-routed",
+     "name": "Buy seats runs the routing rules: Procurement is kept, the rest applies (W17.15)",
+     "kind": "action",
+     "start": "#/rules",
+     "path": [
+      "Rules",
+      "Escalate VIP customers on arrival",
+      "ANY",
+      "select:is false",
+      "Close",
+      "nav:Assets",
+      "Software",
+      "Figma Organization",
+      "Add 6 seats",
+      "TKT-4824"
+     ],
+     "clicks": 11,
+     "lands_in": "card",
+     "expect_card_text": "vip",
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1')).state; const tk = st.tickets.find(x => location.hash.includes(x.id)) || {}; const rr = tk.ruleRun || {}; return { proved: tk.queueId === 'queue-procurement' && tk.priority === 'urgent' && (tk.labels || []).includes('vip') && (rr.kept || []).some(k => k.field === 'queueId' && k.ruleValue === 'queue-support'), title: tk.title, queue: tk.queueId, assignee: tk.assigneeId, priority: tk.priority, labels: (tk.labels || []).join(), kept: rr.kept }; })()",
+     "notes": "NEW (W17.15). MUTATES. No seeded rule fires on a seat purchase, so the path loosens the VIP rule in the Rules UI (no seed edit): ANY instead of ALL, and 'Requester is VIP is false'. Add 6 seats then raises the Procurement ticket through createTicket. Its group is set by the press itself, so it counts as chosen (the lead's call) and the rule's Customer Support is overruled; Urgent, Lisa Park and the vip label apply. The last press opens the ticket from the license card; eval reads ruleRun.kept."
+    },
+    {
      "id": "assets.exit.add-seats-ticket",
      "name": "The Procurement ticket a seat purchase raised, opened from the licence",
      "kind": "child",

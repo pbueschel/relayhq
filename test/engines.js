@@ -17,6 +17,7 @@ import {
 } from '../src/lib/approvals.js';
 import { runRules, ticketPatchFrom, ruleTrace, notAssignedLines, createTicket, FROM_RECORD } from '../src/lib/rules.js';
 import { isActive, offerable, statusLabel } from '../src/lib/people.js';
+import { raiseServiceRequest } from '../src/lib/servicerequest.js';
 import {
   applyEndedAgreements, applyEndedAgreement, releasePlan, releaseWords, supportGroupOf, supportGroupsFor,
   auditRecordsFor, needsExtraction, exitTicketDraft, missingExitAnswers, isDue, RETENTION_KEY,
@@ -695,6 +696,28 @@ const T0 = '2026-08-16T09:00:00.000Z';
     leaverWrites[0][0] === 'tickets' && leaverWrites[1][0] === 'activity');
   ok('without a writer createTicket writes nothing and still returns the ticket',
     createTicket({ draft: draft(), rules: routeRules, ctx: vipCtx, now: T0 }).ticket.queueId === 'q-support');
+
+  /* The desk's New service request goes through the same helper (W17.15). */
+  const srRules = [{ id: 'r-dept', name: 'Sales to IT', enabled: true, trigger: 'on_create',
+    conditions: { match: 'all', rows: [{ field: 'requester.department', op: 'is', value: 'Sales' }] },
+    actions: [{ type: 'assign_queue', queueId: 'q-it' }, { type: 'add_label', label: 'sales' }, { type: 'assign_user', userId: 'u-lisa' }] }];
+  const srStore = { queues: [{ id: 'q-general', isDefault: true }, { id: 'q-proc' }, { id: 'q-it' }], rules: srRules, directory: withStatus('u-lisa', 'deprovisioned') };
+  const srWrites = [];
+  const sr = raiseServiceRequest({
+    subform: null, serviceItem: { id: 'svc-x', name: 'Laptop', fulfilmentQueueId: 'q-proc' },
+    answers: { quantity: 1 }, requester: { id: 'u-sam', department: 'Sales' }, store: srStore, now: T0,
+    key: 'TKT-9100', ids: { ticketId: 'tkt-sr' },
+    write: { addTo: (k, r) => { srWrites.push([k, r]); return r; }, uid: (p) => `${p}-${srWrites.length}` },
+  });
+  ok('a desk service request runs the rules: the item\'s group is not a hand choice, so a rule moves it',
+    sr.ticket.queueId === 'q-it' && sr.ticket.labels.includes('sales') && sr.ticket.ruleRun.queueBy === 'Sales to IT'
+    && sr.queue.id === 'q-it', sr.ticket);
+  ok('...writes the ticket once through the helper, then the leaver line',
+    srWrites.map(([k]) => k).join() === 'tickets,activity' && srWrites[0][1].id === 'tkt-sr'
+    && srWrites[1][1].detail.startsWith('Lisa was not assigned this record: deprovisioned.'), srWrites.map(([k]) => k));
+  ok('without rules in the store a service request lands where its item sends it',
+    raiseServiceRequest({ serviceItem: { id: 'svc-x', name: 'Laptop', fulfilmentQueueId: 'q-proc' }, store: { ...srStore, rules: [] },
+      requester: { id: 'u-sam', department: 'Sales' }, now: T0, key: 'TKT-9101', ids: { ticketId: 'tkt-sr2' } }).ticket.queueId === 'q-proc');
 }
 
 /* ================================================================== *

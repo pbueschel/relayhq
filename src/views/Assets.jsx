@@ -38,6 +38,7 @@ import {
 import { PrefilledTicketModal } from '@/views/Workspace.jsx';
 import { missingSentence } from '@/lib/fields.js';
 import { nextTicketKey } from '@/lib/servicerequest.js';
+import { createTicket } from '@/lib/rules.js';
 import { Q } from '@/store/seed/ids.js';
 import {
   rungOf, estateRung, estateAsSeenBy, companyOf,
@@ -2541,8 +2542,28 @@ function buySeats(license, position, count) {
     assetIds: [license.id],
   });
   patchIn('assets', license.id, current => ({ seatsOwned: (current.seatsOwned || 0) + count }));
-  addTo('tickets', ticket);
-  return ticket;
+  /* A ticket a person raised runs the routing rules (W17.15), through the
+   * helper the portal and the desk use. Procurement is set by this press, so
+   * it counts as chosen and a rule does not move it; the rest applies. */
+  const st = getState();
+  const me = (st.directory || []).find(p => p.id === st.currentUser?.id) || null;
+  const { ticket: raised } = createTicket({
+    draft: ticket,
+    rules: st.rules || [],
+    ctx: {
+      requesterId: me?.id,
+      directory: st.directory || [],
+      queues: st.queues || [],
+      answers: {},
+      ticket: { ...ticket, serviceCategoryId: null, grantsAccess: false },
+      requester: { department: me?.department || null, isExternal: false, vip: !!me?.vip },
+      org: { plan: null },
+    },
+    chosen: { queueId: true },
+    now: ticket.createdAt,
+    write: { addTo, uid },
+  });
+  return raised;
 }
 
 /**

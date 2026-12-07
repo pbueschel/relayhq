@@ -1741,12 +1741,26 @@ ok('createTicket runs on_create and stamps the trace that produced its queue',
   /export function createTicket\(/.test(rulesLibSrc)
   && /runRules\(rules \|\| \[\], ruleCtx, 'on_create'\)/.test(rulesLibSrc)
   && /ruleRun: \{ \.\.\.trace, kept \}/.test(rulesLibSrc));
+/* EVERY DOOR, INCLUDING THE NEXT ONE. A ticket a person creates anywhere —
+ * the desk's New service request and Assets' Buy seats were found after the
+ * first three — reaches the store only through createTicket's writer. So no
+ * file but rules.js writes to `tickets` with addTo, a file that mints a ticket
+ * id must hand it to createTicket (directly, or through raiseServiceRequest,
+ * which calls it), and nothing but the rule tester calls runRules itself. */
+ok('the shared service-request builder runs the rules through createTicket',
+  /createTicket\(\{/.test(stripComments(files.find(f => f.rel.endsWith('src/lib/servicerequest.js'))?.text || '')));
 for (const f of files) {
-  if (!f.rel.startsWith('src/') || f.rel.endsWith('src/lib/rules.js')) continue;
-  const calls = /\brunRules\(/.test(stripComments(f.text));
+  if (!f.rel.startsWith('src/') || f.rel.startsWith('src/store/') || f.rel.endsWith('src/lib/rules.js')) continue;
+  const code = stripComments(f.text);
   ok(`no new ticket runs the rules outside createTicket: ${f.rel}`,
-    !calls || f.rel.endsWith('src/views/BusinessRules.jsx'),
+    !/\brunRules\(/.test(code) || f.rel.endsWith('src/views/BusinessRules.jsx'),
     'call createTicket from src/lib/rules.js; only the rule tester calls runRules directly');
+  ok(`no new ticket is written around createTicket: ${f.rel}`,
+    !/addTo\(\s*['"]tickets['"]/.test(code),
+    'write a new ticket with createTicket({ ..., write: { addTo, uid } }) so the routing rules run on it');
+  ok(`a ticket minted in ${f.rel} goes through createTicket`,
+    !/uid\(\s*['"]tkt['"]\s*\)/.test(code) || /\bcreateTicket\(|\braiseServiceRequest\(/.test(code),
+    'a file that builds a new ticket must create it with createTicket');
 }
 
 /* ONE EXECUTOR AND ONE RESOLUTION ORDER, both in lib/ where two callers can
@@ -2328,7 +2342,10 @@ ok('the renewal task is stamped with the operator\'s company', /\borgId:\s*selfO
 ok('the agreement card opens the task it raised as a card', assetsKinds.includes('task'));
 const buyBlock = assetsCode.slice(assetsCode.indexOf('function buySeats('), assetsCode.indexOf('function LicenceCard('));
 ok('the seat purchase is still a ticket',
-  buyBlock.length > 200 && /estateTicket\(/.test(buyBlock) && /addTo\('tickets',/.test(buyBlock) && !/addTo\('tasks',/.test(buyBlock));
+  buyBlock.length > 200 && /estateTicket\(/.test(buyBlock)
+  /* W17.15: written through createTicket, so the routing rules run on it. */
+  && /createTicket\(\{\s*draft: ticket/.test(buyBlock) && /write: \{ addTo, uid \}/.test(buyBlock)
+  && !/addTo\('tasks',/.test(buyBlock));
 
 /* A PERSON THE ESTATE NAMES IS A LINK TO THAT PERSON (X5, playbook §9).
  *
