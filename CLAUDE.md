@@ -28,7 +28,9 @@ because the colour map encodes this rule. Do not weaken those guards to land a f
 
 ## Hard rules
 
-1. **bun, not node/npm.** `bun install`, `bun run build`, `bun test/smoke.js`.
+1. **bun, not node/npm.** `bun install`, `bun run build`, `bun test/smoke.js`. The version is the
+   one in `.bun-version`; CI installs from the same file and smoke fails when the running bun
+   differs. Change the version there, on purpose, and nowhere else.
 2. **Never build a Tailwind colour class by interpolation.** `` `bg-${hue}-500` `` compiles to nothing
    and renders unstyled — v1 shipped this bug. Go through `accentSet` / `useTheme().a(hue)`.
    `src/ds/accents.js` is generated; regenerate with `bun scripts/gen-accents.js`, never hand-edit.
