@@ -26,8 +26,7 @@ import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
 import { CommentThread } from '@/components/CommentThread.jsx';
 import { NoteHistory } from '@/components/NoteHistory.jsx';
 import { offerable } from '@/lib/people.js';
-import { CustomFieldSlot, useCanClose } from '@/components/CustomFieldSlot.jsx';
-import { missingSentence } from '@/lib/fields.js';
+import { CustomFieldSlot, useCloseBlock, CloseBlockedLine } from '@/components/CustomFieldSlot.jsx';
 import { POL, USR } from '@/store/seed/ids.js';
 import {
   joinDots, CardStrip, LifecycleTrack, StripNote, Blocked, PeoplePicker,
@@ -1604,14 +1603,12 @@ function ChangeCardBody({ raw, onClose }) {
   const conflicts = useMemo(() => conflictsFor(c, all), [c, all]);
   const freezes = useMemo(() => freezeClashes(c), [c]);
   const next = nextStateOf(c);
-  /* A required custom field that is empty stops the close (W17.12, F6) — named in the
-   * strip with every other blocker, and the footer's Close waits for it. */
-  const closeCheck = useCanClose('change', raw);
-  const blockers = [
-    ...blockersFor(c, { approval, freezes }),
-    ...(next === 'closed' && !closeCheck.ok
-      ? [{ text: missingSentence(closeCheck.missing), fix: 'Fill it in on the card.' }] : []),
-  ];
+  /* A required custom field that is empty stops the close (W17.12, F6). W17.17: it is
+   * not one of the blockers that disable the footer's move — Close change stays
+   * enabled, a press changes nothing, and the strip's shared line names the field.
+   * Canceling does not check (F2). */
+  const closeCheck = useCloseBlock('change', raw);
+  const blockers = blockersFor(c, { approval, freezes });
   const terminal = ['closed', 'cancelled'].includes(c.status);
   const policy = policyFor(c, policies);
   const risk = effectiveRisk(c);
@@ -1643,6 +1640,7 @@ function ChangeCardBody({ raw, onClose }) {
 
   function advance() {
     if (!next || blockers.length) return;
+    if (next === 'closed' && !closeCheck.tryClose()) return;
     if (next === 'authorize') { submitForApproval(); return; }
     const patch = { status: next };
     if (next === 'implement') patch.actualStart = nowISO();
@@ -1768,6 +1766,7 @@ function ChangeCardBody({ raw, onClose }) {
           )}
 
           {!terminal && next && <Blocked label={transitionLabel(c, next)} blockers={blockers} />}
+          {!terminal && next === 'closed' && <CloseBlockedLine block={closeCheck} />}
         </CardStrip>
 
         {/* ---------- WHAT IT IS, AND WHAT IT TOUCHES ---------- */}

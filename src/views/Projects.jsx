@@ -31,8 +31,8 @@ import { offerable, statusLabel } from '@/lib/people.js';
 import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
 import { CommentThread } from '@/components/CommentThread.jsx';
 import { NoteHistory } from '@/components/NoteHistory.jsx';
-import { CustomFieldSlot, useCanClose } from '@/components/CustomFieldSlot.jsx';
-import { canClose, missingSentence, fieldsIn } from '@/lib/fields.js';
+import { CustomFieldSlot, useCloseBlock, CloseBlockedLine } from '@/components/CustomFieldSlot.jsx';
+import { canClose, fieldsIn } from '@/lib/fields.js';
 
 /**
  * Projects — ClickUp-shaped work management on RelayHQ's substrate.
@@ -3020,8 +3020,9 @@ export function TaskCard({ id, onClose }) {
 
   const task = tasks.find(x => x.id === id) || null;
   const project = task ? projectOf(task) : null;
-  /* W17.12: a required custom field left empty holds the task open. */
-  const closeCheck = useCanClose('task', task);
+  /* W17.12: a required custom field left empty holds the task open. W17.17: Mark
+   * complete stays enabled; a press changes nothing and the strip's line names the field. */
+  const closeCheck = useCloseBlock('task', task);
   const linkedFields = useStore(selectLinkedFieldCount);
 
   if (gone) return null;
@@ -3156,9 +3157,8 @@ export function TaskCard({ id, onClose }) {
                   Reopen
                 </Button>
               ) : (
-                <Button variant="grad" module={gradKeyFor(project)} icon={Check} disabled={blockedClose}
-                  title={blockedClose ? missingSentence(closeCheck.missing) : undefined}
-                  onClick={() => toggleComplete(project, task)}>
+                <Button variant="grad" module={gradKeyFor(project)} icon={Check}
+                  onClick={() => { if (closeCheck.tryClose()) toggleComplete(project, task); }}>
                   Mark complete
                 </Button>
               )}
@@ -3203,7 +3203,11 @@ export function TaskCard({ id, onClose }) {
               <TilePicker
                 label="Status" pillLabel="Change status" icon={Target} accent={hue} columns={3}
                 value={task.status}
-                onChange={(v) => setStatus(project, task, v)}
+                onChange={(v) => {
+                  const g = statusMetaOf(project, v).group;
+                  if (!done && (g === 'done' || g === 'closed') && !closeCheck.tryClose()) return;
+                  setStatus(project, task, v);
+                }}
                 options={(project.statuses || PERSONAL_STATUSES).map(st => ({
                   value: st.id, label: st.label, accent: st.hue || 'gray', icon: Circle,
                 }))}
@@ -3230,12 +3234,8 @@ export function TaskCard({ id, onClose }) {
               </Banner>
             )}
 
-            {/* W17.12: why Mark complete is off, and where to fix it. */}
-            {blockedClose && (
-              <Banner accent="amber" icon={TriangleAlert} title="Cannot be completed yet">
-                {missingSentence(closeCheck.missing)} Fill it in on this card.
-              </Banner>
-            )}
+            {/* W17.12, W17.17: what holds it open, and where to fix it. */}
+            {blockedClose && <CloseBlockedLine block={closeCheck} />}
 
             {slot('strip')}
           </div>

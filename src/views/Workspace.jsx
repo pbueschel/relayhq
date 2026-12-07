@@ -33,8 +33,7 @@ import { useMultiCompany } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
 import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
-import { CustomFieldSlot, useCanClose } from '@/components/CustomFieldSlot.jsx';
-import { missingSentence } from '@/lib/fields.js';
+import { CustomFieldSlot, useCloseBlock, CloseBlockedLine } from '@/components/CustomFieldSlot.jsx';
 import { offerable } from '@/lib/people.js';
 import { ApprovalsPanel, ApprovalNotice, decideApproval, ViewPick } from '@/views/Approvals.jsx';
 import { LOC } from '@/store/seed/ids.js';
@@ -3374,7 +3373,9 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
   const thread = opener ? comments.slice(1) : comments;
 
   const patch = (fields) => patchIn('tickets', ticket.id, { ...fields, updatedAt: now.toISOString() });
-  const closeCheck = useCanClose('ticket', ticket);
+  /* W17.17: a required custom field left empty holds the ticket open. Resolve and the
+   * status menu stay as they are; a press changes nothing and the line names the field. */
+  const closeCheck = useCloseBlock('ticket', ticket);
 
   /* Status goes through here rather than through `patch`, because a status
    * change is the only thing that starts and stops the resolution clock, and
@@ -3385,8 +3386,9 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
   const setStatus = (status) => {
     const stopping = DONE_GROUPS.includes(statusMeta(status).group);
     /* A required custom field left empty stops staff resolving or closing it
-     * (W17.12) — here as well as on the controls, so no path around them. */
-    if (stopping && !DONE_GROUPS.includes(statusMeta(ticket.status).group) && !closeCheck.ok) return;
+     * (W17.12). Every route — Resolve, Resolved or Closed in the menu — comes
+     * through here; the press is refused and the card's line answers it (W17.17). */
+    if (stopping && !DONE_GROUPS.includes(statusMeta(ticket.status).group) && !closeCheck.tryClose()) return;
     patchIn('tickets', ticket.id, (current) => ({
       status,
       resolvedAt: stopping ? (current.resolvedAt || now.toISOString()) : null,
@@ -3483,8 +3485,7 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
                 Reopen ticket
               </Button>
             ) : (
-              <Button variant="grad" module={MODULE} icon={Check} onClick={() => setStatus('resolved')}
-                disabled={!closeCheck.ok} title={closeCheck.ok ? undefined : missingSentence(closeCheck.missing)}>
+              <Button variant="grad" module={MODULE} icon={Check} onClick={() => setStatus('resolved')}>
                 Resolve ticket
               </Button>
             )}
@@ -3550,11 +3551,9 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
                 columns={3}
                 accent="rose"
                 options={['open', 'in_progress', 'pending', 'on_hold', 'resolved', 'closed']
-                  .filter(s => closeCheck.ok || done || s === ticket.status || !DONE_GROUPS.includes(statusMeta(s).group))
                   .map(s => ({
                     value: s, label: statusMeta(s).label, accent: statusMeta(s).hue, icon: Target,
                   }))}
-                note={closeCheck.ok || done ? null : missingSentence(closeCheck.missing)}
               />
               <TilePicker
                 label="Priority"
@@ -3606,13 +3605,8 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
           <span className="min-w-0">{slaSentence(sla)}</span>
         </div>
 
-        {/* What stops it closing, said where the status is changed (W17.12). */}
-        {canWork && !done && !closeCheck.ok && (
-          <p className={cx('flex items-start gap-1.5 text-xs', t.textSecondary)}>
-            <AlertCircle size={ICON.base} className="flex-shrink-0 mt-0.5" />
-            <span className="min-w-0">{missingSentence(closeCheck.missing)}</span>
-          </p>
-        )}
+        {/* What stops it closing, said where the status is changed (W17.12, W17.17). */}
+        {canWork && !done && <CloseBlockedLine block={closeCheck} />}
 
         <CustomFieldSlot kind="ticket" record={ticket} sectionId="strip" accent="rose"
           onChange={canWork ? patch : undefined} />

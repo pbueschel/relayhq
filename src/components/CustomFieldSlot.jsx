@@ -215,3 +215,26 @@ export function useCanClose(kind, record, { portal = false } = {}) {
   const fieldPlacements = useStore(selectPlacements);
   return canClose(kind, record, { state: { fieldDefs, fieldPlacements }, portal });
 }
+
+/**
+ * A blocked close, the same on every card (W17.17). `useCanClose` plus a count
+ * of refused presses: `tryClose()` is true when the close may go on, and
+ * otherwise changes nothing but the count, which `CloseBlockedLine` answers by
+ * coming into view. The closing control itself is never disabled for this.
+ *
+ *   const block = useCloseBlock('task', task);
+ *   onClick={() => { if (block.tryClose()) complete(); }}
+ *   <CloseBlockedLine block={block} />
+ */
+export function useCloseBlock(kind, record, opts) {
+  const check = useCanClose(kind, record, opts);
+  const [presses, setPresses] = useState(0);
+  const tryClose = () => {
+    if (check.ok) return true;
+    setPresses(n => n + 1);
+    return false;
+  };
+  return { ...check, presses, tryClose };
+}
+
+export { CloseBlockedLine } from '@/components/CloseBlockedLine.jsx';
