@@ -1724,12 +1724,30 @@ ok('the portal writes on the demo clock, not the wall clock',
   !/new Date\(\)\.toISOString\(\)/.test(stripComments(portalSrc)),
   'a record stamped with new Date() lands nine days off the clock that measures it');
 
-/* THE RULE PASS RUNS ON A REAL SUBMISSION, and the record says which rule
- * classified it. */
-ok('a portal submission runs the rule pass',
-  /runRules\(st\.rules \|\| \[\], ruleCtx, 'on_create'\)/.test(portalSrc));
-ok('the record carries the trace that produced its queue',
-  /ruleRun: ruleTrace\(/.test(portalSrc));
+/* THE RULE PASS RUNS ON EVERY TICKET A PERSON CREATES, and the record says
+ * which rule classified it. W17.15: one helper, createTicket() in
+ * src/lib/rules.js, creates the ticket and runs `on_create`; the portal, the
+ * desk's New ticket form and the pre-filled ticket all call it, and no view
+ * calls runRules itself except the rule tester, which previews and writes
+ * nothing. A second caller would be a second set of routing semantics. */
+const rulesLibSrc = files.find(f => f.rel.endsWith('src/lib/rules.js'))?.text || '';
+const deskSrc = files.find(f => f.rel.endsWith('src/views/Workspace.jsx'))?.text || '';
+ok('a portal submission runs the rule pass through createTicket',
+  /createTicket\(\{\s*draft, rules: st\.rules \|\| \[\], ctx: ruleCtx/.test(portalSrc));
+ok('the desk\'s New ticket form (and the pre-filled ticket) run the rule pass through createTicket',
+  /createTicket\(\{\s*draft,\s*rules: rules \|\| \[\]/.test(stripComments(deskSrc))
+  && /export function PrefilledTicketModal[\s\S]{0,400}<NewRecordModal kind="ticket"/.test(deskSrc));
+ok('createTicket runs on_create and stamps the trace that produced its queue',
+  /export function createTicket\(/.test(rulesLibSrc)
+  && /runRules\(rules \|\| \[\], ruleCtx, 'on_create'\)/.test(rulesLibSrc)
+  && /ruleRun: \{ \.\.\.trace, kept \}/.test(rulesLibSrc));
+for (const f of files) {
+  if (!f.rel.startsWith('src/') || f.rel.endsWith('src/lib/rules.js')) continue;
+  const calls = /\brunRules\(/.test(stripComments(f.text));
+  ok(`no new ticket runs the rules outside createTicket: ${f.rel}`,
+    !calls || f.rel.endsWith('src/views/BusinessRules.jsx'),
+    'call createTicket from src/lib/rules.js; only the rule tester calls runRules directly');
+}
 
 /* ONE EXECUTOR AND ONE RESOLUTION ORDER, both in lib/ where two callers can
  * reach them. A view importing another view to run rules is what made the

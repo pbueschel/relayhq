@@ -15,7 +15,7 @@ import {
   canDecide, decide, stageOutcome, progress, isOverdue, applyTimeout, cancelApproval,
   eligibleApprovers, resolveApproversDetailed, skipInactive, skippedApprovers, hasNobodyToDecide,
 } from '../src/lib/approvals.js';
-import { runRules, ticketPatchFrom, ruleTrace, notAssignedLines, FROM_RECORD } from '../src/lib/rules.js';
+import { runRules, ticketPatchFrom, ruleTrace, notAssignedLines, createTicket, FROM_RECORD } from '../src/lib/rules.js';
 import { isActive, offerable, statusLabel } from '../src/lib/people.js';
 import {
   applyEndedAgreements, applyEndedAgreement, releasePlan, releaseWords, supportGroupOf, supportGroupsFor,
@@ -612,6 +612,89 @@ const T0 = '2026-08-16T09:00:00.000Z';
     active.outcome.assigneeId.value === 'u-lisa' && active.outcome.tasks[0].assigneeId === 'u-lisa' && active.outcome.notAssigned.length === 0);
   ok('without a directory the rule assigns as it always did',
     runRules([leaverRules[1]], ctx, 'on_create').outcome.assigneeId.value === 'u-lisa');
+}
+
+// createTicket — the one helper every person-created ticket goes through (W17.15)
+{
+  const routeRules = [
+    { id: 'r-route', name: 'VIP to Support', enabled: true, trigger: 'on_create',
+      conditions: { match: 'all', rows: [{ field: 'requester.vip', op: 'is_true' }] },
+      actions: [
+        { type: 'set_priority', priority: 'urgent' },
+        { type: 'assign_queue', queueId: 'q-support' },
+        { type: 'assign_user', userId: 'u-lisa' },
+        { type: 'add_label', label: 'vip' },
+      ] },
+  ];
+  const draft = (extra = {}) => ({
+    id: 'tkt-new', key: 'TKT-9001', title: 'Card reader offline', status: 'open', priority: 'medium',
+    queueId: 'q-general', assigneeId: null, labels: ['from-desk'], ...extra,
+  });
+  const vipCtx = { requester: { vip: true, isExternal: true }, org: { plan: 'Enterprise' }, answers: {}, directory };
+  const writes = [];
+  const write = { addTo: (k, r) => { writes.push([k, r]); return r; }, uid: (p) => `${p}-${writes.length}` };
+
+  const filled = createTicket({ draft: draft(), rules: routeRules, ctx: vipCtx, chosen: {}, now: T0, write });
+  ok('createTicket fills what the creator left empty: queue, assignee, priority',
+    filled.ticket.queueId === 'q-support' && filled.ticket.assigneeId === 'u-lisa' && filled.ticket.priority === 'urgent', filled.ticket);
+  ok('...merges the rule\'s label onto the labels the ticket came with',
+    filled.ticket.labels.join() === 'from-desk,vip', filled.ticket.labels);
+  ok('...stamps the rule trace on the record, naming the rule that routed it',
+    filled.ticket.ruleRun.event === 'on_create' && filled.ticket.ruleRun.queueBy === 'VIP to Support'
+    && filled.ticket.ruleRun.assigneeBy === 'VIP to Support' && filled.ticket.ruleRun.fired.length === 1
+    && filled.ticket.ruleRun.kept.length === 0, filled.ticket.ruleRun);
+  ok('...and writes the ticket to the store, once', writes.filter(([k]) => k === 'tickets').length === 1
+    && writes[0][1] === filled.ticket);
+
+  const handQueue = createTicket({
+    draft: draft({ queueId: 'q-it' }), rules: routeRules, ctx: vipCtx, chosen: { queueId: true }, now: T0,
+  });
+  ok('a group chosen by hand is kept; the rule still fills the empty assignee',
+    handQueue.ticket.queueId === 'q-it' && handQueue.ticket.assigneeId === 'u-lisa', handQueue.ticket);
+  ok('...and the trace says it kept the choice, and which rule asked for what',
+    handQueue.ticket.ruleRun.queueBy === null && handQueue.ticket.ruleRun.kept.length === 1
+    && handQueue.ticket.ruleRun.kept[0].field === 'queueId' && handQueue.ticket.ruleRun.kept[0].value === 'q-it'
+    && handQueue.ticket.ruleRun.kept[0].ruleValue === 'q-support' && handQueue.ticket.ruleRun.kept[0].by === 'VIP to Support',
+    handQueue.ticket.ruleRun);
+
+  const handAssignee = createTicket({
+    draft: draft({ assigneeId: 'u-emma' }), rules: routeRules, ctx: vipCtx, chosen: { assigneeId: true }, now: T0,
+  });
+  ok('an assignee chosen by hand is kept',
+    handAssignee.ticket.assigneeId === 'u-emma' && handAssignee.ticket.ruleRun.assigneeBy === null
+    && handAssignee.ticket.ruleRun.kept.some(k => k.field === 'assigneeId' && k.value === 'u-emma' && k.ruleValue === 'u-lisa'),
+    handAssignee.ticket);
+  ok('...while every other action applies as on the portal',
+    handAssignee.ticket.priority === 'urgent' && handAssignee.ticket.queueId === 'q-support'
+    && handAssignee.ticket.labels.includes('vip'), handAssignee.ticket);
+  ok('a field marked chosen but left empty is filled by the rule',
+    createTicket({ draft: draft(), rules: routeRules, ctx: vipCtx, chosen: { assigneeId: true }, now: T0 })
+      .ticket.assigneeId === 'u-lisa');
+  ok('chosen covers the assignee and the group only — a hand-picked priority still yields to a rule',
+    createTicket({ draft: draft({ priority: 'low' }), rules: routeRules, ctx: vipCtx, chosen: { priority: true }, now: T0 })
+      .ticket.priority === 'urgent');
+
+  const quiet = createTicket({ draft: draft(), rules: routeRules, ctx: { ...vipCtx, requester: { vip: false } }, now: T0 });
+  ok('a pass that fired nothing leaves the record exactly as submitted',
+    ['queueId', 'assigneeId', 'priority'].every(f => quiet.ticket[f] === draft()[f])
+    && quiet.ticket.labels.join() === 'from-desk' && quiet.ticket.ruleRun.fired.length === 0);
+
+  const leaverWrites = [];
+  const lw = { addTo: (k, r) => { leaverWrites.push([k, r]); return r; }, uid: (p) => `${p}-${leaverWrites.length}` };
+  const named = createTicket({
+    draft: draft(), rules: routeRules, ctx: { ...vipCtx, directory: withStatus('u-lisa', 'deprovisioned') }, now: T0, write: lw,
+  });
+  const activity = leaverWrites.filter(([k]) => k === 'activity').map(([, r]) => r);
+  ok('a rule naming a leaver leaves the assignee empty on the created ticket',
+    named.ticket.assigneeId === null && named.ticket.ruleRun.notAssigned.length === 1, named.ticket);
+  ok('...and writes one history line on the ticket naming them and why',
+    activity.length === 1 && activity[0].targetType === 'ticket' && activity[0].targetId === 'tkt-new'
+    && activity[0].targetLabel === 'TKT-9001 · Card reader offline' && typeof activity[0].id === 'string'
+    && activity[0].detail.startsWith('Lisa was not assigned this record: deprovisioned.'), activity);
+  ok('...written after the ticket it is about',
+    leaverWrites[0][0] === 'tickets' && leaverWrites[1][0] === 'activity');
+  ok('without a writer createTicket writes nothing and still returns the ticket',
+    createTicket({ draft: draft(), rules: routeRules, ctx: vipCtx, now: T0 }).ticket.queueId === 'q-support');
 }
 
 /* ================================================================== *

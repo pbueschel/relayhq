@@ -27,6 +27,7 @@ import { navigate, openCard } from '@/lib/router.js';
 import { canDecide, progress, startApproval, matchingPolicies } from '@/lib/approvals.js';
 import { raiseServiceRequest, nextTicketKey } from '@/lib/servicerequest.js';
 import { resolveSlaPolicy } from '@/lib/sla.js';
+import { createTicket } from '@/lib/rules.js';
 import { RUNG, TYPE_LABEL, canSee, grantCellOf } from '@/lib/grants.js';
 import { readsBy, creditOf } from '@/lib/reads.js';
 import { useMultiCompany } from '@/lib/tenancy.js';
@@ -4054,18 +4055,23 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated, prefill = null }
     ? (data.queues || []).filter(q => prefill.queueIds.includes(q.id))
     : (data.queues || []);
   const ready = !!title.trim() && (!forCustomer || !!contact) && !queueMissing;
+  /* The routing rules a new ticket runs (W17.15). Read here rather than added
+   * to the desk's slice: only creating a ticket needs them. */
+  const rules = useStore(s => s.rules);
 
   const create = () => {
     const at = NOW.toISOString();
     if (isTicket) {
       const id = uid('tkt');
-      addTo('tickets', {
+      const draft = {
         id,
         key: nextTicketKey(data.tickets),
         title: title.trim(),
         description: body.trim(),
         status: 'open',
         priority,
+        /* No group chosen starts in General, as the portal's form-routed queue
+         * starts where the form sends it — and a rule may move it from there. */
         queueId: queueId || generalQueue?.id || null,
         assigneeId: null,
         /* The flag is derived everywhere new — it is written here only because
@@ -4092,6 +4098,33 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated, prefill = null }
         resolvedAt: null,
         createdAt: at,
         updatedAt: at,
+      };
+      /* WHO THE RULES SEE — described the way the portal describes its
+       * requester, so a rule keyed on a VIP customer or an Enterprise plan
+       * fires on the desk exactly as it does on a portal submission. */
+      const person = forCustomer ? contact : (data.directory || []).find(p => p.id === meId) || null;
+      /* THE ONE PLACE A NEW TICKET MEETS THE RULES (W17.15), shared with the
+       * portal. A group the person chose on the form is kept: a rule fills it
+       * only when it was left empty, and the trace says so. */
+      createTicket({
+        draft,
+        rules: rules || [],
+        ctx: {
+          requesterId: person?.id,
+          directory: data.directory || [],
+          queues: data.queues || [],
+          answers: {},
+          ticket: { ...draft, serviceCategoryId: null, grantsAccess: false },
+          requester: {
+            department: forCustomer ? null : person?.department || null,
+            isExternal: forCustomer,
+            vip: !!person?.vip,
+          },
+          org: { plan: forCustomer ? contactOrg?.plan || null : null },
+        },
+        chosen: { queueId: !!queueId },
+        now: at,
+        write: { addTo, uid },
       });
       onCreated('ticket', id);
       return;
@@ -4233,7 +4266,7 @@ function NewRecordModal({ kind, data, meId, onClose, onCreated, prefill = null }
               </Banner>
             ) : !queueId && (
               <Banner accent="amber" icon={AlertCircle} title="No queue chosen">
-                This ticket will land in <strong className={t.text}>{generalQueue?.name || 'General'}</strong>.
+                This ticket will land in <strong className={t.text}>{generalQueue?.name || 'General'}</strong> unless a routing rule sends it elsewhere.
               </Banner>
             )}
             <Field label="Description">

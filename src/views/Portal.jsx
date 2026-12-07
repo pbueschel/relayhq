@@ -27,7 +27,7 @@ import { useStore, getState, addTo, patchIn, uid, nowISO, NOW } from '@/store/st
 import { evaluate } from '@/lib/conditions.js';
 import { serviceRequestContext, annualCost, nextTicketKey } from '@/lib/servicerequest.js';
 import { startApproval, matchingPolicies, progress, canDecide, decide, stageOutcome, eligibleApprovers } from '@/lib/approvals.js';
-import { runRules, ticketPatchFrom, ruleTrace, notAssignedLines } from '@/lib/rules.js';
+import { createTicket } from '@/lib/rules.js';
 import { offerable, statusLabel } from '@/lib/people.js';
 import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
 import { resolveSlaPolicy } from '@/lib/sla.js';
@@ -1803,8 +1803,6 @@ export default function Portal({ route }) {
       org: who.org,
       __now: now,
     };
-    const rulePass = runRules(st.rules || [], ruleCtx, 'on_create');
-    const rulePatch = ticketPatchFrom(rulePass.outcome, record);
 
     /* Which clock this request is on, resolved before the record is built. */
     const slaPolicy = resolveSlaPolicy(
@@ -1812,13 +1810,10 @@ export default function Portal({ route }) {
       st.slaPolicies || [], st.organizations || [],
     )?.policy || null;
 
-    const ticket = {
+    const draft = {
       id: uid('tkt'),
       key,
       ...record,
-      /* Whatever the rules changed, and only that — a pass that fired nothing
-       * leaves the requester's own record exactly as they submitted it. */
-      ...rulePatch,
       isExternal: !!external,
       requesterId: external ? null : requester?.id || null,
       contactId: external ? requester?.id || null : null,
@@ -1832,10 +1827,6 @@ export default function Portal({ route }) {
       cc: [],
       comments: [],
       links: [],
-      /* WHICH RULE CLASSIFIED THIS, AND ON WHAT. The explain() trace that
-       * produced the queue, frozen onto the record — the rule itself is live
-       * configuration and will have been edited by the time anybody asks. */
-      ruleRun: ruleTrace(rulePass.results, rulePass.outcome, 'on_create', now),
       /* THE CLOCK STARTS AT INTAKE. This wrote `null`, so the clock a customer
        * was promised by their plan never started and the desk re-derived one on
        * every render instead. resolveSlaPolicy() is the same order slaFor() in
@@ -1851,15 +1842,18 @@ export default function Portal({ route }) {
       createdAt: now,
       updatedAt: now,
     };
-    addTo('tickets', ticket);
-
-    /* NOTHING ASSIGNS TO A LEAVER, AND THE RECORD SAYS SO (W17.3). A rule that
-     * names somebody who is no longer active leaves the assignee empty; the
-     * history carries one line per person passed over, and why. */
-    notAssignedLines(rulePass.outcome, {
-      targetType: 'ticket', targetId: ticket.id, targetLabel: `${ticket.key} · ${ticket.title}`,
-      at: now, actorId: null,
-    }).forEach(l => addTo('activity', { id: uid('act'), ...l }));
+    /* THE ONE PLACE A NEW TICKET MEETS THE RULES (W17.15) — the desk's New
+     * ticket form and the pre-filled ticket call the same helper. It applies
+     * whatever the rules changed, and only that, so a pass that fired nothing
+     * leaves the requester's record exactly as they submitted it; it freezes
+     * the explain() trace that produced the queue onto the record as `ruleRun`
+     * (the rule itself is live configuration and will have been edited by the
+     * time anybody asks); and it writes one history line per leaver a rule
+     * named and did not assign (W17.3). The requester picks no queue or
+     * assignee by hand here, so `chosen` is empty and every action applies. */
+    const { ticket } = createTicket({
+      draft, rules: st.rules || [], ctx: ruleCtx, chosen: {}, now, write: { addTo, uid },
+    });
 
     /* Approval — run it for real so it turns up in the Approvals module.
      *
