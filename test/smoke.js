@@ -3434,6 +3434,74 @@ const notUserText = (s) => /^[a-z0-9_.,\-/@:#]*$/.test(s.text.trim())
 }
 
 /* ------------------------------------------------------------------ *
+ * GUARD — a Chrome gate only counts if the machine stayed awake (W17.20).
+ *
+ * 12-07 to 12-09: two full replays were void from a lid-close sleep on battery, and one map
+ * "failed" 116 of 119 with the display off — each printed as an ordinary failure. scripts/awake.js
+ * holds caffeinate for the run and reads `pmset -g log` for its window; a Sleep line or "Display is
+ * turned off" inside it makes the run VOID (exit 4). The parser is pure and is tested here on real
+ * lines recorded from this Mac's power log on 2026-12-08 (test/fixtures/pmset-2026-12-08.txt):
+ * a display-off 14:55:08 then 'Clamshell Sleep' 14:55:13; display on 15:24:59, off 15:45:13, on
+ * 15:58:53, off 16:05:47, 'Clamshell Sleep' 16:05:52. No Mac had to sleep to prove the void branch.
+ * ------------------------------------------------------------------ */
+{
+  const awake = await import(join(ROOT, 'scripts/awake.js'));
+  const log = readFileSync(join(ROOT, 'test/fixtures/pmset-2026-12-08.txt'), 'utf8');
+  const at = (hms) => Date.parse(`2026-12-08T${hms}-06:00`);
+  const kinds = (r) => r.events.map(e => e.kind).join(',');
+
+  ok('the power-log time is read with its offset (15:45:13 -0600 is 21:45:13 UTC)',
+    awake.powerLogEvents(log, at('15:45:00'), at('15:46:00')).events[0]?.at === Date.UTC(2026, 11, 8, 21, 45, 13));
+  const clamshell = awake.powerLogEvents(log, at('14:50:00'), at('15:00:00'));
+  ok('a window with a lid-close sleep is void, and names it',
+    clamshell.checked && clamshell.events.some(e => e.kind === 'sleep' && e.why === 'Clamshell Sleep' && e.time === '14:55:13')
+      && /the system slept at 14:55:13 \('Clamshell Sleep'\)/.test(awake.voidLine('replay', clamshell.events)), clamshell.events);
+  const dark = awake.powerLogEvents(log, at('15:40:00'), at('16:00:00'));
+  ok('a window with the display off is void, and says from when to when',
+    dark.checked && kinds(dark) === 'display-off'
+      && awake.voidLine('replay', dark.events) === 'replay: VOID — the display was off 15:45:13–15:58:53 during this run; nothing here counts. Rerun with the lid open and the display on.',
+    awake.voidLine('replay', dark.events));
+  const cleanWin = awake.powerLogEvents(log, at('14:32:00'), at('14:54:00'));
+  ok('a clean window (display on, no sleep) finds nothing', cleanWin.checked && cleanWin.events.length === 0, cleanWin);
+  const edge = awake.powerLogEvents(log, at('15:59:00'), at('16:05:46') + 999);
+  ok('a display-off and a sleep just after the window find nothing', edge.checked && edge.events.length === 0, edge);
+  const after = awake.powerLogEvents(log, at('14:55:14'), at('14:58:00'));
+  ok('a sleep just before the window is not counted, but a display already off at the start is',
+    after.checked && kinds(after) === 'display-off' && after.events[0].time === null
+      && /the display was off from before the run began–the end of the run/.test(awake.describeEvents(after.events)), after.events);
+  const many = awake.powerLogEvents(log, at('15:04:00'), at('15:20:00'));
+  // 15:04–15:20 is inside the 14:55:08–15:24:59 display-off as well as eleven-plus maintenance sleeps.
+  ok('many sleeps are summarised, not listed one by one',
+    /^the display was off from before the run began–the end of the run; the system slept at 15:05:14 \('Maintenance Sleep'\); the system slept at 15:08:46 \('Maintenance Sleep'\); \d+ more sleeps$/.test(awake.describeEvents(many.events)),
+    awake.describeEvents(many.events));
+  for (const [what, text] of [['an empty log', ''], ['an unreadable log', undefined], ['a log with only its header', 'PM ASL data store: /var/log/powermanagement\n']]) {
+    const r = awake.powerLogEvents(text, at('14:50:00'), at('15:00:00'));
+    ok(`${what} is "could not check", never a pass`, r.checked === false && !r.events && typeof r.why === 'string', r);
+  }
+  ok('the void exit code is 4, apart from 0 ok, 1 fail, 2 infrastructure, 3 timed out, 130 interrupted',
+    awake.VOID_EXIT === 4 && ![0, 1, 2, 3, 130].includes(awake.VOID_EXIT));
+
+  // The tools that drive Chrome keep the machine awake and check their window. nav-replay,
+  // nav-check and chrome-lock import scripts/awake.js. render-check, width-check, card-check and
+  // gen-shots are run THROUGH chrome-lock (CLAUDE.md) and are listed here by name; any other file
+  // in scripts/ or test/ that starts a headless Chrome fails this guard until it imports awake.js
+  // or is added to that list on purpose. The guard cannot see a command typed without chrome-lock.
+  const src = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const importsAwake = (p) => /from '\.{1,2}\/(scripts\/)?awake\.js'/.test(src(p));
+  const holders = ['scripts/nav-replay.js', 'test/nav-check.js', 'scripts/chrome-lock.js'];
+  ok('nav-replay, nav-check and chrome-lock import scripts/awake.js', holders.every(importsAwake), holders.filter(p => !importsAwake(p)));
+  ok('nav-replay and chrome-lock decide their exit through finishRun; nav-check knows the void code',
+    /process\.exit\(finishRun\('replay'/.test(src('scripts/nav-replay.js')) && /finishRun\('chrome-lock'/.test(src('scripts/chrome-lock.js'))
+      && /status === VOID_EXIT/.test(src('test/nav-check.js')));
+  const viaLock = ['test/render-check.js', 'test/width-check.js', 'test/card-check.js', 'scripts/gen-shots.js'];
+  const chromeDrivers = ['scripts', 'test'].flatMap(d => readdirSync(join(ROOT, d)).filter(f => f.endsWith('.js')).map(f => `${d}/${f}`))
+    .filter(p => p !== 'test/smoke.js' && /--headless|remote-debugging-port/.test(src(p)));
+  const unguarded = chromeDrivers.filter(p => !importsAwake(p) && !viaLock.includes(p));
+  ok('every script that starts a headless Chrome holds the machine awake, or is a named chrome-lock gate', unguarded.length === 0, unguarded);
+  ok('the named chrome-lock gates all still exist and still drive Chrome', viaLock.every(p => chromeDrivers.includes(p)), viaLock.filter(p => !chromeDrivers.includes(p)));
+}
+
+/* ------------------------------------------------------------------ *
  * GUARD — the build that ships is the build that was checked (W17.14).
  *
  * CI built with `bun-version: latest` (1.4.5 on 2026-12-05) while every local
