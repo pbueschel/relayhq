@@ -32,8 +32,11 @@ jobs:
       # v2 is built FIRST into its own directory, because building v1 into
       # dist/ afterwards empties dist/ — vite cleans its outDir — and would
       # take v2 with it. v1 then builds, and v2 is copied in underneath.
+      # `--bun` on every vite call (W17.19): Vite's bin says `#!/usr/bin/env node` and this runner has a
+      # node; Vite emits its preload helper via `preload.toString()`, which differs by runtime, so a
+      # Node-run Vite ships a bundle the local (Bun-run) gates never checked. test/smoke.js guards it.
       - name: Build v2 (/relayhq/v2/)
-        run: BASE=/relayhq/v2/ bunx vite build --outDir dist-v2
+        run: BASE=/relayhq/v2/ bunx --bun vite build --outDir dist-v2
       - name: Build v1 (/relayhq/)
         run: bun run build
       - name: Assemble one tree

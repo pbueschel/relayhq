@@ -3460,6 +3460,40 @@ const notUserText = (s) => /^[a-z0-9_.,\-/@:#]*$/.test(s.text.trim())
 }
 
 /* ------------------------------------------------------------------ *
+ * GUARD — Vite runs under Bun, everywhere (W17.19).
+ *
+ * Vite emits its preload helper via `preload.toString()`, which differs by
+ * runtime. The pinned bun alone did not make CI's bundle match: Vite's bin says
+ * `#!/usr/bin/env node`, GitHub's runner has a node, so `bun run build` and
+ * `bunx vite` ran Vite under Node there and under Bun here (no node on this Mac)
+ * — index-oFkJ9X-M.js shipped, index-CfbnzHLM.js was checked. `--bun` forces
+ * Bun as Vite's runtime. Every vite call in package.json and deploy.yml has it.
+ * ------------------------------------------------------------------ */
+{
+  // A vite *command* word — not @vitejs, vite.config, @tailwindcss/vite, or `vite:` keys.
+  const VITE_CMD = /(?<![\w@./-])vite(?![\w./:-])/g;
+  const hasVite = (cmd) => new RegExp(VITE_CMD.source).test(cmd);
+  const bareVite = (cmd) => [...cmd.matchAll(VITE_CMD)]
+    .filter(m => !/(?:bun|bunx|bun x)\s+--bun\s+$/.test(cmd.slice(0, m.index)))
+    .length;
+  const WHY = 'CI\'s runner has a node, Vite\'s bin asks for it, and a Node-run Vite emits a different preload '
+    + 'helper (preload.toString() differs by runtime), so the shipped bundle stops matching the local one — write `bun --bun vite` / `bunx --bun vite`';
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+  const pkgVite = Object.entries(pkg.scripts || {}).filter(([, c]) => hasVite(c));
+  ok('package.json has vite scripts to guard (build at least)', pkgVite.some(([n]) => n === 'build'), pkgVite.map(([n]) => n).join(','));
+  const pkgBad = pkgVite.filter(([, c]) => bareVite(c) > 0);
+  ok('every package.json script runs vite under Bun (`bun --bun vite`)', pkgBad.length === 0,
+    pkgBad.map(([n, c]) => `${n}: ${JSON.stringify(c)}`).join(' | ') + ' — ' + WHY);
+  const wfLines = readFileSync(join(ROOT, '.github/workflows/deploy.yml'), 'utf8')
+    .split('\n').filter(l => !/^\s*#/.test(l)).map(l => l.replace(/\s#.*$/, ''));
+  const wfVite = wfLines.filter(hasVite);
+  ok('deploy.yml has a vite call to guard (the v2 build)', wfVite.length > 0, `${wfVite.length} found`);
+  const wfBad = wfVite.filter(l => bareVite(l) > 0);
+  ok('every vite call in deploy.yml runs under Bun (`bunx --bun vite`)', wfBad.length === 0,
+    wfBad.map(l => JSON.stringify(l.trim())).join(' | ') + ' — ' + WHY);
+}
+
+/* ------------------------------------------------------------------ *
  * Report
  * ------------------------------------------------------------------ */
 
