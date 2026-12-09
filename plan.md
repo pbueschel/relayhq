@@ -773,7 +773,12 @@ Needs something shown to Phil, or an answer, before it can be briefed:
   changes" entries): *Change it* on `P1`, `P2`, `F3` → W17.15–W17.17 below. *Approve* on the other
   thirteen choices — they stay as built and are closed. `H1` *Remove them* → W17.18. `H2` *Pin it*
   → W17.14. `H3` *I'm starting* — his UI/UX evaluation has begun on the live build → W17.10.
-- [ ] W17.14 — **The build that ships is the build that was checked** (Phil, H2, 12-07: *Pin it*)
+- [x] W17.14 — *(`r3b/b-pin-bun` `ee480b5`, merged `fbdef8d`, live 12-09. The pin works — CI run
+  48399404631: "Obtained version 1.3.6 from .bun-version" — **but the names still differ**: local
+  `index-CfbnzHLM.js` 755,441 bytes, live `index-oFkJ9X-M.js` 755,439 bytes, same commit, same bun,
+  macOS arm64 against linux x64. The acceptance check's second branch — reported with the
+  evidence — is what was met; the title's goal was not. Carried on as W17.19.)*
+  **The build that ships is the build that was checked** (Phil, H2, 12-07: *Pin it*)
   — **AC:** one file, `.bun-version`, holds the version (1.3.6, the one every local gate ran on);
   both `setup-bun` steps in the workflow read it (`bun-version-file`), neither says `latest`; smoke
   fails when the workflow says `latest` or the running bun is not the pinned version; `CLAUDE.md`
@@ -781,7 +786,7 @@ Needs something shown to Phil, or an answer, before it can be briefed:
   two operating systems still build different names, that is reported with the evidence. Found
   2026-12-05: CI built with bun 1.4.5, this machine with 1.3.6 — same source, same size, different
   hash.
-- [ ] W17.15 — **A ticket a person creates anywhere runs the routing rules** (Phil, P1, 12-07) —
+- [x] W17.15 — *(`r3b/b-desk-rules` `4826a72`, merged `fbdef8d`, live 12-09)* **A ticket a person creates anywhere runs the routing rules** (Phil, P1, 12-07) —
   **AC:** one helper creates a ticket and runs the `on_create` rules; the portal, the desk's New
   ticket form and the pre-filled ticket (`PrefilledTicketModal`) all call it, and nothing else
   calls `runRules` for a new ticket. A desk-created ticket shows the same rule trace as a portal
@@ -797,7 +802,13 @@ Needs something shown to Phil, or an answer, before it can be briefed:
   hand-picked assignee, names a leaver); click paths in `test/nav/workspace.json` (desk ticket is
   routed; desk ticket whose rule names Devon Okafor after the sync shows the line) and one for the
   pre-filled ticket; `portal.json` still green unchanged. No `SCHEMA_VERSION` change.
-- [ ] W17.16 — **A run that skipped someone does not read "Success"** (Phil, P2, 12-07) — **AC:** a
+  **As built:** `createTicket()` in `src/lib/rules.js` is the only writer of a new ticket (five
+  doors: portal, New ticket, pre-filled ticket, New service request, Buy seats); a kept choice is a
+  history line on the ticket — "Rule “…” would have sent this to Customer Support; IT Support, set
+  when the ticket was created, was kept."; the pre-filled ticket's footer reads "Lands in IT
+  Support. A routing rule may assign it."; the smoke guard has a commented allow list (`rules.js`,
+  `src/store/`). Choices made building it are in `docs/decisions.md` 2026-12-09.
+- [x] W17.16 — *(`r3b/b-run-status` `d532007`, merged `fbdef8d`, live 12-09)* **A run that skipped someone does not read "Success"** (Phil, P2, 12-07) — **AC:** a
   third run status, shown as "Completed with skips" (amber), wherever a run's status is shown: the
   run itself, the run list, the automation's card and any count or filter that groups runs by
   status. It applies when the run finished without an error and at least one step skipped a
@@ -806,7 +817,7 @@ Needs something shown to Phil, or an answer, before it can be briefed:
   function (no skips → Success; a skip → Completed with skips; a skip and an error → Error); a
   click path in `test/nav/automations.json` that syncs the directory, runs the automation that
   assigns Devon Okafor and reads "Completed with skips". No `SCHEMA_VERSION` change.
-- [ ] W17.17 — **A blocked close looks the same everywhere** (Phil, F3, 12-07: make them behave like
+- [x] W17.17 — *(`r3b/b-blocked-close` `7a2c082`, merged `fbdef8d`, live 12-09; shared piece `src/components/CloseBlockedLine.jsx` + `useCloseBlock`; a license has no close of its own that checks, so nothing changed there)* **A blocked close looks the same everywhere** (Phil, F3, 12-07: make them behave like
   the task) — **AC:** wherever a required custom field that is empty stops a record being closed —
   ticket (Resolve, and Resolved / Closed in the status menu), task, unit (Retire), change (close),
   license and agreement where they check — the closing action stays visible and enabled; pressing
@@ -817,13 +828,32 @@ Needs something shown to Phil, or an answer, before it can be briefed:
   record kind in its own map (press the closing action with a required field empty → status
   unchanged, the line names the field; fill it → the action works); existing paths that asserted a
   disabled button or a missing menu entry are rewritten to the new behavior, not deleted.
-- [ ] W17.18 — **Remove round three's worktrees and branches** (Phil, H1, 12-07: *Remove them*) —
+- [x] W17.18 — *(done 12-07 by `b-cleanup`: twenty `r3/*` worktrees and branches removed, none forced; `r3/spelling` left as expected; `r3/integrate` and the four `r3b/*` worktrees and branches still exist — ask Phil before removing those, his yes covered round three's)* **Remove round three's worktrees and branches** (Phil, H1, 12-07: *Remove them*) —
   **AC:** every worktree under `~/Developer/relayhq-wt/` on an `r3/*` branch whose tree is clean
   and whose tip is an ancestor of `main` is removed with `git worktree remove` (never `--force`)
   and its branch deleted with `git branch -d` (never `-D`); `r3/integrate` stays until this pass
   is pushed; anything dirty or not merged is left and reported by name (`r3/spelling` is expected:
   its tip `30667c0` is a duplicate playbook edit left out on purpose). Nothing remote is touched
   (there are no remote `r3/*` branches).
+- [ ] W17.19 — **Why the same commit and the same bun build two different bundles** (found
+  2026-12-09 closing W17.14) — **AC:** the differing bytes between the local and the live bundle
+  of one commit are named and traced to their source; then either a change makes the two builds
+  byte-identical (proved by the live bundle's name equalling the local one after a push), or the
+  reason they cannot reasonably be made identical is written in `docs/decisions.md` together with
+  what stands in for it (the gates that run in CI against the bytes that ship). Investigation
+  started 12-09 (`b-bundle-diff`, read-only); no change is made before the lead has read its
+  finding.
+- [ ] W17.20 — **A replay knows when the machine let it down** (found 2026-12-07–09: two nav-check
+  runs void from lid-close sleep, one map failed with the display off on battery) — **AC:**
+  `scripts/nav-replay.js` and `test/nav-check.js` hold a display and idle-sleep assertion for as
+  long as they run (`caffeinate -d -i` bound to their own process; a no-op where there is no
+  `caffeinate`, as on GitHub's runner); when a run ends on macOS they read the power log for their
+  own window, and a Sleep line or "Display is turned off" inside it makes the result void — a
+  distinct exit code and a last line saying which, never a pass and never an ordinary failure; the
+  same for the three Chrome gates run through `scripts/chrome-lock.js`. A lid-close sleep cannot
+  be prevented on battery; the check is what makes it visible. `CLAUDE.md` says so in one line.
+  Proofs: a unit test for the log-window reader on a recorded log; one map replayed clean; CI
+  unaffected (the replay job still green).
 - [ ] W17.10 — **Phil's UI change list** — arriving in chat; each item is written here as
   `W17.10.n` with its acceptance check as it arrives.
 

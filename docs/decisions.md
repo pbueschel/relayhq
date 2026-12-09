@@ -302,3 +302,49 @@ may want differently are also listed as questions in `plan.md` (E17, "Open quest
   pinning to CI's 1.4.5 — it needs a tool upgrade on Phil's machine, which he did not ask for.
 - **No `SCHEMA_VERSION` change in this pass** — Phil is evaluating the live build; a bump would
   reset what he has entered in the demo. An agent that needs one stops and asks.
+
+## 2026-12-09 — The second round-three pass: what the agents and the lead decided building it, and how its replay gate was assembled
+
+- **The nav-check gate for `fbdef8d` was assembled from per-map replays, not one uninterrupted
+  run** (the lead's call). Two full runs were ruined by the laptop sleeping on battery with the lid
+  closed (12-07 from 17:18; 12-08 at 14:55 — `caffeinate -i` does not stop a lid-close sleep). The
+  six maps that finished before the second sleep count from that run; the other eight were
+  replayed one at a time exactly as `test/nav-check.js` invokes them, each window checked against
+  `pmset -g log`. **Why:** nav-check is that loop and nothing more; fourteen clean per-map replays
+  of one commit are the same evidence, and they fit the awake time available. **Rejected:** pushing
+  on six gates and letting GitHub's replay be the seventh — Phil is evaluating the live site, and
+  the standing go-ahead is "merged and green", not "mostly green". The whole account, per map, is
+  in the integrator's `nav3-summary.txt` and repeated in the worklog entry of this date.
+- **A replay that ran with the display off does not count, even with no sleep.** Workspace reached
+  116 of 119 once on the merged tree: three long create paths passed the 45 s per-path limit. The
+  machine never slept, but the display was off on battery for 14 of the run's 16 minutes (normal:
+  under 5). The same map passed 119 of 119 three times on the same commit with the display on, and
+  the three paths take 6–11 s alone. No code was changed. **Not proven:** nobody forced the display
+  off to reproduce it (it would have blanked Phil's screen); the cause is inferred from the
+  timings. **How to apply:** Chrome gates run under `caffeinate -d -i`, and a window containing a
+  Sleep line or "Display is turned off" is void. Made executable as W17.20.
+- **W17.15, where the acceptance check was silent** (`b-desk-rules`; the lead's rules marked †):
+  five doors go through `createTicket()` — portal, New ticket, the pre-filled ticket, New service
+  request, Assets › Buy seats†; a group the form preselects counts as chosen, and with no group
+  chosen the ticket starts in General and a rule may move it; a desk service request's group comes
+  from the service item, not from the form, so a rule may move it, as on the portal; the rules see
+  the request's own answers (quantity, priority, description), not an annualized cost, so a spend
+  rule fires on the desk exactly when it would on the portal; Buy seats counts Procurement as
+  chosen; a kept choice is one history line on the ticket† ("Rule “…” would have sent this to …;
+  …, set when the ticket was created, was kept." — "chosen on the form" was rejected because Buy
+  seats has no form); the pre-filled ticket's footer says "A routing rule may assign it."†; the
+  smoke guard's allow list is `src/lib/rules.js` and `src/store/`, and a new entry needs the lead.
+  A click path that asserted the old behavior (`workspace.create.ticket-customer-raised`) now
+  asserts the routed result.
+- **W17.16** (`b-run-status`): the status is derived by `runStatusOf()` and never stored, so saved
+  runs re-derive; the Automations list gains a "Last run › Completed with skips" filter option
+  between Succeeded and Errored.
+- **W17.17** (`b-blocked-close`): the line shows whenever a required field is empty, not only after
+  a press — a refused press scrolls it into view and marks it briefly; one wording everywhere
+  ("… is required to close. Fill it in on this card."), replacing "It cannot be retired yet" and
+  "It cannot be ended yet"; the agreement's End it is still disabled while its own exit-form
+  questions are unanswered (a different rule); a license has no close of its own that checks.
+- **W17.14** (`b-pin-bun`): smoke also fails on a `setup-bun` step that names any version of its
+  own, and on any number of `setup-bun` steps other than two. **Pinning did not make the builds
+  identical** — same commit, same bun 1.3.6, macOS arm64 `index-CfbnzHLM.js` (755,441 bytes)
+  against linux x64 `index-oFkJ9X-M.js` (755,439). The cause is not known; W17.19.

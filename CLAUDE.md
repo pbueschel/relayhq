@@ -109,6 +109,10 @@ bun test/nav-check.js      # EVERY click path in test/nav/, with a real mouse â€
 **Run them alone, and not at the same time as each other** â€” a second headless Chrome against the
 same profile will hang the run. There is no `timeout` binary on macOS; both use explicit kill timers.
 
+**A Chrome gate only counts if the machine stayed awake with the display on.** Run them under
+`caffeinate -d -i`; a window with a Sleep line or "Display is turned off" in `pmset -g log` is void,
+pass or fail. Nothing stops a lid-close sleep on battery (12-07 to 12-09 lost two days; W17.20).
+
 ## Landing-page shots
 
 The landing page shows REAL screenshots of the app, generated into `public/shots/`:

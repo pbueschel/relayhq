@@ -272,3 +272,49 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   TrueVet's).
 - **Held/blocked:** the landing pitch is not cleared for sharing; none of the three artifact URLs
   is to be sent onward; E18 waits on the UI/UX evaluation.
+
+## 2026-12-09 — Round three's second pass is live at `fbdef8d`: desk tickets run the rules, "Completed with skips", one blocked close, bun pinned
+
+- **Changed:** Phil's three "Change it" answers and two yes/no items, built by five Opus agents on
+  12-07 and merged by the integrator (`r3/integrate`, four `--no-ff` merges, one conflict in
+  `test/engines.js` imports). W17.15 `r3b/b-desk-rules` `4826a72` (`createTicket()` in
+  `src/lib/rules.js`; five doors; kept-choice line; footer copy; guard with allow list). W17.16
+  `r3b/b-run-status` `d532007` (`src/lib/runstatus.js`, token `skipped_some`). W17.17
+  `r3b/b-blocked-close` `7a2c082` (`src/components/CloseBlockedLine.jsx`, `useCloseBlock`). W17.14
+  `r3b/b-pin-bun` `ee480b5` (`.bun-version` 1.3.6, both `setup-bun` steps read it, smoke guard).
+  W17.18 `b-cleanup`: twenty `r3/*` worktrees and branches removed, none forced. No
+  `SCHEMA_VERSION` change (still 7). `main` fast-forwarded and pushed `a79b014..fbdef8d` on 12-09
+  at 14:35, with the lead's docs commits of 12-07 (`b804a56`, `1acc61f`, `8e7efa8`, `65eb3e5`).
+- **Gates on `fbdef8d`, read by the lead from the integrator's files**
+  (`scratchpad/r3-integrator/r3b/`): smoke 2997, engines 280, build clean, render-check 49 routes,
+  width-check 19 routes and 2 pop-ups, card-check 26 kinds 0 owed — each `exit=0`. nav: 1,225 of
+  1,229 paths across 14 maps (the 4 not reached are the same drags and canvas as before; +14 paths
+  on `main`'s 1,215) — **assembled from per-map replays on the one commit across 12-08 and 12-09,
+  not one uninterrupted `nav-check`**: assets, automations, catalog, configuration, learning,
+  library from the 12-08 14:33 run before the lid closed; search, projects, rules, portal, users
+  (12-08), service, fixes, workspace (12-09) replayed alone. Merge check: no path id lost, no
+  `addTo('tickets'` outside `rules.js`, no `missingSentence(` in a view.
+- **What went wrong, plainly:** two full nav-check runs were void — the laptop slept on battery
+  with the lid closed (12-07 from 17:18, 12-08 at 14:55). A third partial run failed workspace at
+  116 of 119 with the display off on battery; it was investigated as a product defect on the
+  merged tree (`r3b/b-desk-rules-fix`, no commits) and was not one — 119 of 119 three times with
+  the display on. Both agents also lost their API connection when the lid closed on 12-08. Two
+  days of elapsed time went to this.
+- **After the push:** CI run 48399404631 — `build` and `deploy` success; setup-bun logged "Obtained
+  version 1.3.6 from .bun-version". Live bundle `index-oFkJ9X-M.js` (755,439 bytes) is **not** the
+  local `index-CfbnzHLM.js` (755,441): pinning bun did not make the builds identical (W17.19).
+  `nav-replay` on GitHub was still running when this entry was written — its conclusion is in the
+  next entry or in `gh run view 48399404631`.
+- **Not verified:** the cause of the workspace timeouts (display off) is inferred from timings,
+  not reproduced. Nobody has looked at the three changes on the live site by eye; the click paths
+  did.
+- **Next:** (1) read `b-bundle-diff`'s finding (W17.19) and decide: a change that makes the builds
+  identical, or a written reason they cannot be. (2) W17.20 — make the replayer hold the machine
+  and the display awake and void its own result when the power log shows a sleep or a display-off
+  in its window. (3) Phil's UI/UX list arrives in chat → `W17.10.n`. (4) Ask Phil before removing
+  the four `r3b/*` worktrees (`b-blocked-close`, `b-desk-rules`, `b-pin-bun`, `b-run-status`),
+  `b-bundle-diff`, their branches (`r3b/b-desk-rules-fix` included) and `r3/integrate` — his H1 yes
+  covered round three's `r3/*` only; `r3/spelling` needs a force and stays. (5) Nothing in E18
+  until his evaluation is in.
+- **Held/blocked:** the landing pitch is not cleared for sharing; no artifact URL is to be sent
+  onward; E18 waits on the UI/UX evaluation and the separate Azure subscription (not TrueVet's).
