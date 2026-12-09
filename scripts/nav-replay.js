@@ -12,6 +12,11 @@
  * (card / nested card / page), and whether the expected text was on screen.
  *
  * Run ALONE — never beside another headless Chrome.
+ *
+ * Holds the display and the system awake while it runs, and when it ends on macOS reads the power
+ * log for its own window: a sleep or a display-off inside it makes the run VOID — exit 4 and a last
+ * line saying which, pass or fail (scripts/awake.js, W17.20). Exit codes: 0 ok, 1 --strict miss,
+ * 2 usage / infrastructure / lock wait, 3 timed out, 4 void.
  */
 import { existsSync, readFileSync, writeFileSync, mkdtempSync, rmSync, mkdirSync } from 'node:fs';
 import { join, extname, basename } from 'node:path';
@@ -19,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { spawn } from 'node:child_process';
 import { acquireLock, releaseLock } from './chrome-lock-core.js';
+import { holdAwake, finishRun } from './awake.js';
 
 const args = process.argv.slice(2);
 const opt = { cpu: 1, strict: false, shots: null, out: null, only: null, dist: join(fileURLToPath(new URL('..', import.meta.url)), 'dist'), budget: 1500 };
@@ -85,7 +91,10 @@ async function acquireChrome(maxMs = 45 * 60 * 1000) {
   if (!await acquireLock({ maxMs })) { console.error('replay: another Chrome held the lock for 45 minutes — giving up (infrastructure, not a finding)'); process.exit(2); }
   holdsLock = true;
 }
+const awakeHeld = holdAwake();   // from before the lock wait to exit; caffeinate dies with us
 await acquireChrome();
+const windowStart = Date.now();
+if (awakeHeld) console.error(`replay: holding the display and the system awake (caffeinate -d -i -w ${process.pid})`);
 
 const profile = mkdtempSync(join(tmpdir(), 'relayhq-nav-replay-'));
 const port = 9300 + Math.floor(Math.random() * 600);
@@ -102,7 +111,7 @@ function shutdown(code) {
   server.stop(true);
   try { rmSync(profile, { recursive: true, force: true }); } catch {}
   if (holdsLock) releaseLock();
-  process.exit(code);
+  process.exit(finishRun('replay', windowStart, code));
 }
 const killTimer = setTimeout(() => { console.error(`replay: timed out after ${opt.budget}s`); flush(); shutdown(3); }, opt.budget * 1000);
 
