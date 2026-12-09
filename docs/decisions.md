@@ -348,3 +348,29 @@ may want differently are also listed as questions in `plan.md` (E17, "Open quest
   own, and on any number of `setup-bun` steps other than two. **Pinning did not make the builds
   identical** — same commit, same bun 1.3.6, macOS arm64 `index-CfbnzHLM.js` (755,441 bytes)
   against linux x64 `index-oFkJ9X-M.js` (755,439). The cause is not known; W17.19.
+
+## 2026-12-09 — Why one commit built two bundles, and the fix chosen: Vite runs under Bun everywhere
+
+- **The cause, proven** (`b-bundle-diff`, read-only investigation): it was never the bun version.
+  Vite's bin starts `#!/usr/bin/env node`; `bun run` and `bunx` honor that when a `node` is on
+  PATH. GitHub's runner has one, so CI builds under Node; this Mac has none, so Bun runs Vite.
+  Vite writes its preload helper into the bundle from `preload.toString()`
+  (`node_modules/vite/dist/node/chunks/node.js`), and the two runtimes return different text for
+  the same function — Bun hoists nested function declarations into `let x = function`. That one
+  helper (864 bytes against 866) is the whole difference; the other 31 renamed chunks differ only
+  by the hash that follows from it, 86 chunks and the CSS are identical. **Evidence:** with Vite
+  patched locally to emit the helper's verbatim source, the local build produced the live
+  `index-oFkJ9X-M.js` and all 117 live JS files and the CSS matched byte for byte (patch removed
+  afterwards). With a fake `node` first on PATH, `bun run build` and `bunx vite build` called it;
+  `bun --bun vite build` and `bunx --bun vite build` did not and produced the local bundle.
+- **The fix** (the lead's call; W17.19): the `build` script becomes `bun --bun vite build`, the
+  workflow's v2 line `bunx --bun vite build`, and smoke fails when a vite invocation in
+  `package.json` or `deploy.yml` lacks `--bun`. **Why:** every local gate has always run against
+  the Bun-built bundle, so this makes CI ship what was checked rather than changing what is
+  checked; it also matches hard rule 1 (bun, not node). **Rejected:** `bunfig.toml`
+  `[run] bun = true` — tested, it covers `bun run` but not `bunx`; installing Node on this Mac to
+  build like CI — against the machine's rule; leaving the difference and writing it down — the
+  cheap fix exists. **Risks accepted:** Vite does not officially support Bun as its runtime (this
+  machine has always built that way); the shipped helper is Bun's rewrite of Vite's code; a Bun
+  upgrade can change the bundle, which is why the version is pinned. **Not proven until a push:**
+  that GitHub's runner then ships the local bundle's name.
