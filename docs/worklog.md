@@ -354,3 +354,25 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   subscription (not TrueVet's).
 - **Held/blocked:** the landing pitch is not cleared for sharing; no artifact URL is to be sent
   onward; E18 waits on the UI/UX evaluation.
+
+## 2026-12-10 — Close-out: docs pushed at `76f1f06`, CI on `9509f22` green, working copies removed
+
+- **Changed:** no code. The docs commit `76f1f06` (plan, both journals, `CLAUDE.md`) was pushed by
+  the integrator from the main checkout after smoke 3016 and engines 280 (`9509f22..76f1f06`). CI
+  run 48619854571 on `9509f22` finished with `build`, `deploy` and `nav-replay` all success — the
+  replay 1,225 of 1,229 in one uninterrupted 48 minutes. `b-cleanup` removed the six `r3b/*`
+  worktrees, their seven branches and `r3/integrate` on Phil's go-ahead of 12-10, none forced
+  (log: `scratchpad/b-cleanup/log2.txt`). What remains beside the repo: `relayhq-wt/spelling` on
+  `r3/spelling` (`30667c0`, unmerged on purpose).
+- **A thing to know:** phase 2 of the clean-up was held for a few minutes because two of the
+  lead's own background waits, started while its shell stood in the integrate worktree, were still
+  alive there. The clean-up agent found them and did not kill them; the lead stopped them. A wait
+  loop the lead starts should not be left running once its question is answered another way.
+- **Not verified:** the docs-only CI run 48629546534 on `76f1f06` was still in progress when this
+  was written (`gh run view 48629546534`). This entry and the plan line it goes with are committed
+  locally and not pushed — a push for two lines would spend another 50-minute replay; they ride
+  with the next push.
+- **Next:** Phil's UI/UX list arrives in chat → `W17.10.n`, each with an acceptance check, built
+  by Opus agents. Tell him before any long Chrome run how long the lid must stay open. E18 waits.
+- **Held/blocked:** the landing pitch is not cleared for sharing; no artifact URL is to be sent
+  onward; E18 waits on the UI/UX evaluation and the separate Azure subscription (not TrueVet's).

@@ -828,7 +828,7 @@ Needs something shown to Phil, or an answer, before it can be briefed:
   record kind in its own map (press the closing action with a required field empty → status
   unchanged, the line names the field; fill it → the action works); existing paths that asserted a
   disabled button or a missing menu entry are rewritten to the new behavior, not deleted.
-- [x] W17.18 — *(done 12-07 by `b-cleanup`: twenty `r3/*` worktrees and branches removed, none forced; `r3/spelling` left as expected; Phil, 12-10: *"yes, remove the r3b worktrees and r3/integrate"* — the six `r3b/*` worktrees, their seven branches and `r3/integrate` are being removed the same way once the last CI run on `9509f22` has finished; `r3/spelling` stays, it would need a force)* **Remove round three's worktrees and branches** (Phil, H1, 12-07: *Remove them*) —
+- [x] W17.18 — *(done 12-07 by `b-cleanup`: twenty `r3/*` worktrees and branches removed, none forced; `r3/spelling` left as expected; Phil, 12-10: *"yes, remove the r3b worktrees and r3/integrate"* — the six `r3b/*` worktrees, their seven branches and `r3/integrate` were removed the same way on 12-10 (none forced; `integrate` last, after CI run 48619854571 finished); only `~/Developer/relayhq-wt/spelling` and `r3/spelling` remain — deleting that branch would need a force, so it stays until Phil says)* **Remove round three's worktrees and branches** (Phil, H1, 12-07: *Remove them*) —
   **AC:** every worktree under `~/Developer/relayhq-wt/` on an `r3/*` branch whose tree is clean
   and whose tip is an ancestor of `main` is removed with `git worktree remove` (never `--force`)
   and its branch deleted with `git branch -d` (never `-D`); `r3/integrate` stays until this pass
