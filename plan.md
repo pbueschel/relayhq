@@ -828,14 +828,20 @@ Needs something shown to Phil, or an answer, before it can be briefed:
   record kind in its own map (press the closing action with a required field empty → status
   unchanged, the line names the field; fill it → the action works); existing paths that asserted a
   disabled button or a missing menu entry are rewritten to the new behavior, not deleted.
-- [x] W17.18 — *(done 12-07 by `b-cleanup`: twenty `r3/*` worktrees and branches removed, none forced; `r3/spelling` left as expected; `r3/integrate` and the four `r3b/*` worktrees and branches still exist — ask Phil before removing those, his yes covered round three's)* **Remove round three's worktrees and branches** (Phil, H1, 12-07: *Remove them*) —
+- [x] W17.18 — *(done 12-07 by `b-cleanup`: twenty `r3/*` worktrees and branches removed, none forced; `r3/spelling` left as expected; Phil, 12-10: *"yes, remove the r3b worktrees and r3/integrate"* — the six `r3b/*` worktrees, their seven branches and `r3/integrate` are being removed the same way once the last CI run on `9509f22` has finished; `r3/spelling` stays, it would need a force)* **Remove round three's worktrees and branches** (Phil, H1, 12-07: *Remove them*) —
   **AC:** every worktree under `~/Developer/relayhq-wt/` on an `r3/*` branch whose tree is clean
   and whose tip is an ancestor of `main` is removed with `git worktree remove` (never `--force`)
   and its branch deleted with `git branch -d` (never `-D`); `r3/integrate` stays until this pass
   is pushed; anything dirty or not merged is left and reported by name (`r3/spelling` is expected:
   its tip `30667c0` is a duplicate playbook edit left out on purpose). Nothing remote is touched
   (there are no remote `r3/*` branches).
-- [ ] W17.19 — **Why the same commit and the same bun build two different bundles** (found
+- [x] W17.19 — *(`r3b/b-bundle-diff` `8bb2861`, merged `9509f22`, live 12-10. Cause: CI ran Vite
+  under Node — its bin asks for `node` and the runner has one — and this Mac under Bun;
+  `preload.toString()` differs by runtime. Fix: every vite call carries `--bun`, with a smoke
+  guard. Proved after the push: live `index-CfbnzHLM.js` and `index-Cor7T41G.css` are byte-identical
+  to the local build of `9509f22` — `cmp` exit 0, run by the integrator and again by the lead.
+  `docs/decisions.md` 2026-12-09.)*
+  **Why the same commit and the same bun build two different bundles** (found
   2026-12-09 closing W17.14) — **AC:** the differing bytes between the local and the live bundle
   of one commit are named and traced to their source; then either a change makes the two builds
   byte-identical (proved by the live bundle's name equalling the local one after a push), or the
@@ -843,7 +849,13 @@ Needs something shown to Phil, or an answer, before it can be briefed:
   what stands in for it (the gates that run in CI against the bytes that ship). Investigation
   started 12-09 (`b-bundle-diff`, read-only); no change is made before the lead has read its
   finding.
-- [ ] W17.20 — **A replay knows when the machine let it down** (found 2026-12-07–09: two nav-check
+- [x] W17.20 — *(`r3b/b-awake` `5eb49d1`, merged `9509f22`, live 12-10: `scripts/awake.js`; void =
+  exit 4; `nav-check` stops at the first void map and prints the command for the rest, and takes
+  map names. Proved on a real lid-close the same day it merged: the 12-09 run voided itself at
+  `rules` and the six maps owed were replayed on 12-10. Known limits: a gate typed without
+  `chrome-lock` is not held or checked; an unreadable power log is reported as unverified, not
+  void.)*
+  **A replay knows when the machine let it down** (found 2026-12-07–09: two nav-check
   runs void from lid-close sleep, one map failed with the display off on battery) — **AC:**
   `scripts/nav-replay.js` and `test/nav-check.js` hold a display and idle-sleep assertion for as
   long as they run (`caffeinate -d -i` bound to their own process; a no-op where there is no

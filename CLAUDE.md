@@ -30,7 +30,8 @@ because the colour map encodes this rule. Do not weaken those guards to land a f
 
 1. **bun, not node/npm.** `bun install`, `bun run build`, `bun test/smoke.js`. The version is the
    one in `.bun-version`; CI installs from the same file and smoke fails when the running bun
-   differs. Change the version there, on purpose, and nowhere else.
+   differs. Change the version there, on purpose, and nowhere else. Every vite call carries `--bun`
+   (`bun --bun vite build`): without it CI runs Vite under Node and ships a different bundle (W17.19).
 2. **Never build a Tailwind colour class by interpolation.** `` `bg-${hue}-500` `` compiles to nothing
    and renders unstyled — v1 shipped this bug. Go through `accentSet` / `useTheme().a(hue)`.
    `src/ds/accents.js` is generated; regenerate with `bun scripts/gen-accents.js`, never hand-edit.
@@ -96,10 +97,10 @@ All of these must pass before any work is called done, and CI runs all of them:
 bun test/smoke.js          # content guards, DS invariants, seed referential integrity, header conformance
 bun test/engines.js        # condition + approval engine behaviour
 bun run build              # must be clean
-bun test/render-check.js   # headless Chrome over all routes — RUN THIS ALONE
-bun test/width-check.js    # header shape across four widths — RUN THIS ALONE
-bun test/card-check.js     # every record opens as a pop-up card in ≤3 clicks — RUN THIS ALONE
-bun test/nav-check.js      # EVERY click path in test/nav/, with a real mouse — RUN THIS ALONE (~47 min)
+bun scripts/chrome-lock.js bun test/render-check.js   # headless Chrome over all routes — RUN THIS ALONE
+bun scripts/chrome-lock.js bun test/width-check.js    # header shape across four widths — RUN THIS ALONE
+bun scripts/chrome-lock.js bun test/card-check.js     # every record opens as a pop-up card in ≤3 clicks — RUN THIS ALONE
+bun test/nav-check.js      # EVERY click path in test/nav/, with a real mouse — takes the lock itself (~47 min)
 ```
 
 `engines.js` was missing from this list for a long time while CI ran it
@@ -109,9 +110,12 @@ bun test/nav-check.js      # EVERY click path in test/nav/, with a real mouse �
 **Run them alone, and not at the same time as each other** — a second headless Chrome against the
 same profile will hang the run. There is no `timeout` binary on macOS; both use explicit kill timers.
 
-**A Chrome gate only counts if the machine stayed awake with the display on.** Run them under
-`caffeinate -d -i`; a window with a Sleep line or "Display is turned off" in `pmset -g log` is void,
-pass or fail. Nothing stops a lid-close sleep on battery (12-07 to 12-09 lost two days; W17.20).
+**A Chrome gate only counts if the machine stayed awake with the display on.** `nav-replay`,
+`nav-check` and `chrome-lock` hold `caffeinate -d -i` themselves and read `pmset -g log` for their own
+window; a sleep or a display-off in it makes the run VOID — exit 4 and a last line saying which,
+pass or fail — and `nav-check` prints the command to replay only the maps still owed. A gate typed
+without `chrome-lock` is neither held awake nor checked. Nothing stops a lid-close sleep on battery;
+the check makes it visible (W17.20). CI runs the same scripts bare; off macOS they change nothing.
 
 ## Landing-page shots
 

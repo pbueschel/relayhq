@@ -374,3 +374,16 @@ may want differently are also listed as questions in `plan.md` (E17, "Open quest
   machine has always built that way); the shipped helper is Bun's rewrite of Vite's code; a Bun
   upgrade can change the bundle, which is why the version is pinned. **Not proven until a push:**
   that GitHub's runner then ships the local bundle's name.
+
+## 2026-12-10 — The `--bun` fix is confirmed on GitHub's runner, and the nav gate may be assembled from the tool's own void and rerun
+
+- **Confirmed:** after the push of `9509f22`, CI built with `$ bun --bun vite build` and the live
+  JS and CSS are byte-identical to the local build of the same commit. The hypothesis recorded on
+  12-09 is now a result; W17.19 is closed.
+- **A nav gate made of a voided run plus the rerun the tool asks for counts as the gate.** Since
+  W17.20 `nav-check` itself decides which maps completed in a clean window and prints the command
+  for the rest; the lead no longer rules on this by hand. **Why:** the judgment is now a check in
+  the tool, on the power log, not an agent's reading of timings. The summary still says in words
+  that the gate came from more than one run.
+- **Worktrees:** Phil's go-ahead of 12-10 covers the six `r3b/*` worktrees, their branches and
+  `r3/integrate`. `r3/spelling` is not covered — deleting it needs a force — and stays.

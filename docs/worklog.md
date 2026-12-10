@@ -318,3 +318,39 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   until his evaluation is in.
 - **Held/blocked:** the landing pitch is not cleared for sharing; no artifact URL is to be sent
   onward; E18 waits on the UI/UX evaluation and the separate Azure subscription (not TrueVet's).
+
+## 2026-12-10 — The build that ships is now the build that was checked (`9509f22`); a replay voids itself when the laptop lets it down
+
+- **Changed:** two tooling items, no file under `src/`. W17.19 `r3b/b-bundle-diff` `8bb2861`:
+  every vite call carries `--bun` (`package.json` dev/build/preview, the workflow's v2 line), with
+  a smoke guard. W17.20 `r3b/b-awake` `5eb49d1`: `scripts/awake.js`; `nav-replay`, `nav-check` and
+  `chrome-lock` hold `caffeinate -d -i` and read the power log for their own window — a sleep or a
+  display-off makes the run VOID (exit 4), and `nav-check` stops there and prints the command for
+  the maps still owed. Merged by the integrator with the lead's docs commits (no conflicts) and
+  pushed `fbdef8d..9509f22` on 12-10 at 12:44. `CLAUDE.md`: the gate list shows the Chrome gates
+  through `chrome-lock`; hard rule 1 names `--bun`.
+- **Gates on `9509f22`, read by the lead from `scratchpad/r3-integrator/r3c/`:** smoke 3016,
+  engines 280, build clean (`$ bun --bun vite build`, `index-CfbnzHLM.js`), render 49, width 19 and
+  2 pop-ups, card 26 — each `exit=0`, each Chrome gate with "power log checked — no sleep and no
+  display-off". nav: 1,225 of 1,229 across 14 maps, **from two runs on the one commit**: the
+  12-09 15:27 run voided itself at `rules` when the lid closed at 15:56 (eight maps clean before
+  it); `bun test/nav-check.js rules search service users workspace fixes` on 12-10, on AC power,
+  reached 545 of 545.
+- **After the push:** CI run 48619854571 — `build` and `deploy` success; the build step logged
+  `$ bun --bun vite build` and bun 1.3.6. **Live `assets/index-CfbnzHLM.js` (755,441 bytes) and
+  `index-Cor7T41G.css` are byte-identical to the local build** (`cmp` exit 0; the lead fetched the
+  live file and compared it again). The earlier run on `fbdef8d` (48399404631) finished with all
+  three jobs success, its replay 1,225 of 1,229 in one uninterrupted 48 minutes. `nav-replay` for
+  `9509f22` was still running when this was written — see `gh run view 48619854571`.
+- **Phil, 12-10:** *"yes, remove the r3b worktrees and r3/integrate"* — `b-cleanup` is doing it by
+  the safe procedure; `integrate` goes after that CI run finishes.
+- **Not verified:** W17.20's "could not read the power log" branch on a real machine; a gate typed
+  without `chrome-lock` is outside the guard. Nobody has looked at the second pass's three product
+  changes on the live site by eye.
+- **Next:** (1) Phil's UI/UX list arrives in chat → write each item as `W17.10.n` with an
+  acceptance check, build with Opus agents (`model: "opus"`, `effort: "medium"`). (2) Before any
+  run that needs Chrome for more than a few minutes, tell Phil how long the lid must stay open.
+  (3) Nothing in E18 until his evaluation is in; then his choice of shape and the separate Azure
+  subscription (not TrueVet's).
+- **Held/blocked:** the landing pitch is not cleared for sharing; no artifact URL is to be sent
+  onward; E18 waits on the UI/UX evaluation.
