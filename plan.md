@@ -902,6 +902,133 @@ choice of shape, is not needed until step 3. No agent is to be given a W18 build
   `docs/decisions.md`; the build items W18.3+ are written from it, each with an acceptance check.
 - [ ] W18.3+ — not written until W18.2.
 
+### E19 — Product readiness: legal, security, planning, design (asked 2026-12-11)
+
+Phil, 2026-12-11: *"take a look at the following items and ensure that we have appropriate coverage
+in each of these areas as we move towards an actual product"* — eight links under four headings.
+The same day, mid-session: *"The Design guidelines will require some work, I would like to see
+those as before and after claude artifacts for our most common screens."*
+
+**What the sources say** (read 2026-12-11; captions only — no reel's video or transcript could be
+read, and three "comment for the list" hand-outs are not public):
+
+| Area | Source | What it asks for |
+|---|---|---|
+| Legal | reel `DgyH-vUpukz` (Kocher) | five written things before launch: security rules, login rules, data rules, a threat map, a launch checklist that proves it was built. The question list itself is behind a comment gate. |
+| Legal | reel `DfGYOhIu9Ga` (Brown) | terms that actually cover you (user content, arbitration, data ownership, privacy; not a competitor's template); a read/write load test on the main record; a real security audit; a backup you have restored; a live payment test |
+| Legal | reel `DfqOgGco3yg` (Aroca) | **not readable** — the caption carries no advice; the list is in the video |
+| Security | reel `DfsWbkrB6vN` (Murphy; listed twice) | twenty public attacks; four are named in the caption (a 398M requests-per-second flood, a 52-character-username sign-in bug, a SAML signature bypass, a Unicode-username account takeover); the other sixteen are behind a comment gate |
+| Planning | reel `DgVcQvHhy7Z` (Ta) | a feature map per repo, and a check that drives the app as a user would, so parallel agents' work can be trusted |
+| Planning | reel `Dgvvi5Txj8U` (Heitmann) | install four third-party tool sets for Claude Code (gstack, pstack, mattpocock/skills, an "LLM wiki" pattern) |
+| Design | gist `birep/bb865b27…` "LLM UI Smells" | eight smells — small-caps eyebrows, the build explaining itself in copy, badges for normal states, purple gradients, boxes in boxes, emoji, marketing copy, the "tasteful" over-correction — and a seven-row checklist |
+
+**Where RelayHQ stands** (checked against the tree at `fbc6133`): today it is a static page with no
+server, no sign-in and one browser's `localStorage`, so most of this bites at E18, when data becomes
+shared. E18's research already covers platform sign-in, server-checked roles with a table-driven
+test (U4), an audit table, and an export / restore drill (U7). **Not covered anywhere before today:**
+a threat model; stored HTML (five `dangerouslySetInnerHTML` sinks render an atom's body and slide
+captions unsanitized — harmless in one browser, a stored cross-site-scripting hole the day two
+people share data); dependency and secret scanning; a load test; a spend cap; any legal document;
+and the repo is **public with no license** (`gh repo view`: `visibility: PUBLIC`,
+`licenseInfo: null`), against the global private-remote rule. Planning: the click-path replay
+(`test/nav/`, 1,229 paths, real mouse) is already the "drive it as a user" check; there is no
+feature map, and this file is 1,000+ lines against a 500-line rule. Design: zero emoji and zero
+marketing verbs in the app, but small-caps labels in 21 files, gradients as a token role, a box per
+list row, and badges for normal states ("Active", "Synced", "Published") on every row.
+
+Each item says **when it must be true**: *now* (no dependency), *before UAT* (E18 goes live),
+*before an outside user* (anyone beyond Phil's team), *before a paying customer*. Phil's 12-04
+sequence stands — no E18 build item starts before his UI/UX evaluation; nothing here changes that.
+
+**Security**
+
+- [ ] W19.1 — **Threat model and the three rule sheets** *(before UAT; a document, can be written
+  now)* — **AC:** `docs/security/threat-model.md` for the E18 shape Phil picks — what is worth
+  stealing or breaking, who might, every way in, where trust changes hands — and
+  `docs/security/rules.md` with the security, sign-in and data rules as numbered statements, each
+  naming the test or setting that enforces it or marked "not enforced yet". Includes one row per
+  attack class the Murphy reel names (flood → platform limits, replica cap, spend alert; over-long
+  or hashed identifiers → no hand-rolled password sign-in; SAML → the simulated identity sync is
+  never made real with hand-written signature checking; Unicode look-alike identifiers → emails and
+  usernames normalized before matching), each with RelayHQ's answer and the check that proves it.
+  The sixteen unnamed attacks are added if Phil gets the list.
+- [ ] W19.2 — **Stored HTML is sanitized in one place** *(before UAT; client code, buildable now)* —
+  **AC:** one sanitizer in `src/lib/` with an allow-list of tags and attributes; the five sinks
+  (`Portal.jsx` ×3, `Knowledge.jsx` ×2) and the article editor go through it; `bun test/engines.js`
+  feeds it `<script>`, `onerror=`, `javascript:` links and an `<iframe>` and asserts none survive;
+  smoke fails any `dangerouslySetInnerHTML` outside the one component that wraps it.
+- [ ] W19.3 — **Scanning in CI and on GitHub** *(now)* — **AC:** a dependency audit step in
+  `deploy.yml` that fails on a known-vulnerable package; secret scanning and Dependabot alerts
+  switched on for the repo; `/security-review` run on every E18 pull request and its findings
+  recorded in the worklog; a `SECURITY.md` saying where to report.
+- [ ] W19.4 — **Roles and tenants, checked on the server** *(before UAT — this is E18's U4, extended)*
+  — **AC:** U4's `bun test/server-roles.js` (role × collection × create/update/delete) also covers
+  company × company once multi-company is on, and the deployed probe (U6) sends a forged identity
+  header and is refused — the one thing W18.1 marked "not verified".
+- [ ] W19.5 — **Restore drill, load test, spend cap** *(before UAT; restore is E18's U7)* — **AC:**
+  U7's drill run against the deployed database, not only a local one; a load script that reads and
+  writes tickets at ten times the UAT team's expected rate and reports latency and errors; an Azure
+  budget alert and a replica ceiling, both shown in the worklog.
+
+**Legal** — drafts are mine; none is final until an attorney has read it.
+
+- [ ] W19.6 — **Decide what the repo's visibility should be** *(now — Phil's decision)* — the
+  product's whole source is public and unlicensed. **AC:** his choice in `docs/decisions.md`:
+  make it private (check first what that does to the Pages demo on his GitHub plan), or leave the
+  demo public and start the deployable product in a new private repo.
+- [ ] W19.7 — **Terms, privacy policy, data-processing agreement, sub-processor list** *(before an
+  outside user)* — **AC:** drafts in `docs/legal/` written from RelayHQ's real data flows (W19.1's
+  data rules), covering who owns customer data, what a customer's users may post, liability limits,
+  dispute terms and how data leaves; an attorney's review recorded; **held** — outward-facing.
+- [ ] W19.8 — **The product can do what the documents promise** *(before an outside user)* — **AC:**
+  per-company export, per-company deletion, a retention setting and the audit table are each a
+  tested feature, listed against the clause that depends on it.
+- [ ] W19.9 — **Three things only Phil can settle** *(before a paying customer)* — which legal entity
+  owns and sells RelayHQ now that he has left Wired CIO; whether the name is free to use as a
+  trademark; errors-and-omissions / cyber cover. **AC:** his answers in `docs/decisions.md`.
+- [ ] W19.10 — **A live payment test** *(before a paying customer)* — nothing to test until billing
+  exists; listed so it is not forgotten. **AC:** a real card charged and refunded in production.
+
+**Planning**
+
+- [ ] W19.11 — **A feature map the agents read** *(now)* — **AC:** `docs/feature-map.md`, generated
+  by a script from `src/cards/registry.js`, the module list and `test/nav/` — every module, its
+  records, what each can do, the click paths that prove it; smoke fails when the file is older than
+  its sources; `CLAUDE.md` Memory points at it.
+- [ ] W19.12 — **Roll this file** *(now)* — **AC:** closed epics move to
+  `docs/archive/plan-2026-08-to-11.md` with a pointer; `plan.md` is under 500 lines and still
+  carries every open item and the whole Held section.
+- [ ] W19.13 — **The four tool sets from the Heitmann reel — recommended: install none** *(Phil's
+  decision)* — the repo already has what they sell (plan and journals as memory, gates, the replay,
+  `/code-review`, `/security-review`), and the global rule forbids installing on a recommendation
+  alone. None of the four was inspected. **AC:** his decision in `docs/decisions.md`; if he wants
+  one evaluated, its hooks and servers are listed first and it is vendored at a recorded commit.
+- [ ] W19.14 — **From UAT to a first customer** *(before an outside user)* — **AC:** a dated synthesis
+  in `docs/research/`: sign-up and company provisioning, billing, support and status, monitoring
+  and alerting, what a customer asks for in a security questionnaire — each as a later epic or
+  "not yet", with the reason.
+
+**Design**
+
+- [ ] W19.15 — **Before and after, on the seven most-used screens** *(in progress 2026-12-11)* —
+  branch `design/after` (worktree `relayhq-wt/design-after`, unmerged, a proposal) applies 23
+  numbered changes `D1`–`D23`, one commit each so any can be dropped; real screenshots of the desk,
+  the ticket card, the portal, Users, the person card, Library and the knowledge card are taken
+  from `main` and from the branch with `gen-shots`. **AC:** a private artifact showing each pair
+  with the changes on that screen, each answerable Approve / Change it / Not now with a note
+  (collection `responses`, ids `D1`…`D23`), a section naming where the guideline collides with a
+  standing rule, and the "Your changes" list (collection `changes`). Smoke, engines, build and
+  render-check results on the branch are stated, with every failure named. The full click-path
+  replay is **not** run on a proposal and is owed before any merge.
+- [ ] W19.16 — **Build what he approves; make the adopted rules executable** — **AC:** each approved
+  `D` item is merged as a `W17.10.n` item (this is his UI/UX pass) through every gate including the
+  replay; each rule he adopts from the guideline is a smoke guard, a line on the styleguide's Rules
+  tab and in `docs/playbooks/design-system.md`; the gist is kept at
+  `docs/design/2026-12-11-llm-ui-smells.md` with its address and revision. **Standing rules the
+  guideline does not override without his word:** "the v1 visual language is preserved, not
+  redesigned" (Constraints, above), signature gradients as a token role (`src/ds/tokens.js`), the
+  entity color map (Rule 0), the record card.
+
 ## Held — awaiting Phil's go-ahead
 
 - **The round-three questions artifact** (published 2026-12-07, private; wording by the lead, page
