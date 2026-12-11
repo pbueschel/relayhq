@@ -376,3 +376,22 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   by Opus agents. Tell him before any long Chrome run how long the lid must stay open. E18 waits.
 - **Held/blocked:** the landing pitch is not cleared for sharing; no artifact URL is to be sent
   onward; E18 waits on the UI/UX evaluation and the separate Azure subscription (not TrueVet's).
+
+## 2026-12-11 — Wrap: the docs-only CI run finished green; the live bundle name still matches
+- **Changed:** nothing in the product. This closes the "not verified" line of the entry above.
+  CI run 48629546534 on `76f1f06` completed with build, nav-replay and deploy all `success`
+  (read with `gh run view` on 12-10). The live page serves `assets/index-CfbnzHLM.js`
+  (755,441 bytes, measured from the live URL) and `assets/index-Cor7T41G.css` — the names and
+  size the integrator's local build of `9509f22` produced, unchanged after GitHub rebuilt from
+  the docs-only commit.
+- **Not verified:** the byte-for-byte comparison was not repeated after that redeploy. The local
+  build it was made against lived in the integrate worktree, which is gone. `dist/` in the main
+  checkout is a stale build from 12-07 (`index-BlaLSO8G.js`) and proves nothing about `main` —
+  do not compare against it; have an agent rebuild first.
+- **Next:** Phil's UI/UX list arrives in chat → write each item into `plan.md` as `W17.10.n` with
+  an acceptance check, build with Opus agents (`model: "opus"`, `effort: "medium"`, own
+  worktrees), and tell him before any long Chrome run how long the lid must stay open.
+- **Held/blocked:** unchanged — the landing pitch is not cleared for sharing; no artifact URL is
+  sent onward; E18 waits on the UI/UX evaluation and the separate Azure subscription (not
+  TrueVet's). Local `main` is two docs commits ahead of `origin/main` (`76f1f06`); they ride
+  with the next push rather than spend a 50-minute replay on journal lines.
