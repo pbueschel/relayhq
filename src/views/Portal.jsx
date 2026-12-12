@@ -4021,7 +4021,8 @@ function LeafFooter({ frame, onBack, onClose, backLabel, primary, resolve, onReq
           <Button variant="solid" accent={statusMeta('resolved').hue} icon={ThumbsUp} onClick={resolve.onYes}>
             Yes, all done
           </Button>
-          <Button variant="soft" accent={entityHue('ticket')} icon={ThumbsDown} onClick={resolve.onNo}>
+          {/* D30: one colored action — "Yes, all done"; the other is neutral. */}
+          <Button variant="outline" icon={ThumbsDown} onClick={resolve.onNo}>
             No, I need help
           </Button>
         </div>
@@ -4178,8 +4179,6 @@ function LeafAtomRow({ atom, onOpen }) {
  * who has to sign it off.
  */
 function LeafIntakeRow({ subform, queue, policy, emphasise, onStart }) {
-  const { a } = useTheme();
-  const c = a(entityHue('subform'));
   const fields = (subform.fields || []).length;
   const conditional = (subform.fields || []).filter(f => f.showIf).length;
 
@@ -4197,7 +4196,8 @@ function LeafIntakeRow({ subform, queue, policy, emphasise, onStart }) {
         {policy && <Chip accent={entityHue('approval')} icon={Stamp} title={policy.description}>{policy.name}</Chip>}
         <span>{plural(fields, 'question', 'questions')}{conditional ? ` · ${conditional} conditional` : ''}</span>
       </>}
-      trailing={<span className={cx('text-xs font-medium', c.fg)}>{subform.submitLabel || 'Start'}</span>}
+      /* D30: no "Report the problem" link on the row — the footer button does the
+         same; the row keeps its chevron and still opens the form. */
       onClick={onStart}
     />
   );
@@ -4403,9 +4403,9 @@ function GuideBody({ atom }) {
         <span className={cx('text-sm', t.textMuted)}>
           {plural(slides.length, 'screen', 'screens')}
         </span>
+        {/* D30: a secondary control, so the neutral outline. */}
         <Button
-          variant={asText ? 'solid' : 'soft'}
-          accent={entityHue('guide')}
+          variant="outline"
           size="sm"
           icon={asText ? LayoutGrid : AlignLeft}
           onClick={() => setAsText(v => !v)}
@@ -4870,7 +4870,7 @@ function LeafReceipt({ receipt, queue, approval, directory, onOpen }) {
         {/* The reference was a number to copy down and go looking for. The
             request it names is one press from here — one control, in words. */}
         <p className="mt-3">
-          <Button variant="soft" accent={entityHue('ticket')} size="sm" icon={Inbox} onClick={onOpen}>
+          <Button variant="outline" size="sm" icon={Inbox} onClick={onOpen}>
             Open this request
           </Button>
         </p>
