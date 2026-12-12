@@ -1378,16 +1378,8 @@ function PersonDraft({ external, onClose }) {
       icon={UserPlus}
       title={draft.name || (external ? 'New customer contact' : 'New person')}
       subtitle={external ? 'Customer contact · entered by hand' : 'Staff · entered by hand'}
-      /* D42: D20 for the new-person card — its chips sit in the header. */
-      headerAside={
-        <>
-          <Chip accent="amber" icon={Plus}>Not created yet</Chip>
-          {external
-            ? <Chip accent={CUSTOMER_HUE} icon={Building2}>Customer</Chip>
-            : <Chip accent={STAFF_HUE} icon={User}>Staff</Chip>}
-          <Chip accent="gray" icon={PenLine}>Entered by hand</Chip>
-        </>
-      }
+      /* D42 refined: no chips at all. The subtitle says "Staff · entered by
+         hand"; the title and the footer line say it is not created yet. */
       bodyClassName="p-0"
       footer={
         <CardFooter onClose={onClose}
@@ -1398,8 +1390,10 @@ function PersonDraft({ external, onClose }) {
         </CardFooter>
       }
     >
-      <CardBlock label="Details" note="a name and an email address are all it takes" last>
-        <div className="grid sm:grid-cols-2 gap-3">
+      {/* D42 refined: three across like the person card's Details, two when
+          narrow; no note beside the label — the required marks say it. */}
+      <CardBlock label="Details" last>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-start">
           <Field label="Name" required>
             <Input accent={hue} aria-label="Name" autoFocus value={draft.name} placeholder="e.g. Hana Kobayashi"
               onChange={(e) => set({ name: e.target.value })} />
@@ -1459,11 +1453,7 @@ function PersonDraft({ external, onClose }) {
           <Toggle checked={draft.vip} accent="amber" label="VIP — a business rule can treat their tickets differently"
             onChange={(v) => set({ vip: v })} />
         )}
-        <p className={cx('text-xs', t.textMuted)}>
-          {external
-            ? 'A customer contact can raise requests in the portal and be enrolled in the academy. Their organization decides the plan and the SLA they are under.'
-            : 'A person added here raises requests and can be named as a manager. Somebody the staff directory sends later with the same email takes this record over rather than making a second one.'}
-        </p>
+        {/* D42 refined: no closing paragraph explaining what a person record does. */}
       </CardBlock>
     </Modal>
   );
