@@ -675,7 +675,7 @@
           "kind": "atom",
           "start": "#/portal",
           "path": [
-            "aria:Search help articles",
+            "aria:Search help and services",
             "type:password",
             "Reset your Northwind password"
           ],
@@ -694,7 +694,7 @@
           "kind": "record",
           "start": "#/portal",
           "path": [
-            "aria:Search help articles",
+            "aria:Search help and services",
             "type:vpn",
             "VPN will not connect"
           ],
