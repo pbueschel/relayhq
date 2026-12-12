@@ -554,6 +554,21 @@
      "notes": "W17.10.12.3. MUTATES. Nobody carries it yet, so the line names the rename instead of a count."
     },
     {
+     "id": "configuration.list.department-seeded-free",
+     "name": "The seed's one department made here (Field Services) is not locked: its delete asks to confirm, with nothing carrying it (W17.10.16)",
+     "kind": "action",
+     "start": "#/configuration/users",
+     "path": [
+      "aria:Delete department Field Services"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "Nothing carries it.",
+     "probe": true,
+     "requires": [],
+     "notes": "W17.10.16. Every other seeded department is carried by someone Northwind directory syncs, and is locked."
+    },
+    {
      "id": "configuration.list.job-function-refused",
      "name": "A job function courses are built for is not deleted; the count is given",
      "kind": "action",

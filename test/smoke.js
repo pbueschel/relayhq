@@ -291,6 +291,18 @@ function personMappingTargetOk(state, field, builtIns) {
   return !!def && !def.archived && (state.fieldPlacements || []).some(p => p.fieldId === def.id && p.kind === 'person');
 }
 
+/* W17.10.16 (L3): the demo's department list must show at least one row that can
+ * be renamed and deleted — a department no directory supplies. Every department a
+ * synced person carries is locked, so without one the list is all locks. */
+{
+  const CL = await import('../src/lib/choiceLists.js');
+  const depts = CL.listEntries(seed, 'department');
+  const free = depts.filter(d => !CL.directorySupplying(seed, 'department', d.id));
+  ok('at least one seeded department is not supplied by a directory, so the list has a row that edits',
+    free.length > 0 && free.every(d => !CL.deleteRefusal(seed, 'department', d.id)),
+    `${depts.length} departments, none free: ${depts.map(d => d.name).join(', ')}`);
+}
+
 /* ------------------------------------------------------------------ *
  * GUARD — a person is a record, and a record says where it came from.
  *

@@ -127,6 +127,11 @@ export function buildSeed() {
     /* How long the record of an ended agreement is kept (W17.11), in years; null is
      * forever — Phil's default. An Administrator changes it in Configuration › Assets. */
     endedAgreementRecordYears: null,
+    /* Lists of choices (W17.10.12.3): words added on Configuration and not yet
+     * carried by any record. W17.10.16: one department made here by hand, which
+     * no directory supplies, so the department list shows a row that can be
+     * renamed and deleted beside the ones Northwind directory locks. */
+    lists: { department: ['Field Services'] },
   };
 
   /* EVERY RECORD LANDS IN EXACTLY ONE COMPANY, and this is where that happens.
