@@ -1113,6 +1113,14 @@ Needs something shown to Phil, or an answer, before it can be briefed:
     from code and seed; `test/engines.js` proves a sync change carrying an administrators group
     leaves the role alone, and smoke fails if a provider in the seed carries a role mapping. A
     sync still updates the other fields and still deactivates a person the directory removed.
+    **Built and wrapped 2026-12-12** by `r5-roles` (code `c980df8`, wrap `17144ac`; its entry
+    and eight decisions are on the branch). Gates on `c980df8`, read by the lead from the files:
+    smoke 3043, engines 402, build, render 49, card 27 / 0, width 19, nav users 136/136 and
+    configuration 29/29 — all exit 0, no sleep or display-off. The lead looked at the two
+    "after" pictures: the provider shows one line in place of the mapping; the person card keeps
+    the role dropdown with no origin label. No group list was kept at all. **Not run:** the
+    other click-path maps; `public/shots/` not regenerated (owed at the merge). Goes to Phil as
+    `A7` on the round-six page.
   - [ ] W17.10.16 — **Round five's small follow-ups** *(after W17.10.15, fresh agent, same
     branch)*. **AC:** `E3` — a time entry's edit is one line, with chargeable a switch at the
     right end of it (where chargeable is configured is W20, not here); `K2` — a contact can be
@@ -1378,6 +1386,20 @@ access coming from a directory (`E5`). Nothing in this layer is built before his
 - [ ] W20.4+ — not written until his answers.
 
 ## Held — awaiting Phil's go-ahead
+
+- **The round-six artifact — companies, time and access** (published 2026-12-12 10:55, private,
+  store declared; wording by the lead in `docs/design/2026-12-12-round-six-questions.md`, page
+  built by `review-page6`, its file check and four-view capture read by the lead, one slice
+  looked at): 25 decisions — `C1`–`C5` what a company is, `T1`–`T5` time and money, `A1`–`A8`
+  who may do what (`A7` is W17.10.15 as built, with pictures), `P1`–`P4` what a company has of
+  its own, `O1`–`O3` repairs, what stays out, the order.
+  `https://claude.ai/artifact/JpDg593oKBAQvmUE7s3THF`, slug
+  `90431ff4-3c6a-4ea3-a424-530e3a07bb46`, version `1797094547-0c05`, 5 files. Collections
+  `responses` (those 25 ids) and `changes`. The page agent corrected one of the lead's facts
+  (`P3`: a contact does see the company's assets, as choices when raising a request); the lead
+  corrected two sentences (`C2`, `A7`). **Not checked:** nobody has opened it on claude.ai; the
+  `A7` pictures are light-theme only. **Not to be sent onward. Unblocks:** his answers, from
+  which W20.4+ and W17.10.17's acceptance criteria are written.
 
 - **The round-three design artifact — his round-two answers, built** (published 2026-12-11
   22:52, private, store declared; wording and pictures read by the lead): seven items on

@@ -54,8 +54,9 @@ checks who changes it. For estate the same cell is read the opposite way round (
 may see). And it only gates our own desk.
 
 **Elsewhere.** The tools read scope access the other way: which of the firm's technicians may see
-which clients (HaloPSA, Atera and SuperOps by groups; second-hand for the first two). None read
-has a grid the client fills in to limit the firm.
+which clients. HaloPSA and Atera limit a technician to named clients (both second-hand); SuperOps
+does it through technician groups. None of the tools read has a grid the client fills in to limit
+the firm.
 
 **Recommendation.** Retire the grid. Two simpler things replace what it was reaching for: an
 agent can be limited to named companies (A4), and a company's own people see a defined part of
@@ -287,7 +288,7 @@ directory removed. An Administrator changes a role on the person card; that chan
 
 **Elsewhere.** Okta and Microsoft apply the same rule to their own administrator roles, and the
 attack you described is a catalogued technique (MITRE ATT&CK T1098). The cost: "roles from
-directory groups" is a line on some enterprise checklists, and Zendesk, Atlassian and ServiceNow
+directory groups" is a line on some enterprise checklists (second-hand), and Zendesk, Atlassian and ServiceNow
 offer it. Creating, updating and deactivating people from the directory, which stays, is the
 minimum those checklists ask.
 
@@ -344,7 +345,7 @@ offers differ.
 ### P3 — What a company's own people see
 
 **Today.** Every contact of a company sees every request from that company, not only their own.
-None of them sees the company's agreement, hours, assets we manage or proposals. Proposals are
+None of them sees the company's agreement, hours or proposals; the assets we manage for it appear only as choices when they raise a request. Proposals are
 "accepted" by us on the client's behalf.
 
 **Recommendation.** Two kinds of contact. A **contact** sees their own requests. A **company
