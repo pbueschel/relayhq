@@ -810,7 +810,8 @@ function PersonRecord({ id, onClose }) {
           ? <Chip accent={CUSTOMER_HUE} icon={Building2}>Customer</Chip>
           : <Chip accent={STAFF_HUE} icon={User}>Staff</Chip>}
         <StatusControl person={person} provider={managerOfField(db, person, 'status')} />
-        <SourceChip person={person} db={db} long />
+        {/* D19: no "Synced · <directory>" chip; Identity source below says it. */}
+        {sourceOf(person) !== 'idp' && <SourceChip person={person} db={db} long />}
         {!external && <Chip accent="gray" icon={KeyRound}>{ROLE_LABEL[person.role] || ROLE_LABEL.employee}</Chip>}
         {external && person.vip && <Chip accent="amber" icon={Star}>VIP</Chip>}
         {person.id === db.currentUser?.id && <Chip accent="blue" icon={UserCheck}>This is you</Chip>}
@@ -897,13 +898,10 @@ function StatusStory({ person, db }) {
 function StatusControl({ person, provider }) {
   const [open, setOpen] = useState(false);
   const status = statusOf(person);
+  /* D19: a provider-owned status shows only when it is not the normal one,
+   * and without the "Status set by" chip — Identity source below says who owns it. */
   if (provider) {
-    return (
-      <>
-        <StatusChip status={status} />
-        <Chip accent={IDP_HUE} icon={Lock} title={`${provider.name} decides who is active`}>Status set by {provider.name}</Chip>
-      </>
-    );
+    return status === 'active' ? null : <StatusChip status={status} />;
   }
   return (
     <div className="relative">
