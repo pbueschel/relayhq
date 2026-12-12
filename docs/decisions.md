@@ -387,3 +387,33 @@ may want differently are also listed as questions in `plan.md` (E17, "Open quest
   that the gate came from more than one run.
 - **Worktrees:** Phil's go-ahead of 12-10 covers the six `r3b/*` worktrees, their branches and
   `r3/integrate`. `r3/spelling` is not covered — deleting it needs a force — and stays.
+
+## 2026-12-11 — portal-home: choices in W17.10.3 / W17.10.10 the briefs left open
+
+- **Who may change a portal's home page look: an Administrator or the portal's owner.** The portal
+  card had no edit permission before this. Everyone else sees the values as read-only text.
+  **Rejected:** Administrator only, which would stop an owner styling their own portal; no gate at
+  all, which the brief ruled out.
+- **The Color wash is a new generated accent role, `wash`** (light `-200/60`, dark `-500/30`).
+  `soft` (`-50`) was too faint to read as a background, and full `-200` was louder than the default
+  wash. **Rejected:** opacity classes in the view (a view must not build colour), and `softStrong`
+  (still faint in light).
+- **The logo is stored as PNG, not JPEG.** The brief said "same pipeline", but a JPEG loses
+  transparency and the brief also wants the brand color behind a transparent logo.
+- **The size limits are measured on the stored data URL**, not the decoded bytes. The data URL is
+  what localStorage holds and what can be refused.
+- **A refused media write never reaches the in-memory state.** The new `patchInDurably` writes to
+  localStorage first and applies the patch only on success. **Rejected:** changing `persist()` for
+  every write, a behaviour change the brief did not ask for.
+- **The Configuration header clipping at 1100 px is not fixed here.** Base `be76a91` clips the same
+  way on Configuration › Library; the menu row scrolls. Picture:
+  `scratchpad/portal-home/shots/base-be76a91-cfg-library-light.png`.
+- **Picture chosen with nothing uploaded draws the default wash**, labelled "Picture not uploaded —
+  default wash". The upload control is shown at once.
+- **W17.10.11 (proposal, `w17/admin-nav`):**
+  - The main sidebar's Configuration entry opens Portals, the first row of its menu. A bare
+    `#/configuration` still lands on My Workspace's cards, because `test/record-rule.js` and the
+    configuration map's landing path depend on that.
+  - "Back" shows the main menu without leaving the page.
+  - Administration's rows are "Internal people / External people / Identity sync", so the existing
+    click paths ("Internal", "External") still find them.
