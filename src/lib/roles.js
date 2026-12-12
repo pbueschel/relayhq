@@ -4,7 +4,8 @@
  * A role is already a field on every staff person: `role` on each `directory`
  * row and on `currentUser`, one of `PERSON_ROLES` (`src/store/seed/identity.js`):
  * 'admin' | 'agent' | 'manager' | 'employee'. Users shows 'admin' as
- * "Administrator", an identity provider's group mapping assigns it, and the
+ * "Administrator", only an Administrator assigns it on the person card (a
+ * directory never sets a role, W17.10.15), and the
  * approval engine already reads `role` for "anyone with role …" steps. So
  * Administrator is not a new idea here — it is `role === 'admin'`, and this
  * file only gives that comparison one name. Contacts (customers) carry no
