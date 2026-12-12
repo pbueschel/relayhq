@@ -3104,23 +3104,15 @@ function PortalHero({
 }) {
   const { t, dark } = useTheme();
   const services = door.scope !== 'help';
-  const Brand = services ? Store : external ? Building2 : Users;
-  const eyebrow = services
-    ? `${orgName} service catalog`
-    : external ? `${orgName} support` : `${orgName} help center`;
   const headline = services ? door.headline : (form.headline || form.name || door.headline);
   const sub = services ? null : (form.subhead || form.description || null);
 
   return (
     <section className="relative">
       <div className={cx('relative text-center', WIDE, 'pt-10 pb-10 sm:pt-12 sm:pb-12')}>
-        <span className={cx('inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] font-semibold uppercase tracking-[0.14em]',
-          tint('catalog', dark), t.text)}>
-          <Brand size={ICON.sm} />
-          {eyebrow}
-        </span>
-
-        <h1 className={cx('mt-4 text-4xl sm:text-5xl font-semibold tracking-tight text-balance', t.text)}>
+        {/* D15: no pill naming the help center above the headline — the
+            portal header already carries the company and the portal's name. */}
+        <h1 className={cx('text-4xl sm:text-5xl font-semibold tracking-tight text-balance', t.text)}>
           {headline}
         </h1>
 
