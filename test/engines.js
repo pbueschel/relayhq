@@ -947,6 +947,38 @@ const T0 = '2026-08-16T09:00:00.000Z';
     STATUS.skipped_some);
 }
 
+/* ================================================================== *
+ * A portal's uploaded picture and logo (W17.10.10). The browser half —
+ * decoding and drawing on a canvas — cannot run here; these are the decisions
+ * it makes, which are pure: which files, what size, and whether it fits.
+ * ================================================================== */
+{
+  const IMG = await import('../src/lib/imageUpload.js');
+  const { picture, logo } = IMG.IMAGE_KINDS;
+  ok('a picture wider than 1920 px is scaled to 1920 wide, aspect kept',
+    JSON.stringify(IMG.fitWithin(4000, 3000, picture.maxWidth, picture.maxHeight)) === JSON.stringify({ width: 1920, height: 1440 }));
+  ok('a picture already narrower than 1920 px is never scaled up',
+    JSON.stringify(IMG.fitWithin(800, 600, picture.maxWidth, picture.maxHeight)) === JSON.stringify({ width: 800, height: 600 }));
+  ok('a logo fits inside 256 × 256 whichever side is longer',
+    JSON.stringify(IMG.fitWithin(1000, 400, logo.maxWidth, logo.maxHeight)) === JSON.stringify({ width: 256, height: 102 })
+    && JSON.stringify(IMG.fitWithin(300, 900, logo.maxWidth, logo.maxHeight)) === JSON.stringify({ width: 85, height: 256 }));
+  ok('a zero-size image yields zero, not NaN', JSON.stringify(IMG.fitWithin(0, 10, 100)) === JSON.stringify({ width: 0, height: 0 }));
+  ok('a picture is JPEG at 0.8, a logo PNG (so transparency survives)',
+    picture.type === 'image/jpeg' && picture.quality === 0.8 && logo.type === 'image/png');
+  const big = 'data:image/jpeg;base64,' + 'A'.repeat(400 * 1024);
+  const fits = 'data:image/jpeg;base64,' + 'A'.repeat(300 * 1024);
+  ok('a picture over ~400 KB after encoding is refused with a sentence that says the limit',
+    /400 KB/.test(IMG.sizeProblem(big, 'picture') || '') && IMG.sizeProblem(fits, 'picture') === null);
+  ok('a logo over ~60 KB is refused; a small one is kept',
+    /60 KB/.test(IMG.sizeProblem('data:image/png;base64,' + 'A'.repeat(61 * 1024), 'logo') || '')
+    && IMG.sizeProblem('data:image/png;base64,' + 'A'.repeat(10 * 1024), 'logo') === null);
+  ok('PNG, JPEG and WebP are accepted; a GIF or a PDF is refused in words',
+    ['image/png', 'image/jpeg', 'image/webp'].every(type => IMG.typeProblem({ type }) === null)
+    && /PNG, JPEG or WebP/.test(IMG.typeProblem({ type: 'image/gif' }) || '')
+    && /PNG, JPEG or WebP/.test(IMG.typeProblem({ type: 'application/pdf' }) || '')
+    && IMG.typeProblem(null) === 'No file was chosen.');
+}
+
 /* ================================================================== */
 
 if (failures.length) {

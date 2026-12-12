@@ -1090,6 +1090,23 @@
      "probe": true
     },
     {
+     "id": "forms.edit.portal-form.home-background",
+     "name": "Portal: change the home page background to Plain and see it on the card",
+     "kind": "edit",
+     "start": "#/library/forms?card=portalform:form-employee-help",
+     "path": [
+      "aria:Background: Default wash",
+      "Plain"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Home page",
+     "expect_card_text": "Plain · Default color · supporting line hidden",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const f = (st.forms || []).find(x => x.id === 'form-employee-help') || {}; return { homeBackground: f.homeBackground || null, brandHue: f.brandHue || null, showSubhead: f.showSubhead || false, preview: (document.querySelector('[data-relayhq-look]') || {}).dataset?.relayhqLook || null }; })()",
+     "probe": true,
+     "notes": "W17.10.3. MUTATES. The Background pill opens its tiles; Plain saves at once. The block's note restates the look, and eval reads the stored field and the preview's data-relayhq-look (plain)."
+    },
+    {
      "id": "forms.action.portal-form.unpublish",
      "name": "Publish / unpublish a portal",
      "kind": "action",

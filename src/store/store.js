@@ -184,6 +184,40 @@ export function patchIn(key, id, patch) {
     list.map(r => r.id === id ? { ...r, ...(typeof patch === 'function' ? patch(r) : patch) } : r));
 }
 
+/**
+ * A patch that is kept only if it can be STORED (W17.10.10 — a portal's picture and logo).
+ *
+ * `persist()` above writes later and swallows a refused write, so an ordinary
+ * patch always looks saved. A data-URL picture is exactly the write localStorage
+ * may refuse, so this path writes synchronously FIRST, and only applies the patch
+ * to the in-memory state when the write landed. On a refusal nothing changes —
+ * the record stays as it was — and the caller gets a sentence to show.
+ * Every other write keeps its old behaviour.
+ *
+ * @returns {{ ok: true } | { ok: false, why: string }}
+ */
+export function patchInDurably(key, id, patch) {
+  const prev = state[key] || [];
+  const nextList = prev.map(r => (r.id === id ? { ...r, ...(typeof patch === 'function' ? patch(r) : patch) } : r));
+  const next = { ...state, [key]: nextList };
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: SCHEMA_VERSION, state: next }));
+  } catch (e) {
+    const quota = e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014);
+    return {
+      ok: false,
+      why: quota
+        ? 'It was not saved: it is too large for this browser\'s storage. Remove another picture or try a smaller one.'
+        : 'It was not saved: this browser is not letting the app store anything.',
+    };
+  }
+  /* The write landed with `next` in it; a pending delayed write would only repeat it. */
+  if (persistTimer) { clearTimeout(persistTimer); persistTimer = null; }
+  state = next;
+  emit();
+  return { ok: true };
+}
+
 export function removeFrom(key, id) {
   setCollection(key, (list = []) => list.filter(r => r.id !== id));
 }

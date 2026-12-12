@@ -36,6 +36,9 @@ const role = (h) => ({
   ring:      { light: `focus:border-${h}-500`, dark: `focus:border-${h}-500` },
   // Left rail accent bar used on dense list rows.
   rail:      { light: `bg-${h}-400`,    dark: `bg-${h}-500/60` },
+  // A page-wide wash behind a hero, faded out by a mask (W17.10.3, a portal's Color wash).
+  // As strong at its top as the default purple-to-amber wash; text sits on it at full contrast.
+  wash:      { light: `bg-${h}-200/60`, dark: `bg-${h}-500/30` },
 });
 
 const lines = [];

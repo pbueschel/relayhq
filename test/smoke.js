@@ -2983,6 +2983,32 @@ ok('the push-down writers never write to knowledge or subforms',
   const sectionIdsUnique = Object.values(MODULE_SECTIONS).flatMap(byKind => Object.entries(byKind))
     .filter(([, secs]) => new Set(secs.map(s => s.id)).size !== secs.length).map(([k]) => k);
   ok('section ids are unique within each card', sectionIdsUnique.length === 0, sectionIdsUnique.join(', '));
+
+  /* W17.10.3 — a portal's home page look: the three fields hold only the values
+   * src/lib/portalLook.js allows, and the card declares the section that edits them. */
+  const LOOK = await import('../src/lib/portalLook.js');
+  const backgrounds = LOOK.HOME_BACKGROUNDS.map(b => b.value);
+  const badBackground = (seed.forms || []).filter(f => f.homeBackground != null && !backgrounds.includes(f.homeBackground));
+  ok('every portal homeBackground is wash, plain or tint', badBackground.length === 0, badBackground.map(f => f.id).join(', '));
+  const badHue = (seed.forms || []).filter(f => f.brandHue != null && !LOOK.PORTAL_HUES.includes(f.brandHue));
+  ok('every portal brandHue is in the eight-hue palette', badHue.length === 0, badHue.map(f => f.id).join(', '));
+  ok('the portal palette is eight hues the accent map defines',
+    LOOK.PORTAL_HUES.length === 8 && LOOK.PORTAL_HUES.every(h => ACCENT_HUES.includes(h)));
+  const badSubhead = (seed.forms || []).filter(f => f.showSubhead != null && typeof f.showSubhead !== 'boolean');
+  ok('every portal showSubhead, when set, is true or false', badSubhead.length === 0, badSubhead.map(f => f.id).join(', '));
+  ok('the portal card declares its Home page section (home-page)', sectionsOf('portalform').some(s => s.id === 'home-page'));
+
+  /* W17.10.10 — pictures and logos are uploaded, never seeded: a data URL in the seed
+   * would ship megabytes to every visitor and fill localStorage on first save. */
+  const seedDataUrls = Object.entries(seed).filter(([, v]) => /data:[a-z]+\/[a-z0-9.+-]+;base64,/i.test(JSON.stringify(v) || '')).map(([k]) => k);
+  ok('no seed collection carries a data URL', seedDataUrls.length === 0, seedDataUrls.join(', '));
+  ok('homeBackground allows image (Picture)', backgrounds.includes('image'));
+  ok('a portal set to image with no picture falls back to the default wash',
+    LOOK.portalLook({ homeBackground: 'image' }).background === 'wash'
+    && LOOK.portalLook({ homeBackground: 'image', homeImage: '' }).background === 'wash'
+    && LOOK.portalLook({ homeBackground: 'image', homeImage: 'data:image/jpeg;base64,AAAA' }).background === 'image');
+  ok('a logo is read from brandLogo, and only when it is set',
+    LOOK.portalLook({ brandLogo: 'data:image/png;base64,AAAA' }).logo === 'data:image/png;base64,AAAA' && LOOK.portalLook({}).logo === null);
   const keys = new Set(defs.map(d => d.key));
   const strayValues = ['tickets', 'changes', 'assets', 'contracts', 'tasks', 'directory', 'contacts', 'organizations']
     .flatMap(c => (seed[c] || []).filter(r => r.custom && Object.keys(r.custom).some(k => !keys.has(k))).map(r => r.id));
