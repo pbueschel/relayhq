@@ -825,8 +825,9 @@ function ArticleBlock({ atom, startEditing }) {
   const [editing, setEditing] = useState(!!startEditing);
 
   return (
+    /* D23: no "Article" label over the body — the card's header already says
+     * it is an article. The Edit article button stays where it was. */
     <CardBlock
-      label="Article"
       action={
         <Button size="sm" variant={editing ? 'soft' : 'outline'} accent="blue" icon={editing ? Check : Pencil} onClick={() => setEditing(e => !e)}>
           {editing ? 'Done' : 'Edit article'}

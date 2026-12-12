@@ -42,9 +42,11 @@ export function CardBlock({ label, note, action, children, className }) {
   return (
     <div className={cx('px-5 py-4 border-b last:border-b-0 space-y-3', t.border, className)}>
       <div className="flex items-center gap-2 min-h-[28px]">
-        <GroupLabel className="flex-shrink-0">{label}</GroupLabel>
+        {label && <GroupLabel className="flex-shrink-0">{label}</GroupLabel>}
         {note && <span className={cx('text-xs truncate', t.textMuted)}>{note}</span>}
-        <Divider className="flex-1 min-w-4" />
+        {/* A block with no label (D23: the article body) keeps its action at the
+            right without a rule leading to it. */}
+        {label || note ? <Divider className="flex-1 min-w-4" /> : <span className="flex-1" />}
         {action}
       </div>
       {children}
