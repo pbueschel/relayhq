@@ -4719,7 +4719,8 @@ function UnitFields({ asset, estate, children }) {
         hint={asset.eol ? 'Set on this unit' : model?.eol ? `Empty uses the model’s, ${fmtDate(model.eol)}` : null}
         onCommit={(v) => patch({ eol: v })} />
       <ValueField label="Managed by" accent="cyan" value={asset.managedById || null}
-        items={peopleItems(directory, [asset.managedById], model?.managedById ? 'Use the model’s' : 'Nobody')}
+        items={peopleItems(directory, [asset.managedById],
+          model?.managedById ? `${personName(directory, model.managedById)}, from the model` : 'Nobody')}
         onPick={(v) => patch({ managedById: v })} />
       <ValueField label="Contract" accent="cyan" value={asset.contractId || null} items={contractItems(contracts)}
         onPick={(v) => setCover(asset, v)} />
