@@ -367,9 +367,13 @@ export function ListRow({
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
       onKeyDown={onClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(e); } } : undefined}
+      /* D3: a row is a row, not a box. No border of its own, no rounding, and
+       * no gap from the list's rowGap (`my-0!` beats the container's space-y);
+       * one hairline under each row instead. The kind rail stays. */
       className={cx(
-        'group flex items-center gap-3 rounded-lg border transition-colors', DENSITY.rowPad,
-        selected ? cx(c.soft, c.borderStrong) : cx(t.bgCard, alert ? 'border-red-400' : t.borderLight, t.bgHover),
+        'group flex items-center gap-3 border-b last:border-b-0 my-0! transition-colors', DENSITY.rowPad,
+        alert ? 'border-red-400' : t.borderLight,
+        selected ? c.soft : t.bgHover,
         onClick && 'cursor-pointer',
         className,
       )}
