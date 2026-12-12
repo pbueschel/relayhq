@@ -1358,7 +1358,10 @@ sequence stands — no E18 build item starts before his UI/UX evaluation; nothin
 
 Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md` of that day).
 
-- [ ] W21.1 — **Integrate and push what is approved** — one Opus integrator. **AC:**
+- [x] W21.1 — **Integrate and push what is approved** *(LIVE 2026-12-12: CI run 49016911151 on
+  `1762b25` succeeded at 14:25 — `nav-replay`, `build`, `deploy` all green; the live page serves
+  `index-DNcQ-K5N.js` / `index-O_IBIIzI.css`, the same names as the local build of `1762b25`.
+  Nobody has looked at the live product by eye.)* — one Opus integrator. **AC:**
   `w17/integrate` cut from `main`; merged in this order: `design/after`, `w17/portal-home`
   (wrap `532d6aa`), `w17/crud` (W17.10.16's wrap), `w17/dark-theme` (`7baf063`),
   `docs/mc-audit`, `docs/msp-research`; saved demo data from before the merge cannot break the
