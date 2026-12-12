@@ -63,7 +63,7 @@ export const EXTRA_PROBES = {
   'rules:policy':         { list: '#/rules',               path: ['Approval policies', 'Spend over $500'] },
   'rules:sla':            { list: '#/rules',               path: ['SLA', 'Enterprise — 24×7'] },
   'automations:run':      { list: '#/automations',         path: ['TKT-4805 created'] },
-  'portal:request':       { list: '#/portal',              path: ['My requests', 'Cannot sign in to the reporting console'] },
+  'portal:request':       { list: '#/portal',              path: ['Cannot sign in to the reporting console'] },   // P3: requests are listed on the home page; no tab
   'portal:course':        { list: '#/portal',              path: ['Academy', 'Change management at Northwind'] },
   'configuration:field':  { list: '#/configuration/assets', path: ['Business criticality'] },
   /* W17.10.12: Assets › Models is a list; a model opens as its card. */
