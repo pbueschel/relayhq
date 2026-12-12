@@ -387,3 +387,17 @@ may want differently are also listed as questions in `plan.md` (E17, "Open quest
   that the gate came from more than one run.
 - **Worktrees:** Phil's go-ahead of 12-10 covers the six `r3b/*` worktrees, their branches and
   `r3/integrate`. `r3/spelling` is not covered — deleting it needs a force — and stays.
+
+## 2026-12-11 — D32 in both portals: what counts as a "list row", and the request-form rows that keep their approval chip
+
+- **One rule for both portals, no flag.** With D32 applied to the customer support portal too, the
+  employee and customer portals behave identically on list rows, so the `PortalExternal` context is
+  removed rather than left carrying `false` everywhere. A topic card's own turnaround line goes in
+  the customer portal as it had in the employee portal.
+- **The request-form rows inside a topic card keep their approval chip and queue chip, in both
+  portals.** They are the forms a person raises the request with — the place D32 keeps the approval
+  — and the employee-portal change (`1deb9ca`) did not touch them. **Rejected:** stripping them too,
+  which would hide the approval until after the form is opened, against the brief's "the place where
+  a person actually raises the request keeps the price and approval". Phil may rule otherwise.
+- **The service card (`LeafServiceItem`) and the receipt keep Cost, Delivery and Approval
+  unchanged** — the one place the price shows, before the form.

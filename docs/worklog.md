@@ -395,3 +395,82 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   sent onward; E18 waits on the UI/UX evaluation and the separate Azure subscription (not
   TrueVet's). Local `main` is two docs commits ahead of `origin/main` (`76f1f06`); they ride
   with the next push rather than spend a 50-minute replay on journal lines.
+
+## 2026-12-11 — round3-finish, W17.10.6–9: Phil's round-two answers built on `design/after`, D32 reaches the customer support portal, the third review page
+- **Changed:** branch `design/after`, eight commits from `b18a5ce` by the earlier `design-after`
+  agent (relayed from their commit messages, not re-verified line by line), then one by this agent,
+  then this wrap.
+  - `e58d6fc` D34 reverted — per the commit, the blue routing box on a request form is back, as on
+    `main`, test repoints included ("This goes to …").
+  - `1deb9ca` D32 extended — per the commit, in the employee portal a category's service rows, Get
+    Help topic rows and the topic card's turnaround line drop price, lead time, approval and
+    turnaround; the request form keeps price and approval.
+  - `79363b9` D36 extended — per the commit, an opened request is condensed to one line under the
+    title: key · real raised date and time · relative update.
+  - `cc4cd2e` D39 changed — per the commit, the reader drops the summary line, read time/updated and
+    Read as text; the helpful count moves to the footer; slide placeholders regenerated 16:10 and
+    the frame takes that shape.
+  - `8d94422` P1 — per the commit, every portal pop-up card has Back top-left and close top-right;
+    the footer loses Back / Back to browse; an empty footer is not drawn.
+  - `a360b0b` P2 — per the commit, portal cards hug their content (`useCardHeight`, 18rem minimum,
+    the window as maximum) and animate height over 240ms, none under reduced motion.
+  - `f2c015b` and `07971c7` P3 — per the commits, the portal is one page in both portals: the bar
+    keeps Get Help and Academy; requests and approvals are home-page sections with "Closed · N" /
+    "Decided by you · N" expanding in place; the home search covers services; old tab addresses land
+    on the home page.
+  - `9b620ae` D32 extended (this agent) — the customer support portal's list rows carry no price
+    either: no "$…" or "No charge" on the home page's Service Catalog door rows, no price,
+    recurrence, "Available in N days" or approval on a category's service rows, no turnaround on Get
+    Help topic rows or the topic card. The service's own card still names Cost, Delivery and Approval
+    before the form, and the receipt still names the price. With no difference left between the
+    portals, the `PortalExternal` context from `1deb9ca` is removed (`src/views/Portal.jsx`).
+  - This wrap adds `docs/design/review-pages/round-1.html`, `round-2.html`, `round-3.html` — the
+    three review pages' HTML (no pictures), copied from the scratch builds.
+- **W17.10.9 (catalog text) — verified in the running app, nothing built.** A scratch script
+  (`round3-finish/p4-check.js`, run under `chrome-lock`, light and dark, 10 of 10 passed, exit 0,
+  output `round3-finish/p4-check2.txt`) typed a new text into each field below through the real
+  control, saved it the way the screen saves, then loaded the portal fresh at the place that prints
+  it and found the new text:
+
+  | Text the portal prints | Where it is edited | Portal address checked |
+  |---|---|---|
+  | Get Help category description (`cat-p-netsec`) | Products & Services › the category's card › Description (click to edit, ✓ to save) | `#/portal/help?node=cat-p-netsec` |
+  | Subcategory description (`cat-s-peripherals`) | the subcategory's card, same field | `?node=cat-s-peripherals` |
+  | Topic (item) description (`cat-i-cannot-sign-in`) | the item's card, same field | `?node=cat-i-cannot-sign-in` |
+  | Service category description (`svc-cat-hardware`) | Products & Services › Services › Categories › the row's Edit dialog › Description › Save category | `?cat=svc-cat-hardware` |
+  | Service short and full description (`svc-headset`) | the service's card › Edit details › Short description / Full description | the category row, and `?svc=svc-headset` |
+
+  The first try (`p4-check.txt`, exit 1) failed only on the service category, because the script
+  opened the Services list rather than its Categories view; corrected and rerun. The tree's detail
+  pane, which the page also names, was not exercised — only the card.
+- **Gates** on `9b620ae` (files in `/private/tmp/claude-501/s/096756303256/scratchpad/round3-finish/`,
+  sha in `gates7-sha.txt`): smoke 3019 passed, exit 0 (`gate7-smoke.txt`); engines 280, exit 0
+  (`gate7-engines.txt`); build clean, exit 0 (`gate7-build.txt`); render-check 49 routes, exit 0
+  (`gate7-render.txt`); card-check 26 passed 0 owed, exit 0 (`gate7-card.txt`); width-check 19
+  routes, 2 pop-ups inside at 1024px, exit 0 (`gate7-width.txt`); portal-addresses 76, exit 0
+  (`gate7-portal-addresses.txt`); `bun test/nav-check.js portal` 88 of 88, exit 0
+  (`gate7-nav-portal.txt`). Every Chrome run reported no sleep and no display-off. Same numbers as
+  on `07971c7`.
+- **Page:** `design-after/page3/index.html` rebuilt with `tools/build-page3.py`: D32's text now
+  says both portals drop prices from list rows and where the price still shows; the customer home
+  pictures (`s3-home`) retaken; an after-only picture of the customer service card with its price
+  (`s3-service`) and of the P4 edit field (`p4-edit`) added; the P4 table names Categories and Edit
+  details; the checks section names `9b620ae`. "Your changes" and both stores untouched (diffed).
+  `round3-finish/page-check.js`: 44 pictures referenced, 44 present and non-empty; items P3, P1,
+  P2, D32, D39, D36, P4 (exit 0, `page-check.txt`). Not opened in a browser.
+- **Not verified:** the full `nav-check` across every map (only the portal map ran) — owed before
+  merge. No merge with `main` or the other proposal branches was tried. The customer portal's sole
+  service category has no category card of its own (`?cat=svc-cat-customer` opens nothing, by
+  design — its services are the home door's rows), so the "category rows" picture is the home page.
+  P2's animation was not looked at. The earlier agent's commits are relayed, not re-verified.
+- **Tests changed:** none by this agent — no smoke guard, render-check, card-check,
+  portal-addresses expectation or `test/nav/portal.json` path asserted a customer row's price. The
+  earlier agent's test changes are listed in the bodies of `e58d6fc`, `cc4cd2e`, `f2c015b` and
+  `07971c7` (14 portal paths rewritten to the one page, 2 search paths retargeted, one path —
+  `portal.facet.guide-read-as-text` — removed with Read as text, address checks repointed, the
+  record-rule portal probe opened from the home page).
+- **Next:** the lead reads `round3-finish/` gate files and publishes page 3. Merging `design/after`
+  needs the full `nav-check` on the merged tree. W17.10.9's AC says "on that thing's card": a
+  service category is edited in an Edit dialog from its list row, not a record card — Phil's call
+  whether that satisfies it.
+- **Held/blocked:** the review page is not published (the lead does that).

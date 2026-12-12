@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RelayHQ — design, round three: your answers, built</title>
+<meta name="claude:search" content="A review page of before and after screenshots for the third round of design changes on a service desk app's help portal: one page instead of four tabs, compact pop-up cards, plainer readers and requests. Each of 7 changes can be approved, changed or dropped, with a note. Plain white page with paired pictures, a light and dark switch, and a free-text list of further changes.">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#111315);--sunk:light-dark(#f4f4f3,#1a1c1f);--line:light-dark(#e2e2df,#2a2d31);--line2:light-dark(#cfcfcb,#3a3e43);
+  --ink:light-dark(#16181d,#f1f1ef);--ink2:light-dark(#4b4f57,#c3c5c9);--ink3:light-dark(#6b7078,#9a9ea5);
+  --acc:light-dark(#0f766e,#2dd4bf);--on-acc:light-dark(#ffffff,#06201d);
+  --ok:light-dark(#047857,#34d399);--ok-soft:light-dark(#e7f6ef,#0f2a22);
+  --warn:light-dark(#b45309,#fbbf24);--warn-soft:light-dark(#fdf3e1,#2e230c);
+  --bad:light-dark(#b91c1c,#f87171);--bad-soft:light-dark(#fdecec,#2f1414);
+  --hold:light-dark(#57534e,#a8a29e);--hold-soft:light-dark(#efedeb,#26221f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+img{max-width:100%;display:block}
+h1,h2,h3{margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,4.4vw,44px);line-height:1.08;letter-spacing:-.02em;font-weight:700}
+h2{font-size:clamp(22px,2.6vw,28px);line-height:1.15;letter-spacing:-.01em;font-weight:650}
+h3{font-size:17px;line-height:1.3;font-weight:600}
+p{margin:0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,4vw)}
+
+.bar{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding-block:8px}
+.bar .name{font-weight:650;white-space:nowrap}
+.bar nav{display:flex;gap:2px;overflow-x:auto;order:3;flex:1 1 100%}
+.bar nav a{flex:none;color:var(--ink2);text-decoration:none;font-size:14px;padding:6px 9px;border-radius:7px;white-space:nowrap}
+.bar nav a:hover{background:var(--sunk);color:var(--ink)}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-left:auto}
+.count{font-size:14px;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:9px;overflow:hidden}
+.seg button{font:inherit;font-size:14px;border:0;background:var(--bg);color:var(--ink2);padding:7px 12px;min-height:36px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.btn{font:inherit;font-size:14px;font-weight:500;color:var(--ink);background:var(--bg);border:1px solid var(--line2);border-radius:9px;padding:7px 12px;min-height:36px;cursor:pointer}
+.btn:hover{background:var(--sunk)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:600}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn:disabled{opacity:.55;cursor:default}
+
+.intro{padding-block:36px 8px;display:grid;gap:14px;max-width:76ch}
+.intro p{color:var(--ink2);font-size:17px}
+.notice{display:none;background:var(--warn-soft);color:var(--ink);border-radius:10px;padding:11px 14px;font-size:15px;max-width:76ch}
+.notice.on{display:block}
+
+section{padding-block:36px 8px;border-top:1px solid var(--line);margin-top:28px;display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+section > p.sub{color:var(--ink2);max-width:76ch}
+
+.pair{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+figure{margin:0;display:grid;gap:6px}
+figcaption{font-size:14px;font-weight:600;color:var(--ink2)}
+.shot-title{font-size:16px;font-weight:600;margin-top:6px}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}.tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}.tbl th{font-weight:600;color:var(--ink2)}
+.pair.solo{grid-template-columns:minmax(0,1fr);max-width:760px}
+.grid2{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+figure a{display:block;border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:zoom-in;background:var(--sunk)}
+figure img{width:100%;height:auto;aspect-ratio:1100/739}
+
+.also{font-size:15px;color:var(--ink2)}
+.items{display:grid;grid-template-columns:minmax(0,1fr)}
+.item{padding-block:18px;border-top:1px solid var(--line);display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.item header{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.rid{font-weight:700;color:var(--acc);font-variant-numeric:tabular-nums;flex:none}
+.item h3{flex:1 1 280px}
+.item p{color:var(--ink2);max-width:78ch}
+.item p b{color:var(--ink);font-weight:600}
+
+.respond{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;align-items:start;margin-top:4px}
+.choices{display:flex;gap:6px;flex-wrap:wrap}
+.ch{font:inherit;font-size:14px;font-weight:600;border-radius:9px;padding:8px 13px;min-height:40px;cursor:pointer;background:var(--bg);color:var(--ink2);border:1px solid var(--line2)}
+.ch:hover{color:var(--ink)}
+.ch[aria-pressed=true][data-d=approve]{background:var(--ok-soft);color:var(--ok);border-color:var(--ok)}
+.ch[aria-pressed=true][data-d=change]{background:var(--warn-soft);color:var(--warn);border-color:var(--warn)}
+.ch[aria-pressed=true][data-d=notnow]{background:var(--hold-soft);color:var(--hold);border-color:var(--hold)}
+.respond textarea,.chg textarea{display:block;font:inherit;font-size:16px;width:100%;min-height:42px;resize:vertical;border-radius:9px;border:1px solid var(--line2);background:var(--bg);color:var(--ink);padding:8px 10px}
+.rstatus{grid-column:1/-1;font-size:14px;color:var(--ink3);min-height:1.2em}
+.rstatus.err{color:var(--bad);font-weight:600}
+.rstatus.good{color:var(--ok)}
+@media(max-width:640px){.respond{grid-template-columns:minmax(0,1fr)}}
+
+.prose{display:grid;gap:12px;max-width:78ch}
+.prose p{color:var(--ink2)}
+.prose p b{color:var(--ink)}
+.checks{display:grid;gap:0;grid-template-columns:minmax(0,1fr);max-width:900px}
+.check{display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr);gap:4px 18px;padding-block:12px;border-top:1px solid var(--line)}
+.check b{font-weight:600}
+.check span{color:var(--ink2)}
+.check .pass{color:var(--ok);font-weight:600}
+@media(max-width:600px){.check{grid-template-columns:minmax(0,1fr)}}
+code{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.88em;overflow-wrap:anywhere}
+
+.chg-list{list-style:none;margin:0;padding:0}
+.chg-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 14px;align-items:start;padding-block:14px;border-top:1px solid var(--line)}
+.chg-main{display:grid;gap:4px;grid-template-columns:minmax(0,1fr)}
+.chg-txt{white-space:pre-wrap;overflow-wrap:anywhere;max-width:78ch}
+.chg-meta{font-size:14px;color:var(--ink3)}
+.chg-meta.err{color:var(--bad);font-weight:600}
+.chg-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
+.chg-q{font-size:14px;color:var(--ink2)}
+.chg-empty{padding-block:14px;color:var(--ink3);border-top:1px solid var(--line)}
+.chg-add{padding-block:14px 4px;border-top:1px solid var(--line);display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.chg-lbl{font-size:15px;font-weight:600}
+.chg-row{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.chg-row .rstatus{flex:1 1 220px}
+@media(max-width:640px){.chg-item{grid-template-columns:auto minmax(0,1fr)}.chg-acts{grid-column:1/-1;justify-content:flex-start}}
+
+footer{padding-block:28px 48px}
+#copyout{display:none;width:100%;min-height:150px;font:14px ui-monospace,Menlo,Consolas,monospace;border-radius:10px;border:1px solid var(--line2);background:var(--bg);color:var(--ink);padding:10px}
+#copyout.on{display:block}
+
+#lb{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
+#lb.on{display:flex}
+#lb img{max-width:100%;max-height:calc(100% - 40px);width:auto;height:auto;border-radius:6px}
+#lb p{position:absolute;top:10px;left:16px;right:16px;color:#fff;font-size:14px}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="wrap">
+    <span class="name">RelayHQ design review: round three</span>
+    <div class="tools">
+      <span class="seg" role="group" aria-label="Pictures shown in">
+        <button type="button" id="th-light" aria-pressed="true">Light</button>
+        <button type="button" id="th-dark" aria-pressed="false">Dark</button>
+      </span>
+      <span class="count" id="count">0 of 7 answered</span>
+      <button class="btn" id="copybtn" type="button">Copy my responses</button>
+    </div>
+    <nav aria-label="Sections">
+      <a href="#onepage">One page</a><a href="#cards">Pop-up cards</a><a href="#reading">Reading</a><a href="#request">A request</a><a href="#catalogtext">Catalog text</a><a href="#more">Still being built</a><a href="#checks">Checks</a><a href="#changes">Your changes</a>
+    </nav>
+  </div>
+</div>
+
+<main class="wrap">
+  <div class="intro">
+    <h1>RelayHQ — design, round three: your answers, built</h1>
+    <p>These are the changes you asked for in round two, built on the proposal branch. "Before" is the branch as you last saw it; "after" is now.</p>
+    <p>The Light and Dark switch at the top swaps every picture on the page. Press a picture to see it full size.</p>
+    <div class="notice" id="notice" role="status"></div>
+  </div>
+
+  <div id="screens"></div>
+
+  <section id="catalogtext">
+    <h2>Catalog text</h2>
+    <div class="items" data-group="catalogtext"></div>
+    <div class="scroll"><table class="tbl">
+      <thead><tr><th>Text the portal prints</th><th>Where it is edited today</th><th>Editable</th></tr></thead>
+      <tbody>
+        <tr><td>A Get Help category’s description</td><td>Products &amp; Services › the category, its pop-up card and the tree’s detail pane (Description, click to edit)</td><td>Yes</td></tr>
+        <tr><td>A subcategory’s description</td><td>Products &amp; Services › the subcategory, same field</td><td>Yes</td></tr>
+        <tr><td>A topic’s (item’s) description</td><td>Products &amp; Services › the item, same field</td><td>Yes</td></tr>
+        <tr><td>A Service Catalog category’s description</td><td>Products &amp; Services › Services › Categories › the category’s Edit dialog (Description)</td><td>Yes</td></tr>
+        <tr><td>A service’s line on its row, and its text on the request screen</td><td>Products &amp; Services › Services › the service’s card › Edit details (Short description, Full description)</td><td>Yes</td></tr>
+      </tbody>
+    </table></div>
+    <h3 class="shot-title">Where the text is edited: a Get Help category’s card in Products &amp; Services, with its description open for editing</h3>
+    <div class="pair solo">
+      <figure><figcaption>After</figcaption><a href="shots/after/p4-edit-light.png" data-shot="after/p4-edit" data-cap="A Get Help category’s description, open for editing in Products &amp; Services"><img src="shots/after/p4-edit-light.png" alt="A Get Help category’s description, open for editing in Products &amp; Services" width="1100" height="739" loading="lazy"></a></figure>
+    </div>
+  </section>
+
+  <section id="more">
+    <h2>Still being built</h2>
+    <p class="sub">Portal pictures and logos, adding a portal, the Configuration and Administration menus, and the create/edit/delete audit are being built separately — to follow.</p>
+  </section>
+
+  <section id="checks">
+    <h2>Checks run on the proposal branch</h2>
+    <p class="sub">Run on branch <code>design/after</code> at commit <code>9b620ae</code>, each alone, with the full output kept. The numbers are read from those outputs.</p>
+    <div class="checks">
+      <div class="check"><b>Content and design checks</b><span><span class="pass">Passed</span> · 3,019 checks, none failed</span></div>
+      <div class="check"><b>Engine checks</b><span><span class="pass">Passed</span> · 280 checks, none failed</span></div>
+      <div class="check"><b>Build</b><span><span class="pass">Passed</span> · clean build</span></div>
+      <div class="check"><b>Every screen renders</b><span><span class="pass">Passed</span> · 49 of 49 screens in headless Chrome</span></div>
+      <div class="check"><b>Every record opens as a card</b><span><span class="pass">Passed</span> · 26 kinds of record, none owed</span></div>
+      <div class="check"><b>Headers hold their shape</b><span><span class="pass">Passed</span> · 19 screens across 1024, 1280, 1440 and 1728 px; 2 pop-ups stay inside the window at 1024 px</span></div>
+      <div class="check"><b>Portal addresses</b><span><span class="pass">Passed</span> · 76 checks, none failed</span></div>
+      <div class="check"><b>Portal click paths</b><span><span class="pass">Passed</span> · 88 of 88 paths in the portal’s map, replayed with a real mouse</span></div>
+      <div class="check"><b>Screenshots</b><span>All 24 after pictures were taken with each screen’s own check passing</span></div>
+    </div>
+    <div class="prose">
+      <p>The Mac stayed awake with the display on for every Chrome check. Only the portal’s map of click paths was replayed; the full replay across every module is still owed before anything merges.</p>
+      <p>Because the portal’s structure changed, its checks were rewritten to the one page. In the portal’s click paths, 14 that opened a tab first (Service Catalog, My requests or Approvals) now start on the home page — the tab click is dropped, or the old tab address is used — and the closed request is reached by opening "Closed · 1"; 2 search paths type into the renamed search box; and one that expected "Read as text" now expects the guide’s first slide. One path was removed: "Guide as a text list", because Read as text no longer exists. In the address checks, 6 now expect the home page instead of a tab or its page, and one expects the guide’s first slide instead of "Read as text". The card check’s portal request is now opened from the home page. Reverting D34 put back "This goes to …" in the checks that named it. Taking the prices off the customer support portal’s rows changed no check, because none asserted them. No other check was changed.</p>
+    </div>
+  </section>
+
+  <section id="changes">
+    <h2>Your changes <span class="count" id="chg-count"></span></h2>
+    <p class="sub">Anything no change above covers. You can also send these in chat.</p>
+    <div class="chg">
+      <ol id="chg-list" class="chg-list" aria-label="Your changes"></ol>
+      <p id="chg-empty" class="chg-empty">Loading your list…</p>
+      <div class="chg-add">
+        <label class="chg-lbl" for="chg-new">Add a change</label>
+        <textarea id="chg-new" rows="3"></textarea>
+        <div class="chg-row"><button class="btn primary" id="chg-add" type="button">Add to the list</button><span class="rstatus" id="chg-status" role="status"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <textarea id="copyout" readonly aria-label="Your responses as text"></textarea>
+  </footer>
+</main>
+
+<div id="lb" role="dialog" aria-modal="true" aria-label="Full-size picture" tabindex="-1"><p id="lb-cap"></p><img id="lb-img" alt=""></div>
+
+<script>
+{
+  /* ---------------- Content ---------------- */
+  const ITEMS = [["onepage", "P3", "The portal on one page", "The bar keeps Get Help and Academy only; Service Catalog, My requests and Approvals are no longer tabs, in both portals. The home page holds everything: the search (now \"Search help and services…\", covering both), the two doors as before, then your requests and your approvals. Closed requests and approvals you have decided sit behind a quiet \"Closed · N\" or \"Decided by you · N\" row that opens in place. Old links to the removed tabs land on this page at the right section, and every link to a card still opens it. The Service Catalog page, with its grid of category cards from round two (D33), is gone.", "Your notes: no need for a Service Catalog tab when the home page’s door already opens it, and help, requests and approvals belong on one page."], ["cards", "P1", "Back at the top left, close at the top right", "Every portal pop-up card has a Back button at the top left of its header at every level — at the first level it returns to the page, as \"Back to browse\" did — and the close X at the top right. The footer no longer has a Back or Back to browse button, and a footer with nothing left in it is not drawn.", "Your note: Back and Back to browse should be the same, just Back, in the top-left of the banner, with the X on the right."], ["cards", "P2", "Cards hug their content", "A portal pop-up card is now as tall as what it holds — at least 18rem, at most the window — instead of always nearly full height. When the content changes (category to topic to article, or slide to slide) the card’s height springs to the new size in about a quarter of a second, with a slight overshoot. The width never changes, and nothing moves for people who turn motion off. The space inside the card is one step tighter. A still picture cannot show the animation — it has to be tried in the app after the merge.", "Your note: too much white space, a spring or snap to condense it when moving through menus, a sensible minimum height, and a static width."], ["cards", "D32", "List rows carry no price or timing", "In both portals, the employee portal and the customer support portal, no list row shows a price, \"No charge\", \"Available in N days\", the approval (\"Spend over $500\") or a turnaround (\"Same day\"): not the services on the home page’s Service Catalog door, not the services in a category, and not the rows of a Get Help topic list. A topic no longer prints its own \"Same day\" line either. The price, the delivery and the approval still show in one place: the service’s own card, where the request is raised, before the form — and the receipt still names the price.", "Your note: the cost isn’t known until the options on the request are chosen, and turnaround fluctuates — agents shouldn’t be held to it."], ["reading", "D39", "Readers start with the content", "In the portal’s article and slideshow readers, the summary line under the header and the read-time and last-updated line go; \"731 found this helpful\" moves into the footer as small gray text beside \"Did this resolve your issue?\". \"Read as text\" is removed. The slide pictures are now landscape placeholders and the frame takes their shape, so a picture fills the frame instead of standing as a narrow strip between gray bars.", "Your note: the descriptor repeats the title, read time and last updated aren’t useful, the helpful count doesn’t deserve its own space, and \"it’s a slideshow for a reason\" — plus the white space around the slides."], ["request", "D36", "A request in one line", "An opened request has nothing above its title and one line under it: \"TKT-4812 · Raised Aug 16, 2026 at 7:52 AM · Updated 36 min ago\", with the actual date and time it was raised. The gaps between the chips, the \"We first replied\" line, what you told us and the messages are tighter.", "Your note: condense and remove white space, the ticket number on the same line as raised and updated, and the real date and time it was raised."], ["catalogtext", "P4", "Catalog text is editable", "Checked in the running app: the explanation the portal prints above categories, subcategories, topics, service categories and services can already be added and edited from Products & Services and its service catalog editor (table below). For each row, a new text was typed in the field named there and saved, and the portal, loaded fresh, printed the new text. Nothing needed adding. The picture shows the edit field open on a Get Help category.", "Your note: this text has to be editable in the Products and Services menu."]];
+  const SCREENS = [["onepage", "The portal on one page", [["p3-home", "The employee portal’s home"], ["p3-home-lists", "The same page at the requests and approvals, with \"Closed · 1\" open"], ["s3-home", "The customer support portal’s home — its Service Catalog door rows no longer show a price (D32)"]], ""], ["cards", "Pop-up cards", [["p3-catalog-cat", "A Service Catalog category, opened from the home door"], ["p3-help-cat", "A Get Help category"], ["p3-help-topic", "A topic"], ["s3-service", "The customer support portal: a service’s own card, the one place the price, delivery and approval still show (D32)", true]], ""], ["reading", "Reading", [["p3-article", "An article"], ["p3-slides", "A slideshow, on its third screen"]], ""], ["request", "A request", [["p3-request", "One request, opened"], ["p3-form", "A request form"]], "The blue box that says where a request goes is back on the request form, as you asked (D34, Not now)."]];
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const itemHtml = ([, id, title, what, why]) => `<article class="item" id="${id}">
+      <header><span class="rid">${id}</span><h3>${esc(title)}</h3></header>
+      <p><b>What changes.</b> ${esc(what)}</p>
+      <p><b>Why.</b> ${esc(why)}</p>
+      <div class="respond" data-id="${id}"></div>
+    </article>`;
+  const pairHtml = (shot, label, solo) => solo ? `
+      <h3 class="shot-title">${esc(label)}</h3>
+      <div class="pair solo">
+        <figure><figcaption>After</figcaption><a href="shots/after/${shot}-light.png" data-shot="after/${shot}" data-cap="${esc(label)}"><img src="shots/after/${shot}-light.png" alt="${esc(label)}" width="1100" height="739" loading="lazy"></a></figure>
+      </div>` : `
+      <h3 class="shot-title">${esc(label)}</h3>
+      <div class="pair">
+        <figure><figcaption>Before</figcaption><a href="shots/before/${shot}-light.png" data-shot="before/${shot}" data-cap="${esc(label)} — before"><img src="shots/before/${shot}-light.png" alt="${esc(label)}, before" width="1100" height="739" loading="lazy"></a></figure>
+        <figure><figcaption>After</figcaption><a href="shots/after/${shot}-light.png" data-shot="after/${shot}" data-cap="${esc(label)} — after"><img src="shots/after/${shot}-light.png" alt="${esc(label)}, after" width="1100" height="739" loading="lazy"></a></figure>
+      </div>`;
+  document.getElementById('screens').innerHTML = SCREENS.map(([key, name, shots, line]) => {
+    const items = ITEMS.filter(i => i[0] === key);
+    return `
+    <section id="${key}">
+      <h2>${esc(name)}</h2>
+      ${shots.map(([shot, label, solo]) => pairHtml(shot, label, solo)).join('')}
+      ${line ? `<p class="also">${esc(line)}</p>` : ''}
+      <div class="items">${items.map(itemHtml).join('')}</div>
+    </section>`;
+  }).join('');
+  document.querySelector('.items[data-group="catalogtext"]').innerHTML = ITEMS.filter(i => i[0] === 'catalogtext').map(itemHtml).join('');
+
+  /* ---------------- Pictures: theme and full size ---------------- */
+  let picTheme = 'light';
+  const setPics = (th) => {
+    picTheme = th;
+    document.getElementById('th-light').setAttribute('aria-pressed', String(th === 'light'));
+    document.getElementById('th-dark').setAttribute('aria-pressed', String(th === 'dark'));
+    document.querySelectorAll('a[data-shot]').forEach(a => {
+      const src = `shots/${a.dataset.shot}-${th}.png`;
+      a.href = src; a.querySelector('img').src = src;
+    });
+    const lbi = document.getElementById('lb-img');
+    if (lb.classList.contains('on') && lbi.dataset.shot) lbi.src = `shots/${lbi.dataset.shot}-${th}.png`;
+  };
+  const lb = document.getElementById('lb');
+  let lastFocus = null;
+  const closeLb = () => { lb.classList.remove('on'); if (lastFocus) lastFocus.focus(); };
+  document.getElementById('th-light').addEventListener('click', () => setPics('light'));
+  document.getElementById('th-dark').addEventListener('click', () => setPics('dark'));
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-shot]');
+    if (!a) return;
+    e.preventDefault(); lastFocus = a;
+    const img = document.getElementById('lb-img');
+    img.dataset.shot = a.dataset.shot; img.src = `shots/${a.dataset.shot}-${picTheme}.png`; img.alt = a.dataset.cap;
+    document.getElementById('lb-cap').textContent = a.dataset.cap + ' · press anywhere or Escape to close';
+    lb.classList.add('on'); lb.focus();
+  });
+  lb.addEventListener('click', closeLb);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && lb.classList.contains('on')) closeLb(); });
+}
+</script>
+<script>
+/* Storage and answer controls: reused from the round-three questions page (collections
+   `responses` and `changes`, same fields, same save-then-paint rule). */
+(function () {
+  'use strict';
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function txt(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; }
+
+  /* ---------------- Responses ---------------- */
+  var BASE = { approve: 'Approve', change: 'Change it', notnow: 'Not now' };
+  var LABELS = {};
+  var ids = [];
+  var confirmed = {};
+  var local = {};
+  var pending = {};
+  var chain = {};
+  var timers = {};
+  var db = null, storeState = 'connecting';
+
+  function strip(id) { return document.querySelector('.respond[data-id="' + id + '"]'); }
+  function status(id, text, cls) { var s = strip(id).querySelector('.rstatus'); s.textContent = text; s.className = 'rstatus' + (cls ? ' ' + cls : ''); }
+  function titleOf(id) { var n = document.getElementById(id); var h = n && n.querySelector('h3'); return h ? h.textContent : id; }
+
+  document.querySelectorAll('.respond').forEach(function (rs) {
+    var id = rs.dataset.id; ids.push(id); local[id] = { decision: null, note: '' };
+    LABELS[id] = rs.dataset.yes ? { yes: rs.dataset.yes, no: rs.dataset.no } : BASE;
+    var ch = el('div', 'choices'); ch.setAttribute('role', 'group'); ch.setAttribute('aria-label', 'Your response to ' + id);
+    Object.keys(LABELS[id]).forEach(function (d) {
+      var b = el('button', 'ch'); b.type = 'button'; b.dataset.d = d; b.textContent = LABELS[id][d]; b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('click', function () { choose(id, d); });
+      ch.appendChild(b);
+    });
+    var lab = el('label'); lab.appendChild(txt('span', 'sr', 'Note on ' + id));
+    var ta = el('textarea'); ta.id = 'note-' + id; ta.rows = 2; ta.placeholder = 'What to change, or anything I should know';
+    ta.addEventListener('input', function () { local[id].note = ta.value; clearTimeout(timers[id]); timers[id] = setTimeout(function () { save(id); }, 1400); status(id, 'Typing…'); });
+    ta.addEventListener('blur', function () { if ((confirmed[id] ? confirmed[id].note || '' : '') !== ta.value) { clearTimeout(timers[id]); save(id); } });
+    lab.appendChild(ta);
+    rs.appendChild(ch); rs.appendChild(lab);
+    var st = el('div', 'rstatus'); st.setAttribute('aria-live', 'polite'); st.textContent = 'Not answered'; rs.appendChild(st);
+  });
+
+  function paint(id) {
+    var rs = strip(id), v = local[id];
+    rs.querySelectorAll('.ch').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.d === v.decision)); });
+    var ta = rs.querySelector('textarea');
+    if (document.activeElement !== ta && ta.value !== (v.note || '')) ta.value = v.note || '';
+    progress();
+  }
+  function progress() {
+    var n = ids.filter(function (i) { return local[i].decision; }).length;
+    document.getElementById('count').textContent = n + ' of ' + ids.length + ' answered';
+  }
+  function restingStatus(id) {
+    var c = confirmed[id];
+    if (!c || (!c.decision && !c.note)) return status(id, storeState === 'off' ? 'Not answered — this view cannot save' : 'Not answered');
+    var when = c.at ? new Date(c.at) : null;
+    status(id, 'Saved' + (when && !isNaN(when) ? ' · ' + when.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''), 'good');
+  }
+  function choose(id, d) {
+    local[id].decision = local[id].decision === d ? null : d;
+    paint(id); save(id);
+  }
+  function save(id) {
+    var body = { decision: local[id].decision || null, note: local[id].note || '', title: titleOf(id), at: new Date().toISOString() };
+    if (!db) { status(id, 'Not saved — this view cannot reach the store. Use “Copy my responses”.', 'err'); return; }
+    pending[id] = true; status(id, 'Saving…');
+    chain[id] = (chain[id] || Promise.resolve()).then(function () { return db.collection('responses').doc(id).set(body); }).then(function () {
+      pending[id] = false; confirmed[id] = body; restingStatus(id);
+    }).catch(function (e) {
+      /* The write did not land: put the strip back to what the store holds and say so. */
+      pending[id] = false;
+      var c = confirmed[id] || { decision: null, note: '' };
+      local[id] = { decision: c.decision || null, note: local[id].note };
+      paint(id);
+      status(id, 'Not saved — your answer was not recorded (' + ((e && e.code) || 'error') + '). Your note is still in the box; try again.', 'err');
+    });
+  }
+
+  function notice(text) { var n = document.getElementById('notice'); n.textContent = text; n.classList.toggle('on', !!text); }
+  var loadTimer = setTimeout(function () { if (storeState === 'connecting') notice('Your saved responses have not loaded yet. Anything shown below may be out of date.'); }, 10000);
+
+  function start(ns) {
+    db = ns;
+    chgStart();
+    if (!db) { storeState = 'off'; clearTimeout(loadTimer); notice('This view cannot save responses — saving works only on the published page. You can still mark them and use “Copy my responses” to paste them into our chat.'); ids.forEach(restingStatus); return; }
+    db.collection('responses').onSnapshot(function (snap) {
+      var seen = {};
+      snap.docs.forEach(function (doc) {
+        var data = doc.data() || {}; seen[doc.id] = true;
+        if (!local[doc.id]) return;
+        var dec = data.decision && LABELS[doc.id][data.decision] ? data.decision : null;
+        confirmed[doc.id] = { decision: dec, note: data.note == null ? '' : String(data.note), at: data.at };
+        if (!pending[doc.id]) { var ta = document.getElementById('note-' + doc.id); var typing = document.activeElement === ta; local[doc.id] = { decision: confirmed[doc.id].decision, note: typing ? local[doc.id].note : confirmed[doc.id].note }; paint(doc.id); if (!typing) restingStatus(doc.id); }
+      });
+      ids.forEach(function (id) { if (!seen[id] && confirmed[id] && !pending[id]) { delete confirmed[id]; local[id] = { decision: null, note: '' }; paint(id); restingStatus(id); } });
+      if (!snap.metadata || !snap.metadata.fromCache) { storeState = 'live'; clearTimeout(loadTimer); notice(''); }
+    }, function (e) {
+      storeState = 'off'; clearTimeout(loadTimer);
+      notice('Saved responses could not be loaded (' + ((e && e.code) || 'error') + '). Mark them here and use “Copy my responses” instead.');
+    });
+  }
+
+  /* ---------------- Your changes ---------------- */
+  var chg = { items: [], mode: 'connecting', seen: false, slow: false, loadErr: '', pending: {}, err: {}, editing: null, draft: '', confirming: null };
+  var chgList = document.getElementById('chg-list'), chgEmpty = document.getElementById('chg-empty');
+  var chgNew = document.getElementById('chg-new'), chgAddBtn = document.getElementById('chg-add');
+  var chgTimer = null;
+
+  function chgStatus(text, cls) { var s = document.getElementById('chg-status'); s.textContent = text; s.className = 'rstatus' + (cls ? ' ' + cls : ''); }
+  function chgFind(id) { for (var i = 0; i < chg.items.length; i++) if (chg.items[i].id === id) return chg.items[i]; return null; }
+  function chgDrop(id) { chg.items = chg.items.filter(function (i) { return i.id !== id; }); }
+  function chgWhen(iso) { var d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; }
+  function chgCode(e) { return (e && e.code) || 'error'; }
+  function chgBtn(label, fn, cls) { var b = el('button', 'btn' + (cls ? ' ' + cls : '')); b.type = 'button'; b.textContent = label; b.addEventListener('click', fn); return b; }
+  function chgLines() { return chg.items.length ? '\n\nMy changes\n' + chg.items.map(function (i) { return 'C' + (i.n || '?') + ' — ' + i.text.replace(/\s+/g, ' ').trim() + (i.unsaved ? ' (not saved on the page)' : ''); }).join('\n') : ''; }
+
+  function chgRender() {
+    var active = document.activeElement, refocus = !!active && active.id === 'chg-edit';
+    var sel = refocus ? [active.selectionStart, active.selectionEnd] : null;
+    if (chg.editing && !chgFind(chg.editing)) chg.editing = null;
+    if (chg.confirming && !chgFind(chg.confirming)) chg.confirming = null;
+    chg.items.sort(function (a, b) { return (a.n || 0) - (b.n || 0) || String(a.at || '').localeCompare(String(b.at || '')); });
+    chgList.textContent = '';
+    chg.items.forEach(function (it) {
+      var li = el('li', 'chg-item'); li.id = 'chg-' + it.id;
+      li.appendChild(txt('span', 'rid', 'C' + (it.n || '?')));
+      var main = el('div', 'chg-main'), acts = el('div', 'chg-acts'), busy = chg.pending[it.id];
+      if (chg.editing === it.id) {
+        var lab = el('label'); lab.appendChild(txt('span', 'sr', 'Edit change C' + (it.n || '?')));
+        var ta = el('textarea'); ta.id = 'chg-edit'; ta.rows = 3; ta.value = chg.draft; ta.disabled = !!busy;
+        ta.addEventListener('input', function () { chg.draft = ta.value; });
+        lab.appendChild(ta); main.appendChild(lab);
+        var sv = chgBtn('Save', function () { chgSaveEdit(it.id); }, 'primary'); sv.disabled = !!busy;
+        var cn = chgBtn('Cancel', function () { chg.editing = null; delete chg.err[it.id]; chgRender(); }); cn.disabled = !!busy;
+        acts.appendChild(sv); acts.appendChild(cn);
+      } else {
+        main.appendChild(txt('p', 'chg-txt', it.text));
+        if (chg.confirming === it.id) {
+          acts.appendChild(txt('span', 'chg-q', 'Remove this change?'));
+          var yes = chgBtn('Remove', function () { chgRemove(it.id); }, 'danger'); yes.disabled = !!busy;
+          var no = chgBtn('Keep', function () { chg.confirming = null; chgRender(); }); no.disabled = !!busy;
+          acts.appendChild(yes); acts.appendChild(no);
+        } else if (!busy && !chg.editing) {
+          acts.appendChild(chgBtn('Edit', function () { chg.editing = it.id; chg.draft = it.text; chg.confirming = null; delete chg.err[it.id]; chgRender(); var t = document.getElementById('chg-edit'); if (t) t.focus(); }));
+          acts.appendChild(chgBtn('Remove', function () { chg.confirming = it.id; delete chg.err[it.id]; chgRender(); }));
+        }
+      }
+      var meta = el('p', 'chg-meta');
+      if (chg.err[it.id]) { meta.textContent = chg.err[it.id]; meta.className = 'chg-meta err'; }
+      else if (busy) meta.textContent = busy;
+      else if (it.unsaved) { meta.textContent = 'Not saved. This view cannot reach the store; use “Copy my responses” to send it.'; meta.className = 'chg-meta err'; }
+      else { var w = chgWhen(it.at), w2 = chgWhen(it.edited); meta.textContent = 'Saved' + (w ? ' · added ' + w : '') + (w2 ? ' · edited ' + w2 : ''); }
+      main.appendChild(meta);
+      li.appendChild(main); li.appendChild(acts);
+      chgList.appendChild(li);
+    });
+    var n = chg.items.length, msg = 'Nothing listed yet. Each change you add appears here, numbered in the order you add it.';
+    if (chg.mode === 'connecting') msg = chg.slow ? 'Your saved list has not loaded yet.' : 'Loading your list…';
+    else if (chg.loadErr) msg = 'Your saved list could not be loaded (' + chg.loadErr + '). A change you add now stays in this view only.';
+    else if (chg.mode === 'off') msg = 'This view cannot save a list. A change you add stays in this view only; use “Copy my responses” to send it.';
+    chgEmpty.textContent = msg; chgEmpty.hidden = n > 0;
+    document.getElementById('chg-count').textContent = n ? n + (n === 1 ? ' change listed' : ' changes listed') : '';
+    if (refocus) { var t = document.getElementById('chg-edit'); if (t) { t.focus(); try { t.setSelectionRange(sel[0], sel[1]); } catch (e) {} } }
+  }
+
+  function chgAdd() {
+    var text = chgNew.value.trim();
+    if (!text) { chgStatus('Write the change first, then add it.', 'err'); chgNew.focus(); return; }
+    var item = { n: chg.items.reduce(function (m, i) { return Math.max(m, i.n || 0); }, 0) + 1, text: text, at: new Date().toISOString(), edited: null };
+    var id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    if (chg.mode === 'off') {
+      chg.items.push({ id: id, n: item.n, text: text, at: item.at, edited: null, unsaved: true });
+      chgNew.value = ''; chgRender();
+      chgStatus('Added to this view only. It is not saved; use “Copy my responses” to send it.', 'err'); return;
+    }
+    if (!chg.seen) { chgStatus('Your list is still loading, so this cannot be saved yet. Your text is still in the box; try again in a moment.', 'err'); return; }
+    chg.pending[id] = 'Saving…'; chgAddBtn.disabled = true; chgStatus('Saving…');
+    db.collection('changes').doc(id).set(item).then(function () {
+      delete chg.pending[id]; chgAddBtn.disabled = false;
+      if (!chgFind(id)) chg.items.push({ id: id, n: item.n, text: text, at: item.at, edited: null });
+      if (chgNew.value.trim() === text) chgNew.value = '';
+      chgRender(); chgStatus('C' + item.n + ' added and saved.', 'good'); chgNew.focus();
+    }, function (e) {
+      delete chg.pending[id]; chgAddBtn.disabled = false; chgDrop(id); chgRender();
+      chgStatus('Not saved. The change was not added (' + chgCode(e) + '). Your text is still in the box; try again.', 'err');
+    });
+  }
+
+  function chgSaveEdit(id) {
+    var it = chgFind(id), text = chg.draft.trim(), now = new Date().toISOString();
+    if (!it) return;
+    if (!text) { chg.err[id] = 'A change cannot be empty. Cancel, then remove it instead.'; chgRender(); return; }
+    if (text === it.text) { chg.editing = null; delete chg.err[id]; chgRender(); return; }
+    if (it.unsaved) { it.text = text; it.edited = now; chg.editing = null; delete chg.err[id]; chgRender(); return; }
+    delete chg.err[id]; chg.pending[id] = 'Saving…'; chgRender();
+    db.collection('changes').doc(id).update({ text: text, edited: now }).then(function () {
+      delete chg.pending[id];
+      var cur = chgFind(id); if (cur) { cur.text = text; cur.edited = now; }
+      if (chg.editing === id) chg.editing = null;
+      chgRender();
+    }, function (e) {
+      delete chg.pending[id];
+      chg.err[id] = 'Not saved. Your edit was not recorded (' + chgCode(e) + '). Your text is still in the box; try again.';
+      chgRender();
+    });
+  }
+
+  function chgRemove(id) {
+    var it = chgFind(id);
+    if (!it) return;
+    if (it.unsaved) { chgDrop(id); chgRender(); return; }
+    delete chg.err[id]; chg.pending[id] = 'Removing…'; chgRender();
+    db.collection('changes').doc(id).delete().then(function () {
+      delete chg.pending[id]; chgDrop(id); chgRender(); chgStatus('C' + (it.n || '?') + ' removed.');
+    }, function (e) {
+      delete chg.pending[id]; chg.confirming = null;
+      chg.err[id] = 'Not removed (' + chgCode(e) + '). It is still on your list.';
+      chgRender();
+    });
+  }
+
+  function chgStart() {
+    if (!db) { chg.mode = 'off'; chgRender(); return; }
+    chgTimer = setTimeout(function () { if (!chg.seen) { chg.slow = true; chgRender(); } }, 10000);
+    db.collection('changes').onSnapshot(function (snap) {
+      var next = snap.docs.map(function (doc) { var x = doc.data() || {}; return { id: doc.id, n: Number(x.n) || 0, text: String(x.text == null ? '' : x.text), at: x.at || '', edited: x.edited || null }; });
+      chg.items.forEach(function (i) { if ((chg.pending[i.id] || i.unsaved) && !next.some(function (x) { return x.id === i.id; })) next.push(i); });
+      chg.items = next; chg.seen = true; chg.mode = 'live'; chg.loadErr = ''; clearTimeout(chgTimer); chgRender();
+    }, function (e) {
+      chg.mode = 'off'; chg.loadErr = chgCode(e); clearTimeout(chgTimer); chgRender();
+    });
+  }
+  chgAddBtn.addEventListener('click', chgAdd);
+  chgNew.addEventListener('input', function () { if (!chgAddBtn.disabled) chgStatus(''); });
+  chgRender();
+
+  if (window.claude && window.claude.use) window.claude.use('db').then(start, function () { start(null); }); else start(null);
+  progress();
+
+  /* ---------------- Copy ---------------- */
+  document.getElementById('copybtn').addEventListener('click', function () {
+    var lines = ids.map(function (id) { var v = local[id]; return id + ' — ' + (v.decision ? LABELS[id][v.decision] : 'no answer') + (v.note ? ' — ' + v.note.replace(/\s+/g, ' ').trim() : ''); });
+    var text = 'RelayHQ design, round three — responses\n' + lines.join('\n') + chgLines();
+    var btn = this, box = document.getElementById('copyout');
+    function fallback() { box.value = text; box.classList.add('on'); box.focus(); box.select(); btn.textContent = 'Select and copy below'; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy my responses'; }, 1800); }, fallback); else fallback();
+  });
+})();
+</script>
+</body>
+</html>

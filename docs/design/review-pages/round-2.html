@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RelayHQ — design, before and after: customer views</title>
+<meta name="claude:search" content="A review page of before and after screenshots for the customer-facing views of a service desk app: the help portal's Service Catalog, Get Help, articles, slideshows and requests, plus the agent's slideshow card and two person cards. Each of 20 changes and questions can be approved, changed or dropped, with a note. Plain white page with paired pictures, a light and dark switch, and a free-text list of further changes.">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#111315);--sunk:light-dark(#f4f4f3,#1a1c1f);--line:light-dark(#e2e2df,#2a2d31);--line2:light-dark(#cfcfcb,#3a3e43);
+  --ink:light-dark(#16181d,#f1f1ef);--ink2:light-dark(#4b4f57,#c3c5c9);--ink3:light-dark(#6b7078,#9a9ea5);
+  --acc:light-dark(#0f766e,#2dd4bf);--on-acc:light-dark(#ffffff,#06201d);
+  --ok:light-dark(#047857,#34d399);--ok-soft:light-dark(#e7f6ef,#0f2a22);
+  --warn:light-dark(#b45309,#fbbf24);--warn-soft:light-dark(#fdf3e1,#2e230c);
+  --bad:light-dark(#b91c1c,#f87171);--bad-soft:light-dark(#fdecec,#2f1414);
+  --hold:light-dark(#57534e,#a8a29e);--hold-soft:light-dark(#efedeb,#26221f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+img{max-width:100%;display:block}
+h1,h2,h3{margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,4.4vw,44px);line-height:1.08;letter-spacing:-.02em;font-weight:700}
+h2{font-size:clamp(22px,2.6vw,28px);line-height:1.15;letter-spacing:-.01em;font-weight:650}
+h3{font-size:17px;line-height:1.3;font-weight:600}
+p{margin:0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,4vw)}
+
+.bar{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding-block:8px}
+.bar .name{font-weight:650;white-space:nowrap}
+.bar nav{display:flex;gap:2px;overflow-x:auto;order:3;flex:1 1 100%}
+.bar nav a{flex:none;color:var(--ink2);text-decoration:none;font-size:14px;padding:6px 9px;border-radius:7px;white-space:nowrap}
+.bar nav a:hover{background:var(--sunk);color:var(--ink)}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-left:auto}
+.count{font-size:14px;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:9px;overflow:hidden}
+.seg button{font:inherit;font-size:14px;border:0;background:var(--bg);color:var(--ink2);padding:7px 12px;min-height:36px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.btn{font:inherit;font-size:14px;font-weight:500;color:var(--ink);background:var(--bg);border:1px solid var(--line2);border-radius:9px;padding:7px 12px;min-height:36px;cursor:pointer}
+.btn:hover{background:var(--sunk)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:600}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn:disabled{opacity:.55;cursor:default}
+
+.intro{padding-block:36px 8px;display:grid;gap:14px;max-width:76ch}
+.intro p{color:var(--ink2);font-size:17px}
+.notice{display:none;background:var(--warn-soft);color:var(--ink);border-radius:10px;padding:11px 14px;font-size:15px;max-width:76ch}
+.notice.on{display:block}
+
+section{padding-block:36px 8px;border-top:1px solid var(--line);margin-top:28px;display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+section > p.sub{color:var(--ink2);max-width:76ch}
+
+.pair{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+figure{margin:0;display:grid;gap:6px}
+figcaption{font-size:14px;font-weight:600;color:var(--ink2)}
+.shot-title{font-size:16px;font-weight:600;margin-top:6px}
+.grid2{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+figure a{display:block;border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:zoom-in;background:var(--sunk)}
+figure img{width:100%;height:auto;aspect-ratio:1100/739}
+
+.also{font-size:15px;color:var(--ink2)}
+.items{display:grid;grid-template-columns:minmax(0,1fr)}
+.item{padding-block:18px;border-top:1px solid var(--line);display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.item header{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.rid{font-weight:700;color:var(--acc);font-variant-numeric:tabular-nums;flex:none}
+.item h3{flex:1 1 280px}
+.item p{color:var(--ink2);max-width:78ch}
+.item p b{color:var(--ink);font-weight:600}
+
+.respond{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;align-items:start;margin-top:4px}
+.choices{display:flex;gap:6px;flex-wrap:wrap}
+.ch{font:inherit;font-size:14px;font-weight:600;border-radius:9px;padding:8px 13px;min-height:40px;cursor:pointer;background:var(--bg);color:var(--ink2);border:1px solid var(--line2)}
+.ch:hover{color:var(--ink)}
+.ch[aria-pressed=true][data-d=approve]{background:var(--ok-soft);color:var(--ok);border-color:var(--ok)}
+.ch[aria-pressed=true][data-d=change]{background:var(--warn-soft);color:var(--warn);border-color:var(--warn)}
+.ch[aria-pressed=true][data-d=notnow]{background:var(--hold-soft);color:var(--hold);border-color:var(--hold)}
+.respond textarea,.chg textarea{display:block;font:inherit;font-size:16px;width:100%;min-height:42px;resize:vertical;border-radius:9px;border:1px solid var(--line2);background:var(--bg);color:var(--ink);padding:8px 10px}
+.rstatus{grid-column:1/-1;font-size:14px;color:var(--ink3);min-height:1.2em}
+.rstatus.err{color:var(--bad);font-weight:600}
+.rstatus.good{color:var(--ok)}
+@media(max-width:640px){.respond{grid-template-columns:minmax(0,1fr)}}
+
+.prose{display:grid;gap:12px;max-width:78ch}
+.prose p{color:var(--ink2)}
+.prose p b{color:var(--ink)}
+.checks{display:grid;gap:0;grid-template-columns:minmax(0,1fr);max-width:900px}
+.check{display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr);gap:4px 18px;padding-block:12px;border-top:1px solid var(--line)}
+.check b{font-weight:600}
+.check span{color:var(--ink2)}
+.check .pass{color:var(--ok);font-weight:600}
+@media(max-width:600px){.check{grid-template-columns:minmax(0,1fr)}}
+code{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.88em;overflow-wrap:anywhere}
+
+.chg-list{list-style:none;margin:0;padding:0}
+.chg-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 14px;align-items:start;padding-block:14px;border-top:1px solid var(--line)}
+.chg-main{display:grid;gap:4px;grid-template-columns:minmax(0,1fr)}
+.chg-txt{white-space:pre-wrap;overflow-wrap:anywhere;max-width:78ch}
+.chg-meta{font-size:14px;color:var(--ink3)}
+.chg-meta.err{color:var(--bad);font-weight:600}
+.chg-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
+.chg-q{font-size:14px;color:var(--ink2)}
+.chg-empty{padding-block:14px;color:var(--ink3);border-top:1px solid var(--line)}
+.chg-add{padding-block:14px 4px;border-top:1px solid var(--line);display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.chg-lbl{font-size:15px;font-weight:600}
+.chg-row{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.chg-row .rstatus{flex:1 1 220px}
+@media(max-width:640px){.chg-item{grid-template-columns:auto minmax(0,1fr)}.chg-acts{grid-column:1/-1;justify-content:flex-start}}
+
+footer{padding-block:28px 48px}
+#copyout{display:none;width:100%;min-height:150px;font:14px ui-monospace,Menlo,Consolas,monospace;border-radius:10px;border:1px solid var(--line2);background:var(--bg);color:var(--ink);padding:10px}
+#copyout.on{display:block}
+
+#lb{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
+#lb.on{display:flex}
+#lb img{max-width:100%;max-height:calc(100% - 40px);width:auto;height:auto;border-radius:6px}
+#lb p{position:absolute;top:10px;left:16px;right:16px;color:#fff;font-size:14px}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="wrap">
+    <span class="name">RelayHQ design review: customer views</span>
+    <div class="tools">
+      <span class="seg" role="group" aria-label="Pictures shown in">
+        <button type="button" id="th-light" aria-pressed="true">Light</button>
+        <button type="button" id="th-dark" aria-pressed="false">Dark</button>
+      </span>
+      <span class="count" id="count">0 of 20 answered</span>
+      <button class="btn" id="copybtn" type="button">Copy my responses</button>
+    </div>
+    <nav aria-label="Sections">
+      <a href="#portal-wide">Across the portal</a><a href="#catalog">Service Catalog</a><a href="#help">Get Help</a><a href="#reading">Article and slideshow</a><a href="#requests">Requests</a><a href="#support">Customer support portal</a><a href="#agent">Agent's slideshow</a><a href="#people">People</a><a href="#home-page">Home page</a><a href="#checks">Checks</a><a href="#changes">Your changes</a>
+    </nav>
+  </div>
+</div>
+
+<main class="wrap">
+  <div class="intro">
+    <h1>RelayHQ — design, before and after: customer views</h1>
+    <p>These are the screens you asked to review next: the slideshow, and the portal's Service Catalog, Get Help, article, slideshow and request views. "Before" is today's build; "after" is the proposal branch, which already carries the 22 round-one changes you approved.</p>
+    <p>The Light and Dark switch at the top swaps every picture on the page. Press a picture to see it full size.</p>
+    <div class="notice" id="notice" role="status"></div>
+  </div>
+
+  <section id="portal-wide">
+    <h2>Changes across the portal</h2>
+    <p class="sub">These six run through every portal screen below. Which of them shows on a given screen is listed under its pictures.</p>
+    <div class="items" data-group="portal"></div>
+  </section>
+
+  <div id="screens"></div>
+
+  <section id="home-page">
+    <h2>Home page customization</h2>
+    <p class="sub">Built at your word (December 11) on its own branch, <code>w17/portal-home</code>. Each portal can set its background (Default wash, Plain, or Color wash), a brand color from eight of the app’s colors, and whether the supporting line under the headline shows. It is set on the portal’s card and listed under Configuration › Portals. A logo and a background picture wait for the Azure build, because an upload needs a server.</p>
+    <div class="grid2" id="home-grid"></div>
+    <div class="items" data-group="home"></div>
+  </section>
+
+  <section id="checks">
+    <h2>Checks run on the proposal branch</h2>
+    <p class="sub">Run on branch <code>design/after</code> at commit <code>b18a5ce</code>, each alone, with the full output kept. The numbers are read from those outputs.</p>
+    <div class="checks">
+      <div class="check"><b>Content and design checks</b><span><span class="pass">Passed</span> · 3,019 checks, none failed (3 new: no picture from an outside server)</span></div>
+      <div class="check"><b>Engine checks</b><span><span class="pass">Passed</span> · 280 checks, none failed</span></div>
+      <div class="check"><b>Build</b><span><span class="pass">Passed</span> · clean build</span></div>
+      <div class="check"><b>Every screen renders</b><span><span class="pass">Passed</span> · 49 of 49 screens in headless Chrome</span></div>
+      <div class="check"><b>Every record opens as a card</b><span><span class="pass">Passed</span> · 26 kinds of record, none owed</span></div>
+      <div class="check"><b>Headers hold their shape</b><span><span class="pass">Passed</span> · 19 screens across 1024, 1280, 1440 and 1728 px; 2 pop-ups stay inside the window at 1024 px</span></div>
+      <div class="check"><b>Portal addresses</b><span><span class="pass">Passed</span> · 76 checks, none failed</span></div>
+      <div class="check"><b>Screenshots</b><span>All 32 after pictures were taken with each screen's own check passing</span></div>
+    </div>
+    <div class="prose">
+      <p>The Mac stayed awake with the display on for every Chrome check. The full click-path replay was not run, and it is owed before anything merges.</p>
+      <p>The home page branch was checked separately: at commit <code>e857adb</code>, content and design checks 3,031 passed, a clean build, 49 of 49 screens render and 19 screens hold their shape; at <code>8563bb3</code>, before two visual fixes, engine checks 280, the card check 26 and its own click paths 108 of 108 across two maps. The two branches have not been merged or checked together.</p>
+      <p>Some checks named words these changes remove. Each was pointed at a word still on the same screen: "Step 2 of 3", "Step 3 of 3" and "Step 2 of 2" became the card's title; "Narrow it down." became the category's own description; "Choose the thing you need." became a topic in that list; "Everything Sarah Johnson has raised through this portal." became her request's title; "Still stuck?" became "Raise a request"; "Waiting on you" became "1 approval waiting on you"; "This goes to …" became "Goes to …"; on the agent's slideshow card "one atom, never a copy" became "Add to a course"; on the new-person card "Not created yet" became its footer line "Nothing is saved until you create the person."; and the employee portal's "My requests (2)" became "My requests (1)". No other check was changed.</p>
+    </div>
+  </section>
+
+  <section id="changes">
+    <h2>Your changes <span class="count" id="chg-count"></span></h2>
+    <p class="sub">Anything no change above covers. You can also send these in chat.</p>
+    <div class="chg">
+      <ol id="chg-list" class="chg-list" aria-label="Your changes"></ol>
+      <p id="chg-empty" class="chg-empty">Loading your list…</p>
+      <div class="chg-add">
+        <label class="chg-lbl" for="chg-new">Add a change</label>
+        <textarea id="chg-new" rows="3"></textarea>
+        <div class="chg-row"><button class="btn primary" id="chg-add" type="button">Add to the list</button><span class="rstatus" id="chg-status" role="status"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <textarea id="copyout" readonly aria-label="Your responses as text"></textarea>
+  </footer>
+</main>
+
+<div id="lb" role="dialog" aria-modal="true" aria-label="Full-size picture" tabindex="-1"><p id="lb-cap"></p><img id="lb-img" alt=""></div>
+
+<script>
+{
+  /* ---------------- Content ---------------- */
+  const ITEMS = [ [ "portal", "D27", "Lists are rows, not boxes", "In the portal, the services in a category, the Get Help categories, a topic’s answers and its request form, My requests and the lists on the home page become one list with a thin line between rows, instead of a bordered box around each row. The extra box around a request form’s questions and around an article’s text goes too.", "A box around every row, and a box inside the card, is framing that does no work; a line between rows separates them just as well. It is the same rule you approved for the agent’s lists." ], [ "portal", "D28", "Nothing above a card’s title", "The small line above a portal card’s title — \"Step 2 of 3\", \"Request\", \"Help\", \"Article\", \"Guide\", \"Approval\" — goes. The trail of links under the title already says where you are. An opened request keeps its number (TKT-4812) there, because it is a reference people quote.", "A label over a title repeats what the title and the trail already say." ], [ "portal", "D29", "Section labels and explainer lines go", "\"Browse\" and \"Pick the kind of thing you need.\" on the Service Catalog; \"Choose one\" and \"Narrow it down.\" in a Get Help category; \"Answers first\" and \"Still stuck?\" on a topic; \"My requests\" and \"Everything Sarah Johnson has raised through this portal.\" on My requests; \"4 questions · 3 required\" under a form; and the sentence explaining the slideshow’s arrows. The headings next to them stay.", "Each one repeats the heading beside it or explains a control people can already see." ], [ "portal", "D30", "One colored action", "\"Read as text\" and \"Open this request\" become plain outlined buttons. On an article or guide, \"Yes, all done\" stays colored and \"No, I need help\" becomes plain. On a topic, the request row’s own \"Report the problem\" link goes, since the button at the bottom does the same; the row still opens the form.", "When several things are colored, none of them says which is the next step." ], [ "portal", "D31", "Quiet markers", "The uppercase GUIDE and ARTICLE tags on answers become the plain word \"Guide\" or \"Article\" on the row’s detail line. On an article or guide, \"4 min read\", \"366 found this helpful\" and \"Updated …\" become one plain gray line instead of pills.", "Tags and pills for ordinary facts make every row shout." ], [ "portal", "D32", "No Popular or Most requested pills", "These pills go. \"Spend over $500\" (the approval an order needs), \"Same day\" and prices stay, as plain text.", "Popularity does not help someone choose; what a thing costs, how long it takes and who signs off do." ], [ "catalog", "D33", "An even grid of categories", "The Service Catalog’s category cards sit three across, all the same size, with a short last row left-aligned instead of two wide cards. Each card’s footer keeps only the count (\"5 services\").", "Uneven sizes suggest a difference in importance that is not there, and the extra counts were figures nobody chooses by." ], [ "catalog", "D34", "Where a request goes, in one line", "The blue box at the top of a request form becomes one plain line, \"Goes to IT Support\", without the team’s description. An approval the request needs stays on the same line.", "The box drew the eye before the questions; where a request goes is one fact." ], [ "help", "D35", "Get Help counts topics, and says the path once", "A Get Help category’s rows say \"8 topics\", not \"8 services\", as the home page does. A topic no longer repeats its path (\"Network & Security › Sign-in & passwords\") above its description, since the trail in its header says it.", "One word for one thing, and one place for the path." ], [ "reading", "D39", "The slideshow fits its card", "The picture area is sized so the picture, the slide’s heading, its caption and the dots all show without scrolling — for a requester in the portal and for an agent in the card. The separate \"5 screens\" label goes; the \"3 / 5\" counter on the picture stays.", "The caption is the part that says what to do, and it was below the fold." ], [ "reading", "D40", "Slide pictures are the app’s own", "Every slide picture pointed at an outside photo service, so a password guide showed palm trees and a hot-air balloon. All 57 now point at plain placeholder screens shipped with the app, each showing the step number and the slide’s heading and saying it is a placeholder, ready to be replaced by a real screenshot. A check now fails if any file names an outside picture service again.", "Random photos misled the reader, and the pictures depended on someone else’s server." ], [ "reading", "D43", "Headings inside an article look like headings", "Headings inside an article (\"The three triggers\", \"What to do first\") showed as plain body text in the portal. They are now set a size up, in semibold, with a little space above — one shared style used wherever an article is shown, including the agent’s card and the editor.", "Without them an article reads as one undivided block, and a reader cannot scan to the part they need." ], [ "requests", "D36", "No Facts table on a request", "An opened request loses its Facts table: its number, when it was raised and the team are already in the header and the chips. Answers given on the form, when there are any, stay as a plain list.", "The same facts twice on one card." ], [ "requests", "D37", "One heading for a count", "A small label over a count becomes one heading: \"Closed · 1\" instead of \"Closed\" over \"1 request\"; \"2 requests on the go\" without \"Your requests\" above it; \"1 approval waiting on you\" instead of \"Waiting on you\" over \"1 approval\".", "Two lines were saying one thing." ], [ "requests", "D38", "A shorter portal footer", "The footer keeps the portal’s mark, name and description. The column of links that repeats the tabs under other names (\"Help center home\", \"Everything you can order\" and so on) and the \"Signing in\" note go.", "The tabs at the top already do this; the footer was a second menu." ], [ "requests", "D44", "The tab’s count matches the page", "The My requests tab counted every request ever raised (2) while the page led with \"1 request on the go\". The tab now counts requests on the go, in both portals. Approvals already matched; Academy’s heading has no count to disagree with.", "Two numbers for one thing make the reader wonder which is right." ], [ "agent", "D41", "Plain buttons on the agent’s slideshow card", "\"Edit slides\", \"Done\", \"Add slide\" and \"Add to a course\" become plain outlined buttons. \"Used in 9 places — one atom, never a copy\" becomes \"Used in 9 places\".", "Round one’s one-colored-action rule missed these, and the rest of that line explained how the system works." ], [ "people", "D42", "Person cards: no gray band, no squeezed chips", "The new-person card loses its gray band and its chips: \"Staff\" and \"Entered by hand\" are already in the line under the title, and \"Not created yet\" is said by the title \"New person\" and the footer line \"Nothing is saved until you create the person.\" Its fields sit three across, like a person’s Details, and the note beside \"Details\" and the paragraph at the bottom go. On a person card whose header carries more than three chips — a customer contact, or a person kept by hand — the chips take their own line under the name and subtitle instead of squeezing them.", "The band and the closing paragraph repeated what the card already said, and squeezed chips made the name wrap." ], [ "home", "H1", "Home page customization, as built", "Background, brand color and the supporting-line switch, per portal, saved the moment they change. The brand color colors the portal’s own mark and the color wash; it does not recolor the Get Help and Service Catalog doors. Only the customer support portal is seeded with a look (teal); every other portal is unchanged.", "Your D14 note: a background for the customer, set from Configuration." ], [ "home", "H2", "Configuration’s menu no longer fits", "Not built — a question. Configuration’s menu has thirteen entries with Portals added, and at this width the last ones are cut off (the picture shows it ending at \"Bus\"). It was already cut at this width before Portals was added. Recommended: when the entries do not fit, the menu becomes one dropdown showing the current entry, like the value dropdowns you approved. Approve to have it built; use the note for another way (two rows, or a scrolling strip with arrows).", "A menu that ends mid-word hides where you can go." ] ];
+  const SCREENS = [["catalog", "Service Catalog", [["p-catalog", "The Service Catalog tab"], ["p-catalog-cat", "A category, opened"], ["p-catalog-item", "A request form"]], "D27, D28, D29, D32; from round one, D1 (flat buttons and brand tile) and D17 (the Preview bar)."], ["help", "Get Help", [["p-help-cat", "A category, opened"], ["p-help-topic", "A topic with answers attached"]], "D27, D28, D29, D30, D31, D32; from round one, D1 and D17."], ["reading", "Article and slideshow, as a requester reads them", [["p-article", "An article"], ["p-slides", "A slideshow, on its third screen"]], "D27 (no box around the text), D28, D29, D30, D31; from round one, D1 and D17."], ["requests", "Requests", [["p-requests", "My requests"], ["p-request", "One request, opened"]], "D27, D28 (the request keeps its number), D29; from round one, D1 and D17."], ["support", "Customer support portal", [["s-home", "The customer portal’s home"], ["s-help-topic", "A topic"], ["s-article", "An article"]], "D27, D28, D29, D30, D31, D32 and D37 show here, plus D35 on the topic; from round one, D15, D16 and D17 on the home, and D1."], ["agent", "Slideshow, as an agent sees it", [["slides-card", "The slideshow card"], ["slides-edit", "The same card, editing slides"]], "D39 and D40; from round one, D2 (the \"Guide\" label), D4 (Change owner), D25 (status and audience as dropdowns) and D26 (the Published color)."], ["people", "People", [["person-new", "A new person, from Users › Add person"], ["person-external", "A customer contact"]], "From round one, D1 (avatars), D2 (labels), D19 (three columns of details) and D20 (chips in the header)."]];
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const itemHtml = ([, id, title, what, why]) => `<article class="item" id="${id}">
+      <header><span class="rid">${id}</span><h3>${esc(title)}</h3></header>
+      <p><b>What changes.</b> ${esc(what)}</p>
+      <p><b>Why.</b> ${esc(why)}</p>
+      <div class="respond" data-id="${id}"></div>
+    </article>`;
+  const pairHtml = (shot, label) => `
+      <h3 class="shot-title">${esc(label)}</h3>
+      <div class="pair">
+        <figure><figcaption>Before</figcaption><a href="shots/before/${shot}-light.png" data-shot="before/${shot}" data-cap="${esc(label)} — before"><img src="shots/before/${shot}-light.png" alt="${esc(label)}, before the changes" width="1100" height="739" loading="lazy"></a></figure>
+        <figure><figcaption>After</figcaption><a href="shots/after/${shot}-light.png" data-shot="after/${shot}" data-cap="${esc(label)} — after"><img src="shots/after/${shot}-light.png" alt="${esc(label)}, after the changes" width="1100" height="739" loading="lazy"></a></figure>
+      </div>`;
+  document.getElementById('screens').innerHTML = SCREENS.map(([key, name, shots, also]) => {
+    const items = ITEMS.filter(i => i[0] === key);
+    return `
+    <section id="${key}">
+      <h2>${esc(name)}</h2>
+      ${shots.map(([shot, label]) => pairHtml(shot, label)).join('')}
+      ${items.length ? `<div class="items">${items.map(itemHtml).join('')}</div>` : ''}
+      <p class="also">${items.length ? 'Also visible here' : 'Which changes show here'}: ${esc(also)}</p>
+    </section>`;
+  }).join('');
+  document.querySelector('.items[data-group="portal"]').innerHTML = ITEMS.filter(i => i[0] === 'portal').map(itemHtml).join('');
+  const HOME = [
+    ['card-home-page', 'The new Home page section on a portal’s card'],
+    ['cfg-portals', 'Configuration › Portals: every portal and its look'],
+    ['home-default', 'Default wash (today’s look)'],
+    ['home-plain', 'Plain'],
+    ['home-tint-blue', 'Color wash, brand color blue'],
+    ['support-tint-teal', 'The customer support portal as seeded: color wash, teal'],
+  ];
+  document.getElementById('home-grid').innerHTML = HOME.map(([shot, label]) => `
+      <figure><figcaption>${esc(label)}</figcaption><a href="shots/home/${shot}-light.png" data-shot="home/${shot}" data-cap="${esc(label)}"><img src="shots/home/${shot}-light.png" alt="${esc(label)}" width="1100" height="739" loading="lazy"></a></figure>`).join('');
+  document.querySelector('.items[data-group="home"]').innerHTML = ITEMS.filter(i => i[0] === 'home').map(itemHtml).join('');
+
+  /* ---------------- Pictures: theme and full size ---------------- */
+  let picTheme = 'light';
+  const setPics = (th) => {
+    picTheme = th;
+    document.getElementById('th-light').setAttribute('aria-pressed', String(th === 'light'));
+    document.getElementById('th-dark').setAttribute('aria-pressed', String(th === 'dark'));
+    document.querySelectorAll('a[data-shot]').forEach(a => {
+      const src = `shots/${a.dataset.shot}-${th}.png`;
+      a.href = src; a.querySelector('img').src = src;
+    });
+    const lbi = document.getElementById('lb-img');
+    if (lb.classList.contains('on') && lbi.dataset.shot) lbi.src = `shots/${lbi.dataset.shot}-${th}.png`;
+  };
+  const lb = document.getElementById('lb');
+  let lastFocus = null;
+  const closeLb = () => { lb.classList.remove('on'); if (lastFocus) lastFocus.focus(); };
+  document.getElementById('th-light').addEventListener('click', () => setPics('light'));
+  document.getElementById('th-dark').addEventListener('click', () => setPics('dark'));
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-shot]');
+    if (!a) return;
+    e.preventDefault(); lastFocus = a;
+    const img = document.getElementById('lb-img');
+    img.dataset.shot = a.dataset.shot; img.src = `shots/${a.dataset.shot}-${picTheme}.png`; img.alt = a.dataset.cap;
+    document.getElementById('lb-cap').textContent = a.dataset.cap + ' · press anywhere or Escape to close';
+    lb.classList.add('on'); lb.focus();
+  });
+  lb.addEventListener('click', closeLb);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && lb.classList.contains('on')) closeLb(); });
+}
+</script>
+<script>
+/* Storage and answer controls: reused from the round-three questions page (collections
+   `responses` and `changes`, same fields, same save-then-paint rule). */
+(function () {
+  'use strict';
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function txt(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; }
+
+  /* ---------------- Responses ---------------- */
+  var BASE = { approve: 'Approve', change: 'Change it', notnow: 'Not now' };
+  var LABELS = {};
+  var ids = [];
+  var confirmed = {};
+  var local = {};
+  var pending = {};
+  var chain = {};
+  var timers = {};
+  var db = null, storeState = 'connecting';
+
+  function strip(id) { return document.querySelector('.respond[data-id="' + id + '"]'); }
+  function status(id, text, cls) { var s = strip(id).querySelector('.rstatus'); s.textContent = text; s.className = 'rstatus' + (cls ? ' ' + cls : ''); }
+  function titleOf(id) { var n = document.getElementById(id); var h = n && n.querySelector('h3'); return h ? h.textContent : id; }
+
+  document.querySelectorAll('.respond').forEach(function (rs) {
+    var id = rs.dataset.id; ids.push(id); local[id] = { decision: null, note: '' };
+    LABELS[id] = rs.dataset.yes ? { yes: rs.dataset.yes, no: rs.dataset.no } : BASE;
+    var ch = el('div', 'choices'); ch.setAttribute('role', 'group'); ch.setAttribute('aria-label', 'Your response to ' + id);
+    Object.keys(LABELS[id]).forEach(function (d) {
+      var b = el('button', 'ch'); b.type = 'button'; b.dataset.d = d; b.textContent = LABELS[id][d]; b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('click', function () { choose(id, d); });
+      ch.appendChild(b);
+    });
+    var lab = el('label'); lab.appendChild(txt('span', 'sr', 'Note on ' + id));
+    var ta = el('textarea'); ta.id = 'note-' + id; ta.rows = 2; ta.placeholder = 'What to change, or anything I should know';
+    ta.addEventListener('input', function () { local[id].note = ta.value; clearTimeout(timers[id]); timers[id] = setTimeout(function () { save(id); }, 1400); status(id, 'Typing…'); });
+    ta.addEventListener('blur', function () { if ((confirmed[id] ? confirmed[id].note || '' : '') !== ta.value) { clearTimeout(timers[id]); save(id); } });
+    lab.appendChild(ta);
+    rs.appendChild(ch); rs.appendChild(lab);
+    var st = el('div', 'rstatus'); st.setAttribute('aria-live', 'polite'); st.textContent = 'Not answered'; rs.appendChild(st);
+  });
+
+  function paint(id) {
+    var rs = strip(id), v = local[id];
+    rs.querySelectorAll('.ch').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.d === v.decision)); });
+    var ta = rs.querySelector('textarea');
+    if (document.activeElement !== ta && ta.value !== (v.note || '')) ta.value = v.note || '';
+    progress();
+  }
+  function progress() {
+    var n = ids.filter(function (i) { return local[i].decision; }).length;
+    document.getElementById('count').textContent = n + ' of ' + ids.length + ' answered';
+  }
+  function restingStatus(id) {
+    var c = confirmed[id];
+    if (!c || (!c.decision && !c.note)) return status(id, storeState === 'off' ? 'Not answered — this view cannot save' : 'Not answered');
+    var when = c.at ? new Date(c.at) : null;
+    status(id, 'Saved' + (when && !isNaN(when) ? ' · ' + when.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''), 'good');
+  }
+  function choose(id, d) {
+    local[id].decision = local[id].decision === d ? null : d;
+    paint(id); save(id);
+  }
+  function save(id) {
+    var body = { decision: local[id].decision || null, note: local[id].note || '', title: titleOf(id), at: new Date().toISOString() };
+    if (!db) { status(id, 'Not saved — this view cannot reach the store. Use “Copy my responses”.', 'err'); return; }
+    pending[id] = true; status(id, 'Saving…');
+    chain[id] = (chain[id] || Promise.resolve()).then(function () { return db.collection('responses').doc(id).set(body); }).then(function () {
+      pending[id] = false; confirmed[id] = body; restingStatus(id);
+    }).catch(function (e) {
+      /* The write did not land: put the strip back to what the store holds and say so. */
+      pending[id] = false;
+      var c = confirmed[id] || { decision: null, note: '' };
+      local[id] = { decision: c.decision || null, note: local[id].note };
+      paint(id);
+      status(id, 'Not saved — your answer was not recorded (' + ((e && e.code) || 'error') + '). Your note is still in the box; try again.', 'err');
+    });
+  }
+
+  function notice(text) { var n = document.getElementById('notice'); n.textContent = text; n.classList.toggle('on', !!text); }
+  var loadTimer = setTimeout(function () { if (storeState === 'connecting') notice('Your saved responses have not loaded yet. Anything shown below may be out of date.'); }, 10000);
+
+  function start(ns) {
+    db = ns;
+    chgStart();
+    if (!db) { storeState = 'off'; clearTimeout(loadTimer); notice('This view cannot save responses — saving works only on the published page. You can still mark them and use “Copy my responses” to paste them into our chat.'); ids.forEach(restingStatus); return; }
+    db.collection('responses').onSnapshot(function (snap) {
+      var seen = {};
+      snap.docs.forEach(function (doc) {
+        var data = doc.data() || {}; seen[doc.id] = true;
+        if (!local[doc.id]) return;
+        var dec = data.decision && LABELS[doc.id][data.decision] ? data.decision : null;
+        confirmed[doc.id] = { decision: dec, note: data.note == null ? '' : String(data.note), at: data.at };
+        if (!pending[doc.id]) { var ta = document.getElementById('note-' + doc.id); var typing = document.activeElement === ta; local[doc.id] = { decision: confirmed[doc.id].decision, note: typing ? local[doc.id].note : confirmed[doc.id].note }; paint(doc.id); if (!typing) restingStatus(doc.id); }
+      });
+      ids.forEach(function (id) { if (!seen[id] && confirmed[id] && !pending[id]) { delete confirmed[id]; local[id] = { decision: null, note: '' }; paint(id); restingStatus(id); } });
+      if (!snap.metadata || !snap.metadata.fromCache) { storeState = 'live'; clearTimeout(loadTimer); notice(''); }
+    }, function (e) {
+      storeState = 'off'; clearTimeout(loadTimer);
+      notice('Saved responses could not be loaded (' + ((e && e.code) || 'error') + '). Mark them here and use “Copy my responses” instead.');
+    });
+  }
+
+  /* ---------------- Your changes ---------------- */
+  var chg = { items: [], mode: 'connecting', seen: false, slow: false, loadErr: '', pending: {}, err: {}, editing: null, draft: '', confirming: null };
+  var chgList = document.getElementById('chg-list'), chgEmpty = document.getElementById('chg-empty');
+  var chgNew = document.getElementById('chg-new'), chgAddBtn = document.getElementById('chg-add');
+  var chgTimer = null;
+
+  function chgStatus(text, cls) { var s = document.getElementById('chg-status'); s.textContent = text; s.className = 'rstatus' + (cls ? ' ' + cls : ''); }
+  function chgFind(id) { for (var i = 0; i < chg.items.length; i++) if (chg.items[i].id === id) return chg.items[i]; return null; }
+  function chgDrop(id) { chg.items = chg.items.filter(function (i) { return i.id !== id; }); }
+  function chgWhen(iso) { var d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; }
+  function chgCode(e) { return (e && e.code) || 'error'; }
+  function chgBtn(label, fn, cls) { var b = el('button', 'btn' + (cls ? ' ' + cls : '')); b.type = 'button'; b.textContent = label; b.addEventListener('click', fn); return b; }
+  function chgLines() { return chg.items.length ? '\n\nMy changes\n' + chg.items.map(function (i) { return 'C' + (i.n || '?') + ' — ' + i.text.replace(/\s+/g, ' ').trim() + (i.unsaved ? ' (not saved on the page)' : ''); }).join('\n') : ''; }
+
+  function chgRender() {
+    var active = document.activeElement, refocus = !!active && active.id === 'chg-edit';
+    var sel = refocus ? [active.selectionStart, active.selectionEnd] : null;
+    if (chg.editing && !chgFind(chg.editing)) chg.editing = null;
+    if (chg.confirming && !chgFind(chg.confirming)) chg.confirming = null;
+    chg.items.sort(function (a, b) { return (a.n || 0) - (b.n || 0) || String(a.at || '').localeCompare(String(b.at || '')); });
+    chgList.textContent = '';
+    chg.items.forEach(function (it) {
+      var li = el('li', 'chg-item'); li.id = 'chg-' + it.id;
+      li.appendChild(txt('span', 'rid', 'C' + (it.n || '?')));
+      var main = el('div', 'chg-main'), acts = el('div', 'chg-acts'), busy = chg.pending[it.id];
+      if (chg.editing === it.id) {
+        var lab = el('label'); lab.appendChild(txt('span', 'sr', 'Edit change C' + (it.n || '?')));
+        var ta = el('textarea'); ta.id = 'chg-edit'; ta.rows = 3; ta.value = chg.draft; ta.disabled = !!busy;
+        ta.addEventListener('input', function () { chg.draft = ta.value; });
+        lab.appendChild(ta); main.appendChild(lab);
+        var sv = chgBtn('Save', function () { chgSaveEdit(it.id); }, 'primary'); sv.disabled = !!busy;
+        var cn = chgBtn('Cancel', function () { chg.editing = null; delete chg.err[it.id]; chgRender(); }); cn.disabled = !!busy;
+        acts.appendChild(sv); acts.appendChild(cn);
+      } else {
+        main.appendChild(txt('p', 'chg-txt', it.text));
+        if (chg.confirming === it.id) {
+          acts.appendChild(txt('span', 'chg-q', 'Remove this change?'));
+          var yes = chgBtn('Remove', function () { chgRemove(it.id); }, 'danger'); yes.disabled = !!busy;
+          var no = chgBtn('Keep', function () { chg.confirming = null; chgRender(); }); no.disabled = !!busy;
+          acts.appendChild(yes); acts.appendChild(no);
+        } else if (!busy && !chg.editing) {
+          acts.appendChild(chgBtn('Edit', function () { chg.editing = it.id; chg.draft = it.text; chg.confirming = null; delete chg.err[it.id]; chgRender(); var t = document.getElementById('chg-edit'); if (t) t.focus(); }));
+          acts.appendChild(chgBtn('Remove', function () { chg.confirming = it.id; delete chg.err[it.id]; chgRender(); }));
+        }
+      }
+      var meta = el('p', 'chg-meta');
+      if (chg.err[it.id]) { meta.textContent = chg.err[it.id]; meta.className = 'chg-meta err'; }
+      else if (busy) meta.textContent = busy;
+      else if (it.unsaved) { meta.textContent = 'Not saved. This view cannot reach the store; use “Copy my responses” to send it.'; meta.className = 'chg-meta err'; }
+      else { var w = chgWhen(it.at), w2 = chgWhen(it.edited); meta.textContent = 'Saved' + (w ? ' · added ' + w : '') + (w2 ? ' · edited ' + w2 : ''); }
+      main.appendChild(meta);
+      li.appendChild(main); li.appendChild(acts);
+      chgList.appendChild(li);
+    });
+    var n = chg.items.length, msg = 'Nothing listed yet. Each change you add appears here, numbered in the order you add it.';
+    if (chg.mode === 'connecting') msg = chg.slow ? 'Your saved list has not loaded yet.' : 'Loading your list…';
+    else if (chg.loadErr) msg = 'Your saved list could not be loaded (' + chg.loadErr + '). A change you add now stays in this view only.';
+    else if (chg.mode === 'off') msg = 'This view cannot save a list. A change you add stays in this view only; use “Copy my responses” to send it.';
+    chgEmpty.textContent = msg; chgEmpty.hidden = n > 0;
+    document.getElementById('chg-count').textContent = n ? n + (n === 1 ? ' change listed' : ' changes listed') : '';
+    if (refocus) { var t = document.getElementById('chg-edit'); if (t) { t.focus(); try { t.setSelectionRange(sel[0], sel[1]); } catch (e) {} } }
+  }
+
+  function chgAdd() {
+    var text = chgNew.value.trim();
+    if (!text) { chgStatus('Write the change first, then add it.', 'err'); chgNew.focus(); return; }
+    var item = { n: chg.items.reduce(function (m, i) { return Math.max(m, i.n || 0); }, 0) + 1, text: text, at: new Date().toISOString(), edited: null };
+    var id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    if (chg.mode === 'off') {
+      chg.items.push({ id: id, n: item.n, text: text, at: item.at, edited: null, unsaved: true });
+      chgNew.value = ''; chgRender();
+      chgStatus('Added to this view only. It is not saved; use “Copy my responses” to send it.', 'err'); return;
+    }
+    if (!chg.seen) { chgStatus('Your list is still loading, so this cannot be saved yet. Your text is still in the box; try again in a moment.', 'err'); return; }
+    chg.pending[id] = 'Saving…'; chgAddBtn.disabled = true; chgStatus('Saving…');
+    db.collection('changes').doc(id).set(item).then(function () {
+      delete chg.pending[id]; chgAddBtn.disabled = false;
+      if (!chgFind(id)) chg.items.push({ id: id, n: item.n, text: text, at: item.at, edited: null });
+      if (chgNew.value.trim() === text) chgNew.value = '';
+      chgRender(); chgStatus('C' + item.n + ' added and saved.', 'good'); chgNew.focus();
+    }, function (e) {
+      delete chg.pending[id]; chgAddBtn.disabled = false; chgDrop(id); chgRender();
+      chgStatus('Not saved. The change was not added (' + chgCode(e) + '). Your text is still in the box; try again.', 'err');
+    });
+  }
+
+  function chgSaveEdit(id) {
+    var it = chgFind(id), text = chg.draft.trim(), now = new Date().toISOString();
+    if (!it) return;
+    if (!text) { chg.err[id] = 'A change cannot be empty. Cancel, then remove it instead.'; chgRender(); return; }
+    if (text === it.text) { chg.editing = null; delete chg.err[id]; chgRender(); return; }
+    if (it.unsaved) { it.text = text; it.edited = now; chg.editing = null; delete chg.err[id]; chgRender(); return; }
+    delete chg.err[id]; chg.pending[id] = 'Saving…'; chgRender();
+    db.collection('changes').doc(id).update({ text: text, edited: now }).then(function () {
+      delete chg.pending[id];
+      var cur = chgFind(id); if (cur) { cur.text = text; cur.edited = now; }
+      if (chg.editing === id) chg.editing = null;
+      chgRender();
+    }, function (e) {
+      delete chg.pending[id];
+      chg.err[id] = 'Not saved. Your edit was not recorded (' + chgCode(e) + '). Your text is still in the box; try again.';
+      chgRender();
+    });
+  }
+
+  function chgRemove(id) {
+    var it = chgFind(id);
+    if (!it) return;
+    if (it.unsaved) { chgDrop(id); chgRender(); return; }
+    delete chg.err[id]; chg.pending[id] = 'Removing…'; chgRender();
+    db.collection('changes').doc(id).delete().then(function () {
+      delete chg.pending[id]; chgDrop(id); chgRender(); chgStatus('C' + (it.n || '?') + ' removed.');
+    }, function (e) {
+      delete chg.pending[id]; chg.confirming = null;
+      chg.err[id] = 'Not removed (' + chgCode(e) + '). It is still on your list.';
+      chgRender();
+    });
+  }
+
+  function chgStart() {
+    if (!db) { chg.mode = 'off'; chgRender(); return; }
+    chgTimer = setTimeout(function () { if (!chg.seen) { chg.slow = true; chgRender(); } }, 10000);
+    db.collection('changes').onSnapshot(function (snap) {
+      var next = snap.docs.map(function (doc) { var x = doc.data() || {}; return { id: doc.id, n: Number(x.n) || 0, text: String(x.text == null ? '' : x.text), at: x.at || '', edited: x.edited || null }; });
+      chg.items.forEach(function (i) { if ((chg.pending[i.id] || i.unsaved) && !next.some(function (x) { return x.id === i.id; })) next.push(i); });
+      chg.items = next; chg.seen = true; chg.mode = 'live'; chg.loadErr = ''; clearTimeout(chgTimer); chgRender();
+    }, function (e) {
+      chg.mode = 'off'; chg.loadErr = chgCode(e); clearTimeout(chgTimer); chgRender();
+    });
+  }
+  chgAddBtn.addEventListener('click', chgAdd);
+  chgNew.addEventListener('input', function () { if (!chgAddBtn.disabled) chgStatus(''); });
+  chgRender();
+
+  if (window.claude && window.claude.use) window.claude.use('db').then(start, function () { start(null); }); else start(null);
+  progress();
+
+  /* ---------------- Copy ---------------- */
+  document.getElementById('copybtn').addEventListener('click', function () {
+    var lines = ids.map(function (id) { var v = local[id]; return id + ' — ' + (v.decision ? LABELS[id][v.decision] : 'no answer') + (v.note ? ' — ' + v.note.replace(/\s+/g, ' ').trim() : ''); });
+    var text = 'RelayHQ design, before and after: customer views — responses\n' + lines.join('\n') + chgLines();
+    var btn = this, box = document.getElementById('copyout');
+    function fallback() { box.value = text; box.classList.add('on'); box.focus(); box.select(); btn.textContent = 'Select and copy below'; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy my responses'; }, 1800); }, fallback); else fallback();
+  });
+})();
+</script>
+</body>
+</html>
