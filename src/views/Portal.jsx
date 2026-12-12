@@ -3182,8 +3182,9 @@ function DoorCards({ facts, help, services }) {
 /**
  * One door. The accent is the entity hue of what lies behind it — knowledge for
  * Get Help, orderable items for the catalog — so the colour has already told you
- * which world you are entering before you read the words. The rail is present at
- * rest, not on hover: at rest is when the distinction has to be legible.
+ * which world you are entering before you read the words. Since D16 the hue
+ * sits on the icon tile only: no bar along the top edge, rows split by hairlines
+ * instead of each in its own box, and the tagline in muted text without quotes.
  */
 function DoorCard({ door, fact, tier }) {
   const { t, a } = useTheme();
@@ -3196,15 +3197,13 @@ function DoorCard({ door, fact, tier }) {
       aria-label={door.label}
       className={cx('relative rounded-3xl border overflow-hidden text-left flex flex-col p-5 shadow-sm', t.bgCard, t.border)}
     >
-      <span aria-hidden className={cx('absolute inset-x-0 top-0 h-1.5', c.rail)} />
-
       <div className="flex items-center gap-3.5">
         <span className={cx('w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0', c.softStrong)}>
           <Glyph size={ICON.tile} className={c.fg} />
         </span>
         <div className="min-w-0">
           <h2 className={cx('text-lg font-semibold tracking-tight leading-tight', t.text)}>{door.label}</h2>
-          <p className={cx('text-sm font-medium leading-snug', c.fg)}>“{door.question}”</p>
+          <p className={cx('text-sm leading-snug', t.textMuted)}>{door.question}</p>
         </div>
       </div>
 
@@ -3214,7 +3213,7 @@ function DoorCard({ door, fact, tier }) {
       {tier.rows.length === 0 ? (
         <p className={cx('text-sm py-2', t.textMuted)}>Nothing has been made available to you here yet.</p>
       ) : (
-        <ul className="space-y-1">
+        <ul className={cx('divide-y', t.divide)}>
           {tier.rows.map(row => (
             <li key={row.id}><DoorTierRow row={row} /></li>
           ))}
@@ -3245,7 +3244,7 @@ function DoorTierRow({ row }) {
   return (
     <button
       onClick={row.onOpen}
-      className={cx('group w-full flex items-center gap-3 rounded-xl border px-2.5 py-2 text-left transition-colors', t.portalCard)}
+      className={cx('group w-full flex items-center gap-3 px-2.5 py-2 text-left transition-colors', t.bgHover)}
     >
       <span className={cx('p-1.5 rounded-lg flex-shrink-0', c.softStrong)}>
         <Glyph size={ICON.md} className={c.fg} />
