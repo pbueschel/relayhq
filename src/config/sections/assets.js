@@ -12,6 +12,11 @@
  * owns this file and keeps it true to the card: when a section or a field moves,
  * change it here in the same commit.
  *
+ * W17.10.12 (crud, 2026-12-11): every card's facts edit through "Edit details" —
+ * the unit's tag, serial, model, dates, cost, managed by and contract; the
+ * license's product, vendor, cost, renewal, term, model, owner and contract; the
+ * site's name, kind, parent and address; the agreement's facts and what it covers.
+ *
  * W17.11 (r3-renewals, 2026-12-05): the support group sits beside the person
  * responsible on the unit and license facts; the agreement's renewal section
  * holds the new terms, the exit form, the end-day line, the work raised and,
@@ -33,29 +38,29 @@ const f = (label, editable = false) => ({ label, editable });
 export const SECTIONS = {
   asset: [
     { id: 'strip', label: 'Where it stands', fields: [f('Status', true), f('Warranty'), f('Note for the next movement', true)] },
-    { id: 'facts', label: 'The facts', fields: [f('Held by', true), f('Managed by'), f('Support group', true), f('Location', true), f('Contract'), f('Warranty'), f('End of life'), f('Purchased'), f('Cost'), f('Notes', true)] },
+    { id: 'facts', label: 'The facts', fields: [f('Asset tag', true), f('Serial', true), f('Model', true), f('Held by', true), f('Managed by', true), f('Support group', true), f('Location', true), f('Contract', true), f('Warranty', true), f('End of life', true), f('Purchased', true), f('Cost', true), f('Notes', true)] },
     { id: 'needs-carries', label: 'What it needs and carries', fields: [f('Needs'), f('Carries')] },
     { id: 'catalog-items', label: 'Catalog items it answers for', fields: [f('Catalog items', true)] },
     { id: 'work', label: 'Work about this record', fields: [f('Tickets'), f('Tasks'), f('Changes')] },
     { id: 'custody', label: 'Chain of custody', fields: [f('Movements')] },
   ],
   license: [
-    { id: 'strip', label: 'Where it stands', fields: [f('Position'), f('Term'), f('Renews'), f('Seats allocated', true)] },
-    { id: 'facts', label: 'The facts', fields: [f('Seats owned', true), f('Cost per seat'), f('Annual spend'), f('Renews'), f('License model'), f('Owner'), f('Support group', true), f('Contract'), f('Notes', true)] },
+    { id: 'strip', label: 'Where it stands', fields: [f('Position'), f('Term', true), f('Renews', true), f('Seats allocated', true)] },
+    { id: 'facts', label: 'The facts', fields: [f('Product', true), f('Vendor', true), f('Seats owned', true), f('Cost per seat', true), f('Annual spend'), f('Renews', true), f('Term', true), f('License model', true), f('Owner', true), f('Support group', true), f('Contract', true), f('Notes', true)] },
     { id: 'seat-holders', label: 'Who holds a seat', fields: [f('Holder', true), f('Seats', true), f('Since')] },
     { id: 'catalog-items', label: 'Catalog items it answers for', fields: [f('Catalog items', true)] },
     { id: 'work', label: 'Work about this record', fields: [f('Tickets'), f('Tasks'), f('Changes')] },
   ],
   location: [
-    { id: 'strip', label: 'Where it stands', fields: [f('Type'), f('Parent site')] },
-    { id: 'facts', label: 'The facts', fields: [f('Site lead'), f('Time zone'), f('Desks'), f('Notes', true)] },
+    { id: 'strip', label: 'Where it stands', fields: [f('Kind', true), f('Parent site', true)] },
+    { id: 'facts', label: 'The facts', fields: [f('Name', true), f('Address', true), f('Site lead'), f('Time zone', true), f('Desks', true), f('Notes', true)] },
     { id: 'sits-here', label: 'What sits here', fields: [f('Units'), f('Shared'), f('Held by people'), f('In stock')] },
     { id: 'sites-beneath', label: 'Sites beneath it', fields: [f('Sites')] },
   ],
   contract: [
     { id: 'strip', label: 'Where it stands', fields: [f('In force'), f('Ends'), f('Renewal type'), f('Decision')] },
     { id: 'renewal', label: 'Renewal', fields: [f('Notice deadline'), f('Decision', true), f('New terms', true), f('Exit form', true), f('What the end day releases'), f('Work this decision raised'), f('Audit record')] },
-    { id: 'facts', label: 'The facts', fields: [f('Vendor'), f('Owner'), f('Value'), f('Term'), f('Notice period'), f('Time included'), f('Notes', true)] },
-    { id: 'covers', label: 'What it covers', fields: [f('Licenses'), f('Units')] },
+    { id: 'facts', label: 'The facts', fields: [f('Name', true), f('Vendor', true), f('Owner', true), f('Value', true), f('Term', true), f('Notice period', true), f('Type', true), f('Time included'), f('Notes', true)] },
+    { id: 'covers', label: 'What it covers', fields: [f('Licenses', true), f('Units', true)] },
   ],
 };

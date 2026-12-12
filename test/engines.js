@@ -962,6 +962,9 @@ const T0 = '2026-08-16T09:00:00.000Z';
     ok(`delete ${r.label} (${r.id}): every page and card still renders`, r.readers.length === 0, r.readers.slice(0, 4));
   }
   ok('the delete table covers at least 24 cases', rows.length >= 24, rows.length);
+  const { bareRecordsRender } = await import('./deletes.js');
+  const bare = await bareRecordsRender();
+  ok('records as the "New …" cards write them, and the five draft cards, render on every Assets page and card', bare.length === 0, bare.slice(0, 4));
 }
 
 /* ================================================================== */

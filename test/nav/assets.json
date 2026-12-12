@@ -1,7 +1,7 @@
 {
  "cluster": "assets",
  "written": "2026-11-27",
- "revised": "2026-11-28 — round two (playbook §9): a renewal decision raises a task, a person is a link, and the note paths",
+ "revised": "2026-12-11 — W17.10.12: create, edit and delete on the unit, license, agreement and location cards, and the Models menu",
  "about": "Phase 3 map for Assets (branch p3/assets). Starts from the 2026-11-27 audit map (docs/design/nav-audit/maps/estate.json, module assets) and is rewritten for the UI as built: one menu, one View control, every record a card in the frame.",
  "dropped_from_audit": {
   "assets.view.compliance-via-button": "the Software tab's 'Licence position' primary button navigated to a sibling tab; removed, the menu is the menu",
@@ -2224,6 +2224,444 @@
      "hold_ms": 120,
      "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const c = (st.contracts || []).find(x => x.id === 'ctr-salesforce') || {}; const f = (st.subforms || []).find(x => x.purpose === 'agreement_exit') || {}; return { decision: (c.renewal || {}).decision || null, formOpen: f.enabled }; })()",
      "notes": "NEW (W17.11). MUTATES. Closing the form in Library › Forms stops End it; the agreement card says where to reopen it. eval: no decision stored."
+    },
+    {
+     "id": "assets.create.unit",
+     "name": "New unit: a draft until Create, then the unit's own card",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "New unit",
+      "aria:Model: Choose a model",
+      "Dell Latitude 7450",
+      "aria:Asset tag",
+      "type:NW-LT-0300",
+      "Create unit"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_card_text": "NW-LT-0300 — Dell Latitude 7450",
+     "expect_hash": "card=asset:ast-",
+     "expect_dialogs": 1,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const u = (st.assets || []).find(a => a.assetTag === 'NW-LT-0300'); return u && [u.status, u.modelId, (u.history || [])[0]?.action]; })()",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "W17.10.12. MUTATES. eval: ['in_stock','mdl-lat7450','received'] — the first history row is Received."
+    },
+    {
+     "id": "assets.create.unit-duplicate-tag",
+     "name": "New unit refuses a tag another unit has, in words",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "New unit",
+      "aria:Asset tag",
+      "type:NW-LT-0142"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_card_text": "NW-LT-0142 is already the tag of another unit.",
+     "eval": "(() => { const b = [...document.querySelectorAll('[role=dialog] button')].find(x => /^Create unit/.test(x.innerText.trim())); return b ? b.disabled : 'no button'; })()",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "W17.10.12. eval: true — Create stays disabled."
+    },
+    {
+     "id": "assets.create.license",
+     "name": "New license from the Software tab",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Software",
+      "New license",
+      "aria:Product",
+      "type:Miro Business",
+      "aria:Seats owned",
+      "type:15",
+      "Create license"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_card_text": "0 of 15 seats allocated",
+     "expect_hash": "card=asset:lic-",
+     "expect_dialogs": 1,
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "W17.10.12. MUTATES."
+    },
+    {
+     "id": "assets.create.agreement",
+     "name": "New agreement from the Contracts tab",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "New agreement",
+      "aria:Name",
+      "type:Zoom Business Plan",
+      "aria:Vendor",
+      "type:Zoom",
+      "Create agreement"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_card_text": "No unit or license names this agreement as its cover.",
+     "expect_hash": "card=contract:ctr-",
+     "expect_dialogs": 1,
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "W17.10.12. MUTATES."
+    },
+    {
+     "id": "assets.create.location",
+     "name": "New location from the Locations tab",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Locations",
+      "New location",
+      "aria:Name",
+      "type:Denver office",
+      "Create location"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_card_text": "Nothing is parked here",
+     "expect_hash": "card=location:loc-",
+     "expect_dialogs": 1,
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "W17.10.12. MUTATES."
+    },
+    {
+     "id": "assets.create.model",
+     "name": "New model from the Models tab",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Models",
+      "New model",
+      "aria:Name",
+      "type:EliteBook 840",
+      "Create model"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_card_text": "No unit is this model yet.",
+     "expect_hash": "card=assetmodel:mdl-",
+     "expect_dialogs": 1,
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "W17.10.12. MUTATES."
+    },
+    {
+     "id": "assets.edit.unit",
+     "name": "Edit a unit's model from its card",
+     "kind": "edit",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0185",
+      "Edit details",
+      "aria:Model: Dell Latitude 7440",
+      "Dell Latitude 7450"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_card_text": "NW-LT-0185 — Dell Latitude 7450",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "W17.10.12. MUTATES. The title follows the model."
+    },
+    {
+     "id": "assets.edit.unit-serial",
+     "name": "Edit a unit's serial; it saves when the field is left",
+     "kind": "edit",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0185",
+      "Edit details",
+      "aria:Serial",
+      "type:-B",
+      "key:Enter",
+      "Done"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_card_text": "Serial 8RM2PQ7-B",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "W17.10.12. MUTATES."
+    },
+    {
+     "id": "assets.edit.license",
+     "name": "Edit a license's term from its card",
+     "kind": "edit",
+     "start": "#/assets",
+     "path": [
+      "Software",
+      "Figma Organization",
+      "Edit details",
+      "aria:Term: Subscription",
+      "Perpetual",
+      "Done"
+     ],
+     "clicks": 6,
+     "lands_in": "card",
+     "expect_card_text": "Perpetual",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "W17.10.12. MUTATES. The strip shows the term."
+    },
+    {
+     "id": "assets.edit.agreement-cover",
+     "name": "Add a unit to what an agreement covers",
+     "kind": "edit",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "AppleCare for Enterprise",
+      "Edit details",
+      "Add a unit or license",
+      "type:NW-LT-0185",
+      "NW-LT-0185"
+     ],
+     "clicks": 5,
+     "lands_in": "card",
+     "expect_card_text": "10 units",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.contracts || []).find(c => c.id === 'ctr-applecare').assetIds.includes('ast-lt-0185'); })()",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "W17.10.12. MUTATES. eval: true. The change card's affected-asset picker."
+    },
+    {
+     "id": "assets.edit.agreement-uncover",
+     "name": "Remove a unit from what an agreement covers",
+     "kind": "edit",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "AppleCare for Enterprise",
+      "Edit details",
+      "aria:Remove NW-LT-0142 from this agreement"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_card_text": "8 units",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return [(st.contracts || []).find(c => c.id === 'ctr-applecare').assetIds.includes('ast-lt-0142'), (st.assets || []).find(a => a.id === 'ast-lt-0142').contractId]; })()",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "W17.10.12. MUTATES. eval: [false, null] — both directions of the cover are cleared."
+    },
+    {
+     "id": "assets.edit.location",
+     "name": "Edit a location's kind from its card",
+     "kind": "edit",
+     "start": "#/assets",
+     "path": [
+      "Locations",
+      "Chicago HQ",
+      "Edit details",
+      "aria:Kind: Office",
+      "Warehouse",
+      "Done"
+     ],
+     "clicks": 6,
+     "lands_in": "card",
+     "expect_card_text": "Warehouse",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "W17.10.12. MUTATES."
+    },
+    {
+     "id": "assets.delete.unit-confirm",
+     "name": "Delete on a unit asks for its tag and says what loses it",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0142",
+      "Delete"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_card_text": "Type NW-LT-0142 to delete this unit",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "W17.10.12."
+    },
+    {
+     "id": "assets.delete.unit",
+     "name": "Delete a unit",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "NW-LT-0185",
+      "Delete",
+      "aria:Type NW-LT-0185",
+      "type:NW-LT-0185",
+      "Delete unit"
+     ],
+     "clicks": 4,
+     "lands_in": "list",
+     "expect_text": "37 tracked units",
+     "expect_dialogs": 0,
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "W17.10.12. MUTATES."
+    },
+    {
+     "id": "assets.delete.license",
+     "name": "Delete a license",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Software",
+      "Figma Organization",
+      "Delete",
+      "aria:Type Figma Organization",
+      "type:Figma Organization",
+      "Delete license"
+     ],
+     "clicks": 5,
+     "lands_in": "list",
+     "expect_text": "13 licensed products",
+     "expect_dialogs": 0,
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "W17.10.12. MUTATES."
+    },
+    {
+     "id": "assets.delete.agreement",
+     "name": "Delete an agreement",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Contracts",
+      "AppleCare for Enterprise",
+      "Delete",
+      "aria:Type AppleCare for Enterprise",
+      "type:AppleCare for Enterprise",
+      "Delete agreement"
+     ],
+     "clicks": 5,
+     "lands_in": "list",
+     "expect_text": "13 agreements",
+     "expect_dialogs": 0,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return (st.assets || []).filter(a => a.contractId === 'ctr-applecare').length; })()",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "W17.10.12. MUTATES. eval: 0 — no unit is left covered by it."
+    },
+    {
+     "id": "assets.delete.location",
+     "name": "Delete a location",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Locations",
+      "Chicago HQ",
+      "Delete",
+      "aria:Type Chicago HQ",
+      "type:Chicago HQ",
+      "Delete location"
+     ],
+     "clicks": 5,
+     "lands_in": "list",
+     "expect_text": "5 sites in 3 regions",
+     "expect_dialogs": 0,
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "W17.10.12. MUTATES."
+    },
+    {
+     "id": "assets.delete.model-refused",
+     "name": "A model a unit uses cannot be deleted, and says how many",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Models",
+      "Apple MacBook Pro 14",
+      "Delete"
+     ],
+     "clicks": 3,
+     "lands_in": "card",
+     "expect_card_text": "8 units use this model",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "W17.10.12. The one delete that refuses instead of cleaning."
+    },
+    {
+     "id": "assets.delete.model",
+     "name": "Delete a model no unit uses",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Models",
+      "Dell Latitude 7450",
+      "Delete",
+      "aria:Type Latitude 7450",
+      "type:Latitude 7450",
+      "Delete model"
+     ],
+     "clicks": 5,
+     "lands_in": "list",
+     "expect_text": "11 models",
+     "expect_dialogs": 0,
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "W17.10.12. MUTATES."
+    },
+    {
+     "id": "assets.view.models-list",
+     "name": "The Models menu: every asset model, a list",
+     "kind": "view",
+     "start": "#/assets",
+     "path": [
+      "Models"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "12 models",
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "W17.10.12."
+    },
+    {
+     "id": "assets.record.model",
+     "name": "A model opens as its card from the Models list",
+     "kind": "record",
+     "start": "#/assets",
+     "path": [
+      "Models",
+      "Apple MacBook Pro 14"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_card_text": "Units of this model",
+     "expect_dialogs": 1,
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "notes": "W17.10.12."
     }
    ]
   }

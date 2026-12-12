@@ -66,6 +66,8 @@ export const EXTRA_PROBES = {
   'portal:request':       { list: '#/portal',              path: ['My requests', 'Cannot sign in to the reporting console'] },
   'portal:course':        { list: '#/portal',              path: ['Academy', 'Change management at Northwind'] },
   'configuration:field':  { list: '#/configuration/assets', path: ['Business criticality'] },
+  /* W17.10.12: Assets › Models is a list; a model opens as its card. */
+  'assets:model':         { list: '#/assets/models',       path: ['Apple MacBook Pro 14'] },
 };
 
 /** Granted by Phil. Never add one without his say-so. */

@@ -397,11 +397,23 @@ export function InlinePicker({ accent = 'purple', title, hint, placeholder, rows
  * seventy-character title.
  * ==================================================================== */
 
-export function RecordFooter({ kind, name, cascadeNote, onDelete, note, onClose, primary }) {
+export function RecordFooter({ kind, name, cascadeNote, onDelete, note, onClose, primary, refusal }) {
   const { t } = useTheme();
   const [confirming, setConfirming] = useState(false);
   const [typed, setTyped] = useState('');
   const armed = typed.trim() === name;
+
+  /* A delete the record cannot take (an asset model a unit still uses) says why
+   * where it was asked, and offers nothing to type. Read when asked, like the note. */
+  const refused = confirming && refusal ? refusal() : null;
+  if (refused) {
+    return (
+      <>
+        <p role="alert" className={cx('text-sm min-w-0 flex-1', t.text)}>This {kind} cannot be deleted. {refused}</p>
+        <Button variant="outline" onClick={() => setConfirming(false)}>Keep it</Button>
+      </>
+    );
+  }
 
   if (confirming) {
     /* A function is read only once the confirmation is open — a dry-run delete is not free. */

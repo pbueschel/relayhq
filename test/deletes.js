@@ -280,6 +280,55 @@ export async function deleteTable(plan, { render = true } = {}) {
   return { rows };
 }
 
+/**
+ * RECORDS AS THE "NEW …" CARDS WRITE THEM (W17.10.12) — the fewest fields a
+ * draft can be created with: an agreement with no dates, a unit with no
+ * location, a license with no vendor. Every Assets page and card, and every
+ * draft card, must render over them. An agreement with no end date used to
+ * throw in `addDays`.
+ */
+export async function bareRecordsRender() {
+  await loadRenderer();
+  const React = (await import('react')).default;
+  const { renderToString } = await import('react-dom/server');
+  const { ThemeProvider } = await import(SRC + 'ds/ThemeContext.jsx');
+  const { buildSeed } = await import(SRC + 'store/seed/index.js');
+  const store = await import(SRC + 'store/store.js');
+  const A = await import(SRC + 'views/Assets.jsx');
+  const s = buildSeed();
+  const org = s.settings.selfOrgId;
+  s.contracts = [...s.contracts, { id: 'ctr-bare', name: 'Bare', vendor: 'V', type: 'support', startDate: null, endDate: null, value: null,
+    currency: 'USD', autoRenew: false, noticeDays: 0, ownerId: null, status: 'active', assetIds: [], licenseIds: [], notes: '', custom: {}, orgId: org }];
+  s.assets = [...s.assets,
+    { kind: 'hardware', id: 'ast-bare', assetTag: 'BARE-1', serial: null, modelId: 'mdl-lat7450', status: 'in_stock', assignmentType: null,
+      assignedToId: null, locationId: null, managedById: null, supportQueueId: null, notes: '', catalogItemIds: [], contractId: null,
+      dependsOnIds: null, purchaseDate: null, cost: null, vendor: null, warrantyExpires: null, poNumber: null, custom: {}, orgId: org,
+      history: [{ id: 'hev-bare', at: '2026-08-16', action: 'received', byId: null, toType: null, toId: null, note: 'Received.' }] },
+    { kind: 'software', id: 'lic-bare', product: 'Bare', vendor: null, version: null, status: 'deployed', licenseModel: 'per_seat',
+      contractType: 'subscription', seatsOwned: 3, costPerSeat: null, renewalDate: null, managedById: null, supportQueueId: null,
+      contractId: null, catalogItemIds: [], allocations: [], notes: '', custom: {}, orgId: org }];
+  s.locations = [...s.locations, { id: 'loc-bare', name: 'Bare', type: 'office', parentId: null, address: null, timezone: null, siteLeadId: null, seats: null, notes: '' }];
+  s.assetModels = [...s.assetModels, { id: 'mdl-bare', name: 'Bare', manufacturer: null, category: 'laptop', managedById: null, supportQueueId: null, eol: null, defaults: { warrantyMonths: null }, notes: '' }];
+  store.initStore(s);
+  const fails = [];
+  const r = (el, what) => {
+    try {
+      const out = renderToString(React.createElement(ThemeProvider, null, el));
+      if (out.length < 200) fails.push(`${what}: rendered ${out.length} characters`);
+    } catch (e) { fails.push(`${what}: ${String(e?.message || e).split('\n')[0]}`); }
+  };
+  const close = () => {};
+  for (const sub of ['hardware', 'models', 'software', 'locations', 'contracts', 'compliance']) {
+    r(React.createElement(A.default, { route: { section: 'assets', sub, id: null, segments: [], params: {}, href: '' } }), `page assets/${sub}`);
+  }
+  for (const [Card, id] of [[A.ContractCard, 'ctr-bare'], [A.AssetCard, 'ast-bare'], [A.AssetCard, 'lic-bare'], [A.LocationCard, 'loc-bare'],
+    [A.AssetModelCard, 'mdl-bare'], [A.AssetModelCard, 'mdl-mbp14'],
+    [A.AssetCard, 'new-unit'], [A.AssetCard, 'new-license'], [A.LocationCard, 'new'], [A.ContractCard, 'new'], [A.AssetModelCard, 'new']]) {
+    r(React.createElement(Card, { id, onClose: close }), `card ${id}`);
+  }
+  return fails;
+}
+
 /** One line per row, for a report file. */
 export function tableText(rows) {
   return rows.map(x => `${x.left.length || x.readers.length ? 'FAIL' : 'ok  '}  ${x.label.padEnd(20)} ${String(x.id).padEnd(26)} refs ${String(x.refs).padStart(3)}  left ${String(x.left.length).padStart(3)}  readers ${x.readers.length}`

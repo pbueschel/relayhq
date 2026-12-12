@@ -1,7 +1,7 @@
 import {
   Inbox, CheckSquare, Briefcase, Folder, Layers, Circle, FileQuestion, BookOpen, LayoutGrid,
   GraduationCap, BookMarked, Monitor, Key, MapPin, FileSignature, GitBranch, AlertOctagon,
-  Workflow, History, Stamp, User, ShoppingBag, Globe, Filter, Timer, Building2, Receipt, SlidersHorizontal,
+  Workflow, History, Stamp, User, ShoppingBag, Globe, Filter, Timer, Building2, Receipt, SlidersHorizontal, Tag,
 } from 'lucide-react';
 import { ownRecords } from './tenancy.js';
 import { runStatusOf } from './runstatus.js';
@@ -48,7 +48,7 @@ const KIND_ORDER = [
   'ticket', 'task', 'approval', 'change', 'problem', 'project',
   'catalogitem', 'category', 'subcategory', 'serviceitem',
   'knowledge', 'form', 'portalform', 'course', 'curriculum', 'person',
-  'asset', 'location', 'contract',
+  'asset', 'assetmodel', 'location', 'contract',
   'queue', 'rule', 'policy', 'sla', 'workflow', 'run',
   'company', 'proposal', 'field',
 ];
@@ -71,7 +71,7 @@ export const MODULE_MENUS = {
     { value: 'time', label: 'Time' },
   ],
   assets: [
-    { value: 'hardware', label: 'Hardware' }, { value: 'software', label: 'Software' },
+    { value: 'hardware', label: 'Hardware' }, { value: 'models', label: 'Models' }, { value: 'software', label: 'Software' },
     { value: 'locations', label: 'Locations' }, { value: 'contracts', label: 'Contracts' },
     { value: 'compliance', label: 'Compliance' },
   ],
@@ -384,6 +384,13 @@ function recordEntries(state) {
         : dots(human(a.status), holder, a.serial),
       names, keys: [a.assetTag, a.serial], text: [a.vendor, holder],
       card: ['asset', a.id] });
+  }
+  /* The kinds of hardware (W17.10.12). A model is a catalog of what is bought, not a possession, so it is not company-scoped. */
+  for (const m of state.assetModels || []) {
+    add({ kind: 'assetmodel', label: 'Asset model', icon: Tag, accent: 'hardware', rid: m.id,
+      title: [m.manufacturer, m.name].filter(Boolean).join(' ') || m.id, subtitle: dots(human(m.category)),
+      names: [m.name, [m.manufacturer, m.name].filter(Boolean).join(' ')], text: [m.manufacturer],
+      card: ['assetmodel', m.id] });
   }
   for (const l of state.locations || []) {
     add({ kind: 'location', label: 'Location', icon: MapPin, accent: 'location', rid: l.id,

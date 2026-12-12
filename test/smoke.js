@@ -2309,22 +2309,24 @@ ok('every card Assets.jsx opens is a kind the registry knows',
 
 /* THE ESTATE'S OWN CARDS KEEP THE FRAME'S CONTRACT (docs/playbooks/phase3-build.md §1).
  *
- * `src/cards/registry.js` names three exports from this file. A card that is
+ * `src/cards/registry.js` names four exports from this file. A card that is
  * not exported shows "cannot be opened here yet" from every other module, and
  * a card whose Modal is not marked `record` silently loses the one-step back
  * link — neither fails a build. Dialogs opened from a card must NOT carry the
- * mark, so the count is exact: the unit, the licence, the site, the agreement. */
-for (const name of ['AssetCard', 'LocationCard', 'ContractCard']) {
+ * mark, so the count is exact: the unit, the licence, the site, the agreement,
+ * the asset model (W17.10.12), and the one draft frame the five "New …" cards
+ * share (`DraftCard`). */
+for (const name of ['AssetCard', 'LocationCard', 'ContractCard', 'AssetModelCard']) {
   ok(`Assets.jsx exports ${name}({ id, onClose })`,
     new RegExp(`export function ${name}\\(\\{ id, onClose \\}\\)`).test(assetsCode));
 }
 const assetsModals = assetsCode.match(/<Modal\b/g) || [];
 const assetsRecordModals = assetsCode.match(/<Modal\s+record\b/g) || [];
 ok('every estate card is a record in the card frame, and nothing else is',
-  assetsRecordModals.length === 4 && assetsModals.length === 4,
-  `${assetsRecordModals.length} of ${assetsModals.length} Modals carry \`record\` — expected the unit, the licence, the site and the agreement`);
+  assetsRecordModals.length === 6 && assetsModals.length === 6,
+  `${assetsRecordModals.length} of ${assetsModals.length} Modals carry \`record\` — expected the unit, the licence, the site, the agreement, the model and the draft frame`);
 ok('a missing estate record says so instead of drawing an empty card',
-  (assetsCode.match(/<CardMissing kind="(asset|location|contract)"/g) || []).length === 3);
+  (assetsCode.match(/<CardMissing kind="(asset|location|contract|assetmodel)"/g) || []).length === 4);
 
 /* SINGLE-COMPANY MODE IS DRAWN IN ONE PLACE (playbook §4).
  *
@@ -2377,9 +2379,9 @@ ok('no person is printed as plain text from an id in Assets.jsx', printedNames =
 /* EVERY MOVEMENT THE MODAL OFFERS ACTUALLY WRITES ONE.
  *
  * Seven movements were drawn in the history and two could be performed, so 42
- * of the 76 seeded events had no producer. `received` is the one exception and
- * it is deliberate: stock arrives by CREATING an asset and there is no
- * create-asset screen for the act to hang on. */
+ * of the 76 seeded events had no producer. `received` was the one exception
+ * until W17.10.12 gave it a writer: stock arrives by CREATING a unit, and the
+ * new-unit card writes it. So every label is held now, `received` included. */
 /* The value can be a ternary — a move off a holder is a `transfer` and a move
  * off nobody is a `checkout` — so every quoted token on an `action:` is
  * collected, not just a bare literal. */
@@ -2393,7 +2395,6 @@ const actionBlock = assetsSrc.slice(
 );
 for (const m of actionBlock.matchAll(/^\s{2}(\w+):/gm)) {
   const key = m[1];
-  if (key === 'received') continue;
   ok(`the movement "${key}" has a writer`, movementActions.has(key),
     'a label in the history that nothing can produce is a drawn act, not a real one');
 }
