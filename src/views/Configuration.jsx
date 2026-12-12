@@ -22,6 +22,7 @@ import {
 } from '@/lib/fields.js';
 import { RETENTION_KEY } from '@/lib/renewals.js';
 import { portalLook, lookSummary } from '@/lib/portalLook.js';
+import { NewRecordModal } from '@/views/Forms.jsx';
 
 /**
  * Configuration — what each module's cards let people edit, and the custom fields
@@ -110,6 +111,7 @@ export default function Configuration({ route }) {
   const admin = useAdmin();
   const state = useStore(selectState);
   const [adding, setAdding] = useState(null);   // the kind a field is being added to
+  const [creatingPortal, setCreatingPortal] = useState(false);
 
   const sub = menu.some(m => m.id === route?.sub) ? route.sub : menu[0]?.id;
   const current = menu.find(m => m.id === sub);
@@ -133,6 +135,9 @@ export default function Configuration({ route }) {
              * beside it already pairs each name with its icon. */
             items={menu.map(m => ({ value: m.id, label: m.label }))} />
         }
+        primary={sub === 'portals'
+          ? <Button variant="grad" module="forms" icon={Plus} className="whitespace-nowrap" onClick={() => setCreatingPortal(true)}>New portal</Button>
+          : undefined}
       />
       <PageBody width="max-w-5xl">
         <div className="space-y-4">
@@ -152,6 +157,8 @@ export default function Configuration({ route }) {
           )}
         </div>
       </PageBody>
+      {/* The same creation flow Library › Forms uses; on Create the new portal's card opens. */}
+      <NewRecordModal kind={creatingPortal ? 'portal' : null} onClose={() => setCreatingPortal(false)} />
       {adding && <AddFieldDialog kind={adding} moduleId={sub} state={state} onClose={() => setAdding(null)} />}
     </div>
   );
@@ -187,10 +194,17 @@ function PortalLookRow({ portal }) {
       icon={LayoutTemplate}
       title={portal.name}
       subtitle={`${AUDIENCE_LABEL[portal.audience] || AUDIENCE_LABEL.internal} · ${lookSummary(portal)}`}
-      meta={look.brandHue && (
-        <span className="flex items-center gap-1.5">
-          <span aria-hidden className={cx('w-3.5 h-3.5 rounded-sm flex-shrink-0', look.brandFill)} />
-          <span className={cx('text-xs', t.textMuted)}>{look.brandLabel}</span>
+      meta={(
+        <span className="flex items-center gap-3">
+          {look.brandHue && (
+            <span className="flex items-center gap-1.5">
+              <span aria-hidden className={cx('w-3.5 h-3.5 rounded-sm flex-shrink-0', look.brandFill)} />
+              <span className={cx('text-xs', t.textMuted)}>{look.brandLabel}</span>
+            </span>
+          )}
+          <span className={cx('text-xs w-16 text-right', portal.published ? t.textSecondary : t.textMuted)}>
+            {portal.published ? 'Published' : 'Draft'}
+          </span>
         </span>
       )}
       onClick={() => openCard('portalform', portal.id)}

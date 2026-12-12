@@ -2618,7 +2618,9 @@ function PortalBar({
           aria-label="Back to the help center">
           <span className={cx('w-9 h-9 rounded-xl flex items-center justify-center shadow-md flex-shrink-0',
             look.brandFill)}>
-            <Brand size={ICON.lg} className="text-white" />
+            {look.logo
+              ? <img src={look.logo} alt="" className="w-7 h-7 object-contain" />
+              : <Brand size={ICON.lg} className="text-white" />}
           </span>
           {/* The mark alone carries the brand until there is room for the words. */}
           <span className="min-w-0 text-left hidden xl:block">
@@ -2807,8 +2809,18 @@ function BrandPicker({ forms, form, open, onOpen, onClose, onPick }) {
  * own clipping box and the section stays open.
  */
 function HeroBackdrop({ compact }) {
-  const { dark, a } = useTheme();
+  const { t, dark, a } = useTheme();
   const look = usePortalLook();
+  /* 'image' (W17.10.10): the portal's own picture, as a cover, under a scrim
+   * from the tokens so the headline and the search bar keep their contrast. */
+  if (look.background === 'image') {
+    return (
+      <span aria-hidden data-relayhq-backdrop="image" className="absolute inset-0 overflow-hidden pointer-events-none">
+        <img src={look.image} alt="" className="absolute inset-0 w-full h-full object-cover" />
+        <span className={cx('absolute inset-0', t.heroScrim)} />
+      </span>
+    );
+  }
   /* 'plain': no backdrop at all — the hero sits on the page color. */
   if (look.background === 'plain') return null;
   /* 'tint': one hue, its soft fill fading downward into the page. No glow —
@@ -6174,7 +6186,9 @@ function PortalFooter({
       <div className={cx(WIDE, 'py-12 grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1.2fr]')}>
         <div>
           <span className="flex items-center gap-2.5">
-            <span className={cx('w-8 h-8 rounded-lg flex-shrink-0', look.brandFill)} />
+            <span className={cx('w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center', look.brandFill)}>
+              {look.logo && <img src={look.logo} alt="" className="w-6 h-6 object-contain" />}
+            </span>
             <span className={cx('text-base font-semibold', t.text)}>{orgName}</span>
           </span>
           {form.description && (

@@ -149,6 +149,27 @@
     {
      "probe": true,
      "requires": [],
+     "id": "configuration.portals.new",
+     "name": "New portal on Configuration › Portals creates a portal and opens its card",
+     "kind": "edit",
+     "start": "#/configuration/portals",
+     "path": [
+      "New portal",
+      "type:Partner Help Desk",
+      "Create portal"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Partner Help Desk",
+     "expect_card_text": "Home page",
+     "expect_dialogs": 1,
+     "expect_hash": "#/configuration/portals?card=portalform:form-",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const f = (st.forms || []).find(x => x.name === 'Partner Help Desk') || null; return f && { id: f.id, published: f.published }; })()",
+     "notes": "W17.10.10. MUTATES. The same creation dialog Library › Forms opens (NewRecordModal): the name field takes focus, Create portal writes the record (a draft) and opens its card over the Portals list. A typed step is not a click. File upload (picture, logo) is not drivable by the click-path runner — a native file chooser is outside the page; the pure parts are in test/engines.js."
+    },
+    {
+     "probe": true,
+     "requires": [],
      "id": "configuration.retention.set",
      "name": "An Administrator changes how long an ended agreement's record is kept",
      "kind": "edit",

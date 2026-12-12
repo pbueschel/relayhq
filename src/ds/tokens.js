@@ -62,6 +62,9 @@ const LIGHT = {
   portalBg: 'bg-gradient-to-br from-stone-100/95 via-purple-100/80 to-stone-100/95 backdrop-blur-xl',
   portalCard: 'bg-white border-stone-200 hover:bg-stone-50',
   portalInput: 'bg-white border-stone-300',
+  /* W17.10.10: laid over a portal's uploaded hero picture so the headline and the
+   * search bar keep their contrast, and fading into the page at the bottom. */
+  heroScrim: 'bg-gradient-to-b from-stone-50/75 via-stone-50/65 to-stone-50',
 
   // canvas (automation workspace)
   canvasBg: 'bg-stone-100',
@@ -100,6 +103,7 @@ const DARK = {
   portalBg: 'bg-gradient-to-br from-stone-950/95 via-purple-950/80 to-stone-950/95 backdrop-blur-xl',
   portalCard: 'bg-white/5 border-white/10 hover:bg-white/10',
   portalInput: 'bg-white/5 border-white/10',
+  heroScrim: 'bg-gradient-to-b from-stone-950/70 via-stone-950/60 to-stone-950',
 
   canvasBg: 'bg-stone-900',
   canvasGrid: '#3f3f46',

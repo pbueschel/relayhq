@@ -13,6 +13,11 @@
  *   showSubhead     false when absent: the supporting line under the headline
  *                   is not printed (Phil, 2026-12-11). True prints it.
  *
+ * W17.10.10 adds two pictures, stored on the record as data URLs:
+ *   homeImage       the hero's picture when homeBackground is 'image'. A portal
+ *                   set to 'image' with no picture draws the default wash.
+ *   brandLogo       a logo drawn inside the brand tile, on its brand color.
+ *
  * The palette and the allowed values live here only; Portal.jsx, the portal card
  * and Configuration › Portals all read them through `portalLook(form)`.
  */
@@ -23,6 +28,7 @@ export const HOME_BACKGROUNDS = [
   { value: 'wash', label: 'Default wash', hint: 'Purple to amber' },
   { value: 'plain', label: 'Plain', hint: 'The page color' },
   { value: 'tint', label: 'Color wash', hint: 'The brand color' },
+  { value: 'image', label: 'Picture', hint: 'One you upload' },
 ];
 export const DEFAULT_BACKGROUND = 'wash';
 
@@ -44,17 +50,24 @@ export function hueFill(hue) {
 
 /** A portal's look, every field resolved to a value Portal.jsx can draw. */
 export function portalLook(form) {
-  const background = HOME_BACKGROUNDS.some(b => b.value === form?.homeBackground)
+  const image = typeof form?.homeImage === 'string' && form.homeImage ? form.homeImage : null;
+  const logo = typeof form?.brandLogo === 'string' && form.brandLogo ? form.brandLogo : null;
+  const chosen = HOME_BACKGROUNDS.some(b => b.value === form?.homeBackground)
     ? form.homeBackground : DEFAULT_BACKGROUND;
+  /* 'image' with nothing uploaded is the default wash, not an empty hero. */
+  const background = chosen === 'image' && !image ? DEFAULT_BACKGROUND : chosen;
   const brandHue = PORTAL_HUES.includes(form?.brandHue) ? form.brandHue : null;
   const showSubhead = form?.showSubhead === true;
   return {
     background,
+    chosen,
+    image,
+    logo,
     brandHue,
     showSubhead,
     tintHue: brandHue || TINT_FALLBACK,
     brandFill: brandHue ? hueFill(brandHue) : FLAT.brand,
-    backgroundLabel: BACKGROUND_LABEL[background],
+    backgroundLabel: chosen === 'image' && !image ? 'Picture not uploaded — default wash' : BACKGROUND_LABEL[background],
     brandLabel: brandHue ? HUE_LABEL[brandHue] : 'Default color',
     subheadLabel: showSubhead ? 'supporting line shown' : 'supporting line hidden',
   };

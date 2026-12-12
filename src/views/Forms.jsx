@@ -5,7 +5,7 @@ import {
   AlertTriangle, GitBranch, Globe, Building2, Users, Layers, Type, AlignLeft,
   List, ListChecks, CheckSquare, Mail, Phone, Calendar, Hash, DollarSign,
   Paperclip, User, Server, Folder, Send, Filter, Share2, Library as LibraryIcon,
-  Image as ImageIcon, Palette, Square, Droplet,
+  Image as ImageIcon, Palette, Square, Droplet, Sparkles, Upload, RefreshCw, X,
 } from 'lucide-react';
 import {
   useTheme, cx, DENSITY, ICON, entityHue,
@@ -16,7 +16,8 @@ import {
   ViewSwitcher, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
-import { useStore, patchIn, addTo, removeFrom, uid, nowISO } from '@/store/store.js';
+import { useStore, patchIn, patchInDurably, addTo, removeFrom, uid, nowISO } from '@/store/store.js';
+import { prepareImage, ACCEPT_ATTR } from '@/lib/imageUpload.js';
 import { navigate, openCard, useCard } from '@/lib/router.js';
 import { OPERATORS, operatorLabel, evaluateRow } from '@/lib/conditions.js';
 import { Q } from '@/store/seed/ids.js';
@@ -594,7 +595,8 @@ const NEW_KINDS = {
   },
 };
 
-function NewRecordModal({ kind, onClose }) {
+/** Also opened by Configuration › Portals' New portal button (W17.10.10) — one creation flow. */
+export function NewRecordModal({ kind, onClose }) {
   if (!kind) return null;
   return <NewRecordBody key={kind} kind={kind} onClose={onClose} />;
 }
@@ -1913,6 +1915,9 @@ export function PortalFormCard({ id, onClose }) {
   const canEditLook = isAdministrator(me) || (!!me && me.id === portal.ownerId);
 
   const patch = (p) => patchIn('forms', portal.id, { ...p, updatedAt: nowISO() });
+  /* A picture or a logo is kept only when it can be stored (patchInDurably): a
+   * refused write leaves the record as it was and returns the sentence to show. */
+  const patchMedia = (p) => patchInDurably('forms', portal.id, { ...p, updatedAt: nowISO() });
   const toggleProduct = (pid) => patch({
     productIds: (portal.productIds || []).includes(pid)
       ? portal.productIds.filter(x => x !== pid)
@@ -2006,7 +2011,7 @@ export function PortalFormCard({ id, onClose }) {
         {/* ---------- 1a · HOME PAGE — the portal's own look (W17.10.3) ---------- */}
         <CardBlock label="Home page" note={lookSummary(portal)}>
           {canEditLook
-            ? <HomePageControls look={look} onPatch={patch} />
+            ? <HomePageControls look={look} onPatch={patch} onMedia={patchMedia} />
             : <HomePageFacts look={look} />}
         </CardBlock>
 
@@ -2083,9 +2088,11 @@ export function PortalFormCard({ id, onClose }) {
  * Three fields, resolved by `portalLook` (src/lib/portalLook.js): the hero's
  * backdrop, the brand color, and whether the supporting line is printed. The
  * preview above them draws what a visitor meets with those settings.
+ * W17.10.10 adds a background picture and a logo, uploaded here, scaled down in
+ * the browser (src/lib/imageUpload.js) and kept only when the write lands.
  * ==================================================================== */
 
-const BACKGROUND_ICON = { wash: ImageIcon, plain: Square, tint: Droplet };
+const BACKGROUND_ICON = { wash: Sparkles, plain: Square, tint: Droplet, image: ImageIcon };
 
 /** A palette hue as a tile's glyph: a filled swatch, ignoring the tile's text color. */
 function makeSwatch(fill) {
@@ -2111,13 +2118,21 @@ function VisitorPreview({ portal, look }) {
   return (
     <div data-relayhq-look={look.background}
       className={cx('relative overflow-hidden rounded-2xl px-6 pt-4 pb-7 text-center', box)}>
+      {look.background === 'image' && (
+        <span aria-hidden className="absolute inset-0 pointer-events-none">
+          <img src={look.image} alt="" className="absolute inset-0 w-full h-full object-cover" />
+          <span className={cx('absolute inset-0', t.heroScrim)} />
+        </span>
+      )}
       {look.background === 'tint' && (
         <span aria-hidden className={cx('absolute inset-0 pointer-events-none', a(look.tintHue).wash,
           '[mask-image:linear-gradient(to_bottom,rgba(0,0,0,1),rgba(0,0,0,0))]')} />
       )}
       <div className="relative">
         <span className="flex items-center gap-2 text-left">
-          <span aria-hidden className={cx('w-5 h-5 rounded-md flex-shrink-0', look.brandFill)} />
+          <span aria-hidden className={cx('w-6 h-6 rounded-md flex-shrink-0 flex items-center justify-center', look.brandFill)}>
+            {look.logo && <img src={look.logo} alt="" className="w-5 h-5 object-contain" />}
+          </span>
           <span className={cx('text-xs font-medium truncate', t.textSecondary)}>{portal.name}</span>
         </span>
         <p className={cx('mt-4 text-xl font-semibold tracking-tight', portal.headline ? t.text : t.textMuted)}>
@@ -2133,25 +2148,104 @@ function VisitorPreview({ portal, look }) {
   );
 }
 
-function HomePageControls({ look, onPatch }) {
+function HomePageControls({ look, onPatch, onMedia }) {
+  const { t } = useTheme();
   return (
-    <div className="flex items-center gap-2 flex-wrap">
-      <TilePicker
-        label="Background" valueName="Background" icon={ImageIcon}
-        value={look.background} onChange={(v) => onPatch({ homeBackground: v })}
-        columns={3} width="w-80" options={BACKGROUND_OPTIONS}
-      />
-      <TilePicker
-        label="Brand color" valueName="Brand color" icon={Palette}
-        value={look.brandHue || NO_HUE} onChange={(v) => onPatch({ brandHue: v === NO_HUE ? null : v })}
-        columns={3} width="w-80" options={BRAND_OPTIONS}
-      />
-      <Toggle
-        className="ml-1"
-        checked={look.showSubhead}
-        onChange={(v) => onPatch({ showSubhead: v })}
-        label="Show the supporting line under the headline"
-      />
+    <div className="space-y-3">
+      <div className="flex items-center gap-2 flex-wrap">
+        <TilePicker
+          label="Background" valueName="Background" icon={ImageIcon}
+          value={look.chosen} onChange={(v) => onPatch({ homeBackground: v })}
+          columns={2} width="w-80" options={BACKGROUND_OPTIONS}
+        />
+        <TilePicker
+          label="Brand color" valueName="Brand color" icon={Palette}
+          value={look.brandHue || NO_HUE} onChange={(v) => onPatch({ brandHue: v === NO_HUE ? null : v })}
+          columns={3} width="w-80" options={BRAND_OPTIONS}
+        />
+        <Toggle
+          className="ml-1"
+          checked={look.showSubhead}
+          onChange={(v) => onPatch({ showSubhead: v })}
+          label="Show the supporting line under the headline"
+        />
+      </div>
+      <div className={cx('grid gap-4', look.chosen === 'image' ? 'grid-cols-2' : 'grid-cols-1')}>
+        {look.chosen === 'image' && (
+          <MediaField
+            kind="picture" label="Background picture" value={look.image}
+            hint={look.image ? 'Drawn behind the headline, under a veil that keeps the text readable.'
+              : 'No picture yet, so the home page shows the default wash. PNG, JPEG or WebP.'}
+            onSave={(dataUrl) => onMedia({ homeImage: dataUrl, homeBackground: 'image' })}
+            onRemove={() => onMedia({ homeImage: null, homeBackground: 'wash' })}
+          />
+        )}
+        <MediaField
+          kind="logo" label="Logo" value={look.logo} fill={look.brandFill}
+          hint={look.logo ? 'Shown on the brand tile in the portal header and footer.'
+            : 'No logo, so the brand tile shows an icon. A PNG with a transparent background works best.'}
+          onSave={(dataUrl) => onMedia({ brandLogo: dataUrl })}
+          onRemove={() => onMedia({ brandLogo: null })}
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * ONE UPLOADED PICTURE: a thumbnail, Upload / Replace / Remove, and — when it
+ * could not be kept — the sentence saying why. The file input is hidden and a
+ * design-system Button opens it. Nothing is shown as saved until `onSave` says
+ * the write landed (patchInDurably).
+ */
+function MediaField({ kind, label, value, hint, fill, onSave, onRemove }) {
+  const { t, a } = useTheme();
+  const input = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  const choose = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    const prepared = await prepareImage(file, kind);
+    if (!prepared.ok) { setError(prepared.why); setBusy(false); return; }
+    const saved = onSave(prepared.dataUrl);
+    if (!saved.ok) setError(saved.why);
+    setBusy(false);
+  };
+  const remove = () => {
+    setError(null);
+    const r = onRemove();
+    if (r && !r.ok) setError(r.why);
+  };
+
+  return (
+    <div className="min-w-0 space-y-2" data-relayhq-media={kind}>
+      <p className={cx('text-xs font-medium', t.textSecondary)}>{label}</p>
+      <div className="flex items-center gap-3">
+        {value && (kind === 'logo' ? (
+          <span className={cx('w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0', fill)}>
+            <img src={value} alt={`${label} preview`} className="w-9 h-9 object-contain" />
+          </span>
+        ) : (
+          <img src={value} alt={`${label} preview`} className={cx('w-32 h-20 rounded-lg object-cover border flex-shrink-0', t.border)} />
+        ))}
+        <div className="flex items-center gap-2 flex-wrap">
+          <input ref={input} type="file" accept={ACCEPT_ATTR} className="hidden" onChange={choose}
+            aria-label={`Choose a ${kind === 'logo' ? 'logo' : 'background picture'} file`} />
+          <Button size="sm" variant="outline" icon={value ? RefreshCw : Upload} disabled={busy}
+            onClick={() => input.current && input.current.click()}>
+            {busy ? 'Preparing…' : value ? 'Replace' : kind === 'logo' ? 'Upload logo' : 'Upload picture'}
+          </Button>
+          {value && <Button size="sm" variant="outline" icon={X} disabled={busy} onClick={remove}>Remove</Button>}
+        </div>
+      </div>
+      {error
+        ? <p aria-live="polite" className={cx('text-xs', a('red').fg)}>{error}</p>
+        : <p className={cx('text-xs', t.textMuted)}>{hint}</p>}
     </div>
   );
 }
@@ -2168,6 +2262,9 @@ function HomePageFacts({ look }) {
         </span>
       ) },
       { label: 'Supporting line', value: look.showSubhead ? 'Shown under the headline' : 'Hidden' },
+      { label: 'Logo', value: look.logo
+        ? <span className={cx('inline-flex w-8 h-8 rounded-lg items-center justify-center', look.brandFill)}><img src={look.logo} alt="Logo" className="w-6 h-6 object-contain" /></span>
+        : <span className={t.textMuted}>None</span> },
     ]} />
   );
 }
