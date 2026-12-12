@@ -554,3 +554,66 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   the band, not the subtitle) as was done for task-identity. Batch 3 can reuse `LabelEditor`.
 - **Held/blocked:** none. Commit `9373ffd` also carried B and D's sections-file lines and the
   `timeentry` delete kind, ahead of their parts.
+
+## 2026-12-12 — crud3, W17.10.12.3: lists of choices, identity providers, companies and proposals can be created, edited and deleted
+- **Changed:** branch `w17/crud` in `~/Developer/relayhq-wt/crud`, from `9fd3557`; code tip `401d208`.
+  **Step 0** (`632eaac`): `workspace.facet.ticket-standing`, `workspace.create.ticket-customer-raised`
+  and `workspace.create.ticket-kept-group` expect the band's dropdown values (status, priority,
+  queue), not words in the subtitle; the card is unchanged. **E** (`85d24df`): the service item card's
+  footer is `RecordFooter` (typed name, the row's where-used line). **A** (`2e78670`): new
+  `src/lib/choiceLists.js`; Configuration › Workspace (ticket labels), › Projects (task tags), ›
+  Users (departments, job functions) each carry a list block of rows with add, rename (one write,
+  "Renamed on 2 tickets.", rules that test for the word renamed too; a name on the list refused)
+  and delete (two-step confirm on the row with the count, through `deleteRecord`; refused for a
+  department the directory supplies — naming Northwind directory — for a word a rule tests for,
+  and for a job function courses are built for). Four `DELETE_KINDS` that clean only their
+  carrying fields. The ticket and task `LabelEditor` offer added words; the person card's
+  department (when nobody syncs it) and a new person's pick from the managed list. **B**
+  (`2acb9f8`, `401d208`): Users › Identity sync — "Add identity provider" opens a `DraftCard`
+  (Name, Entity ID, Sign-in URL required); several providers show as rows; removal is
+  `RecordFooter`'s typed confirmation through `deleteRecord('idp')`, people kept as entered here,
+  roles unchanged ("Kept from Northwind directory"), sync log kept. `DraftCard`, `DraftInput`,
+  `EditGrid` moved from Assets.jsx to `src/service/recordCard.jsx`; `RecordFooter`'s Close is
+  optional. **C** (`06a789d`): company card (`?mc=1`) Edit details — domain, parent (itself or one
+  of its own refused in words), plan, seats, account manager; delete through
+  `deleteRecord('company')`, refused with the count of each thing that belongs to it, and for the
+  operator; `childNodes.orgId` joins CASCADE. **D** (`47a8004`): a draft proposal's company, sent
+  to and owner edit in Facts; a draft deletes with the key typed; any other status shows neither
+  control. Sections files mark company and proposal fields editable.
+- **Gates** on `401d208` (outputs in `/private/tmp/claude-501/s/096756303256/scratchpad/crud3/`):
+  `bun test/smoke.js` exit 0, 3042 passed (`gate-smoke.txt`; 3032 at the start, 3042 already after
+  E — I did not trace which generated checks the new paths added); `bun test/engines.js` exit 0, 404 passed (`gate-engines.txt`; was 358),
+  the delete table 38 rows clean; `bun run build` exit 0 (`gate-build.txt`); `chrome-lock
+  render-check` exit 0, 49 routes (`gate-render.txt`); `chrome-lock card-check` exit 0, 27 passed,
+  0 owed (`gate-card.txt`); `chrome-lock width-check` exit 0, 19 routes, 2 pop-ups
+  (`gate-width.txt`). `nav-check` exit 0 on every map touched: workspace 128/128, configuration 29/29, users 138/138 (`gate-nav-a.txt`; workspace was 125/128 at the start — the three Step 0 paths), catalog 128/128 (`gate-nav-catalog.txt`), projects 104/104 (`gate-nav-projects.txt`), assets 136/136 (`gate-nav-assets.txt`, run because the draft frame moved out of Assets.jsx).
+- **Not verified:** the full `nav-check` (only the six maps above). No merge with `main` or other
+  branches. The task card's tag control offering an added tag was checked by the stored list (an
+  engines check), not by a click; the ticket card's was clicked. A company delete that goes through
+  was proven only in the delete table: in the app every company has at least one contact (Add a
+  company creates one) and contacts cannot be deleted, so the refusal is all a demo can reach.
+  Pictures — before (build of `9fd3557`) and after (build of `401d208`), 1100×739, light and dark,
+  in `…/crud3/shots/{before,after}/` by `…/crud3/shots3.js`: a label row being renamed, a label row
+  mid-delete, the identity provider draft, its delete confirmation, the company card in Edit
+  details, the company card refusing a delete, a draft proposal's delete confirmation, the service
+  item card's delete confirmation. I looked at the after pictures and shortened the provider's
+  delete line, which was cut off; Phil has not seen them.
+- **Tests changed:** `test/nav/workspace.json` the three Step 0 paths (expect_text "Open Medium
+  Customer Support", "Urgent Customer Support" with expect_card_text "Lumen Retail Group · via
+  phone" (was "Urgent"), and "Urgent IT Support"); the path was wrong, not the card. `test/smoke.js`
+  the Assets Modal guard counts five record Modals there plus the shared `DraftCard` (itself one
+  record Modal) used by the five drafts — the same frames, counted exactly. New paths: catalog
+  `servicecatalog.delete.item-card`, `-card-done`; configuration `configuration.list.*` (13);
+  users `users.create.idp-draft`, `-required`, `users.create.idp`, `users.delete.idp-confirm`,
+  `users.delete.idp`, `users.delete.idp-person`, `users.edit.company-plan`,
+  `-account-manager`, `-domain-refused`, `-parent-refused`, `users.delete.company-refused`,
+  `users.delete.proposal-confirm`, `users.delete.proposal`, `users.edit.proposal-owner`,
+  `-company`, `users.view.proposal-sent-no-controls`. `test/deletes.js`: 14 TABLE rows (lists with
+  a scoped scan `listRefs`, idp, company ×3, proposal ×2); rows may name their record (`record`)
+  and scanner (`refs`); the renderer adds Users' three menus and the Companies and Proposals pages.
+  `test/engines.js`: a lists block (11 checks) and an identity-provider block (8, with server
+  renders of the person card and Users › internal and › sync).
+- **Next:** to merge, take `w17/crud` at its wrap commit. Remaining audit gaps, all out of scope
+  by the brief: no ticket delete, no person delete; a contact's organization cannot change and a
+  contact cannot be deleted, so a company is never deletable in practice.
+- **Held/blocked:** none. Commit `06a789d` also carried D's delete kind, TABLE rows and paths.

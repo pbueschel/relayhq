@@ -464,3 +464,53 @@ may want differently are also listed as questions in `plan.md` (E17, "Open quest
 - **A time entry's edit** reuses the existing reason rule (someone else's entry, or older than seven
   days) for any change, not only the chargeable flag; deleting asks no reason, only the two-step
   confirm. "Change chargeable" became the entry's "Edit", where chargeable is one of three fields.
+
+## 2026-12-12 — crud3, W17.10.12.3: choices in lists, identity providers, companies and proposals the brief left open
+
+- **How the four lists were stored, and what was chosen.** Ticket labels, task tags and
+  departments existed only as words on records (`ticket.labels`, `task.tags`,
+  `person.department`); there was no list. The managed list is the words in use plus any added on
+  Configuration and not used yet, kept in `settings.lists[kind]` (no new state key, so no schema
+  bump and no stored blob dropped). Job functions were already a collection (`jobFunctions`,
+  `{ id, label }`) named by id from people, courses and curricula; a rename changes the label once.
+  `src/lib/choiceLists.js` holds all of it.
+- **Rename reaches the logic that tests for the word.** A rule condition on `ticket.labels`, an
+  "Add label" action, a workflow switch on `requester.department` and an approval stage's
+  `department_head` department are rewritten in the same write, and the line counts them ("Renamed
+  on 3 tickets and 1 rule that tests for it."). Otherwise a rename would silently stop a rule
+  firing. **Delete is refused** while a rule, policy or workflow tests for the word (it names the
+  first), instead of rewriting the logic: a rule with its value removed means something else.
+  Rejected: blanking the condition.
+- **Departments are all refused today.** Every seeded department is carried by at least one
+  person Northwind directory syncs, so each is "a value the directory supplies" and cannot be
+  renamed or deleted here; a department added here can. That is the brief's rule applied as
+  written; Phil may find a list of eight locked rows surprising in a demo.
+- **Job functions:** refused while a course or curriculum is built for it (with the count), and
+  `customer` is refused outright (every external learner takes it). People simply lose a deleted
+  one. Rejected: clearing a course's job function — Learning groups courses by it.
+- **Scoped cleaning.** Their ids are plain words ("hardware" is a label and a kind of asset;
+  "product" is a job function and a catalog node type), so `deleteRecord`'s rule "clear every
+  string equal to the id" would damage unrelated records. The four kinds clean only their carrying
+  fields (`DELETE_KINDS` `values` / `scoped`), and their `TABLE` rows scan those fields
+  (`listRefs`) instead of the whole store.
+- **The person card's department** became a pick from the managed list (as a new person's
+  already was) when nobody syncs it; it was free text. A synced one stays locked as before.
+- **Identity providers.** The draft opens over Users › Identity sync as `DraftCard` (moved to
+  `src/service/recordCard.jsx` with `DraftInput` and `EditGrid`), not through `openCard`: a
+  provider is shown on the page, it has no card kind, and adding one would need a registry entry,
+  a record-rule probe and a card-check path for a record that is never opened as a card.
+  Required: Name, Entity ID, Sign-in URL; it starts with email and name owned by the directory and
+  no group mapping. With more than one provider each is a row to choose. **Removal** keeps the
+  people as entered here (`source: 'manual'`, `idpId`, `externalId`, `linkedAt`, `syncedAt`
+  cleared, `detachedFrom: { name, at }`); a mapped role reads "Kept from <provider>" rather than
+  "Set by hand", which would be false. Waiting changes (`identityChanges`) stay, as a log.
+- **Companies.** The parent pick offers every company, this one included, so "cannot be its own
+  parent / one of its own companies" is answered in words rather than made unreachable. "Nothing
+  belongs to it" counts contacts, tickets, agreements and proposals (the brief's four) plus
+  projects, units and licenses, and companies below it; the operator is refused. A deleted
+  company's own catalog copies (`childNodes.orgId`) go with it (CASCADE).
+- **Proposals.** Changing a draft's company keeps its lines (the gate re-reads them against the
+  new company's shelf) and clears a contact who is not at the new company. The typed confirmation
+  wants the key (PRO-1002), as changes and problems do.
+- **The service item card** uses RecordFooter's typed confirmation (the item's name), like every
+  other card; the list row keeps its own confirm.
