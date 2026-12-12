@@ -1784,6 +1784,7 @@
      "expect_text": "Reassign",
      "expect_card_text": "Reassign",
      "eval": "({ status: !!document.querySelector('[role=dialog] [aria-label^=\"Status:\"]'), priority: !!document.querySelector('[role=dialog] [aria-label^=\"Priority:\"]') })",
+     "expect_eval": true,
      "probe": true,
      "notes": "Were two unnamed native selects. W21.1: D25 wrote 'Priority:', which is only the dropdown's aria-label (innerText never has it); the visible proof is the owner's Reassign beside the two value dropdowns, and the eval records both aria names."
     },
