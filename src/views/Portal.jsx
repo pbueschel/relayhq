@@ -3557,11 +3557,12 @@ function NodeOptionRow({ node, stats: statsFor, onPick }) {
         {node.type === 'product' && stats.children > 0 && (
           <OptionFact icon={Layers}>{plural(stats.children, 'category', 'categories')}</OptionFact>
         )}
+        {/* D35: in Get Help these are topics, as the home page counts them. */}
         {node.type === 'product' && stats.items > 0 && (
-          <OptionFact icon={Circle}>{plural(stats.items, 'service', 'services')}</OptionFact>
+          <OptionFact icon={Circle}>{plural(stats.items, 'topic', 'topics')}</OptionFact>
         )}
         {node.type === 'subcategory' && stats.children > 0 && (
-          <OptionFact icon={Circle}>{plural(stats.children, 'service', 'services')}</OptionFact>
+          <OptionFact icon={Circle}>{plural(stats.children, 'topic', 'topics')}</OptionFact>
         )}
         {stats.help > 0 && <OptionFact icon={BookOpen}>{plural(stats.help, 'answer', 'answers')}</OptionFact>}
         {stats.intakes > 0 && <OptionFact icon={FileQuestion}>{plural(stats.intakes, 'form', 'forms')}</OptionFact>}
@@ -4060,11 +4061,9 @@ function LeafHelpItem({ item, trailText, atoms, forms, general, queueOf, policie
   return (
     <div className="space-y-7">
       <div>
-        {trailText && (
-          <p className={cx('text-xs', t.textMuted)}>{trailText}</p>
-        )}
+        {/* D35: no path line here — the breadcrumb in the header says it. */}
         {item.description && (
-          <p className={cx('mt-2 text-[15px] leading-relaxed', t.textSecondary)}>{item.description}</p>
+          <p className={cx('text-[15px] leading-relaxed', t.textSecondary)}>{item.description}</p>
         )}
         {/* D32: no "Most requested" pill; the turnaround is a fact, as plain text. */}
         {item.fulfillment && (
