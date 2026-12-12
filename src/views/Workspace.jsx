@@ -3336,10 +3336,11 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
    * catalog item it was raised against. Both are stated nowhere else on the
    * card and neither is worth a cell of its own; together they are the one
    * sentence that says how the ticket got its shape. */
+  /* D12: said as two labelled facts, not a sentence. */
   const intake = subform && item
-    ? `Came in on ${subform.name}, raised against ${item.name}.`
-    : subform ? `Came in on ${subform.name}.`
-      : item ? `Raised against ${item.name}.` : null;
+    ? `Form: ${subform.name} · Item: ${item.name}`
+    : subform ? `Form: ${subform.name}`
+      : item ? `Item: ${item.name}` : null;
 
   /* THE DESCRIPTION AND THE FIRST COMMENT ARE ONE UTTERANCE. On all 23 seeded
    * tickets the first comment carries the requester's own id and the ticket's
