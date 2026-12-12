@@ -1174,4 +1174,19 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   likely to shape it: a customer and a client company are the same `organizations` row with no
   field to tell them apart; the grant is read in two opposite directions (desk vs estate); the
   projects grant and chargeable time both run with the switch off; `?mc=1` persists.
+
+## 2026-12-12 — msp-research, W20.2: MSP billing and access research synthesis
+- **Changed:** `docs/research/2026-12-12-msp-billing-access.md` (new) on branch
+  `docs/msp-research`, synthesis commit `8d844e6`. Twelve findings; one section each on where
+  "billable" is decided, paid seat versus permissions, and directory-assigned access; a half-page
+  on per-client versus global configuration; what could not be verified; sources with V/R marks.
+- **Gates:** none apply — docs-only, no code touched. No product gate was run.
+- **Not verified:** ConnectWise (login wall), HaloPSA (guide URLs 404 after the move to
+  usehalo.com), Atera and Harvest (403) — all Reported only, listed in the document's "What could
+  not be verified". Pages were opened through a fetching agent returning verbatim extracts; parts
+  it flagged as summarized are not marked Verified.
+- **Tests changed:** none.
+- **Next:** the lead reads the Findings and writes the recommendation for E20; the open
+  sub-question under Phil's IdP ruling is whether the seat itself (Agent versus Requester) may
+  come from the directory (Freshservice lets it; see Q3 "Middle positions").
 - **Held/blocked:** none.
