@@ -998,6 +998,21 @@ Needs something shown to Phil, or an answer, before it can be briefed:
     landing page listed, not changed); a new `test/contrast.js` gate holds the three text levels
     at 4.5:1 or better on every dark surface; before and after dark pictures of the eleven
     standard screens plus the portal home, a portal card and Configuration.
+  - **Wrapped 2026-12-11 by `portal-home`** (its own entry is in `docs/worklog.md` on
+    `w17/portal-home`, wrap commit `532d6aa`, build tip `526805c`): W17.10.3 and W17.10.10 are
+    built — look fields, the Home page card section, Configuration › Portals with New portal and
+    Published / Draft, picture and logo upload through `src/lib/imageUpload.js` and
+    `patchInDurably`. Gates on `526805c`, read by the lead: smoke 3045, engines 288, build clean,
+    render-check 49, card-check 26 / 0, width-check 19, nav-check configuration + library 109 of
+    109. Owed: two explainer hints on the card to remove (Phil's round-one rule); the merge with
+    `design/after`, which also edits `Portal.jsx`; upload cannot be driven by the click-path
+    runner. **W17.10.11 is built as far as a proposal needs** on `w17/admin-nav` at `3b2b1b5`
+    (sidebar areas in `src/App.jsx`, tab strips gone from Configuration and Users, pictures in
+    `scratchpad/portal-home/shots3/`): smoke 3048, engines 288, build, render 49, card 26 / 0,
+    width 19 pass; **nav-check users fails 3 of 118** (multi-company paths that click the main
+    sidebar from an area page — the fix is a `nav:Back` step) and nine rewritten maps are not
+    replayed. Nothing more is spent on it until Phil has seen the pictures; if he approves, a fresh
+    agent finishes the maps from that wrap entry's six notes on guards.
   - [ ] W17.10.11 — **Configuration and Administration as two left-side menus** *(his `H2`: "We may
     need to separate Configuration and Administration into two separate left-side menus with each
     one called out appropriately as this will be more complex")* — a proposal on `w17/admin-nav`,
