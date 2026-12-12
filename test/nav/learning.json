@@ -163,7 +163,7 @@
         },
 
         {
-          "id": "learning.record.person-from-learner", "expect_card_text": "Where this came from", "name": "The learner card links to the person's own record", "kind": "record",
+          "id": "learning.record.person-from-learner", "expect_card_text": "Identity source", "name": "The learner card links to the person's own record", "kind": "record",
           "start": "#/library/learners", "path": ["Sam Whitfield", "Person record", "Open full profile"], "clicks": 3, "lands_in": "card",
           "expect_hash": "#/library/learners?card=person:usr-sam",
           "eval": "location.hash === '#/library/learners?card=person:usr-sam'",
@@ -172,7 +172,7 @@
           "notes": "Round two (2026-11-28). The learner card is the learning view of a person; who they are is the person card (Users branch). Asserted by ADDRESS, by eval: the page beneath is still the Learners list. Until PersonCard lands the host says the card cannot be opened here yet."
         },
         {
-          "id": "learning.record.person-who-enrolled", "expect_card_text": "Where this came from", "name": "Whoever enrolled a learner is a link to that person", "kind": "record",
+          "id": "learning.record.person-who-enrolled", "expect_card_text": "Identity source", "name": "Whoever enrolled a learner is a link to that person", "kind": "record",
           "start": "#/library/learners", "path": ["Sam Whitfield", "Lisa Park", "Open full profile"], "clicks": 3, "lands_in": "card",
           "expect_hash": "#/library/learners?card=person:usr-lisa",
           "eval": "location.hash === '#/library/learners?card=person:usr-lisa'",
@@ -198,7 +198,7 @@
          "notes": "Round three, W17.4: a name opens a light pop-up, not the card. Asserts the pop-up's own content (expect_popover_text) without opening the card."
         },
         {
-          "id": "learning.record.person-from-course", "expect_card_text": "Where this came from", "name": "A person named on a course card is a link", "kind": "record",
+          "id": "learning.record.person-from-course", "expect_card_text": "Identity source", "name": "A person named on a course card is a link", "kind": "record",
           "start": "#/library/courses", "path": ["Escalation, change and the money questions", "Alex Rivera", "Open full profile"], "clicks": 3, "lands_in": "card",
           "expect_hash": "#/library/courses?card=person:usr-admin",
           "eval": "location.hash === '#/library/courses?card=person:usr-admin'",

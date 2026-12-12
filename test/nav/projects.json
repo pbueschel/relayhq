@@ -724,7 +724,7 @@
    "hold_ms": 120,
    "eval": "({ hash: location.hash, pageBeneath: location.hash.split('?')[0], dialogs: document.querySelectorAll('[role=dialog]').length })",
    "notes": "MUTATES. Address must be #/projects?card=person:usr-priya, not usr-emma. Four clicks because it reassigns first.",
-   "expect_card_text": "Where this came from"
+   "expect_card_text": "Identity source"
   },
   {
    "id": "projects.edit.task-fact",
@@ -1408,7 +1408,7 @@
    "hold_ms": 120,
    "eval": "({ hash: location.hash, pageBeneath: location.hash.split('?')[0], dialogs: document.querySelectorAll('[role=dialog]').length })",
    "notes": "Address must be #/projects?card=person:usr-emma with the page beneath still #/projects. The person card itself arrives with the Users branch; until then the frame says so.",
-   "expect_card_text": "Where this came from"
+   "expect_card_text": "Identity source"
   },
   {
    "id": "projects.person.list-row",
@@ -1424,7 +1424,7 @@
    "lands_in": "card",
    "eval": "({ hash: location.hash, pageBeneath: location.hash.split('?')[0], dialogs: document.querySelectorAll('[role=dialog]').length })",
    "notes": "The name in the Assignee column is the link; the chevron beside it is still the picker. Address must be #/projects?card=person:usr-emma.",
-   "expect_card_text": "Where this came from"
+   "expect_card_text": "Identity source"
   },
   {
    "id": "projects.person.project-owner",
@@ -1443,7 +1443,7 @@
    ],
    "eval": "({ hash: location.hash, pageBeneath: location.hash.split('?')[0], dialogs: document.querySelectorAll('[role=dialog]').length })",
    "notes": "Address must be #/projects?card=person:usr-linda.",
-   "expect_card_text": "Where this came from"
+   "expect_card_text": "Identity source"
   },
   {
    "id": "projects.person.popover",
@@ -1484,7 +1484,7 @@
    ],
    "eval": "({ hash: location.hash, pageBeneath: location.hash.split('?')[0], dialogs: document.querySelectorAll('[role=dialog]').length })",
    "notes": "Address must be #/projects/prj-mobile-release?card=person:usr-sam, one step back to the project.",
-   "expect_card_text": "Where this came from"
+   "expect_card_text": "Identity source"
   },
   {
    "id": "projects.action.board-drag",

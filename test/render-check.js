@@ -200,7 +200,7 @@ const ROUTES = [
   ['#/users',          '14 synced'],
   ['#/users/external', '6 contacts at 4 organizations'],
   ['#/users/sync',     'Waiting at the identity provider'],
-  ['#/users?card=person:usr-emma', 'Where this came from'],
+  ['#/users?card=person:usr-emma', 'Identity source'],
   /* Configuration (W17.12): a module's cards described section by section, the custom
    * fields placed on them, the Assets setting W17.11 reads, and a field as its card. */
   ['#/configuration',        'What people can edit'],

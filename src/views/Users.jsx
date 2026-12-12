@@ -829,9 +829,9 @@ function PersonRecord({ id, onClose }) {
         </div>
       )}
 
-      {/* ---------- 1 · WHO THEY ARE ---------- */}
+      {/* ---------- 1 · DETAILS (was "Who they are", D20) ---------- */}
       <CardBlock
-        label="Who they are"
+        label="Details"
         note={provider ? `a lock marks what ${provider.name} owns` : 'every field edits here'}
         action={<EditToggle editing={editing} accent={hue} onToggle={() => { setEditing(v => !v); setRefused(null); }} />}
       >
@@ -842,15 +842,15 @@ function PersonRecord({ id, onClose }) {
         {slot('who-they-are', { editing })}
       </CardBlock>
 
-      {/* ---------- 2 · WHERE THIS CAME FROM ---------- */}
-      <CardBlock label="Where this came from"
+      {/* ---------- 2 · IDENTITY SOURCE (was "Where this came from", D20) ---------- */}
+      <CardBlock label="Identity source"
         note={db.identityProviders === undefined ? 'not on record in this browser' : SOURCE_META[sourceOf(person)].label}>
         {db.identityProviders === undefined ? <StaleNotice /> : <SourceStory person={person} db={db} />}
         {slot('where-this-came-from')}
       </CardBlock>
 
-      {/* ---------- 3 · WHAT IS ATTACHED ---------- */}
-      <CardBlock label={still ? 'Still attached' : 'What is attached'}
+      {/* ---------- 3 · LINKED RECORDS (was "What is attached", D20) ---------- */}
+      <CardBlock label={still ? 'Still attached' : 'Linked records'}
         note={still ? 'nothing here moved when their status changed' : 'each one opens in this card'}>
         <Attached person={person} db={db} external={external} org={org} multiCompany={multiCompany} />
         {slot('what-is-attached')}
@@ -1379,7 +1379,7 @@ function PersonDraft({ external, onClose }) {
         <Chip accent="gray" icon={PenLine}>Entered by hand</Chip>
       </CardStrip>
 
-      <CardBlock label="Who they are" note="a name and an email address are all it takes" last>
+      <CardBlock label="Details" note="a name and an email address are all it takes" last>
         <div className="grid sm:grid-cols-2 gap-3">
           <Field label="Name" required>
             <Input accent={hue} aria-label="Name" autoFocus value={draft.name} placeholder="e.g. Hana Kobayashi"

@@ -411,7 +411,7 @@
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
      "expect_hash": "#/library/knowledge?card=person:usr-emma",
      "notes": "Round two: a person's name is a link. openCard('person', id) over the same page; the person card is the Users branch's.",
-     "expect_card_text": "Where this came from"
+     "expect_card_text": "Identity source"
     },
     {
      "id": "knowledge.person.popover",
@@ -949,7 +949,7 @@
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
      "expect_hash": "#/library/forms?card=person:usr-lisa",
      "notes": "Round two. The owner is in Properties, below the fold; the replayer scrolls the card as a person would.",
-     "expect_card_text": "Where this came from"
+     "expect_card_text": "Identity source"
     },
     {
      "id": "forms.facet.general-request.used-by",
@@ -1139,7 +1139,7 @@
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length })",
      "expect_hash": "#/library/forms?card=person:usr-emma",
      "notes": "Round two: a person's name is a link.",
-     "expect_card_text": "Where this came from"
+     "expect_card_text": "Identity source"
     },
     {
      "id": "forms.link.portal-general-request",
