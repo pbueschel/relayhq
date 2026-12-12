@@ -86,10 +86,11 @@ for (const f of files) {
 }
 
 /* ------------------------------------------------------------------ *
- * GUARD 2 — views must not hardcode greys; they theme through `t`.
+ * GUARD 2 — views must not hardcode greys; they theme through `t`. `night` is
+ * the dark ramp declared in src/index.css (W17.10.14): tokens.js only.
  * ------------------------------------------------------------------ */
 
-const RAW_GREY = /["'`\s](?:bg|text|border)-(?:gray|slate|zinc|neutral|stone)-\d{2,3}\b/;
+const RAW_GREY = /["'`\s](?:bg|text|border)-(?:gray|slate|zinc|neutral|stone|night)-\d{2,3}\b/;
 for (const f of files) {
   // tokens.js and accents.js are where greys are ALLOWED to be spelled out.
   if (/src\/ds\/(tokens|accents)\.js$/.test(f.rel)) continue;

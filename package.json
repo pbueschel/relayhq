@@ -7,8 +7,8 @@
     "dev": "bun --bun vite",
     "build": "bun --bun vite build",
     "preview": "bun --bun vite preview",
-    "test": "bun test/smoke.js && bun test/engines.js",
-    "check": "bun test/smoke.js && bun test/engines.js && bun run build && bun test/render-check.js && bun test/width-check.js && bun test/card-check.js",
+    "test": "bun test/smoke.js && bun test/engines.js && bun test/contrast.js",
+    "check": "bun test/smoke.js && bun test/engines.js && bun test/contrast.js && bun run build && bun test/render-check.js && bun test/width-check.js && bun test/card-check.js",
     "check:nav": "bun run build && bun test/nav-check.js"
   },
   "dependencies": {
