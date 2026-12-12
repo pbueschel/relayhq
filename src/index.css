@@ -1,5 +1,28 @@
 @import "tailwindcss";
 
+/* ------------------------------------------------------------------ *
+ * The night ramp — the dark theme's neutrals (W17.10.14, 2026-12-11).
+ *
+ * Declared once here so Tailwind emits the classes statically
+ * (`bg-night-950`, `border-night-700`, `text-night-100` …). Only
+ * `src/ds/tokens.js` may name them; views theme through `t` (smoke guard 2).
+ * Values come from VS Code's default dark theme — the source addresses and
+ * commit are recorded above DARK in tokens.js. Numbered dark→light by role:
+ * ------------------------------------------------------------------ */
+@theme {
+  --color-night-950: #1e1e1e; /* page             — editor.background */
+  --color-night-900: #252526; /* card, side bar   — sideBar.background, editorWidget.background, menu.background */
+  --color-night-850: #2a2d2e; /* hover / active   — list.hoverBackground */
+  --color-night-800: #2d2d30; /* raised, popover  — not in VS Code's sources (see tokens.js) */
+  --color-night-700: #333333; /* border, divider  — activityBar.background */
+  --color-night-600: #3c3c3c; /* input            — input.background, dropdown.background */
+  --color-night-500: #454545; /* strong border    — menu.border, menu.separatorBackground */
+  --color-night-400: #858585; /* canvas edge      — editorLineNumber.foreground */
+  --color-night-300: #a6a6a6; /* muted text       — input.placeholderForeground, tab.inactiveForeground */
+  --color-night-200: #bbbbbb; /* secondary text   — sideBarTitle.foreground */
+  --color-night-100: #d4d4d4; /* text             — editor.foreground (dark_vs.json) */
+}
+
 /* RelayHQ global styles.
  *
  * Tailwind utilities carry almost everything. This file holds only what a

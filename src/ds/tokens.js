@@ -69,41 +69,69 @@ const LIGHT = {
   canvasEdge: '#a1a1aa',
 };
 
+/* DARK — re-based on VS Code's default dark theme (W17.10.14, 2026-12-11).
+ *
+ * Phil, 12-11: "the dark theme … is nearly black; we should look to VS Code for
+ * their standard dark color palette." The neutrals below are the night ramp
+ * declared once in src/index.css (`@theme`); nothing else names them.
+ *
+ * Source, read 2026-12-11 at microsoft/vscode commit
+ * b761d86e2cfb74b72d397567fe525000887c1e76 (github.com/microsoft/vscode):
+ *   extensions/theme-defaults/themes/dark_vs.json (dark_plus.json includes it)
+ *     editor.background #1E1E1E · editor.foreground #D4D4D4 · menu.background #252526
+ *     menu.border / menu.separatorBackground #454545 · input.placeholderForeground #A6A6A6
+ *     tab.inactiveForeground #A6A6A6 · sideBarTitle.foreground #BBBBBB
+ *   src/vs/workbench/common/theme.ts
+ *     sideBar.background #252526 · activityBar.background #333333
+ *   src/vs/platform/theme/common/colors/editorColors.ts   editorWidget.background #252526
+ *   src/vs/platform/theme/common/colors/listColors.ts     list.hoverBackground #2A2D2E
+ *   src/vs/platform/theme/common/colors/inputColors.ts    input.background / dropdown.background #3C3C3C
+ *   src/vs/platform/theme/common/colors/baseColors.ts     foreground #CCCCCC
+ *   src/vs/editor/common/core/editorColorRegistry.ts      editorLineNumber.foreground #858585
+ *   NOT in those sources: #2D2D30 (raised surface). It is Visual Studio's, not
+ *   VS Code's — kept from the brief because it sits between card and input.
+ *   Note: dark_vs.json at this commit sets widget.border #303031, not #454545;
+ *   #454545 here is the menu border.
+ *
+ * Adjusted from the brief's mapping, by test/contrast.js (WCAG 4.5:1):
+ *   textMuted #858585 → #A6A6A6 (fails 2.99:1 on the input, 4.15:1 on a card).
+ *   textSecondary #CCCCCC → #BBBBBB (#CCCCCC is not visibly distinct from #D4D4D4).
+ */
 const DARK = {
-  bg: 'bg-stone-950',
-  bgSidebar: 'bg-stone-900/50',
-  bgCard: 'bg-stone-800/50',
-  bgInput: 'bg-stone-800',
-  bgSubtle: 'bg-stone-800/60',
-  bgHover: 'hover:bg-white/5',
-  bgActive: 'bg-white/5',
+  bg: 'bg-night-950',
+  bgSidebar: 'bg-night-900',
+  bgCard: 'bg-night-900',
+  bgInput: 'bg-night-600',
+  bgSubtle: 'bg-night-800',
+  bgHover: 'hover:bg-night-850',
+  bgActive: 'bg-night-850',
 
-  text: 'text-white',
-  textSecondary: 'text-stone-400',
-  textMuted: 'text-stone-500',
-  textInverse: 'text-stone-900',
+  text: 'text-night-100',
+  textSecondary: 'text-night-200',
+  textMuted: 'text-night-300',
+  textInverse: 'text-night-950',
 
-  border: 'border-stone-800/50',
-  borderLight: 'border-stone-700/50',
-  divide: 'divide-stone-800/50',
-  divideSoft: 'divide-stone-800/40',
-  rule: 'bg-stone-700',
-  ringOnBg: 'border-stone-950',
+  border: 'border-night-700',
+  borderLight: 'border-night-500',
+  divide: 'divide-night-700',
+  divideSoft: 'divide-night-700',
+  rule: 'bg-night-500',
+  ringOnBg: 'border-night-950',
 
-  floatBg: 'bg-stone-800',
-  floatBorder: 'border-stone-700',
-  trackOff: 'bg-stone-700',
+  floatBg: 'bg-night-800',
+  floatBorder: 'border-night-500',
+  trackOff: 'bg-night-500',
 
-  modal: 'bg-stone-900',
-  overlay: 'bg-black/80',
+  modal: 'bg-night-900',
+  overlay: 'bg-black/60',
 
-  portalBg: 'bg-gradient-to-br from-stone-950/95 via-purple-950/80 to-stone-950/95 backdrop-blur-xl',
-  portalCard: 'bg-white/5 border-white/10 hover:bg-white/10',
-  portalInput: 'bg-white/5 border-white/10',
+  portalBg: 'bg-gradient-to-br from-night-950/95 via-purple-950/80 to-night-950/95 backdrop-blur-xl',
+  portalCard: 'bg-night-900 border-night-700 hover:bg-night-850',
+  portalInput: 'bg-night-600 border-night-500',
 
-  canvasBg: 'bg-stone-900',
-  canvasGrid: '#3f3f46',
-  canvasEdge: '#71717a',
+  canvasBg: 'bg-night-900',
+  canvasGrid: '#454545',   // night-500 — a CSS variable, so the hex, not a class
+  canvasEdge: '#858585',   // night-400
 };
 
 /** Resolve the surface token set for a mode. `t` throughout the app is this object. */
@@ -520,12 +548,12 @@ export function tint(key, dark) {
 
 /**
  * HEADER WASH — the vertical fade v1 laid under every module header.
- * Subtle in light; in dark it lifts the header off the near-black ground.
+ * Subtle in light; in dark a faint lift of the night-900 card colour over the page.
  */
 export const HEAD_WASH = {
   /* Flat since D1: no fade. Light sits on the page colour; dark keeps a flat lift. */
   light: '',
-  dark:  'bg-stone-900/40',
+  dark:  'bg-night-900/40',
 };
 
 export function headWash(dark) {
