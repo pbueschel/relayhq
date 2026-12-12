@@ -521,7 +521,7 @@
     "Retire legacy API keys"
    ],
    "clicks": 1,
-   "expect_text": "Change status",
+   "expect_text": "Status:",
    "lands_in": "card",
    "hold_ms": 120
   },
@@ -679,7 +679,7 @@
    "start": "#/projects",
    "path": [
     "Retire legacy API keys",
-    "Change status",
+    "aria:Status:",
     "Closed"
    ],
    "clicks": 3,
