@@ -845,10 +845,8 @@ function ArticleBlock({ atom, startEditing }) {
         <p className={cx('text-sm', t.textMuted)}>This article has no body yet.</p>
       ) : (
         <article
-          /* The shared prose rules style lists and emphasis but not headings, so
-             an article's own h3s read as body text. Styled here, on the reader. */
-          className={cx('rhq-prose text-sm leading-relaxed space-y-3 max-w-[70ch]',
-            '[&_h3]:text-[15px] [&_h3]:font-semibold [&_h3]:pt-1.5', t.text)}
+          /* Headings are styled by the shared .rhq-prose rules (D43). */
+          className={cx('rhq-prose text-sm leading-relaxed space-y-3 max-w-[70ch]', t.text)}
           dangerouslySetInnerHTML={{ __html: atom.body }}
         />
       )}
