@@ -11,7 +11,7 @@ import {
   Button, IconButton, IconTile, Chip, Avatar, EmptyState, Card, Panel, GroupLabel, Banner,
   Divider, Monogram,
   Field, Input, Textarea, Select, Toggle, NoteField,
-  Modal, Menu, MenuItem, MenuLabel,
+  Modal, Menu, MenuItem, MenuLabel, ValuePill,
   SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
@@ -29,7 +29,9 @@ import {
   attachedTo, stillAttached, planSync, applySync, showValue,
   parseCsv, planImport, applyImport, IMPORT_COLUMNS, draftProblem, personFromDraft,
   labelOf, customKeyOf, customFieldState, customFieldRef, personCustomFields, mappedCustomFields, customFacts,
+  roleOrigin, setRoleIn, mappingRoleIn,
 } from '@/lib/identity.js';
+import { isAdministrator, signedInPerson } from '@/lib/roles.js';
 import { PERSON_FIELDS, PERSON_STATUSES, PERSON_ROLES } from '@/store/seed/identity.js';
 import { statusOf, isActive, offerable, statusLabel, PERSON_STATUS_META } from '@/lib/people.js';
 
@@ -136,7 +138,7 @@ const USER_ID_ATTRIBUTES = [
   { value: 'employeeNumber', label: 'employeeNumber',      hint: 'only safe when every person the directory sends has one' },
 ];
 
-const TRIGGER_LABEL = { first: 'First sync', scheduled: 'Scheduled', manual: 'Sync now' };
+const TRIGGER_LABEL = { first: 'First sync', scheduled: 'Scheduled', manual: 'Sync now', hand: 'Role set by hand' };
 
 /* Rows that show every verdict an import can give: two new people, one whose
  * title changed, one the directory owns, one that is identical, one with no
@@ -813,7 +815,7 @@ function PersonRecord({ id, onClose }) {
           <StatusControl person={person} provider={managerOfField(db, person, 'status')} />
           {/* D19: no "Synced · <directory>" chip; Identity source below says it. */}
           {sourceOf(person) !== 'idp' && <SourceChip person={person} db={db} long />}
-          {!external && <Chip accent="gray" icon={KeyRound}>{ROLE_LABEL[person.role] || ROLE_LABEL.employee}</Chip>}
+          {!external && <RoleControl person={person} db={db} />}
           {external && person.vip && <Chip accent="amber" icon={Star}>VIP</Chip>}
           {person.id === db.currentUser?.id && <Chip accent="blue" icon={UserCheck}>This is you</Chip>}
         </>
@@ -934,6 +936,58 @@ function StatusControl({ person, provider }) {
         ))}
       </Menu>
     </div>
+  );
+}
+
+/**
+ * THE ROLE (W17.10.12.2) — a dropdown showing the value, for an administrator;
+ * plain text for anyone else. Beside it, in a few words, where it came from:
+ * "Set by hand", or the mapping that gave it. A hand-set role on a synced
+ * person offers the way back to the mapping. Each change is a line in the
+ * sync log (src/lib/identity.js `setRoleIn`, `mappingRoleIn`).
+ */
+function RoleControl({ person, db }) {
+  const { t } = useTheme();
+  const [open, setOpen] = useState(false);
+  const role = person.role || 'employee';
+  const origin = roleOrigin(db, person);
+  const mayChange = isAdministrator(signedInPerson(db));
+  const write = (fn) => {
+    update(s => fn(s, { now: nowISO(), byId: s.currentUser?.id || null, runId: uid('syn') }));
+    setOpen(false);
+  };
+  const where = <span className={cx('text-xs whitespace-nowrap', t.textMuted)}>{origin.label}</span>;
+  if (!mayChange) {
+    return (
+      <span className="inline-flex items-center gap-1.5">
+        <Chip accent="gray" icon={KeyRound}>{ROLE_LABEL[role] || ROLE_LABEL.employee}</Chip>
+        {where}
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="relative">
+        <ValuePill name="Role" label={ROLE_LABEL[role] || ROLE_LABEL.employee} icon={KeyRound} open={open} onClick={() => setOpen(v => !v)} />
+        <Menu open={open} onClose={() => setOpen(false)} width="w-72" align="right">
+          <MenuLabel>Role</MenuLabel>
+          {PERSON_ROLES.map(r => (
+            <MenuItem key={r} label={ROLE_LABEL[r]} accent={STAFF_HUE} selected={r === role}
+              onClick={() => (r === role ? setOpen(false) : write((s, o) => setRoleIn(s, person.id, r, o)))} />
+          ))}
+          {origin.hand && origin.provider && origin.back && (
+            <>
+              <div className={cx('my-1 border-t', t.borderLight)} />
+              <MenuItem icon={RefreshCw} accent={IDP_HUE}
+                label={`Use the ${origin.provider.name} mapping`}
+                hint={`${ROLE_LABEL[origin.back.role]}${origin.back.group ? ` from ${origin.back.group}` : ''}`}
+                onClick={() => write((s, o) => mappingRoleIn(s, person.id, o))} />
+            </>
+          )}
+        </Menu>
+      </span>
+      {where}
+    </span>
   );
 }
 
@@ -1709,7 +1763,7 @@ function SyncMenu({ db, menu }) {
   const provider = (db.identityProviders || []).find(p => p.audience === 'internal') || (db.identityProviders || [])[0] || null;
   const plan = useMemo(() => (provider ? planSync(db, provider.id) : []), [db, provider]);
   const runs = useMemo(
-    () => (db.syncRuns || []).filter(r => !provider || r.providerId === provider.id)
+    () => (db.syncRuns || []).filter(r => !provider || r.providerId === provider.id || r.trigger === 'hand')
       .slice().sort((x, y) => String(y.at).localeCompare(String(x.at))),
     [db.syncRuns, provider],
   );

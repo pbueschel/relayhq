@@ -1018,6 +1018,87 @@ const T0 = '2026-08-16T09:00:00.000Z';
   ok('time delete: the agreement\'s hours drawn this month', afterDelete.drawn === afterEdit.drawn - second.minutes, `${afterEdit.drawn} → ${afterDelete.drawn}`);
 }
 
+/* ================================================================== *
+ * a role set by hand (W17.10.12.2) — remembered as set by hand, left
+ * alone by a later sync, written to the sync log, and given back to the
+ * group mapping on request. src/lib/identity.js.
+ * ================================================================== */
+
+{
+  const { buildSeed } = await import('../src/store/seed/index.js');
+  const ID = await import('../src/lib/identity.js');
+  const seed = buildSeed();
+  const synced = seed.directory.find(p => p.idpId && p.externalId && p.role === 'agent' && p.status !== 'deprovisioned');
+  const other = seed.directory.find(p => p.idpId && p.externalId && p.id !== synced?.id && (p.role || 'employee') === 'agent' && p.status !== 'deprovisioned');
+  const manual = seed.directory.find(p => !p.idpId && (p.role || 'employee') === 'employee');
+  ok('role: the seed has two synced agents and one requester kept by hand (the fixture this block assumes)', !!synced && !!other && !!manual);
+  const opts = (n) => ({ now: `2026-08-16T10:0${n}:00`, byId: 'usr-admin', runId: `syn-test-${n}` });
+
+  ok('role: a synced agent\'s role is said to come from the mapping', ID.roleOrigin(seed, synced).label === 'From service-desk', ID.roleOrigin(seed, synced).label);
+
+  const s1 = ID.setRoleIn(seed, synced.id, 'manager', opts(1));
+  const p1 = s1.directory.find(p => p.id === synced.id);
+  ok('role by hand: the role changes and is remembered as set by hand, with what the mapping gave',
+    p1.role === 'manager' && p1.roleSource === 'hand' && p1.roleSetById === 'usr-admin' && p1.roleMapped?.role === 'agent' && p1.roleMapped?.group === 'service-desk',
+    JSON.stringify({ role: p1.role, src: p1.roleSource, mapped: p1.roleMapped }));
+  ok('role by hand: every copy of the person agrees', (s1.agents.find(p => p.id === synced.id) || {}).role === 'manager');
+  ok('role by hand: the card says "Set by hand" and offers the way back', ID.roleOrigin(s1, p1).label === 'Set by hand' && ID.roleOrigin(s1, p1).back?.role === 'agent');
+  const run1 = s1.syncRuns.at(-1);
+  ok('role by hand: one line in the sync log, the log identity changes already write',
+    s1.syncRuns.length === seed.syncRuns.length + 1 && run1.trigger === 'hand' && run1.entries[0].personId === synced.id
+    && run1.entries[0].detail === 'Role: Agent → Manager · set by hand', JSON.stringify(run1));
+  ok('role by hand: choosing the role it already has changes nothing', ID.setRoleIn(s1, synced.id, 'manager', opts(2)) === s1);
+
+  /* A sync whose change carries groups: the hand-set role stays; the other person's follows the mapping. */
+  const change = (p, n) => ({ id: `idc-test-${n}`, providerId: p.idpId, kind: 'update', externalId: p.externalId, personId: p.id,
+    changedAt: '2026-08-16T10:30:00', state: 'waiting', attributes: { title: `Title ${n}` }, groups: ['relayhq-admins'] });
+  const withChanges = { ...s1, identityChanges: [...(s1.identityChanges || []).map(c => ({ ...c, state: c.state === 'waiting' ? 'applied' : c.state })), change(synced, 1), change(other, 2)] };
+  const { state: s2, run } = ID.applySync(withChanges, synced.idpId, { now: '2026-08-16T10:31:00', byId: 'usr-admin', runId: 'syn-test-sync' });
+  const p2 = s2.directory.find(p => p.id === synced.id);
+  const o2 = s2.directory.find(p => p.id === other.id);
+  const e1 = run.entries.find(e => e.personId === synced.id) || {};
+  ok('a later sync leaves a hand-set role alone, takes the rest, and says why the role was not taken',
+    p2.role === 'manager' && p2.roleSource === 'hand' && p2.title === 'Title 1'
+    && (e1.ignored || []).some(x => x.label === 'Role' && /set by hand/.test(x.reason)), JSON.stringify(e1));
+  ok('…and remembers what the mapping now gives', p2.roleMapped?.role === 'admin' && p2.roleMapped?.group === 'relayhq-admins');
+  ok('a sync moves a role the mapping gave, and says so', o2.role === 'admin' && o2.roleGroup === 'relayhq-admins'
+    && /Role: Agent → Administrator from relayhq-admins/.test((run.entries.find(e => e.personId === other.id) || {}).detail || ''));
+
+  const s3 = ID.mappingRoleIn(s2, synced.id, opts(3));
+  const p3 = s3.directory.find(p => p.id === synced.id);
+  ok('the way back: the role is the mapping\'s again, and no longer set by hand',
+    p3.role === 'admin' && !p3.roleSource && p3.roleGroup === 'relayhq-admins' && ID.roleOrigin(s3, p3).label === 'From relayhq-admins');
+  ok('the way back: one line in the sync log', s3.syncRuns.at(-1).trigger === 'hand'
+    && /back to the .+ mapping \(relayhq-admins\)/.test(s3.syncRuns.at(-1).entries[0].detail), s3.syncRuns.at(-1).entries[0].detail);
+
+  const s4 = ID.setRoleIn(seed, manual.id, 'agent', opts(4));
+  ok('a person nobody syncs: the role is set by hand, with no mapping to go back to, and they can now be assigned work',
+    s4.directory.find(p => p.id === manual.id).role === 'agent' && ID.roleOrigin(s4, s4.directory.find(p => p.id === manual.id)).back === null
+    && s4.agents.some(p => p.id === manual.id));
+  const s5 = ID.setRoleIn(s4, manual.id, 'employee', opts(5));
+  ok('…and a requester again is no longer offered work', !s5.agents.some(p => p.id === manual.id));
+
+  /* Who may change it: an administrator gets the dropdown; anyone else reads plain text.
+   * A server render of the person card (no effects, no clicks) over each signed-in person. */
+  const React = (await import('react')).default;
+  const { renderToString } = await import('react-dom/server');
+  const { ThemeProvider } = await import('../src/ds/ThemeContext.jsx');
+  const store = await import('../src/store/store.js');
+  const { PersonCard } = await import('../src/views/Users.jsx');
+  const cardAs = (me) => {
+    store.initStore({ ...seed, currentUser: { ...seed.currentUser, id: me.id, name: me.name, role: me.role } });
+    return renderToString(React.createElement(ThemeProvider, null, React.createElement(PersonCard, { id: synced.id, onClose: () => {} })));
+  };
+  const admin = seed.directory.find(p => p.role === 'admin');
+  const asAdmin = cardAs(admin);
+  const asAgent = cardAs(other);
+  ok('role: an administrator sees the role as a dropdown, with where it came from',
+    /aria-label="Role: Agent — change"/.test(asAdmin) && asAdmin.includes('From service-desk'));
+  ok('role: an agent sees the role as plain text, not a disabled control, with where it came from',
+    !/aria-label="Role: /.test(asAgent) && asAgent.includes('From service-desk') && asAgent.includes('>Agent<'));
+  store.initStore(seed);
+}
+
 /* ================================================================== */
 
 if (failures.length) {

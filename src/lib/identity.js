@@ -305,6 +305,105 @@ export function roleForGroups(provider, groups) {
   return hit ? { role: hit.role, from: hit.group } : { role: provider?.scim?.defaultRole || 'employee', from: null };
 }
 
+/* ------------------------------------------------------------------ *
+ * A role set by hand (W17.10.12.2)
+ *
+ * A synced person's role comes from the provider's group mapping. An
+ * administrator may set it by hand instead; the person then carries
+ * `roleSource: 'hand'` (with who and when), a later sync leaves the role
+ * alone, and `roleMapped` remembers what the mapping gives, so the card can
+ * offer the way back. A person nobody syncs has no mapping: their role is
+ * always the one set here. Every change is a line in `syncRuns`, the log
+ * identity changes already write, with the trigger 'hand'.
+ * ------------------------------------------------------------------ */
+
+/**
+ * Where a staff person's role came from, in the card's words.
+ * @returns {{ hand: boolean, label: string, provider: object|null, back: {role:string, group:string|null}|null }}
+ */
+export function roleOrigin(state, person) {
+  const provider = providerOf(state, person);
+  const role = person?.role || 'employee';
+  if (!provider || person?.roleSource === 'hand') {
+    return {
+      hand: true, label: 'Set by hand', provider,
+      back: provider ? (person.roleMapped || mappedRoleGuess(provider, person)) : null,
+    };
+  }
+  const guess = mappedRoleGuess(provider, person);
+  const group = person.roleGroup !== undefined ? person.roleGroup : guess.group;
+  return {
+    hand: false, provider, back: null,
+    label: group ? `From ${group}` : (role === (provider.scim?.defaultRole || 'employee') ? `${provider.name} default` : `From ${provider.name}`),
+  };
+}
+
+/* A person synced before `roleGroup` was stored: the first mapped group that
+ * gives their role, or the provider's default. */
+function mappedRoleGuess(provider, person) {
+  const role = person?.role || 'employee';
+  const row = (provider?.scim?.groups || []).find(g => g.role === role);
+  return row ? { role, group: row.group } : { role: provider?.scim?.defaultRole || 'employee', group: null };
+}
+
+/** Staff whose role lets them be assigned work are in `agents` too; a requester is not. */
+function syncAgents(state, id) {
+  const person = (state.directory || []).find(p => p.id === id);
+  if (!person) return state;
+  const assignable = (person.role || 'employee') !== 'employee';
+  const listed = (state.agents || []).some(p => p.id === id);
+  if (assignable && !listed) return { ...state, agents: [...(state.agents || []), { ...person }] };
+  if (!assignable && listed) return { ...state, agents: state.agents.filter(p => p.id !== id) };
+  return state;
+}
+
+function roleRun(state, person, detail, { now, byId, runId }) {
+  return {
+    ...state,
+    syncRuns: [...(state.syncRuns || []), {
+      id: runId, providerId: person.idpId || null, at: now, trigger: 'hand', byId: byId || null, simulated: false,
+      entries: [{ kind: 'updated', personId: person.id, name: person.name, detail }],
+    }],
+  };
+}
+
+/** Set a staff person's role by hand. Unchanged state when the role is already that. */
+export function setRoleIn(state, id, role, { now, byId, runId }) {
+  const person = (state.directory || []).find(p => p.id === id);
+  if (!person || !ROLE_WORD[role]) return state;
+  const was = person.role || 'employee';
+  if (was === role) return state;
+  const origin = roleOrigin(state, person);
+  const fields = {
+    role, roleSource: 'hand', roleSetAt: now, roleSetById: byId || null,
+    roleMapped: origin.provider ? (person.roleSource === 'hand' ? origin.back : { role: was, group: person.roleGroup !== undefined ? person.roleGroup : mappedRoleGuess(origin.provider, person).group }) : null,
+    editedAt: now, editedById: byId || null,
+  };
+  let next = syncAgents(patchPersonIn(state, id, fields), id);
+  next = roleRun(next, person, `Role: ${ROLE_WORD[was]} → ${ROLE_WORD[role]} · set by hand`, { now, byId, runId });
+  return next;
+}
+
+/** Give a hand-set role back to the group mapping. */
+export function mappingRoleIn(state, id, { now, byId, runId }) {
+  const person = (state.directory || []).find(p => p.id === id);
+  if (!person || person.roleSource !== 'hand') return state;
+  const origin = roleOrigin(state, person);
+  if (!origin.provider || !origin.back) return state;
+  const was = person.role || 'employee';
+  const to = origin.back.role;
+  const fields = {
+    role: to, roleGroup: origin.back.group || null,
+    roleSource: null, roleSetAt: null, roleSetById: null, roleMapped: null,
+    editedAt: now, editedById: byId || null,
+  };
+  let next = syncAgents(patchPersonIn(state, id, fields), id);
+  next = roleRun(next, person,
+    `Role: ${ROLE_WORD[was]} → ${ROLE_WORD[to]} · back to the ${origin.provider.name} mapping${origin.back.group ? ` (${origin.back.group})` : ''}`,
+    { now, byId, runId });
+  return next;
+}
+
 /**
  * Turn every waiting change into what a sync would do with it.
  *
@@ -370,6 +469,23 @@ export function planSync(state, providerId) {
       else out.ignored.push({ label: labelOf(state, x.field), reason: `${labelOf(state, x.field)} is kept in RelayHQ, so the directory's value is not taken` });
     }
     const changes = diff(state, person, takes);
+    /* W17.10.12.2: A CHANGE THAT CARRIES GROUPS re-reads the role through the
+     * group mapping — unless the role was set by hand in RelayHQ, which a sync
+     * leaves alone and says so. What the mapping would give is remembered on a
+     * hand-set person, so "Use the mapping" goes back to today's answer. */
+    if (Array.isArray(change.groups)) {
+      const mapped = roleForGroups(provider, change.groups);
+      const now = person.role || 'employee';
+      if (person.roleSource === 'hand') {
+        out.roleMapped = { role: mapped.role, group: mapped.from };
+        if (mapped.role !== now) {
+          out.ignored.push({ label: 'Role', reason: `Role was set by hand, so the directory's ${ROLE_WORD[mapped.role]} is not taken` });
+        }
+      } else if (mapped.role !== now) {
+        out.role = mapped;
+        changes.push({ field: 'role', label: 'Role', from: now, to: mapped.role, text: `Role: ${ROLE_WORD[now]} → ${ROLE_WORD[mapped.role]}${mapped.from ? ` from ${mapped.from}` : ''}` });
+      }
+    }
     if (!changes.length) {
       return { ...out, reason: out.ignored.length ? out.ignored[0].reason : 'nothing differs from what is already here' };
     }
@@ -427,6 +543,8 @@ export function applySync(state, providerId, { now, byId, runId }) {
         department: step.fields.department || '',
         kind: 'employee',
         ...(role !== 'employee' ? { role } : {}),
+        /* Which mapped group gave the role (null: none matched, the default). */
+        roleGroup: step.role.from || null,
         jobFunction: change.jobFunction || null,
         managerId: step.fields.managerId ?? null,
         locationId: step.fields.locationId ?? null,
@@ -474,7 +592,12 @@ export function applySync(state, providerId, { now, byId, runId }) {
         notes: step.notes,
       });
     } else if (step.action === 'update') {
-      next = patchPersonIn(next, step.person.id, { ...patchFrom(findPerson(next, step.person.id), step.fields), ...stamp });
+      next = patchPersonIn(next, step.person.id, {
+        ...patchFrom(findPerson(next, step.person.id), step.fields), ...stamp,
+        ...(step.role ? { role: step.role.role, roleGroup: step.role.from } : {}),
+        ...(step.roleMapped ? { roleMapped: step.roleMapped } : {}),
+      });
+      if (step.role) next = syncAgents(next, step.person.id);
       entries.push({
         kind: 'updated', personId: step.person.id, name: step.person.name,
         detail: step.changes.map(c => c.text).join(' · '),
