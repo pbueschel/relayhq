@@ -36,24 +36,26 @@ const SRC = join(ROOT, 'src');
 /* [address, …text that must be on screen; `!text` must not be] */
 const CASES = [
   /* --- the brand and the tab --- */
-  ['#/portal', 'Something is wrong, or I have a question', 'Devices & Hardware', 'I want something', 'Back to RelayHQ', '1 approval waiting on you', 'My requests (1)', 'Approvals (1)', 'Academy (7)'],
+  /* P3: one page — the bar keeps Get Help and Academy; requests and approvals are listed under the doors. */
+  ['#/portal', 'Something is wrong, or I have a question', 'Devices & Hardware', 'I want something', 'Back to RelayHQ', '1 approval waiting on you', '1 request on the go', 'Closed · 1', '!My requests (', '!Approvals (', 'Academy (7)'],
   ['#/portal/support', 'Storefront support', 'Problems & feedback', 'Additional Storefront seats', 'Dana Whitmore', 'Lumen Retail Group', 'Academy (2)', '!Approvals'],
   ['#/portal/technology', 'Something wrong with your kit'],
   ['#/portal/onboarding', 'Bringing someone new in?'],
   ['#/portal/nonsense', 'How can we help?'],
-  ['#/portal/help/services', 'Everything you can order', 'Hardware'],
-  ['#/portal/support/services', 'Everything you can order', 'Additional Storefront seats'],
+  /* P3: the old tab addresses land on the one page. */
+  ['#/portal/help/services', 'I want something', 'Hardware', '!Everything you can order'],
+  ['#/portal/support/services', 'Storefront support', 'Additional Storefront seats', '!Everything you can order'],
   ['#/portal/help/requests', '1 request on the go', 'Cannot sign in to the reporting console', 'Closed'],
   ['#/portal/support/requests', '2 requests on the go', 'Also open at Lumen Retail Group', 'Store 214 register'],
   ['#/portal/help/approvals', '1 approval waiting on you', 'TKT-4823'],
-  ['#/portal/support/approvals', 'Nothing is waiting on you'],
+  ['#/portal/support/approvals', 'Storefront support', '!waiting on you'],
 
   /* --- who the portal is read as: every approver can be shown --- */
-  ['#/portal/help?as=usr-jen', 'Approvals (2)', 'Jennifer Lopez'],
+  ['#/portal/help?as=usr-jen', '2 approvals waiting on you', 'Jennifer Lopez'],
   ['#/portal/help/approvals?as=usr-admin', '2 approvals waiting on you', 'TKT-4814', 'CHG-1045'],
   ['#/portal/help/approvals?as=usr-michael', '2 approvals waiting on you'],
   ['#/portal/help/approvals?as=usr-emma', '1 approval waiting on you', 'CHG-1044'],
-  ['#/portal/help/approvals?as=usr-tom', 'Nothing is waiting on you'],
+  ['#/portal/help/approvals?as=usr-tom', '!approval waiting on you', '!approvals waiting on you'],
 
   /* --- Get Help: Category › Sub-category › Item --- */
   ['#/portal/help?node=cat-p-netsec', 'Network & Security', 'Getting in, staying in', 'Sign-in & passwords'],

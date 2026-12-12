@@ -1016,7 +1016,13 @@ export default function Portal({ route }) {
     }),
     [s.forms, r.sub, q.form, q.subform, s.catalog, s.serviceItems, s.subforms]);
 
-  const tab = TABS.includes(r.id) ? r.id : 'help';
+  /* P3: ONE PAGE. The bar keeps Get Help and Academy only. An old address for
+   * the Service Catalog, My requests or Approvals tab still resolves — to the
+   * home page, scrolled to that section — and every card address keeps opening
+   * its card over it. */
+  const routedTab = TABS.includes(r.id) ? r.id : 'help';
+  const tab = routedTab === 'academy' ? 'academy' : 'help';
+  const section = routedTab === 'requests' || routedTab === 'approvals' ? routedTab : null;
 
   const [query, setQuery] = useState('');
   /* The half-filled request form. Keyed by the item and the form it belongs to,
@@ -1261,7 +1267,7 @@ export default function Portal({ route }) {
     : first.type === 'node' ? 'help'
     : first.type === 'category' || first.type === 'service' ? 'service'
     /* A form, an answer or a receipt with nothing beneath it. */
-    : tab === 'services' ? 'service' : 'help';
+    : routedTab === 'services' ? 'service' : 'help';
   const drilling = cardKind === 'help' || cardKind === 'service';
 
   /* The ITEM the card is standing on — the deepest frame that is a catalog item
@@ -1354,36 +1360,37 @@ export default function Portal({ route }) {
     const hit = (...vals) => vals.some(v => String(v ?? '').toLowerCase().includes(needle));
     const readable = (k) => readableAtom(k, form?.audience);
 
-    if (tab === 'services') {
-      const things = svcItems
+    /* P3: the home search covers help and services together, now that the
+     * catalog's own search went with its tab. */
+    const services = svcItems
         .filter(i => hit(i.name, i.shortDescription, i.description))
-        .slice(0, 5)
+        .slice(0, 3)
         .map(i => ({
           id: i.id, kind: 'service', name: i.name,
           path: svcCategories.find(c => c.id === i.categoryId)?.name || 'Service catalog',
           icon: serviceGlyph(i.icon),
         }));
-      const atoms = [...svcHost.entries()]
+      const svcAtoms = [...svcHost.entries()]
         .map(([id, host]) => ({ k: byKb.get(id), host }))
         .filter(x => readable(x.k) && hit(x.k.title, x.k.summary, ...(x.k.tags || [])))
-        .slice(0, 5)
         .map(x => ({ ...x.k, leaf: { kind: 'service', id: x.host.id } }));
-      return { atoms, things, thingLabel: 'Services you can order' };
-    }
 
-    const things = helpItems
+    const helpThings = helpItems
       .filter(x => hit(x.node.name, x.node.description))
-      .slice(0, 5)
+      .slice(0, 4)
       .map(x => ({
         id: x.node.id, kind: 'help', name: x.node.name,
         path: x.trail.filter(n => n.id !== soleProduct?.id).map(n => n.name).join(' › '), icon: Circle,
       }));
-    const atoms = [...helpHost.entries()]
+    const helpAtoms = [...helpHost.entries()]
       .map(([id, host]) => ({ k: byKb.get(id), host }))
       .filter(x => readable(x.k) && hit(x.k.title, x.k.summary, ...(x.k.tags || [])))
-      .slice(0, 6)
       .map(x => ({ ...x.k, leaf: { kind: 'help', id: x.host.node.id } }));
-    return { atoms, things, thingLabel: 'Where to report it' };
+    /* One atom can sit under a help item and a service; list it once. */
+    const seen = new Set();
+    const atoms = [...helpAtoms, ...svcAtoms].filter(k => !seen.has(k.id) && seen.add(k.id)).slice(0, 6);
+    const things = [...helpThings, ...services].slice(0, 6);
+    return { atoms, things, thingLabel: 'Where to report it, or what to order' };
   }, [query, tab, svcItems, svcCategories, svcHost, helpItems, helpHost, byKb, form, soleProduct]);
 
   /* ---------------- my requests ---------------- */
@@ -1651,6 +1658,14 @@ export default function Portal({ route }) {
   useEffect(() => {
     if (scroller.current) scroller.current.scrollTop = 0;
   }, [tab, form?.id]);
+
+  /* P3: an old /requests or /approvals address lands on the home page at that
+   * section. */
+  useEffect(() => {
+    if (!section) return;
+    const el = document.getElementById(`portal-${section}`);
+    if (el) el.scrollIntoView({ block: 'start' });
+  }, [section, form?.id]);
 
   /* "No, I need help" promises to land you on the request forms for this thing.
    * Inside the card that is a jump back down to its item, with the forms
@@ -2055,22 +2070,10 @@ export default function Portal({ route }) {
   const brandIcon = external ? Building2 : Users;
   const tabs = [
     { value: 'help', label: DOOR.help.label, icon: DOOR.help.icon, accent: DOOR.help.hue },
-    { value: 'services', label: DOOR.services.label, icon: DOOR.services.icon, accent: DOOR.services.hue },
-    /* D44: the tab counts what the page leads with — requests on the go, not
-       every request ever raised (closed ones are listed below, uncounted). */
-    { value: 'requests', label: 'My requests', icon: Inbox, accent: entityHue('ticket'),
-      count: myTickets.filter(tk => !['resolved', 'closed', 'cancelled'].includes(tk.status)).length },
   ];
-  /* APPROVALS HAVE A PLACE. "Waiting on you" was a block on the Get Help home
-   * only, at the fold of a 900px screen and counted nowhere. It is a tab now,
-   * with its count in the bar on every screen — shown to anyone with a decision
-   * to make or one already made, and to nobody else. */
-  if (myApprovals.length || myDecided.length || tab === 'approvals') {
-    tabs.push({
-      value: 'approvals', label: 'Approvals', icon: Stamp,
-      accent: entityHue('approval'), count: myApprovals.length,
-    });
-  }
+  /* P3: Service Catalog, My requests and Approvals are no longer tabs — the
+   * catalog is the home page's second door, and requests and approvals are
+   * listed on the home page under the doors. */
   if (academyCourses.length || tab === 'academy') {
     tabs.push({
       value: 'academy', label: 'Academy', icon: GraduationCap,
@@ -2236,12 +2239,15 @@ export default function Portal({ route }) {
               query={query}
               onQuery={setQuery}
               results={results}
+              placeholder="Search help and services…"
               onAtom={(hit) => {
                 recordRead(hit.id, 'deflection');
                 setQuery('');
-                openFrames([...helpTrail(byNode, hit.leaf.id, soleProduct?.id), { type: 'atom', id: hit.id }]);
+                openFrames(hit.leaf.kind === 'service'
+                  ? [...serviceTrail(svcItems, hit.leaf.id, soleCategory?.id), { type: 'atom', id: hit.id }]
+                  : [...helpTrail(byNode, hit.leaf.id, soleProduct?.id), { type: 'atom', id: hit.id }]);
               }}
-              onThing={(hit) => openHelpNode(hit.id)}
+              onThing={(hit) => (hit.kind === 'service' ? openService(hit.id) : openHelpNode(hit.id))}
               doors={<DoorCards facts={doorFacts} help={helpDoor} services={servicesDoor} />}
             />
 
@@ -2250,7 +2256,11 @@ export default function Portal({ route }) {
                 grew their own first tier; nothing was added here. */}
             <MyWork
               tickets={myTickets}
+              orgTickets={orgTickets}
+              org={org}
               approvals={myApprovals}
+              decided={myDecided.filter(ap => !myApprovals.includes(ap))}
+              meId={requester?.id || null}
               blocked={blockedTickets}
               queues={byQueue}
               clocks={clocks}
@@ -2258,59 +2268,6 @@ export default function Portal({ route }) {
               onApproval={openApprovalCard}
             />
           </>
-        )}
-
-        {tab === 'services' && (
-          <>
-            <PortalHero
-              door={DOOR.services}
-              form={form}
-              external={external}
-              orgName={orgName}
-              query={query}
-              onQuery={setQuery}
-              results={results}
-              onAtom={(hit) => {
-                recordRead(hit.id, 'deflection');
-                setQuery('');
-                openFrames([...serviceTrail(svcItems, hit.leaf.id, soleCategory?.id), { type: 'atom', id: hit.id }]);
-              }}
-              onThing={(hit) => openService(hit.id)}
-            />
-            <ServiceCategoriesScreen
-              categories={svcCategories}
-              items={svcItems}
-              sole={soleCategory}
-              policies={s.approvalPolicies || []}
-              onPick={openCategory}
-              onItem={openService}
-            />
-          </>
-        )}
-
-        {tab === 'requests' && (
-          <RequestsScreen
-            tickets={myTickets}
-            orgTickets={orgTickets}
-            org={org}
-            queues={byQueue}
-            clocks={clocks}
-            blocked={blockedTickets}
-            requester={requester}
-            onOpen={openRequest}
-            onBrowse={() => goTab('help')}
-          />
-        )}
-
-        {tab === 'approvals' && (
-          <ApprovalsScreen
-            waiting={myApprovals}
-            decided={myDecided.filter(ap => !myApprovals.includes(ap))}
-            meId={requester?.id || null}
-            requester={requester}
-            nameOf={nameOf}
-            onOpen={openApprovalCard}
-          />
         )}
 
         {tab === 'academy' && (
@@ -2829,61 +2786,111 @@ function relDays(iso) {
   return 'a while ago';
 }
 
-function MyWork({ tickets, approvals, blocked, queues, clocks, onTicket, onApproval }) {
-  const { t } = useTheme();
+function MyWork({ tickets, orgTickets = [], org, approvals, decided = [], meId, blocked, queues, clocks, onTicket, onApproval }) {
   const done = ['resolved', 'closed', 'cancelled'];
   const open = tickets.filter(tk => !done.includes(tk.status));
   const closed = tickets.filter(tk => done.includes(tk.status));
 
-  if (!tickets.length && !approvals.length) {
+  if (!tickets.length && !approvals.length && !decided.length && !orgTickets.length) {
     return (
-      <section className={cx(WIDE, 'pb-16')}>
+      <section id="portal-requests" className={cx(WIDE, 'pb-16 scroll-mt-4')}>
         <EmptyState icon={Inbox} title="Nothing open"
           hint="Anything you raise here will show up with its status and the team working it." />
       </section>
     );
   }
 
+  /* P3: ONE PAGE. Requests, then approvals, under the doors — what the My
+   * requests and Approvals tabs used to hold. Closed requests and decided
+   * approvals wait behind one quiet row each, collapsed. */
   return (
     <section className={cx(WIDE, 'pb-16 space-y-10')}>
-      {/* Approvals lead: something waiting on YOU outranks something you are
-          waiting on. */}
-      {approvals.length > 0 && (
-        <div>
-          {/* D37: one heading, not an eyebrow over a count. */}
-          <SectionHead title={`${plural(approvals.length, 'approval', 'approvals')} waiting on you`} />
-          <div className={DENSITY.rowGap}>
-            {approvals.map(ap => (
-              <ApprovalRow key={ap.id} approval={ap} onOpen={() => onApproval(ap.id)} />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {open.length > 0 && (
-        <div>
-          <SectionHead title={`${plural(open.length, 'request', 'requests')} on the go`} />
+      {tickets.length > 0 && (
+        <div id="portal-requests" className="scroll-mt-4">
+          <SectionHead title={open.length ? `${plural(open.length, 'request', 'requests')} on the go` : 'Nothing on the go'} />
           <div className={DENSITY.rowGap}>
             {open.map(tk => (
               <RequestRow key={tk.id} ticket={tk} queue={queues.get(tk.queueId)}
                 clock={clocks?.get(tk.id)} blocked={blocked.has(tk.id)} onOpen={() => onTicket(tk.id)} />
             ))}
           </div>
+          {closed.length > 0 && (
+            <Expander label={`Closed · ${closed.length}`}>
+              {closed.map(tk => (
+                <RequestRow key={tk.id} ticket={tk} queue={queues.get(tk.queueId)} muted
+                  onOpen={() => onTicket(tk.id)} />
+              ))}
+            </Expander>
+          )}
         </div>
       )}
 
-      {closed.length > 0 && (
+      {orgTickets.length > 0 && (
         <div>
-          <SectionHead title={`Closed · ${closed.length}`} />
+          <SectionHead title={`Also open at ${org?.name || 'your organization'}`} hint="Colleagues on the same account." />
           <div className={DENSITY.rowGap}>
-            {closed.map(tk => (
+            {orgTickets.map(tk => (
               <RequestRow key={tk.id} ticket={tk} queue={queues.get(tk.queueId)} muted
-                onOpen={() => onTicket(tk.id)} />
+                clock={clocks?.get(tk.id)} onOpen={() => onTicket(tk.id)} />
             ))}
           </div>
         </div>
       )}
+
+      {(approvals.length > 0 || decided.length > 0) && (
+        <div id="portal-approvals" className="scroll-mt-4">
+          <SectionHead title={approvals.length
+            ? `${plural(approvals.length, 'approval', 'approvals')} waiting on you`
+            : 'Nothing is waiting on you'} />
+          <div className={DENSITY.rowGap}>
+            {approvals.map(ap => (
+              <ApprovalRow key={ap.id} approval={ap} onOpen={() => onApproval(ap.id)} />
+            ))}
+          </div>
+          {decided.length > 0 && (
+            <Expander label={`Decided by you · ${decided.length}`}>
+              {decided.map(ap => (
+                <ApprovalRow key={ap.id} approval={ap} verdict={myVerdict(ap, meId)} onOpen={() => onApproval(ap.id)} />
+              ))}
+            </Expander>
+          )}
+        </div>
+      )}
     </section>
+  );
+}
+
+/**
+ * P3 — a quiet row that opens in place ("Closed · 2"). Collapsed by default;
+ * its height animates with the same short spring-like ease as the portal's
+ * cards (P2), and not at all under reduced motion.
+ */
+function Expander({ label, children }) {
+  const { t } = useTheme();
+  const reduced = usePrefersReducedMotion();
+  const [open, setOpen] = useState(false);
+  const inner = useRef(null);
+  const [h, setH] = useState(0);
+  useLayoutEffect(() => {
+    const el = inner.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => setH(el.offsetHeight));
+    observer.observe(el);
+    setH(el.offsetHeight);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div className="mt-2">
+      <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open}
+        className={cx('w-full flex items-center gap-2 py-2.5 px-2 text-sm font-medium text-left border-b', t.borderLight, t.textSecondary, t.bgHover)}>
+        <ChevronRight size={ICON.md} className={cx('flex-shrink-0', !reduced && 'transition-transform duration-200', open && 'rotate-90')} />
+        {label}
+      </button>
+      <div style={{ height: open ? h : 0 }} aria-hidden={!open} inert={open ? undefined : ''}
+        className={cx('overflow-hidden', !reduced && 'transition-[height] duration-[240ms] ease-[cubic-bezier(0.34,1.3,0.64,1)]')}>
+        <div ref={inner}>{children}</div>
+      </div>
+    </div>
   );
 }
 
@@ -3074,52 +3081,6 @@ function ApprovalRow({ approval, verdict, onOpen }) {
   );
 }
 
-/* ==================================================================== *
- * Approvals — the place a decision waits, and stays once it is made.
- * ==================================================================== */
-
-function ApprovalsScreen({ waiting, decided, meId, requester, onOpen }) {
-  return (
-    <>
-      <PageBand
-        icon={Stamp}
-        hue={entityHue('approval')}
-        /* D37 (with D29's rule): no "Approvals" eyebrow — the tab says it — and
-           no explainer line; the heading carries the count. */
-        title={waiting.length
-          ? `${plural(waiting.length, 'approval', 'approvals')} waiting on you`
-          : 'Nothing is waiting on you'}
-      />
-
-      <div className={cx(WIDE, 'pb-16 space-y-10')}>
-        <section>
-          {waiting.length === 0 ? (
-            <EmptyState icon={Stamp} title="Nothing to decide"
-              hint="When something needs your sign-off it appears here, and on the home page." />
-          ) : (
-            <div className={DENSITY.rowGap}>
-              {waiting.map(ap => (
-                <ApprovalRow key={ap.id} approval={ap} onOpen={() => onOpen(ap.id)} />
-              ))}
-            </div>
-          )}
-        </section>
-
-        {decided.length > 0 && (
-          <section>
-            <SectionHead title={`Decided by you · ${decided.length}`} />
-            <div className={DENSITY.rowGap}>
-              {decided.map(ap => (
-                <ApprovalRow key={ap.id} approval={ap} verdict={myVerdict(ap, meId)} onOpen={() => onOpen(ap.id)} />
-              ))}
-            </div>
-          </section>
-        )}
-      </div>
-    </>
-  );
-}
-
 /**
  * THE HERO — the same shape behind both doors.
  *
@@ -3140,7 +3101,7 @@ function ApprovalsScreen({ waiting, decided, meId, requester, onOpen }) {
  */
 function PortalHero({
   door, form, external, orgName, query, onQuery, results,
-  onAtom, onThing, doors,
+  onAtom, onThing, doors, placeholder,
 }) {
   const { t, dark } = useTheme();
   const services = door.scope !== 'help';
@@ -3165,7 +3126,7 @@ function PortalHero({
             value={query}
             onChange={onQuery}
             results={results}
-            placeholder={door.search}
+            placeholder={placeholder || door.search}
             onAtom={onAtom}
             onThing={onThing}
           />
@@ -3637,31 +3598,6 @@ function LeafHelpBrowse({ node, nodes, stats, onPick }) {
  * ==================================================================== */
 
 /**
- * ONE SERVICE CATEGORY AS A ROW.
- *
- * A category groups orderable things, so it is coloured like the grouping level
- * of the other catalog. The registry decides, not this file.
- */
-function ServiceCategoryOptionRow({ category, items, onPick }) {
-  const free = items.filter(i => !Number(i.price)).length;
-  const approvals = items.filter(i => i.approvalPolicyId).length;
-  return (
-    <OptionRow
-      icon={serviceGlyph(category.icon, Boxes)}
-      hue={entityHue('product')}
-      name={category.name}
-      secondary={category.description}
-      meta={<>
-        <OptionFact icon={Package}>{plural(items.length, 'service', 'services')}</OptionFact>
-        {free > 0 && <OptionFact icon={DollarSign}>{free} at no charge</OptionFact>}
-        {approvals > 0 && <OptionFact icon={Stamp}>{approvals} need sign-off</OptionFact>}
-      </>}
-      onClick={() => onPick(category.id)}
-    />
-  );
-}
-
-/**
  * ONE ORDERABLE SERVICE AS A ROW.
  *
  * Price, recurrence and delivery sit on the meta line; the named approval and
@@ -3733,89 +3669,6 @@ function LeafServiceItems({ category, items, policies, onPick }) {
   );
 }
 
-/**
- * THE SERVICE CATALOG TAB — everything that can be ordered, by category.
- *
- * Where a portal offers a single category its items ARE the first tier, here as
- * on the door: a grid of one card is a click that narrows nothing.
- */
-function ServiceCategoriesScreen({ categories, items, sole, policies, onPick, onItem }) {
-  return (
-    <section className={cx(WIDE, 'pt-8 pb-16')}>
-      <SectionHead
-        /* D29: no "Browse" eyebrow and no "Pick the kind of thing you need." */
-        title={DOOR.services.pageTitle}
-        hint={sole ? sole.description : null}
-      />
-      {categories.length === 0 ? (
-        <EmptyState icon={ShoppingCart} title="Nothing to order yet"
-          hint="Nothing has been made available to you here." />
-      ) : sole ? (
-        <div className={cx(OPTION_COL, OPTION_STACK)}>
-          {items.filter(i => i.categoryId === sole.id).map(item => (
-            <ServiceItemOptionRow
-              key={item.id}
-              item={item}
-              policy={(policies || []).find(p => p.id === item.approvalPolicyId) || null}
-              onPick={onItem}
-            />
-          ))}
-        </div>
-      ) : (
-        /* D33: one even grid — three across, every card the same size, a short
-           last row left-aligned (it used to stretch the last two wide). */
-        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 items-stretch">
-          {categories.map(cat => (
-            <ServiceCategoryCard
-              key={cat.id}
-              category={cat}
-              items={items.filter(i => i.categoryId === cat.id)}
-              onPick={onPick}
-            />
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
-
-function ServiceCategoryCard({ category, items, onPick }) {
-  const { t, a } = useTheme();
-  /* A category groups orderable things, so it is coloured like the grouping
-     level of the other catalog. The registry decides, not this file. */
-  const hue = entityHue('product');
-  const c = a(hue);
-  const Glyph = serviceGlyph(category.icon, Boxes);
-  return (
-    <button
-      onClick={() => onPick(category.id)}
-      className={cx('group relative text-left rounded-2xl border overflow-hidden p-5 flex flex-col',
-        'shadow-sm',
-        'transition-transform duration-200 hover:-translate-y-1 hover:shadow-xl', t.portalCard)}
-    >
-      <span aria-hidden className={cx('absolute inset-x-0 top-0 h-1 opacity-0 group-hover:opacity-100 transition-opacity', c.rail)} />
-      <span aria-hidden className={cx('absolute inset-0 rounded-2xl border-2 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity', c.borderStrong)} />
-
-      <span className="flex items-start justify-between gap-3">
-        <IconTile icon={Glyph} accent={hue} size="lg" />
-        <ChevronRight size={ICON.lg}
-          className={cx('mt-2 flex-shrink-0 -translate-x-1 opacity-0 group-hover:opacity-100 group-hover:translate-x-0 transition-all', c.fg)} />
-      </span>
-
-      <span className={cx('mt-4 block text-base font-semibold leading-snug text-balance', t.text)}>{category.name}</span>
-      <span className={cx('mt-2 block text-sm leading-relaxed line-clamp-2 min-h-[2.75rem]', t.textSecondary)}>
-        {category.description}
-      </span>
-
-      <span className={cx('mt-auto pt-4 flex items-center gap-x-4 gap-y-1 flex-wrap text-xs border-t', t.textMuted, t.border)}>
-        <span className="flex items-center gap-1.5">
-          <Package size={ICON.xs} />{plural(items.length, 'service', 'services')}
-        </span>
-        {/* D33: the footer keeps only the count. */}
-      </span>
-    </button>
-  );
-}
 
 /* ==================================================================== *
  * THE CONTAINED CARD
@@ -4909,75 +4762,6 @@ function LeafReceipt({ receipt, queue, approval, directory, onOpen }) {
  * My requests
  * ==================================================================== */
 
-function RequestsScreen({ tickets, orgTickets, org, queues, clocks, blocked, requester, onOpen, onBrowse }) {
-  /* THE SAME COUNT AND THE SAME SPLIT AS THE HOME PAGE. This tab said "2
-     requests on the go" where the home page said "1" for the same person,
-     because it counted closed ones and listed them mixed in; and its rows never
-     said a request was waiting on an approval, where the home page's did. One
-     person, one answer, on both screens. */
-  const done = ['resolved', 'closed', 'cancelled'];
-  const open = tickets.filter(tk => !done.includes(tk.status));
-  const closed = tickets.filter(tk => done.includes(tk.status));
-
-  return (
-    <>
-      <PageBand
-        icon={Inbox}
-        hue={entityHue('ticket')}
-        /* D29: no "My requests" eyebrow (the tab says it) and no explainer line. */
-        title={open.length ? `${plural(open.length, 'request', 'requests')} on the go` : 'Nothing on the go'}
-      />
-
-      <div className={cx(WIDE, 'pb-16 space-y-10')}>
-        <section>
-          {tickets.length === 0 ? (
-            <EmptyState icon={Inbox} title="Nothing raised yet"
-              action={<Button variant="grad" module="portal" onClick={onBrowse}>Browse the help center</Button>} />
-          ) : open.length === 0 ? (
-            <EmptyState icon={Inbox} title="Nothing on the go"
-              hint="Everything you raised has been closed. It is listed below." />
-          ) : (
-            <div className={DENSITY.rowGap}>
-              {open.map(tk => (
-                <RequestRow key={tk.id} ticket={tk} queue={queues.get(tk.queueId)}
-                  clock={clocks?.get(tk.id)} blocked={blocked?.has(tk.id)} onOpen={() => onOpen(tk.id)} />
-              ))}
-            </div>
-          )}
-        </section>
-
-        {closed.length > 0 && (
-          <section>
-            {/* D37: one heading, not an eyebrow over a count. */}
-            <SectionHead title={`Closed · ${closed.length}`} />
-            <div className={DENSITY.rowGap}>
-              {closed.map(tk => (
-                <RequestRow key={tk.id} ticket={tk} queue={queues.get(tk.queueId)} muted
-                  onOpen={() => onOpen(tk.id)} />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {orgTickets.length > 0 && (
-          <section>
-            <SectionHead
-              eyebrow="Shared visibility"
-              title={`Also open at ${org.name}`}
-              hint="Colleagues on the same account."
-            />
-            <div className={DENSITY.rowGap}>
-              {orgTickets.map(tk => (
-                <RequestRow key={tk.id} ticket={tk} queue={queues.get(tk.queueId)} muted
-                  clock={clocks?.get(tk.id)} onOpen={() => onOpen(tk.id)} />
-              ))}
-            </div>
-          </section>
-        )}
-      </div>
-    </>
-  );
-}
 
 function RequestRow({ ticket, queue, muted, blocked, clock, onOpen }) {
   const { t, a } = useTheme();

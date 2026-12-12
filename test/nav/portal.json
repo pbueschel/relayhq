@@ -134,7 +134,7 @@
           ],
           "clicks": 2,
           "lands_in": "page",
-          "expect_text": "Approvals (2)",
+          "expect_text": "2 approvals waiting on you",
           "requires": [],
           "probe": true,
           "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Opens the menu on the preview strip, picks a person; the address gains ?as=usr-jen so a reload keeps it. The tab strip then shows Approvals (2)."
@@ -159,13 +159,11 @@
           "id": "portal.view.services-tab",
           "name": "Service Catalog tab — everything that can be ordered, by category",
           "kind": "view",
-          "start": "#/portal",
-          "path": [
-            "Service Catalog"
-          ],
-          "clicks": 1,
+          "start": "#/portal/help/services",
+          "path": [],
+          "clicks": 0,
           "lands_in": "page",
-          "expect_text": "Everything you can order",
+          "expect_text": "I want something",
           "requires": [],
           "probe": true,
           "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). #/portal/help/services."
@@ -175,10 +173,8 @@
           "name": "My requests tab",
           "kind": "view",
           "start": "#/portal",
-          "path": [
-            "My requests (1)"
-          ],
-          "clicks": 1,
+          "path": [],
+          "clicks": 0,
           "lands_in": "list",
           "expect_text": "Cannot sign in to the reporting console",
           "requires": [],
@@ -190,10 +186,8 @@
           "name": "Approvals tab — the place a decision waits",
           "kind": "view",
           "start": "#/portal",
-          "path": [
-            "Approvals (1)"
-          ],
-          "clicks": 1,
+          "path": [],
+          "clicks": 0,
           "lands_in": "list",
           "expect_text": "1 approval waiting on you",
           "requires": [],
@@ -966,10 +960,9 @@
           "kind": "view",
           "start": "#/portal",
           "path": [
-            "Service Catalog",
             "Hardware"
           ],
-          "clicks": 2,
+          "clicks": 1,
           "lands_in": "card",
           "expect_text": "Choose what to order",
           "requires": [],
@@ -1144,10 +1137,9 @@
           "kind": "record",
           "start": "#/portal/support",
           "path": [
-            "My requests (2)",
             "Store 214 register"
           ],
-          "clicks": 2,
+          "clicks": 1,
           "lands_in": "card",
           "expect_text": "Ravi Menon",
           "requires": [
@@ -1338,10 +1330,9 @@
           "kind": "record",
           "start": "#/portal",
           "path": [
-            "My requests (1)",
             "Cannot sign in to the reporting console"
           ],
-          "clicks": 2,
+          "clicks": 1,
           "lands_in": "card",
           "expect_text": "Send reply",
           "requires": [],
@@ -1354,7 +1345,7 @@
           "kind": "record",
           "start": "#/portal",
           "path": [
-            "My requests (1)",
+            "Closed · 1",
             "Sponsorship deposit for the Retail Ops Summit"
           ],
           "clicks": 2,
@@ -1372,13 +1363,12 @@
           "kind": "action",
           "start": "#/portal",
           "path": [
-            "My requests (1)",
             "Cannot sign in to the reporting console",
             "aria:Anything that helps",
             "type:Still failing after the cache clear",
             "Send reply"
           ],
-          "clicks": 4,
+          "clicks": 3,
           "lands_in": "card",
           "expect_text": "Still failing after the cache clear",
           "requires": [
@@ -1393,10 +1383,9 @@
           "kind": "record",
           "start": "#/portal",
           "path": [
-            "Approvals (1)",
             "TKT-4823"
           ],
-          "clicks": 2,
+          "clicks": 1,
           "lands_in": "card",
           "expect_text": "You are being asked to approve this",
           "requires": [
@@ -1429,11 +1418,10 @@
           "kind": "action",
           "start": "#/portal",
           "path": [
-            "Approvals (1)",
             "TKT-4823",
             "Approve"
           ],
-          "clicks": 3,
+          "clicks": 2,
           "lands_in": "card",
           "expect_text": "You approved this",
           "requires": [
@@ -1448,12 +1436,11 @@
           "kind": "view",
           "start": "#/portal",
           "path": [
-            "Approvals (1)",
             "TKT-4823",
             "Approve",
             "See my approvals"
           ],
-          "clicks": 4,
+          "clicks": 3,
           "lands_in": "list",
           "expect_text": "Decided by you",
           "requires": [
@@ -1470,11 +1457,10 @@
           "path": [
             "aria:Reading as Sarah Johnson",
             "Jennifer Lopez",
-            "Approvals (2)",
             "TKT-4815",
             "Decline"
           ],
-          "clicks": 5,
+          "clicks": 4,
           "lands_in": "card",
           "expect_text": "You declined this",
           "requires": [
@@ -1491,10 +1477,9 @@
           "path": [
             "aria:Reading as Sarah Johnson",
             "Alex Rivera",
-            "Approvals (2)",
             "TKT-4814"
           ],
-          "clicks": 4,
+          "clicks": 3,
           "lands_in": "card",
           "expect_text": "You are being asked to approve this",
           "requires": [
