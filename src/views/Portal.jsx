@@ -3138,7 +3138,6 @@ function PortalHero({
   const { t, dark } = useTheme();
   const services = door.scope !== 'help';
   const headline = services ? door.headline : (form.headline || form.name || door.headline);
-  const sub = services ? null : (form.subhead || form.description || null);
 
   return (
     <section className="relative">
@@ -3150,12 +3149,9 @@ function PortalHero({
           {headline}
         </h1>
 
-        {sub && (
-          <p className={cx('mt-3 text-base leading-relaxed max-w-3xl mx-auto text-pretty', t.textSecondary)}>
-            {sub}
-          </p>
-        )}
-
+        {/* D17 extended: the portal's subhead is not printed here — the
+            search bar's placeholder says the same. The field stays on the
+            portal record and in its editor. */}
         <div className="mt-6 max-w-2xl mx-auto">
           <PortalSearch
             size="lg"
@@ -3207,9 +3203,9 @@ function PortalHero({
 function DoorCards({ facts, help, services }) {
   return (
     <div className="mt-7 max-w-4xl mx-auto grid gap-4 sm:grid-cols-2 text-left items-start">
-      {/* D17: the Get Help card carries no footer count. */}
+      {/* D17: neither door carries a footer count. */}
       <DoorCard door={DOOR.help} fact={null} tier={help} />
-      <DoorCard door={DOOR.services} fact={facts.services} tier={services} />
+      <DoorCard door={DOOR.services} fact={null} tier={services} />
     </div>
   );
 }
@@ -3242,9 +3238,12 @@ function DoorCard({ door, fact, tier }) {
         </div>
       </div>
 
-      <p className={cx('mt-4 mb-1.5 text-xs font-medium', t.textMuted)}>
-        {tier.title}
-      </p>
+      {/* D17 extended: no question line ("Where do you need help?") — the
+          title and tagline above already say it. A door narrowed to one
+          product still names that product. */}
+      {tier.title && tier.title !== door.tierTitle
+        ? <p className={cx('mt-4 mb-1.5 text-xs font-medium', t.textMuted)}>{tier.title}</p>
+        : <span className="block mt-3" aria-hidden />}
       {tier.rows.length === 0 ? (
         <p className={cx('text-sm py-2', t.textMuted)}>Nothing has been made available to you here yet.</p>
       ) : (

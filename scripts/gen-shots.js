@@ -75,7 +75,7 @@ const SHOTS = [
   { id: 'atom',        route: '#/catalog/products/cat-i-crm-signin?card=knowledge:kb-sso-explained', text: 'Single sign-on at Northwind, explained', what: 'A knowledge atom opened over the catalog item that cites it' },
   { id: 'library',     route: '#/library/knowledge',                                              text: 'Curricula',                      what: 'Library, on its Knowledge menu' },
   { id: 'course',      route: '#/library/courses?card=course:crs-support-foundations',            text: 'Checks and certification',       what: 'A course card, lessons under their modules' },
-  { id: 'portal',      route: '#/portal',                                                         text: 'Where do you need help?',        what: 'The portal home, each door showing its first tier' },
+  { id: 'portal',      route: '#/portal',                                                         text: 'Something is wrong, or I have a question', what: 'The portal home, each door showing its first tier' },
   { id: 'users',       route: '#/users/internal',                                                 text: 'Identity sync',                  what: 'Users — Internal, External, Identity sync' },
   { id: 'person',      route: '#/users/internal?card=person:usr-sam',                             text: 'Sam Whitfield',                  what: 'A person card' },
   { id: 'rules',       route: '#/rules/rules?card=rule:rule-vip-escalation',                      text: 'Why this exists',                what: 'A business rule card' },

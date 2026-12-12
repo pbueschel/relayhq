@@ -36,7 +36,7 @@ const SRC = join(ROOT, 'src');
 /* [address, …text that must be on screen; `!text` must not be] */
 const CASES = [
   /* --- the brand and the tab --- */
-  ['#/portal', 'Where do you need help?', 'Devices & Hardware', 'What kind of thing do you need?', 'Back to RelayHQ', 'Waiting on you', 'My requests (2)', 'Approvals (1)', 'Academy (7)'],
+  ['#/portal', 'Something is wrong, or I have a question', 'Devices & Hardware', 'I want something', 'Back to RelayHQ', 'Waiting on you', 'My requests (2)', 'Approvals (1)', 'Academy (7)'],
   ['#/portal/support', 'Storefront support', 'Problems & feedback', 'Additional Storefront seats', 'Dana Whitmore', 'Lumen Retail Group', 'Academy (2)', '!Approvals'],
   ['#/portal/technology', 'Something wrong with your kit'],
   ['#/portal/onboarding', 'Bringing someone new in?'],

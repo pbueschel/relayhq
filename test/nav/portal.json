@@ -62,7 +62,7 @@
           "path": [],
           "clicks": 0,
           "lands_in": "page",
-          "expect_text": "Where do you need help?",
+          "expect_text": "Something is wrong, or I have a question",
           "requires": [],
           "probe": true,
           "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). The landing. Each door now lists its first tier (5 products · 5 service categories), so the first click narrows. The eval measures the fold: the Approvals tab (with its count) is in the bar, the requester’s own work still starts under the doors.",
