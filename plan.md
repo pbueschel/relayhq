@@ -879,6 +879,16 @@ Needs something shown to Phil, or an answer, before it can be briefed:
     name that opens the person's card with Reassign beside it, unless Phil asks for a dropdown
     there too; the same rule holds on every other card that has a picker; merged only through
     every gate including the replay.
+  - [ ] W17.10.2 — **Status and priority pills carry their color** *(Phil, 2026-12-11: "we should
+    have the status and priority pills be a color associated with the status and priority
+    (lighter hues of blue, green, yellow, orange, & red)")* — being built on `design/after` as
+    `D26`. **AC:** every status or priority dropdown from W17.10.1 is filled with the soft tint of
+    its value's hue from `statusMeta` / `priorityMeta`, in both themes, through `accentSet` (no
+    interpolated class); the STATUS map is unchanged (Open blue, In Progress and Pending amber,
+    Resolved emerald, Blocked red, Closed and On Hold gray); `PRIORITY.low` moves from gray to
+    emerald so priority runs green → yellow → orange → red everywhere Low is drawn; queue and other
+    dropdowns stay neutral. **His to confirm on the page:** Low as green, and gray for Closed and
+    On Hold.
 
 Parked by Phil ("Not now"): L1–L4, the landing page's wording and whether it is cleared for sharing.
 
