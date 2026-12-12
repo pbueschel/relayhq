@@ -1301,6 +1301,13 @@ sequence stands — no E18 build item starts before his UI/UX evaluation; nothin
   decides whether batches two and three need a delete for tickets or people; `N1` decides
   whether `w17/admin-nav` is finished or dropped.
 - **Neither URL is to be sent onward**, as with rounds one and two.
+- **For the integrator, from the round-three wrap:** `.gitattributes` (`merge=union` on the two
+  journals) and `docs/playbooks/agent-wrap.md` exist only on `main` — cut the integration branch
+  from `main` and merge the proposal branches into it, or the journals will conflict. Two calls
+  in `design/after`'s decisions entry not put to Phil as items: request-form rows inside a topic
+  card keep their approval and queue chips in both portals (that is where a request is raised);
+  a service category's text is edited in an Edit dialog from its list row, not on a card
+  (W17.10.9's AC says "on that thing's card").
 
 - **The round-two design artifact — customer views** (published 2026-12-11, private; changes and
   wording by the lead, built by `design-after`, pictures and gate outputs read by the lead; page
