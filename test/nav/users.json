@@ -960,7 +960,7 @@
      "name": "…and a hand-set role goes back to the mapping (W17.10.12.2)",
      "kind": "action",
      "start": "#/users",
-     "path": ["Emma Williams", "aria:Role: Agent", "Manager", "aria:Role: Manager", "Use the Northwind"],
+     "path": ["Emma Williams", "aria:Role: Agent", "Manager", "aria:Role: Manager", "Use the mapping"],
      "clicks": 5,
      "lands_in": "card",
      "expect_card_text": "From service-desk",

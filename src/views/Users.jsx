@@ -979,8 +979,8 @@ function RoleControl({ person, db }) {
             <>
               <div className={cx('my-1 border-t', t.borderLight)} />
               <MenuItem icon={RefreshCw} accent={IDP_HUE}
-                label={`Use the ${origin.provider.name} mapping`}
-                hint={`${ROLE_LABEL[origin.back.role]}${origin.back.group ? ` from ${origin.back.group}` : ''}`}
+                label="Use the mapping"
+                hint={`${ROLE_LABEL[origin.back.role]}${origin.back.group ? ` from ${origin.back.group}` : ""} · ${origin.provider.name}`}
                 onClick={() => write((s, o) => mappingRoleIn(s, person.id, o))} />
             </>
           )}
