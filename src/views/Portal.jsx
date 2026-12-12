@@ -343,6 +343,13 @@ function fmtDelivery(days) {
  * Formatting
  * ==================================================================== */
 
+/** "Aug 16, 2026 at 9:42 AM" — the actual moment, for a record's raised time (D36). */
+function fmtStamp(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} at ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+}
+
 function fmtWhen(iso) {
   if (!iso) return '';
   const d = new Date(iso);
@@ -5353,11 +5360,14 @@ function RequestCard({
   return (
     <LeafCard
       accent={entityHue('ticket')}
-      eyebrow={ticket.key || 'Request'}
+      /* D36 (extended): nothing above the title; one line under it carries the
+         key, the actual date and time it was raised, and how long since it was
+         updated. */
       title={ticket.title}
       subtitle={joinParts([
-        `raised ${fmtWhen(ticket.createdAt)}`,
-        ticket.updatedAt ? `updated ${fmtWhen(ticket.updatedAt)}` : null,
+        ticket.key || null,
+        ticket.createdAt ? `Raised ${fmtStamp(ticket.createdAt)}` : null,
+        ticket.updatedAt ? `Updated ${fmtWhen(ticket.updatedAt)}` : null,
       ])}
       crumbs={[{ name: 'My requests', go: onList }, { name: ticket.key || 'Request' }]}
       levelKey={`request:${ticket.id}`}
@@ -5381,7 +5391,9 @@ function RequestCard({
         </div>
       }
     >
-      <div className="space-y-5">
+      {/* D36 (extended): tighter gaps between the chips, the reply line, the
+          account and the messages. */}
+      <div className="space-y-3">
         <div className="flex items-center gap-2 flex-wrap">
           <StatusPill status={ticket.status} />
           <PriorityFlag priority={ticket.priority} />
@@ -5398,7 +5410,7 @@ function RequestCard({
           * The headline stays because it is the one thing a waiting person opened
           * the card for, and it carries its own colour when we are late. */}
         {clock && (
-          <p className={cx('flex items-start gap-2 rounded-xl border p-3 text-sm font-semibold',
+          <p className={cx('flex items-start gap-2 rounded-xl border px-3 py-2 text-sm font-semibold',
             clockAccent.soft, clockAccent.border, clockAccent.fgOnSoft)}>
             <Clock size={ICON.md} className="mt-0.5 flex-shrink-0" />
             <span>{clock.headline}</span>
@@ -5408,7 +5420,7 @@ function RequestCard({
         {narrative && (
           <div>
             <GroupLabel>What you told us</GroupLabel>
-            <p className={cx('text-sm mt-1.5 whitespace-pre-line leading-relaxed', t.textSecondary)}>
+            <p className={cx('text-sm mt-1 whitespace-pre-line leading-relaxed', t.textSecondary)}>
               {narrative}
             </p>
           </div>
@@ -5435,7 +5447,7 @@ function RequestCard({
               Nothing yet — the first reply from the team shows up here.
             </p>
           ) : (
-            <div className="mt-1.5 space-y-2">
+            <div className="mt-1 space-y-2">
               {messages.map(c => (
                 <MessageBubble
                   key={c.id}
