@@ -490,3 +490,67 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
 - **Held/blocked:** none. The Assets header subtitle was already cut off at 1280px before this
   work; with the sixth menu tab it is cut sooner ("38 tracked units · 5 …"). width-check passes,
   but Phil may want to see it.
+
+## 2026-12-11 — crud2, W17.10.12.2: everyday records can be edited (ticket, task tags, time entries, a person's role)
+- **Changed:** branch `w17/crud` in `~/Developer/relayhq-wt/crud`, from `940add0`; code tip `4a9d553`.
+  Step 0: merged `07971c7` from design/after (`0b844ac`); `projects.facet.task-identity` repointed
+  (`0196a43`). **A** (`9373ffd`): on the staff ticket card the title edits from the header ("Edit
+  title", the neutral outline; an empty title is refused in words, the old one stays), the
+  description edits in the opening message ("Edit description"); each edit is ONE store write of the
+  ticket plus an `activity` line (`edit: 'title'|'description'`, `from`, `to`), drawn in the
+  conversation in time order ("Alex Rivera changed the title from “…” to “…”."); the opening
+  message's stamp says "description edited". The requester's first comment is never touched.
+  Labels: each chip removes, one "+" adds — the labels in use on tickets, or a new one typed; the
+  hidden `vip` label is kept. `EditToggle` and `CommitInput` moved from Assets.jsx to
+  `src/service/recordCard.jsx` beside the new `LabelEditor`; `Modal` takes `titleEditor`; `Chip`
+  takes `removeLabel`. The portal's request card (`Portal.jsx` LeafCard) was read: it renders title,
+  description and no labels, with no edit — **still read-only, unchanged**. The sections files mark
+  ticket Title, Labels, Description, task Tags and person Role editable. **B** (`a804f66`): task tags
+  use the same `LabelEditor`, offering tags in use on tasks. **C** (`6cdeca1`): a time entry's "Edit"
+  opens duration, note and chargeable in place ("Save entry"; the existing reason rule — someone
+  else's entry or older than seven days — now covers any edit); "Delete" is a two-step confirm on the
+  row (Delete 55m? Keep / Delete entry) through `deleteRecord('timeentry')` (new `DELETE_KINDS`
+  entry) plus an activity line. `applyTimeEdit` (exported, pure) is the card's write. **D**
+  (`64c5d8e`, `4a9d553`): `src/lib/identity.js` `roleOrigin`, `setRoleIn`, `mappingRoleIn`; the
+  person card's role is a `ValuePill` for an administrator (`isAdministrator(signedInPerson)`) and a
+  plain chip for anyone else, with "Set by hand" or "From service-desk" beside it and "Use the
+  mapping" on a hand-set synced person. Each change is a `syncRuns` line, trigger `hand`, shown in
+  the Identity sync log as "Role set by hand".
+- **Gates** on `4a9d553` (outputs in `/private/tmp/claude-501/s/096756303256/scratchpad/crud2/`):
+  `bun test/smoke.js` exit 0, 3032 passed (`gate-smoke.txt`); `bun test/engines.js` exit 0, 358
+  passed (`gate-engines.txt`; was 330); `bun run build` exit 0 (`gate-build.txt`); `chrome-lock
+  render-check` exit 0, 49 routes (`gate-render.txt`); `chrome-lock card-check` exit 0, 27 passed,
+  0 owed — the inherited `portal:request` failure is gone with the Step 0 merge (`gate-card.txt`);
+  `chrome-lock width-check` exit 0, 19 routes, 2 pop-ups (`gate-width.txt`). `nav-check`: projects
+  104/104 and users 122/122, exit 0 (`gate-nav-projects-users.txt`); assets 136/136, exit 0
+  (`gate-nav-assets.txt`, run because CommitInput/EditToggle moved out of Assets.jsx); workspace
+  **125/128, exit 1** (`gate-nav-workspace.txt`). The three failures —
+  `workspace.facet.ticket-standing` (expects "Status: Open"), `workspace.create.ticket-customer-raised`
+  and `workspace.create.ticket-kept-group` (expect the queue in the card's subtitle) — are
+  **inherited**: they fail the same way against a build of the start tip `940add0`
+  (`replay-ws-fail-base.txt`). Same cause as task-identity: the design round (D24) made status and
+  queue their own dropdowns and took the words out of the subtitle. All 11 new workspace paths pass.
+- **Not verified:** the full `nav-check` (only workspace, projects, users, assets ran). No merge
+  with design/after's later tip or other branches. The read-only role was checked by a server render
+  per signed-in role inside `engines.js`, not in Chrome: the demo has no way to sign in as someone
+  else. Pictures — before (build of `940add0`) and after (`4a9d553`), 1100×739, light and dark, in
+  `…/crud2/shots/{before,after}/` by `…/crud2/shots2.js`: ticket title being edited, labels control
+  open, task tags control open, time entry mid-edit and mid-delete, role dropdown open, role set by
+  hand, hand-set role with the way back open. I looked at the after pictures; Phil has not.
+- **Tests changed:** `test/nav/projects.json` `projects.facet.task-identity` expect_text
+  "Status:" → "Reassign": the label went when status became its own dropdown; the path was wrong,
+  not the card. `test/nav/workspace.json` `workspace.edit.time-entry-chargeable` path
+  `Change chargeable › Mark not chargeable` → `aria:Edit time entry: Rebuilt… › aria:Entry
+  chargeable: No › Save entry` (the control became Edit; same expected totals). New paths:
+  workspace `edit.time-entry`, `delete.time-entry`, `delete.time-entry-keep`, `edit.ticket-title`,
+  `edit.ticket-title-empty`, `edit.ticket-description`, `edit.ticket-label-add`, `-pick`, `-remove`;
+  projects `edit.task-tag-add`, `-pick`, `-remove`; users `view.role-origin`, `edit.role`,
+  `edit.role-back`, `edit.role-logged`. `test/deletes.js` TABLE gains `timeentry` (2 checks).
+  `test/engines.js` gains the time-entry totals block (ticket Time line, Time desk company row,
+  agreement's hours drawn this month, after an edit and after a delete) and the role block (14 checks
+  plus two server renders).
+- **Next:** to merge, take `w17/crud` at its wrap commit. A fresh agent fixing the three inherited
+  workspace paths should repoint them to what the card shows (the ValuePill's value; the queue is in
+  the band, not the subtitle) as was done for task-identity. Batch 3 can reuse `LabelEditor`.
+- **Held/blocked:** none. Commit `9373ffd` also carried B and D's sections-file lines and the
+  `timeentry` delete kind, ahead of their parts.

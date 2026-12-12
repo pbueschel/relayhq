@@ -431,3 +431,36 @@ may want differently are also listed as questions in `plan.md` (E17, "Open quest
 - **Models** sits second in the Assets menu, after Hardware, because a model is a kind of hardware.
 - Cover is stored both ways today (`asset.contractId` and the agreement's `assetIds`/`licenseIds`);
   every edit writes both in one update, and only the agreement a unit names is moved when it changes.
+
+## 2026-12-11 — crud2, W17.10.12.2: choices in editing tickets, tags, time entries and roles the brief left open
+
+- **A role set by hand** (built as the brief described; nothing in the code prevented it). The person
+  carries `roleSource: 'hand'`, `roleSetAt`, `roleSetById`, and `roleMapped` — what the group mapping
+  gives — so "Use the mapping" returns to it. A synced person created from now on stores
+  `roleGroup`; one synced before that (every seeded person) is credited to the first mapped group
+  that gives their role, or the provider's default — a guess, since the seed never stored groups.
+  **Sync:** before this, a sync never changed a role after creation. A waiting change that carries
+  `groups` now re-reads the role through the mapping, unless it was set by hand: then the role
+  stays, the log entry says why ("left alone: Role was set by hand…"), and `roleMapped` is updated
+  to today's answer. Without that, "a later sync leaves it alone" would have been true only because
+  syncs ignored roles altogether. **Audit trail:** the same `syncRuns` log identity changes use, one
+  run per change with trigger `hand`, `providerId` the person's (or null), `simulated: false`; the
+  Identity sync log lists them ("Role set by hand"), so its "N syncs" count includes them.
+  **Who may:** `isAdministrator(signedInPerson)` — the demo signs in as an Administrator, so the
+  dropdown shows; anyone else sees a plain chip. A role moving to or from Requester adds the person
+  to, or removes them from, `agents`, the list work is assigned from. **Rejected:** storing a
+  person's directory groups to compute the way back exactly — the seed has none to store.
+- **Title and description edits** are one store write each (the ticket and its `activity` line,
+  `update()`, not `patchIn` then `addTo`), drawn as system lines in the conversation by time, as the
+  rule-skip lines already are. Label changes write no activity line: the brief asked for title and
+  description, and a line per chip would crowd the conversation.
+- **The ticket title edits from the header** through a new `Modal` prop `titleEditor` (the input
+  replaces the heading; `title` stays the dialog's accessible name), not by passing a node as `title`.
+  Done on an empty title does not close the field, so the refusal stays on screen.
+- **`LabelEditor`, `EditToggle`, `CommitInput` live in `src/service/recordCard.jsx`** (the record
+  card's parts), and Assets imports them from there. `CommitInput` gained `multiline`,
+  `selectOnFocus`, `onRefuse`, `hideLabel`. Labels and tags are kept as typed (trimmed), compared
+  without case so "VIP" is not added beside "vip".
+- **A time entry's edit** reuses the existing reason rule (someone else's entry, or older than seven
+  days) for any change, not only the chargeable flag; deleting asks no reason, only the two-step
+  confirm. "Change chargeable" became the entry's "Edit", where chargeable is one of three fields.
