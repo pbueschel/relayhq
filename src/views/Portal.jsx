@@ -4385,10 +4385,8 @@ function GuideBody({ atom }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <span className={cx('text-sm', t.textMuted)}>
-          {plural(slides.length, 'screen', 'screens')}
-        </span>
+      {/* D39: no separate "5 screens" label — the 3 / 5 counter on the frame says it. */}
+      <div className="flex items-center justify-end gap-3 flex-wrap">
         {/* D30: a secondary control, so the neutral outline. */}
         <Button
           variant="outline"
@@ -4491,7 +4489,9 @@ export function CarouselViewer({ atom }) {
         aria-label={`${atom.title} — screen ${at + 1} of ${slides.length}`}
         tabIndex={0}
         onKeyDown={onKeyDown}
-        className={cx('relative rounded-2xl overflow-hidden border-2 aspect-video focus:outline-none',
+        /* D39: the frame is capped so the picture, its heading, caption and the
+           dots all fit the card without scrolling. */
+        className={cx('relative rounded-2xl overflow-hidden border-2 aspect-video max-h-60 w-full focus:outline-none',
           t.bgSubtle, t.borderLight, c.ring)}
       >
         {slide.type === 'image' && slide.url && (
