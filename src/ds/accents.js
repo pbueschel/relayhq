@@ -20,7 +20,7 @@ export const ACCENTS = {
     dot: { light: 'bg-slate-500', dark: 'bg-slate-500' },
     ring: { light: 'focus:border-slate-500', dark: 'focus:border-slate-500' },
     rail: { light: 'bg-slate-400', dark: 'bg-slate-500/60' },
-    wash: { light: 'bg-slate-200', dark: 'bg-slate-500/30' },
+    wash: { light: 'bg-slate-200/60', dark: 'bg-slate-500/30' },
   },
   gray: {
     fg: { light: 'text-gray-600', dark: 'text-gray-400' },
@@ -35,7 +35,7 @@ export const ACCENTS = {
     dot: { light: 'bg-gray-500', dark: 'bg-gray-500' },
     ring: { light: 'focus:border-gray-500', dark: 'focus:border-gray-500' },
     rail: { light: 'bg-gray-400', dark: 'bg-gray-500/60' },
-    wash: { light: 'bg-gray-200', dark: 'bg-gray-500/30' },
+    wash: { light: 'bg-gray-200/60', dark: 'bg-gray-500/30' },
   },
   red: {
     fg: { light: 'text-red-600', dark: 'text-red-400' },
@@ -50,7 +50,7 @@ export const ACCENTS = {
     dot: { light: 'bg-red-500', dark: 'bg-red-500' },
     ring: { light: 'focus:border-red-500', dark: 'focus:border-red-500' },
     rail: { light: 'bg-red-400', dark: 'bg-red-500/60' },
-    wash: { light: 'bg-red-200', dark: 'bg-red-500/30' },
+    wash: { light: 'bg-red-200/60', dark: 'bg-red-500/30' },
   },
   rose: {
     fg: { light: 'text-rose-600', dark: 'text-rose-400' },
@@ -65,7 +65,7 @@ export const ACCENTS = {
     dot: { light: 'bg-rose-500', dark: 'bg-rose-500' },
     ring: { light: 'focus:border-rose-500', dark: 'focus:border-rose-500' },
     rail: { light: 'bg-rose-400', dark: 'bg-rose-500/60' },
-    wash: { light: 'bg-rose-200', dark: 'bg-rose-500/30' },
+    wash: { light: 'bg-rose-200/60', dark: 'bg-rose-500/30' },
   },
   pink: {
     fg: { light: 'text-pink-600', dark: 'text-pink-400' },
@@ -80,7 +80,7 @@ export const ACCENTS = {
     dot: { light: 'bg-pink-500', dark: 'bg-pink-500' },
     ring: { light: 'focus:border-pink-500', dark: 'focus:border-pink-500' },
     rail: { light: 'bg-pink-400', dark: 'bg-pink-500/60' },
-    wash: { light: 'bg-pink-200', dark: 'bg-pink-500/30' },
+    wash: { light: 'bg-pink-200/60', dark: 'bg-pink-500/30' },
   },
   fuchsia: {
     fg: { light: 'text-fuchsia-600', dark: 'text-fuchsia-400' },
@@ -95,7 +95,7 @@ export const ACCENTS = {
     dot: { light: 'bg-fuchsia-500', dark: 'bg-fuchsia-500' },
     ring: { light: 'focus:border-fuchsia-500', dark: 'focus:border-fuchsia-500' },
     rail: { light: 'bg-fuchsia-400', dark: 'bg-fuchsia-500/60' },
-    wash: { light: 'bg-fuchsia-200', dark: 'bg-fuchsia-500/30' },
+    wash: { light: 'bg-fuchsia-200/60', dark: 'bg-fuchsia-500/30' },
   },
   purple: {
     fg: { light: 'text-purple-600', dark: 'text-purple-400' },
@@ -110,7 +110,7 @@ export const ACCENTS = {
     dot: { light: 'bg-purple-500', dark: 'bg-purple-500' },
     ring: { light: 'focus:border-purple-500', dark: 'focus:border-purple-500' },
     rail: { light: 'bg-purple-400', dark: 'bg-purple-500/60' },
-    wash: { light: 'bg-purple-200', dark: 'bg-purple-500/30' },
+    wash: { light: 'bg-purple-200/60', dark: 'bg-purple-500/30' },
   },
   violet: {
     fg: { light: 'text-violet-600', dark: 'text-violet-400' },
@@ -125,7 +125,7 @@ export const ACCENTS = {
     dot: { light: 'bg-violet-500', dark: 'bg-violet-500' },
     ring: { light: 'focus:border-violet-500', dark: 'focus:border-violet-500' },
     rail: { light: 'bg-violet-400', dark: 'bg-violet-500/60' },
-    wash: { light: 'bg-violet-200', dark: 'bg-violet-500/30' },
+    wash: { light: 'bg-violet-200/60', dark: 'bg-violet-500/30' },
   },
   indigo: {
     fg: { light: 'text-indigo-600', dark: 'text-indigo-400' },
@@ -140,7 +140,7 @@ export const ACCENTS = {
     dot: { light: 'bg-indigo-500', dark: 'bg-indigo-500' },
     ring: { light: 'focus:border-indigo-500', dark: 'focus:border-indigo-500' },
     rail: { light: 'bg-indigo-400', dark: 'bg-indigo-500/60' },
-    wash: { light: 'bg-indigo-200', dark: 'bg-indigo-500/30' },
+    wash: { light: 'bg-indigo-200/60', dark: 'bg-indigo-500/30' },
   },
   blue: {
     fg: { light: 'text-blue-600', dark: 'text-blue-400' },
@@ -155,7 +155,7 @@ export const ACCENTS = {
     dot: { light: 'bg-blue-500', dark: 'bg-blue-500' },
     ring: { light: 'focus:border-blue-500', dark: 'focus:border-blue-500' },
     rail: { light: 'bg-blue-400', dark: 'bg-blue-500/60' },
-    wash: { light: 'bg-blue-200', dark: 'bg-blue-500/30' },
+    wash: { light: 'bg-blue-200/60', dark: 'bg-blue-500/30' },
   },
   sky: {
     fg: { light: 'text-sky-600', dark: 'text-sky-400' },
@@ -170,7 +170,7 @@ export const ACCENTS = {
     dot: { light: 'bg-sky-500', dark: 'bg-sky-500' },
     ring: { light: 'focus:border-sky-500', dark: 'focus:border-sky-500' },
     rail: { light: 'bg-sky-400', dark: 'bg-sky-500/60' },
-    wash: { light: 'bg-sky-200', dark: 'bg-sky-500/30' },
+    wash: { light: 'bg-sky-200/60', dark: 'bg-sky-500/30' },
   },
   cyan: {
     fg: { light: 'text-cyan-600', dark: 'text-cyan-400' },
@@ -185,7 +185,7 @@ export const ACCENTS = {
     dot: { light: 'bg-cyan-500', dark: 'bg-cyan-500' },
     ring: { light: 'focus:border-cyan-500', dark: 'focus:border-cyan-500' },
     rail: { light: 'bg-cyan-400', dark: 'bg-cyan-500/60' },
-    wash: { light: 'bg-cyan-200', dark: 'bg-cyan-500/30' },
+    wash: { light: 'bg-cyan-200/60', dark: 'bg-cyan-500/30' },
   },
   teal: {
     fg: { light: 'text-teal-600', dark: 'text-teal-400' },
@@ -200,7 +200,7 @@ export const ACCENTS = {
     dot: { light: 'bg-teal-500', dark: 'bg-teal-500' },
     ring: { light: 'focus:border-teal-500', dark: 'focus:border-teal-500' },
     rail: { light: 'bg-teal-400', dark: 'bg-teal-500/60' },
-    wash: { light: 'bg-teal-200', dark: 'bg-teal-500/30' },
+    wash: { light: 'bg-teal-200/60', dark: 'bg-teal-500/30' },
   },
   emerald: {
     fg: { light: 'text-emerald-600', dark: 'text-emerald-400' },
@@ -215,7 +215,7 @@ export const ACCENTS = {
     dot: { light: 'bg-emerald-500', dark: 'bg-emerald-500' },
     ring: { light: 'focus:border-emerald-500', dark: 'focus:border-emerald-500' },
     rail: { light: 'bg-emerald-400', dark: 'bg-emerald-500/60' },
-    wash: { light: 'bg-emerald-200', dark: 'bg-emerald-500/30' },
+    wash: { light: 'bg-emerald-200/60', dark: 'bg-emerald-500/30' },
   },
   green: {
     fg: { light: 'text-green-600', dark: 'text-green-400' },
@@ -230,7 +230,7 @@ export const ACCENTS = {
     dot: { light: 'bg-green-500', dark: 'bg-green-500' },
     ring: { light: 'focus:border-green-500', dark: 'focus:border-green-500' },
     rail: { light: 'bg-green-400', dark: 'bg-green-500/60' },
-    wash: { light: 'bg-green-200', dark: 'bg-green-500/30' },
+    wash: { light: 'bg-green-200/60', dark: 'bg-green-500/30' },
   },
   lime: {
     fg: { light: 'text-lime-600', dark: 'text-lime-400' },
@@ -245,7 +245,7 @@ export const ACCENTS = {
     dot: { light: 'bg-lime-500', dark: 'bg-lime-500' },
     ring: { light: 'focus:border-lime-500', dark: 'focus:border-lime-500' },
     rail: { light: 'bg-lime-400', dark: 'bg-lime-500/60' },
-    wash: { light: 'bg-lime-200', dark: 'bg-lime-500/30' },
+    wash: { light: 'bg-lime-200/60', dark: 'bg-lime-500/30' },
   },
   amber: {
     fg: { light: 'text-amber-600', dark: 'text-amber-400' },
@@ -260,7 +260,7 @@ export const ACCENTS = {
     dot: { light: 'bg-amber-500', dark: 'bg-amber-500' },
     ring: { light: 'focus:border-amber-500', dark: 'focus:border-amber-500' },
     rail: { light: 'bg-amber-400', dark: 'bg-amber-500/60' },
-    wash: { light: 'bg-amber-200', dark: 'bg-amber-500/30' },
+    wash: { light: 'bg-amber-200/60', dark: 'bg-amber-500/30' },
   },
   orange: {
     fg: { light: 'text-orange-600', dark: 'text-orange-400' },
@@ -275,7 +275,7 @@ export const ACCENTS = {
     dot: { light: 'bg-orange-500', dark: 'bg-orange-500' },
     ring: { light: 'focus:border-orange-500', dark: 'focus:border-orange-500' },
     rail: { light: 'bg-orange-400', dark: 'bg-orange-500/60' },
-    wash: { light: 'bg-orange-200', dark: 'bg-orange-500/30' },
+    wash: { light: 'bg-orange-200/60', dark: 'bg-orange-500/30' },
   },
 };
 
