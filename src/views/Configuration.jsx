@@ -170,7 +170,6 @@ function PortalsList({ portals }) {
     <Card className="overflow-hidden">
       <div className={cx('px-4 py-3 border-b flex items-center gap-2', t.border, t.bgSubtle)}>
         <h3 className={cx('text-sm font-semibold', t.text)}>Portal home pages</h3>
-        <span className={cx('text-xs', t.textMuted)}>Open a portal to change its background, brand color and supporting line</span>
       </div>
       <div className={DENSITY.rowGap}>
         {portals.map(p => <PortalLookRow key={p.id} portal={p} />)}
