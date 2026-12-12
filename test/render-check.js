@@ -250,9 +250,9 @@ const ROUTES = [
   ['#/catalog/org-halcyon/cat-i-import-catalog', 'What cannot fork'],
   /* THE RECORD IS A POP-UP CARD, so a ticket deep link has to open the CARD.
    * Asserting on a string only the card carries is what makes that check real:
-   * "Opened the ticket" labels the description as the first message in the
-   * conversation and exists nowhere else. */
-  ['#/workspace/ticket/tkt-4804', 'Opened the ticket'],
+   * the "Conversation" heading exists only inside the ticket card. (It was
+   * "Opened the ticket", a pill D11 removed on design/after.) */
+  ['#/workspace/ticket/tkt-4804', 'Conversation'],
   /* And the grant is enforced on the card, not decorated: Parkway shares its
    * tickets at Read, so the same card refuses the write and says who to ask. */
   ['#/workspace/ticket/tkt-4808', 'Time cannot be logged against this company'],

@@ -3150,10 +3150,9 @@ function CommentBubble({ comment, data, now }) {
         <Avatar name={author?.name || 'Unknown'} size="md" />
         <PersonLink id={comment.authorId} name={author?.name || 'Unknown author'} className="text-sm font-medium" />
         <PersonStatusMark person={author} />
-        {author?.external && <Chip accent="green" icon={Building2}>Customer</Chip>}
-        {internal
-          ? <Chip accent="amber" icon={Lock}>Internal note</Chip>
-          : <Chip accent="emerald" icon={Globe}>Public reply</Chip>}
+        {/* D11: only an internal note is marked. A reply is public by default,
+            and the requester band above already says Customer once. */}
+        {internal && <Chip accent="amber" icon={Lock}>Internal note</Chip>}
         <span className={cx('text-xs ml-auto', t.textMuted)}>{fmtStamp(comment.at, now)}</span>
       </div>
       <p className={cx('text-sm leading-relaxed whitespace-pre-wrap', internal ? t.textSecondary : t.text)}>
@@ -3625,8 +3624,6 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
             <Avatar name={requester.name} size="md" />
             <PersonLink id={requester.id} name={requester.name} className="text-sm font-medium" />
             <PersonStatusMark id={requester.id} />
-            {requester.external && <Chip accent="green" icon={Building2}>Customer</Chip>}
-            <Chip accent="rose" icon={Inbox}>Opened the ticket</Chip>
             <span className={cx('text-xs ml-auto', t.textMuted)}>{fmtStamp(ticket.createdAt, now)}</span>
           </div>
           <p className={cx('text-sm leading-relaxed whitespace-pre-wrap', t.text)}>
