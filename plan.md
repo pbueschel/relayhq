@@ -926,6 +926,10 @@ Needs something shown to Phil, or an answer, before it can be briefed:
     slideshow as a requester reads them, My requests, and the same in the external support portal.
     Changes are numbered on from `D27`, built on `design/after` one commit each, decided by the
     lead from pictures of those screens on `main` and on the branch as it stands.
+    **Also in round two (Phil, 2026-12-11: "fold the new-person card into round two"):** the
+    new-person card loses its gray chip band the way the person card did under `D20` — its chips
+    move into the header — and the external person's header, which wraps with five chips, is
+    looked at in the same pass.
 
 Parked by Phil ("Not now"): L1–L4, the landing page's wording and whether it is cleared for sharing.
 
