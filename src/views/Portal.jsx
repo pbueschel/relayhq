@@ -5322,10 +5322,10 @@ function RequestCard({
   const narrativeField = answered.find(f => f.type === 'textarea') || null;
   const narrative = narrativeField ? String(answers[narrativeField.id]) : (answered.length ? null : ticket.description);
 
+  /* D36: no Reference / Raised / With rows — the key, the dates and the team are
+   * already in the header and the chips. What is left is only what is not said
+   * elsewhere: who raised it for you, and the answers you gave. */
   const facts = [
-    ['Reference', ticket.key || ticket.id],
-    ['Raised', joinParts([fmtDay(ticket.createdAt), fmtWhen(ticket.createdAt)])],
-    ['With', queue?.name || 'Waiting to be routed'],
     ticket.contactId && requester && ticket.contactId !== requester.id
       ? ['Raised by', nameOf(ticket.contactId) || 'A colleague']
       : null,
@@ -5400,10 +5400,10 @@ function RequestCard({
 
         {facts.length > 0 && (
           <div>
-            <GroupLabel>Facts</GroupLabel>
-            <dl className={cx('mt-1.5 rounded-xl border divide-y', t.portalCard, t.divideSoft)}>
+            <GroupLabel>Your answers</GroupLabel>
+            <dl className={cx('mt-1.5 divide-y', t.divideSoft)}>
               {facts.map(([label, value], i) => (
-                <div key={`${label}-${i}`} className="flex items-baseline gap-3 px-3 py-2">
+                <div key={`${label}-${i}`} className="flex items-baseline gap-3 py-2">
                   <dt className={cx('flex-shrink-0 w-36 text-xs truncate', t.textMuted)}>{label}</dt>
                   <dd className={cx('text-sm min-w-0 flex-1', t.text)}>{value}</dd>
                 </div>
