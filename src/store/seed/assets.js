@@ -194,6 +194,12 @@ export const ASSET_MODELS = [
     defaults: { vendor: 'CDW', cost: 799, warrantyMonths: 24, refreshYears: 4 },
     notes: 'Shared devices — receiving scanner, facilities walkthroughs.',
   },
+  {
+    id: MDL.LAT7450, manufacturer: 'Dell', name: 'Latitude 7450',
+    category: 'laptop', managedById: USR.EMMA, supportQueueId: Q.IT, eol: '2029-12-31',
+    defaults: { vendor: 'Dell Technologies', cost: 1829, warrantyMonths: 36, refreshYears: 4 },
+    notes: 'Approved to replace the Latitude 7440 from the next order. None received yet.',
+  },
 ];
 
 /* ------------------------------------------------------------------ *

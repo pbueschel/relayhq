@@ -15,7 +15,8 @@ import {
   SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
-import { useStore, addTo, patchIn, removeFrom, uid, NOW, nowISO } from '@/store/store.js';
+import { useStore, addTo, patchIn, uid, NOW, nowISO } from '@/store/store.js';
+import { deleteRecord } from '@/lib/deleteRecord.js';
 import { navigate, openCard } from '@/lib/router.js';
 import { useMultiCompany, ownRecords } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
@@ -776,7 +777,7 @@ function ProblemCardBody({ record, onClose }) {
           kind="problem"
           name={problem.key}
           cascadeNote={`${plural(problem.linkedTicketIds.length, 'incident loses its', 'incidents lose their')} root-cause link; the incidents themselves are not deleted.`}
-          onDelete={() => { removeFrom('problems', problem.id); onClose(); }}
+          onDelete={() => { deleteRecord('problem', problem.id); onClose(); }}
           note={blockers.length
             ? 'One thing blocks the next step — named at the top'
             : problem.updatedAt && fmtDate(problem.updatedAt) ? `Updated ${fmtDate(problem.updatedAt)}` : null}

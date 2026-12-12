@@ -947,6 +947,23 @@ const T0 = '2026-08-16T09:00:00.000Z';
     STATUS.skipped_some);
 }
 
+/* ================================================================== *
+ * deletes (W17.10.12.0) — a delete leaves no id behind, and every page
+ * and card still renders. The table lives in test/deletes.js; it runs
+ * here so CI, which runs this file, runs it too.
+ * ================================================================== */
+
+{
+  const { deleteTable } = await import('./deletes.js');
+  const { planDelete } = await import('../src/lib/deleteRecord.js');
+  const { rows } = await deleteTable(planDelete);
+  for (const r of rows) {
+    ok(`delete ${r.label} (${r.id}) leaves no reference behind`, r.left.length === 0, r.left.slice(0, 4));
+    ok(`delete ${r.label} (${r.id}): every page and card still renders`, r.readers.length === 0, r.readers.slice(0, 4));
+  }
+  ok('the delete table covers at least 24 cases', rows.length >= 24, rows.length);
+}
+
 /* ================================================================== */
 
 if (failures.length) {

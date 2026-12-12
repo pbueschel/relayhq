@@ -421,6 +421,8 @@ export const MDL = {
   M479:     'mdl-m479',
   R650:     'mdl-r650',
   IPAD:     'mdl-ipad',
+  /* Approved as the next laptop standard; nothing received yet, so no unit uses it. */
+  LAT7450:  'mdl-lat7450',
 };
 
 /* Hardware UNITS, as opposed to models.

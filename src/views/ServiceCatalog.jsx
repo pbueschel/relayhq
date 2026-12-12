@@ -20,7 +20,8 @@ import {
   ModuleHeader, ScopedSearch, FilterBar,
   subsetLabel, optionCounts, passes, countActive,
 } from '@/ds';
-import { useStore, addTo, patchIn, removeFrom, uid } from '@/store/store.js';
+import { useStore, addTo, patchIn, uid } from '@/store/store.js';
+import { deleteRecord, deleteImpact, usedInLine } from '@/lib/deleteRecord.js';
 import { useRoute, navigate, openCard } from '@/lib/router.js';
 import { summarize } from '@/lib/conditions.js';
 import { matchingPolicies } from '@/lib/approvals.js';
@@ -675,7 +676,7 @@ export function ServicesPanel({ route, menu }) {
 
   const removeRecord = useCallback((pending) => {
     if (!pending?.record) return;
-    removeFrom(pending.kind === 'category' ? 'serviceCategories' : 'serviceItems', pending.record.id);
+    deleteRecord(pending.kind === 'category' ? 'servicecategory' : 'serviceitem', pending.record.id);
     setConfirming(null);
   }, []);
 
@@ -881,7 +882,7 @@ function cascadeNote(pending, items) {
     if (!held) return 'No items point at this category.';
     return `${plural(held, 'item points', 'items point')} at this category. They become uncategorized, not deleted.`;
   }
-  return 'Only this item is removed.';
+  return usedInLine(deleteImpact('serviceitem', pending.record.id)) || 'Nothing else uses this item.';
 }
 
 /* ==================================================================== *

@@ -1,0 +1,299 @@
+/**
+ * The delete table (W17.10.12.0) — what a delete leaves behind.
+ *
+ * Run by test/engines.js (so CI runs it), or alone: bun test/deletes.js
+ *
+ * For every kind of record the app can delete, from a freshly seeded store:
+ * delete the record of that kind that the seed references most, through the
+ * SAME function the card's delete calls (src/lib/deleteRecord.js), then assert
+ *   (a) no collection still holds the id — in a value, a list or a map key —
+ *       outside the logs listed in HISTORY below, and
+ *   (b) every reader still works: every module page and the card of every
+ *       record the delete touched render without throwing, and the engines
+ *       that read those collections (renewal day, search, rules) run.
+ *
+ * The id scan is deliberately dumb: any string equal to the id, anywhere. Ids
+ * carry a prefix (`kb-`, `queue-`, `ast-`), so a hit is a reference.
+ *
+ * `deleteTable(plan)` takes the planner so the same table can be run against
+ * an older delete path for comparison.
+ */
+
+const SRC = new URL('../src/', import.meta.url).pathname;
+
+/* What is allowed to keep naming a deleted record: logs, which say what happened.
+ * Declared here, not imported from the helper, so the helper cannot widen it unseen. */
+const HISTORY_COLLECTIONS = new Set(['activity', 'automationRuns', 'syncRuns', 'identityChanges', 'lessonRecords']);
+const HISTORY_FIELDS = new Set(['history', 'revisions', 'audit', 'endedRecord']);
+
+/* Each kind with a delete, and how to pick its record. `pick` narrows the candidates. */
+export const TABLE = [
+  { kind: 'knowledge',       collection: 'knowledge' },
+  { kind: 'form',            collection: 'subforms' },
+  { kind: 'portalform',      collection: 'forms' },
+  { kind: 'queue',           collection: 'queues', pick: q => !q.isDefault,
+    /* Routed work falls back to the default queue; it is never left unrouted. */
+    check: (seed, next, rec) => {
+      const dflt = next.queues.find(q => q.isDefault)?.id;
+      const was = seed.tickets.filter(t => t.queueId === rec.id).map(t => t.id);
+      return was.filter(id => next.tickets.find(t => t.id === id)?.queueId !== dflt).map(id => `${id} not moved to ${dflt}`);
+    } },
+  { kind: 'queue',           collection: 'queues', pick: q => q.isDefault, label: 'queue (default)', refuse: true },
+  { kind: 'policy',          collection: 'approvalPolicies' },
+  { kind: 'sla',             collection: 'slaPolicies' },
+  { kind: 'catalogitem',     tree: 'catalog', pick: n => n.type === 'product' },
+  { kind: 'serviceitem',     collection: 'serviceItems' },
+  { kind: 'servicecategory', collection: 'serviceCategories' },
+  { kind: 'course',          collection: 'courses',
+    check: (seed, next, rec) => next.enrollments.some(e => e.courseId === rec.id) ? ['its enrollments stayed'] : [] },
+  { kind: 'curriculum',      collection: 'curricula' },
+  { kind: 'workflow',        collection: 'automations',
+    check: (seed, next, rec) => next.automationRuns.some(r => r.automationId === rec.id) ? ['its runs stayed'] : [] },
+  { kind: 'project',         collection: 'projects',
+    check: (seed, next, rec) => next.tasks.some(t => t.projectId === rec.id) ? ['its tasks stayed'] : [] },
+  { kind: 'task',            collection: 'tasks' },
+  { kind: 'change',          collection: 'changes' },
+  { kind: 'problem',         collection: 'problems' },
+  { kind: 'asset',           collection: 'assets', pick: a => a.kind === 'hardware', label: 'asset (unit)' },
+  { kind: 'asset',           collection: 'assets', pick: a => a.kind === 'software', label: 'asset (license)',
+    check: (seed, next, rec) => next.contracts.some(c => (c.licenseIds || []).includes(rec.id)) ? ['an agreement still covers it'] : [] },
+  { kind: 'contract',        collection: 'contracts',
+    /* Give it an open renewal task, as deciding a renewal does; the delete must close it. */
+    prepare: (seed, rec) => ({ ...seed,
+      tasks: [...seed.tasks, { id: 'tsk-test-renewal', projectId: null, parentId: null, title: `Renew ${rec.name}`, status: 'todo', completedAt: null,
+        links: [{ type: 'contract', id: rec.id }], dependencies: [], checklists: [], fields: {}, tags: ['renewal'], watcherIds: [] }],
+      contracts: seed.contracts.map(c => c.id === rec.id ? { ...c, renewal: { decision: 'renew', taskId: 'tsk-test-renewal' } } : c) }),
+    check: (seed, next, rec) => {
+      const out = [];
+      const task = next.tasks.find(t => t.id === 'tsk-test-renewal');
+      if (!task || !task.completedAt) out.push('its open renewal task was not closed');
+      if (next.assets.some(a => a.contractId === rec.id)) out.push('a unit is still covered');
+      return out;
+    } },
+  { kind: 'location',        collection: 'locations',
+    check: (seed, next, rec) => {
+      const out = [];
+      const units = seed.assets.filter(a => a.locationId === rec.id).map(a => a.id);
+      if (units.some(id => next.assets.find(a => a.id === id)?.locationId != null)) out.push('a unit kept the location');
+      if (units.some(id => !next.assets.some(a => a.id === id))) out.push('a unit went with it');
+      if (next.locations.some(l => l.parentId === rec.id)) out.push('a child location kept it as parent');
+      return out;
+    } },
+  { kind: 'location',        collection: 'locations', pick: l => l.parentId == null, label: 'location (region)',
+    check: (seed, next, rec) => {
+      const kids = seed.locations.filter(l => l.parentId === rec.id).map(l => l.id);
+      return kids.filter(id => { const l = next.locations.find(x => x.id === id); return !l || l.parentId != null; }).map(id => `${id} not left without a parent`);
+    } },
+  { kind: 'assetmodel',      collection: 'assetModels', pick: (m, s) => (s.assets || []).some(a => a.modelId === m.id), label: 'assetmodel (in use)', refuse: true },
+  { kind: 'assetmodel',      collection: 'assetModels', pick: (m, s) => !(s.assets || []).some(a => a.modelId === m.id), label: 'assetmodel (unused)' },
+];
+
+function treeIds(nodes, out = []) {
+  for (const n of nodes || []) { out.push(n); treeIds(n.children, out); }
+  return out;
+}
+
+/** Every place a set of ids is named, outside the logs. */
+export function referencesTo(state, ids) {
+  const hits = [];
+  const walk = (v, path) => {
+    if (typeof v === 'string') { if (ids.has(v)) hits.push(`${path} = ${v}`); return; }
+    if (Array.isArray(v)) { v.forEach((x, i) => walk(x, `${path}[${i}]`)); return; }
+    if (v && typeof v === 'object') {
+      for (const k of Object.keys(v)) {
+        if (HISTORY_FIELDS.has(k)) continue;
+        if (ids.has(k)) hits.push(`${path}.{${k}}`);
+        walk(v[k], `${path}.${k}`);
+      }
+    }
+  };
+  for (const key of Object.keys(state)) {
+    if (HISTORY_COLLECTIONS.has(key) || key === 'settings') continue;
+    walk(state[key], key);
+  }
+  return hits;
+}
+
+/** The top-level records that name any of the ids — { collection, id }. */
+export function referrers(state, ids) {
+  const out = [];
+  for (const key of Object.keys(state)) {
+    if (HISTORY_COLLECTIONS.has(key) || !Array.isArray(state[key])) continue;
+    state[key].forEach((rec, i) => {
+      const one = { [key]: [rec] };
+      if (referencesTo(one, ids).length) out.push({ collection: key, id: key === 'catalog' ? null : rec?.id });
+    });
+  }
+  return out;
+}
+
+function candidates(state, row) {
+  const all = row.tree ? treeIds(state[row.tree]) : (state[row.collection] || []);
+  return all.filter(r => !row.pick || row.pick(r, state));
+}
+
+/** The candidate the seed references most — the delete with the most to clean. */
+export function pickRecord(state, row) {
+  let best = null;
+  let bestN = -1;
+  for (const r of candidates(state, row)) {
+    const ids = new Set([r.id]);
+    if (row.tree) for (const n of treeIds(r.children)) ids.add(n.id);
+    const n = referencesTo(state, ids).length;
+    if (n > bestN) { best = r; bestN = n; }
+  }
+  return { record: best, refs: bestN };
+}
+
+/** The ids a delete of this record must leave nowhere: it, its key, and a tree node's descendants. */
+function goneIds(row, record) {
+  const ids = new Set([record.id]);
+  if (record.key) ids.add(record.key);
+  if (row.tree) for (const n of treeIds(record.children)) ids.add(n.id);
+  return ids;
+}
+
+/* ------------------------------------------------------------------ *
+ * (b) the readers — server-render the app's pages and cards over a state
+ * ------------------------------------------------------------------ */
+
+let renderer = null;
+async function loadRenderer() {
+  if (renderer) return renderer;
+  /* The views expect a browser. Enough of one for a render pass; no effect runs on the server. */
+  const noop = () => {};
+  globalThis.window ??= { location: { hash: '' }, addEventListener: noop, removeEventListener: noop,
+    matchMedia: () => ({ matches: false, addEventListener: noop, removeEventListener: noop }) };
+  globalThis.document ??= { body: { style: {} }, documentElement: { classList: { toggle: noop, add: noop, remove: noop }, style: {} },
+    addEventListener: noop, removeEventListener: noop };
+  globalThis.localStorage ??= { getItem: () => null, setItem: noop, removeItem: noop };
+  /* A portal needs a DOM; on the server the card renders in place. */
+  require('react-dom').createPortal = (children) => children;
+
+  const React = (await import('react')).default;
+  const { renderToString } = await import('react-dom/server');
+  const { ThemeProvider } = await import(SRC + 'ds/ThemeContext.jsx');
+  const store = await import(SRC + 'store/store.js');
+  const { CARD_KINDS } = await import(SRC + 'cards/registry.js');
+  const { applyRenewalDay } = await import(SRC + 'lib/renewals.js');
+  const { searchIndex, searchAll } = await import(SRC + 'lib/search.js');
+  const { runRules } = await import(SRC + 'lib/rules.js');
+
+  const PAGES = ['Workspace', 'Projects', 'Changes', 'Problems', 'Catalog', 'Library',
+    'Users', 'Configuration', 'BusinessRules', 'Automations', 'Assets', 'Portal'];
+  const SECTION = { ServiceCatalog: 'servicecatalog', BusinessRules: 'rules' };
+  const pages = [];
+  for (const name of PAGES) {
+    const mod = await import(SRC + `views/${name}.jsx`);
+    pages.push({ name, View: mod.default, mod });
+  }
+  /* Approvals and Service Catalog are forwarders now (to workspace/approvals and catalog/services). Library's menus each render a different list; the Assets tabs likewise. */
+  const SUBS = { Library: ['knowledge', 'forms', 'courses', 'curricula', 'learners'], Assets: ['hardware', 'software', 'locations', 'contracts', 'compliance', 'models'],
+    Workspace: [null, 'tickets', 'approvals'], Catalog: ['products', 'services'], Projects: [null], Changes: [null], Problems: [null] };
+
+  const collectionKind = {};
+  for (const [kind, def] of Object.entries(CARD_KINDS)) if (def.collection && !collectionKind[def.collection]) collectionKind[def.collection] = kind;
+  collectionKind.directory = collectionKind.agents = collectionKind.contacts = 'person';
+
+  const html = (el, what) => {
+    const out = renderToString(React.createElement(ThemeProvider, null, el));
+    /* A render that comes back empty proves nothing; count it as a failure. */
+    if (out.length < 200) throw new Error(`rendered ${out.length} characters`);
+    if (process.env.DELETES_DEBUG) console.log('render', what, out.length);
+    return out;
+  };
+
+  /* Lazy pages resolve on their first render; warm them so every pass renders the real list. */
+  for (const p of pages) for (const sub of SUBS[p.name] || [null]) {
+    try { renderToString(React.createElement(ThemeProvider, null, React.createElement(p.View, { route: { section: SECTION[p.name] || p.name.toLowerCase(), sub, id: null, segments: [], params: {}, href: '' } }))); } catch { /* the table reports it */ }
+  }
+  await new Promise(r => setTimeout(r, 50));
+
+  renderer = {
+    /** Render everything that reads `state`; returns the failures as strings. */
+    async check(state, changed) {
+      const fails = [];
+      const tryIt = (what, fn) => { try { fn(); } catch (e) { fails.push(`${what}: ${String(e?.message || e).split('\n')[0]}`); } };
+      tryIt('renewal day', () => applyRenewalDay(state, { now: store.NOW }));
+      tryIt('search', () => { searchIndex(state); searchAll(state, 'a'); });
+      tryIt('rules', () => { for (const tk of state.tickets || []) runRules(state.rules || [], { ticket: tk }, 'ticket.created'); });
+      store.initStore(state);
+      for (const p of pages) {
+        for (const sub of SUBS[p.name] || [null]) {
+          const section = SECTION[p.name] || p.name.toLowerCase();
+          tryIt(`page ${section}/${sub || ''}`, () => html(React.createElement(p.View, { route: { section, sub, id: null, segments: [section, sub].filter(Boolean), params: {}, href: '' } }), `${section}/${sub || ''}`));
+        }
+      }
+      const seen = new Set();
+      for (const { collection, id } of changed) {
+        const kind = collection === 'catalog' ? 'catalogitem' : collectionKind[collection];
+        if (!kind || id == null || seen.has(`${kind}:${id}`)) continue;
+        seen.add(`${kind}:${id}`);
+        const Card = await (async () => { try { const { loadCard } = await import(SRC + 'cards/registry.js'); return await loadCard(kind); } catch { return null; } })();
+        if (!Card) continue;
+        tryIt(`card ${kind}:${id}`, () => html(React.createElement(Card, { id, onClose: () => {} }), `${kind}:${id}`));
+      }
+      return fails;
+    },
+  };
+  return renderer;
+}
+
+/* ------------------------------------------------------------------ *
+ * The table
+ * ------------------------------------------------------------------ */
+
+/**
+ * @param {(state, kind, id) => { state, summary? }} plan — the delete path under test
+ * @returns {{ rows: {label, id, refs, left: string[], readers: string[], refused}[] }}
+ */
+export async function deleteTable(plan, { render = true } = {}) {
+  const { buildSeed } = await import(SRC + 'store/seed/index.js');
+  const { applyRenewalDay } = await import(SRC + 'lib/renewals.js');
+  const { NOW } = await import(SRC + 'store/store.js');
+  const rows = [];
+  const r = render ? await loadRenderer() : null;
+  for (const row of TABLE) {
+    const base = applyRenewalDay(buildSeed(), { now: NOW });
+    const { record: picked, refs } = pickRecord(base, row);
+    const seed = picked && row.prepare ? row.prepare(base, picked) : base;
+    const record = picked && (row.tree ? picked : (seed[row.collection] || []).find(x => x.id === picked.id));
+    const label = row.label || row.kind;
+    if (!record) { rows.push({ label, id: null, refs: 0, left: ['no record of this kind in the seed'], readers: [], refused: null }); continue; }
+    const out = plan(seed, row.kind, record.id);
+    const next = out.state;
+    const refused = out.summary?.refused || null;
+    const left = refused ? [] : referencesTo(next, goneIds(row, record));
+    const stillThere = row.tree
+      ? treeIds(next[row.tree]).some(n => n.id === record.id)
+      : (next[row.collection] || []).some(x => x.id === record.id);
+    if (!refused && stillThere) left.unshift('the record itself was not removed');
+    if (row.refuse && !refused) left.unshift('this delete must be refused and was not');
+    if (!row.refuse && refused) left.unshift(`refused: ${refused}`);
+    if (refused && next !== seed) left.unshift('a refused delete changed the store');
+    if (!refused && row.check) left.push(...row.check(seed, next, record));
+    /* The cards to render: every record that named it in the seed, and whatever the delete says it touched. */
+    const changed = [...referrers(seed, goneIds(row, record)), ...(out.summary?.changed || [])];
+    const readers = r ? await r.check(next, changed) : [];
+    rows.push({ label, id: record.id, refs, left, readers, refused });
+  }
+  return { rows };
+}
+
+/** One line per row, for a report file. */
+export function tableText(rows) {
+  return rows.map(x => `${x.left.length || x.readers.length ? 'FAIL' : 'ok  '}  ${x.label.padEnd(20)} ${String(x.id).padEnd(26)} refs ${String(x.refs).padStart(3)}  left ${String(x.left.length).padStart(3)}  readers ${x.readers.length}`
+    + (x.refused ? `  refused: ${x.refused}` : '')
+    + (x.left.length ? `\n        left: ${x.left.slice(0, 6).join(' | ')}${x.left.length > 6 ? ` | … ${x.left.length - 6} more` : ''}` : '')
+    + (x.readers.length ? `\n        readers: ${x.readers.slice(0, 4).join(' | ')}` : '')).join('\n');
+}
+
+/* Run alone. */
+if (import.meta.main) {
+  const { planDelete } = await import(SRC + 'lib/deleteRecord.js');
+  const { rows } = await deleteTable(planDelete);
+  console.log(tableText(rows));
+  const bad = rows.filter(x => x.left.length || x.readers.length);
+  console.log(bad.length ? `\ndeletes: ${bad.length} of ${rows.length} kinds FAILED` : `\ndeletes: ${rows.length} kinds clean`);
+  process.exit(bad.length ? 1 : 0);
+}

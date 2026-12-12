@@ -15,6 +15,7 @@ import {
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
 import { useStore, setCollection, uid } from '@/store/store.js';
+import { deleteRecord, deleteImpact, usedInLine } from '@/lib/deleteRecord.js';
 import { useRoute, useCard, navigate, openCard } from '@/lib/router.js';
 import { useMultiCompany, ownRecords } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
@@ -189,12 +190,6 @@ function updateNode(nodes, id, patch) {
     if (n.children) return { ...n, children: updateNode(n.children, id, patch) };
     return n;
   });
-}
-
-function removeNode(nodes, id) {
-  return (nodes || [])
-    .filter(n => n.id !== id)
-    .map(n => (n.children ? { ...n, children: removeNode(n.children, id) } : n));
 }
 
 function addChildTo(nodes, parentId, child) {
@@ -529,7 +524,7 @@ function OperatorCatalog({ nodeId, menu, multiCompany }) {
 
   const removeSelected = useCallback((node) => {
     const parent = (findTrail(catalog, node.id) || []).slice(-2, -1)[0];
-    setCollection('catalog', list => removeNode(list, node.id));
+    deleteRecord('catalogitem', node.id);
     setConfirming(null);
     if (selected && (selected.id === node.id || (findTrail([node], selected.id) || []).length)) {
       navigate('catalog', 'products', parent ? parent.id : null);
@@ -742,6 +737,7 @@ function cascadeNote(node, catalog) {
   return [
     path ? `It sits in ${path}.` : '',
     parts.length ? `This also deletes ${parts.join(' and ')} beneath it.` : '',
+    usedInLine(deleteImpact('catalogitem', node.id)),
   ].filter(Boolean).join(' ');
 }
 

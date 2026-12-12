@@ -16,7 +16,8 @@ import {
   SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
-import { useStore, getState, patchIn, addTo, removeFrom, setCollection, uid, NOW, nowISO } from '@/store/store.js';
+import { useStore, getState, patchIn, addTo, setCollection, uid, NOW, nowISO } from '@/store/store.js';
+import { deleteRecord, deleteImpact, usedInLine } from '@/lib/deleteRecord.js';
 import { Q, USR } from '@/store/seed/ids.js';
 import { navigate, openCard, useRoute } from '@/lib/router.js';
 import { CARD_KINDS, findRecord } from '@/cards/registry.js';
@@ -1168,8 +1169,8 @@ function lastRunState(automation, runsBy) {
  * of a workflow that no longer existed.
  */
 function deleteWorkflow(id) {
-  setCollection('automationRuns', (list = []) => list.filter(r => r.automationId !== id));
-  removeFrom('automations', id);
+  /* Its runs go with it, and a rule that ran it loses that step (src/lib/deleteRecord.js). */
+  deleteRecord('workflow', id);
 }
 
 function AutomationList({ automations, runs, lookup, missingId }) {
@@ -1367,7 +1368,7 @@ function AutomationList({ automations, runs, lookup, missingId }) {
         open={!!deleting}
         name={deleting?.name || ''}
         kind="workflow"
-        cascadeNote="Its run history is deleted with it."
+        cascadeNote={['Its run history is deleted with it.', deleting ? usedInLine(deleteImpact('workflow', deleting.id)) : ''].filter(Boolean).join(' ')}
         onCancel={() => setDeleting(null)}
         onConfirm={() => {
           deleteWorkflow(deleting.id);
@@ -1980,7 +1981,7 @@ function AutomationEditor({ automation, runs, lookup }) {
         open={deleting}
         name={automation.name}
         kind="workflow"
-        cascadeNote="Its run history is deleted with it."
+        cascadeNote={['Its run history is deleted with it.', deleting ? usedInLine(deleteImpact('workflow', automation.id)) : ''].filter(Boolean).join(' ')}
         onCancel={() => setDeleting(false)}
         onConfirm={() => { deleteWorkflow(automation.id); setDeleting(false); navigate('automations'); }}
       />

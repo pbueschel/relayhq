@@ -15,7 +15,8 @@ import {
   ViewSwitcher, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
-import { useStore, patchIn, addTo, removeFrom, uid, nowISO } from '@/store/store.js';
+import { useStore, patchIn, addTo, uid, nowISO } from '@/store/store.js';
+import { deleteRecord, deleteImpact, usedInLine } from '@/lib/deleteRecord.js';
 import { openCard } from '@/lib/router.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
@@ -799,7 +800,7 @@ export function KnowledgeCard({ id, onClose }) {
           ? `Still referenced in ${places} place${places === 1 ? '' : 's'}: ${[...reuse.catalog.map(c => c.name), ...reuse.services.map(s => s.name), ...reuse.courses.map(c => c.title)].join(', ')}.`
           : 'Nothing references this atom.'}
         onCancel={() => setConfirming(false)}
-        onConfirm={() => { setConfirming(false); removeFrom('knowledge', atom.id); onClose(); }}
+        onConfirm={() => { setConfirming(false); deleteRecord('knowledge', atom.id); onClose(); }}
       />
     </>
   );

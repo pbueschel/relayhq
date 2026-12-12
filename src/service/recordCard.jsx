@@ -404,13 +404,15 @@ export function RecordFooter({ kind, name, cascadeNote, onDelete, note, onClose,
   const armed = typed.trim() === name;
 
   if (confirming) {
+    /* A function is read only once the confirmation is open — a dry-run delete is not free. */
+    const noteText = typeof cascadeNote === 'function' ? cascadeNote() : cascadeNote;
     return (
       <>
         <div className="min-w-0 flex-1">
           <p className={cx('text-sm', t.text)}>
             Type <strong>{name}</strong> to delete this {kind}. It cannot be undone.
           </p>
-          {cascadeNote && <p title={cascadeNote} className={cx('text-xs truncate', t.textMuted)}>{cascadeNote}</p>}
+          {noteText && <p title={noteText} className={cx('text-xs truncate', t.textMuted)}>{noteText}</p>}
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           <div className="w-32">

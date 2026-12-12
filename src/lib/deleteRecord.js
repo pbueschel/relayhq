@@ -1,0 +1,280 @@
+/**
+ * Deleting a record — ONE path for every delete in the app (W17.10.12).
+ *
+ * WHY THIS EXISTS. Until 2026-12-11 each card deleted its own record with a bare
+ * `removeFrom(collection, id)`. The record went; every id that pointed at it
+ * stayed. A deleted atom was still a lesson in three courses and a help topic
+ * under forty catalog items (a runtime break of Rule 0); a deleted queue was
+ * still where twenty tickets were routed. `test/engines.js` (the delete table)
+ * proves this file leaves nothing dangling and that every reader still renders.
+ *
+ * WHAT A DELETE DOES TO WHAT POINTED AT IT — the same rule whatever the kind:
+ *   - an id in a list is dropped from the list;
+ *   - a single reference is cleared (null), except a queue's, which falls back
+ *     to the default queue — a ticket, a rule or a form always routes somewhere;
+ *   - a list entry that only exists to name the record — a link, a proposal
+ *     line, a rule's "run this workflow", a seat allocated to a place — goes;
+ *   - a record that belongs to the deleted one goes with it (CASCADE below):
+ *     a project's tasks, a task's subtasks, a course's enrollments, a
+ *     workflow's runs, a change's approvals, a record's comments.
+ *   Logs are not rewritten (HISTORY below): the activity feed, automation runs,
+ *   a unit's movement trail and what a learner read say what happened.
+ *
+ * Two kinds refuse instead of cleaning: the default queue, and an asset model a
+ * unit still uses.
+ *
+ * `planDelete(state, kind, id)` is pure — it returns the next state and a
+ * summary of what it touched, so a confirmation can say "Used in 9 places"
+ * from a dry run. `deleteRecord(kind, id)` applies it to the store.
+ */
+
+import { update, getState, nowISO } from '../store/store.js';
+
+/* kind → where its records live. The same kind names `openCard` uses where one exists. */
+export const DELETE_KINDS = {
+  knowledge:       { collection: 'knowledge',         noun: 'knowledge atom' },
+  form:            { collection: 'subforms',          noun: 'request form' },
+  portalform:      { collection: 'forms',             noun: 'portal' },
+  queue:           { collection: 'queues',            noun: 'queue' },
+  rule:            { collection: 'rules',             noun: 'rule' },
+  policy:          { collection: 'approvalPolicies',  noun: 'approval policy' },
+  sla:             { collection: 'slaPolicies',       noun: 'SLA' },
+  catalogitem:     { tree: 'catalog',                 noun: 'catalog node' },
+  serviceitem:     { collection: 'serviceItems',      noun: 'service item' },
+  servicecategory: { collection: 'serviceCategories', noun: 'service category' },
+  course:          { collection: 'courses',           noun: 'course' },
+  curriculum:      { collection: 'curricula',         noun: 'curriculum' },
+  workflow:        { collection: 'automations',       noun: 'workflow' },
+  project:         { collection: 'projects',          noun: 'project' },
+  task:            { collection: 'tasks',             noun: 'task' },
+  change:          { collection: 'changes',           noun: 'change' },
+  problem:         { collection: 'problems',          noun: 'problem' },
+  asset:           { collection: 'assets',            noun: 'asset' },
+  contract:        { collection: 'contracts',         noun: 'agreement' },
+  location:        { collection: 'locations',         noun: 'location' },
+  assetmodel:      { collection: 'assetModels',       noun: 'asset model' },
+};
+
+/* Records that belong to another record and go when it goes. Checked to a fixed
+ * point, so a project's tasks take their subtasks and their comments with them. */
+const CASCADE = {
+  tasks:        r => [r.projectId, r.parentId],
+  enrollments:  r => [r.courseId],
+  automationRuns: r => [r.automationId],
+  approvals:    r => [r.targetId],
+  comments:     r => [r.on?.id],
+  noteVersions: r => [r.on?.id],
+  childNodes:   r => [r.nodeId, r.parentNodeId],
+};
+
+/* Logs: what happened stays written as it happened. Whole collections, and
+ * fields of that name inside any record. */
+export const HISTORY_COLLECTIONS = new Set(['activity', 'automationRuns', 'syncRuns', 'identityChanges', 'lessonRecords']);
+export const HISTORY_FIELDS = new Set(['history', 'revisions', 'audit', 'endedRecord']);
+
+/* In a list of objects, an entry whose one of these fields names a deleted id
+ * exists only to name it, so the entry goes rather than standing empty. */
+const ENTRY_KEYS = new Set(['id', 'serviceItemId', 'automationId', 'taskId', 'policyId', 'locationId']);
+
+const SKIP_KEYS = new Set(['currentUser', 'settings']);
+
+function walkTree(nodes, fn) {
+  for (const n of nodes || []) { fn(n); walkTree(n.children, fn); }
+}
+
+function findInTree(nodes, id) {
+  let hit = null;
+  walkTree(nodes, n => { if (!hit && n.id === id) hit = n; });
+  return hit;
+}
+
+function pruneTree(nodes, gone) {
+  return (nodes || []).filter(n => !gone.has(n.id))
+    .map(n => (n.children ? { ...n, children: pruneTree(n.children, gone) } : n));
+}
+
+/** The record a kind and id name, or null. */
+export function findDeletable(state, kind, id) {
+  const def = DELETE_KINDS[kind];
+  if (!def) return null;
+  if (def.tree) return findInTree(state[def.tree], id);
+  return (state[def.collection] || []).find(r => r.id === id) || null;
+}
+
+/** Why this delete is refused, or null when it may go ahead. */
+export function refusal(state, kind, id) {
+  const rec = findDeletable(state, kind, id);
+  if (!rec) return null;
+  if (kind === 'queue' && rec.isDefault) return 'The default queue cannot be deleted; every unrouted ticket lands in it.';
+  if (kind === 'assetmodel') {
+    const n = (state.assets || []).filter(a => a.modelId === id).length;
+    if (n) return `${n} ${n === 1 ? 'unit uses' : 'units use'} this model. Move ${n === 1 ? 'it' : 'them'} to another model first.`;
+  }
+  return null;
+}
+
+/**
+ * Scrub one value of every deleted id. Returns { value, changed, drop }.
+ * `drop` asks the containing list to remove this entry.
+ */
+function scrub(value, ids, replace, inEntry) {
+  if (typeof value === 'string') {
+    if (!ids.has(value)) return { value, changed: false };
+    return { value: replace.get(value) ?? null, changed: true };
+  }
+  if (Array.isArray(value)) {
+    let changed = false;
+    const out = [];
+    for (const item of value) {
+      if (typeof item === 'string') {
+        if (ids.has(item)) {
+          changed = true;
+          const to = replace.get(item);
+          if (to && !out.includes(to) && !value.includes(to)) out.push(to);
+          continue;
+        }
+        out.push(item);
+        continue;
+      }
+      const r = scrub(item, ids, replace, true);
+      if (r.drop) { changed = true; continue; }
+      if (r.changed) changed = true;
+      out.push(r.value);
+    }
+    return { value: changed ? out : value, changed };
+  }
+  if (value && typeof value === 'object') {
+    let changed = false;
+    let out = value;
+    for (const k of Object.keys(value)) {
+      if (HISTORY_FIELDS.has(k)) continue;
+      const v = value[k];
+      if (ids.has(k)) {
+        if (out === value) out = { ...value };
+        delete out[k];
+        changed = true;
+        continue;
+      }
+      if (inEntry && ENTRY_KEYS.has(k) && typeof v === 'string' && ids.has(v) && !replace.has(v)) {
+        return { value, changed: true, drop: true };
+      }
+      const r = scrub(v, ids, replace, false);
+      if (r.changed) {
+        if (out === value) out = { ...value };
+        out[k] = r.value;
+        changed = true;
+      }
+    }
+    return { value: out, changed };
+  }
+  return { value, changed: false };
+}
+
+/**
+ * Plan a delete without applying it.
+ * @returns {{ state: object, summary: { kind, id, name, refused: string|null,
+ *   removed: {collection,id}[], changed: {collection,id}[], places: number } }}
+ */
+export function planDelete(state, kind, id, { now = null } = {}) {
+  const def = DELETE_KINDS[kind];
+  const rec = findDeletable(state, kind, id);
+  const summary = { kind, id, name: rec ? (rec.name || rec.title || rec.product || rec.assetTag || rec.key || id) : id, refused: null, removed: [], changed: [], places: 0 };
+  if (!def || !rec) return { state, summary };
+  const refused = refusal(state, kind, id);
+  if (refused) { summary.refused = refused; return { state, summary }; }
+
+  let next = { ...state };
+  const ids = new Set([id]);
+  if (rec.key) ids.add(rec.key);
+  if (def.tree) walkTree(rec.children, n => ids.add(n.id));
+
+  /* A deleted queue's work falls back to the default queue. */
+  const replace = new Map();
+  if (kind === 'queue') {
+    const fallback = (state.queues || []).find(q => q.isDefault && q.id !== id);
+    if (fallback) replace.set(id, fallback.id);
+  }
+
+  /* An agreement's open renewal task is closed, saying why, before its links to the agreement are scrubbed. */
+  if (kind === 'contract' && rec.renewal?.taskId) {
+    const at = now || nowISO();
+    next.tasks = (next.tasks || []).map(t => (t.id === rec.renewal.taskId && !t.completedAt
+      ? { ...t, status: 'done', completedAt: at.slice(0, 10), updatedAt: at.slice(0, 10),
+          description: `${t.description || ''}\n\n> Closed on ${at.slice(0, 10)}: the agreement ${rec.name} was deleted.`.trim() }
+      : t));
+  }
+
+  /* The record and what belongs to it. */
+  if (def.tree) next[def.tree] = pruneTree(next[def.tree], ids);
+  else next[def.collection] = (next[def.collection] || []).filter(r => r.id !== id);
+
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const [coll, refs] of Object.entries(CASCADE)) {
+      const list = next[coll] || [];
+      const gone = list.filter(r => refs(r).some(x => x && ids.has(x)));
+      if (!gone.length) continue;
+      for (const r of gone) {
+        if (!ids.has(r.id)) { ids.add(r.id); grew = true; }
+        summary.removed.push({ collection: coll, id: r.id });
+      }
+      const goneIds = new Set(gone.map(r => r.id));
+      next[coll] = list.filter(r => !goneIds.has(r.id));
+    }
+  }
+
+  /* Every reference that is left. */
+  for (const key of Object.keys(next)) {
+    if (SKIP_KEYS.has(key) || HISTORY_COLLECTIONS.has(key)) continue;
+    const coll = next[key];
+    if (!Array.isArray(coll)) continue;
+    let touched = false;
+    const out = coll.map(r => {
+      const res = scrub(r, ids, replace, false);
+      if (!res.changed) return r;
+      touched = true;
+      summary.changed.push({ collection: key, id: r?.id ?? null });
+      return res.value;
+    });
+    if (touched) next[key] = out;
+  }
+
+  summary.removed = dedupe(summary.removed);
+  summary.places = summary.changed.length + summary.removed.length;
+  return { state: next, summary };
+}
+
+function dedupe(list) {
+  const seen = new Set();
+  return list.filter(x => { const k = `${x.collection}:${x.id}`; if (seen.has(k)) return false; seen.add(k); return true; });
+}
+
+/** What a delete would touch, read from the live store. */
+export function deleteImpact(kind, id) {
+  return planDelete(getState(), kind, id).summary;
+}
+
+/** Delete a record and clean every reference to it. Returns the summary; nothing is written when refused. */
+export function deleteRecord(kind, id) {
+  let summary = null;
+  update(s => {
+    const plan = planDelete(s, kind, id);
+    summary = plan.summary;
+    return plan.summary.refused ? s : plan.state;
+  });
+  return summary;
+}
+
+/** The plain line a confirmation shows, or '' when nothing else uses the record. */
+export function usedInLine(summary, state = getState()) {
+  /* Records that point at it, not the ones that belong to it — each card's own note names those. */
+  const n = summary ? summary.changed.length : 0;
+  if (!n) return '';
+  const where = `Used in ${n} ${n === 1 ? 'place' : 'places'}`;
+  if (summary.kind === 'queue') {
+    const fallback = (state.queues || []).find(q => q.isDefault && q.id !== summary.id);
+    if (fallback) return `${where}; ${n === 1 ? 'it moves' : 'they move'} to ${fallback.name}.`;
+  }
+  return `${where}; ${n === 1 ? 'it' : 'they'} will lose it.`;
+}

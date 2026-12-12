@@ -16,7 +16,8 @@ import {
   SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
-import { useStore, patchIn, addTo, removeFrom, uid, NOW, nowISO } from '@/store/store.js';
+import { useStore, patchIn, addTo, uid, NOW, nowISO } from '@/store/store.js';
+import { deleteRecord, deleteImpact, usedInLine } from '@/lib/deleteRecord.js';
 import { startApproval, decide, canDecide, progress, describeApprover } from '@/lib/approvals.js';
 import { navigate, openCard } from '@/lib/router.js';
 import { useMultiCompany, ownRecords } from '@/lib/tenancy.js';
@@ -1693,8 +1694,8 @@ function ChangeCardBody({ raw, onClose }) {
         <RecordFooter
           kind="change"
           name={c.key}
-          cascadeNote="The risk assessment, plans, approval link and post-implementation review go with it."
-          onDelete={() => { removeFrom('changes', c.id); onClose(); }}
+          cascadeNote={() => ['The risk assessment, plans, approval link and post-implementation review go with it.', usedInLine(deleteImpact('change', c.id))].filter(Boolean).join(' ')}
+          onDelete={() => { deleteRecord('change', c.id); onClose(); }}
           note={blockers.length > 0 && !terminal && next
             ? `${blockers.length} ${blockers.length === 1 ? 'thing blocks' : 'things block'} the next step — named at the top`
             : c.updatedAt ? `Updated ${fmtDateTime(c.updatedAt)}` : null}

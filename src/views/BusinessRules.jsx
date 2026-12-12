@@ -16,7 +16,8 @@ import {
   SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
-import { useStore, setCollection, addTo, patchIn, removeFrom, uid } from '@/store/store.js';
+import { useStore, setCollection, addTo, patchIn, uid } from '@/store/store.js';
+import { deleteRecord, deleteImpact, usedInLine } from '@/lib/deleteRecord.js';
 import {
   FIELDS, FIELD_BY_ID, ALL_OPERATORS, operatorsFor, operatorLabel, fieldLabel,
   isNullary, evaluate, explain, emptyGroup, defaultRowFor, countRows,
@@ -947,9 +948,9 @@ export function QueueCard({ id, onClose }) {
         <DeleteConfirm
           noun="queue"
           name={queue.name}
-          note="Request forms pointing at this queue will fall back to General, and rules that assign it will stop routing."
+          note={usedInLine(deleteImpact('queue', queue.id)) || 'Nothing points at this queue.'}
           onCancel={() => setConfirming(false)}
-          onConfirm={() => { setGone(true); removeFrom('queues', queue.id); onClose(); }}
+          onConfirm={() => { setGone(true); deleteRecord('queue', queue.id); onClose(); }}
         />
       ) : (
         <CardFooter
@@ -1597,7 +1598,7 @@ export function RuleCard({ id, onClose }) {
           name={rule.name}
           note="Records already changed by this rule keep their priority, queue and labels."
           onCancel={() => setConfirming(false)}
-          onConfirm={() => { setGone(true); removeFrom('rules', rule.id); onClose(); }}
+          onConfirm={() => { setGone(true); deleteRecord('rule', rule.id); onClose(); }}
         />
       ) : (
         <CardFooter
@@ -3023,7 +3024,7 @@ export function PolicyCard({ id, onClose }) {
           name={policy.name}
           note="Rules and request forms that start this policy will stop requiring approval."
           onCancel={() => setConfirming(false)}
-          onConfirm={() => { setGone(true); removeFrom('approvalPolicies', policy.id); onClose(); }}
+          onConfirm={() => { setGone(true); deleteRecord('policy', policy.id); onClose(); }}
         />
       ) : (
         <CardFooter
@@ -3665,7 +3666,7 @@ export function SlaCard({ id, onClose }) {
           name={sla.name}
           note="Tickets currently measured against it lose their target and stop reporting as at risk or breached."
           onCancel={() => setConfirming(false)}
-          onConfirm={() => { setGone(true); removeFrom('slaPolicies', sla.id); onClose(); }}
+          onConfirm={() => { setGone(true); deleteRecord('sla', sla.id); onClose(); }}
         />
       ) : (
         <CardFooter

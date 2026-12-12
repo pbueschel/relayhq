@@ -15,7 +15,8 @@ import {
   ViewSwitcher, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
-import { useStore, patchIn, addTo, removeFrom, uid, nowISO } from '@/store/store.js';
+import { useStore, patchIn, addTo, uid, nowISO } from '@/store/store.js';
+import { deleteRecord, deleteImpact, usedInLine } from '@/lib/deleteRecord.js';
 import { navigate, openCard, useCard } from '@/lib/router.js';
 import { OPERATORS, operatorLabel, evaluateRow } from '@/lib/conditions.js';
 import { Q } from '@/store/seed/ids.js';
@@ -1198,10 +1199,10 @@ export function RequestFormCard({ id, onClose }) {
         name={subform.name}
         kind="request form"
         cascadeNote={cites
-          ? `${cites} place${cites === 1 ? '' : 's'} cite this form and lose it: ${citedByNames(usage).join(', ')}. Submitted tickets are unaffected.`
-          : 'Nothing cites this form. Submitted tickets are unaffected.'}
+          ? `${cites} place${cites === 1 ? '' : 's'} cite this form and lose it: ${citedByNames(usage).join(', ')}. Submitted tickets keep their answers.`
+          : 'Nothing cites this form. Submitted tickets keep their answers.'}
         onCancel={() => setConfirming(null)}
-        onConfirm={() => { setConfirming(null); removeFrom('subforms', subform.id); onClose(); }}
+        onConfirm={() => { setConfirming(null); deleteRecord('form', subform.id); onClose(); }}
       />
 
       <ConfirmDelete
@@ -2059,9 +2060,9 @@ export function PortalFormCard({ id, onClose }) {
         open={confirming}
         name={portal.name}
         kind="portal"
-        cascadeNote="The portal entry point disappears. The request forms behind it are not deleted."
+        cascadeNote={['The portal entry point disappears. The request forms behind it are not deleted.', confirming ? usedInLine(deleteImpact('portalform', portal.id)) : ''].filter(Boolean).join(' ')}
         onCancel={() => setConfirming(false)}
-        onConfirm={() => { setConfirming(false); removeFrom('forms', portal.id); onClose(); }}
+        onConfirm={() => { setConfirming(false); deleteRecord('portalform', portal.id); onClose(); }}
       />
     </>
   );

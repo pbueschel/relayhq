@@ -20,7 +20,8 @@ import {
   SubTabs, ViewSwitcher, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
-import { useStore, setCollection, addTo, patchIn, removeFrom, uid, NOW, selfOrgId as operatorId } from '@/store/store.js';
+import { useStore, setCollection, addTo, patchIn, uid, NOW, selfOrgId as operatorId } from '@/store/store.js';
+import { deleteRecord, deleteImpact, usedInLine } from '@/lib/deleteRecord.js';
 import { useRoute, navigate, openCard } from '@/lib/router.js';
 import { useMultiCompany } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
@@ -3107,8 +3108,8 @@ export function TaskCard({ id, onClose }) {
 
   const remove = () => {
     setGone(true);
-    for (const k of kids) removeFrom('tasks', k.id);
-    removeFrom('tasks', task.id);
+    /* Its subtasks go with it, and every dependency and link naming them is dropped (src/lib/deleteRecord.js). */
+    deleteRecord('task', task.id);
     setConfirmDelete(false);
     /* Deleted from inside its parent's card: step back to the parent. */
     if (frame && frame.back) frame.back.go(); else onClose();
@@ -3379,7 +3380,8 @@ export function TaskCard({ id, onClose }) {
         open={confirmDelete}
         name={task.title}
         kind="task"
-        cascadeNote={kids.length ? `This also deletes ${kids.length} subtask${kids.length === 1 ? '' : 's'} beneath it.` : undefined}
+        cascadeNote={[kids.length ? `This also deletes ${kids.length} subtask${kids.length === 1 ? '' : 's'} beneath it.` : '',
+          confirmDelete ? usedInLine(deleteImpact('task', task.id)) : ''].filter(Boolean).join(' ') || undefined}
         onCancel={() => setConfirmDelete(false)}
         onConfirm={remove}
       />
@@ -3597,7 +3599,7 @@ function SubtaskSection({ project, task, kids, people }) {
         kind="subtask"
         cascadeNote="Its checklists and dependency links go with it."
         onCancel={() => setConfirm(null)}
-        onConfirm={() => { removeFrom('tasks', confirm.id); setConfirm(null); }}
+        onConfirm={() => { deleteRecord('task', confirm.id); setConfirm(null); }}
       />
     </div>
   );
@@ -4217,8 +4219,7 @@ export function ProjectCard({ id, onClose }) {
         onCancel={() => setConfirmProject(false)}
         onConfirm={() => {
           setGone(true);
-          setCollection('tasks', (list = []) => list.filter(ts => ts.projectId !== project.id));
-          setCollection('projects', (list = []) => list.filter(p => p.id !== project.id));
+          deleteRecord('project', project.id);
           setConfirmProject(false);
           /* Close, not back: the card beneath may be one of the tasks that just
              went. If the page is this project's list, it falls back to All. */
