@@ -6,7 +6,7 @@ import {
 import {
   useTheme, cx, ICON, DENSITY, ENTITIES, entityHue,
   Button, IconButton, Chip, ChipGroup, StatusPill, GroupLabel, Divider, Panel, Banner,
-  Field, Input, SearchInput, TileGroup, Menu, MenuLabel, FilterPill,
+  Field, Input, SearchInput, TileGroup, Menu, MenuLabel, FilterPill, ValuePill,
 } from '@/ds';
 import { useStore, addTo, uid, nowISO } from '@/store/store.js';
 import { openCard } from '@/lib/router.js';
@@ -639,18 +639,24 @@ function CreateInline({ kind, ownerName, onCancel, onCreate, onAttachInstead }) 
  * picker the ticket card uses for status, priority and queue. An in-card picker,
  * so changing a property is never a second dialog.
  */
-export function TilePicker({ label, pillLabel, icon, value, options, onChange, columns = 3, accent = 'purple', width = 'w-72' }) {
+export function TilePicker({ label, pillLabel, icon, value, options, onChange, columns = 3, accent = 'purple', width = 'w-72', valueName, emptyLabel }) {
   const [open, setOpen] = useState(false);
   const current = options.find(o => o.value === value);
   return (
     <div className="relative">
-      <FilterPill
-        icon={icon}
-        label={pillLabel || current?.label || label}
-        active={!pillLabel && !!current}
-        open={open}
-        onClick={() => setOpen(o => !o)}
-      />
+      {/* D25: with `valueName` the value is the control (ValuePill). */}
+      {valueName && current ? (
+        <ValuePill name={valueName} label={current.label} icon={current.icon || icon} dot={current.dot}
+          hue={current.pillHue} open={open} onClick={() => setOpen(o => !o)} />
+      ) : (
+        <FilterPill
+          icon={icon}
+          label={pillLabel || (valueName ? emptyLabel || label : current?.label || label)}
+          active={!pillLabel && !valueName && !!current}
+          open={open}
+          onClick={() => setOpen(o => !o)}
+        />
+      )}
       <Menu open={open} onClose={() => setOpen(false)} width={width}>
         <MenuLabel>{label}</MenuLabel>
         <div className="p-2">
