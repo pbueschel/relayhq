@@ -617,3 +617,58 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   by the brief: no ticket delete, no person delete; a contact's organization cannot change and a
   contact cannot be deleted, so a company is never deletable in practice.
 - **Held/blocked:** none. Commit `06a789d` also carried D's delete kind, TABLE rows and paths.
+
+## 2026-12-12 — r5-roles, W17.10.15: a directory never sets a role
+- **Changed:** Phil's ruling of 2026-12-12 ("Role and Perm assignments stay in our platform only")
+  built on `w17/crud`, code tip `c980df8` (commits `1dc416c`, `bdb30d2`, `9d2347d`, `c980df8`).
+  `src/lib/identity.js`: `roleForGroups`, `roleOrigin`, `mappedRoleGuess` and `mappingRoleIn` are
+  gone; `planSync` no longer reads the groups a change carries (no role change, no "Role: … → …",
+  no role line among the ignored); `applySync` creates every person as a Requester (no `role`,
+  not added to `agents`) and its "created" line names no role; `setRoleIn` stores only
+  `role`, `roleSetAt`, `roleSetById` and logs `Role: Agent → Manager` under a run whose trigger is
+  `role` (shown as "Role changed"). Seed: the Northwind provider's `scim.groups` and `defaultRole`
+  are removed, the joiner's empty `groups` field too, and Sam Whitfield's seeded "created" log
+  line drops "role Agent from service-desk"; every seeded person keeps their role.
+  `src/views/Users.jsx`: the Group → role section and its editor, the draft provider's
+  `groups`/`defaultRole`, the person card's origin label ("From service-desk", "Set by hand",
+  "Kept from …") and the "Use the mapping" menu item are gone; the SCIM panel says in one line that
+  roles are never taken from the directory. Comments in `schema.js`, `deleteRecord.js`, `roles.js`
+  and the identity seed no longer say a group gives a role. Kept: the attribute mapping (it never
+  carried the role), the sync log's "left alone: …" note for non-role fields RelayHQ keeps (Phone,
+  Location), and the delete line "roles unchanged" on removing a provider (still true). No
+  membership-scope group list was kept: nothing used one.
+- **Gates** (on `c980df8`, outputs in `/private/tmp/claude-501/s/096756303256/scratchpad/r5-roles/gates/`):
+  smoke 0 (3043 passed), engines 0 (402 passed), build 0, render-check 0 (49 routes),
+  width-check 0 (19 routes, 4 widths), card-check 0 (27 passed, 0 owed),
+  `nav-check users configuration` 0 (165 of 165 reached). `test/deletes.js` also run: 0, 38 kinds clean.
+- **Not verified:** the full `nav-check` over every map (only users and configuration, the maps
+  edited or touched); a merge with any other branch. The landing-page shots in `public/shots/`
+  were NOT regenerated, though the Users person card they show has lost its role-origin label —
+  better done once after the merge than on each branch.
+- **Tests changed:** `test/engines.js` — crud2's "a role set by hand" block rewritten: removed
+  "a synced agent's role is said to come from the mapping", "the card says Set by hand and offers
+  the way back", "a later sync leaves a hand-set role alone … and says why", "…and remembers what
+  the mapping now gives", "a sync moves a role the mapping gave, and says so", both "the way back"
+  cases; rewritten "role by hand: the role changes …" (now: no source or mapping stored), the log
+  line case (now `Role: Agent → Manager`, trigger `role`), "a person nobody syncs" (no `back`), and
+  the two card-render cases (no "From service-desk" for either reader); added "the mapping helpers
+  are gone", the attack case (a sync carrying `relayhq-admins`/`administrators`/`Domain Admins`
+  leaves an admin-set and an untouched role alone and takes the title), "a person a sync creates
+  from an administrators group is a Requester, and is not offered work", and "the preview and the
+  log say nothing about roles". crud3's idp-delete case "a mapped role says where it came from"
+  replaced by "the card says nothing about the removed directory giving the role".
+  `test/smoke.js` — the two vocabulary checks on `scim.groups` roles and `scim.defaultRole` are
+  replaced by the guard "no identity provider carries a role mapping or a default role"; the
+  provider check is renamed "maps real fields and stores no token"; a new check that every
+  person's role is one of the four. `test/deletes.js` — the idp row compares `role` only
+  (`roleSource` no longer exists). `test/nav/users.json` — `users.view.role-origin` →
+  `users.view.role` (opens the menu; no "mapping" in it); `users.edit.role` rewritten (reopens the
+  menu on Manager, nothing says "set by hand"); `users.edit.role-back` removed;
+  `users.edit.role-logged` expects "Role changed"; `users.delete.idp-person` expects "Agent" and
+  no "Kept from Northwind directory"; `users.sync.groups.read` → `users.sync.roles-kept-here`;
+  `users.sync.groups.add` removed; `users.sync.waiting.joiner` drops "· role Requester".
+- **Next:** merge `w17/crud` at the wrap commit; after the merge run every gate and regenerate the
+  landing-page shots (`bun run build && bun scripts/chrome-lock.js bun scripts/gen-shots.js`).
+  Pictures for the review page: `E5-idp-before.png`, `E5-idp-after.png`, `E5-person-before.png`,
+  `E5-person-after.png` in `/private/tmp/claude-501/s/096756303256/scratchpad/r5-roles/shots/`.
+- **Held/blocked:** none. Redesigning roles or permissions is the later item waiting on Phil; untouched.

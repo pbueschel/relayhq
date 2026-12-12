@@ -514,3 +514,27 @@ may want differently are also listed as questions in `plan.md` (E17, "Open quest
   wants the key (PRO-1002), as changes and problems do.
 - **The service item card** uses RecordFooter's typed confirmation (the item's name), like every
   other card; the list row keeps its own confirm.
+
+## 2026-12-12 — r5-roles, W17.10.15: choices in "a directory never sets a role" the brief left open
+- **The role control stands alone.** The person card shows the role (a dropdown for an
+  Administrator, a chip for anyone else) with no label beside it. A replacement such as "Set in
+  RelayHQ" was rejected: with one way to set a role there is nothing to distinguish, and the SCIM
+  panel already says it once.
+- **The SCIM panel says it in one line** where Group → role was: "Roles are never taken from the
+  directory. Everybody a sync creates is a Requester, a sync never changes anyone's role, and only
+  an Administrator changes a role, on the person's card." An empty space was rejected: an admin
+  looking for the mapping they remember should learn why it is gone.
+- **The log trigger is `role`, shown "Role changed"** (was `hand`, "Role set by hand"); the line is
+  `Role: Agent → Manager`, and the run already names who did it. No seeded run used `hand`, so no
+  migration.
+- **No group list was kept, and the waiting change's `groups` field is dropped from the seed.**
+  Nothing read groups for membership scope; keeping a list that does nothing invites someone to
+  wire roles back to it. `planSync` ignores any `groups` a change still carries.
+- **The sync log's "left alone: …" note is kept** for fields RelayHQ keeps (Phone, Location); after
+  this change it never mentions a role. Removing it would have hidden a different, still-true fact.
+- **Sam Whitfield's seeded "created" log line loses "role Agent from service-desk"** — history that
+  describes a mechanism that no longer exists. Sam keeps the Agent role.
+- **Smoke also checks every person's role is one of the four.** Removing the old group/default-role
+  vocabulary checks left `PERSON_ROLES` unread in smoke; the new check keeps criterion 9 executable.
+- **Landing-page shots not regenerated on the branch** — once after the merge, to avoid binary
+  conflicts with the other branches in flight.
