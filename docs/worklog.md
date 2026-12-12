@@ -494,3 +494,37 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   replay (about 50 minutes, lid open), and only then is anything merged to `main` and pushed.
 - **Held/blocked:** unchanged — no artifact URL is sent onward; the landing pitch is not cleared;
   E18 waits on his evaluation and the Azure subscription; W19.6, W19.9, W19.13 wait on Phil.
+
+## 2026-12-11 (night) — Round two published: customer views, and home page customization
+
+- **Changed:** nothing on `main`. `design/after` is at `b18a5ce` with `D27`–`D44` (one commit
+  each; `D42` has a refining commit): portal lists as rows, no label above a card's title, no
+  section eyebrows or explainer lines, one colored action, quiet markers, an even catalog grid,
+  one-line routing, "topics" in Get Help, no Facts table, one heading per count, a short footer,
+  a slideshow that fits its card, **57 `picsum.photos` slide pictures replaced by local
+  placeholders with three smoke guards against any outside image host** (`D40`), article
+  headings styled (`D43`, a fault that was on `main`), the My requests tab count (`D44`), the
+  agent's slideshow card, the new-person card. `w17/portal-home` is at `e857adb` with W17.10.3:
+  `src/lib/portalLook.js`, a "Home page" section on the portal card, Configuration › Portals, a
+  `wash` step in the generated accents. Second page published privately with its store declared:
+  `https://claude.ai/artifact/VL59Er3SKTA4Kcr45NcdDQ` (77 files, 20 items).
+- **Gates read by the lead:** on `b18a5ce` (rerun after the last commit, 19:29–19:31; the
+  `gates5-sha.txt` file still names `45cac85` and is stale) — smoke 3019, engines 280, build
+  clean, render-check 49/49, card-check 26 / 0 owed, width-check 19 routes × four widths,
+  portal-addresses 76. On `e857adb` — smoke 3031, build clean, render-check 49/49, width-check
+  19; at `8563bb3` before two visual commits — engines 280, card-check 26, its own click paths
+  108 of 108 in two maps. No sleep in any Chrome window.
+- **Not verified:** the two branches merged together; the full click-path replay on either;
+  repointed nav steps in `test/nav/portal.json` and others; the second page opened on claude.ai.
+- **Found and not fixed:** Configuration's menu is a scroll strip with no visible affordance and
+  is cut mid-word at 1,100 px — on the base too; put to Phil as `H2`. Academy cards, lesson rows
+  and search suggestions still carry eyebrows and uppercase tags (out of his stated scope). On
+  the customer support home a request's line is drawn in red — not looked into.
+- **Next:** read `responses` and `changes` on slug `e5699115-a8eb-4d52-98ca-525dbb5d3867`
+  (round two) — round one (`f4aecaf1-…`) is fully answered. Then the merge described in
+  `plan.md` Held, including the saved-demo-data reset `D40` needs. Tell Phil the lid stays open
+  about 50 minutes for the replay.
+- **Held/blocked:** both artifact URLs are not to be sent onward; nothing from either branch
+  reaches `main` before his round-two answers; W19.6, W19.9, W19.13 wait on Phil; E18 waits on
+  his evaluation and the Azure subscription; local `main` is docs-only commits ahead of
+  `origin/main`, not pushed.

@@ -1146,6 +1146,26 @@ sequence stands — no E18 build item starts before his UI/UX evaluation; nothin
 
 ## Held — awaiting Phil's go-ahead
 
+- **The round-two design artifact — customer views** (published 2026-12-11, private; changes and
+  wording by the lead, built by `design-after`, pictures and gate outputs read by the lead; page
+  content read in full): eighteen changes `D27`–`D44` on `design/after` (tip `b18a5ce`) across
+  the portal's Service Catalog, Get Help, article, slideshow and request views, the agent's
+  slideshow card and the new-person card, each with real before and after pictures in both
+  themes; a "Home page customization" section with six pictures from `w17/portal-home` (tip
+  `e857adb`) and two items, `H1` (as built) and `H2` (a question: Configuration's menu no longer
+  fits — recommended, one dropdown when the entries do not fit); the checks; "Your changes".
+  Store as on round one — collection `responses`, document ids `D27`…`D44`, `H1`, `H2`;
+  collection `changes`. Read with the artifact `db_list` tool, slug
+  `e5699115-a8eb-4d52-98ca-525dbb5d3867`. **Not checked:** nobody has opened it on claude.ai yet.
+  Not cleared for sharing; the URL is not to be sent onward:
+  `https://claude.ai/artifact/VL59Er3SKTA4Kcr45NcdDQ`
+  **What it unblocks:** the merge. Once answered: rework and revert on the two branches, then
+  one integrator merges `w17/portal-home` into `design/after` (both touch `Portal.jsx`), runs all
+  seven gates including the replay on the merged tree, and only then merges to `main` and pushes.
+  **Owed at that merge:** bump the store's schema version or otherwise reset saved demo data —
+  `D40` replaced 57 slide picture addresses in the seed, and a browser that already saved demo
+  data keeps the old `picsum.photos` addresses until it is reset.
+
 - **The design before/after artifact** (published 2026-12-11, private; changes and wording by the
   lead, built by `design-after`, read in full by the lead before publishing): seven screens, each
   a real before and after picture in both themes, and the 26 changes `D1`–`D26` on branch
