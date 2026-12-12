@@ -1131,6 +1131,18 @@ Needs something shown to Phil, or an answer, before it can be briefed:
     proposal editor is built from the same parts as the other edit cards (`DraftCard`,
     `EditGrid`, the design system's inputs), with a before and after picture; the agent says what
     was off-style.
+    **Built and wrapped 2026-12-12** by `r5-small` (code `e2ea805`, wrap `c344d83`; its entry and
+    decisions are on the branch). Gates on `e2ea805`, read by the lead from the files: smoke 3044,
+    engines 421 (delete table 40 kinds), build, render 49, card 27 / 0, width 19, nav workspace
+    128/128, users 138/138, configuration 30/30, assets 136/136 — all exit 0. One users replay
+    was VOID (the display went off 11:34–11:38) and one failed 137/138 on the earlier tip; both
+    outputs kept, the path fixed in `e2ea805`. The lead looked at `E3-after` and `Q1-after`.
+    **Calls the builder made, to tell Phil:** the chargeable default's reason became the switch's
+    tooltip; tickets and enrollments never move with a contact, so no seeded company can be
+    emptied and the refusal now says they "stay with the company they were raised under"; the
+    whole proposal card was restyled, not only its edit state; locked department rows look like
+    the free one until pressed. Pictures in `…/scratchpad/r5-small/shots/` for the next page.
+    **Not verified:** dark theme; a company delete by click.
   - [ ] W17.10.17 — **Role is a license; permissions are separate** *(his `E4`)*. A person is an
     Agent or a Requester; what an Agent may do is a set of permissions an Administrator gives
     them in a pop-up from the person card; the permissions are defined in Administration.
