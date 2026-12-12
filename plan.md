@@ -1411,6 +1411,35 @@ Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md`
   hold; each step shows the screen and names the record written and what links to what (request,
   approval, the unit or license, the person); where a link is missing or only implied, the page
   says so. Facts from the code, cited in a note at the end. Held like the others.
+  **Fact-finding done 2026-12-12 (agent `journey`, `w21/journey`):** findings in
+  `docs/design/2026-12-12-request-asset-journey-findings.md` on that branch (scratch copy
+  `scratchpad/journey/findings.md`); the lead checked four code claims against source and two
+  pictures — all hold. **The short of it:** six internal forms ask "which machine?"; the answer
+  is kept as a raw id in the ticket's answers and the ticket is written with no link
+  (`Portal.jsx:1858`), so the ticket card, the unit's card, search and the person card never see
+  it; the picker labels every device "undefined · <tag>"; the requester's own card prints
+  "ast-lt-0138"; the four seeded tickets that show an asset are linked by hand in the seed. An
+  agent cannot add an asset to a ticket (a change can); nothing raises a ticket from an asset;
+  fulfilling a request assigns no unit and no seat (`fulfils` only draws a label); search does
+  not follow the link; no customer-facing form asks for a device though eight customer-owned
+  units exist. **Pictures are provisional** (taken while the screen was locked) and are retaken
+  once it is unlocked. **Next:** the lead writes the walkthrough's wording
+  (`docs/design/2026-12-12-request-asset-journey-walkthrough.md`), W21.10's after-pictures are
+  added, the same agent builds the page, the lead publishes it privately.
+- [ ] W21.10 — **A request keeps the link to the device or license it is about** *(his `A1` note:
+  "We need to figure out a way for Service Requests to be tied to Software and Hardware Assets
+  where applicable"; the three outright defects from W21.5's findings)* — agent `assetlink`,
+  `w21/asset-link`. **AC:** every intake route that shows a form writes one
+  `{ type: 'asset', id }` link per asset answered, through one shared function; an asset answer
+  is printed as the asset's name and tag everywhere, never an id; the picker names each device
+  (no "undefined"); engines tests for the link, the reader, a missing id and a duplicate; a smoke
+  guard on picker labels; click paths from the portal form to the ticket's Linked items to the
+  unit's "Work about this record", hardware and software; gates in files. **Not merged before he
+  has seen the walkthrough.** Out of scope, put to him as questions on the walkthrough: which
+  assets the picker offers (lost units; licenses for license fields); an agent adding or
+  removing an asset on a ticket; raising a ticket from an asset card; fulfilment assigning a
+  unit or a seat; the approval under Linked items; search by linked asset; a customer form that
+  asks for a device (waits on round six).
 - [ ] W21.6 — **Hardware is retired, not deleted; imported facts are locked** *(his `A3` and `A2`
   notes)* — **AC:** a unit that has ever been assigned, linked or ticketed cannot be deleted; it
   is retired with a date, a reason and who did it, leaves the everyday lists, and stays findable
