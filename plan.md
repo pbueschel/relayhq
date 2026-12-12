@@ -1342,6 +1342,58 @@ sequence stands — no E18 build item starts before his UI/UX evaluation; nothin
   redesigned" (Constraints, above), signature gradients as a token role (`src/ds/tokens.js`), the
   entity color map (Rule 0), the record card.
 
+### E21 — After round four: the merge, the menus, and a second pass on Assets (2026-12-12)
+
+Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md` of that day).
+
+- [ ] W21.1 — **Integrate and push what is approved** — one Opus integrator. **AC:**
+  `w17/integrate` cut from `main`; merged in this order: `design/after`, `w17/portal-home`
+  (wrap `532d6aa`), `w17/crud` (W17.10.16's wrap), `w17/dark-theme` (`7baf063`),
+  `docs/mc-audit`, `docs/msp-research`; saved demo data from before the merge cannot break the
+  app (schema bump or reset, his `D40`); the two explainer hints on the portal card removed;
+  `Landing.jsx` untouched; all seven gates run alone on the merged tree, each with its output
+  and exit code in a file, including the full click-path replay with no sleep or display-off;
+  paths broken by an approved change are repointed, each listed; `public/shots/` regenerated;
+  then `main` fast-forwarded and pushed only after the lead has read the files.
+- [ ] W21.2 — **The two left-side menus, finished on the merged tree** *(his `N1`, approved)* —
+  fresh agent after W21.1. **AC:** W17.10.11's change reapplied on top of `main` as merged (not
+  a merge of `3b2b1b5`'s click-path maps: the maps are rewritten again from the merged ones);
+  every map replays; W17.10.11's AC holds; before and after pictures retaken.
+- [ ] W21.3 — **`N2` asked again, with the screens** — **AC:** on its own branch from W21.2, the
+  recommendation built (each entry under "Cards and fields" named for its cards, so Business
+  Rules and Automations no longer appear twice; the people page titled "People"); one before and
+  one after picture of the Configuration menu with the two duplicates marked, and one pair for
+  the page title; goes on the next questions page. Not merged before his answer.
+- [ ] W21.4 — **Preview a portal's look before saving** *(his `U1` note)* — **AC:** on the portal
+  card, a Preview control shows the portal's home page with the unsaved name, headline, picture
+  and logo, in place, without saving; closing it returns to the card with the draft intact.
+- [ ] W21.5 — **The journey: a request tied to the hardware or software it is about** *(his `A1`
+  note: "I'd like to see an artifact created that walks me through the end user journey for how
+  this is done")* — **AC:** a private walkthrough page, built from the merged product with real
+  screenshots: an employee asks for hardware, for software, and reports a fault on a device they
+  hold; each step shows the screen and names the record written and what links to what (request,
+  approval, the unit or license, the person); where a link is missing or only implied, the page
+  says so. Facts from the code, cited in a note at the end. Held like the others.
+- [ ] W21.6 — **Hardware is retired, not deleted; imported facts are locked** *(his `A3` and `A2`
+  notes)* — **AC:** a unit that has ever been assigned, linked or ticketed cannot be deleted; it
+  is retired with a date, a reason and who did it, leaves the everyday lists, and stays findable
+  under a Retired filter with its whole history; delete remains for a unit nothing has ever
+  pointed at. A serial number or purchase price that arrived by import shows a lock and its
+  source and cannot be edited on the card.
+- [ ] W21.7 — **Bulk import of hardware** *(his `A1` note)* — **AC:** a CSV import on Assets on
+  the pattern of the people import (preview, row errors in words, nothing written until
+  confirmed), stamping each imported field with its source for W21.6. **Open:** his sentence "We
+  may need to work out an import from" stops; ask what from (an invoice, a device-management
+  tool, a vendor portal).
+- [ ] W21.8 — **Documents on assets and agreements** *(his `A1` note: invoices, agreements,
+  contracts)* — **Design first:** where the files live in a browser-only build (the picture
+  upload's size-capped approach does not stretch to PDFs), what is shown (name, type, who, when),
+  and what the deployable version changes. One question for him on the next page.
+- [ ] W21.9 — **Consumables** *(his `A1` note: mice, keyboards, headphones, monitors without
+  serial numbers or asset tags)* — **Design first:** counted stock per location rather than
+  units, issued to a person or a request, with a reorder level. One question for him on the next
+  page (whether an issued item is recorded against the person).
+
 ### E20 — Multi-company, managed service provider, consultancy: settle the model (reopened 2026-12-12)
 
 Phil, 2026-12-12, after round five: the client-specific items "are going to lead into

@@ -550,3 +550,41 @@ request in one line, `P4` catalog text is editable. No notes; `changes` empty. `
 (`f1afa96`) is cleared to merge. The two calls the lead did not list as items (request-form rows
 in a topic card keep their approval and queue chips; a service category's text is edited in a
 dialog, not a card) stand as built unless he says otherwise.
+
+## 2026-12-12 — Round four answered (13 of 13): everything approved but one question; Assets gets a second pass
+
+Read from the round-four page's store (slug `a3ae867a-…`) at 11:42 CST; `changes` empty. Twelve
+approved, `N2` to change.
+
+- **Approved as shown:** `U2` New portal, `U3` the refused upload, `N1` each area gets its own
+  left-side menu, `A4` the Models tab, `A5` tickets and people stay without a delete, `T1` the
+  dark theme ("This looks great"), `T2`, `T3`.
+- **`N2` (two names to settle) was a badly made question, not a rejected idea.** Phil: "This
+  question needs to be corrected, I'm not seeing the correct corresponding screen to show the
+  change." The page showed only the menu as it is, with nothing marked and no picture of the
+  recommendation. **So:** the recommendation is built on its own branch and asked again with a
+  before and an after of the menu.
+- **`U1` approved, with an addition:** "We should have a preview page option so that the admin
+  can see what this looks like before saving." A follow-up item; the upload merges as built.
+- **`A1` approved, and it opens a second pass on Assets.** Phil: "We need a bulk import option
+  for hardware, and we need the ability to attach documents for things like invoices,
+  agreements, and contracts. We also need a consumables option for things like mice, keyboards,
+  and headphones, and monitors that don't require serial numbers or asset tags. We may need to
+  work out an import from [the sentence stops there] We need to figure out a way for Service
+  Requests to be tied to Software and Hardware Assets where applicable. I know that we have them
+  generally, but I'd like to see an artifact created that walks me through the end user journey
+  for how this is done."
+- **`A2` approved, with a rule:** "I don't think we should be able to edit the serial number or
+  purchase price if imported from a csv/invoice." A field that arrived by import is locked and
+  says where it came from, as a directory-owned field on a person already does.
+- **`A3` approved, with a rule:** "We need to keep track of deallocated hardware to show
+  hardware that has been removed from inventory/systems. This matters for audit trail purposes
+  when tracking things like servers." **The lead's reading:** hardware that has ever been in use
+  is retired, not deleted — kept, dated, with who and why, out of the everyday lists; delete
+  remains only for a unit entered by mistake that nothing has ever pointed at.
+- **The merge is unblocked.** Rounds three, four and five are answered. Order chosen by the lead:
+  first `design/after`, `w17/portal-home`, `w17/crud` and `w17/dark-theme` together, gated and
+  pushed; then `w17/admin-nav` reapplied on top of that tree by a fresh agent, because it and
+  `w17/crud` both rewrote the same click-path maps and merging two rewrites of one JSON file is
+  worse than redoing the mechanical one. **Rejected:** one merge of all five — one fewer
+  50-minute replay, but a failure could not be attributed.
