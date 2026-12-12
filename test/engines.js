@@ -967,6 +967,57 @@ const T0 = '2026-08-16T09:00:00.000Z';
   ok('records as the "New …" cards write them, and the five draft cards, render on every Assets page and card', bare.length === 0, bare.slice(0, 4));
 }
 
+/* ================================================================== *
+ * time entries (W17.10.12.2) — every total that counted an entry is
+ * right after it is edited and after it is deleted: the ticket's Time
+ * line, the Time desk's company row, and the agreement's hours drawn
+ * this month. The edit is the card's own write (applyTimeEdit); the
+ * delete is the helper's (planDelete). Runs after the delete table,
+ * which gives the views the browser globals they import under.
+ * ================================================================== */
+
+{
+  const { buildSeed } = await import('../src/store/seed/index.js');
+  const { planDelete } = await import('../src/lib/deleteRecord.js');
+  const { NOW } = await import('../src/store/store.js');
+  const W = await import('../src/views/Workspace.jsx');
+  const seed = buildSeed();
+  const TICKET = 'tkt-4809';
+  const ticket = seed.tickets.find(t => t.id === TICKET);
+  const [first, second] = W.entriesFor(seed, TICKET);
+  const line = (s) => W.timeTotals(W.entriesFor(s, TICKET));
+  const desk = (s) => W.timeTotals(W.companyEntries(s, ticket.orgId).entries);
+  const drawn = (s) => W.coverageFor(s, ticket.orgId, NOW).used;
+  const before = { line: line(seed), desk: desk(seed), drawn: drawn(seed) };
+  ok('time: the seed ticket has two chargeable entries this month (the fixture this block assumes)',
+    !!first && !!second && first.billable && second.billable && before.line.logged === first.minutes + second.minutes
+    && first.at.slice(0, 7) === NOW.toISOString().slice(0, 7), JSON.stringify(before.line));
+
+  /* Edit: 90m chargeable → 60m not chargeable. */
+  const edited = W.applyTimeEdit(seed, first.id, { minutes: 60, note: 'Rebuilt the export (shorter)', billable: false, reason: '' },
+    { at: '2026-08-16T09:30:00', byId: 'usr-test', actId: 'act-test', who: 'Test', changes: ['1h 30m → 1h', 'now not chargeable'] });
+  const e1 = edited.timeEntries.find(e => e.id === first.id);
+  ok('time edit: the entry carries the new duration, note and flag', e1.minutes === 60 && e1.note === 'Rebuilt the export (shorter)' && e1.billable === false);
+  ok('time edit: one activity line names what changed', edited.activity.length === seed.activity.length + 1
+    && /changed a time entry: 1h 30m → 1h · now not chargeable/.test(edited.activity.at(-1).detail));
+  const afterEdit = { line: line(edited), desk: desk(edited), drawn: drawn(edited) };
+  ok('time edit: the ticket\'s Time line', afterEdit.line.logged === before.line.logged - first.minutes + 60
+    && afterEdit.line.chargeable === before.line.chargeable - first.minutes && afterEdit.line.count === 2, JSON.stringify(afterEdit.line));
+  ok('time edit: the Time desk\'s company row', afterEdit.desk.logged === before.desk.logged - first.minutes + 60
+    && afterEdit.desk.chargeable === before.desk.chargeable - first.minutes, JSON.stringify(afterEdit.desk));
+  ok('time edit: the agreement\'s hours drawn this month', afterEdit.drawn === before.drawn - first.minutes, `${before.drawn} → ${afterEdit.drawn}`);
+
+  /* Delete the other one. */
+  const gone = planDelete(edited, 'timeentry', second.id);
+  ok('time delete: the helper removes only that entry', !gone.summary.refused && !gone.state.timeEntries.some(e => e.id === second.id)
+    && gone.state.timeEntries.length === edited.timeEntries.length - 1);
+  const afterDelete = { line: line(gone.state), desk: desk(gone.state), drawn: drawn(gone.state) };
+  ok('time delete: the ticket\'s Time line', afterDelete.line.count === 1 && afterDelete.line.logged === 60 && afterDelete.line.chargeable === 0, JSON.stringify(afterDelete.line));
+  ok('time delete: the Time desk\'s company row', afterDelete.desk.logged === afterEdit.desk.logged - second.minutes
+    && afterDelete.desk.chargeable === afterEdit.desk.chargeable - second.minutes, JSON.stringify(afterDelete.desk));
+  ok('time delete: the agreement\'s hours drawn this month', afterDelete.drawn === afterEdit.drawn - second.minutes, `${afterEdit.drawn} → ${afterDelete.drawn}`);
+}
+
 /* ================================================================== */
 
 if (failures.length) {

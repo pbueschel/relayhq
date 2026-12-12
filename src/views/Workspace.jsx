@@ -380,7 +380,7 @@ function parseDuration(text) {
  * ==================================================================== */
 
 /** Every entry booked against one ticket, oldest first. */
-function entriesFor(data, ticketId) {
+export function entriesFor(data, ticketId) {
   return (data.timeEntries || [])
     .filter(e => e.ticketId === ticketId)
     .sort((a, b) => (parseDate(a.at)?.getTime() || 0) - (parseDate(b.at)?.getTime() || 0));
@@ -440,8 +440,46 @@ function billableDefault(data, ticket, at) {
   };
 }
 
+/**
+ * Edit one time entry (W17.10.12.2): its duration, note and chargeable flag,
+ * and the activity line that says who changed what — one new state, so the
+ * entry and its line land together. A changed flag keeps the reason given; an
+ * unchanged one keeps the reason it had. Pure, so test/engines.js runs it.
+ */
+export function applyTimeEdit(state, entryId, { minutes, note, billable, reason }, { at, byId, actId, who, changes }) {
+  const entry = (state.timeEntries || []).find(e => e.id === entryId);
+  if (!entry) return state;
+  const ticket = (state.tickets || []).find(x => x.id === entry.ticketId) || null;
+  const flipped = !!billable !== !!entry.billable;
+  return {
+    ...state,
+    timeEntries: state.timeEntries.map(e => (e.id === entryId ? {
+      ...e,
+      minutes,
+      note,
+      billable: !!billable,
+      billableReason: flipped ? (reason || null) : (e.billableReason || null),
+      editedAt: at,
+      editedById: byId,
+    } : e)),
+    activity: [...(state.activity || []), {
+      id: actId, at, actorId: byId, verb: 'updated',
+      targetType: 'ticket', targetId: entry.ticketId,
+      targetLabel: joinDots([ticket?.key, ticket?.title]),
+      detail: `${who} changed a time entry: ${(changes || []).join(' · ')}${reason ? ` · reason: ${reason}` : ''}`,
+    }],
+  };
+}
+
+/** A company's tickets and every entry booked against them — the Time desk's row. */
+export function companyEntries(data, orgId) {
+  const tickets = (data.tickets || []).filter(x => x.orgId === orgId);
+  const ids = new Set(tickets.map(x => x.id));
+  return { tickets, entries: (data.timeEntries || []).filter(e => ids.has(e.ticketId)) };
+}
+
 /** Totals over a set of entries: what was logged and what is chargeable. */
-function timeTotals(entries) {
+export function timeTotals(entries) {
   const logged = entries.reduce((n, e) => n + (Number(e.minutes) || 0), 0);
   const chargeable = entries.filter(e => e.billable).reduce((n, e) => n + (Number(e.minutes) || 0), 0);
   return { count: entries.length, logged, chargeable, free: logged - chargeable };
@@ -458,7 +496,7 @@ function monthKey(at) {
  * `null` when no agreement includes any hours, because "unlimited" and "none"
  * are different claims and neither is an allowance.
  */
-function coverageFor(data, orgId, now) {
+export function coverageFor(data, orgId, now) {
   const contract = contractInForce(data, orgId, now);
   const included = Number(contract?.includedHoursPerMonth) || 0;
   if (!contract || !included) return { contract, included: 0, used: 0, left: 0, unlimited: false };
@@ -1501,9 +1539,7 @@ function TimeDesk({ rows, data, companies, now, multiCompany }) {
   const all = data.timeEntries || [];
 
   const table = useMemo(() => companies.map((org) => {
-    const tickets = (data.tickets || []).filter(x => x.orgId === org.id);
-    const ids = new Set(tickets.map(x => x.id));
-    const entries = all.filter(e => ids.has(e.ticketId));
+    const { tickets, entries } = companyEntries(data, org.id);
     const access = accessFor(data, org.id, 'ticket');
     return {
       org, tickets, entries, access,
@@ -2670,8 +2706,12 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
   const [who, setWho] = useState(meId);
   const [when, setWhen] = useState(() => localStamp(new Date(nowISO())));
   const [billable, setBillable] = useState(null);
+  /* W17.10.12.2: one entry at a time is edited (a draft of its duration, note
+   * and chargeable flag) or is being deleted (a two-step confirm on its row). */
   const [editing, setEditing] = useState(null);
+  const [draft, setDraft] = useState(null);
   const [reason, setReason] = useState('');
+  const [deleting, setDeleting] = useState(null);
 
   const mins = parseDuration(dur);
   const at = `${when}:00`;
@@ -2716,25 +2756,49 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
     return !!d && (now.getTime() - d.getTime()) > 7 * 86400000;
   };
 
-  const flip = (entry) => {
-    const next = !entry.billable;
-    if (needsReason(entry) && !reason.trim()) return;
-    patchIn('timeEntries', entry.id, {
-      billable: next,
-      billableReason: reason.trim() || null,
-    });
-    addTo('activity', {
-      id: uid('act'),
-      at: nowISO(),
-      actorId: meId,
-      verb: 'updated',
-      targetType: 'ticket',
-      targetId: ticket.id,
-      targetLabel: joinDots([ticket.key, ticket.title]),
-      detail: `${personName(data, meId) || 'Someone'} marked ${fmtMins(entry.minutes)} ${next ? 'chargeable' : 'not chargeable'}${reason.trim() ? ` · reason: ${reason.trim()}` : ''}`,
-    });
-    setEditing(null);
+  const startEdit = (entry) => {
+    setDeleting(null);
     setReason('');
+    if (editing === entry.id) { setEditing(null); setDraft(null); return; }
+    setEditing(entry.id);
+    setDraft({ dur: fmtMins(entry.minutes), note: entry.note || '', billable: !!entry.billable });
+  };
+  const stopEdit = () => { setEditing(null); setDraft(null); setReason(''); };
+
+  /* What the draft would change, and the one sentence that refuses it. */
+  const draftOf = (entry) => {
+    const minutes = parseDuration(draft?.dur);
+    const text = String(draft?.note || '').trim();
+    const changes = [];
+    if (minutes && minutes !== entry.minutes) changes.push(`${fmtMins(entry.minutes)} → ${fmtMins(minutes)}`);
+    if (text && text !== String(entry.note || '').trim()) changes.push('note edited');
+    if (!!draft?.billable !== !!entry.billable) changes.push(draft.billable ? 'now chargeable' : 'now not chargeable');
+    const problem = !minutes ? 'Enter a duration such as 45m or 1h 30m.'
+      : !text ? 'A note is required.'
+        : (needsReason(entry) && changes.length && !reason.trim()) ? 'A reason is required.' : null;
+    return { minutes, text, changes, problem };
+  };
+
+  /* The entry and its activity line are one write. */
+  const saveEdit = (entry) => {
+    const d = draftOf(entry);
+    if (d.problem || !d.changes.length) return;
+    update(s => applyTimeEdit(s, entry.id, { minutes: d.minutes, note: d.text, billable: !!draft.billable, reason: reason.trim() }, {
+      at: nowISO(), byId: meId, actId: uid('act'), who: personName(data, meId) || 'Someone', changes: d.changes,
+    }));
+    stopEdit();
+  };
+
+  /* A time entry belongs to nothing else, so the helper only removes it; the line stays in activity. */
+  const removeEntry = (entry) => {
+    deleteRecord('timeentry', entry.id);
+    addTo('activity', {
+      id: uid('act'), at: nowISO(), actorId: meId, verb: 'deleted',
+      targetType: 'ticket', targetId: ticket.id,
+      targetLabel: joinDots([ticket.key, ticket.title]),
+      detail: `${personName(data, meId) || 'Someone'} deleted a time entry: ${fmtMins(entry.minutes)} · ${entry.note || 'no note'}`,
+    });
+    setDeleting(null);
   };
 
   return (
@@ -2761,61 +2825,92 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
         </p>
       ) : (
         <div className={DENSITY.rowGap}>
-          {entries.map(entry => (
-            <div key={entry.id}>
-              <TimeEntryRow
-                entry={entry}
-                data={data}
-                action={canWrite ? (
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    onClick={() => { setEditing(editing === entry.id ? null : entry.id); setReason(''); }}
-                  >
-                    Change chargeable
-                  </Button>
-                ) : null}
-              />
-              {editing === entry.id && (
-                <div className={cx('mt-1.5 ml-4 p-3 rounded-xl border space-y-2', t.bgSubtle, t.borderLight)}>
-                  <p className={cx('text-xs', t.text)}>
-                    {`Mark this ${fmtMins(entry.minutes)} ${entry.billable ? 'not chargeable' : 'chargeable'}.`}
-                  </p>
-                  {needsReason(entry) && (
-                    <Field
-                      label="Reason"
-                      required
-                      hint={entry.personId !== meId
-                        ? `${personName(data, entry.personId) || 'Someone else'} logged this, so the change needs a reason.`
-                        : 'This entry is more than seven days old, so the change needs a reason.'}
-                    >
-                      <Input
-                        accent="rose"
-                        value={reason}
-                        onChange={(e) => setReason(e.target.value)}
-                        placeholder="Why is this changing?"
-                      />
-                    </Field>
+          {entries.map(entry => {
+            const named = entry.note || fmtMins(entry.minutes);
+            const d = editing === entry.id && draft ? draftOf(entry) : null;
+            return (
+              <div key={entry.id}>
+                <TimeEntryRow
+                  entry={entry}
+                  data={data}
+                  action={!canWrite ? null : deleting === entry.id ? (
+                    /* A small two-step confirm on the row — the typed confirmation is for whole records. */
+                    <span className="flex items-center gap-1.5" role="group" aria-label="Confirm delete">
+                      <span className={cx('text-xs', t.text)}>{`Delete ${fmtMins(entry.minutes)}?`}</span>
+                      <Button variant="outline" size="xs" onClick={() => setDeleting(null)}>Keep</Button>
+                      <Button variant="solid" accent="red" size="xs" icon={Trash2} onClick={() => removeEntry(entry)}>Delete entry</Button>
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-0.5">
+                      <Button variant="ghost" size="xs" icon={PencilLine} aria-label={`Edit time entry: ${named}`} title="Edit this entry"
+                        aria-pressed={editing === entry.id} onClick={() => startEdit(entry)}>
+                        Edit
+                      </Button>
+                      <Button variant="ghost" size="xs" icon={Trash2} aria-label={`Delete time entry: ${named}`} title="Delete this entry"
+                        onClick={() => { stopEdit(); setDeleting(entry.id); }}>
+                        Delete
+                      </Button>
+                    </span>
                   )}
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="solid"
-                      accent="rose"
-                      size="sm"
-                      disabled={needsReason(entry) && !reason.trim()}
-                      onClick={() => flip(entry)}
-                    >
-                      {entry.billable ? 'Mark not chargeable' : 'Mark chargeable'}
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => { setEditing(null); setReason(''); }}>Cancel</Button>
+                />
+                {d && (
+                  <div className={cx('mt-1.5 ml-4 p-3 rounded-xl border space-y-2', t.bgSubtle, t.borderLight)}>
+                    <div className="flex flex-wrap items-end gap-2">
+                      <Field label="Duration" className="w-28">
+                        <Input accent="rose" aria-label="Duration" className="font-mono" value={draft.dur} autoFocus
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) => setDraft(x => ({ ...x, dur: e.target.value }))} />
+                      </Field>
+                      <Field label="Note" className="flex-1 min-w-[12rem]" required>
+                        <Input accent="rose" aria-label="Note" value={draft.note}
+                          onChange={(e) => setDraft(x => ({ ...x, note: e.target.value }))} />
+                      </Field>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={cx('text-xs font-medium', t.textMuted)}>Chargeable</span>
+                      <Button variant={draft.billable ? 'solid' : 'outline'} accent={draft.billable ? 'emerald' : 'gray'} size="xs" icon={Coins}
+                        aria-label="Entry chargeable: Yes" aria-pressed={draft.billable}
+                        onClick={() => setDraft(x => ({ ...x, billable: true }))}>
+                        Yes
+                      </Button>
+                      <Button variant={!draft.billable ? 'solid' : 'outline'} accent={!draft.billable ? 'slate' : 'gray'} size="xs" icon={Ban}
+                        aria-label="Entry chargeable: No" aria-pressed={!draft.billable}
+                        onClick={() => setDraft(x => ({ ...x, billable: false }))}>
+                        No
+                      </Button>
+                    </div>
+                    {needsReason(entry) && (
+                      <Field
+                        label="Reason"
+                        required
+                        hint={entry.personId !== meId
+                          ? `${personName(data, entry.personId) || 'Someone else'} logged this, so a change needs a reason.`
+                          : 'This entry is more than seven days old, so a change needs a reason.'}
+                      >
+                        <Input
+                          accent="rose"
+                          aria-label="Reason"
+                          value={reason}
+                          onChange={(e) => setReason(e.target.value)}
+                          placeholder="Why is this changing?"
+                        />
+                      </Field>
+                    )}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Button variant="solid" accent="rose" size="sm" disabled={!!d.problem || !d.changes.length} onClick={() => saveEdit(entry)}>
+                        Save entry
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={stopEdit}>Cancel</Button>
+                      {d.problem && <span role="alert" className={cx('text-xs', t.textSecondary)}>{d.problem}</span>}
+                    </div>
+                    {entry.billableReason && (
+                      <p className={cx('text-[11px]', t.textMuted)}>{`Last reason given: ${entry.billableReason}`}</p>
+                    )}
                   </div>
-                  {entry.billableReason && (
-                    <p className={cx('text-[11px]', t.textMuted)}>{`Last reason given: ${entry.billableReason}`}</p>
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -3500,7 +3595,7 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
       icon={Inbox}
       title={ticket.title}
       titleEditor={canWork && editingTitle ? (
-        <CommitInput label="Title" hideLabel required autoFocus accent="rose" value={ticket.title}
+        <CommitInput label="Title" hideLabel required autoFocus selectOnFocus accent="rose" value={ticket.title}
           onRefuse={(why) => { titleRefused.current = !!why; }}
           onCommit={(v) => { editText('title', v); setEditingTitle(false); }} />
       ) : null}

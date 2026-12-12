@@ -484,7 +484,7 @@ function numberOrNull(v) {
  * says so in words and keeps what was typed; the record keeps its old value.
  * `multiline` is a text area: Enter makes a new line and ⌘↵ saves.
  */
-export function CommitInput({ label, value, onCommit, onRefuse, accent, type = 'text', required, hint, placeholder, validate, min, multiline, rows = 4, autoFocus, hideLabel, className }) {
+export function CommitInput({ label, value, onCommit, onRefuse, accent, type = 'text', required, hint, placeholder, validate, min, multiline, rows = 4, autoFocus, selectOnFocus, hideLabel, className }) {
   const shown = value == null ? '' : String(value);
   const [text, setText] = useState(shown);
   const [error, setErrorState] = useState(null);
@@ -512,6 +512,7 @@ export function CommitInput({ label, value, onCommit, onRefuse, accent, type = '
           onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') e.currentTarget.blur(); }} />
       ) : (
         <Input accent={accent} aria-label={label} type={type} value={text} placeholder={placeholder} min={min} autoFocus={autoFocus}
+          onFocus={selectOnFocus ? (e) => e.target.select() : undefined}
           onChange={(e) => setText(e.target.value)} onBlur={commit}
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
       )}

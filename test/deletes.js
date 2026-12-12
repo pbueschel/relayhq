@@ -86,6 +86,15 @@ export const TABLE = [
     } },
   { kind: 'assetmodel',      collection: 'assetModels', pick: (m, s) => (s.assets || []).some(a => a.modelId === m.id), label: 'assetmodel (in use)', refuse: true },
   { kind: 'assetmodel',      collection: 'assetModels', pick: (m, s) => !(s.assets || []).some(a => a.modelId === m.id), label: 'assetmodel (unused)' },
+  /* W17.10.12.2: a time entry belongs to nothing else; only it goes, and its ticket's other entries stay. */
+  { kind: 'timeentry',       collection: 'timeEntries',
+    check: (seed, next, rec) => {
+      const out = [];
+      const others = seed.timeEntries.filter(e => e.id !== rec.id).map(e => e.id);
+      if (others.some(id => !next.timeEntries.some(e => e.id === id))) out.push('another entry went with it');
+      if (!next.tickets.some(t => t.id === rec.ticketId)) out.push('its ticket went with it');
+      return out;
+    } },
 ];
 
 function treeIds(nodes, out = []) {
