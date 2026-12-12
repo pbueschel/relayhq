@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import {
   useTheme, cx, ICON, DENSITY, ENTITIES, entityHue,
-  Button, IconButton, Chip, ChipGroup, StatusPill, EntityTag, Avatar, statusMeta,
+  Button, IconButton, Chip, ChipGroup, StatusPill, EntityTag, Avatar,
   EmptyState, Card, GroupLabel, ListRow, Banner, Divider,
   Field, Input, Textarea, Select, Checkbox, TileGroup,
   Modal, ConfirmDelete, Menu, MenuItem, MenuLabel,
@@ -571,11 +571,7 @@ function AtomRow({ atom, reuse, owner, ownerPerson }) {
             {(atom.views || 0).toLocaleString()} views{pct != null ? ` · ${pct}%` : ''}
           </span>
           <Chip accent="indigo" icon={Clock}>{atom.minutes || 0} min</Chip>
-          {/* D21: Published is the normal state and says nothing; any other
-              status is plain text. */}
-          {atom.status !== 'published' && (
-            <span className={cx('text-xs whitespace-nowrap', t.textSecondary)}>{statusMeta(atom.status).label}</span>
-          )}
+          <StatusPill status={atom.status} />
           <Avatar name={owner} size="sm" />
           {/* A leaver who still owns the atom says so on the row (W17.2). */}
           <PersonStatusMark person={ownerPerson} />
