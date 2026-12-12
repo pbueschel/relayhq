@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useLayoutEffect, useRef, createContext, useContext } from 'react';
+import { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft, ArrowRight, ChevronDown, ChevronLeft, ChevronRight, BookOpen, Layers,
@@ -991,13 +991,6 @@ const MOTION = { exitMs: 160 };
  * overlay begins at `top-10` so it covers the portal and never the strip. That
  * is what keeps the way back to the app reachable while a card is open. */
 const STRIP = { height: 'h-10', below: 'top-10' };
-
-/* Whether the portal on screen serves external customers. D32 (extended): an
- * EMPLOYEE portal's list rows carry no price, lead time, approval or turnaround
- * — the request form says what applies once the options are chosen — while a
- * customer portal keeps its prices. Cards render through a portal, and context
- * follows them there. */
-const PortalExternal = createContext(false);
 
 export default function Portal({ route }) {
   const { t, dark, toggle } = useTheme();
@@ -2095,8 +2088,9 @@ export default function Portal({ route }) {
     ? {
       title: soleCategory.name,
       rows: svcItems.filter(i => i.categoryId === soleCategory.id).map(i => ({
+        /* D32 (extended): no price on a door row, in either portal — the
+           service's own card names it before the form. */
         id: i.id, name: i.name, icon: serviceGlyph(i.icon), hue: entityHue('item'),
-        note: fmtMoney(i.price) || 'No charge',
         onOpen: () => openService(i.id),
       })),
     }
@@ -2172,7 +2166,6 @@ export default function Portal({ route }) {
     : null;
 
   return (
-    <PortalExternal.Provider value={external}>
     <div className={cx('h-screen flex flex-col overflow-hidden', t.bg, t.text)}>
       <PreviewStrip
         form={form}
@@ -2474,7 +2467,6 @@ export default function Portal({ route }) {
           onClose={closeCard} returnFocusTo={scroller} />
       ))}
     </div>
-    </PortalExternal.Provider>
   );
 }
 
@@ -3531,7 +3523,6 @@ function OptionFact({ icon: Glyph, children, className }) {
  */
 function NodeOptionRow({ node, stats: statsFor, onPick }) {
   const stats = statsFor(node);
-  const external = useContext(PortalExternal);
   return (
     <OptionRow
       icon={nodeIcon(node)}
@@ -3551,8 +3542,8 @@ function NodeOptionRow({ node, stats: statsFor, onPick }) {
         )}
         {stats.help > 0 && <OptionFact icon={BookOpen}>{plural(stats.help, 'answer', 'answers')}</OptionFact>}
         {stats.intakes > 0 && <OptionFact icon={FileQuestion}>{plural(stats.intakes, 'form', 'forms')}</OptionFact>}
-        {/* D32 (extended): no turnaround on an employee's rows — it fluctuates. */}
-        {external && node.fulfillment && <OptionFact icon={Clock}>{node.fulfillment}</OptionFact>}
+        {/* D32 (extended): no turnaround on a list row, in either portal — it
+            fluctuates, and nobody should be held to it. */}
       </>}
       onClick={() => onPick(node)}
     />
@@ -3600,41 +3591,19 @@ function LeafHelpBrowse({ node, nodes, stats, onPick }) {
 /**
  * ONE ORDERABLE SERVICE AS A ROW.
  *
- * Price, recurrence and delivery sit on the meta line; the named approval and
- * the Popular flag are trailing chips. Every fact the card carried is still
- * here — a person choosing between two laptops still sees what each costs and
- * when it turns up, without opening either.
+ * The name and what it is, nothing more. D32 (extended), in both portals: a
+ * list row carries no price, lead time, approval or turnaround — the cost is
+ * not known until the options on the request form are chosen, and nobody
+ * should be held to a turnaround. The service's own card (LeafServiceItem)
+ * names the cost, the delivery and the approval before the form.
  */
-function ServiceItemOptionRow({ item, policy, onPick }) {
-  const { t, a } = useTheme();
-  const external = useContext(PortalExternal);
-  const c = a(entityHue('item'));
-  const price = fmtMoney(item.price) || 'No charge';
-  const recurring = fmtRecurring(item);
-  const delivery = fmtDelivery(item.deliveryDays);
-
+function ServiceItemOptionRow({ item, onPick }) {
   return (
     <OptionRow
       icon={serviceGlyph(item.icon)}
       hue={entityHue('item')}
       name={item.name}
       secondary={item.shortDescription}
-      /* D32 (extended): an employee's list shows no price, lead time or
-         approval — the form says what applies once the options are chosen. */
-      meta={external ? <>
-        <OptionFact icon={DollarSign} className={cx('font-semibold', c.fg)}>{price}</OptionFact>
-        {recurring && <OptionFact>then {recurring}</OptionFact>}
-        {delivery && <OptionFact icon={Truck}>{delivery}</OptionFact>}
-      </> : null}
-      /* D32: no "Popular" pill. The approval the order runs into is a fact the
-         requester uses — named BEFORE the form — so it stays, as plain text. */
-      trailing={external && item.approvalPolicyId ? (
-        <span className={cx('flex items-center gap-1.5 text-xs', t.textSecondary)}
-          title={policy ? `Approval required — ${policy.name}` : 'Approval required'}>
-          <Stamp size={ICON.xs} className="flex-shrink-0" />
-          {policy?.name || 'Approval required'}
-        </span>
-      ) : null}
       onClick={() => onPick(item.id)}
     />
   );
@@ -3655,12 +3624,7 @@ function LeafServiceItems({ category, items, policies, onPick }) {
         ) : (
           <div className={OPTION_STACK}>
             {items.map(item => (
-              <ServiceItemOptionRow
-                key={item.id}
-                item={item}
-                policy={policies.find(p => p.id === item.approvalPolicyId) || null}
-                onPick={onPick}
-              />
+              <ServiceItemOptionRow key={item.id} item={item} onPick={onPick} />
             ))}
           </div>
         )}
@@ -3986,7 +3950,6 @@ function LeafFooter({ frame, onClose, primary, resolve, onRequests }) {
 
 function LeafHelpItem({ item, trailText, atoms, forms, general, queueOf, policies, emphasise, onAtom, onIntake }) {
   const { t } = useTheme();
-  const external = useContext(PortalExternal);
 
   return (
     <div className="space-y-7">
@@ -3995,12 +3958,8 @@ function LeafHelpItem({ item, trailText, atoms, forms, general, queueOf, policie
         {item.description && (
           <p className={cx('text-[15px] leading-relaxed', t.textSecondary)}>{item.description}</p>
         )}
-        {/* D32: no "Most requested" pill; the turnaround is a fact, as plain text. */}
-        {external && item.fulfillment && (
-          <p className={cx('mt-3 flex items-center gap-1.5 text-xs', t.textSecondary)}>
-            <Clock size={ICON.xs} className="flex-shrink-0" />{item.fulfillment}
-          </p>
-        )}
+        {/* D32: no "Most requested" pill. D32 (extended): no turnaround line
+            either, in either portal — it fluctuates. */}
       </div>
 
       {/* HELP FIRST. This ordering is the deflection mechanic: the answers are
