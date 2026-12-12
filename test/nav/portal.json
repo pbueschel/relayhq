@@ -336,25 +336,6 @@
           "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). The carousel is untouched."
         },
         {
-          "id": "portal.facet.guide-read-as-text",
-          "name": "Guide as a text list",
-          "kind": "facet",
-          "start": "#/portal",
-          "path": [
-            "Network & Security",
-            "Sign-in & passwords",
-            "Cannot sign in",
-            "Reset your Northwind password",
-            "Read as text"
-          ],
-          "clicks": 5,
-          "lands_in": "inline",
-          "expect_text": "Back to the screens",
-          "requires": [],
-          "probe": true,
-          "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee)."
-        },
-        {
           "id": "portal.action.answer-resolved",
           "name": "Resolve prompt — “Yes, all done”",
           "kind": "action",
@@ -907,7 +888,7 @@
           ],
           "clicks": 3,
           "lands_in": "card",
-          "expect_text": "Read as text",
+          "expect_text": "Check the box contents first",
           "requires": [],
           "probe": true,
           "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Three clicks (was four). Expected text CHANGED from “Did this resolve your issue?”: that is the help drill’s question, and under something about to be ordered “Yes” ended on “Glad that sorted it” with the order left behind. The footer here is Back and “Request this”. The eval confirms it.",

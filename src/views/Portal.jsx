@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect, useRef, createContext, useContext } from 
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft, ArrowRight, ChevronDown, ChevronLeft, ChevronRight, BookOpen, Layers,
-  Folder, Circle, Inbox, FileQuestion, CircleCheck, CircleAlert, AlignLeft,
+  Folder, Circle, Inbox, FileQuestion, CircleCheck, CircleAlert,
   Sparkles, GraduationCap, BookMarked, Clock, Stamp, Send, ThumbsUp, ThumbsDown, Info,
   Moon, Sun, Building2, Users, User, Route, Award, Paperclip,
   LayoutGrid, MessageSquare, ShieldCheck, Video, Search, X,
@@ -2364,6 +2364,7 @@ export default function Portal({ route }) {
                  buying guide had fixed a fault, and "Yes" ended on "Glad that
                  sorted it" with the order left behind. */
               resolve={frameAtom && !ordering ? {
+                helpful: frameAtom.helpfulYes || 0,
                 onYes: () => onArticleYes(frameAtom.id),
                 onNo: onArticleNo,
               } : null}
@@ -4028,7 +4029,11 @@ function LeafFooter({ frame, onBack, onClose, backLabel, primary, resolve, onReq
     return (
       <>
         <Button variant="outline" icon={ArrowLeft} onClick={onBack}>{backLabel}</Button>
-        <div className="flex items-center gap-3 min-w-0">
+        {/* D39 (changed): the helpful count, small and muted, beside the question. */}
+        {resolve.helpful > 0 && (
+          <span className={cx('text-xs', t.textMuted)}>{resolve.helpful.toLocaleString()} found this helpful</span>
+        )}
+        <div className="flex items-center gap-3 min-w-0 ml-auto">
           <span className={cx('text-sm font-medium truncate', t.text)}>Did this resolve your issue?</span>
           <Button variant="solid" accent={statusMeta('resolved').hue} icon={ThumbsUp} onClick={resolve.onYes}>
             Yes, all done
@@ -4342,26 +4347,12 @@ function ServiceFact({ icon: Glyph, hue, label, value, note }) {
  * it takes to read, when it was last touched, and how many people it worked for.
  */
 function LeafReading({ atom }) {
-  const { t } = useTheme();
   const guide = atom.format === 'guide';
 
-  return (
-    <div className="space-y-5">
-      <div>
-        <p className={cx('text-[15px] leading-relaxed', t.textSecondary)}>{atom.summary}</p>
-        {/* D31: read time, helpfulness and last update as one plain muted line. */}
-        <p className={cx('mt-2 text-xs', t.textMuted)}>
-          {joinParts([
-            atom.minutes ? `${atom.minutes} min read` : null,
-            atom.helpfulYes ? `${atom.helpfulYes.toLocaleString()} found this helpful` : null,
-            atom.updatedAt ? `Updated ${fmtWhen(atom.updatedAt)}` : null,
-          ])}
-        </p>
-      </div>
-
-      {guide ? <GuideBody atom={atom} /> : <ArticleBody atom={atom} />}
-    </div>
-  );
+  /* D39 (changed): no summary line under the header (the title says it), no
+   * read time or last-updated line; the helpful count sits in the footer
+   * beside "Did this resolve your issue?". The body starts with the content. */
+  return guide ? <GuideBody atom={atom} /> : <ArticleBody atom={atom} />;
 }
 
 function ArticleBody({ atom }) {
@@ -4403,79 +4394,13 @@ function ArticleBody({ atom }) {
  * simply never reads it.
  * ==================================================================== */
 
+/* D39 (changed): no "Read as text" — it is a slideshow, and the screens are the
+ * reading. Each screen's heading, caption and alt text are still announced by
+ * the viewer's live region for a screen reader. */
 function GuideBody({ atom }) {
-  const { t } = useTheme();
-  const [asText, setAsText] = useState(false);
-  const slides = atom.slides || [];
-
-  return (
-    <div className="space-y-4">
-      {/* D39: no separate "5 screens" label — the 3 / 5 counter on the frame says it. */}
-      <div className="flex items-center justify-end gap-3 flex-wrap">
-        {/* D30: a secondary control, so the neutral outline. */}
-        <Button
-          variant="outline"
-          size="sm"
-          icon={asText ? LayoutGrid : AlignLeft}
-          onClick={() => setAsText(v => !v)}
-        >
-          {asText ? 'Back to the screens' : 'Read as text'}
-        </Button>
-      </div>
-
-      {asText ? <GuideAsText atom={atom} /> : <CarouselViewer atom={atom} />}
-    </div>
-  );
+  return <CarouselViewer atom={atom} />;
 }
 
-function GuideAsText({ atom }) {
-  const { t } = useTheme();
-  return (
-    <div className={cx('rounded-2xl border p-5 sm:p-6', t.portalCard)}>
-      <ol className={cx('space-y-5', PROSE)}>
-        {(atom.slides || []).map((sl, i) => (
-          <li key={sl.id} className="flex gap-3">
-            <span className={cx('text-sm font-semibold tabular-nums pt-0.5 flex-shrink-0', t.textMuted)}>{i + 1}.</span>
-            <div className="min-w-0 flex-1">
-              {sl.heading && <p className={cx('text-sm font-semibold', t.text)}>{sl.heading}</p>}
-              {sl.type === 'image' && sl.url && (
-                <img src={sl.url} alt={sl.alt || ''} loading="lazy"
-                  className={cx('mt-2 rounded-xl border w-44 object-cover', t.borderLight)} />
-              )}
-              {sl.type === 'image' && sl.alt && (
-                <p className={cx('text-[11px] mt-1.5 italic', t.textMuted)}>Image: {sl.alt}</p>
-              )}
-              {sl.type === 'video' && (
-                <p className={cx('text-[11px] mt-1.5 flex items-center gap-1', t.textMuted)}>
-                  <Video size={ICON.xs} /> Video screen
-                </p>
-              )}
-              {sl.caption && (
-                <div className={cx('rhq-prose text-sm mt-1.5 leading-relaxed', t.textSecondary)}
-                  dangerouslySetInnerHTML={{ __html: sl.caption }} />
-              )}
-            </div>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
-
-/**
- * THE CAROUSEL. v1's shape, restored whole.
- *
- * A 16:9 media box, one screen at a time, with round chevrons at the edges, a
- * "3 / 5" counter, the caption underneath and dots below that. Either half of
- * the media is also a click target, which is the one Stories habit worth
- * keeping — it costs nothing and it is what a thumb reaches for.
- *
- * Moving is the reader's job in every mode: `step` is called from the arrows,
- * the dots, the half-clicks and the keyboard, and from nowhere else. There is
- * no effect in this component and no timer anywhere in this file.
- *
- * Stepping wraps, as v1 did, so neither arrow is ever a dead control.
- */
 export function CarouselViewer({ atom }) {
   const { t, a } = useTheme();
   const c = a(entityHue('guide'));
@@ -4514,9 +4439,10 @@ export function CarouselViewer({ atom }) {
         aria-label={`${atom.title} — screen ${at + 1} of ${slides.length}`}
         tabIndex={0}
         onKeyDown={onKeyDown}
-        /* D39: the frame is capped so the picture, its heading, caption and the
-           dots all fit the card without scrolling. */
-        className={cx('relative rounded-2xl overflow-hidden border-2 aspect-video max-h-60 w-full focus:outline-none',
+        /* D39: the frame takes the slide's own landscape shape (16:10, as the
+           placeholders and screenshots are) up to 26rem tall, so a picture fills
+           it with no gray bars, and the heading, caption and dots still fit. */
+        className={cx('relative mx-auto rounded-2xl overflow-hidden border-2 aspect-[16/10] w-full max-w-[41.6rem] focus:outline-none',
           t.bgSubtle, t.borderLight, c.ring)}
       >
         {slide.type === 'image' && slide.url && (

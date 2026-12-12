@@ -6,7 +6,7 @@
  * The seeds used to point every image slide at a third-party photo service, so
  * a guide about resetting a password showed palm trees and depended on someone
  * else's server. Each image slide now names a file under public/slides/, and
- * this script draws it: a plain placeholder "screen" in the app's neutral
+ * this script draws it: a plain landscape (16:10) placeholder "screen" in the app's neutral
  * stone tones carrying the step number and the slide's heading. It says it is a
  * placeholder, because it is one — a real screenshot replaces the file.
  *
@@ -41,21 +41,23 @@ function wrap(text, max) {
   return lines.slice(0, 4);
 }
 
-/** A 540 × 960 phone-shaped placeholder screen. */
+/** A 1280 × 800 (16:10) placeholder screen — landscape, so it fills the
+ *  slideshow frame's width instead of standing as a narrow column (D39). */
 function screen({ step, of, heading, guide }) {
-  const lines = wrap(heading || `Step ${step}`, 18);
-  const top = 430 - (lines.length - 1) * 26;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="540" height="960" viewBox="0 0 540 960" role="img" aria-label="${esc(`Placeholder for step ${step} of ${of}: ${heading}`)}">
-  <rect width="540" height="960" fill="${STONE[100]}"/>
-  <rect x="24" y="24" width="492" height="912" rx="28" fill="${STONE[50]}" stroke="${STONE[300]}" stroke-width="2"/>
-  <rect x="24" y="24" width="492" height="72" rx="28" fill="${STONE[200]}"/>
-  <rect x="24" y="68" width="492" height="28" fill="${STONE[200]}"/>
-  <circle cx="64" cy="60" r="8" fill="${STONE[400]}"/><circle cx="90" cy="60" r="8" fill="${STONE[300]}"/><circle cx="116" cy="60" r="8" fill="${STONE[300]}"/>
-  <text x="270" y="250" text-anchor="middle" font-family="-apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="30" font-weight="600" fill="${STONE[500]}">Step ${step} of ${of}</text>
-  ${lines.map((l, i) => `<text x="270" y="${top + i * 52}" text-anchor="middle" font-family="-apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="42" font-weight="700" fill="${STONE[900]}">${esc(l)}</text>`).join('\n  ')}
-  <rect x="96" y="640" width="348" height="18" rx="9" fill="${STONE[200]}"/>
-  <rect x="136" y="676" width="268" height="18" rx="9" fill="${STONE[200]}"/>
-  <text x="270" y="860" text-anchor="middle" font-family="-apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="22" fill="${STONE[500]}">Placeholder screen · ${esc(guide)}</text>
+  const lines = wrap(heading || `Step ${step}`, 30);
+  const top = 420 - (lines.length - 1) * 34;
+  const F = 'font-family="-apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif"';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" role="img" aria-label="${esc(`Placeholder for step ${step} of ${of}: ${heading}`)}">
+  <rect width="1280" height="800" fill="${STONE[100]}"/>
+  <rect x="40" y="40" width="1200" height="720" rx="24" fill="${STONE[50]}" stroke="${STONE[300]}" stroke-width="2"/>
+  <path d="M40 64a24 24 0 0 1 24-24h1152a24 24 0 0 1 24 24v36H40z" fill="${STONE[200]}"/>
+  <circle cx="76" cy="70" r="9" fill="${STONE[400]}"/><circle cx="106" cy="70" r="9" fill="${STONE[300]}"/><circle cx="136" cy="70" r="9" fill="${STONE[300]}"/>
+  <rect x="200" y="58" width="560" height="24" rx="12" fill="${STONE[50]}"/>
+  <text x="640" y="${top - 90}" text-anchor="middle" ${F} font-size="34" font-weight="600" fill="${STONE[500]}">Step ${step} of ${of}</text>
+  ${lines.map((l, i) => `<text x="640" y="${top + i * 68}" text-anchor="middle" ${F} font-size="56" font-weight="700" fill="${STONE[900]}">${esc(l)}</text>`).join('\n  ')}
+  <rect x="400" y="${top + lines.length * 68 + 10}" width="480" height="20" rx="10" fill="${STONE[200]}"/>
+  <rect x="460" y="${top + lines.length * 68 + 46}" width="360" height="20" rx="10" fill="${STONE[200]}"/>
+  <text x="640" y="716" text-anchor="middle" ${F} font-size="26" fill="${STONE[500]}">Placeholder screen · ${esc(guide)}</text>
 </svg>
 `;
 }

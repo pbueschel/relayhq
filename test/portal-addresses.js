@@ -84,7 +84,7 @@ const CASES = [
   ['#/portal/help?svc=svc-headset', 'Order a headset', 'Request this', 'Hardware'],
   ['#/portal/help?svc=svc-headset&subform=sf-svc-headset', 'This goes to IT Support'],
   /* What to read before ordering does not ask whether it fixed a fault. */
-  ['#/portal/help?svc=svc-new-laptop&answer=kb-laptop-setup', 'Read as text', 'Request this', '!Did this resolve your issue?'],
+  ['#/portal/help?svc=svc-new-laptop&answer=kb-laptop-setup', 'Check the box contents first', 'Request this', '!Did this resolve your issue?'],
 
   /* --- my requests, my approvals, and only mine --- */
   ['#/portal/help/requests?request=tkt-4812', 'Send reply', 'TKT-4812', 'My requests'],
