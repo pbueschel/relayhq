@@ -6094,7 +6094,7 @@ function PortalFooter({
   const { t } = useTheme();
   return (
     <footer className={cx('border-t mt-4', t.border)}>
-      <div className={cx(WIDE, 'py-12 grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1.2fr]')}>
+      <div className={cx(WIDE, 'py-12')}>
         <div>
           <span className="flex items-center gap-2.5">
             <span className={cx('w-8 h-8 rounded-lg flex-shrink-0', FLAT.brand)} />
@@ -6105,49 +6105,9 @@ function PortalFooter({
           )}
         </div>
 
-        <nav aria-label="Portal">
-          <p className={cx('text-xs font-medium mb-3', t.textMuted)}>This portal</p>
-          <ul className="space-y-2.5">
-            {/* The same places the bar names, in the same order, going to the
-                same addresses. Worded as destinations — "Help centre", not a
-                second control called Get Help. */}
-            <li>
-              <button onClick={() => onTab('help')} className={cx('text-sm hover:underline', t.textSecondary)}>Help center home</button>
-            </li>
-            <li>
-              <button onClick={() => onTab('services')} className={cx('text-sm hover:underline', t.textSecondary)}>Everything you can order</button>
-            </li>
-            <li>
-              <button onClick={() => onTab('requests')} className={cx('text-sm hover:underline', t.textSecondary)}>Requests you have raised</button>
-            </li>
-            {hasApprovals && (
-              <li>
-                <button onClick={() => onTab('approvals')} className={cx('text-sm hover:underline', t.textSecondary)}>Decisions waiting on you</button>
-              </li>
-            )}
-            {hasAcademy && (
-              <li>
-                <button onClick={() => onTab('academy')} className={cx('text-sm hover:underline', t.textSecondary)}>Courses</button>
-              </li>
-            )}
-          </ul>
-        </nav>
-
-        <div>
-          <p className={cx('text-xs font-medium mb-3', t.textMuted)}>Signing in</p>
-          <p className={cx('text-sm leading-relaxed', t.textSecondary)}>
-            {form.requireSignIn ? (
-              <>
-                This portal requires an {external ? 'account' : `${orgName}`} sign-in.
-                {requester && <> You are signed in as <strong className={t.text}>{requester.name}</strong>.</>}
-              </>
-            ) : (
-              <>
-                Anyone can read and search without signing in. A sign-in is only asked for when you raise a request.
-              </>
-            )}
-          </p>
-        </div>
+        {/* D38: no column of links repeating the tabs under other names, and no
+            "Signing in" note — the footer keeps the portal's mark, name and
+            description. */}
       </div>
 
       <div className={cx('border-t', t.border)}>
