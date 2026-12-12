@@ -1367,6 +1367,23 @@ Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md`
   and exit code in a file, including the full click-path replay with no sleep or display-off;
   paths broken by an approved change are repointed, each listed; `public/shots/` regenerated;
   then `main` fast-forwarded and pushed only after the lead has read the files.
+  **Merged and read 2026-12-12 (lead read every gate file and exit code; tested tree `c826b94`,
+  wrap `862fad9`):** smoke 3073, engines 432, build clean, render 49 routes, width 19 routes + 2
+  pop-ups, card 27/0, search 275, portal-addresses 76, contrast 17/17, deletes 40 kinds,
+  catalog-guards 38 — all exit 0. Click paths: 1297 of 1297 replayable reached across 14 maps
+  (1301 mapped), no VOID, no sleep or display-off in the power log from 12:20 to 13:26.
+  **Two things short of the AC as written, accepted:** (a) the replay ran as fourteen one-map
+  runs, not one no-argument run (the agent's shell stops a foreground command at ten minutes);
+  seven maps ran on `a124ca2` and seven on `1c36dda`, and `git diff --stat a124ca2 c826b94`
+  lists only `test/nav/service.json` and `public/shots/*.png`; (b) one path was repointed —
+  `problems.facet.header-controls` expected "Priority:", which round three's `D25` made an
+  aria-label only; it now expects the visible "Reassign", and its `eval` records the two named
+  dropdowns but **does not assert them** (`nav-replay.js:492` only prints an eval). Owed in
+  W21.2: make that path fail when either dropdown loses its name. Integrator's fixes, one
+  commit each: `61ab47e` (portal's collapsed section really inert under React 19), `2086bd5`
+  (`SCHEMA_VERSION` 7 → 8), `a124ca2` (two hints gone), `1c36dda` (the repoint), `c826b94`
+  (22 pictures). **Not verified:** a real picture or logo upload on the merged tree; the
+  "57 addresses" count in the schema comment; nobody has looked at the merged product by eye.
 - [ ] W21.2 — **The two left-side menus, finished on the merged tree** *(his `N1`, approved)* —
   fresh agent after W21.1. **AC:** W17.10.11's change reapplied on top of `main` as merged (not
   a merge of `3b2b1b5`'s click-path maps: the maps are rewritten again from the merged ones);
