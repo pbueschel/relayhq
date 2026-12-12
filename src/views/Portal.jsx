@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef, createContext, useContext } from 'react';
+import { useState, useMemo, useEffect, useLayoutEffect, useRef, createContext, useContext } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft, ArrowRight, ChevronDown, ChevronLeft, ChevronRight, BookOpen, Layers,
@@ -3848,6 +3848,39 @@ function ServiceCategoryCard({ category, items, onPick }) {
  * scroll is locked, focus returns to the opener.
  * ==================================================================== */
 
+/**
+ * P2 — the card's height follows its content. Measures the card's chrome (all
+ * but the body) and the body's content, and returns the height the card should
+ * be: the content's, held between 18rem and the room the overlay has. It is
+ * re-measured whenever the content, the card or the window changes size, so
+ * stepping category → topic → article, or slide to slide, moves the height and
+ * the card's CSS transition animates it. One place, for every portal card.
+ */
+function useCardHeight(cardRef, bodyRef) {
+  const contentRef = useRef(null);
+  const [height, setHeight] = useState(null);
+  useLayoutEffect(() => {
+    const card = cardRef.current, body = bodyRef.current, content = contentRef.current;
+    if (!card || !body || !content || typeof ResizeObserver === 'undefined') return undefined;
+    const MIN = 288;   // 18rem
+    const measure = () => {
+      const room = card.parentElement ? card.parentElement.clientHeight
+        - parseFloat(getComputedStyle(card.parentElement).paddingTop)
+        - parseFloat(getComputedStyle(card.parentElement).paddingBottom) : window.innerHeight;
+      const chrome = card.offsetHeight - body.offsetHeight;
+      const pad = parseFloat(getComputedStyle(body).paddingTop) + parseFloat(getComputedStyle(body).paddingBottom);
+      const want = Math.round(chrome + pad + content.offsetHeight);
+      setHeight(Math.max(MIN, Math.min(room, want)));
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(content);
+    if (card.parentElement) observer.observe(card.parentElement);
+    measure();
+    return () => observer.disconnect();
+  }, [cardRef, bodyRef]);
+  return { contentRef, height };
+}
+
 function LeafCard({ accent, eyebrow, title, subtitle, crumbs, wide, levelKey, onClose, onBack, returnFocusTo, footer, children }) {
   const { t, a } = useTheme();
   const c = a(accent);
@@ -3872,6 +3905,7 @@ function LeafCard({ accent, eyebrow, title, subtitle, crumbs, wide, levelKey, on
   };
 
   const shell = useDialogShell(true, requestClose, levelKey, returnFocusTo);
+  const fit = useCardHeight(shell.ref, shell.bodyRef);
 
   return createPortal(
     <div
@@ -3894,9 +3928,14 @@ function LeafCard({ accent, eyebrow, title, subtitle, crumbs, wide, levelKey, on
         aria-modal="true"
         aria-label={typeof title === 'string' ? title : undefined}
         tabIndex={-1}
-        className={cx('w-full max-w-4xl h-full max-h-[90vh] rounded-3xl border-2 shadow-2xl',
+        /* P2: the card hugs its content — its height is measured and set (min
+           18rem, max the window less its margins), and animates to the new
+           height with a short spring-like ease when the content changes. The
+           width never changes. Nothing animates under reduced motion. */
+        style={fit.height ? { height: fit.height } : undefined}
+        className={cx('w-full max-w-4xl max-h-full min-h-[18rem] rounded-3xl border-2 shadow-2xl',
           'flex flex-col overflow-hidden outline-none', t.modal, c.borderStrong,
-          !reduced && cx('transition-transform duration-200 ease-out',
+          !reduced && cx('transition-[transform,height] duration-[240ms] ease-[cubic-bezier(0.34,1.3,0.64,1)]',
             leaving ? 'scale-[0.97]' : 'scale-[1] starting:scale-[0.97]'))}
       >
         {/* PINNED HEADER. The close control sits left and a spacer of equal width
@@ -3932,9 +3971,10 @@ function LeafCard({ accent, eyebrow, title, subtitle, crumbs, wide, levelKey, on
           )}
         </header>
 
+        {/* P2: the body's top and bottom padding one density step tighter. */}
         <div ref={shell.bodyRef}
-          className={cx('flex-1 min-h-0 overflow-auto overscroll-contain', DENSITY.modalBodyPad)}>
-          <div className={cx('mx-auto w-full', wide ? 'max-w-3xl' : 'max-w-2xl')}>
+          className="flex-1 min-h-0 overflow-auto overscroll-contain px-5 py-4">
+          <div ref={fit.contentRef} className={cx('mx-auto w-full', wide ? 'max-w-3xl' : 'max-w-2xl')}>
             <LeafLevel key={levelKey} reduced={reduced}>{children}</LeafLevel>
           </div>
         </div>
