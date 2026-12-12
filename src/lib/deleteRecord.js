@@ -29,6 +29,7 @@
  */
 
 import { update, getState, nowISO } from '../store/store.js';
+import { CHOICE_LISTS, listEntries, deleteRefusal, planValueDelete, scopedRefs } from './choiceLists.js';
 
 /* kind → where its records live. The same kind names `openCard` uses where one exists. */
 export const DELETE_KINDS = {
@@ -54,6 +55,16 @@ export const DELETE_KINDS = {
   location:        { collection: 'locations',         noun: 'location' },
   assetmodel:      { collection: 'assetModels',       noun: 'asset model' },
   timeentry:       { collection: 'timeEntries',       noun: 'time entry' },
+  /* W17.10.12.3 — lists of choices (src/lib/choiceLists.js). Three are words on
+   * records, not records: the id IS the word, and only the fields that carry
+   * the word are cleaned — "hardware" is a label and also a kind of asset, so
+   * the scan-everything rule below would be wrong for them. Job functions are
+   * records, but their ids are plain words too ("product", "finance"), so they
+   * are cleaned in their named fields only, the same way. */
+  ticketlabel:     { values: true,                    noun: 'ticket label' },
+  tasktag:         { values: true,                    noun: 'task tag' },
+  department:      { values: true,                    noun: 'department' },
+  jobfunction:     { collection: 'jobFunctions',      noun: 'job function', scoped: true },
 };
 
 /* Records that belong to another record and go when it goes. Checked to a fixed
@@ -98,6 +109,10 @@ function pruneTree(nodes, gone) {
 export function findDeletable(state, kind, id) {
   const def = DELETE_KINDS[kind];
   if (!def) return null;
+  if (def.values) {
+    const hit = listEntries(state, kind).find(e => e.id === id);
+    return hit ? { id: hit.id, name: hit.name } : null;
+  }
   if (def.tree) return findInTree(state[def.tree], id);
   return (state[def.collection] || []).find(r => r.id === id) || null;
 }
@@ -106,6 +121,7 @@ export function findDeletable(state, kind, id) {
 export function refusal(state, kind, id) {
   const rec = findDeletable(state, kind, id);
   if (!rec) return null;
+  if (CHOICE_LISTS[kind]) return deleteRefusal(state, kind, id);
   if (kind === 'queue' && rec.isDefault) return 'The default queue cannot be deleted; every unrouted ticket lands in it.';
   if (kind === 'assetmodel') {
     const n = (state.assets || []).filter(a => a.modelId === id).length;
@@ -179,10 +195,36 @@ function scrub(value, ids, replace, inEntry) {
 export function planDelete(state, kind, id, { now = null } = {}) {
   const def = DELETE_KINDS[kind];
   const rec = findDeletable(state, kind, id);
-  const summary = { kind, id, name: rec ? (rec.name || rec.title || rec.product || rec.assetTag || rec.key || id) : id, refused: null, removed: [], changed: [], places: 0 };
+  const summary = { kind, id, name: rec ? (rec.name || rec.title || rec.label || rec.product || rec.assetTag || rec.key || id) : id, refused: null, removed: [], changed: [], places: 0 };
   if (!def || !rec) return { state, summary };
   const refused = refusal(state, kind, id);
   if (refused) { summary.refused = refused; return { state, summary }; }
+
+  /* A word on records: the records that carry it lose it; nothing else is read. */
+  if (def.values) {
+    const plan = planValueDelete(state, kind, id);
+    summary.changed = plan.changed;
+    summary.places = plan.changed.length;
+    return { state: plan.state, summary };
+  }
+  /* A record named by a plain-word id: removed, and cleared in its named fields only. */
+  if (def.scoped) {
+    const next = { ...state, [def.collection]: (state[def.collection] || []).filter(r => r.id !== id) };
+    for (const { collection, field } of scopedRefs(kind)) {
+      let touched = false;
+      const out = (state[collection] || []).map(r => {
+        if (r?.[field] !== id) return r;
+        touched = true;
+        summary.changed.push({ collection, id: r.id });
+        return { ...r, [field]: null };
+      });
+      if (touched) next[collection] = out;
+    }
+    const field = scopedRefs(kind)[0].field;
+    if (next.currentUser?.[field] === id) next.currentUser = { ...next.currentUser, [field]: null };
+    summary.places = summary.changed.length;
+    return { state: next, summary };
+  }
 
   let next = { ...state };
   const ids = new Set([id]);

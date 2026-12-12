@@ -3514,7 +3514,9 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
   const describedEdited = edits.some(e => e.edit === 'description');
   /* Labels: the words already in use on tickets are offered; a new one is typed. */
   const allTickets = data.tickets || [];
-  const labelsInUse = useMemo(() => [...new Set(allTickets.flatMap(x => x.labels || []))], [allTickets]);
+  const addedLabels = useStore(s => s.settings?.lists?.ticketlabel);
+  /* The managed list (W17.10.12.3): the labels on tickets, plus any added on Configuration › Workspace. */
+  const labelsInUse = useMemo(() => [...new Set([...allTickets.flatMap(x => x.labels || []), ...(addedLabels || [])])], [allTickets, addedLabels]);
   const hiddenLabels = (ticket.labels || []).filter(l => !labels.includes(l));
 
   /* W17.17: a required custom field left empty holds the ticket open. Resolve and the

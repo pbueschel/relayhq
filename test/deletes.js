@@ -95,7 +95,59 @@ export const TABLE = [
       if (!next.tickets.some(t => t.id === rec.ticketId)) out.push('its ticket went with it');
       return out;
     } },
+  /* W17.10.12.3 — lists of choices. Their ids are plain words ("hardware" is a label and a
+   * kind of asset), so the dumb whole-store scan would report false hits: each row names
+   * the record itself and scans only the fields that carry the word (`listRefs`). */
+  { kind: 'ticketlabel', label: 'ticketlabel', record: s => wordRecord(s, 'ticketlabel', 'webhooks'), refs: listRefs('ticketlabel'),
+    check: (seed, next, rec) => {
+      const was = seed.tickets.filter(t => (t.labels || []).includes(rec.id)).map(t => t.id);
+      return was.filter(id => !next.tickets.some(t => t.id === id)).map(id => `${id} went with the label`);
+    } },
+  { kind: 'ticketlabel', label: 'ticketlabel (a rule tests it)', record: s => wordRecord(s, 'ticketlabel', 'vip'), refs: listRefs('ticketlabel'), refuse: true },
+  { kind: 'tasktag', label: 'tasktag', record: s => wordRecord(s, 'tasktag', 'security'), refs: listRefs('tasktag') },
+  /* A department entered here: added on Configuration and given to someone nobody syncs. */
+  { kind: 'department', label: 'department (entered here)', refs: listRefs('department'),
+    prepare: (seed) => {
+      const manual = seed.directory.find(p => !p.idpId);
+      const set = (p) => (p.id === manual.id ? { ...p, department: 'Legal' } : p);
+      return { ...seed, directory: seed.directory.map(set), agents: seed.agents.map(set),
+        currentUser: seed.currentUser?.id === manual.id ? set(seed.currentUser) : seed.currentUser,
+        settings: { ...seed.settings, lists: { department: ['Legal'] } } };
+    },
+    record: s => wordRecord(s, 'department', 'Legal'),
+    check: (seed, next) => ((next.settings?.lists?.department || []).includes('Legal') ? ['the added list kept it'] : []) },
+  { kind: 'department', label: 'department (the directory supplies it)', record: s => wordRecord(s, 'department', 'Support'), refs: listRefs('department'), refuse: true },
+  { kind: 'jobfunction', label: 'jobfunction', record: s => s.jobFunctions.find(j => j.id === 'marketing'), collection: 'jobFunctions', refs: listRefs('jobfunction') },
+  { kind: 'jobfunction', label: 'jobfunction (courses built for it)', record: s => s.jobFunctions.find(j => j.id === 'support-agent'), collection: 'jobFunctions', refs: listRefs('jobfunction'), refuse: true },
 ];
+
+/* A word on the managed list, as the delete helper names it. */
+function wordRecord(state, kind, word) {
+  return { id: word, name: word, kind };
+}
+
+/** For a list of choices: every carrying field (and the added list, and the signed-in copy) that still holds the id. */
+function listRefs(kind) {
+  return (state, ids) => {
+    const hits = [];
+    const lists = {
+      ticketlabel: [['tickets', 'labels']], tasktag: [['tasks', 'tags']],
+      department: [['directory', 'department'], ['agents', 'department'], ['contacts', 'department']],
+      jobfunction: [['directory', 'jobFunction'], ['agents', 'jobFunction'], ['contacts', 'jobFunction'], ['courses', 'jobFunction'], ['curricula', 'jobFunction']],
+    }[kind];
+    for (const [coll, field] of lists) {
+      for (const r of state[coll] || []) {
+        const v = r[field];
+        if ((Array.isArray(v) ? v : [v]).some(x => ids.has(x))) hits.push(`${coll}.${r.id}.${field}`);
+      }
+    }
+    const cu = state.currentUser;
+    if (cu && lists.some(([, f]) => ids.has(cu[f]))) hits.push('currentUser');
+    for (const w of state.settings?.lists?.[kind] || []) if (ids.has(w)) hits.push(`settings.lists.${kind}`);
+    if (kind === 'jobfunction' && (state.jobFunctions || []).some(j => ids.has(j.id))) hits.push('jobFunctions (the record)');
+    return hits;
+  };
+}
 
 function treeIds(nodes, out = []) {
   for (const n of nodes || []) { out.push(n); treeIds(n.children, out); }
@@ -264,18 +316,30 @@ export async function deleteTable(plan, { render = true } = {}) {
   const r = render ? await loadRenderer() : null;
   for (const row of TABLE) {
     const base = applyRenewalDay(buildSeed(), { now: NOW });
-    const { record: picked, refs } = pickRecord(base, row);
-    const seed = picked && row.prepare ? row.prepare(base, picked) : base;
-    const record = picked && (row.tree ? picked : (seed[row.collection] || []).find(x => x.id === picked.id));
     const label = row.label || row.kind;
+    let seed;
+    let record;
+    let refs;
+    if (row.record) {
+      /* A row that names its record (the lists of choices): prepared first, then picked. */
+      seed = row.prepare ? row.prepare(base) : base;
+      record = row.record(seed) || null;
+      refs = record ? row.refs(seed, new Set([record.id])).length : 0;
+    } else {
+      const got = pickRecord(base, row);
+      refs = got.refs;
+      seed = got.record && row.prepare ? row.prepare(base, got.record) : base;
+      record = got.record && (row.tree ? got.record : (seed[row.collection] || []).find(x => x.id === got.record.id));
+    }
     if (!record) { rows.push({ label, id: null, refs: 0, left: ['no record of this kind in the seed'], readers: [], refused: null }); continue; }
     const out = plan(seed, row.kind, record.id);
     const next = out.state;
     const refused = out.summary?.refused || null;
-    const left = refused ? [] : referencesTo(next, goneIds(row, record));
+    const scan = row.refs || referencesTo;
+    const left = refused ? [] : scan(next, goneIds(row, record));
     const stillThere = row.tree
       ? treeIds(next[row.tree]).some(n => n.id === record.id)
-      : (next[row.collection] || []).some(x => x.id === record.id);
+      : row.collection ? (next[row.collection] || []).some(x => x.id === record.id) : false;
     if (!refused && stillThere) left.unshift('the record itself was not removed');
     if (row.refuse && !refused) left.unshift('this delete must be refused and was not');
     if (!row.refuse && refused) left.unshift(`refused: ${refused}`);

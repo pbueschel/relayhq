@@ -33,6 +33,7 @@ import {
 } from '@/lib/identity.js';
 import { isAdministrator, signedInPerson } from '@/lib/roles.js';
 import { PERSON_FIELDS, PERSON_STATUSES, PERSON_ROLES } from '@/store/seed/identity.js';
+import { listNames } from '@/lib/choiceLists.js';
 import { statusOf, isActive, offerable, statusLabel, PERSON_STATUS_META } from '@/lib/people.js';
 
 /**
@@ -1096,8 +1097,15 @@ function WhoFields({ person, db, external, org, hue, refused, onRefuse }) {
           <Field label="Organization" hint="Set when the contact is added">
             <LockedInput label="Organization" value={org?.name || ''} />
           </Field>
-        ) : (
+        ) : managerOfField(db, person, 'department') ? (
           <PersonInput label="Department" field="department" person={person} db={db} hue={hue} onRefuse={onRefuse} />
+        ) : (
+          /* W17.10.12.3: picked from the managed list (Configuration › Users), as a new person's is. */
+          <Field label="Department">
+            <Select accent={hue} aria-label="Department" value={person.department || ''} placeholder="No department"
+              options={[...new Set([...listNames(db, 'department'), ...(person.department ? [person.department] : [])])]}
+              onChange={(e) => editPerson(person.id, { department: e.target.value })} />
+          </Field>
         )}
         {!external && (managerLock ? (
           <PersonInput label="Manager" field="managerId" person={person} db={db} hue={hue} onRefuse={onRefuse} />
@@ -1403,7 +1411,8 @@ function PersonDraft({ external, onClose }) {
   const sites = (db.locations || []).filter(l => l.type !== 'region');
   /* W17.2: a new person's manager is chosen from active people only. */
   const staff = offerable(db.directory || []).sort(byName);
-  const departments = uniq((db.directory || []).map(p => p.department).filter(Boolean)).sort();
+  /* The managed list (W17.10.12.3): departments in use plus any added on Configuration › Users. */
+  const departments = listNames(db, 'department');
   const problem = draftProblem(db, draft, external);
   const touched = !!(draft.name || draft.email);
   const noun = external ? 'contact' : 'person';

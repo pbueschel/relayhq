@@ -3018,6 +3018,7 @@ export function TaskCard({ id, onClose }) {
   const { tasks, people, tenancy, multiCompany, projectOf } = useWork();
   const courses = useStore(s => s.courses);
   const agents = useStore(s => s.agents);
+  const addedTags = useStore(s => s.settings?.lists?.tasktag);
   const frame = useCardNav();
 
   const [depPicker, setDepPicker] = useState(null);
@@ -3066,7 +3067,8 @@ export function TaskCard({ id, onClose }) {
       onChange={(patch) => patchTask(task.id, patch)} />
   );
   const watchers = (task.watcherIds || []).map(wid => people.find(p => p.id === wid)).filter(Boolean);
-  const tagsInUse = [...new Set(tasks.flatMap(x => x.tags || []))];
+  /* The managed list (W17.10.12.3): the tags on tasks, plus any added on Configuration › Projects. */
+  const tagsInUse = [...new Set([...tasks.flatMap(x => x.tags || []), ...(addedTags || [])])];
 
   /* WHOSE ENGAGEMENT THIS ITEM SERVES. The item's own company is the
    * operator's — the labour is ours even when the engagement is not — so the

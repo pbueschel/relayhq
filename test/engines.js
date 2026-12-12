@@ -1099,6 +1099,54 @@ const T0 = '2026-08-16T09:00:00.000Z';
   store.initStore(seed);
 }
 
+/* ================================================================== *
+ * lists of choices (W17.10.12.3) — rename rewrites every record that
+ * carries the word and every rule that tests for it, in one write; a
+ * name already on the list is refused; a word a directory supplies is
+ * refused; the pickers offer the added words. src/lib/choiceLists.js.
+ * ================================================================== */
+
+{
+  const { buildSeed } = await import('../src/store/seed/index.js');
+  const L = await import('../src/lib/choiceLists.js');
+  const seed = buildSeed();
+
+  const was = seed.tickets.filter(t => (t.labels || []).includes('vip')).map(t => t.id);
+  const r = L.renameEntryIn(seed, 'ticketlabel', 'vip', 'vip-customer');
+  ok('lists: renaming a label rewrites every ticket that carries it', !r.refused
+    && was.every(id => r.state.tickets.find(t => t.id === id).labels.includes('vip-customer'))
+    && !r.state.tickets.some(t => (t.labels || []).includes('vip')), JSON.stringify(r.refused));
+  ok('lists: …and says how many', r.carried === `${was.length} tickets`, r.carried);
+  const vipRule = r.state.rules.find(x => x.name === 'Escalate VIP customers on arrival');
+  ok('lists: …and the rule that adds it adds the new name', JSON.stringify(vipRule).includes('"vip-customer"') && !JSON.stringify(vipRule).includes('"vip"'));
+  ok('lists: …and the old name is no longer on the list', !L.listNames(r.state, 'ticketlabel').includes('vip') && L.listNames(r.state, 'ticketlabel').includes('vip-customer'));
+  ok('lists: a rename to a name already on the list is refused in words',
+    /already on the list/.test(L.renameEntryIn(seed, 'ticketlabel', 'vip', 'Billing').refused || ''));
+  ok('lists: a department the directory supplies is not renamed, and the directory is named',
+    /Northwind directory supplies this department/.test(L.renameEntryIn(seed, 'department', 'Support', 'Customer care').refused || ''));
+
+  const added = L.addEntryIn(seed, 'department', 'Legal');
+  ok('lists: a department added here is on the list though nobody carries it', L.listNames(added.state, 'department').includes('Legal'));
+  ok('lists: adding a name already on the list is refused', /already on the list/.test(L.addEntryIn(seed, 'tasktag', 'Security').refused || ''));
+  const manual = seed.directory.find(p => !p.idpId);
+  const given = { ...added.state, directory: added.state.directory.map(p => (p.id === manual.id ? { ...p, department: 'Legal' } : p)) };
+  const ren = L.renameEntryIn(given, 'department', 'Legal', 'Legal and Compliance');
+  ok('lists: a department entered here renames on the person and in the added list',
+    !ren.refused && ren.state.directory.find(p => p.id === manual.id).department === 'Legal and Compliance'
+    && ren.state.settings.lists.department.includes('Legal and Compliance'), JSON.stringify(ren.refused));
+
+  const jf = L.renameEntryIn(seed, 'jobfunction', 'marketing', 'Brand and demand');
+  ok('lists: a job function renames once, by label; the people who carry it keep its id',
+    jf.state.jobFunctions.find(j => j.id === 'marketing').label === 'Brand and demand'
+    && jf.state.directory.filter(p => p.jobFunction === 'marketing').length === seed.directory.filter(p => p.jobFunction === 'marketing').length);
+
+  /* The pickers: the ticket card offers a label added on Configuration. A server render of
+   * the label menu needs a click, so the offered list is read the way the card builds it. */
+  const withLabel = L.addEntryIn(seed, 'ticketlabel', 'needs-triage').state;
+  ok('lists: a label added on Configuration is in the stored added list the ticket and task cards read',
+    (withLabel.settings.lists.ticketlabel || []).includes('needs-triage'));
+}
+
 /* ================================================================== */
 
 if (failures.length) {
