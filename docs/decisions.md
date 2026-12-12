@@ -538,3 +538,31 @@ may want differently are also listed as questions in `plan.md` (E17, "Open quest
   vocabulary checks left `PERSON_ROLES` unread in smoke; the new check keeps criterion 9 executable.
 - **Landing-page shots not regenerated on the branch** — once after the merge, to avoid binary
   conflicts with the other branches in flight.
+
+## 2026-12-12 — r5-small, W17.10.16: choices in the four follow-ups the brief left open
+- **E3: the composer's "default · <why>" line is the switch's tooltip, and the agreement is named
+  in the Time line.** One line at the card's width left no room for the sentence. Rejected: a muted
+  line under the composer (the owner's complaint was two lines) and a Field hint under the switch
+  (it would push the row out of alignment). The Log button lost its spoken prompts ("how long did it
+  take?", "a note is required"): a disabled button cannot show a tooltip, and the Duration
+  placeholder and the Note field's required mark say the same.
+- **E3: Toggle, not EditToggle.** `EditToggle` is the Edit details / Done button; the chargeable
+  flag is an on/off value, which is the DS `Toggle` (role="switch"). It gained `ariaLabel`/`title`.
+- **K2: the control is labelled "Organization"**, the word the card already uses, not "Company";
+  the menu says "Move to another company". The operator is not offered. A failed write says so in
+  words and changes nothing. The move does not touch the grant cells a contact agreed to at the old
+  company — they record who agreed, when.
+- **K2: the refusal sentence.** Tickets and enrollments can be neither moved nor deleted, and every
+  seeded company has tickets, so "Move or delete them first." was untrue for all of them. It stays
+  for a company whose holdings can all be moved or deleted; otherwise "<Tickets and enrollments>
+  stay with the company they were raised under, so it is kept." Rejected: rewriting `ticket.orgId`
+  so a company could empty — the brief forbids it, and the company is who the work was for.
+- **L3: Field Services is stored in `settings.lists.department`**, the place crud3 built for words
+  added on Configuration and not yet carried; no person carries it, so no directory supplies it.
+- **Q1: the whole proposal card body was restyled, not only its edit controls.** The edit controls
+  (lines, quantities, facts, footer) sit inside blocks that ran content flush to their borders; fixing
+  only the controls would have left them in an off-style frame. Read-only blocks (Totals, the gate,
+  What acceptance wrote, Comments) took the same `CardBlock` with no change in what they say.
+  Kept as they were: the add-a-line list (it closes after a pick; `InlinePicker` stays open, a
+  behavior change), the non-draft footers, and the Modal without `record` (adding it changes the back
+  link, a behavior change).

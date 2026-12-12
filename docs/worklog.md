@@ -672,3 +672,65 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   Pictures for the review page: `E5-idp-before.png`, `E5-idp-after.png`, `E5-person-before.png`,
   `E5-person-after.png` in `/private/tmp/claude-501/s/096756303256/scratchpad/r5-roles/shots/`.
 - **Held/blocked:** none. Redesigning roles or permissions is the later item waiting on Phil; untouched.
+
+## 2026-12-12 — r5-small, W17.10.16: four small follow-ups from the owner's review (time entry on one line, a contact moves company, a hand-made department, the draft proposal in the product's style)
+- **Changed:** branch `w17/crud` in `~/Developer/relayhq-wt/crud`, from `17144ac`; code tip `e2ea805`.
+  **E3** (`daf76c9`): ticket card › Time — editing an entry is ONE line (Duration, Note, a
+  Chargeable switch, Save entry, Cancel); the Reason field takes a second line only when required,
+  a refusal sentence shows under the line only when there is one. The new-entry composer is one line
+  too (Duration, When, Who did it, Note, Chargeable, Log) at 1440 and at 1024 (the card is
+  `max-w-4xl` at both, so it does not wrap; the Note field is the one that narrows, to ~97px with
+  "Log 1h 30m"). The composer's "default · <why>" line became the switch's tooltip; the agreement is
+  named in the Time line ("under Halcyon Clinical — Premium support"); the Log button says "Log
+  time" / "Log 1h 30m". DS `Toggle` takes `ariaLabel` and `title`. **K2** (`c51ef47`, `e2ea805`):
+  on a customer contact's card the Organization value is an Administrator's dropdown of companies
+  (the operator left out), in read and in Edit details; a pick is one write,
+  `src/lib/identity.js` `moveContactIn` (orgId, editedAt/By, an activity line "Moved from X to Y.
+  Past requests stay with X."), and the card says the same under Details. Tickets, enrollments and
+  approvals are not touched. `companyHolds` counts enrollments and marks tickets and enrollments
+  `kept`; the refusal says "Move or delete them first." only when everything left can move or be
+  deleted, otherwise "Tickets and enrollments stay with the company they were raised under, so it is
+  kept." The company link under Linked records carries the title "Open <company>". **L3**
+  (`4412307`): `settings.lists.department: ['Field Services']` in the seed. **Q1** (`14aad8e`): the
+  proposal card body is `CardBlock`s (`bodyClassName="p-0"`); "Facts" → "Details"; Company, Sent to,
+  Owner are `ValueField`s in `EditGrid`; quantities are `Stepper`; remove a line is the named
+  `IconButton` (X); "Add a line" is the neutral outline; the draft footer has Close; facts
+  `font-medium`, three across. `ValueField` and `Stepper` moved from Assets.jsx to
+  `src/service/recordCard.jsx`.
+- **Gates** on `e2ea805` (outputs and exit codes in
+  `/private/tmp/claude-501/s/096756303256/scratchpad/r5-small/gates/`): smoke 0 (3044 passed; was
+  3043), engines 0 (421 passed; was 402 — 17 move checks and 2 delete-table rows, 40 kinds clean),
+  build 0, `chrome-lock render-check` 0 (49 routes), `chrome-lock width-check` 0 (19 routes, 2
+  pop-ups), `chrome-lock card-check` 0 (27 passed, 0 owed), `nav-check workspace` 0 (128/128),
+  `nav-check users` 0 (138/138), `nav-check configuration` 0 (30/30), `nav-check assets` 0
+  (136/136, run because Assets.jsx changed). On the earlier tip `14aad8e` users failed once VOID
+  (display off, `nav-users-void1.txt`) and once 137/138 (`nav-users-14aad8e-fail.txt`:
+  `users.link.customer.company-mc`, fixed in `e2ea805`).
+- **Not verified:** the full `nav-check` (only the four maps above). No merge with `main` or other
+  branches. Dark theme not looked at. The move as a non-administrator was not seen in Chrome (the
+  demo signs in as an Administrator); the read-only branch is code only. A company delete that goes
+  through after its contact moved is proven in engines and the delete table, not by a click (no
+  seeded company is free of tickets). Pictures (light, 1440, PNG) in
+  `/private/tmp/claude-501/s/096756303256/scratchpad/r5-small/shots/`: `E3-before`, `E3-after`,
+  `E3-after-typed`, `E3-after-reason`, `E3-after-1024`, `E3-after-typed-1024`, `K2-before`,
+  `K2-after` (control open), `K2-after-moved` (the line), `K2-delete` (the refusal naming what is
+  left), `L3-after`, `L3-after-locked` (Field Services mid-delete), `Q1-before`, `Q1-before-lines`,
+  `Q1-after`, `Q1-after-lines`. Before pictures from a build of `17144ac`. I looked at each; Phil
+  has not. Landing-page shots not regenerated.
+- **Tests changed:** `test/nav/workspace.json` `workspace.edit.time-entry-chargeable` presses
+  `aria:Entry chargeable` (was `aria:Entry chargeable: No`; Yes/No became a switch).
+  `test/nav/users.json` `users.delete.company-refused` expects the new sentence (the old one was
+  untrue while tickets stay); `users.edit.proposal-owner` / `-company` press `aria:Owner:` /
+  `aria:Company:` and the name (were `select:`; four clicks, unchanged);
+  `users.link.customer.company-mc` presses `aria:Open Lumen Retail Group` (the words now first match
+  the move control; the path was wrong, not the card); new `users.edit.contact-company-open` and
+  `users.edit.contact-company-move`. `test/nav/configuration.json` new
+  `configuration.list.department-seeded-free`. `test/deletes.js` two company rows (its one contact
+  moved away: deletes; no contacts and an enrollment: refused). `test/engines.js` the move block.
+  `test/smoke.js` "at least one seeded department is not supplied by a directory". No guard
+  weakened or recounted.
+- **Next:** merge `w17/crud` at its wrap commit; after the merge run every gate and regenerate the
+  landing-page shots (the person card shows the new Organization control). Locked department rows
+  look the same as Field Services until pressed (the refusal is said on Rename/Delete) — if Phil
+  wants the locks visible, that is a small follow-up on Configuration's list.
+- **Held/blocked:** none.
