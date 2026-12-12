@@ -3255,7 +3255,7 @@ function DoorCard({ door, fact, tier }) {
         </div>
       </div>
 
-      <p className={cx('mt-4 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em]', t.textMuted)}>
+      <p className={cx('mt-4 mb-1.5 text-xs font-medium', t.textMuted)}>
         {tier.title}
       </p>
       {tier.rows.length === 0 ? (
@@ -3320,7 +3320,7 @@ function PageBand({ icon: Glyph, hue = 'purple', eyebrow, title, sub, meta, acti
           {Glyph && <IconTile icon={Glyph} accent={hue} size="lg" className="mt-1" />}
           <div className="min-w-0 flex-1">
             {eyebrow && (
-              <p className={cx('text-[11px] font-semibold uppercase tracking-[0.14em] mb-2', t.textMuted)}>{eyebrow}</p>
+              <p className={cx('text-xs font-medium mb-2', t.textMuted)}>{eyebrow}</p>
             )}
             <h1 className={cx('text-3xl sm:text-4xl font-semibold tracking-tight leading-tight text-balance', t.text)}>
               {title}
@@ -3343,7 +3343,7 @@ function SectionHead({ eyebrow, title, hint, action, className }) {
     <div className={cx('flex items-end justify-between gap-4 flex-wrap mb-6', className)}>
       <div className="min-w-0">
         {eyebrow && (
-          <p className={cx('text-[11px] font-semibold uppercase tracking-[0.14em] mb-2', t.textMuted)}>{eyebrow}</p>
+          <p className={cx('text-xs font-medium mb-2', t.textMuted)}>{eyebrow}</p>
         )}
         <h2 className={cx('text-2xl font-semibold tracking-tight', t.text)}>{title}</h2>
         {hint && <p className={cx('mt-2 text-sm leading-relaxed max-w-2xl', t.textSecondary)}>{hint}</p>}
@@ -3359,7 +3359,7 @@ function LeafSectionHead({ eyebrow, title, hint }) {
   return (
     <div className="mb-3">
       {eyebrow && (
-        <p className={cx('text-[11px] font-semibold uppercase tracking-[0.14em] mb-1', t.textMuted)}>{eyebrow}</p>
+        <p className={cx('text-xs font-medium mb-1', t.textMuted)}>{eyebrow}</p>
       )}
       <h3 className={cx('text-lg font-semibold tracking-tight', t.text)}>{title}</h3>
       {hint && <p className={cx('mt-1 text-sm leading-relaxed', t.textSecondary)}>{hint}</p>}
@@ -3929,7 +3929,7 @@ function LeafCard({ accent, eyebrow, title, subtitle, crumbs, wide, levelKey, on
             </span>
             <span className="min-w-0 flex-1 text-center">
               {eyebrow && (
-                <span className={cx('block text-[11px] font-semibold uppercase tracking-[0.14em]', t.textMuted)}>
+                <span className={cx('block text-xs font-medium', t.textMuted)}>
                   {eyebrow}
                 </span>
               )}
@@ -4336,7 +4336,7 @@ function ServiceFact({ icon: Glyph, hue, label, value, note }) {
     <div className="flex items-start gap-2.5 min-w-0">
       <Glyph size={ICON.md} className={cx('flex-shrink-0 mt-0.5', c.fg)} />
       <div className="min-w-0">
-        <p className={cx('text-[11px] font-semibold uppercase tracking-wider', t.textMuted)}>{label}</p>
+        <p className={cx('text-xs font-medium', t.textMuted)}>{label}</p>
         <p className={cx('text-sm font-medium leading-snug', t.text)}>{value}</p>
         {note && <p className={cx('text-[11px] mt-0.5 leading-relaxed', t.textMuted)}>{note}</p>}
       </div>
@@ -6156,7 +6156,7 @@ function PortalFooter({
         </div>
 
         <nav aria-label="Portal">
-          <p className={cx('text-[11px] font-semibold uppercase tracking-[0.14em] mb-3', t.textMuted)}>This portal</p>
+          <p className={cx('text-xs font-medium mb-3', t.textMuted)}>This portal</p>
           <ul className="space-y-2.5">
             {/* The same places the bar names, in the same order, going to the
                 same addresses. Worded as destinations — "Help centre", not a
@@ -6184,7 +6184,7 @@ function PortalFooter({
         </nav>
 
         <div>
-          <p className={cx('text-[11px] font-semibold uppercase tracking-[0.14em] mb-3', t.textMuted)}>Signing in</p>
+          <p className={cx('text-xs font-medium mb-3', t.textMuted)}>Signing in</p>
           <p className={cx('text-sm leading-relaxed', t.textSecondary)}>
             {form.requireSignIn ? (
               <>

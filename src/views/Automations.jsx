@@ -2397,7 +2397,7 @@ function FlowNode({
           </div>
         </div>
         {node.disabled && (
-          <span className={cx('absolute inset-x-0 bottom-0 text-[9px] text-center uppercase tracking-wider', t.bgSubtle, t.textMuted)}>
+          <span className={cx('absolute inset-x-0 bottom-0 text-xs font-medium text-center', t.bgSubtle, t.textMuted)}>
             disabled
           </span>
         )}
@@ -2983,7 +2983,7 @@ function ConditionGroupEditor({ group, path, depth, onUpdate, onRemove, onAppend
         <div className="px-1.5 pb-1.5 space-y-1">
           {rows.map((row, i) => (
             <div key={i}>
-              {i > 0 && <p className={cx('text-[9px] font-bold uppercase tracking-wider px-1 py-0.5', t.textMuted)}>{mode === 'all' ? 'and' : 'or'}</p>}
+              {i > 0 && <p className={cx('text-xs font-medium px-1 py-0.5', t.textMuted)}>{mode === 'all' ? 'and' : 'or'}</p>}
               {isGroup(row) ? (
                 <ConditionGroupEditor
                   group={row}
@@ -3548,7 +3548,7 @@ function StepData({ label, hint, value, empty = 'Nothing was stored for this ste
   return (
     <div className="min-w-0">
       <p className="flex items-baseline gap-1.5 mb-1">
-        <span className={cx('text-[11px] font-semibold uppercase tracking-wider', t.textMuted)}>{label}</span>
+        <span className={cx('text-xs font-medium', t.textMuted)}>{label}</span>
         <span className={cx('text-[11px]', t.textMuted)}>{hint}</span>
       </p>
       {has ? (

@@ -312,7 +312,7 @@ export function MultiSelectFilter({ filter, selected = [], onChange, accent = 'p
           className={cx('fixed w-60 rounded-xl border shadow-2xl overflow-hidden z-50', t.modal, t.borderLight)}
         >
           <div className={cx('flex items-center justify-between px-3 py-2 border-b', t.borderLight)}>
-            <span className={cx('text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>
+            <span className={cx('text-xs font-medium', t.textMuted)}>
               {filter.label}
             </span>
             {on && (

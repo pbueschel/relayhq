@@ -109,7 +109,7 @@ function CustomFact({ def, value, editable, control, accent, onOpen, onDone, onS
   const has = isFilled(def, value);
   return (
     <div className="min-w-0" data-relayhq-custom-field={def.key}>
-      <p className={cx('flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider mb-0.5', t.textMuted)}>
+      <p className={cx('flex items-center gap-1.5 text-xs font-medium mb-0.5', t.textMuted)}>
         <span className="truncate">{def.name}</span>
         <CustomMark />
         {lock && <Lock size={10} aria-label={lock} className="flex-shrink-0" />}

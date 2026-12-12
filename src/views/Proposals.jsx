@@ -1113,7 +1113,7 @@ function Fact({ label, children }) {
   const { t } = useTheme();
   return (
     <div className="min-w-0">
-      <dt className={cx('text-[11px] uppercase tracking-wide', t.textMuted)}>{label}</dt>
+      <dt className={cx('text-xs font-medium', t.textMuted)}>{label}</dt>
       <dd className={cx('text-sm truncate', t.text)}>{children}</dd>
     </div>
   );
@@ -1161,7 +1161,7 @@ function Shelf({ org, rows, stored, notOffered, everything, itemOf, onPick }) {
       <div className="space-y-2">
         <button
           onClick={() => setShowRest(v => !v)}
-          className={cx('text-[11px] font-semibold uppercase tracking-wider', t.textMuted)}
+          className={cx('text-xs font-medium', t.textMuted)}
         >
           Not offered · {notOffered.length} {showRest ? '▾' : '▸'}
         </button>

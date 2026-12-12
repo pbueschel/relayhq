@@ -87,7 +87,7 @@ export function ResultList({ id, listRef, results, total, active, setActive, onP
   return (
     <div ref={listRef} id={id} role="listbox" aria-label={heading || 'Search results'}>
       {heading && (
-        <p className={cx('px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider', t.textMuted)}>{heading}</p>
+        <p className={cx('px-4 py-1.5 text-xs font-medium', t.textMuted)}>{heading}</p>
       )}
       {results.map((item, idx) => (
         <ResultRow key={item.id} id={`${id}-${idx}`} item={item} idx={idx} active={idx === active}

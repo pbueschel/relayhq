@@ -433,7 +433,7 @@ function LinkGroup({ label, icon: Icon, empty, children }) {
   const any = React.Children.toArray(children).length > 0;
   return (
     <div className="flex items-start gap-2 flex-wrap">
-      <span className={cx('flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider w-40 flex-shrink-0 pt-1 whitespace-nowrap',
+      <span className={cx('flex items-center gap-1.5 text-xs font-medium w-40 flex-shrink-0 pt-1 whitespace-nowrap',
         t.textMuted)}>
         {Icon && <Icon size={ICON.sm} className="flex-shrink-0" />} {label}
       </span>
@@ -449,7 +449,7 @@ function Fact({ label, managedBy, children }) {
   const { t, a } = useTheme();
   return (
     <div className="min-w-0">
-      <p className={cx('flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>
+      <p className={cx('flex items-center gap-1 text-xs font-medium', t.textMuted)}>
         {label}
         {managedBy && (
           <span title={`Managed by ${managedBy}`} className={cx('inline-flex', a(IDP_HUE).fg)}>
@@ -638,7 +638,7 @@ function PeopleMenu({ audience, db, menu }) {
                 <thead>
                   <tr className={cx('border-b', t.border)}>
                     {columns.map((h, i) => (
-                      <th key={h || i} className={cx('px-3 py-2 text-[11px] font-semibold uppercase tracking-wider', t.textMuted)}>{h}</th>
+                      <th key={h || i} className={cx('px-3 py-2 text-xs font-medium', t.textMuted)}>{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -1935,7 +1935,7 @@ function CopyValue({ label, value }) {
   };
   return (
     <div className="min-w-0">
-      <p className={cx('text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>{label}</p>
+      <p className={cx('text-xs font-medium', t.textMuted)}>{label}</p>
       <div className="flex items-center gap-1 min-w-0">
         <span className={cx('font-mono text-xs truncate select-all', t.text)} title={value}>{value}</span>
         <IconButton icon={state === 'copied' ? Check : Copy} size={ICON.sm} onClick={copy}
@@ -1952,7 +1952,7 @@ function ConfigFact({ label, mono, children }) {
   const { t } = useTheme();
   return (
     <div className="min-w-0">
-      <p className={cx('text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>{label}</p>
+      <p className={cx('text-xs font-medium', t.textMuted)}>{label}</p>
       <div className={cx('text-sm truncate', mono && 'font-mono text-xs', t.text)}>{children}</div>
     </div>
   );
@@ -2055,7 +2055,7 @@ function SamlPanel({ provider }) {
           ) : (
             <div className="grid sm:grid-cols-2 gap-x-4 gap-y-3">
               <div className="min-w-0">
-                <p className={cx('text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>The user’s id is</p>
+                <p className={cx('text-xs font-medium', t.textMuted)}>The user’s id is</p>
                 <p className={cx('text-sm', t.text)}>{idAttr.label}</p>
                 <p className={cx('text-xs', t.textMuted)}>{idAttr.hint}</p>
               </div>
@@ -2186,7 +2186,7 @@ function ScimPanel({ provider, db, kept }) {
           <div className="grid sm:grid-cols-2 gap-x-4 gap-y-3">
             <CopyValue label="Base URL" value={scim.baseUrl || ''} />
             <div className="min-w-0">
-              <p className={cx('text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>Bearer token</p>
+              <p className={cx('text-xs font-medium', t.textMuted)}>Bearer token</p>
               <div className="flex items-center gap-2 min-w-0">
                 <span className={cx('font-mono text-xs truncate', t.text)} aria-label={`Token ending ${token.last4}`}>
                   ••••••••••••••••••••{token.last4 || '????'}
@@ -2240,7 +2240,7 @@ function ScimPanel({ provider, db, kept }) {
               <thead>
                 <tr className={cx('border-b', t.border, t.bgSubtle)}>
                   {['Directory attribute', '', 'RelayHQ field', 'Owned by'].map((h, i) => (
-                    <th key={h || i} className={cx('px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider', t.textMuted)}>{h}</th>
+                    <th key={h || i} className={cx('px-3 py-1.5 text-xs font-medium', t.textMuted)}>{h}</th>
                   ))}
                 </tr>
               </thead>

@@ -1332,7 +1332,7 @@ function ViewPicker({ value, onChange, options, accent = 'cyan' }) {
           className={cx('fixed w-64 rounded-xl border shadow-2xl overflow-hidden z-50', t.modal, t.borderLight)}
         >
           <div className={cx('px-3 py-2 border-b', t.borderLight)}>
-            <span className={cx('text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>
+            <span className={cx('text-xs font-medium', t.textMuted)}>
               The same units, drawn as
             </span>
           </div>
@@ -3309,7 +3309,7 @@ function RenewalCard({ contract, days, noticeBy, noticeDays, directory }) {
         </div>
         <span className={cx('text-right flex-shrink-0')}>
           <span className={cx('block text-lg font-semibold tabular-nums leading-tight', c.fg)}>{days}</span>
-          <span className={cx('block text-[10px] uppercase tracking-wider', t.textMuted)}>days left</span>
+          <span className={cx('block text-xs font-medium', t.textMuted)}>days left</span>
         </span>
       </div>
       <div className="flex items-center gap-1.5 flex-wrap">
@@ -4160,7 +4160,7 @@ function ComplianceTab({ estate, tabs }) {
                 <thead>
                   <tr className={cx('border-b', t.border)}>
                     {['Product', 'Model', 'Owned', 'Allocated', 'Position', 'Per seat', 'Exposure', 'Renews'].map(h => (
-                      <th key={h} className={cx('px-3 py-2 text-[11px] font-semibold uppercase tracking-wider', t.textMuted)}>{h}</th>
+                      <th key={h} className={cx('px-3 py-2 text-xs font-medium', t.textMuted)}>{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -4284,7 +4284,7 @@ function FindingCard({ license, position, contract, hue, action }) {
         </div>
         <span className="text-right flex-shrink-0">
           <span className={cx('block text-lg font-semibold tabular-nums leading-tight', c.fg)}>{fmtMoney(position.exposure)}</span>
-          <span className={cx('block text-[10px] uppercase tracking-wider', t.textMuted)}>
+          <span className={cx('block text-xs font-medium', t.textMuted)}>
             {position.key === 'over' ? 'unlicensed' : 'per year'}
           </span>
         </span>

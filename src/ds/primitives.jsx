@@ -340,11 +340,11 @@ export function Section({ title, hint, action, children, className }) {
   );
 }
 
-/** Small uppercase label that heads a group inside a panel. */
+/** Small muted sentence-case label that heads a group inside a panel (D2). */
 export function GroupLabel({ children, className }) {
   const { t } = useTheme();
   return (
-    <p className={cx('text-[11px] font-semibold uppercase tracking-wider', t.textMuted, className)}>
+    <p className={cx('text-xs font-medium', t.textMuted, className)}>
       {children}
     </p>
   );
@@ -485,7 +485,7 @@ export function CompanyCell({ org, self, size = 18, mark = true, className }) {
     <span className={cx('inline-flex items-center gap-1.5 min-w-0', className)}>
       {mark && <Monogram org={org} size={size} />}
       <span className={cx('truncate', t.textSecondary)}>{org?.name || 'No company'}</span>
-      {self && <span className={cx('text-[10px] uppercase tracking-wide flex-shrink-0', t.textMuted)}>us</span>}
+      {self && <span className={cx('text-xs font-medium flex-shrink-0', t.textMuted)}>us</span>}
     </span>
   );
 }

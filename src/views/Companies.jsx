@@ -494,7 +494,7 @@ function CellStrip({ census, value, onPick }) {
 
 function TableHead() {
   const { t } = useTheme();
-  const cell = cx('text-[10px] font-semibold uppercase tracking-wider', t.textMuted);
+  const cell = cx('text-xs font-medium', t.textMuted);
   return (
     <div className={cx(GRID, 'px-3 pb-1')}>
       <span className={cell}>Company</span>
@@ -1048,7 +1048,7 @@ function Fact({ label, children }) {
   const { t } = useTheme();
   return (
     <div className="min-w-0">
-      <dt className={cx('text-[10px] uppercase tracking-wider', t.textMuted)}>{label}</dt>
+      <dt className={cx('text-xs font-medium', t.textMuted)}>{label}</dt>
       <dd className={cx('text-sm truncate', t.text)}>{children}</dd>
     </div>
   );

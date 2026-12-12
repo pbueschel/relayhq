@@ -2254,7 +2254,7 @@ function BoardView({ lens, rows, topLevel, people, groupBy, pruneEmpty }) {
                   <span className={cx('text-xs tabular-nums flex-shrink-0', t.textMuted)}>{g.tasks.length}</span>
                   <span className="flex-1" />
                   {g.kind === 'status' && (
-                    <span className={cx('text-[10px] uppercase tracking-wider flex-shrink-0', t.textMuted)}>
+                    <span className={cx('text-xs font-medium flex-shrink-0', t.textMuted)}>
                       {STATUS_GROUPS.find(x => x.id === g.group)?.label}
                     </span>
                   )}
@@ -2423,7 +2423,7 @@ function CalendarView({ lens, rows }) {
       <Card className="overflow-hidden">
         <div className={cx('grid grid-cols-7 border-b', t.border, t.bgSubtle)}>
           {WEEKDAYS.map(d => (
-            <div key={d} className={cx('px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-center', t.textMuted)}>
+            <div key={d} className={cx('px-2 py-1.5 text-xs font-medium text-center', t.textMuted)}>
               {d}
             </div>
           ))}
@@ -2745,7 +2745,7 @@ function Fact({ icon: Icon, label, accent, children, span, editable }) {
   const c = accent ? a(accent) : null;
   return (
     <div className={cx('min-w-0', span && 'col-span-2 @2xl:col-span-4')}>
-      <p className={cx('text-[10px] uppercase tracking-wider flex items-center gap-1 mb-1', t.textMuted)}>
+      <p className={cx('text-xs font-medium flex items-center gap-1 mb-1', t.textMuted)}>
         {Icon && <Icon size={ICON.xs} />}{label}
       </p>
       <div className={cx('text-xs min-w-0', c ? c.fg : t.text, editable && '-mx-1.5')}>{children}</div>
@@ -4065,7 +4065,7 @@ export function ProjectCard({ id, onClose }) {
               <div className="grid grid-cols-2 @2xl:grid-cols-4 gap-x-4 gap-y-3">
                 {STATUS_GROUPS.map(g => (
                   <div key={g.id} className="min-w-0">
-                    <p className={cx('text-[10px] uppercase tracking-wider flex items-center gap-1.5 mb-1.5', t.textMuted)}>
+                    <p className={cx('text-xs font-medium flex items-center gap-1.5 mb-1.5', t.textMuted)}>
                       <span className={cx('w-2 h-2 rounded-full', a(g.hue).dot)} />{g.label}
                     </p>
                     <div className="flex flex-col items-start gap-1">

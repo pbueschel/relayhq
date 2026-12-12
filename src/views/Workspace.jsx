@@ -1309,7 +1309,7 @@ function ScopeChip({ companies, selfId, value = [], counts, onChange }) {
           className={cx('fixed w-80 rounded-xl border shadow-2xl overflow-hidden z-50', t.modal, t.borderLight)}
         >
           <div className={cx('px-3 py-2 border-b', t.borderLight)}>
-            <span className={cx('text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>Scope</span>
+            <span className={cx('text-xs font-medium', t.textMuted)}>Scope</span>
           </div>
           <div className="max-h-80 overflow-auto py-0.5">
             <button
@@ -1395,7 +1395,7 @@ function ReadinessStrip({ tiles, value, onChange }) {
 function StaffOnly({ children }) {
   const { t } = useTheme();
   return (
-    <span className={cx('inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>
+    <span className={cx('inline-flex items-center gap-1 text-xs font-medium', t.textMuted)}>
       <Lock size={ICON.xs} />
       {children || 'Agent only'}
     </span>
@@ -1478,11 +1478,11 @@ function TimeCompanyRow({ row, t }) {
       </div>
       <div className="text-right flex-shrink-0 w-20">
         <p className={cx('text-sm font-semibold tabular-nums', t.text)}>{cols[0]}</p>
-        <p className={cx('text-[10px] uppercase tracking-wider', t.textMuted)}>logged</p>
+        <p className={cx('text-xs font-medium', t.textMuted)}>logged</p>
       </div>
       <div className="text-right flex-shrink-0 w-20">
         <p className={cx('text-sm font-semibold tabular-nums', t.text)}>{cols[1]}</p>
-        <p className={cx('text-[10px] uppercase tracking-wider', t.textMuted)}>chargeable</p>
+        <p className={cx('text-xs font-medium', t.textMuted)}>chargeable</p>
       </div>
       <div className="text-right flex-shrink-0 w-56 min-w-0">
         <p className={cx('text-xs truncate', t.textSecondary)}>
@@ -2887,7 +2887,7 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className={cx('text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>Chargeable</span>
+            <span className={cx('text-xs font-medium', t.textMuted)}>Chargeable</span>
             <Button
               variant={charge ? 'solid' : 'outline'}
               accent={charge ? 'emerald' : 'gray'}

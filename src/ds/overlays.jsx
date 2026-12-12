@@ -411,7 +411,7 @@ export function MenuLabel({ children, action }) {
   const { t } = useTheme();
   return (
     <div className={cx('px-3 py-1.5 flex items-center justify-between border-b mb-1', t.borderLight)}>
-      <span className={cx('text-[11px] font-semibold uppercase tracking-wider', t.textMuted)}>{children}</span>
+      <span className={cx('text-xs font-medium', t.textMuted)}>{children}</span>
       {action}
     </div>
   );

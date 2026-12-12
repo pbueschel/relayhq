@@ -271,7 +271,7 @@ function Sidebar({ collapsed, setCollapsed, route, dark, toggle }) {
         {navGroups(multiCompany).map(group => (
           <div key={group.label} className="mb-1">
             {!collapsed && (
-              <p className={cx('px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>
+              <p className={cx('px-3 pt-2 pb-1 text-xs font-medium', t.textMuted)}>
                 {group.label}
               </p>
             )}

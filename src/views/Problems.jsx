@@ -1386,7 +1386,7 @@ function RcaField({ field, recordId, editing, value, error, onChange }) {
     <div>
       <div className="flex items-center gap-1.5 mb-1">
         <Icon size={ICON.base} className={c.fg} />
-        <span className={cx('text-xs font-semibold uppercase tracking-wider', t.textSecondary)}>{field.label}</span>
+        <span className={cx('text-xs font-medium', t.textSecondary)}>{field.label}</span>
         {field.required && <span className={cx('text-xs', danger.fg)}>*</span>}
       </div>
       {editing ? (
