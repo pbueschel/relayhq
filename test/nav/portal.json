@@ -405,7 +405,7 @@
           ],
           "clicks": 4,
           "lands_in": "card",
-          "expect_text": "Goes to IT Support",
+          "expect_text": "This goes to IT Support",
           "requires": [],
           "probe": true,
           "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Four clicks to the first field (was five)."
@@ -425,7 +425,7 @@
           ],
           "clicks": 6,
           "lands_in": "card",
-          "expect_text": "Goes to IT Support",
+          "expect_text": "This goes to IT Support",
           "requires": [],
           "probe": true,
           "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Six clicks (was seven)."
@@ -575,7 +575,7 @@
           ],
           "clicks": 4,
           "lands_in": "card",
-          "expect_text": "Goes to IT Support",
+          "expect_text": "This goes to IT Support",
           "requires": [],
           "probe": true,
           "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). NEW. One form (sf-not-listed), referenced by every portal; it goes to the queue the fault reports beside this item already use — IT Support for an application fault."
@@ -766,7 +766,7 @@
           "path": [],
           "clicks": 0,
           "lands_in": "card",
-          "expect_text": "Goes to IT Support",
+          "expect_text": "This goes to IT Support",
           "requires": [],
           "probe": true,
           "notes": "NEW."
@@ -858,7 +858,7 @@
           "path": [],
           "clicks": 0,
           "lands_in": "card",
-          "expect_text": "Goes to Customer Support",
+          "expect_text": "This goes to Customer Support",
           "requires": [],
           "probe": true,
           "notes": "NEW — plan.md W9.9. ?subform=<id> alone opens that request form on the item that carries it, in a portal that offers it (here the customer portal).",
@@ -925,7 +925,7 @@
           ],
           "clicks": 3,
           "lands_in": "card",
-          "expect_text": "Goes to IT Support",
+          "expect_text": "This goes to IT Support",
           "requires": [],
           "probe": true,
           "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Three clicks (was four). The “The request” block on the item opens the form too; it was drawn as a row and could not be pressed."
@@ -1040,7 +1040,7 @@
           ],
           "clicks": 3,
           "lands_in": "card",
-          "expect_text": "Goes to Customer Support",
+          "expect_text": "This goes to Customer Support",
           "requires": [],
           "probe": true,
           "notes": "Audience: external — Northwind Storefront Support, read as Dana Whitmore of Lumen Retail Group (the default customer). Three clicks (was five)."

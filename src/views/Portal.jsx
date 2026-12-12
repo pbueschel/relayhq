@@ -4659,17 +4659,13 @@ function LeafIntake({
 
   return (
     <div className="space-y-4">
-      {/* D34: where it goes, as one plain line — no box, no queue description. */}
       {queue ? (
-        <p className={cx('flex items-center gap-1.5 text-sm', t.textSecondary)}>
-          <Route size={ICON.sm} className="flex-shrink-0" />
-          <span>
-            Goes to <strong className={cx('font-medium', t.text)}>{queue.name}</strong>
-            {policy && (declaredApproval
-              ? <> · Approval required: <strong className={cx('font-medium', t.text)}>{policy.name}</strong></>
-              : <> · May need approval: <strong className={cx('font-medium', t.text)}>{policy.name}</strong></>)}
-          </span>
-        </p>
+        <Banner accent="blue" icon={Route} title={`This goes to ${queue.name}`}>
+          {queue.description}
+          {policy && (declaredApproval
+            ? <> Approval required: <strong className={t.text}>{policy.name}</strong>.</>
+            : <> May need approval: <strong className={t.text}>{policy.name}</strong>.</>)}
+        </Banner>
       ) : (
         <Banner accent="amber" icon={CircleAlert} title="No routing configured on this form">
           Requests from here land in the <strong className={t.text}>{defaultQueue?.name || 'General'}</strong> queue.

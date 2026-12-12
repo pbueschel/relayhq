@@ -62,7 +62,7 @@ const CASES = [
   ['#/portal/help?node=cat-i-cannot-sign-in&answer=kb-reset-password', 'Did this resolve your issue?'],
   ['#/portal/help?node=cat-i-cannot-sign-in&answer=kb-account-locked', 'A locked account is almost never a deleted account'],
   ['#/portal/help?node=cat-i-cannot-sign-in&answer=kb-reset-password&sorted=1', 'Glad that sorted it.'],
-  ['#/portal/help?node=cat-i-cannot-sign-in&subform=sf-report-signin', 'Goes to IT Support', 'Which system?'],
+  ['#/portal/help?node=cat-i-cannot-sign-in&subform=sf-report-signin', 'This goes to IT Support', 'Which system?'],
   ['#/portal/help?answer=kb-reset-password', 'Did this resolve your issue?'],
   ['#/portal/help?node=cat-i-devices-not-listed', 'Laptop repair or replacement'],
 
@@ -70,19 +70,19 @@ const CASES = [
   ['#/portal/support?node=cat-s-problems-feedback', 'Problems & feedback', 'Checkout failing for shoppers'],
   ['#/portal/support?node=cat-i-checkout-failing', 'Try these before you raise anything', 'Report a Storefront bug', '!Northwind Storefront ›'],
   ['#/portal/support?node=cat-i-checkout-failing&answer=kb-connect-payments', 'Did this resolve your issue?'],
-  ['#/portal/support?node=cat-i-checkout-failing&subform=sf-storefront-bug', 'Goes to Customer Support'],
+  ['#/portal/support?node=cat-i-checkout-failing&subform=sf-storefront-bug', 'This goes to Customer Support'],
   ['#/portal/support?svc=svc-extra-seats', 'Add Storefront seats'],
 
   /* --- no item is a dead end (W9.1): the general request, routed by the item --- */
   ['#/portal/help?node=cat-i-apps-not-listed', 'Nothing written up for this yet', 'Raise a request', 'Tell us what is happening', 'IT Support', '!No request form attached'],
-  ['#/portal/help?node=cat-i-apps-not-listed&subform=sf-not-listed', 'Goes to IT Support', 'One-line summary'],
+  ['#/portal/help?node=cat-i-apps-not-listed&subform=sf-not-listed', 'This goes to IT Support', 'One-line summary'],
   ['#/portal/help?node=cat-i-working-a-queue', 'Raise a request', 'Tell us what is happening', 'Facilities'],
   ['#/portal/technology?node=cat-i-apps-not-listed', 'Nothing written up for this yet'],
 
   /* --- Service Catalog --- */
   ['#/portal/help?cat=svc-cat-hardware', 'Hardware', 'Choose what to order'],
   ['#/portal/help?svc=svc-headset', 'Order a headset', 'Request this', 'Hardware'],
-  ['#/portal/help?svc=svc-headset&subform=sf-svc-headset', 'Goes to IT Support'],
+  ['#/portal/help?svc=svc-headset&subform=sf-svc-headset', 'This goes to IT Support'],
   /* What to read before ordering does not ask whether it fixed a fault. */
   ['#/portal/help?svc=svc-new-laptop&answer=kb-laptop-setup', 'Read as text', 'Request this', '!Did this resolve your issue?'],
 
@@ -123,9 +123,9 @@ const CASES = [
   ['#/portal?form=form-partner-portal', 'Partner support', 'Draft — not published'],
   /* A slug never opens a draft. */
   ['#/portal/partners', 'How can we help?', '!Partner support'],
-  ['#/portal?subform=sf-storefront-bug', 'Goes to Customer Support', 'Storefront support'],
-  ['#/portal?subform=sf-report-signin', 'Goes to IT Support'],
-  ['#/portal?subform=sf-svc-headset', 'Goes to IT Support', 'Headset'],
+  ['#/portal?subform=sf-storefront-bug', 'This goes to Customer Support', 'Storefront support'],
+  ['#/portal?subform=sf-report-signin', 'This goes to IT Support'],
+  ['#/portal?subform=sf-svc-headset', 'This goes to IT Support', 'Headset'],
   ['#/portal?subform=sf-not-listed', 'One-line summary'],
 
   /* --- an address is not a way round a gate --- */
