@@ -59,7 +59,7 @@ const LIGHT = {
   overlay: 'bg-black/50',
 
   // end-user portal surfaces (deliberately softer than the admin app)
-  portalBg: 'bg-gradient-to-br from-stone-100/95 via-purple-100/80 to-stone-100/95 backdrop-blur-xl',
+  portalBg: 'bg-stone-50',          // = bg; flat since D14 (no wash, no blur)
   portalCard: 'bg-white border-stone-200 hover:bg-stone-50',
   portalInput: 'bg-white border-stone-300',
 
@@ -97,7 +97,7 @@ const DARK = {
   modal: 'bg-stone-900',
   overlay: 'bg-black/80',
 
-  portalBg: 'bg-gradient-to-br from-stone-950/95 via-purple-950/80 to-stone-950/95 backdrop-blur-xl',
+  portalBg: 'bg-stone-950',         // = bg; flat since D14
   portalCard: 'bg-white/5 border-white/10 hover:bg-white/10',
   portalInput: 'bg-white/5 border-white/10',
 

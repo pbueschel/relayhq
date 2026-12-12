@@ -15,7 +15,7 @@ import {
   Eye, ListChecks, Check, RotateCcw,
 } from 'lucide-react';
 import {
-  useTheme, cx, useDismiss, ICON, DENSITY, LAYOUT, GRADIENT, FLAT, entityHue, moduleGradient,
+  useTheme, cx, useDismiss, ICON, DENSITY, LAYOUT, FLAT, entityHue, moduleGradient,
   tint, statusMeta,
   Button, IconButton, IconTile, Chip, ChipGroup, StatusPill, PriorityFlag, EntityTag,
   Avatar, EmptyState, Panel, GroupLabel, Banner,
@@ -136,14 +136,6 @@ const PROSE = 'max-w-[70ch]';
 const OPTION_STACK = 'space-y-3';
 /* The reading column the home page's option list shares with the search box. */
 const OPTION_COL = 'max-w-2xl mx-auto';
-
-/* The hero wash. One gradient moment on the page, tuned per mode rather than
- * inverted: light gets a whisper, dark gets a glow that lifts the page off
- * near-black. Values are literal strings so Tailwind compiles them. */
-const WASH = {
-  sheet: { light: 'opacity-[0.10]', dark: 'opacity-[0.16]' },
-  glow: { light: 'opacity-20', dark: 'opacity-30' },
-};
 
 /* ==================================================================== *
  * Catalog helpers
@@ -2020,7 +2012,6 @@ export default function Portal({ route }) {
         <PreviewStrip onExit={exit} />
         <div className="flex-1 overflow-auto">
           <section className="relative">
-            <HeroBackdrop />
             <div className={cx('relative text-center', WIDE, 'pt-20 pb-16')}>
               <h1 className={cx('text-4xl sm:text-5xl font-semibold tracking-tight text-balance', t.text)}>
                 Nothing published yet
@@ -2783,37 +2774,8 @@ function BrandPicker({ forms, form, open, onOpen, onClose, onPick }) {
 /* ==================================================================== *
  * The hero
  *
- * One gradient moment: a brand sheet that fades downward into the page and a
- * blurred brand glow behind the headline. Everything below this band is flat on
- * purpose — restraint is what makes the one gradient read as deliberate.
+ * Flat on the page colour since D14: no brand wash, no blurred glow.
  * ==================================================================== */
-
-/**
- * The wash clips ITSELF rather than being clipped by the section.
- *
- * The glow is wider than a narrow viewport, so it has to be clipped or the page
- * scrolls sideways — but putting `overflow-hidden` on the section also truncates
- * the search suggestions that hang below the input. So the backdrop carries its
- * own clipping box and the section stays open.
- */
-function HeroBackdrop({ compact }) {
-  const { dark } = useTheme();
-  return (
-    <span aria-hidden className="absolute inset-0 overflow-hidden pointer-events-none">
-      <span
-        className={cx('absolute inset-0', GRADIENT.brandBar,
-          dark ? WASH.sheet.dark : WASH.sheet.light,
-          '[mask-image:linear-gradient(to_bottom,rgba(0,0,0,1),rgba(0,0,0,0))]')}
-      />
-      <span
-        className={cx('absolute left-1/2 -translate-x-1/2 rounded-full blur-3xl',
-          GRADIENT.brand,
-          compact ? '-top-40 w-[54rem] h-[24rem]' : '-top-48 w-[72rem] h-[38rem]',
-          dark ? WASH.glow.dark : WASH.glow.light)}
-      />
-    </span>
-  );
-}
 
 /** "3 days ago" / "today" — enough to know whether a request is moving. */
 function relDays(iso) {
@@ -3151,7 +3113,6 @@ function PortalHero({
 
   return (
     <section className="relative">
-      <HeroBackdrop />
       <div className={cx('relative text-center', WIDE, 'pt-10 pb-10 sm:pt-12 sm:pb-12')}>
         <span className={cx('inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] font-semibold uppercase tracking-[0.14em]',
           tint('catalog', dark), t.text)}>
@@ -3314,7 +3275,6 @@ function PageBand({ icon: Glyph, hue = 'purple', eyebrow, title, sub, meta, acti
   const { t } = useTheme();
   return (
     <section className="relative">
-      <HeroBackdrop compact />
       <div className={cx('relative', WIDE, 'pt-10 pb-9')}>
         <div className="flex items-start gap-4">
           {Glyph && <IconTile icon={Glyph} accent={hue} size="lg" className="mt-1" />}
