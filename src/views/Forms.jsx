@@ -2175,16 +2175,12 @@ function HomePageControls({ look, onPatch, onMedia }) {
         {look.chosen === 'image' && (
           <MediaField
             kind="picture" label="Background picture" value={look.image}
-            hint={look.image ? 'Drawn behind the headline, under a veil that keeps the text readable.'
-              : 'No picture yet, so the home page shows the default wash. PNG, JPEG or WebP.'}
             onSave={(dataUrl) => onMedia({ homeImage: dataUrl, homeBackground: 'image' })}
             onRemove={() => onMedia({ homeImage: null, homeBackground: 'wash' })}
           />
         )}
         <MediaField
           kind="logo" label="Logo" value={look.logo} fill={look.brandFill}
-          hint={look.logo ? 'Shown on the brand tile in the portal header and footer.'
-            : 'No logo, so the brand tile shows an icon. A PNG with a transparent background works best.'}
           onSave={(dataUrl) => onMedia({ brandLogo: dataUrl })}
           onRemove={() => onMedia({ brandLogo: null })}
         />
@@ -2199,7 +2195,7 @@ function HomePageControls({ look, onPatch, onMedia }) {
  * design-system Button opens it. Nothing is shown as saved until `onSave` says
  * the write landed (patchInDurably).
  */
-function MediaField({ kind, label, value, hint, fill, onSave, onRemove }) {
+function MediaField({ kind, label, value, fill, onSave, onRemove }) {
   const { t, a } = useTheme();
   const input = useRef(null);
   const [busy, setBusy] = useState(false);
@@ -2244,9 +2240,9 @@ function MediaField({ kind, label, value, hint, fill, onSave, onRemove }) {
           {value && <Button size="sm" variant="outline" icon={X} disabled={busy} onClick={remove}>Remove</Button>}
         </div>
       </div>
-      {error
-        ? <p aria-live="polite" className={cx('text-xs', a('red').fg)}>{error}</p>
-        : <p className={cx('text-xs', t.textMuted)}>{hint}</p>}
+      {/* The two explainer hints that sat here are gone (D29, round one: no
+          explainer lines). Only a refusal is ever printed under the control. */}
+      {error && <p aria-live="polite" className={cx('text-xs', a('red').fg)}>{error}</p>}
     </div>
   );
 }
