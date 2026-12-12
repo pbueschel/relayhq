@@ -285,7 +285,7 @@ export function planDelete(state, kind, id, { now = null } = {}) {
 
   /* An identity provider's people are kept and become people entered here: the source is
    * RelayHQ, the directory's ids and stamps go, and nothing else about them changes — not the
-   * role (set by hand or by the mapping), not a field the directory used to own. */
+   * role (which only ever changes on the person card), not a field the directory used to own. */
   if (kind === 'idp') {
     const at = (now || nowISO()).slice(0, 10);
     const detach = (p) => (p && p.idpId === id

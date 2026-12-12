@@ -31,7 +31,7 @@ import {
   attachedTo, stillAttached, planSync, applySync, showValue,
   parseCsv, planImport, applyImport, IMPORT_COLUMNS, draftProblem, personFromDraft,
   labelOf, customKeyOf, customFieldState, customFieldRef, personCustomFields, mappedCustomFields, customFacts,
-  roleOrigin, setRoleIn, mappingRoleIn,
+  setRoleIn,
 } from '@/lib/identity.js';
 import { isAdministrator, signedInPerson } from '@/lib/roles.js';
 import { PERSON_FIELDS, PERSON_STATUSES, PERSON_ROLES } from '@/store/seed/identity.js';
@@ -141,7 +141,7 @@ const USER_ID_ATTRIBUTES = [
   { value: 'employeeNumber', label: 'employeeNumber',      hint: 'only safe when every person the directory sends has one' },
 ];
 
-const TRIGGER_LABEL = { first: 'First sync', scheduled: 'Scheduled', manual: 'Sync now', hand: 'Role set by hand' };
+const TRIGGER_LABEL = { first: 'First sync', scheduled: 'Scheduled', manual: 'Sync now', role: 'Role changed' };
 
 /* Rows that show every verdict an import can give: two new people, one whose
  * title changed, one the directory owns, one that is identical, one with no
@@ -943,53 +943,32 @@ function StatusControl({ person, provider }) {
 }
 
 /**
- * THE ROLE (W17.10.12.2) — a dropdown showing the value, for an administrator;
- * plain text for anyone else. Beside it, in a few words, where it came from:
- * "Set by hand", or the mapping that gave it. A hand-set role on a synced
- * person offers the way back to the mapping. Each change is a line in the
- * sync log (src/lib/identity.js `setRoleIn`, `mappingRoleIn`).
+ * THE ROLE (W17.10.12.2, W17.10.15) — a dropdown showing the value, for an
+ * Administrator; plain text for anyone else. This is the only place a role
+ * changes: a directory never sets one (Phil, 2026-12-12). Each change is a
+ * line in the sync log (src/lib/identity.js `setRoleIn`).
  */
 function RoleControl({ person, db }) {
-  const { t } = useTheme();
   const [open, setOpen] = useState(false);
   const role = person.role || 'employee';
-  const origin = roleOrigin(db, person);
   const mayChange = isAdministrator(signedInPerson(db));
   const write = (fn) => {
     update(s => fn(s, { now: nowISO(), byId: s.currentUser?.id || null, runId: uid('syn') }));
     setOpen(false);
   };
-  const where = <span className={cx('text-xs whitespace-nowrap', t.textMuted)}>{origin.label}</span>;
   if (!mayChange) {
-    return (
-      <span className="inline-flex items-center gap-1.5">
-        <Chip accent="gray" icon={KeyRound}>{ROLE_LABEL[role] || ROLE_LABEL.employee}</Chip>
-        {where}
-      </span>
-    );
+    return <Chip accent="gray" icon={KeyRound}>{ROLE_LABEL[role] || ROLE_LABEL.employee}</Chip>;
   }
   return (
-    <span className="inline-flex items-center gap-1.5">
-      <span className="relative">
-        <ValuePill name="Role" label={ROLE_LABEL[role] || ROLE_LABEL.employee} icon={KeyRound} open={open} onClick={() => setOpen(v => !v)} />
-        <Menu open={open} onClose={() => setOpen(false)} width="w-72" align="right">
-          <MenuLabel>Role</MenuLabel>
-          {PERSON_ROLES.map(r => (
-            <MenuItem key={r} label={ROLE_LABEL[r]} accent={STAFF_HUE} selected={r === role}
-              onClick={() => (r === role ? setOpen(false) : write((s, o) => setRoleIn(s, person.id, r, o)))} />
-          ))}
-          {origin.hand && origin.provider && origin.back && (
-            <>
-              <div className={cx('my-1 border-t', t.borderLight)} />
-              <MenuItem icon={RefreshCw} accent={IDP_HUE}
-                label="Use the mapping"
-                hint={`${ROLE_LABEL[origin.back.role]}${origin.back.group ? ` from ${origin.back.group}` : ""} · ${origin.provider.name}`}
-                onClick={() => write((s, o) => mappingRoleIn(s, person.id, o))} />
-            </>
-          )}
-        </Menu>
-      </span>
-      {where}
+    <span className="relative">
+      <ValuePill name="Role" label={ROLE_LABEL[role] || ROLE_LABEL.employee} icon={KeyRound} open={open} onClick={() => setOpen(v => !v)} />
+      <Menu open={open} onClose={() => setOpen(false)} width="w-72" align="right">
+        <MenuLabel>Role</MenuLabel>
+        {PERSON_ROLES.map(r => (
+          <MenuItem key={r} label={ROLE_LABEL[r]} accent={STAFF_HUE} selected={r === role}
+            onClick={() => (r === role ? setOpen(false) : write((s, o) => setRoleIn(s, person.id, r, o)))} />
+        ))}
+      </Menu>
     </span>
   );
 }
@@ -1754,7 +1733,7 @@ function ResultLink({ label, onClick }) {
  *   the connection          SAML (how staff sign in) and SCIM (how their records
  *                           arrive), read first, with "Edit" turning each into
  *                           its fields; the attribute mapping and who owns each
- *                           field; group → role
+ *                           field. No group → role: a directory never sets a role
  *   the log                 every sync, naming who was created, updated,
  *                           deactivated or linked — each a link to the person
  *   customers               where a customer's own directory would connect
@@ -1975,7 +1954,6 @@ function WaitingRow({ step, db }) {
             step.fields.title, step.fields.department,
             manager ? `reports to ${manager.name}` : null,
             step.fields.locationId ? showValue(db, 'locationId', step.fields.locationId) : null,
-            `role ${ROLE_LABEL[step.role.role]}`,
             ...customFacts(db, step.fields),
           ])}</>}
           {step.action === 'link' && <>: somebody here already has this email, so the directory takes that record over</>}
@@ -2076,8 +2054,8 @@ function ProviderRows({ providers, chosen, db, onChoose, onAdd }) {
 /**
  * A new identity provider — a draft: nothing is saved until Create, and Create
  * stays disabled until the required fields are filled. It starts with the
- * fields every directory sends (email and name, owned by the directory) and no
- * group mapping, so everyone it creates is a requester until a group is mapped.
+ * fields every directory sends (email and name, owned by the directory). Everyone
+ * it creates is a Requester; a directory never sets a role (W17.10.15).
  */
 function ProviderDraft({ db, onClose, onCreated }) {
   const [d, setD] = useState({ name: '', idpEntityId: '', ssoUrl: '', metadataUrl: '' });
@@ -2109,7 +2087,7 @@ function ProviderDraft({ db, onClose, onCreated }) {
           { id: uid('map'), attribute: 'userName', field: 'email', owner: 'idp' },
           { id: uid('map'), attribute: 'displayName', field: 'name', owner: 'idp' },
         ],
-        groups: [], defaultRole: 'employee', lastSyncAt: null,
+        lastSyncAt: null,
       },
       notes: '',
     };
@@ -2362,7 +2340,6 @@ function ScimPanel({ provider, db, kept }) {
   const scim = provider.scim || {};
   const token = scim.token || {};
   const mapping = scim.mapping || [];
-  const groups = scim.groups || [];
   const patch = (fields) => patchScim(provider.id, fields);
 
   const rotate = () => {
@@ -2382,10 +2359,6 @@ function ScimPanel({ provider, db, kept }) {
     mapping: [...(s.mapping || []), { id: uid('map'), attribute, field: customFieldRef(key), owner: 'idp' }],
   }));
   const dropMapping = (rowId) => patch(s => ({ mapping: (s.mapping || []).filter(m => m.id !== rowId) }));
-  const setGroup = (rowId, fields) => patch(s => ({ groups: (s.groups || []).map(g => (g.id === rowId ? { ...g, ...fields } : g)) }));
-  const addGroup = () => patch(s => ({ groups: [...(s.groups || []), { id: uid('grp'), group: '', role: 'agent' }] }));
-  const dropGroup = (rowId) => patch(s => ({ groups: (s.groups || []).filter(g => g.id !== rowId) }));
-  const roleOptions = PERSON_ROLES.map(r => ({ value: r, label: ROLE_LABEL[r] }));
 
   return (
     <Panel icon={RefreshCw} accent={IDP_HUE}
@@ -2493,47 +2466,14 @@ function ScimPanel({ provider, db, kept }) {
           </p>
         </div>
 
-        {/* ---- group → role ---- */}
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <GroupLabel className="flex-shrink-0">Group → role</GroupLabel>
-            <span className={cx('text-xs truncate', t.textMuted)}>the first group somebody is in decides</span>
-          </div>
-          <div className="space-y-1.5">
-            {groups.map(row => (editing ? (
-              <div key={row.id} className="flex items-center gap-2">
-                <Input accent={IDP_HUE} aria-label="Directory group" value={row.group} placeholder="group name in the directory"
-                  className="font-mono" onChange={(e) => setGroup(row.id, { group: e.target.value })} />
-                <ArrowRight size={ICON.sm} className={cx('flex-shrink-0', t.textMuted)} />
-                <div className="w-44 flex-shrink-0">
-                  <Select accent={IDP_HUE} aria-label={`Role for ${row.group || 'this group'}`} value={row.role} options={roleOptions}
-                    onChange={(e) => setGroup(row.id, { role: e.target.value })} />
-                </div>
-                <IconButton icon={Trash2} accent="red" label={`Remove ${row.group || 'this group'}`} onClick={() => dropGroup(row.id)} />
-              </div>
-            ) : (
-              <p key={row.id} className={cx('text-sm flex items-center gap-2', t.text)}>
-                <span className="font-mono text-xs">{row.group || 'unnamed group'}</span>
-                <ArrowRight size={ICON.sm} className={t.textMuted} />
-                <Chip accent="gray" icon={KeyRound}>{ROLE_LABEL[row.role] || row.role}</Chip>
-              </p>
-            )))}
-            {editing ? (
-              <div className="flex items-center gap-2 flex-wrap pt-1">
-                <Button size="xs" variant="soft" accent={IDP_HUE} icon={Plus} onClick={addGroup}>Add a group</Button>
-                <span className={cx('text-xs', t.textMuted)}>Everybody else is a</span>
-                <div className="w-44">
-                  <Select accent={IDP_HUE} aria-label="Role for everybody else" value={scim.defaultRole || 'employee'} options={roleOptions}
-                    onChange={(e) => patch({ defaultRole: e.target.value })} />
-                </div>
-              </div>
-            ) : (
-              <p className={cx('text-xs', t.textMuted)}>
-                Somebody in none of these is a {ROLE_LABEL[scim.defaultRole || 'employee']}: they raise requests and can be named as a manager.
-              </p>
-            )}
-          </div>
-        </div>
+        {/* W17.10.15: no group → role mapping and no default role. */}
+        <p className={cx('text-xs flex items-start gap-1.5', t.textMuted)}>
+          <KeyRound size={ICON.sm} className="flex-shrink-0 mt-0.5" />
+          <span>
+            Roles are never taken from the directory. Everybody a sync creates is a Requester, a sync
+            never changes anyone’s role, and only an Administrator changes a role, on the person’s card.
+          </span>
+        </p>
       </div>
     </Panel>
   );
