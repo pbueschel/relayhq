@@ -452,3 +452,30 @@ may want differently are also listed as questions in `plan.md` (E17, "Open quest
   (E18); a free color picker — it would leave the token system (hard rule 3).
 - **Next review is the customer-facing views** (his entry `C1`): slideshow, and the portal's
   Service Catalog, Get Help, article and slideshow readers — W17.10.5, a second page, from `D27`.
+
+## 2026-12-11 — Round two answered: the portal becomes one page; uploads come forward; CRUD is a demo requirement
+
+- **Phil answered all 20 round-two items** (store, slug `e5699115-…`). Approved as built:
+  `D27`–`D31`, `D35`, `D38`, `D40`–`D44`, `H1`. Changed or extended: `D32`, `D33`, `D36`, `D37`,
+  `D39`, `H2`. Withdrawn: `D34`. Four free-text changes `C1`–`C4`.
+- **The portal is one page.** The Service Catalog, My requests and Approvals tabs go; their content
+  is the home page. **Why, his words:** "I don't see the need for a Service Request tab if it's
+  displayed in the main Get Help page and then expands… Help, Requests and Approvals should all be
+  on a single page." **Supersedes** the Service Catalog portal entry in the module map he approved
+  on 2026-11-27, and settles the question left open since 2026-08-17.
+- **A list never states a price or a turnaround in the employee portal.** Cost appears on the
+  request form, where the chosen option fixes it; timing is not promised in a list because stock
+  and vendor lead times move and "we don't want our agents to be held responsible." The lead's
+  reading, to confirm: the external customer portal's prices stay.
+- **Pop-up cards hug their content and animate their height; width is fixed.** The first motion
+  rule in the product: motion is allowed where it shows the card changing size between steps, a
+  quarter of a second at most, never under reduced motion. He asked whether anything should widen:
+  the lead's answer is no — a wide table or a landscape slide scrolls or fits inside the card.
+- **Portal pictures and logos are built now, in the browser** (downscaled, size-capped, stored on
+  the record), reversing the same day's "wait for E18". **Why:** he needs them for the demo.
+  **Accepted:** `localStorage` limits; the save path must roll back and say so when a write is
+  refused. Storage moves server-side at E18.
+- **Create, edit and delete on every page is a condition of the demo** (his word: "viable"). An
+  audit comes first; nothing is built from it before he has seen the ranked gaps.
+- **Configuration and Administration become two left-side menus** — his direction in place of the
+  lead's recommended dropdown. Built as a proposal to photograph, not merged.

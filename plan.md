@@ -940,6 +940,54 @@ Needs something shown to Phil, or an answer, before it can be briefed:
     app's own files instead of `picsum.photos`, with a smoke guard against any external image
     host (`D40`)**; the agent's slideshow card (`D41`); the new-person card and a wrapping header
     (`D42`). The second page also carries the home page customization pictures (W17.10.3).
+  - [ ] W17.10.6 — **Phil's round-two answers (2026-12-11, all 20, plus `C1`–`C4`)** — approved as
+    built: `D27`–`D31`, `D35`, `D38`, `D40`–`D44`, and `H1`. Follow-ups on `design/after`: `D34`
+    withdrawn (the routing box stays); `D32` — list rows in the employee portal carry no price, no
+    lead time, no spend hint, no turnaround ("the selectable option will change that… we don't want
+    our agents to be held responsible"); `D36` — key, real raised date and time, and updated on one
+    line, gaps tightened; `D39` — no descriptor, no read time or updated, helpful count into the
+    footer, no "Read as text", landscape placeholders so a picture fills its frame. **AC:** each a
+    commit, shown on a third page, merged only through every gate including the replay.
+  - [ ] W17.10.7 — **The portal on one page** *(his `D33` "Change it" and `D37` note: "I don't see
+    the need for a Service Request tab if it's displayed in the main Get Help page and then
+    expands… Help, Requests and Approvals should all be on a single page")* — **AC:** the tab strip
+    keeps the home tab and Academy; Service Catalog, My requests and Approvals are sections of the
+    home page, with "Closed · N" and "Decided by you · N" expanding in place; the home search
+    covers services; every old address still lands (the three tab addresses on the home page, every
+    card address on its card); no click path is dropped without a replacement or a stated reason;
+    `test/nav/portal.json` is replayed in full. **This supersedes the 2026-11-27 module map's
+    Service Catalog portal entry, and closes the open question of 2026-08-17 / 2026-11-28 in Held.**
+  - [ ] W17.10.8 — **Portal pop-up cards: Back in the header, hug the content, snap** *(his `C1`,
+    `C3`, `C4`)* — **AC:** one "Back" at the top-left at every level, close at the top-right, no
+    Back in the footer and no empty footer; a card is as tall as its content between a minimum and
+    the window, its width fixed; the height animates on each step (about a quarter second, none
+    under reduced motion), implemented once in the card frame.
+  - [ ] W17.10.9 — **Catalog text can be edited where the catalog is built** *(his `C2`)* — **AC:**
+    the description the portal prints for a category, subcategory, item, service category and
+    service is editable on that thing's card in Products & Services; a table in the worklog of
+    where each is edited; any missing field added and declared in `src/config/sections/`.
+  - [ ] W17.10.10 — **A picture, a logo, and "New portal"** *(his `H1` note: "image upload and
+    preview that can be assigned to each portal… I'm also not seeing how I can add a portal")* —
+    on `w17/portal-home`. **AC:** a background picture and a logo per portal, uploaded, downscaled
+    and size-checked in the browser, previewed on the card, drawn on the live portal with readable
+    text in both themes, removable; a failed save restores the record and says so; "New portal" on
+    Configuration › Portals; smoke guards on the values and against seeded data URLs. **This
+    reverses the 12-11 decision to wait for E18 — the demo needs it; storage moves server-side at
+    E18.**
+  - [ ] W17.10.11 — **Configuration and Administration as two left-side menus** *(his `H2`: "We may
+    need to separate Configuration and Administration into two separate left-side menus with each
+    one called out appropriately as this will be more complex")* — a proposal on `w17/admin-nav`,
+    to photograph and put to him. **AC:** the main sidebar ends in two set-apart entries; choosing
+    one swaps the sidebar for that area's menu with a Back row and its name called out, and the
+    tab strip goes from those pages; Business Rules and Automations sit in Configuration;
+    addresses unchanged; before and after pictures; no guard weakened.
+  - [ ] W17.10.12 — **Create, edit and delete everywhere it belongs** *(his `H1` note: "we need to
+    have the full CRUD functions available on page/item for this product to be viable to show as a
+    demo" — he saw the gap in Assets)* — **AC:** first a read-only audit (agent `crud-audit`):
+    every kind of record × create / edit / delete, with evidence, the gaps ranked for a demo,
+    Assets called out, deliberate absences listed apart. Then one work item per gap, written here
+    with its acceptance check, built by module. Nothing is built from the audit before Phil has
+    seen the ranked list.
 
 Parked by Phil ("Not now"): L1–L4, the landing page's wording and whether it is cleared for sharing.
 
