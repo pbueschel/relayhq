@@ -298,11 +298,92 @@ export function showValue(state, field, value) {
   return String(value);
 }
 
-/** The role a set of directory groups gives, by the provider's group mapping. First match wins. */
-export function roleForGroups(provider, groups) {
-  const rows = provider?.scim?.groups || [];
-  const hit = rows.find(r => (groups || []).includes(r.group));
-  return hit ? { role: hit.role, from: hit.group } : { role: provider?.scim?.defaultRole || 'employee', from: null };
+/* ------------------------------------------------------------------ *
+ * A person's role (W17.10.15)
+ *
+ * Phil, 2026-12-12: "Role and Perm assignments stay in our platform only."
+ * A directory never sets a role: a sync leaves every person's role as it is,
+ * whatever groups the directory sends, and everybody a sync creates is a
+ * Requester. The only way a role changes is an Administrator on the person
+ * card, through `setRoleIn`; each change is a line in `syncRuns`, the log
+ * identity changes already write, with the trigger 'role'.
+ * ------------------------------------------------------------------ */
+
+/** Staff whose role lets them be assigned work are in `agents` too; a requester is not. */
+function syncAgents(state, id) {
+  const person = (state.directory || []).find(p => p.id === id);
+  if (!person) return state;
+  const assignable = (person.role || 'employee') !== 'employee';
+  const listed = (state.agents || []).some(p => p.id === id);
+  if (assignable && !listed) return { ...state, agents: [...(state.agents || []), { ...person }] };
+  if (!assignable && listed) return { ...state, agents: state.agents.filter(p => p.id !== id) };
+  return state;
+}
+
+function roleRun(state, person, detail, { now, byId, runId }) {
+  return {
+    ...state,
+    syncRuns: [...(state.syncRuns || []), {
+      id: runId, providerId: person.idpId || null, at: now, trigger: 'role', byId: byId || null, simulated: false,
+      entries: [{ kind: 'updated', personId: person.id, name: person.name, detail }],
+    }],
+  };
+}
+
+/** Change a staff person's role. Unchanged state when the role is already that. */
+export function setRoleIn(state, id, role, { now, byId, runId }) {
+  const person = (state.directory || []).find(p => p.id === id);
+  if (!person || !ROLE_WORD[role]) return state;
+  const was = person.role || 'employee';
+  if (was === role) return state;
+  const fields = { role, roleSetAt: now, roleSetById: byId || null, editedAt: now, editedById: byId || null };
+  let next = syncAgents(patchPersonIn(state, id, fields), id);
+  next = roleRun(next, person, `Role: ${ROLE_WORD[was]} → ${ROLE_WORD[role]}`, { now, byId, runId });
+  return next;
+}
+
+/**
+ * Move a customer contact to another company (W17.10.16, Phil: "let a contact
+ * move so a company can be deleted"). ONE write: the contact's `orgId`, who
+ * moved them and when, and an activity line naming from and to.
+ *
+ * Nothing else moves. Their past tickets, enrollments and approvals keep
+ * pointing at the contact AND keep the company they were raised under
+ * (`ticket.orgId` is not rewritten): that company is who the work was for,
+ * which SLA and agreement applied, and what its numbers count. The operator is
+ * not a company a contact can move to.
+ *
+ * Returns the state unchanged when the contact or the company is unknown, or
+ * the contact is already there.
+ */
+export function moveContactIn(state, id, toOrgId, { now, byId, actId }) {
+  const contact = (state.contacts || []).find(p => p.id === id);
+  const orgs = state.organizations || [];
+  const to = orgs.find(o => o.id === toOrgId);
+  if (!contact || !to || to.id === state.settings?.selfOrgId || contact.orgId === to.id) return state;
+  const from = orgs.find(o => o.id === contact.orgId) || null;
+  const fromName = from?.name || 'no company';
+  const next = patchPersonIn(state, id, { orgId: to.id, editedAt: now, editedById: byId || null });
+  return {
+    ...next,
+    activity: [...(next.activity || []), {
+      id: actId,
+      at: now,
+      actorId: byId || null,
+      verb: 'moved',
+      targetType: 'person',
+      targetId: id,
+      targetLabel: contact.name || 'Contact',
+      detail: `Moved from ${fromName} to ${to.name}. ${contactMoveNote(fromName)}`,
+      from: from?.id || null,
+      to: to.id,
+    }],
+  };
+}
+
+/** The sentence a move ends with, on the card and in the activity line. */
+export function contactMoveNote(fromName) {
+  return `Past requests stay with ${fromName}.`;
 }
 
 /**
@@ -310,7 +391,7 @@ export function roleForGroups(provider, groups) {
  *
  * @returns {{change:object, action:'create'|'link'|'update'|'deactivate'|'skip',
  *   person:object|null, fields:object, changes:{field:string,label:string,from:*,to:*}[],
- *   ignored:{label:string, reason:string}[], notes:string[], reason:string|null, role?:object}[]}
+ *   ignored:{label:string, reason:string}[], notes:string[], reason:string|null}[]}
  */
 export function planSync(state, providerId) {
   const provider = (state.identityProviders || []).find(p => p.id === providerId);
@@ -345,7 +426,6 @@ export function planSync(state, providerId) {
       if (!fields.name || !fields.email) {
         return { ...out, reason: 'the directory sent no name or no email — check the attribute mapping' };
       }
-      out.role = roleForGroups(provider, change.groups);
       if (byEmail) {
         /* Somebody with this email is already here — typed in, or imported.
          * The directory takes that record over rather than making a second one. */
@@ -370,6 +450,7 @@ export function planSync(state, providerId) {
       else out.ignored.push({ label: labelOf(state, x.field), reason: `${labelOf(state, x.field)} is kept in RelayHQ, so the directory's value is not taken` });
     }
     const changes = diff(state, person, takes);
+    /* W17.10.15: groups a change carries are not read — a directory never sets a role. */
     if (!changes.length) {
       return { ...out, reason: out.ignored.length ? out.ignored[0].reason : 'nothing differs from what is already here' };
     }
@@ -418,7 +499,6 @@ export function applySync(state, providerId, { now, byId, runId }) {
   for (const step of plan) {
     const { change } = step;
     if (step.action === 'create') {
-      const role = step.role.role;
       const person = {
         id: change.personId,
         name: step.fields.name,
@@ -426,7 +506,8 @@ export function applySync(state, providerId, { now, byId, runId }) {
         title: step.fields.title || '',
         department: step.fields.department || '',
         kind: 'employee',
-        ...(role !== 'employee' ? { role } : {}),
+        /* W17.10.15: everybody a sync creates is a Requester (`employee`, the
+         * default when `role` is absent). An Administrator changes it on the card. */
         jobFunction: change.jobFunction || null,
         managerId: step.fields.managerId ?? null,
         locationId: step.fields.locationId ?? null,
@@ -443,15 +524,7 @@ export function applySync(state, providerId, { now, byId, runId }) {
         ...patchFrom(null, customOnly(step.fields)),
         ...stamp,
       };
-      next = {
-        ...next,
-        directory: [...(next.directory || []), person],
-        /* Somebody whose group makes them an agent, a manager or an admin can be
-         * assigned work, so they join `agents` — the same person, twice. */
-        agents: role !== 'employee'
-          ? [...(next.agents || []), { ...person }]
-          : next.agents,
-      };
+      next = { ...next, directory: [...(next.directory || []), person] };
       const manager = findPerson(next, person.managerId);
       entries.push({
         kind: 'created', personId: person.id, name: person.name,
@@ -459,7 +532,6 @@ export function applySync(state, providerId, { now, byId, runId }) {
           person.title, person.department,
           manager ? `reports to ${manager.name}` : null,
           person.locationId ? showValue(next, 'locationId', person.locationId) : null,
-          `role ${ROLE_WORD[role]}${step.role.from ? ` from ${step.role.from}` : ' — in no mapped group'}`,
           ...customFacts(next, step.fields),
         ].filter(Boolean).join(' · '),
         notes: step.notes,
@@ -474,7 +546,9 @@ export function applySync(state, providerId, { now, byId, runId }) {
         notes: step.notes,
       });
     } else if (step.action === 'update') {
-      next = patchPersonIn(next, step.person.id, { ...patchFrom(findPerson(next, step.person.id), step.fields), ...stamp });
+      next = patchPersonIn(next, step.person.id, {
+        ...patchFrom(findPerson(next, step.person.id), step.fields), ...stamp,
+      });
       entries.push({
         kind: 'updated', personId: step.person.id, name: step.person.name,
         detail: step.changes.map(c => c.text).join(' · '),

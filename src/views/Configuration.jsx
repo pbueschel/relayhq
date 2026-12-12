@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Settings2, SlidersHorizontal, GripVertical, ArrowUp, ArrowDown, Plus, Pencil, Lock, Archive,
-  ArchiveRestore, Eye, Trash2, LayoutTemplate,
+  ArchiveRestore, Eye, Trash2, LayoutTemplate, Check,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON,
@@ -9,7 +9,7 @@ import {
   Field, Input, Textarea, Select, Toggle, TileGroup,
   Modal, SubTabs, PageBody, ModuleHeader, ListRow, DENSITY, entityHue,
 } from '@/ds';
-import { useStore, update, uid } from '@/store/store.js';
+import { useStore, update, uid, getState } from '@/store/store.js';
 import { navigate, openCard } from '@/lib/router.js';
 import { useMultiCompany } from '@/lib/tenancy.js';
 import { isAdministrator, signedInPerson } from '@/lib/roles.js';
@@ -23,6 +23,11 @@ import {
 import { RETENTION_KEY } from '@/lib/renewals.js';
 import { portalLook, lookSummary } from '@/lib/portalLook.js';
 import { NewRecordModal } from '@/views/Forms.jsx';
+import {
+  CHOICE_LISTS, listsForCard, listEntries, carriedLine, renameRefusal, deleteRefusal, nameProblem as listNameProblem,
+  addEntryIn, renameEntryIn,
+} from '@/lib/choiceLists.js';
+import { deleteRecord } from '@/lib/deleteRecord.js';
 
 /**
  * Configuration — what each module's cards let people edit, and the custom fields
@@ -259,6 +264,9 @@ function KindBlock({ kind, state, admin, onAdd }) {
         <span className={cx('text-xs', t.textMuted)}>{plural(sections.length, 'section')}</span>
       </div>
       <EditableBlock kind={kind} sections={sections} />
+      {listsForCard(kind).map(list => (
+        <ChoiceListBlock key={list} kind={list} state={state} admin={admin} />
+      ))}
       <CustomFieldsBlock kind={kind} sections={sections} state={state} admin={admin} onAdd={onAdd} />
     </Card>
   );
@@ -272,6 +280,157 @@ function BlockHead({ title, note, action }) {
       {note && <span className={cx('text-xs truncate min-w-0', t.textMuted)}>{note}</span>}
       <Divider className="flex-1 min-w-4" />
       {action}
+    </div>
+  );
+}
+
+/* ==================================================================== *
+ * Lists of choices (W17.10.12.3) — the words a card offers in a picker:
+ * ticket labels, task tags, departments, job functions. One row each: the
+ * name, how many records carry it, Rename and Delete. Rename rewrites every
+ * record in one write and says how many; Delete is a two-step confirm on the
+ * row with the count, through deleteRecord. A word a directory supplies is
+ * refused in one sentence naming the directory.
+ * ==================================================================== */
+
+function ChoiceListBlock({ kind, state, admin }) {
+  const { t } = useTheme();
+  const def = CHOICE_LISTS[kind];
+  const entries = listEntries(state, kind);
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [addError, setAddError] = useState(null);
+  const [renaming, setRenaming] = useState(null);   // entry id
+  const [deleting, setDeleting] = useState(null);   // entry id
+  const [said, setSaid] = useState(null);            // the last thing done, in words
+
+  const add = () => {
+    const name = draft.trim();
+    const problem = listNameProblem(getState(), kind, name);
+    if (problem) { setAddError(`${problem} Not added.`); return; }
+    update(s => addEntryIn(s, kind, name, { makeId: () => uid('jf') }).state);
+    const landed = listEntries(getState(), kind).some(e => e.name === name);
+    setSaid(landed ? `Added “${name}”.` : `“${name}” was not saved. Try again.`);
+    if (landed) { setDraft(''); setAddError(null); setAdding(false); }
+  };
+
+  return (
+    <section className={cx('px-4 py-3 space-y-2 border-b', t.border)} data-relayhq-choice-list={kind}>
+      <BlockHead title={def.title}
+        note={`${plural(entries.length, def.noun, `${def.noun}s`)} offered on the ${def.card} card`}
+        action={admin && !adding && (
+          <Button size="sm" variant="outline" icon={Plus} onClick={() => { setAdding(true); setSaid(null); }}>
+            {`Add ${def.noun}`}
+          </Button>
+        )} />
+      {said && <p role="status" className={cx('text-xs', t.textSecondary)}>{said}</p>}
+      {adding && (
+        <div className="flex items-start gap-2">
+          <Field error={addError} className="flex-1 max-w-sm">
+            <Input autoFocus accent={HUE} aria-label={`New ${def.noun}`} placeholder={`New ${def.noun}`} value={draft}
+              onChange={(e) => { setDraft(e.target.value); setAddError(null); }}
+              onKeyDown={(e) => { if (e.key === 'Enter') add(); if (e.key === 'Escape') setAdding(false); }} />
+          </Field>
+          <Button size="sm" variant="outline" icon={Check} disabled={!draft.trim()} onClick={add}>Add</Button>
+          <Button size="sm" variant="ghost" onClick={() => { setAdding(false); setDraft(''); setAddError(null); }}>Cancel</Button>
+        </div>
+      )}
+      {entries.length === 0 ? (
+        <p className={cx('text-sm', t.textMuted)}>{`No ${def.noun}s yet.`}</p>
+      ) : (
+        <div className="grid sm:grid-cols-2 gap-x-6 gap-y-0.5">
+          {entries.map(entry => (
+            <ChoiceRow key={entry.id} kind={kind} entry={entry} state={state} admin={admin}
+              renaming={renaming === entry.id} deleting={deleting === entry.id}
+              onRename={() => { setDeleting(null); setRenaming(entry.id); setSaid(null); }}
+              onDelete={() => { setRenaming(null); setDeleting(entry.id); setSaid(null); }}
+              onDone={(words) => { setRenaming(null); setDeleting(null); if (words) setSaid(words); }} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ChoiceRow({ kind, entry, state, admin, renaming, deleting, onRename, onDelete, onDone }) {
+  const { t } = useTheme();
+  const def = CHOICE_LISTS[kind];
+  const carried = carriedLine(state, kind, entry.id);
+  const [name, setName] = useState(entry.name);
+  const [error, setError] = useState(null);
+
+  const save = () => {
+    const to = name.trim();
+    if (to === entry.name) { onDone(null); return; }
+    const before = getState();
+    const refused = renameRefusal(before, kind, entry.id) || listNameProblem(before, kind, to, entry.id);
+    if (refused) { setError(`${refused} Not renamed.`); return; }
+    let result = null;
+    update(s => { result = renameEntryIn(s, kind, entry.id, to); return result.state; });
+    const landed = listEntries(getState(), kind).some(e => e.name === to);
+    if (!landed || !result || result.refused) { setError(result?.refused ? `${result.refused} Not renamed.` : 'The rename was not saved. Try again.'); return; }
+    const also = result.logic ? ` and ${plural(result.logic, 'rule that tests for it', 'rules that test for it')}` : '';
+    onDone(result.carried ? `Renamed on ${result.carried}${also}.` : `Renamed “${entry.name}” to “${to}”.`);
+  };
+
+  const remove = () => {
+    const summary = deleteRecord(kind, entry.id);
+    if (summary?.refused) { setError(summary.refused); return; }
+    const gone = !listEntries(getState(), kind).some(e => e.id === entry.id);
+    onDone(gone ? `Deleted “${entry.name}”${carried ? `; ${carried} lost it` : ''}.` : `“${entry.name}” was not deleted. Try again.`);
+  };
+
+  if (renaming) {
+    return (
+      <div className="flex items-start gap-2 py-1 sm:col-span-2">
+        <Field error={error} className="flex-1 max-w-sm">
+          <Input autoFocus accent={HUE} aria-label={`Rename ${def.noun} ${entry.name}`} value={name}
+            onFocus={(e) => e.target.select()}
+            onChange={(e) => { setName(e.target.value); setError(null); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') onDone(null); }} />
+        </Field>
+        <Button size="sm" variant="outline" icon={Check} onClick={save}>Save name</Button>
+        <Button size="sm" variant="ghost" onClick={() => onDone(null)}>Cancel</Button>
+      </div>
+    );
+  }
+
+  /* A delete the list cannot take is said when it is asked, before anything is offered. */
+  const refused = deleting ? deleteRefusal(state, kind, entry.id) : null;
+
+  return (
+    <div className={cx('flex items-center gap-2 py-1 min-w-0', (deleting || error) && 'sm:col-span-2')}>
+      <span className={cx('text-sm font-medium truncate', t.text)}>{entry.name}</span>
+      <span className={cx('text-xs truncate min-w-0', t.textMuted)}>{carried ? `On ${carried}` : 'Not used yet'}</span>
+      <span className="flex-1" />
+      {deleting ? (
+        refused ? (
+          <span className="flex items-center gap-1.5 min-w-0" role="group" aria-label="Cannot delete">
+            <span role="alert" className={cx('text-xs min-w-0', t.text)}>{refused}</span>
+            <Button variant="outline" size="xs" onClick={() => onDone(null)}>Keep it</Button>
+          </span>
+        ) : (
+          <span className="flex items-center gap-1.5 flex-shrink-0" role="group" aria-label="Confirm delete">
+            <span className={cx('text-xs', t.text)}>{carried ? `On ${carried}; they will lose it.` : 'Nothing carries it.'}</span>
+            <Button variant="outline" size="xs" onClick={() => onDone(null)}>Keep</Button>
+            <Button variant="solid" accent="red" size="xs" icon={Trash2} onClick={remove}>{`Delete ${def.noun}`}</Button>
+          </span>
+        )
+      ) : error ? (
+        <span className="flex items-center gap-1.5 min-w-0">
+          <span role="alert" className={cx('text-xs min-w-0', t.text)}>{error}</span>
+          <Button variant="outline" size="xs" onClick={() => { setError(null); onDone(null); }}>Keep it</Button>
+        </span>
+      ) : admin && (
+        <span className="flex items-center gap-0.5 flex-shrink-0">
+          <Button variant="ghost" size="xs" icon={Pencil} aria-label={`Rename ${def.noun} ${entry.name}`} onClick={() => { setName(entry.name); setError(null); onRename(); }}>
+            Rename
+          </Button>
+          <Button variant="ghost" size="xs" icon={Trash2} aria-label={`Delete ${def.noun} ${entry.name}`} onClick={onDelete}>
+            Delete
+          </Button>
+        </span>
+      )}
     </div>
   );
 }

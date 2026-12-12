@@ -368,7 +368,7 @@
  * @property {'internal'|'external'} audience
  * @property {'connected'|'paused'} status
  * @property {Object} saml   spEntityId, acsUrl, metadataUrl, idpEntityId, ssoUrl, certificate, userIdAttribute
- * @property {Object} scim   baseUrl, token (last4 only — never the token), mapping, groups, defaultRole, lastSyncAt
+ * @property {Object} scim   baseUrl, token (last4 only — never the token), mapping, lastSyncAt. No role mapping: a directory never sets a role (W17.10.15)
  *
  * @typedef {Object} IdentityChange   a change waiting at the provider
  * @property {string} id

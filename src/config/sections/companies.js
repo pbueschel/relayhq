@@ -22,7 +22,7 @@ const f = (label, editable = false) => ({ label, editable });
 
 export const SECTIONS = {
   company: [
-    { id: 'who-they-are', label: 'Who they are', fields: [f('Domain'), f('Parent company'), f('Health'), f('Plan'), f('Seats'), f('Customer since'), f('Account manager'), f('Agreements'), f('Proposals'), f('People')] },
+    { id: 'who-they-are', label: 'Who they are', fields: [f('Domain', true), f('Parent company', true), f('Health'), f('Plan', true), f('Seats', true), f('Customer since'), f('Account manager', true), f('Agreements'), f('Proposals'), f('People')] },
     { id: 'what-we-can-see', label: 'What we can see', fields: [f('Tickets', true), f('Projects', true), f('Estate', true), f('Catalog and configuration', true), f('Agreed by', true)] },
     { id: 'what-that-lets-us-see', label: 'What that lets us see right now', fields: [f('Tickets'), f('Projects'), f('Estate'), f('Catalog and configuration')] },
     { id: 'what-changed-here', label: 'What changed here', fields: [f('Activity')] },

@@ -630,3 +630,181 @@ approved, `N2` to change.
   - "Back" shows the main menu without leaving the page.
   - Administration's rows are "Internal people / External people / Identity sync", so the existing
     click paths ("Internal", "External") still find them.
+## 2026-12-11 — crud, W17.10.12.0: what a delete does to what pointed at the record
+
+- **One helper, one rule for every kind** (`src/lib/deleteRecord.js`, `planDelete` pure, `deleteRecord`
+  applies it): an id in a list is dropped; a single reference is cleared to `null`, except a queue's,
+  which falls back to the default queue everywhere it is named (tickets, forms, service items,
+  problems, changes, rule actions, approver stages, support groups); a list entry that exists only to
+  name the record goes (a ticket or task link, a proposal line for a deleted service item, a rule
+  action that ran a deleted workflow or started a deleted approval policy, a seat allocated to a
+  deleted place); records that belong to it go with it (a project's tasks, a task's subtasks, a
+  course's enrollments, a workflow's runs, a change's approvals, any record's comments and note
+  versions, a deleted catalog node's company copies). **Why:** the brief asked for one helper; a rule
+  stated once per reference shape, not per kind, cannot miss a field a later feature adds — the test
+  scans the whole store for the literal id. **Rejected:** a hand-written reference table per kind —
+  the seed already has ~60 reference paths and would drift.
+- **Logs are not rewritten:** `activity`, `automationRuns`, `syncRuns`, `identityChanges`,
+  `lessonRecords`, and any `history` / `revisions` / `audit` field keep naming a deleted record.
+  `lessonRecords` is on that list because Learning's own rule (Learning.jsx) is that what someone read
+  stays on record whether or not a course still asks for it. The test declares the same list
+  separately, so the helper cannot widen it unseen.
+- **Refused, not cleaned:** the default queue, and an asset model a unit still uses (with the count).
+- **A request form's confirmation** said "Submitted tickets are unaffected"; a deleted form now
+  clears `ticket.subformId`, so it says "Submitted tickets keep their answers." The queue's said rules
+  "will stop routing"; they now move to the default queue, and the line says so with the count.
+- **The reader check is a server render** (`react-dom/server` under bun, `jsconfig.json` mapping `@/`):
+  every module page and the card of every touched record must render over the post-delete state.
+  It runs inside `test/engines.js`, so CI runs it. It does not run effects or clicks; the Chrome
+  gates still own those.
+
+## 2026-12-11 — crud, W17.10.12.1: choices in Assets create, edit and delete the brief left open
+
+- The unit and license fields keep the label **Contract** (the tab and the facts already say it);
+  the buttons and the agreement card say **agreement**, as the brief and the card's text do.
+- A **site** license is created without a seat count (the seed stores `null` for site licenses);
+  every other model requires at least 1.
+- Added beyond the brief's field lists: **Type** on a new agreement (lists and subtitles print it),
+  **Time zone** and **Desks** in the location's edit grid, and a unit-level **End of life**
+  (`asset.eol`) that overrides the model's; the brief listed end of life as a unit edit, and the
+  model's date is shown as the fallback.
+- **Edit details / Done is the neutral outline** on every estate card (the person card fills Done):
+  the design rule of 12-11 allows one colored action per card, and the footer's is it.
+- **Models** sits second in the Assets menu, after Hardware, because a model is a kind of hardware.
+- Cover is stored both ways today (`asset.contractId` and the agreement's `assetIds`/`licenseIds`);
+  every edit writes both in one update, and only the agreement a unit names is moved when it changes.
+
+## 2026-12-11 — crud2, W17.10.12.2: choices in editing tickets, tags, time entries and roles the brief left open
+
+- **A role set by hand** (built as the brief described; nothing in the code prevented it). The person
+  carries `roleSource: 'hand'`, `roleSetAt`, `roleSetById`, and `roleMapped` — what the group mapping
+  gives — so "Use the mapping" returns to it. A synced person created from now on stores
+  `roleGroup`; one synced before that (every seeded person) is credited to the first mapped group
+  that gives their role, or the provider's default — a guess, since the seed never stored groups.
+  **Sync:** before this, a sync never changed a role after creation. A waiting change that carries
+  `groups` now re-reads the role through the mapping, unless it was set by hand: then the role
+  stays, the log entry says why ("left alone: Role was set by hand…"), and `roleMapped` is updated
+  to today's answer. Without that, "a later sync leaves it alone" would have been true only because
+  syncs ignored roles altogether. **Audit trail:** the same `syncRuns` log identity changes use, one
+  run per change with trigger `hand`, `providerId` the person's (or null), `simulated: false`; the
+  Identity sync log lists them ("Role set by hand"), so its "N syncs" count includes them.
+  **Who may:** `isAdministrator(signedInPerson)` — the demo signs in as an Administrator, so the
+  dropdown shows; anyone else sees a plain chip. A role moving to or from Requester adds the person
+  to, or removes them from, `agents`, the list work is assigned from. **Rejected:** storing a
+  person's directory groups to compute the way back exactly — the seed has none to store.
+- **Title and description edits** are one store write each (the ticket and its `activity` line,
+  `update()`, not `patchIn` then `addTo`), drawn as system lines in the conversation by time, as the
+  rule-skip lines already are. Label changes write no activity line: the brief asked for title and
+  description, and a line per chip would crowd the conversation.
+- **The ticket title edits from the header** through a new `Modal` prop `titleEditor` (the input
+  replaces the heading; `title` stays the dialog's accessible name), not by passing a node as `title`.
+  Done on an empty title does not close the field, so the refusal stays on screen.
+- **`LabelEditor`, `EditToggle`, `CommitInput` live in `src/service/recordCard.jsx`** (the record
+  card's parts), and Assets imports them from there. `CommitInput` gained `multiline`,
+  `selectOnFocus`, `onRefuse`, `hideLabel`. Labels and tags are kept as typed (trimmed), compared
+  without case so "VIP" is not added beside "vip".
+- **A time entry's edit** reuses the existing reason rule (someone else's entry, or older than seven
+  days) for any change, not only the chargeable flag; deleting asks no reason, only the two-step
+  confirm. "Change chargeable" became the entry's "Edit", where chargeable is one of three fields.
+
+## 2026-12-12 — crud3, W17.10.12.3: choices in lists, identity providers, companies and proposals the brief left open
+
+- **How the four lists were stored, and what was chosen.** Ticket labels, task tags and
+  departments existed only as words on records (`ticket.labels`, `task.tags`,
+  `person.department`); there was no list. The managed list is the words in use plus any added on
+  Configuration and not used yet, kept in `settings.lists[kind]` (no new state key, so no schema
+  bump and no stored blob dropped). Job functions were already a collection (`jobFunctions`,
+  `{ id, label }`) named by id from people, courses and curricula; a rename changes the label once.
+  `src/lib/choiceLists.js` holds all of it.
+- **Rename reaches the logic that tests for the word.** A rule condition on `ticket.labels`, an
+  "Add label" action, a workflow switch on `requester.department` and an approval stage's
+  `department_head` department are rewritten in the same write, and the line counts them ("Renamed
+  on 3 tickets and 1 rule that tests for it."). Otherwise a rename would silently stop a rule
+  firing. **Delete is refused** while a rule, policy or workflow tests for the word (it names the
+  first), instead of rewriting the logic: a rule with its value removed means something else.
+  Rejected: blanking the condition.
+- **Departments are all refused today.** Every seeded department is carried by at least one
+  person Northwind directory syncs, so each is "a value the directory supplies" and cannot be
+  renamed or deleted here; a department added here can. That is the brief's rule applied as
+  written; Phil may find a list of eight locked rows surprising in a demo.
+- **Job functions:** refused while a course or curriculum is built for it (with the count), and
+  `customer` is refused outright (every external learner takes it). People simply lose a deleted
+  one. Rejected: clearing a course's job function — Learning groups courses by it.
+- **Scoped cleaning.** Their ids are plain words ("hardware" is a label and a kind of asset;
+  "product" is a job function and a catalog node type), so `deleteRecord`'s rule "clear every
+  string equal to the id" would damage unrelated records. The four kinds clean only their carrying
+  fields (`DELETE_KINDS` `values` / `scoped`), and their `TABLE` rows scan those fields
+  (`listRefs`) instead of the whole store.
+- **The person card's department** became a pick from the managed list (as a new person's
+  already was) when nobody syncs it; it was free text. A synced one stays locked as before.
+- **Identity providers.** The draft opens over Users › Identity sync as `DraftCard` (moved to
+  `src/service/recordCard.jsx` with `DraftInput` and `EditGrid`), not through `openCard`: a
+  provider is shown on the page, it has no card kind, and adding one would need a registry entry,
+  a record-rule probe and a card-check path for a record that is never opened as a card.
+  Required: Name, Entity ID, Sign-in URL; it starts with email and name owned by the directory and
+  no group mapping. With more than one provider each is a row to choose. **Removal** keeps the
+  people as entered here (`source: 'manual'`, `idpId`, `externalId`, `linkedAt`, `syncedAt`
+  cleared, `detachedFrom: { name, at }`); a mapped role reads "Kept from <provider>" rather than
+  "Set by hand", which would be false. Waiting changes (`identityChanges`) stay, as a log.
+- **Companies.** The parent pick offers every company, this one included, so "cannot be its own
+  parent / one of its own companies" is answered in words rather than made unreachable. "Nothing
+  belongs to it" counts contacts, tickets, agreements and proposals (the brief's four) plus
+  projects, units and licenses, and companies below it; the operator is refused. A deleted
+  company's own catalog copies (`childNodes.orgId`) go with it (CASCADE).
+- **Proposals.** Changing a draft's company keeps its lines (the gate re-reads them against the
+  new company's shelf) and clears a contact who is not at the new company. The typed confirmation
+  wants the key (PRO-1002), as changes and problems do.
+- **The service item card** uses RecordFooter's typed confirmation (the item's name), like every
+  other card; the list row keeps its own confirm.
+
+## 2026-12-12 — r5-roles, W17.10.15: choices in "a directory never sets a role" the brief left open
+- **The role control stands alone.** The person card shows the role (a dropdown for an
+  Administrator, a chip for anyone else) with no label beside it. A replacement such as "Set in
+  RelayHQ" was rejected: with one way to set a role there is nothing to distinguish, and the SCIM
+  panel already says it once.
+- **The SCIM panel says it in one line** where Group → role was: "Roles are never taken from the
+  directory. Everybody a sync creates is a Requester, a sync never changes anyone's role, and only
+  an Administrator changes a role, on the person's card." An empty space was rejected: an admin
+  looking for the mapping they remember should learn why it is gone.
+- **The log trigger is `role`, shown "Role changed"** (was `hand`, "Role set by hand"); the line is
+  `Role: Agent → Manager`, and the run already names who did it. No seeded run used `hand`, so no
+  migration.
+- **No group list was kept, and the waiting change's `groups` field is dropped from the seed.**
+  Nothing read groups for membership scope; keeping a list that does nothing invites someone to
+  wire roles back to it. `planSync` ignores any `groups` a change still carries.
+- **The sync log's "left alone: …" note is kept** for fields RelayHQ keeps (Phone, Location); after
+  this change it never mentions a role. Removing it would have hidden a different, still-true fact.
+- **Sam Whitfield's seeded "created" log line loses "role Agent from service-desk"** — history that
+  describes a mechanism that no longer exists. Sam keeps the Agent role.
+- **Smoke also checks every person's role is one of the four.** Removing the old group/default-role
+  vocabulary checks left `PERSON_ROLES` unread in smoke; the new check keeps criterion 9 executable.
+- **Landing-page shots not regenerated on the branch** — once after the merge, to avoid binary
+  conflicts with the other branches in flight.
+
+## 2026-12-12 — r5-small, W17.10.16: choices in the four follow-ups the brief left open
+- **E3: the composer's "default · <why>" line is the switch's tooltip, and the agreement is named
+  in the Time line.** One line at the card's width left no room for the sentence. Rejected: a muted
+  line under the composer (the owner's complaint was two lines) and a Field hint under the switch
+  (it would push the row out of alignment). The Log button lost its spoken prompts ("how long did it
+  take?", "a note is required"): a disabled button cannot show a tooltip, and the Duration
+  placeholder and the Note field's required mark say the same.
+- **E3: Toggle, not EditToggle.** `EditToggle` is the Edit details / Done button; the chargeable
+  flag is an on/off value, which is the DS `Toggle` (role="switch"). It gained `ariaLabel`/`title`.
+- **K2: the control is labelled "Organization"**, the word the card already uses, not "Company";
+  the menu says "Move to another company". The operator is not offered. A failed write says so in
+  words and changes nothing. The move does not touch the grant cells a contact agreed to at the old
+  company — they record who agreed, when.
+- **K2: the refusal sentence.** Tickets and enrollments can be neither moved nor deleted, and every
+  seeded company has tickets, so "Move or delete them first." was untrue for all of them. It stays
+  for a company whose holdings can all be moved or deleted; otherwise "<Tickets and enrollments>
+  stay with the company they were raised under, so it is kept." Rejected: rewriting `ticket.orgId`
+  so a company could empty — the brief forbids it, and the company is who the work was for.
+- **L3: Field Services is stored in `settings.lists.department`**, the place crud3 built for words
+  added on Configuration and not yet carried; no person carries it, so no directory supplies it.
+- **Q1: the whole proposal card body was restyled, not only its edit controls.** The edit controls
+  (lines, quantities, facts, footer) sit inside blocks that ran content flush to their borders; fixing
+  only the controls would have left them in an off-style frame. Read-only blocks (Totals, the gate,
+  What acceptance wrote, Comments) took the same `CardBlock` with no change in what they say.
+  Kept as they were: the add-a-line list (it closes after a pick; `InlinePicker` stays open, a
+  behavior change), the non-draft footers, and the Modal without `record` (adding it changes the back
+  link, a behavior change).

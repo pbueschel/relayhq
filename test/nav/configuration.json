@@ -412,6 +412,251 @@
      "probe": true,
      "requires": [],
      "notes": "MUTATES. Phil, 12-05: two names — a display name, and a canonical name suggested as <sidebar item>_<card kind>_<field>. Cost center already exists as cost_center on people, tickets and units; a new Cost center on changes is accepted and stored under changes_change_cost_center. eval: both keys."
+    },
+    {
+     "id": "configuration.list.ticket-labels",
+     "name": "Ticket labels are a list on Configuration › Workspace, beside the ticket card's settings",
+     "kind": "view",
+     "start": "#/configuration/workspace",
+     "path": [],
+     "clicks": 0,
+     "lands_in": "list",
+     "expect_text": "On 2 tickets",
+     "probe": true,
+     "requires": [],
+     "notes": "W17.10.12.3."
+    },
+    {
+     "id": "configuration.list.rename",
+     "name": "Rename a ticket label: every ticket that carries it changes in one write, and the page says how many",
+     "kind": "edit",
+     "start": "#/configuration/workspace",
+     "path": [
+      "aria:Rename label webhooks",
+      "type:webhook",
+      "Save name"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "Renamed on 2 tickets.",
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1')).state; return { renamed: st.tickets.filter(t => (t.labels || []).includes('webhook')).map(t => t.id), old: st.tickets.filter(t => (t.labels || []).includes('webhooks')).length }; })()",
+     "probe": true,
+     "requires": [],
+     "notes": "W17.10.12.3. MUTATES. eval: two tickets carry webhook, none webhooks."
+    },
+    {
+     "id": "configuration.list.rename-taken",
+     "name": "A rename to a name already on the list is refused in words, and nothing changes",
+     "kind": "edit",
+     "start": "#/configuration/workspace",
+     "path": [
+      "aria:Rename label webhooks",
+      "type:billing",
+      "Save name"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "“billing” is already on the list. Not renamed.",
+     "probe": true,
+     "requires": [],
+     "notes": "W17.10.12.3."
+    },
+    {
+     "id": "configuration.list.rename-rule",
+     "name": "Renaming a label a rule adds renames it in the rule too",
+     "kind": "edit",
+     "start": "#/configuration/workspace",
+     "path": [
+      "aria:Rename label vip",
+      "type:vip-customer",
+      "Save name"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "Renamed on 3 tickets and 1 rule that tests for it.",
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1')).state; const r = st.rules.find(x => x.name === 'Escalate VIP customers on arrival'); return { rule: JSON.stringify(r).includes('vip-customer'), tickets: st.tickets.filter(t => (t.labels || []).includes('vip-customer')).length }; })()",
+     "probe": true,
+     "requires": [],
+     "notes": "W17.10.12.3. MUTATES."
+    },
+    {
+     "id": "configuration.list.delete-confirm",
+     "name": "Delete a ticket label — the two-step confirm on the row, with the count",
+     "kind": "action",
+     "start": "#/configuration/workspace",
+     "path": [
+      "aria:Delete label webhooks"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "On 2 tickets; they will lose it.",
+     "probe": true,
+     "requires": [],
+     "notes": "W17.10.12.3."
+    },
+    {
+     "id": "configuration.list.delete",
+     "name": "Delete a ticket label — the tickets lose it and it leaves the list",
+     "kind": "action",
+     "start": "#/configuration/workspace",
+     "path": [
+      "aria:Delete label webhooks",
+      "Delete label"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "Deleted “webhooks”; 2 tickets lost it.",
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1')).state; return { left: st.tickets.filter(t => (t.labels || []).includes('webhooks')).length }; })()",
+     "probe": true,
+     "requires": [],
+     "notes": "W17.10.12.3. MUTATES. Through deleteRecord('ticketlabel'). eval: left 0."
+    },
+    {
+     "id": "configuration.list.delete-refused",
+     "name": "A label a rule tests for is not deleted; the rule is named",
+     "kind": "action",
+     "start": "#/configuration/workspace",
+     "path": [
+      "aria:Delete label vip"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "The rule “Escalate VIP customers on arrival” tests for it. Change it first.",
+     "probe": true,
+     "requires": [],
+     "notes": "W17.10.12.3."
+    },
+    {
+     "id": "configuration.list.add-offered",
+     "name": "A label added on Configuration is offered by the ticket card's label control",
+     "kind": "create",
+     "start": "#/configuration/workspace",
+     "path": [
+      "Add label",
+      "aria:New label",
+      "type:needs-triage",
+      "Add",
+      "nav:My Workspace",
+      "Quarterly access review export",
+      "aria:Add a label",
+      "type:needs"
+     ],
+     "clicks": 6,
+     "lands_in": "card",
+     "expect_text": "needs-triage",
+     "hold_ms": 120,
+     "probe": true,
+     "requires": [],
+     "notes": "W17.10.12.3. MUTATES. The word is kept in settings.lists.ticketlabel until a ticket carries it."
+    },
+    {
+     "id": "configuration.list.task-tag-delete",
+     "name": "Task tags are a list on Configuration › Projects; deleting one takes it off every task",
+     "kind": "action",
+     "start": "#/configuration/projects",
+     "path": [
+      "aria:Delete tag security",
+      "Delete tag"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "Deleted “security”; 4 tasks lost it.",
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1')).state; return { left: st.tasks.filter(t => (t.tags || []).includes('security')).length }; })()",
+     "probe": true,
+     "requires": [],
+     "notes": "W17.10.12.3. MUTATES."
+    },
+    {
+     "id": "configuration.list.department-directory",
+     "name": "A department the directory supplies is not renamed here; the directory is named",
+     "kind": "edit",
+     "start": "#/configuration/users",
+     "path": [
+      "aria:Rename department Support",
+      "type:Customer care",
+      "Save name"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "Northwind directory supplies this department; rename it there and the next sync brings it here.",
+     "probe": true,
+     "requires": [],
+     "notes": "W17.10.12.3."
+    },
+    {
+     "id": "configuration.list.department-add-rename",
+     "name": "A department added here can be renamed",
+     "kind": "edit",
+     "start": "#/configuration/users",
+     "path": [
+      "Add department",
+      "aria:New department",
+      "type:Legal",
+      "Add",
+      "aria:Rename department Legal",
+      "type:Legal and Compliance",
+      "Save name"
+     ],
+     "clicks": 5,
+     "lands_in": "list",
+     "expect_text": "Renamed “Legal” to “Legal and Compliance”.",
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1')).state; return (st.settings.lists || {}).department; })()",
+     "probe": true,
+     "requires": [],
+     "notes": "W17.10.12.3. MUTATES. Nobody carries it yet, so the line names the rename instead of a count."
+    },
+    {
+     "id": "configuration.list.department-seeded-free",
+     "name": "The seed's one department made here (Field Services) is not locked: its delete asks to confirm, with nothing carrying it (W17.10.16)",
+     "kind": "action",
+     "start": "#/configuration/users",
+     "path": [
+      "aria:Delete department Field Services"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "Nothing carries it.",
+     "probe": true,
+     "requires": [],
+     "notes": "W17.10.16. Every other seeded department is carried by someone Northwind directory syncs, and is locked."
+    },
+    {
+     "id": "configuration.list.job-function-refused",
+     "name": "A job function courses are built for is not deleted; the count is given",
+     "kind": "action",
+     "start": "#/configuration/users",
+     "path": [
+      "aria:Delete job function Support Agent"
+     ],
+     "clicks": 1,
+     "lands_in": "list",
+     "expect_text": "4 courses and 1 curriculum are built for it.",
+     "probe": true,
+     "requires": [],
+     "notes": "W17.10.12.3."
+    },
+    {
+     "id": "configuration.list.job-function-delete",
+     "name": "Delete a job function nobody builds training for: the people lose it",
+     "kind": "action",
+     "start": "#/configuration/users",
+     "path": [
+      "aria:Delete job function Marketing",
+      "Delete job function"
+     ],
+     "clicks": 2,
+     "lands_in": "list",
+     "expect_text": "Deleted “Marketing”; 2 people lost it.",
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1')).state; return { gone: !st.jobFunctions.some(j => j.id === 'marketing'), left: st.directory.filter(p => p.jobFunction === 'marketing').length }; })()",
+     "probe": true,
+     "requires": [],
+     "notes": "W17.10.12.3. MUTATES."
     }
    ]
   }

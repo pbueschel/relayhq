@@ -23,7 +23,7 @@ const f = (label, editable = false) => ({ label, editable });
 
 export const SECTIONS = {
   person: [
-    { id: 'strip', label: 'Where it stands', fields: [f('Staff or customer'), f('Status', true), f('Source'), f('Role'), f('VIP')] },
+    { id: 'strip', label: 'Where it stands', fields: [f('Staff or customer'), f('Status', true), f('Source'), f('Role', true), f('VIP')] },
     {
       id: 'who-they-are', label: 'Details',
       fields: [

@@ -26,7 +26,7 @@ const f = (label, editable = false) => ({ label, editable });
 
 export const SECTIONS = {
   task: [
-    { id: 'strip', label: 'Where it stands', fields: [f('Status', true), f('Priority', true), f('Due'), f('Assigned', true), f('Course'), f('Tags')] },
+    { id: 'strip', label: 'Where it stands', fields: [f('Status', true), f('Priority', true), f('Due'), f('Assigned', true), f('Course'), f('Tags', true)] },
     { id: 'what-this-is', label: 'What this is', fields: [f('Notes', true)] },
     { id: 'work-beneath', label: 'The work beneath', fields: [f('Subtasks', true), f('Checklists', true), f('Done count')] },
     { id: 'what-it-waits-on', label: 'What it waits on', fields: [f('Waiting on', true), f('Blocks', true)] },

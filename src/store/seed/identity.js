@@ -45,8 +45,9 @@ export const PERSON_SOURCES = ['manual', 'import', 'idp'];
  *  stays, because tickets, units and history point at it. */
 export const PERSON_STATUSES = ['active', 'suspended', 'deprovisioned'];
 
-/** What a person may do here. `employee` raises requests and is who a directory
- *  user becomes when none of their groups is mapped. */
+/** What a person may do here. `employee` (Requester) raises requests, and is
+ *  what everybody a sync creates starts as: a directory never sets a role
+ *  (W17.10.15). Only an Administrator changes it, on the person card. */
 export const PERSON_ROLES = ['admin', 'agent', 'manager', 'employee'];
 
 /**
@@ -133,13 +134,9 @@ export const IDENTITY_PROVIDERS = [
          * owner switch works as it does for the rows above. */
         { id: 'map-cost-center', attribute: 'enterprise.costCenter', field: 'custom.cost_center', owner: 'idp' },
       ],
-      /* Directory group → RelayHQ role. Somebody in none of these is a requester. */
-      groups: [
-        { id: 'grp-admins',   group: 'relayhq-admins',  role: 'admin' },
-        { id: 'grp-desk',     group: 'service-desk',    role: 'agent' },
-        { id: 'grp-managers', group: 'people-managers', role: 'manager' },
-      ],
-      defaultRole: 'employee',
+      /* No group → role mapping and no default role (W17.10.15): role and
+       * permission assignments stay in RelayHQ, so somebody with rights in the
+       * directory cannot make themselves an Administrator here. */
       lastSyncAt: LAST_SYNC_AT,
     },
 
@@ -185,7 +182,6 @@ export const IDENTITY_CHANGES = [
       'addresses[work].locality': 'New York',
       'enterprise.costCenter': 'CC-300 Product',
     },
-    groups: [],
     jobFunction: 'product',
   },
   {
@@ -238,7 +234,7 @@ export const SYNC_RUNS = [
     trigger: 'scheduled',
     byId: null,
     entries: [
-      { kind: 'created', personId: USR.SAM, detail: 'Support Agent (new) · Support · reports to Lisa Park · role Agent from service-desk' },
+      { kind: 'created', personId: USR.SAM, detail: 'Support Agent (new) · Support · reports to Lisa Park' },
     ],
   },
   {

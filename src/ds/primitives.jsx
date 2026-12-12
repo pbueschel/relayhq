@@ -110,7 +110,7 @@ export function IconTile({ icon: Icon, accent = 'gray', size = 'md', className }
  * caller cannot accidentally regress to a count.
  * ==================================================================== */
 
-export function Chip({ accent = 'gray', icon: Icon, children, onRemove, title, className }) {
+export function Chip({ accent = 'gray', icon: Icon, children, onRemove, removeLabel = 'Remove', title, className }) {
   const { a } = useTheme();
   const c = a(accent);
   return (
@@ -122,7 +122,7 @@ export function Chip({ accent = 'gray', icon: Icon, children, onRemove, title, c
       {Icon && <Icon size={ICON.xs} className="flex-shrink-0" />}
       <span className="truncate">{children}</span>
       {onRemove && (
-        <button onClick={onRemove} className={cx('p-0.5 rounded-full flex-shrink-0', c.softHover)} aria-label="Remove">
+        <button type="button" onClick={onRemove} className={cx('p-0.5 rounded-full flex-shrink-0', c.softHover)} aria-label={removeLabel} title={removeLabel}>
           <XGlyph />
         </button>
       )}

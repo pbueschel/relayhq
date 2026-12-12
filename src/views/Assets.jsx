@@ -7,7 +7,7 @@ import {
   ShieldAlert, TrendingDown, Layers, Tag, Link2, Recycle, Gauge,
   CircleDollarSign, LogOut, LogIn, Users, Boxes, Inbox, GitBranch, Check,
   Share2, Eye, EyeOff, Building, RefreshCw, Send, Hourglass, LayoutList, CheckSquare,
-  PencilLine, CircleOff, Archive, LifeBuoy, ClipboardList,
+  PencilLine, CircleOff, Archive, LifeBuoy, ClipboardList, X,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON, DENSITY, FLAT, CONTROL_H, CONTROL_R, useDismiss,
@@ -17,10 +17,12 @@ import {
   Modal, Menu, MenuItem, MenuLabel, FilterPill,
   SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
-  NoteField, Field, Input, Textarea, Select, Checkbox,
+  NoteField, Field, Input, Textarea, Select, Checkbox, ValuePill, STATUS,
 } from '@/ds';
-import { useStore, patchIn, addTo, getState, selfOrgId, uid, nowISO, NOW } from '@/store/store.js';
-import { navigate, openCard } from '@/lib/router.js';
+import { useStore, patchIn, addTo, getState, update, selfOrgId, uid, nowISO, NOW } from '@/store/store.js';
+import { navigate, openCard, closeCard } from '@/lib/router.js';
+import { deleteRecord, deleteImpact, usedInLine, refusal } from '@/lib/deleteRecord.js';
+import { RecordFooter, InlinePicker, EditToggle, CommitInput, EditGrid, DraftInput, DraftCard, ValueField, Stepper } from '@/service/recordCard.jsx';
 import { useMultiCompany, ownRecords } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
@@ -95,6 +97,8 @@ import {
 
 const TABS = [
   { value: 'hardware',   label: 'Hardware',   icon: Monitor,       accent: 'cyan' },
+  /* The kinds of hardware (W17.10.12): each unit names one, and a service item provisions one. */
+  { value: 'models',     label: 'Models',     icon: Tag,           accent: 'cyan' },
   { value: 'software',   label: 'Software',   icon: Key,           accent: 'pink' },
   { value: 'locations',  label: 'Locations',  icon: MapPin,        accent: 'emerald' },
   { value: 'contracts',  label: 'Contracts',  icon: FileSignature, accent: 'lime' },
@@ -103,7 +107,7 @@ const TABS = [
 
 /* What a record id in the old `#/assets/<tab>/<id>` address was. Compliance
  * never read its id segment, so it has no kind here. */
-const LEGACY_KIND = { hardware: 'asset', software: 'asset', locations: 'location', contracts: 'contract' };
+const LEGACY_KIND = { hardware: 'asset', software: 'asset', locations: 'location', contracts: 'contract', models: 'assetmodel' };
 
 const CATEGORY = {
   laptop:  { label: 'Laptop',  plural: 'Laptops',  icon: Laptop },
@@ -171,9 +175,8 @@ const ACTION = {
  * movement a person can perform writes an ACTION above, so the vocabulary the
  * history trail reads is the vocabulary this module can produce.
  *
- * `received` is deliberately not producible. Stock arrives by CREATING an
- * asset, and this module has no create-asset screen for the act to hang on; it
- * stays a display label for the seeded arrivals until there is one.
+ * `received` is not on this menu: stock arrives by CREATING a unit, and the
+ * new-unit card (W17.10.12) writes it as the trail's first line.
  */
 const OUT_OF_SERVICE = [
   { value: 'repair', label: 'Send for repair',  icon: Wrench,        hint: 'It comes back to whoever holds it' },
@@ -288,6 +291,8 @@ function fmtMoney(n) {
 }
 
 function addDays(date, days) {
+  /* An agreement may be entered with no end date; it has no clock rather than a crash. */
+  if (!date) return null;
   const d = new Date(`${date}T00:00:00`);
   d.setDate(d.getDate() + days);
   return d.toISOString().slice(0, 10);
@@ -526,8 +531,9 @@ export default function Assets({ route }) {
       : x.value === 'software' ? licenses.length
       : x.value === 'locations' ? locations.filter(l => l.type !== 'region').length
       : x.value === 'contracts' ? contracts.length
+      : x.value === 'models' ? estate.models.length
       : undefined,
-  })), [hardware.length, licenses.length, locations, contracts.length]);
+  })), [hardware.length, licenses.length, locations, contracts.length, estate.models.length]);
 
   /**
    * THE MENU — click two, and the only control that changes which list shows.
@@ -550,6 +556,7 @@ export default function Assets({ route }) {
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       {tab === 'hardware' && <HardwareTab estate={estate} tabs={tabBar} />}
+      {tab === 'models' && <ModelsTab estate={estate} tabs={tabBar} />}
       {tab === 'software' && <SoftwareTab estate={estate} tabs={tabBar} />}
       {tab === 'locations' && <LocationsTab estate={estate} tabs={tabBar} />}
       {tab === 'contracts' && <ContractsTab estate={estate} tabs={tabBar} />}
@@ -1062,24 +1069,8 @@ function MenuPicker({
   );
 }
 
-/** A count with a button either side. No typing, no native control. */
-function Stepper({ value, onChange, min = 1, fewer, more }) {
-  const { t } = useTheme();
-  const btn = cx('p-1.5 rounded-md transition-colors', t.bgHover, t.textSecondary);
-  return (
-    <span className={cx('inline-flex items-center rounded-lg border flex-shrink-0', t.bgInput, t.borderLight)}>
-      <button aria-label={fewer} title={fewer} disabled={value <= min}
-        className={cx(btn, value <= min && 'opacity-40 cursor-not-allowed')}
-        onClick={() => value > min && onChange(value - 1)}>
-        <Minus size={ICON.sm} />
-      </button>
-      <span className={cx('text-xs font-medium tabular-nums min-w-7 text-center', t.text)}>{value}</span>
-      <button aria-label={more} title={more} className={btn} onClick={() => onChange(value + 1)}>
-        <Plus size={ICON.sm} />
-      </button>
-    </span>
-  );
-}
+/* Stepper (a count with a button either side) lives in src/service/recordCard.jsx since W17.10.16, where a draft
+ * proposal's quantities share it. */
 
 /* ------------------------------------------------------------------ *
  * The company dimension — multi-company build only
@@ -1520,6 +1511,7 @@ function HardwareTab({ estate, tabs }) {
          * estate figures the stat strip used to print above the list. */
         subtitle={subsetLabel(rows.length, assets.length, resting)}
         nav={tabs}
+        primary={<Button variant="grad" module="assets" icon={Plus} onClick={() => openCard('asset', DRAFT_UNIT)}>New unit</Button>}
         filterBar={
           <FilterBar
             accent="cyan"
@@ -1722,6 +1714,14 @@ function HardwareRow({ asset, estate }) {
  * `id` may be the record's id or a unit's asset tag — the key people type.
  */
 export function AssetCard({ id, onClose }) {
+  /* A draft holds no hooks of the record's, so the address changing from the
+   * draft to the created record never changes which hooks this frame runs. */
+  if (id === DRAFT_UNIT) return <UnitDraft onClose={onClose} />;
+  if (id === DRAFT_LICENSE) return <LicenseDraft onClose={onClose} />;
+  return <AssetRecord id={id} onClose={onClose} />;
+}
+
+function AssetRecord({ id, onClose }) {
   const estate = useEstate();
   const asset = estate.assets.find(a => a.id === id || (a.assetTag && a.assetTag === id)) || null;
   if (!asset) return <CardMissing kind="asset" id={id} />;
@@ -1849,6 +1849,7 @@ function UnitCard({ asset, estate, onClose }) {
   const { t, a } = useTheme();
   const { models, locations, contracts, directory, organizations, selfId, multiCompany } = estate;
   const [note, setNote] = useState('');
+  const [editing, setEditing] = useState(false);
 
   const model = byId(models, asset.modelId);
   const meta = categoryMeta(model?.category);
@@ -1905,28 +1906,29 @@ function UnitCard({ asset, estate, onClose }) {
       subtitle={joinDots([`Serial ${asset.serial}`, meta.label, multiCompany ? org?.name : null])}
       bodyClassName="p-0"
       footer={
-        <>
-          <span className={cx('text-xs', t.textMuted)}>
-            {plural((asset.history || []).length, 'movement', 'movements')} on record
-          </span>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={onClose}>Close</Button>
-            {/* ONE DECISION IN THE FOOTER, and it depends on where the unit
-                is: a unit somebody holds can come back, a unit in stock can
-                go out. Hardware wears the cyan→blue half of the module's
-                gradient; the software half is purple→pink. */}
-            {!movable ? (
-              <Chip accent="gray" icon={Recycle}>Retired — no further movement</Chip>
-            ) : held ? (
-              <Button variant="grad" gradient={FLAT.hardware} icon={LogIn} onClick={() => move('stock')}>
-                Check in
-              </Button>
-            ) : (
-              <MenuPicker trigger="primary" gradient={FLAT.hardware} icon={LogOut}
-                label="Check out" heading="Check out to" items={people} onPick={toPerson} />
-            )}
-          </div>
-        </>
+        /* Delete on the left (W17.10.12) — typed, and the dry run says what
+           loses the unit. ONE DECISION on the right, and it depends on where
+           the unit is: a unit somebody holds can come back, a unit in stock can
+           go out. Hardware wears the cyan→blue half of the module's gradient;
+           the software half is purple→pink. */
+        <RecordFooter
+          kind="unit"
+          name={asset.assetTag}
+          onClose={onClose}
+          cascadeNote={() => usedInLine(deleteImpact('asset', asset.id)) || 'Nothing else names this unit.'}
+          onDelete={() => { deleteRecord('asset', asset.id); onClose(); }}
+          note={`${plural((asset.history || []).length, 'movement', 'movements')} on record`}
+          primary={!movable ? (
+            <Chip accent="gray" icon={Recycle}>Retired — no further movement</Chip>
+          ) : held ? (
+            <Button variant="grad" gradient={FLAT.hardware} icon={LogIn} onClick={() => move('stock')}>
+              Check in
+            </Button>
+          ) : (
+            <MenuPicker trigger="primary" gradient={FLAT.hardware} icon={LogOut}
+              label="Check out" heading="Check out to" items={people} onPick={toPerson} />
+          )}
+        />
       }
     >
       {/* ---------- WHERE IT STANDS ---------- */}
@@ -1983,8 +1985,14 @@ function UnitCard({ asset, estate, onClose }) {
         )}
 
         {/* ---------- THE FACTS ---------- */}
+        <div>
+        <BlockHead label="Details" action={<EditToggle editing={editing} onToggle={() => setEditing(v => !v)} />} />
         <Card className={DENSITY.cardPad}>
-          <Facts columns={3} items={[
+          {editing ? (
+            <UnitFields asset={asset} estate={estate}>
+              <CustomFieldSlot bare kind="asset" record={asset} sectionId="facts" accent="cyan" onChange={patchUnit} />
+            </UnitFields>
+          ) : <Facts columns={3} items={[
             /* A shared device is held by its site, and the site is the very
              * next fact — as a link. Printing it here too put one name in two
              * cells of the same row. */
@@ -2016,12 +2024,13 @@ function UnitCard({ asset, estate, onClose }) {
                 : <span className={t.textMuted}>None on file</span>,
               hint: contract ? `Ends ${fmtDate(contract.endDate)}` : null },
             { label: 'Warranty', value: fmtDate(asset.warrantyExpires) },
-            { label: 'End of life', value: fmtDate(model?.eol), hint: model ? 'Set on the model' : null },
+            { label: 'End of life', value: fmtDate(asset.eol || model?.eol),
+              hint: asset.eol ? 'Set on this unit' : model?.eol ? 'Set on the model' : null },
             { label: 'Purchased', value: fmtDate(asset.purchaseDate), hint: asset.poNumber },
             { label: 'Cost', value: fmtMoney(asset.cost), hint: asset.vendor },
           ]}>
             <CustomFieldSlot bare kind="asset" record={asset} sectionId="facts" accent="cyan" onChange={patchUnit} />
-          </Facts>
+          </Facts>}
           <NotesField kind="asset" record={asset} collection="assets" accent="cyan" />
           {external && (
             <div className={cx('mt-4 pt-3 border-t', t.borderLight)}>
@@ -2029,6 +2038,7 @@ function UnitCard({ asset, estate, onClose }) {
             </div>
           )}
         </Card>
+        </div>
 
         <SlotSection kind="asset" record={asset} sectionId="needs-carries" collection="assets" accent="cyan">
           <DependencyBlock asset={asset} estate={estate} />
@@ -2378,9 +2388,9 @@ function SoftwareTab({ estate, tabs }) {
 
   return (
     <>
-      {/* No primary button. "Licence position" used to sit here and navigate to
-          the Compliance tab — a second control changing the menu, on one tab of
-          five. The menu is the menu. */}
+      {/* The one primary is "New license" (W17.10.12). "Licence position" used to
+          sit here and navigate to the Compliance tab — a second control changing
+          the menu. The menu is the menu. */}
       <ModuleHeader
         icon={Server}
         module="assets"
@@ -2394,6 +2404,7 @@ function SoftwareTab({ estate, tabs }) {
             `${fmtMoney(totals.spend)} a year`,
           ]))}
         nav={tabs}
+        primary={<Button variant="grad" module="assets" icon={Plus} onClick={() => openCard('asset', DRAFT_LICENSE)}>New license</Button>}
         filterBar={
           <FilterBar
             accent="pink"
@@ -2595,6 +2606,7 @@ function LicenceCard({ license, estate, onClose }) {
    * is released or allocated on this same card. A number chosen by hand stays
    * chosen until the purchase is made. */
   const [chosen, setChosen] = useState(null);
+  const [editing, setEditing] = useState(false);
   const buy = chosen ?? shortfall;
   const rate = license.costPerSeat || 0;
 
@@ -2615,27 +2627,30 @@ function LicenceCard({ license, estate, onClose }) {
       subtitle={joinDots([license.vendor, license.version, LICENSE_MODEL[license.licenseModel]?.label])}
       bodyClassName="p-0"
       footer={
-        <>
-          <span className={cx('text-xs min-w-0', t.textMuted)}>
-            {retired
-              ? `Retired ${fmtDate(license.retiredOn)} when its agreement ended`
-              : seated
-                ? `Adding ${plural(buy, 'seat', 'seats')} raises a purchase with Procurement · ${fmtMoney(buy * rate)} a year`
-                : `${position.assigned} seats in use · a site license has no limit to raise`}
-          </span>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <Button variant="outline" onClick={onClose}>Close</Button>
-            {/* A site licence has no seat count to raise. */}
-            {seated && (
-              <>
-                <Stepper value={buy} onChange={setChosen} fewer="Buy one seat fewer" more="Buy one seat more" />
-                <Button variant="grad" gradient={FLAT.software} icon={Plus} onClick={purchase}>
-                  Add {plural(buy, 'seat', 'seats')}
-                </Button>
-              </>
-            )}
-          </div>
-        </>
+        <RecordFooter
+          kind="license"
+          name={license.product}
+          onClose={onClose}
+          cascadeNote={() => [
+            position.assigned ? `Its ${plural(position.assigned, 'seat is', 'seats are')} released.` : '',
+            usedInLine(deleteImpact('asset', license.id)),
+          ].filter(Boolean).join(' ') || 'Nothing else names this license.'}
+          onDelete={() => { deleteRecord('asset', license.id); onClose(); }}
+          note={retired
+            ? `Retired ${fmtDate(license.retiredOn)} when its agreement ended`
+            : seated
+              ? `Adding ${plural(buy, 'seat', 'seats')} raises a purchase with Procurement · ${fmtMoney(buy * rate)} a year`
+              : `${position.assigned} seats in use · a site license has no limit to raise`}
+          /* A site licence has no seat count to raise. */
+          primary={seated ? (
+            <>
+              <Stepper value={buy} onChange={setChosen} fewer="Buy one seat fewer" more="Buy one seat more" />
+              <Button variant="grad" gradient={FLAT.software} icon={Plus} onClick={purchase}>
+                Add {plural(buy, 'seat', 'seats')}
+              </Button>
+            </>
+          ) : null}
+        />
       }
     >
       {/* ---------- WHERE IT STANDS ---------- */}
@@ -2670,8 +2685,15 @@ function LicenceCard({ license, estate, onClose }) {
         )}
 
         {/* ---------- THE FACTS ---------- */}
+        <div>
+        <BlockHead label="Details" action={<EditToggle editing={editing} onToggle={() => setEditing(v => !v)} />} />
         <Card className={DENSITY.cardPad}>
-          <Facts columns={3} items={[
+          {editing ? (
+            <LicenseFields license={license} estate={estate}>
+              <CustomFieldSlot bare kind="asset" record={license} sectionId="facts" accent="pink"
+                onChange={(patch) => patchIn('assets', license.id, patch)} />
+            </LicenseFields>
+          ) : <Facts columns={3} items={[
             { label: 'Seats owned', value: license.seatsOwned == null ? 'Unlimited' : license.seatsOwned },
             { label: 'Cost per seat', value: fmtMoney(license.costPerSeat), hint: 'Annual' },
             { label: 'Annual spend', value: fmtMoney(annualSpend(license)), hint: license.seatsOwned == null ? 'Flat site fee' : 'Seats × cost' },
@@ -2694,9 +2716,10 @@ function LicenceCard({ license, estate, onClose }) {
                 that from record.kind, so it is given the card kind. */}
             <CustomFieldSlot bare kind="asset" record={license} sectionId="facts" accent="pink"
               onChange={(patch) => patchIn('assets', license.id, patch)} />
-          </Facts>
+          </Facts>}
           <NotesField kind="asset" record={license} collection="assets" accent="pink" />
         </Card>
+        </div>
 
         <SlotSection kind="asset" record={license} sectionId="seat-holders" collection="assets" accent="pink">
           <Allocations license={license} position={position} estate={estate} />
@@ -2939,6 +2962,7 @@ function LocationsTab({ estate, tabs }) {
         subtitle={subsetLabel(shownSites, sites.length,
           `${sites.length} sites in ${locations.filter(l => l.type === 'region').length} regions`)}
         nav={tabs}
+        primary={<Button variant="grad" module="assets" icon={Plus} onClick={() => openCard('location', NEW_ID)}>New location</Button>}
         filterBar={
           <FilterBar
             accent="emerald"
@@ -3034,11 +3058,17 @@ function LocationBranch({ node, locations, counts, depth, collapsed, visible, on
  * site beneath is a row that says how many units it holds and opens its card.
  */
 export function LocationCard({ id, onClose }) {
+  if (id === NEW_ID) return <LocationDraft onClose={onClose} />;
+  return <LocationRecord id={id} onClose={onClose} />;
+}
+
+function LocationRecord({ id, onClose }) {
   const { t } = useTheme();
   const estate = useEstate();
   const { locations, hardware, models, directory, organizations, multiCompany } = estate;
   const location = byId(locations, id);
   const counts = useMemo(() => locationCounts(locations, hardware), [locations, hardware]);
+  const [editing, setEditing] = useState(false);
   if (!location) return <CardMissing kind="location" id={id} />;
 
   const meta = locationTypeMeta(location.type);
@@ -3071,16 +3101,22 @@ export function LocationCard({ id, onClose }) {
       subtitle={joinDots([meta.label, location.address])}
       bodyClassName="p-0"
       footer={
-        <>
-          <span className={cx('text-xs', t.textMuted)}>
-            {joinDots([
-              `${here.length} here`,
-              kids.length ? `${below.length} at sites below` : null,
-              `${fmtMoney(rolled.value)} at purchase cost`,
-            ])}
-          </span>
-          <Button variant="outline" onClick={onClose}>Close</Button>
-        </>
+        <RecordFooter
+          kind="location"
+          name={location.name}
+          onClose={onClose}
+          cascadeNote={() => [
+            here.length ? `${plural(here.length, 'unit is', 'units are')} left with no location.` : '',
+            kids.length ? `${plural(kids.length, 'site beneath it is', 'sites beneath it are')} left with no parent.` : '',
+            usedInLine(deleteImpact('location', location.id)),
+          ].filter(Boolean).join(' ') || 'Nothing else names this location.'}
+          onDelete={() => { deleteRecord('location', location.id); onClose(); }}
+          note={joinDots([
+            `${here.length} here`,
+            kids.length ? `${below.length} at sites below` : null,
+            `${fmtMoney(rolled.value)} at purchase cost`,
+          ])}
+        />
       }
     >
       <CardStrip>
@@ -3100,16 +3136,20 @@ export function LocationCard({ id, onClose }) {
       </CardStrip>
 
       <div className="px-5 py-4 space-y-5">
+        <div>
+        <BlockHead label="Details" action={<EditToggle editing={editing} onToggle={() => setEditing(v => !v)} />} />
         <Card className={DENSITY.cardPad}>
-          <Facts columns={3} items={[
+          {editing && <LocationFields location={location} locations={locations} />}
+          {!editing && <Facts columns={3} items={[
             { label: 'Site lead', value: location.siteLeadId
               ? <Person directory={directory} id={location.siteLeadId} />
               : <span className={t.textMuted}>None</span> },
             { label: 'Timezone', value: location.timezone || '—' },
             { label: 'Desks', value: location.seats == null ? '—' : location.seats },
-          ]} />
+          ]} />}
           <NotesField kind="location" record={location} collection="locations" accent="emerald" />
         </Card>
+        </div>
 
         <div>
           <BlockHead label="What sits here"
@@ -3156,7 +3196,7 @@ export function LocationCard({ id, onClose }) {
 }
 
 /** A unit, as a row inside another record's card. It opens the unit's card in the frame. */
-function MiniAssetRow({ asset, models, directory, org }) {
+function MiniAssetRow({ asset, models, directory, org, remove = null }) {
   const model = byId(models, asset.modelId);
   const meta = categoryMeta(model?.category);
   return (
@@ -3171,6 +3211,7 @@ function MiniAssetRow({ asset, models, directory, org }) {
         <>
           {org && <CompanyChip org={org} compact />}
           <StatusPill status={asset.status} />
+          {remove}
         </>
       }
       onClick={() => openCard('asset', asset.id)}
@@ -3227,6 +3268,7 @@ function ContractsTab({ estate, tabs }) {
         title="Assets"
         subtitle={subsetLabel(visible.length, contracts.length, resting)}
         nav={tabs}
+        primary={<Button variant="grad" module="assets" icon={Plus} onClick={() => openCard('contract', NEW_ID)}>New agreement</Button>}
         filterBar={
           <FilterBar
             accent="lime"
@@ -3954,10 +3996,17 @@ function ExitAnswers({ contract, form }) {
  * agreement whose company is a client is one we sold.
  */
 export function ContractCard({ id, onClose }) {
+  if (id === NEW_ID) return <AgreementDraft onClose={onClose} />;
+  return <ContractRecord id={id} onClose={onClose} />;
+}
+
+function ContractRecord({ id, onClose }) {
   const { t } = useTheme();
   const estate = useEstate();
   const { contracts, assets, models, directory, organizations, selfId, multiCompany } = estate;
   const contract = byId(contracts, id);
+  const [editing, setEditing] = useState(false);
+  const [picking, setPicking] = useState(false);
   if (!contract) return <CardMissing kind="contract" id={id} />;
 
   const { days, noticeBy } = contractClock(contract);
@@ -3983,12 +4032,21 @@ export function ContractCard({ id, onClose }) {
       ])}
       bodyClassName="p-0"
       footer={
-        <>
-          <span className={cx('text-xs', t.textMuted)}>
-            {plural(count, 'record', 'records')} covered
-          </span>
-          <Button variant="outline" onClick={onClose}>Close</Button>
-        </>
+        <RecordFooter
+          kind="agreement"
+          name={contract.name}
+          onClose={onClose}
+          cascadeNote={() => {
+            const task = contract.renewal?.taskId ? byId(getState().tasks, contract.renewal.taskId) : null;
+            return [
+              count ? `${plural(count, 'record loses', 'records lose')} its cover.` : '',
+              task && !task.completedAt ? 'Its open renewal task is closed.' : '',
+              usedInLine(deleteImpact('contract', contract.id)),
+            ].filter(Boolean).join(' ') || 'Nothing else names this agreement.';
+          }}
+          onDelete={() => { deleteRecord('contract', contract.id); onClose(); }}
+          note={`${plural(count, 'record', 'records')} covered`}
+        />
       }
     >
       <CardStrip>
@@ -4007,8 +4065,14 @@ export function ContractCard({ id, onClose }) {
           <RenewalBlock contract={contract} estate={estate} />
         </SlotSection>
 
+        <div>
+        <BlockHead label="Details" action={<EditToggle editing={editing} onToggle={() => { setEditing(v => !v); setPicking(false); }} />} />
         <Card className={DENSITY.cardPad}>
-          <Facts columns={3} items={[
+          {editing ? (
+            <AgreementFields contract={contract} estate={estate} sold={sold}>
+              <CustomFieldSlot bare kind="contract" record={contract} sectionId="facts" accent="lime" onChange={patchContract} />
+            </AgreementFields>
+          ) : <Facts columns={3} items={[
             { label: sold ? 'Client' : 'Vendor', value: contract.vendor,
               hint: multiCompany ? (sold ? 'We sold this agreement' : 'We bought this agreement') : null },
             { label: 'Owner', value: <Person directory={directory} id={contract.ownerId} /> },
@@ -4020,13 +4084,24 @@ export function ContractCard({ id, onClose }) {
               : null,
           ]}>
             <CustomFieldSlot bare kind="contract" record={contract} sectionId="facts" accent="lime" onChange={patchContract} />
-          </Facts>
+          </Facts>}
           <NotesField kind="contract" record={contract} collection="contracts" accent="lime" />
         </Card>
+        </div>
 
         <SlotSection kind="contract" record={contract} sectionId="covers" collection="contracts" accent="lime">
           <BlockHead label="What it covers"
-            hint={count ? `${plural(covered.length, 'unit', 'units')} · ${plural(licenses.length, 'license', 'licenses')}` : null} />
+            hint={count ? `${plural(covered.length, 'unit', 'units')} · ${plural(licenses.length, 'license', 'licenses')}` : null}
+            action={editing ? (
+              <Button variant="outline" size="xs" icon={Plus} aria-expanded={picking} onClick={() => setPicking(p => !p)}>
+                Add a unit or license
+              </Button>
+            ) : null} />
+          {editing && picking && (
+            <div className="mb-2">
+              <CoverPicker contract={contract} estate={estate} onClose={() => setPicking(false)} />
+            </div>
+          )}
           {count === 0 ? (
             <p className={cx('text-xs', t.textMuted)}>No unit or license names this agreement as its cover.</p>
           ) : (
@@ -4037,13 +4112,17 @@ export function ContractCard({ id, onClose }) {
                   <ListRow key={lic.id} accent="pink" icon={Key}
                     title={`${lic.product} · ${lic.vendor}`}
                     subtitle={`${pos.assigned} of ${lic.seatsOwned ?? '∞'} seats allocated`}
-                    meta={<PositionChip position={pos} />}
+                    meta={<>
+                      <PositionChip position={pos} />
+                      {editing && <RemoveCover contract={contract} record={lic} />}
+                    </>}
                     onClick={() => openCard('asset', lic.id)} />
                 );
               })}
               {covered.map(asset => (
                 <MiniAssetRow key={asset.id} asset={asset} models={models} directory={directory}
-                  org={multiCompany ? companyOf(organizations, asset.orgId) : null} />
+                  org={multiCompany ? companyOf(organizations, asset.orgId) : null}
+                  remove={editing ? <RemoveCover contract={contract} record={asset} /> : null} />
               ))}
             </div>
           )}
@@ -4306,5 +4385,632 @@ function FindingCard({ license, position, contract, hue, action }) {
         </p>
       )}
     </Card>
+  );
+}
+
+/* ==================================================================== *
+ * CREATE, EDIT AND DELETE — W17.10.12
+ *
+ * Phil, 2026-12-11: "we need to have the full CRUD functions available on
+ * page/item for this product to be viable to show as a demo." Until then a
+ * unit, a license, a site and an agreement could only be read and moved.
+ *
+ *   create   a "New …" primary on each tab opens the kind's card as a DRAFT
+ *            (`?card=asset:new-unit`, `asset:new-license`, `location:new`,
+ *            `contract:new`, `assetmodel:new`). Nothing exists until Create —
+ *            a half-typed unit would turn up in every picker — and Create is
+ *            disabled until the required fields are filled. The person card's
+ *            pattern (`Users.jsx`, PersonDraft).
+ *   edit     "Edit details" on each card turns its facts into a three-across
+ *            grid. A typed value saves when you leave the field; a picked
+ *            value saves when picked — the person card's way.
+ *   delete   the shared typed confirmation (`RecordFooter`), and
+ *            `src/lib/deleteRecord.js` cleans every reference: a deleted unit
+ *            leaves its holder, tickets, changes and agreements; a license
+ *            releases its seats; an agreement uncovers what it covered and
+ *            closes its open renewal task; a site leaves its units with no
+ *            location and its child sites with no parent. An asset model a
+ *            unit still uses is refused, and says how many.
+ * ==================================================================== */
+
+const DRAFT_UNIT = 'new-unit';
+const DRAFT_LICENSE = 'new-license';
+const NEW_ID = 'new';
+
+/* A received unit is in stock, on its way, or straight off to the depot — never deployed to nobody. */
+const RECEIVED_STATUSES = ['in_stock', 'in_transit', 'in_repair'];
+
+function addMonths(date, months) {
+  if (!date || !months) return null;
+  const d = new Date(`${date}T00:00:00`);
+  d.setMonth(d.getMonth() + Number(months));
+  return d.toISOString().slice(0, 10);
+}
+
+function numberOrNull(v) {
+  if (v === '' || v == null) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Another record already wears this asset tag. Read across every company's units: a tag is unique everywhere. */
+function tagTaken(tag, exceptId = null) {
+  const want = String(tag || '').trim().toLowerCase();
+  if (!want) return null;
+  return (getState().assets || []).find(x => x.id !== exceptId && String(x.assetTag || '').toLowerCase() === want) || null;
+}
+
+/* The pick lists the edit grids and the drafts share. */
+function statusItems(keys) {
+  return keys.map(k => ({ value: k, label: statusLabel(k), hue: STATUS[k]?.hue }));
+}
+function modelItems(models) {
+  return models.map(m => ({ value: m.id, label: modelLabel(m), hint: categoryMeta(m.category).label, icon: categoryMeta(m.category).icon }));
+}
+function siteItems(locations, { none = 'No location', exclude = null } = {}) {
+  return [
+    { value: null, label: none },
+    ...locations.filter(l => !exclude || !exclude.has(l.id))
+      .map(l => ({ value: l.id, label: l.name, hint: locationTypeMeta(l.type).label, icon: locationTypeMeta(l.type).icon })),
+  ];
+}
+function peopleItems(directory, keep = [], none = 'Nobody') {
+  return [
+    { value: null, label: none },
+    ...offerable(directory, keep.filter(Boolean)).map(p => ({ value: p.id, label: p.name, hint: p.title, icon: User })),
+  ];
+}
+function contractItems(contracts) {
+  return [
+    { value: null, label: 'None on file' },
+    ...contracts.filter(c => c.status !== 'ended').map(c => ({ value: c.id, label: c.name, hint: c.vendor, icon: FileSignature })),
+  ];
+}
+
+/* ---------- the pieces ---------- */
+
+/* EditToggle and CommitInput live in src/service/recordCard.jsx since batch 2,
+ * where the ticket, task and person cards share them. */
+
+/* EditGrid, DraftInput and DraftCard live in src/service/recordCard.jsx since
+ * batch 3, where the identity provider's draft in Users shares them. */
+
+/* ValueField (a value that is its own dropdown) lives in src/service/recordCard.jsx
+ * since W17.10.16, where a draft proposal's company, contact and owner share it. */
+
+/** Write a new record and confirm it landed. Returns true when it is in the store. */
+function writeNew(collection, record) {
+  addTo(collection, record);
+  return (getState()[collection] || []).some(r => r.id === record.id);
+}
+
+/** The draft's address becomes the record's own, so Back and a reload land on a real record. */
+function openCreated(kind, id) {
+  closeCard();
+  openCard(kind, id);
+}
+
+/* ---------- cover: a unit or license and the agreement over it ----------
+ *
+ * Cover is stored both ways today — `asset.contractId` (the agreement a unit
+ * names) and `contract.assetIds` / `licenseIds` (what an agreement lists) — and
+ * the renewal engine reads either. Every edit here writes both, in one update,
+ * so the unit card and the agreement card never disagree. A unit can sit in
+ * more than one agreement's list; only the one it names is moved. */
+
+function coverList(record) {
+  return record.kind === 'software' ? 'licenseIds' : 'assetIds';
+}
+
+/** The agreement a unit or license names, changed from its own card. */
+function setCover(record, contractId) {
+  const list = coverList(record);
+  const was = record.contractId || null;
+  update(s => ({
+    ...s,
+    assets: (s.assets || []).map(x => (x.id === record.id ? { ...x, contractId: contractId || null } : x)),
+    contracts: (s.contracts || []).map(c => {
+      const ids = c[list] || [];
+      if (c.id === contractId && !ids.includes(record.id)) return { ...c, [list]: [...ids, record.id] };
+      if (c.id === was && c.id !== contractId && ids.includes(record.id)) return { ...c, [list]: ids.filter(x => x !== record.id) };
+      return c;
+    }),
+  }));
+}
+
+/** Add a unit or license to what an agreement covers, from the agreement's card. */
+function addCover(contract, record) {
+  const list = coverList(record);
+  update(s => ({
+    ...s,
+    contracts: (s.contracts || []).map(c => (c.id === contract.id && !(c[list] || []).includes(record.id)
+      ? { ...c, [list]: [...(c[list] || []), record.id] } : c)),
+    assets: (s.assets || []).map(x => (x.id === record.id && !x.contractId ? { ...x, contractId: contract.id } : x)),
+  }));
+}
+
+function removeCover(contract, record) {
+  const list = coverList(record);
+  update(s => ({
+    ...s,
+    contracts: (s.contracts || []).map(c => (c.id === contract.id ? { ...c, [list]: (c[list] || []).filter(x => x !== record.id) } : c)),
+    assets: (s.assets || []).map(x => (x.id === record.id && x.contractId === contract.id ? { ...x, contractId: null } : x)),
+  }));
+}
+
+function RemoveCover({ contract, record }) {
+  const name = record.kind === 'software' ? record.product : record.assetTag;
+  return (
+    <IconButton icon={X} label={`Remove ${name} from this agreement`} accent="red"
+      onKeyDown={(e) => e.stopPropagation()}
+      onClick={(e) => { e.stopPropagation(); removeCover(contract, record); }} />
+  );
+}
+
+/** The change card's affected-asset picker, pointed at an agreement's cover. */
+function CoverPicker({ contract, estate, onClose }) {
+  const { assets, models } = estate;
+  const listed = new Set([...(contract.assetIds || []), ...(contract.licenseIds || [])]);
+  const rows = useMemo(() => assets.filter(x => !listed.has(x.id) && x.status !== 'retired').map(x => {
+    if (x.kind === 'software') {
+      return { id: x.id, icon: Key, accent: 'pink', title: x.product, subtitle: joinDots(['License', x.vendor]),
+        search: `${x.product} ${x.vendor || ''} license`.toLowerCase() };
+    }
+    const model = byId(models, x.modelId);
+    const meta = categoryMeta(model?.category);
+    return { id: x.id, icon: meta.icon, accent: 'cyan', title: `${x.assetTag} · ${modelLabel(model)}`, subtitle: joinDots([meta.label, x.serial]),
+      search: `${x.assetTag} ${modelLabel(model)} ${x.serial || ''} ${meta.label}`.toLowerCase() };
+  }), [assets, models, contract.assetIds, contract.licenseIds]);
+  return (
+    <InlinePicker accent="lime" verb="Add" title="Add a unit or license" hint="Something this agreement covers"
+      placeholder="Search the estate…" rows={rows} empty="Everything in the estate is already on this agreement."
+      onPick={(id) => { const rec = byId(assets, id); if (rec) addCover(contract, rec); }}
+      onClose={onClose} />
+  );
+}
+
+/* ---------- the edit grids ---------- */
+
+function UnitFields({ asset, estate, children }) {
+  const { models, directory, contracts } = estate;
+  const model = byId(models, asset.modelId);
+  const patch = (p) => patchIn('assets', asset.id, p);
+  return (
+    <EditGrid>
+      <CommitInput label="Asset tag" required accent="cyan" value={asset.assetTag} onCommit={(v) => patch({ assetTag: v })}
+        validate={(v) => { const other = tagTaken(v, asset.id); return other ? `${other.assetTag} is already the tag of another unit.` : null; }} />
+      <CommitInput label="Serial" accent="cyan" value={asset.serial} onCommit={(v) => patch({ serial: v })} />
+      <ValueField label="Model" accent="cyan" value={asset.modelId} items={modelItems(models)} onPick={(v) => patch({ modelId: v })} />
+      <CommitInput label="Purchased" type="date" accent="cyan" value={asset.purchaseDate} onCommit={(v) => patch({ purchaseDate: v })} />
+      <CommitInput label="Cost" type="number" min={0} accent="cyan" value={asset.cost} onCommit={(v) => patch({ cost: v })} />
+      <CommitInput label="Warranty ends" type="date" accent="cyan" value={asset.warrantyExpires} onCommit={(v) => patch({ warrantyExpires: v })} />
+      <CommitInput label="End of life" type="date" accent="cyan" value={asset.eol}
+        hint={asset.eol ? 'Set on this unit' : model?.eol ? `Empty uses the model’s, ${fmtDate(model.eol)}` : null}
+        onCommit={(v) => patch({ eol: v })} />
+      <ValueField label="Managed by" accent="cyan" value={asset.managedById || null}
+        items={peopleItems(directory, [asset.managedById],
+          model?.managedById ? `${personName(directory, model.managedById)}, from the model` : 'Nobody')}
+        onPick={(v) => patch({ managedById: v })} />
+      <ValueField label="Contract" accent="cyan" value={asset.contractId || null} items={contractItems(contracts)}
+        onPick={(v) => setCover(asset, v)} />
+      {children}
+    </EditGrid>
+  );
+}
+
+function LicenseFields({ license, estate, children }) {
+  const { directory, contracts } = estate;
+  const patch = (p) => patchIn('assets', license.id, p);
+  return (
+    <EditGrid>
+      <CommitInput label="Product" required accent="pink" value={license.product} onCommit={(v) => patch({ product: v })} />
+      <CommitInput label="Vendor" accent="pink" value={license.vendor} onCommit={(v) => patch({ vendor: v })} />
+      <CommitInput label="Cost per seat" type="number" min={0} accent="pink" value={license.costPerSeat} hint="Annual"
+        onCommit={(v) => patch({ costPerSeat: v })} />
+      <CommitInput label="Renews" type="date" accent="pink" value={license.renewalDate} onCommit={(v) => patch({ renewalDate: v })} />
+      <ValueField label="Term" accent="pink" value={license.contractType || null}
+        items={Object.entries(LICENSE_TERM).map(([value, label]) => ({ value, label }))}
+        onPick={(v) => patch({ contractType: v })} />
+      <ValueField label="License model" accent="pink" value={license.licenseModel || null}
+        items={Object.entries(LICENSE_MODEL).map(([value, m]) => ({ value, label: m.label, hint: m.hint }))}
+        onPick={(v) => patch(v === 'site' ? { licenseModel: v, seatsOwned: null } : { licenseModel: v, seatsOwned: license.seatsOwned ?? Math.max(1, seatsUsed(license)) })} />
+      <ValueField label="Owner" accent="pink" value={license.managedById || null}
+        items={peopleItems(directory, [license.managedById])} onPick={(v) => patch({ managedById: v })} />
+      <ValueField label="Contract" accent="pink" value={license.contractId || null} items={contractItems(contracts)}
+        onPick={(v) => setCover(license, v)} />
+      {children}
+    </EditGrid>
+  );
+}
+
+function AgreementFields({ contract, estate, sold, children }) {
+  const { directory } = estate;
+  const patch = (p) => patchIn('contracts', contract.id, p);
+  return (
+    <EditGrid>
+      <CommitInput label="Name" required accent="lime" value={contract.name} onCommit={(v) => patch({ name: v })} />
+      <CommitInput label={sold ? 'Client' : 'Vendor'} required accent="lime" value={contract.vendor} onCommit={(v) => patch({ vendor: v })} />
+      <ValueField label="Owner" accent="lime" value={contract.ownerId || null}
+        items={peopleItems(directory, [contract.ownerId])} onPick={(v) => patch({ ownerId: v })} />
+      <CommitInput label="Value" type="number" min={0} accent="lime" value={contract.value} onCommit={(v) => patch({ value: v })} />
+      <CommitInput label="Starts" type="date" accent="lime" value={contract.startDate} onCommit={(v) => patch({ startDate: v })}
+        validate={(v) => (v && contract.endDate && v > contract.endDate ? 'It cannot start after it ends.' : null)} />
+      <CommitInput label="Ends" type="date" accent="lime" value={contract.endDate} onCommit={(v) => patch({ endDate: v })}
+        validate={(v) => (v && contract.startDate && v < contract.startDate ? 'It cannot end before it starts.' : null)} />
+      <CommitInput label="Notice period" type="number" min={0} accent="lime" value={contract.noticeDays} hint="Days before the end"
+        onCommit={(v) => patch({ noticeDays: v ?? 0 })} />
+      <ValueField label="Type" accent="lime" value={contract.type || null}
+        items={Object.entries(CONTRACT_TYPE).map(([value, label]) => ({ value, label }))}
+        onPick={(v) => patch({ type: v })} />
+      {children}
+    </EditGrid>
+  );
+}
+
+function LocationFields({ location, locations }) {
+  const patch = (p) => patchIn('locations', location.id, p);
+  /* A site cannot sit inside itself or inside a site beneath it. */
+  const own = withDescendants(locations, location.id);
+  return (
+    <EditGrid>
+      <CommitInput label="Name" required accent="emerald" value={location.name} onCommit={(v) => patch({ name: v })} />
+      <ValueField label="Kind" accent="emerald" value={location.type || null}
+        items={Object.entries(LOCATION_TYPE).map(([value, m]) => ({ value, label: m.label, icon: m.icon }))}
+        onPick={(v) => patch({ type: v })} />
+      <ValueField label="Parent site" accent="emerald" value={location.parentId || null}
+        items={siteItems(locations, { none: 'Top level', exclude: own })} onPick={(v) => patch({ parentId: v })} />
+      <CommitInput label="Address" accent="emerald" value={location.address} onCommit={(v) => patch({ address: v })} />
+      <CommitInput label="Time zone" accent="emerald" value={location.timezone} onCommit={(v) => patch({ timezone: v })} />
+      <CommitInput label="Desks" type="number" min={0} accent="emerald" value={location.seats} onCommit={(v) => patch({ seats: v })} />
+    </EditGrid>
+  );
+}
+
+/* ---------- the drafts ---------- */
+
+function UnitDraft({ onClose }) {
+  const estate = useEstate();
+  const { models, locations, currentUser } = estate;
+  const [d, setD] = useState({ modelId: null, assetTag: '', serial: '', status: 'in_stock', locationId: null, purchaseDate: '', cost: '', warrantyExpires: '' });
+  const [failed, setFailed] = useState(null);
+  const set = (p) => setD(x => ({ ...x, ...p }));
+  const model = byId(models, d.modelId);
+  const sites = locations.filter(l => l.type !== 'region');
+  const taken = tagTaken(d.assetTag);
+  const problem = !d.modelId ? 'Choose a model.'
+    : !d.assetTag.trim() ? 'Give it an asset tag.'
+      : taken ? `${taken.assetTag} is already the tag of another unit.`
+        : null;
+  const warrantyFromModel = addMonths(d.purchaseDate, model?.defaults?.warrantyMonths);
+
+  const create = () => {
+    if (problem) return;
+    const id = uid('ast');
+    const locationId = d.locationId || null;
+    const record = {
+      kind: 'hardware', id, assetTag: d.assetTag.trim(), serial: d.serial.trim() || null, modelId: d.modelId,
+      status: d.status, assignmentType: null, assignedToId: null, locationId, managedById: null, supportQueueId: null,
+      notes: '', catalogItemIds: [], contractId: null, dependsOnIds: null,
+      purchaseDate: d.purchaseDate || null, cost: numberOrNull(d.cost), vendor: model?.defaults?.vendor || null,
+      warrantyExpires: d.warrantyExpires || warrantyFromModel || null, poNumber: null, custom: {}, orgId: selfOrgId(),
+      /* Stock arrives by being created, and the trail's first line says so. */
+      history: [{ id: uid('hev'), at: today(), action: 'received', byId: currentUser?.id || null,
+        toType: locationId ? 'location' : null, toId: locationId, note: 'Received and entered by hand.' }],
+    };
+    if (!writeNew('assets', record)) { setFailed('Not created — the save failed. Your entries are still here.'); return; }
+    openCreated('asset', id);
+  };
+
+  return (
+    <DraftCard accent="cyan" icon={PackageOpen} gradient={FLAT.hardware} noun="unit"
+      title={d.assetTag.trim() ? `${d.assetTag.trim()}${model ? ` — ${modelLabel(model)}` : ''}` : 'New unit'}
+      subtitle={model ? categoryMeta(model.category).label : 'Hardware'}
+      problem={problem} touched={!!(d.modelId || d.assetTag)} failed={failed} onCreate={create} onClose={onClose}>
+      <ValueField label="Model" required accent="cyan" value={d.modelId} items={modelItems(models)} placeholder="Choose a model"
+        onPick={(v) => set({ modelId: v })} />
+      <DraftInput label="Asset tag" required accent="cyan" value={d.assetTag} placeholder="e.g. NW-LT-0201" autoFocus
+        error={taken ? `${taken.assetTag} is already the tag of another unit.` : null} onChange={(v) => set({ assetTag: v })} />
+      <DraftInput label="Serial" accent="cyan" value={d.serial} onChange={(v) => set({ serial: v })} />
+      <ValueField label="Status" accent="cyan" value={d.status} items={statusItems(RECEIVED_STATUSES)} onPick={(v) => set({ status: v })} />
+      <ValueField label="Location" accent="cyan" value={d.locationId} items={siteItems(sites)} onPick={(v) => set({ locationId: v })} />
+      <DraftInput label="Purchased" type="date" accent="cyan" value={d.purchaseDate} onChange={(v) => set({ purchaseDate: v })} />
+      <DraftInput label="Cost" type="number" min={0} accent="cyan" value={d.cost} placeholder={model?.defaults?.cost ? String(model.defaults.cost) : ''}
+        onChange={(v) => set({ cost: v })} />
+      <DraftInput label="Warranty ends" type="date" accent="cyan" value={d.warrantyExpires}
+        hint={!d.warrantyExpires && warrantyFromModel ? `Empty uses the model’s ${model.defaults.warrantyMonths} months: ${fmtDate(warrantyFromModel)}` : null}
+        onChange={(v) => set({ warrantyExpires: v })} />
+    </DraftCard>
+  );
+}
+
+function LicenseDraft({ onClose }) {
+  const { directory } = useEstate();
+  const [d, setD] = useState({ product: '', vendor: '', seatsOwned: '', costPerSeat: '', licenseModel: 'per_seat', renewalDate: '', managedById: null });
+  const [failed, setFailed] = useState(null);
+  const set = (p) => setD(x => ({ ...x, ...p }));
+  const site = d.licenseModel === 'site';
+  const seats = numberOrNull(d.seatsOwned);
+  const problem = !d.product.trim() ? 'Name the product.'
+    : !site && !(seats >= 1) ? 'Seats owned must be at least 1.'
+      : null;
+
+  const create = () => {
+    if (problem) return;
+    const id = uid('lic');
+    const record = {
+      kind: 'software', id, product: d.product.trim(), vendor: d.vendor.trim() || null, version: null, status: 'deployed',
+      licenseModel: d.licenseModel, contractType: 'subscription', seatsOwned: site ? null : Math.floor(seats),
+      costPerSeat: numberOrNull(d.costPerSeat), renewalDate: d.renewalDate || null, managedById: d.managedById || null,
+      supportQueueId: null, contractId: null, catalogItemIds: [], allocations: [], notes: '', custom: {}, orgId: selfOrgId(),
+    };
+    if (!writeNew('assets', record)) { setFailed('Not created — the save failed. Your entries are still here.'); return; }
+    openCreated('asset', id);
+  };
+
+  return (
+    <DraftCard accent="pink" icon={Key} gradient={FLAT.software} noun="license"
+      title={d.product.trim() || 'New license'} subtitle={joinDots([d.vendor.trim() || 'Software', LICENSE_MODEL[d.licenseModel]?.label])}
+      problem={problem} touched={!!(d.product || d.seatsOwned)} failed={failed} onCreate={create} onClose={onClose}>
+      <DraftInput label="Product" required accent="pink" value={d.product} placeholder="e.g. Figma Organization" autoFocus
+        onChange={(v) => set({ product: v })} />
+      <DraftInput label="Vendor" accent="pink" value={d.vendor} onChange={(v) => set({ vendor: v })} />
+      <ValueField label="License model" accent="pink" value={d.licenseModel}
+        items={Object.entries(LICENSE_MODEL).map(([value, m]) => ({ value, label: m.label, hint: m.hint }))}
+        onPick={(v) => set({ licenseModel: v })} />
+      {!site && (
+        <DraftInput label="Seats owned" required type="number" min={1} accent="pink" value={d.seatsOwned}
+          onChange={(v) => set({ seatsOwned: v })} />
+      )}
+      <DraftInput label="Cost per seat" type="number" min={0} accent="pink" value={d.costPerSeat} hint="Annual"
+        onChange={(v) => set({ costPerSeat: v })} />
+      <DraftInput label="Renews" type="date" accent="pink" value={d.renewalDate} onChange={(v) => set({ renewalDate: v })} />
+      <ValueField label="Owner" accent="pink" value={d.managedById} items={peopleItems(directory)} onPick={(v) => set({ managedById: v })} />
+    </DraftCard>
+  );
+}
+
+function AgreementDraft({ onClose }) {
+  const { directory, currentUser } = useEstate();
+  const [d, setD] = useState({ name: '', vendor: '', type: 'support', ownerId: currentUser?.id || null, value: '', startDate: today(), endDate: '', noticeDays: '30' });
+  const [failed, setFailed] = useState(null);
+  const set = (p) => setD(x => ({ ...x, ...p }));
+  const backwards = d.startDate && d.endDate && d.endDate < d.startDate;
+  const problem = !d.name.trim() ? 'Name the agreement.'
+    : !d.vendor.trim() ? 'Name the vendor.'
+      : backwards ? 'It cannot end before it starts.'
+        : null;
+
+  const create = () => {
+    if (problem) return;
+    const id = uid('ctr');
+    const record = {
+      id, name: d.name.trim(), vendor: d.vendor.trim(), type: d.type, startDate: d.startDate || null, endDate: d.endDate || null,
+      value: numberOrNull(d.value), currency: 'USD', autoRenew: false, noticeDays: numberOrNull(d.noticeDays) ?? 0,
+      ownerId: d.ownerId || null, status: 'active', assetIds: [], licenseIds: [], notes: '', custom: {}, orgId: selfOrgId(),
+    };
+    if (!writeNew('contracts', record)) { setFailed('Not created — the save failed. Your entries are still here.'); return; }
+    openCreated('contract', id);
+  };
+
+  return (
+    <DraftCard accent="lime" icon={FileSignature} noun="agreement"
+      title={d.name.trim() || 'New agreement'} subtitle={joinDots([d.vendor.trim() || 'Agreement', CONTRACT_TYPE[d.type]])}
+      problem={problem} touched={!!(d.name || d.vendor)} failed={failed} onCreate={create} onClose={onClose}>
+      <DraftInput label="Name" required accent="lime" value={d.name} placeholder="e.g. Zoom Business Plan" autoFocus onChange={(v) => set({ name: v })} />
+      <DraftInput label="Vendor" required accent="lime" value={d.vendor} onChange={(v) => set({ vendor: v })} />
+      <ValueField label="Owner" accent="lime" value={d.ownerId} items={peopleItems(directory, [d.ownerId])} onPick={(v) => set({ ownerId: v })} />
+      <DraftInput label="Value" type="number" min={0} accent="lime" value={d.value} onChange={(v) => set({ value: v })} />
+      <DraftInput label="Starts" type="date" accent="lime" value={d.startDate} onChange={(v) => set({ startDate: v })} />
+      <DraftInput label="Ends" type="date" accent="lime" value={d.endDate} error={backwards ? 'It cannot end before it starts.' : null}
+        onChange={(v) => set({ endDate: v })} />
+      <DraftInput label="Notice period" type="number" min={0} accent="lime" value={d.noticeDays} hint="Days before the end"
+        onChange={(v) => set({ noticeDays: v })} />
+      <ValueField label="Type" accent="lime" value={d.type}
+        items={Object.entries(CONTRACT_TYPE).map(([value, label]) => ({ value, label }))} onPick={(v) => set({ type: v })} />
+    </DraftCard>
+  );
+}
+
+function LocationDraft({ onClose }) {
+  const { locations } = useEstate();
+  const [d, setD] = useState({ name: '', type: 'office', parentId: null, address: '' });
+  const [failed, setFailed] = useState(null);
+  const set = (p) => setD(x => ({ ...x, ...p }));
+  const problem = !d.name.trim() ? 'Name the location.' : null;
+  const meta = locationTypeMeta(d.type);
+
+  const create = () => {
+    if (problem) return;
+    const id = uid('loc');
+    const record = { id, name: d.name.trim(), type: d.type, parentId: d.parentId || null, address: d.address.trim() || null,
+      timezone: null, siteLeadId: null, seats: null, notes: '' };
+    if (!writeNew('locations', record)) { setFailed('Not created — the save failed. Your entries are still here.'); return; }
+    openCreated('location', id);
+  };
+
+  return (
+    <DraftCard accent="emerald" icon={meta.icon} noun="location"
+      title={d.name.trim() || 'New location'} subtitle={joinDots([meta.label, d.address.trim()])}
+      problem={problem} touched={!!d.name} failed={failed} onCreate={create} onClose={onClose}>
+      <DraftInput label="Name" required accent="emerald" value={d.name} placeholder="e.g. Denver office" autoFocus onChange={(v) => set({ name: v })} />
+      <ValueField label="Kind" accent="emerald" value={d.type}
+        items={Object.entries(LOCATION_TYPE).map(([value, m]) => ({ value, label: m.label, icon: m.icon }))}
+        onPick={(v) => set({ type: v })} />
+      <ValueField label="Parent site" accent="emerald" value={d.parentId} items={siteItems(locations, { none: 'Top level' })}
+        onPick={(v) => set({ parentId: v })} />
+      <DraftInput label="Address" accent="emerald" value={d.address} onChange={(v) => set({ address: v })} />
+    </DraftCard>
+  );
+}
+
+/* ---------- models ---------- */
+
+/**
+ * MODELS — the kinds of hardware the estate buys (W17.10.12). A unit names
+ * one; a service item's "provisions" reads the same `assetModels` collection.
+ * List → card, like every other list in the module.
+ */
+function ModelsTab({ estate, tabs }) {
+  const { models, hardware } = estate;
+  const [q, setQ] = useState('');
+  const needle = q.trim().toLowerCase();
+  const units = useMemo(() => optionCounts(hardware, a => a.modelId), [hardware]);
+  const rows = models
+    .filter(m => !needle || [m.name, m.manufacturer, categoryMeta(m.category).label].join(' ').toLowerCase().includes(needle))
+    .sort((x, y) => modelLabel(x).localeCompare(modelLabel(y)));
+
+  return (
+    <>
+      <ModuleHeader
+        icon={Server}
+        module="assets"
+        accent="cyan"
+        title="Assets"
+        subtitle={subsetLabel(rows.length, models.length, `${plural(models.length, 'model', 'models')} · ${plural(hardware.length, 'unit', 'units')} between them`)}
+        nav={tabs}
+        primary={<Button variant="grad" module="assets" icon={Plus} onClick={() => openCard('assetmodel', NEW_ID)}>New model</Button>}
+        filterBar={
+          <FilterBar accent="cyan"
+            search={<ScopedSearch value={q} onChange={setQ} scope={plural(models.length, 'model', 'models')} accent="cyan" />} />
+        }
+      />
+      <PageBody width="max-w-6xl">
+        {rows.length === 0 ? (
+          <EmptyState icon={Tag} title="No models match"
+            action={<Button variant="outline" onClick={() => setQ('')}>Clear search</Button>} />
+        ) : (
+          <div className={DENSITY.rowGap}>
+            {rows.map(m => {
+              const meta = categoryMeta(m.category);
+              const n = units.get(m.id) || 0;
+              return (
+                <ListRow key={m.id} accent="cyan" icon={meta.icon} onClick={() => openCard('assetmodel', m.id)}
+                  title={modelLabel(m)}
+                  subtitle={joinDots([meta.label, plural(n, 'unit', 'units'),
+                    m.defaults?.warrantyMonths ? `${m.defaults.warrantyMonths}-month warranty` : null])} />
+              );
+            })}
+          </div>
+        )}
+      </PageBody>
+    </>
+  );
+}
+
+export function AssetModelCard({ id, onClose }) {
+  if (id === NEW_ID) return <ModelDraft onClose={onClose} />;
+  return <ModelRecord id={id} onClose={onClose} />;
+}
+
+function ModelRecord({ id, onClose }) {
+  const { t } = useTheme();
+  const estate = useEstate();
+  const { models, hardware, directory, organizations, multiCompany } = estate;
+  const [editing, setEditing] = useState(false);
+  const model = byId(models, id);
+  if (!model) return <CardMissing kind="assetmodel" id={id} />;
+  const meta = categoryMeta(model.category);
+  const units = hardware.filter(a => a.modelId === model.id);
+  const patch = (p) => patchIn('assetModels', model.id, p);
+
+  return (
+    <Modal
+      record
+      open
+      onClose={onClose}
+      accent="cyan"
+      size="modalLg"
+      icon={meta.icon}
+      title={modelLabel(model)}
+      subtitle={joinDots([meta.label, plural(units.length, 'unit', 'units')])}
+      bodyClassName="p-0"
+      footer={
+        <RecordFooter
+          kind="model"
+          name={model.name}
+          onClose={onClose}
+          refusal={() => refusal(getState(), 'assetmodel', model.id)}
+          cascadeNote={() => usedInLine(deleteImpact('assetmodel', model.id)) || 'No unit or service item uses this model.'}
+          onDelete={() => { deleteRecord('assetmodel', model.id); onClose(); }}
+          note={plural(units.length, 'unit', 'units')}
+        />
+      }
+    >
+      <div className="px-5 py-4 space-y-5">
+        <div>
+          <BlockHead label="Details" action={<EditToggle editing={editing} onToggle={() => setEditing(v => !v)} />} />
+          <Card className={DENSITY.cardPad}>
+            {editing ? (
+              <EditGrid>
+                <CommitInput label="Name" required accent="cyan" value={model.name} onCommit={(v) => patch({ name: v })} />
+                <CommitInput label="Manufacturer" accent="cyan" value={model.manufacturer} onCommit={(v) => patch({ manufacturer: v })} />
+                <ValueField label="Category" accent="cyan" value={model.category || null}
+                  items={Object.entries(CATEGORY).map(([value, c]) => ({ value, label: c.label, icon: c.icon }))}
+                  onPick={(v) => patch({ category: v })} />
+                <CommitInput label="Default warranty" type="number" min={0} accent="cyan" value={model.defaults?.warrantyMonths} hint="Months"
+                  onCommit={(v) => patch({ defaults: { ...(model.defaults || {}), warrantyMonths: v } })} />
+                <CommitInput label="End of life" type="date" accent="cyan" value={model.eol} onCommit={(v) => patch({ eol: v })} />
+                <ValueField label="Managed by" accent="cyan" value={model.managedById || null}
+                  items={peopleItems(directory, [model.managedById])} onPick={(v) => patch({ managedById: v })} />
+              </EditGrid>
+            ) : (
+              <Facts columns={3} items={[
+                { label: 'Manufacturer', value: model.manufacturer || '—' },
+                { label: 'Category', value: meta.label },
+                { label: 'Default warranty', value: model.defaults?.warrantyMonths ? `${model.defaults.warrantyMonths} months` : '—' },
+                { label: 'End of life', value: fmtDate(model.eol) },
+                { label: 'Managed by', value: model.managedById ? <Person directory={directory} id={model.managedById} /> : <span className={t.textMuted}>Nobody</span> },
+                { label: 'Typical cost', value: fmtMoney(model.defaults?.cost), hint: model.defaults?.vendor },
+              ]} />
+            )}
+            {model.notes && <p className={cx('text-sm mt-4 pt-3 border-t', t.borderLight, t.textSecondary)}>{model.notes}</p>}
+          </Card>
+        </div>
+
+        <div>
+          <BlockHead label="Units of this model" hint={units.length ? plural(units.length, 'unit', 'units') : null} />
+          {units.length === 0 ? (
+            <p className={cx('text-xs', t.textMuted)}>No unit is this model yet.</p>
+          ) : (
+            <div className={DENSITY.rowGap}>
+              {units.map(asset => (
+                <MiniAssetRow key={asset.id} asset={asset} models={models} directory={directory}
+                  org={multiCompany ? companyOf(organizations, asset.orgId) : null} />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function ModelDraft({ onClose }) {
+  const [d, setD] = useState({ name: '', manufacturer: '', category: 'laptop', warrantyMonths: '' });
+  const [failed, setFailed] = useState(null);
+  const set = (p) => setD(x => ({ ...x, ...p }));
+  const problem = !d.name.trim() ? 'Name the model.' : null;
+  const meta = categoryMeta(d.category);
+
+  const create = () => {
+    if (problem) return;
+    const id = uid('mdl');
+    const record = { id, name: d.name.trim(), manufacturer: d.manufacturer.trim() || null, category: d.category,
+      managedById: null, supportQueueId: null, eol: null, defaults: { warrantyMonths: numberOrNull(d.warrantyMonths) }, notes: '' };
+    if (!writeNew('assetModels', record)) { setFailed('Not created — the save failed. Your entries are still here.'); return; }
+    openCreated('assetmodel', id);
+  };
+
+  return (
+    <DraftCard accent="cyan" icon={meta.icon} gradient={FLAT.hardware} noun="model"
+      title={[d.manufacturer.trim(), d.name.trim()].filter(Boolean).join(' ') || 'New model'} subtitle={meta.label}
+      problem={problem} touched={!!d.name} failed={failed} onCreate={create} onClose={onClose}>
+      <DraftInput label="Name" required accent="cyan" value={d.name} placeholder="e.g. Latitude 7450" autoFocus onChange={(v) => set({ name: v })} />
+      <ValueField label="Category" accent="cyan" value={d.category}
+        items={Object.entries(CATEGORY).map(([value, c]) => ({ value, label: c.label, icon: c.icon }))} onPick={(v) => set({ category: v })} />
+      <DraftInput label="Manufacturer" accent="cyan" value={d.manufacturer} onChange={(v) => set({ manufacturer: v })} />
+      <DraftInput label="Default warranty" type="number" min={0} accent="cyan" value={d.warrantyMonths} hint="Months"
+        onChange={(v) => set({ warrantyMonths: v })} />
+    </DraftCard>
   );
 }

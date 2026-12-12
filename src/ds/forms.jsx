@@ -171,13 +171,15 @@ export function Checkbox({ label, hint, checked, onChange, accent = 'purple', cl
   );
 }
 
-export function Toggle({ checked, onChange, label, accent = 'purple', className }) {
+export function Toggle({ checked, onChange, label, accent = 'purple', className, ariaLabel, title }) {
   const { t, a } = useTheme();
   const c = a(accent);
   return (
     <button
       role="switch"
       aria-checked={!!checked}
+      aria-label={ariaLabel}
+      title={title}
       onClick={() => onChange && onChange(!checked)}
       className={cx('flex items-center gap-2.5 select-none', className)}
     >

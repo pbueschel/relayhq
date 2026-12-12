@@ -11,8 +11,10 @@ import {
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
   Field, Input, Select,
 } from '@/ds';
-import { useStore, patchIn, addTo, uid, nowISO } from '@/store/store.js';
+import { useStore, patchIn, addTo, uid, nowISO, getState } from '@/store/store.js';
 import { navigate } from '@/lib/router.js';
+import { deleteRecord, deleteImpact, usedInLine, refusal } from '@/lib/deleteRecord.js';
+import { RecordFooter, EditToggle, CommitInput } from '@/service/recordCard.jsx';
 import { ActivityFeed } from '@/components/ActivityFeed.jsx';
 import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
 import { CustomFieldSlot } from '@/components/CustomFieldSlot.jsx';
@@ -686,6 +688,9 @@ function CompanyCard({ org, data, row, onClose }) {
   });
   const [armed, setArmed] = useState(false);
   const [lastChange, setLastChange] = useState(null);
+  /* W17.10.12.3: Edit details opens domain, parent, plan, seats and account manager. */
+  const [editing, setEditing] = useState(false);
+  const [parentError, setParentError] = useState(null);
 
   /* What has happened to this company's records, resolved through the index
    * rather than filtered on a stored company — see TRAIL_SOURCES above. */
@@ -726,6 +731,14 @@ function CompanyCard({ org, data, row, onClose }) {
     .map(type => `${countFor(row, type)} ${TYPE_LABEL[type].toLowerCase()}`)
     .join(' · ');
 
+  const footNote = isSelf
+    ? 'Northwind Systems grants nothing to itself. What each company shares is agreed on that company’s own record.'
+    : lastChange
+      ? `${data.currentUser?.name || 'Someone'} changed ${lastChange} · agreed by ${granter?.name || 'nobody yet'} · ${fmtDate(nowISO().slice(0, 10))}`
+      : armed
+        ? `Closing all four cells hides ${goesDark || 'nothing'} from us. Time already recorded stays; nothing new can be logged.`
+        : `Agreed by ${granter?.name || 'nobody yet'}${lastStamp ? ` · last changed ${fmtDate(lastStamp)}` : ''}`;
+
   return (
     <Modal
       open
@@ -736,17 +749,16 @@ function CompanyCard({ org, data, row, onClose }) {
       title={org.name}
       subtitle={`Companies › ${org.name}`}
       footer={
-        <>
-          <p className={cx('text-[11px] min-w-0 flex-1', t.textMuted)}>
-            {isSelf
-              ? 'Northwind Systems grants nothing to itself. What each company shares is agreed on that company’s own record.'
-              : lastChange
-                ? `${data.currentUser?.name || 'Someone'} changed ${lastChange} · agreed by ${granter?.name || 'nobody yet'} · ${fmtDate(nowISO().slice(0, 10))}`
-                : armed
-                  ? `Closing all four cells hides ${goesDark || 'nothing'} from us. Time already recorded stays; nothing new can be logged.`
-                  : `Agreed by ${granter?.name || 'nobody yet'}${lastStamp ? ` · last changed ${fmtDate(lastStamp)}` : ''}`}
-          </p>
-          {!isSelf && cellsOpen > 0 && (
+        /* W17.10.12.3: Delete on the left. While anything belongs to the company it says
+         * how many of each and offers nothing to type (the asset model's pattern). */
+        <RecordFooter
+          kind="company"
+          name={org.name}
+          refusal={() => refusal(getState(), 'company', org.id)}
+          cascadeNote={() => usedInLine(deleteImpact('company', org.id))}
+          onDelete={() => { deleteRecord('company', org.id); onClose(); }}
+          note={footNote}
+          primary={!isSelf && cellsOpen > 0 && (
             armed ? (
               <span className="flex items-center gap-2 flex-shrink-0">
                 <Button variant="ghost" size="sm" onClick={() => setArmed(false)}>Keep the grant</Button>
@@ -761,7 +773,7 @@ function CompanyCard({ org, data, row, onClose }) {
               </Button>
             )
           )}
-        </>
+        />
       }
     >
       <div className="space-y-4">
@@ -778,20 +790,27 @@ function CompanyCard({ org, data, row, onClose }) {
                   : `Company of ${parent?.name || 'nobody'} · one level · no companies of its own`}
               </p>
             </div>
-            {org.healthScore && (
-              <Chip accent={HEALTH_ACCENT[org.healthScore] || 'gray'} className="ml-auto">
-                {HEALTH_LABEL[org.healthScore] || org.healthScore}
-              </Chip>
-            )}
+            <span className="ml-auto flex items-center gap-2 flex-shrink-0">
+              {org.healthScore && (
+                <Chip accent={HEALTH_ACCENT[org.healthScore] || 'gray'}>
+                  {HEALTH_LABEL[org.healthScore] || org.healthScore}
+                </Chip>
+              )}
+              <EditToggle editing={editing} onToggle={() => { setEditing(v => !v); setParentError(null); }} />
+            </span>
           </div>
-          <dl className="grid grid-cols-3 gap-x-4 gap-y-2">
-            <Fact label="Plan">{org.plan || 'Operator'}</Fact>
-            <Fact label="Seats">{fmtNum(org.seats)}</Fact>
-            <Fact label="Customer since">{fmtDate(org.since)}</Fact>
-            <Fact label="Account manager">{csm ? <>{csm.name}{' '}<PersonStatusMark person={csm} /></> : 'None'}</Fact>
-            <Fact label="Agreements">{row ? String(row.contracts) : '—'}</Fact>
-            <Fact label="Proposals">{row ? String(row.proposals) : '—'}</Fact>
-          </dl>
+          {editing ? (
+            <CompanyFacts org={org} data={data} isSelf={isSelf} parentError={parentError} setParentError={setParentError} />
+          ) : (
+            <dl className="grid grid-cols-3 gap-x-4 gap-y-2">
+              <Fact label="Plan">{org.plan || (isSelf ? 'Operator' : 'Not on a plan')}</Fact>
+              <Fact label="Seats">{fmtNum(org.seats)}</Fact>
+              <Fact label="Customer since">{fmtDate(org.since)}</Fact>
+              <Fact label="Account manager">{csm ? <>{csm.name}{' '}<PersonStatusMark person={csm} /></> : 'None'}</Fact>
+              <Fact label="Agreements">{row ? String(row.contracts) : '—'}</Fact>
+              <Fact label="Proposals">{row ? String(row.proposals) : '—'}</Fact>
+            </dl>
+          )}
           <CustomFieldSlot kind="company" record={org} sectionId="who-they-are" accent={org.hue || HUE}
             onChange={(patch) => patchIn('organizations', org.id, patch)} className="mt-3" />
           <div className={cx('mt-3 pt-3 border-t', t.borderLight)}>
@@ -908,6 +927,73 @@ function CompanyCard({ org, data, row, onClose }) {
         </Panel>
       </div>
     </Modal>
+  );
+}
+
+const byPlainName = (a, b) => String(a.name).localeCompare(String(b.name));
+
+/** A company and every company below it, at any depth. */
+function selfAndBelow(organizations, id) {
+  const out = new Set([id]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const o of organizations) if (o.parentId && out.has(o.parentId) && !out.has(o.id)) { out.add(o.id); grew = true; }
+  }
+  return out;
+}
+
+/** Why a company cannot sit under this parent, or null. */
+function parentProblem(organizations, id, parentId) {
+  if (!parentId) return null;
+  if (parentId === id) return 'A company cannot be its own parent.';
+  if (selfAndBelow(organizations, id).has(parentId)) {
+    const name = organizations.find(o => o.id === parentId)?.name || 'That company';
+    return `${name} is one of this company’s own companies, so it cannot be its parent.`;
+  }
+  return null;
+}
+
+/**
+ * EDIT DETAILS on the company card (W17.10.12.3) — domain, parent, plan,
+ * seats and account manager. A typed value saves on leaving the field; a pick
+ * saves on the pick. A parent that is the company itself or one of its own is
+ * refused in words, and the old parent stays.
+ */
+function CompanyFacts({ org, data, isSelf, parentError, setParentError }) {
+  const accent = org.hue || HUE;
+  const patch = (fields) => patchIn('organizations', org.id, fields);
+  const pickParent = (value) => {
+    const problem = parentProblem(data.organizations, org.id, value || null);
+    if (problem) { setParentError(`${problem} Not saved.`); return; }
+    setParentError(null);
+    patch({ parentId: value || null });
+  };
+  const staff = offerable(data.directory, [org.csm]).sort(byPlainName);
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-start">
+      <CommitInput label="Domain" value={org.domain || ''} accent={accent} placeholder="example.com"
+        validate={(v) => (v && !/^[^\s@/]+\.[^\s@/]+$/.test(v) ? 'Enter a domain like example.com.' : null)}
+        onCommit={(v) => patch({ domain: v })} />
+      <Field label="Parent company" error={parentError}>
+        <Select accent={accent} aria-label="Parent company" value={org.parentId || ''} placeholder="No parent"
+          /* Every company is offered, this one too, so a wrong pick is answered in words. */
+          options={[...data.organizations].sort(byPlainName).map(o => ({ value: o.id, label: o.name }))}
+          onChange={(e) => pickParent(e.target.value)} />
+      </Field>
+      <Field label="Plan">
+        <Select accent={accent} aria-label="Plan" value={org.plan || ''} placeholder={isSelf ? 'Operator' : 'Not on a plan'}
+          options={PLAN_ORDER.map(p => ({ value: p, label: p }))}
+          onChange={(e) => patch({ plan: e.target.value || null })} />
+      </Field>
+      <CommitInput label="Seats" type="number" min={0} value={org.seats ?? ''} accent={accent} placeholder="0"
+        onCommit={(v) => patch({ seats: v })} />
+      <Field label="Account manager">
+        <Select accent={accent} aria-label="Account manager" value={org.csm || ''} placeholder="None"
+          options={staff.map(p => ({ value: p.id, label: `${p.name}${statusLabel(p) ? ` (${statusLabel(p).toLowerCase()})` : ''}` }))}
+          onChange={(e) => patch({ csm: e.target.value || null })} />
+      </Field>
+    </div>
   );
 }
 

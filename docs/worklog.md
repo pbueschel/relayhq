@@ -774,3 +774,341 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   6. `width-check` lists `#/configuration` routes. They now report 0 control rows and still pass.
 - **Held/blocked:** W17.10.11 is a proposal for Phil to react to. Do not merge `w17/admin-nav`
   until he has seen the `shots3/` pictures.
+## 2026-12-11 — crud, W17.10.12.0: every delete goes through one helper that cleans what pointed at the record
+- **Changed:** `src/lib/deleteRecord.js` (new): `planDelete(state, kind, id)` is pure and returns
+  the next state and a summary (`removed`, `changed`, `refused`); `deleteRecord` applies it in
+  one store update; `deleteImpact` is the dry run; `usedInLine` is the "Used in N places; they
+  will lose it." line. Every existing delete calls it: knowledge atom, request form, portal, queue,
+  rule, approval policy, SLA, catalog node, service item, service category, course, curriculum,
+  workflow, project, task, subtask, change, problem (Knowledge, Forms, BusinessRules, Catalog,
+  ServiceCatalog, Learning, Automations, Projects, Changes, Problems). Confirmations that had no
+  where-used line gained one (portal, catalog node, service item, workflow, task, change, queue).
+  `RecordFooter` (`src/service/recordCard.jsx`) accepts `cascadeNote` as a function, read only
+  when the confirmation opens. `jsconfig.json` maps `@/` to `src/` so bun can import views in a
+  test. Seed: one asset model with no units (`MDL.LAT7450`, Dell Latitude 7450). Branch
+  `w17/crud` in `~/Developer/relayhq-wt/crud`, from `design/after` at `f2c015b`; commits
+  `ed01b80` and `7700ae7`.
+- **Before / after** (`test/deletes.js`, most-referenced seed record per kind; before = the view
+  code at `f2c015b`, re-created in a scratch script; table in
+  `<scratch>/crud/step0-before.txt` and `step0-after.txt`): before, 14 of the 16 kinds with a
+  delete left the id behind — knowledge 31 references, request form 29, queue 61, policy 17, SLA
+  12, catalog node 99, service item 3, service category 5, course 1 (a task), curriculum 2, workflow
+  2 (rule actions), task 1 (a dependency), change 3, problem 4; portal and project were clean. No
+  page or card threw on the dangling ids. After: 0 left for all 24 cases.
+- **Gates:** on `7700ae7`: `bun test/smoke.js` 0 (3029 passed at `ed01b80`), `bun test/engines.js`
+  0 (329 passed), `bun run build` 0. Chrome gates were run with batch 1 (see its entry).
+- **Not verified:** the nav maps of the modules whose delete changed were not replayed for this
+  item alone; they are in batch 1's entry. The SSR reader check runs no effects and no clicks.
+- **Tests changed:** new `test/deletes.js` (24 cases: one per deletable kind, plus the default
+  queue and an in-use model, both refused, and a region location), run from the end of
+  `test/engines.js` so CI runs it. Specific checks: a deleted queue's tickets land on the default
+  queue; a course's enrollments, a workflow's runs, a project's tasks go; an agreement's open
+  renewal task is closed; a location's units keep existing with no location; child sites lose
+  their parent.
+- **Next:** any new delete calls `deleteRecord(kind, id)` and adds a row to `TABLE` in
+  `test/deletes.js`; a new kind of record is added to `DELETE_KINDS`. A log collection that should
+  keep a deleted id goes in BOTH `HISTORY_COLLECTIONS` lists (helper and test), with a reason in
+  `docs/decisions.md`.
+- **Held/blocked:** none.
+
+## 2026-12-11 — crud, W17.10.12.1: Assets create, edit and delete, and a Models menu
+- **Changed:** `src/views/Assets.jsx`. **Create:** a primary "New …" on the Hardware, Software,
+  Locations, Contracts and Models headers opens the kind's card as a draft
+  (`?card=asset:new-unit`, `asset:new-license`, `location:new`, `contract:new`, `assetmodel:new`),
+  all five in one `DraftCard` frame: nothing is written until Create, Create stays disabled until
+  the required fields are filled, a duplicate asset tag is refused in words, and a write that does
+  not land says so and keeps the entries. A new unit's trail starts with a Received row. **Edit:**
+  "Edit details" (the neutral outline) on the unit, license, agreement, location and model cards
+  turns the facts into a three-across grid; typed values save on leaving the field, picks save on
+  pick (`ValuePill`). The agreement's "What it covers" adds through the change card's
+  `InlinePicker` and removes per row; cover is written both ways (`asset.contractId` and the
+  agreement's lists). **Delete:** `RecordFooter` on all five cards, with a line from the Step 0
+  helper's dry run; `RecordFooter` gains `refusal`, so a model a unit uses says "8 units use this
+  model" and offers nothing to type. **Models:** a new card kind `assetmodel` in
+  `src/cards/registry.js`, a Models menu entry, models in global search (`src/lib/search.js`), a
+  `record-rule` probe `assets:model`. `src/config/sections/assets.js` marks the new editable
+  fields. `addDays` is null-safe, so an agreement with no end date no longer throws. Tip of the
+  code: `2bd99fb` on `w17/crud`.
+- **Gates** (outputs in `/private/tmp/claude-501/s/096756303256/scratchpad/crud/`): on `80fdd56`
+  (the last code change in Assets): `bun test/smoke.js` exit 0, 3032 passed (`gate-smoke.txt`);
+  `bun test/engines.js` exit 0, 330 passed, including the 24-case delete table and the
+  "records as the New cards write them" render (`gate-engines.txt`); `bun run build` exit 0
+  (`gate-build.txt`); `chrome-lock render-check` exit 0, 49 routes (`gate-render.txt`);
+  `chrome-lock width-check` exit 0, 19 routes and 2 pop-ups (`gate-width.txt`);
+  `chrome-lock card-check` exit 1, 26 passed and 1 failed: `portal:request` ("My requests" is not
+  on screen). That one is **inherited**: it fails the same way on the base `f2c015b`
+  (`gate-card-base.txt`) and design/after fixed it at `07971c7`. `nav-check assets` exit 0,
+  136 of 136, the 21 new paths included (`gate-nav-assets.txt`). Also replayed, because Step 0
+  changed their delete code: automations 59/59, library 89/89, rules 83/83 (`gate-nav-others.txt`).
+  Rerun on `2bd99fb` (`gate-nav-rerun.txt`): catalog 126/126; projects 100/101, exit 1. The
+  failing path, `projects.facet.task-identity` (expects "Status:" in the task card), is
+  **inherited**: it fails the same way on the base `f2c015b` (`replay-base-task-identity.txt`).
+  The evals on the new paths were read from direct replays (`replay-crud.json`, `replay-edit.json`,
+  `replay-delete.json`): a created unit is `in_stock` with model `mdl-lat7450` and a `received`
+  first row; Create stays disabled on a duplicate tag; an added cover is stored; a removed cover
+  clears both directions; a deleted agreement leaves 0 units covered.
+- **Not verified:** the full `nav-check` (13 maps plus fixes) was not run, only the six maps
+  named above. Nothing was merged with design/after's tip or with the other agents' branches.
+  Pictures: `shots/before/` (from a build of `f2c015b`) and `shots/after/` (from this tip),
+  1100×739, both themes, taken by `shots.js` in the scratch folder; Phil has not seen them.
+- **Tests changed:** `test/nav/assets.json` gains 21 paths (`assets.create.*`, `assets.edit.*`,
+  `assets.delete.*`, `assets.view.models-list`, `assets.record.model`). `test/nav/catalog.json`
+  `servicecatalog.delete.item` now expects "Used in 2 places; they will lose it." The first row is
+  New laptop, which two proposals name, so the old expected line "Only this item is removed." was
+  false, and **the path was wrong, not the dialog**. `test/smoke.js`: the estate guard now counts 6
+  record Modals (unit, license, site, agreement, model, draft frame) and four exported cards, and
+  `received` is held to a writer like every other movement (that exemption is gone).
+  `test/record-rule.js`: probe `assets:model`. `test/deletes.js` gains `bareRecordsRender`, run
+  from `test/engines.js`.
+- **Next:** for a fresh agent on batch 2 or 3, the patterns to copy are `DraftCard`, `CommitInput`,
+  `ValueField` and `EditToggle` at the end of `src/views/Assets.jsx`, and `RecordFooter` with
+  `deleteRecord` / `deleteImpact` / `usedInLine` from `src/lib/deleteRecord.js`. Add each new delete
+  as a row in `TABLE` (`test/deletes.js`). `nav-replay` takes the Chrome lock itself, so never wrap
+  it in `chrome-lock`: it waits on itself.
+- **Held/blocked:** none. The Assets header subtitle was already cut off at 1280px before this
+  work; with the sixth menu tab it is cut sooner ("38 tracked units · 5 …"). width-check passes,
+  but Phil may want to see it.
+
+## 2026-12-11 — crud2, W17.10.12.2: everyday records can be edited (ticket, task tags, time entries, a person's role)
+- **Changed:** branch `w17/crud` in `~/Developer/relayhq-wt/crud`, from `940add0`; code tip `4a9d553`.
+  Step 0: merged `07971c7` from design/after (`0b844ac`); `projects.facet.task-identity` repointed
+  (`0196a43`). **A** (`9373ffd`): on the staff ticket card the title edits from the header ("Edit
+  title", the neutral outline; an empty title is refused in words, the old one stays), the
+  description edits in the opening message ("Edit description"); each edit is ONE store write of the
+  ticket plus an `activity` line (`edit: 'title'|'description'`, `from`, `to`), drawn in the
+  conversation in time order ("Alex Rivera changed the title from “…” to “…”."); the opening
+  message's stamp says "description edited". The requester's first comment is never touched.
+  Labels: each chip removes, one "+" adds — the labels in use on tickets, or a new one typed; the
+  hidden `vip` label is kept. `EditToggle` and `CommitInput` moved from Assets.jsx to
+  `src/service/recordCard.jsx` beside the new `LabelEditor`; `Modal` takes `titleEditor`; `Chip`
+  takes `removeLabel`. The portal's request card (`Portal.jsx` LeafCard) was read: it renders title,
+  description and no labels, with no edit — **still read-only, unchanged**. The sections files mark
+  ticket Title, Labels, Description, task Tags and person Role editable. **B** (`a804f66`): task tags
+  use the same `LabelEditor`, offering tags in use on tasks. **C** (`6cdeca1`): a time entry's "Edit"
+  opens duration, note and chargeable in place ("Save entry"; the existing reason rule — someone
+  else's entry or older than seven days — now covers any edit); "Delete" is a two-step confirm on the
+  row (Delete 55m? Keep / Delete entry) through `deleteRecord('timeentry')` (new `DELETE_KINDS`
+  entry) plus an activity line. `applyTimeEdit` (exported, pure) is the card's write. **D**
+  (`64c5d8e`, `4a9d553`): `src/lib/identity.js` `roleOrigin`, `setRoleIn`, `mappingRoleIn`; the
+  person card's role is a `ValuePill` for an administrator (`isAdministrator(signedInPerson)`) and a
+  plain chip for anyone else, with "Set by hand" or "From service-desk" beside it and "Use the
+  mapping" on a hand-set synced person. Each change is a `syncRuns` line, trigger `hand`, shown in
+  the Identity sync log as "Role set by hand".
+- **Gates** on `4a9d553` (outputs in `/private/tmp/claude-501/s/096756303256/scratchpad/crud2/`):
+  `bun test/smoke.js` exit 0, 3032 passed (`gate-smoke.txt`); `bun test/engines.js` exit 0, 358
+  passed (`gate-engines.txt`; was 330); `bun run build` exit 0 (`gate-build.txt`); `chrome-lock
+  render-check` exit 0, 49 routes (`gate-render.txt`); `chrome-lock card-check` exit 0, 27 passed,
+  0 owed — the inherited `portal:request` failure is gone with the Step 0 merge (`gate-card.txt`);
+  `chrome-lock width-check` exit 0, 19 routes, 2 pop-ups (`gate-width.txt`). `nav-check`: projects
+  104/104 and users 122/122, exit 0 (`gate-nav-projects-users.txt`); assets 136/136, exit 0
+  (`gate-nav-assets.txt`, run because CommitInput/EditToggle moved out of Assets.jsx); workspace
+  **125/128, exit 1** (`gate-nav-workspace.txt`). The three failures —
+  `workspace.facet.ticket-standing` (expects "Status: Open"), `workspace.create.ticket-customer-raised`
+  and `workspace.create.ticket-kept-group` (expect the queue in the card's subtitle) — are
+  **inherited**: they fail the same way against a build of the start tip `940add0`
+  (`replay-ws-fail-base.txt`). Same cause as task-identity: the design round (D24) made status and
+  queue their own dropdowns and took the words out of the subtitle. All 11 new workspace paths pass.
+- **Not verified:** the full `nav-check` (only workspace, projects, users, assets ran). No merge
+  with design/after's later tip or other branches. The read-only role was checked by a server render
+  per signed-in role inside `engines.js`, not in Chrome: the demo has no way to sign in as someone
+  else. Pictures — before (build of `940add0`) and after (`4a9d553`), 1100×739, light and dark, in
+  `…/crud2/shots/{before,after}/` by `…/crud2/shots2.js`: ticket title being edited, labels control
+  open, task tags control open, time entry mid-edit and mid-delete, role dropdown open, role set by
+  hand, hand-set role with the way back open. I looked at the after pictures; Phil has not.
+- **Tests changed:** `test/nav/projects.json` `projects.facet.task-identity` expect_text
+  "Status:" → "Reassign": the label went when status became its own dropdown; the path was wrong,
+  not the card. `test/nav/workspace.json` `workspace.edit.time-entry-chargeable` path
+  `Change chargeable › Mark not chargeable` → `aria:Edit time entry: Rebuilt… › aria:Entry
+  chargeable: No › Save entry` (the control became Edit; same expected totals). New paths:
+  workspace `edit.time-entry`, `delete.time-entry`, `delete.time-entry-keep`, `edit.ticket-title`,
+  `edit.ticket-title-empty`, `edit.ticket-description`, `edit.ticket-label-add`, `-pick`, `-remove`;
+  projects `edit.task-tag-add`, `-pick`, `-remove`; users `view.role-origin`, `edit.role`,
+  `edit.role-back`, `edit.role-logged`. `test/deletes.js` TABLE gains `timeentry` (2 checks).
+  `test/engines.js` gains the time-entry totals block (ticket Time line, Time desk company row,
+  agreement's hours drawn this month, after an edit and after a delete) and the role block (14 checks
+  plus two server renders).
+- **Next:** to merge, take `w17/crud` at its wrap commit. A fresh agent fixing the three inherited
+  workspace paths should repoint them to what the card shows (the ValuePill's value; the queue is in
+  the band, not the subtitle) as was done for task-identity. Batch 3 can reuse `LabelEditor`.
+- **Held/blocked:** none. Commit `9373ffd` also carried B and D's sections-file lines and the
+  `timeentry` delete kind, ahead of their parts.
+
+## 2026-12-12 — crud3, W17.10.12.3: lists of choices, identity providers, companies and proposals can be created, edited and deleted
+- **Changed:** branch `w17/crud` in `~/Developer/relayhq-wt/crud`, from `9fd3557`; code tip `401d208`.
+  **Step 0** (`632eaac`): `workspace.facet.ticket-standing`, `workspace.create.ticket-customer-raised`
+  and `workspace.create.ticket-kept-group` expect the band's dropdown values (status, priority,
+  queue), not words in the subtitle; the card is unchanged. **E** (`85d24df`): the service item card's
+  footer is `RecordFooter` (typed name, the row's where-used line). **A** (`2e78670`): new
+  `src/lib/choiceLists.js`; Configuration › Workspace (ticket labels), › Projects (task tags), ›
+  Users (departments, job functions) each carry a list block of rows with add, rename (one write,
+  "Renamed on 2 tickets.", rules that test for the word renamed too; a name on the list refused)
+  and delete (two-step confirm on the row with the count, through `deleteRecord`; refused for a
+  department the directory supplies — naming Northwind directory — for a word a rule tests for,
+  and for a job function courses are built for). Four `DELETE_KINDS` that clean only their
+  carrying fields. The ticket and task `LabelEditor` offer added words; the person card's
+  department (when nobody syncs it) and a new person's pick from the managed list. **B**
+  (`2acb9f8`, `401d208`): Users › Identity sync — "Add identity provider" opens a `DraftCard`
+  (Name, Entity ID, Sign-in URL required); several providers show as rows; removal is
+  `RecordFooter`'s typed confirmation through `deleteRecord('idp')`, people kept as entered here,
+  roles unchanged ("Kept from Northwind directory"), sync log kept. `DraftCard`, `DraftInput`,
+  `EditGrid` moved from Assets.jsx to `src/service/recordCard.jsx`; `RecordFooter`'s Close is
+  optional. **C** (`06a789d`): company card (`?mc=1`) Edit details — domain, parent (itself or one
+  of its own refused in words), plan, seats, account manager; delete through
+  `deleteRecord('company')`, refused with the count of each thing that belongs to it, and for the
+  operator; `childNodes.orgId` joins CASCADE. **D** (`47a8004`): a draft proposal's company, sent
+  to and owner edit in Facts; a draft deletes with the key typed; any other status shows neither
+  control. Sections files mark company and proposal fields editable.
+- **Gates** on `401d208` (outputs in `/private/tmp/claude-501/s/096756303256/scratchpad/crud3/`):
+  `bun test/smoke.js` exit 0, 3042 passed (`gate-smoke.txt`; 3032 at the start, 3042 already after
+  E — I did not trace which generated checks the new paths added); `bun test/engines.js` exit 0, 404 passed (`gate-engines.txt`; was 358),
+  the delete table 38 rows clean; `bun run build` exit 0 (`gate-build.txt`); `chrome-lock
+  render-check` exit 0, 49 routes (`gate-render.txt`); `chrome-lock card-check` exit 0, 27 passed,
+  0 owed (`gate-card.txt`); `chrome-lock width-check` exit 0, 19 routes, 2 pop-ups
+  (`gate-width.txt`). `nav-check` exit 0 on every map touched: workspace 128/128, configuration 29/29, users 138/138 (`gate-nav-a.txt`; workspace was 125/128 at the start — the three Step 0 paths), catalog 128/128 (`gate-nav-catalog.txt`), projects 104/104 (`gate-nav-projects.txt`), assets 136/136 (`gate-nav-assets.txt`, run because the draft frame moved out of Assets.jsx).
+- **Not verified:** the full `nav-check` (only the six maps above). No merge with `main` or other
+  branches. The task card's tag control offering an added tag was checked by the stored list (an
+  engines check), not by a click; the ticket card's was clicked. A company delete that goes through
+  was proven only in the delete table: in the app every company has at least one contact (Add a
+  company creates one) and contacts cannot be deleted, so the refusal is all a demo can reach.
+  Pictures — before (build of `9fd3557`) and after (build of `401d208`), 1100×739, light and dark,
+  in `…/crud3/shots/{before,after}/` by `…/crud3/shots3.js`: a label row being renamed, a label row
+  mid-delete, the identity provider draft, its delete confirmation, the company card in Edit
+  details, the company card refusing a delete, a draft proposal's delete confirmation, the service
+  item card's delete confirmation. I looked at the after pictures and shortened the provider's
+  delete line, which was cut off; Phil has not seen them.
+- **Tests changed:** `test/nav/workspace.json` the three Step 0 paths (expect_text "Open Medium
+  Customer Support", "Urgent Customer Support" with expect_card_text "Lumen Retail Group · via
+  phone" (was "Urgent"), and "Urgent IT Support"); the path was wrong, not the card. `test/smoke.js`
+  the Assets Modal guard counts five record Modals there plus the shared `DraftCard` (itself one
+  record Modal) used by the five drafts — the same frames, counted exactly. New paths: catalog
+  `servicecatalog.delete.item-card`, `-card-done`; configuration `configuration.list.*` (13);
+  users `users.create.idp-draft`, `-required`, `users.create.idp`, `users.delete.idp-confirm`,
+  `users.delete.idp`, `users.delete.idp-person`, `users.edit.company-plan`,
+  `-account-manager`, `-domain-refused`, `-parent-refused`, `users.delete.company-refused`,
+  `users.delete.proposal-confirm`, `users.delete.proposal`, `users.edit.proposal-owner`,
+  `-company`, `users.view.proposal-sent-no-controls`. `test/deletes.js`: 14 TABLE rows (lists with
+  a scoped scan `listRefs`, idp, company ×3, proposal ×2); rows may name their record (`record`)
+  and scanner (`refs`); the renderer adds Users' three menus and the Companies and Proposals pages.
+  `test/engines.js`: a lists block (11 checks) and an identity-provider block (8, with server
+  renders of the person card and Users › internal and › sync).
+- **Next:** to merge, take `w17/crud` at its wrap commit. Remaining audit gaps, all out of scope
+  by the brief: no ticket delete, no person delete; a contact's organization cannot change and a
+  contact cannot be deleted, so a company is never deletable in practice.
+- **Held/blocked:** none. Commit `06a789d` also carried D's delete kind, TABLE rows and paths.
+
+## 2026-12-12 — r5-roles, W17.10.15: a directory never sets a role
+- **Changed:** Phil's ruling of 2026-12-12 ("Role and Perm assignments stay in our platform only")
+  built on `w17/crud`, code tip `c980df8` (commits `1dc416c`, `bdb30d2`, `9d2347d`, `c980df8`).
+  `src/lib/identity.js`: `roleForGroups`, `roleOrigin`, `mappedRoleGuess` and `mappingRoleIn` are
+  gone; `planSync` no longer reads the groups a change carries (no role change, no "Role: … → …",
+  no role line among the ignored); `applySync` creates every person as a Requester (no `role`,
+  not added to `agents`) and its "created" line names no role; `setRoleIn` stores only
+  `role`, `roleSetAt`, `roleSetById` and logs `Role: Agent → Manager` under a run whose trigger is
+  `role` (shown as "Role changed"). Seed: the Northwind provider's `scim.groups` and `defaultRole`
+  are removed, the joiner's empty `groups` field too, and Sam Whitfield's seeded "created" log
+  line drops "role Agent from service-desk"; every seeded person keeps their role.
+  `src/views/Users.jsx`: the Group → role section and its editor, the draft provider's
+  `groups`/`defaultRole`, the person card's origin label ("From service-desk", "Set by hand",
+  "Kept from …") and the "Use the mapping" menu item are gone; the SCIM panel says in one line that
+  roles are never taken from the directory. Comments in `schema.js`, `deleteRecord.js`, `roles.js`
+  and the identity seed no longer say a group gives a role. Kept: the attribute mapping (it never
+  carried the role), the sync log's "left alone: …" note for non-role fields RelayHQ keeps (Phone,
+  Location), and the delete line "roles unchanged" on removing a provider (still true). No
+  membership-scope group list was kept: nothing used one.
+- **Gates** (on `c980df8`, outputs in `/private/tmp/claude-501/s/096756303256/scratchpad/r5-roles/gates/`):
+  smoke 0 (3043 passed), engines 0 (402 passed), build 0, render-check 0 (49 routes),
+  width-check 0 (19 routes, 4 widths), card-check 0 (27 passed, 0 owed),
+  `nav-check users configuration` 0 (165 of 165 reached). `test/deletes.js` also run: 0, 38 kinds clean.
+- **Not verified:** the full `nav-check` over every map (only users and configuration, the maps
+  edited or touched); a merge with any other branch. The landing-page shots in `public/shots/`
+  were NOT regenerated, though the Users person card they show has lost its role-origin label —
+  better done once after the merge than on each branch.
+- **Tests changed:** `test/engines.js` — crud2's "a role set by hand" block rewritten: removed
+  "a synced agent's role is said to come from the mapping", "the card says Set by hand and offers
+  the way back", "a later sync leaves a hand-set role alone … and says why", "…and remembers what
+  the mapping now gives", "a sync moves a role the mapping gave, and says so", both "the way back"
+  cases; rewritten "role by hand: the role changes …" (now: no source or mapping stored), the log
+  line case (now `Role: Agent → Manager`, trigger `role`), "a person nobody syncs" (no `back`), and
+  the two card-render cases (no "From service-desk" for either reader); added "the mapping helpers
+  are gone", the attack case (a sync carrying `relayhq-admins`/`administrators`/`Domain Admins`
+  leaves an admin-set and an untouched role alone and takes the title), "a person a sync creates
+  from an administrators group is a Requester, and is not offered work", and "the preview and the
+  log say nothing about roles". crud3's idp-delete case "a mapped role says where it came from"
+  replaced by "the card says nothing about the removed directory giving the role".
+  `test/smoke.js` — the two vocabulary checks on `scim.groups` roles and `scim.defaultRole` are
+  replaced by the guard "no identity provider carries a role mapping or a default role"; the
+  provider check is renamed "maps real fields and stores no token"; a new check that every
+  person's role is one of the four. `test/deletes.js` — the idp row compares `role` only
+  (`roleSource` no longer exists). `test/nav/users.json` — `users.view.role-origin` →
+  `users.view.role` (opens the menu; no "mapping" in it); `users.edit.role` rewritten (reopens the
+  menu on Manager, nothing says "set by hand"); `users.edit.role-back` removed;
+  `users.edit.role-logged` expects "Role changed"; `users.delete.idp-person` expects "Agent" and
+  no "Kept from Northwind directory"; `users.sync.groups.read` → `users.sync.roles-kept-here`;
+  `users.sync.groups.add` removed; `users.sync.waiting.joiner` drops "· role Requester".
+- **Next:** merge `w17/crud` at the wrap commit; after the merge run every gate and regenerate the
+  landing-page shots (`bun run build && bun scripts/chrome-lock.js bun scripts/gen-shots.js`).
+  Pictures for the review page: `E5-idp-before.png`, `E5-idp-after.png`, `E5-person-before.png`,
+  `E5-person-after.png` in `/private/tmp/claude-501/s/096756303256/scratchpad/r5-roles/shots/`.
+- **Held/blocked:** none. Redesigning roles or permissions is the later item waiting on Phil; untouched.
+
+## 2026-12-12 — r5-small, W17.10.16: four small follow-ups from the owner's review (time entry on one line, a contact moves company, a hand-made department, the draft proposal in the product's style)
+- **Changed:** branch `w17/crud` in `~/Developer/relayhq-wt/crud`, from `17144ac`; code tip `e2ea805`.
+  **E3** (`daf76c9`): ticket card › Time — editing an entry is ONE line (Duration, Note, a
+  Chargeable switch, Save entry, Cancel); the Reason field takes a second line only when required,
+  a refusal sentence shows under the line only when there is one. The new-entry composer is one line
+  too (Duration, When, Who did it, Note, Chargeable, Log) at 1440 and at 1024 (the card is
+  `max-w-4xl` at both, so it does not wrap; the Note field is the one that narrows, to ~97px with
+  "Log 1h 30m"). The composer's "default · <why>" line became the switch's tooltip; the agreement is
+  named in the Time line ("under Halcyon Clinical — Premium support"); the Log button says "Log
+  time" / "Log 1h 30m". DS `Toggle` takes `ariaLabel` and `title`. **K2** (`c51ef47`, `e2ea805`):
+  on a customer contact's card the Organization value is an Administrator's dropdown of companies
+  (the operator left out), in read and in Edit details; a pick is one write,
+  `src/lib/identity.js` `moveContactIn` (orgId, editedAt/By, an activity line "Moved from X to Y.
+  Past requests stay with X."), and the card says the same under Details. Tickets, enrollments and
+  approvals are not touched. `companyHolds` counts enrollments and marks tickets and enrollments
+  `kept`; the refusal says "Move or delete them first." only when everything left can move or be
+  deleted, otherwise "Tickets and enrollments stay with the company they were raised under, so it is
+  kept." The company link under Linked records carries the title "Open <company>". **L3**
+  (`4412307`): `settings.lists.department: ['Field Services']` in the seed. **Q1** (`14aad8e`): the
+  proposal card body is `CardBlock`s (`bodyClassName="p-0"`); "Facts" → "Details"; Company, Sent to,
+  Owner are `ValueField`s in `EditGrid`; quantities are `Stepper`; remove a line is the named
+  `IconButton` (X); "Add a line" is the neutral outline; the draft footer has Close; facts
+  `font-medium`, three across. `ValueField` and `Stepper` moved from Assets.jsx to
+  `src/service/recordCard.jsx`.
+- **Gates** on `e2ea805` (outputs and exit codes in
+  `/private/tmp/claude-501/s/096756303256/scratchpad/r5-small/gates/`): smoke 0 (3044 passed; was
+  3043), engines 0 (421 passed; was 402 — 17 move checks and 2 delete-table rows, 40 kinds clean),
+  build 0, `chrome-lock render-check` 0 (49 routes), `chrome-lock width-check` 0 (19 routes, 2
+  pop-ups), `chrome-lock card-check` 0 (27 passed, 0 owed), `nav-check workspace` 0 (128/128),
+  `nav-check users` 0 (138/138), `nav-check configuration` 0 (30/30), `nav-check assets` 0
+  (136/136, run because Assets.jsx changed). On the earlier tip `14aad8e` users failed once VOID
+  (display off, `nav-users-void1.txt`) and once 137/138 (`nav-users-14aad8e-fail.txt`:
+  `users.link.customer.company-mc`, fixed in `e2ea805`).
+- **Not verified:** the full `nav-check` (only the four maps above). No merge with `main` or other
+  branches. Dark theme not looked at. The move as a non-administrator was not seen in Chrome (the
+  demo signs in as an Administrator); the read-only branch is code only. A company delete that goes
+  through after its contact moved is proven in engines and the delete table, not by a click (no
+  seeded company is free of tickets). Pictures (light, 1440, PNG) in
+  `/private/tmp/claude-501/s/096756303256/scratchpad/r5-small/shots/`: `E3-before`, `E3-after`,
+  `E3-after-typed`, `E3-after-reason`, `E3-after-1024`, `E3-after-typed-1024`, `K2-before`,
+  `K2-after` (control open), `K2-after-moved` (the line), `K2-delete` (the refusal naming what is
+  left), `L3-after`, `L3-after-locked` (Field Services mid-delete), `Q1-before`, `Q1-before-lines`,
+  `Q1-after`, `Q1-after-lines`. Before pictures from a build of `17144ac`. I looked at each; Phil
+  has not. Landing-page shots not regenerated.
+- **Tests changed:** `test/nav/workspace.json` `workspace.edit.time-entry-chargeable` presses
+  `aria:Entry chargeable` (was `aria:Entry chargeable: No`; Yes/No became a switch).
+  `test/nav/users.json` `users.delete.company-refused` expects the new sentence (the old one was
+  untrue while tickets stay); `users.edit.proposal-owner` / `-company` press `aria:Owner:` /
+  `aria:Company:` and the name (were `select:`; four clicks, unchanged);
+  `users.link.customer.company-mc` presses `aria:Open Lumen Retail Group` (the words now first match
+  the move control; the path was wrong, not the card); new `users.edit.contact-company-open` and
+  `users.edit.contact-company-move`. `test/nav/configuration.json` new
+  `configuration.list.department-seeded-free`. `test/deletes.js` two company rows (its one contact
+  moved away: deletes; no contacts and an enrollment: refused). `test/engines.js` the move block.
+  `test/smoke.js` "at least one seeded department is not supplied by a directory". No guard
+  weakened or recounted.
+- **Next:** merge `w17/crud` at its wrap commit; after the merge run every gate and regenerate the
+  landing-page shots (the person card shows the new Organization control). Locked department rows
+  look the same as Field Services until pressed (the refusal is said on Rename/Delete) — if Phil
+  wants the locks visible, that is a small follow-up on Configuration's list.
+- **Held/blocked:** none.

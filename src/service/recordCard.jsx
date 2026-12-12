@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, Lock, Pencil, ShieldAlert, Trash2, TriangleAlert, User, X } from 'lucide-react';
+import { ArrowRight, Check, Lock, Minus, Pencil, PencilLine, Plus, ShieldAlert, Trash2, TriangleAlert, User, X } from 'lucide-react';
 import {
   useTheme, cx, ICON,
   Button, IconButton, Chip, GroupLabel, Divider, ListRow, Input, SearchInput, TileGroup,
-  FilterPill, ValuePill, Menu, MenuItem, MenuLabel,
+  FilterPill, ValuePill, Menu, MenuItem, MenuLabel, Field, Textarea, FloatMenu, usePopup, Modal,
 } from '@/ds';
 import { PersonLink } from '@/components/PersonLink.jsx';
 
@@ -397,20 +397,34 @@ export function InlinePicker({ accent = 'purple', title, hint, placeholder, rows
  * seventy-character title.
  * ==================================================================== */
 
-export function RecordFooter({ kind, name, cascadeNote, onDelete, note, onClose, primary }) {
+export function RecordFooter({ kind, name, cascadeNote, onDelete, note, onClose, primary, refusal }) {
   const { t } = useTheme();
   const [confirming, setConfirming] = useState(false);
   const [typed, setTyped] = useState('');
   const armed = typed.trim() === name;
 
+  /* A delete the record cannot take (an asset model a unit still uses) says why
+   * where it was asked, and offers nothing to type. Read when asked, like the note. */
+  const refused = confirming && refusal ? refusal() : null;
+  if (refused) {
+    return (
+      <>
+        <p role="alert" className={cx('text-sm min-w-0 flex-1', t.text)}>This {kind} cannot be deleted. {refused}</p>
+        <Button variant="outline" onClick={() => setConfirming(false)}>Keep it</Button>
+      </>
+    );
+  }
+
   if (confirming) {
+    /* A function is read only once the confirmation is open — a dry-run delete is not free. */
+    const noteText = typeof cascadeNote === 'function' ? cascadeNote() : cascadeNote;
     return (
       <>
         <div className="min-w-0 flex-1">
           <p className={cx('text-sm', t.text)}>
             Type <strong>{name}</strong> to delete this {kind}. It cannot be undone.
           </p>
-          {cascadeNote && <p title={cascadeNote} className={cx('text-xs truncate', t.textMuted)}>{cascadeNote}</p>}
+          {noteText && <p title={noteText} className={cx('text-xs truncate', t.textMuted)}>{noteText}</p>}
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           <div className="w-32">
@@ -432,10 +446,257 @@ export function RecordFooter({ kind, name, cascadeNote, onDelete, note, onClose,
         <Button variant="ghost" icon={Trash2} size="sm" onClick={() => setConfirming(true)}>Delete</Button>
         {note && <span className={cx('text-xs truncate', t.textMuted)}>{note}</span>}
       </div>
-      <div className="flex gap-2 flex-shrink-0">
-        <Button variant="outline" onClick={onClose}>Close</Button>
-        {primary}
-      </div>
+      {/* No onClose: the footer stands on a page (an identity provider), not on a card. */}
+      {(onClose || primary) && (
+        <div className="flex gap-2 flex-shrink-0">
+          {onClose && <Button variant="outline" onClick={onClose}>Close</Button>}
+          {primary}
+        </div>
+      )}
     </>
+  );
+}
+
+/* ==================================================================== *
+ * IN-PLACE EDITING — the pieces every card edits with (W17.10.12)
+ *
+ * Written for the estate cards (Assets.jsx, batch 1) and promoted here when the
+ * ticket, the task and the person card needed the same ones (batch 2): one
+ * toggle, one typed value that saves on leaving the field, one label control.
+ * ==================================================================== */
+
+/** Field grids run three across. */
+export function EditGrid({ children }) {
+  return <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-start">{children}</div>;
+}
+
+/** A typed value in a draft — held in the draft until Create. */
+export function DraftInput({ label, value, onChange, accent, type = 'text', required, hint, error, placeholder, autoFocus, min }) {
+  return (
+    <Field label={label} hint={hint} required={required} error={error}>
+      <Input accent={accent} aria-label={label} type={type} value={value} placeholder={placeholder} autoFocus={autoFocus} min={min}
+        onChange={(e) => onChange(e.target.value)} />
+    </Field>
+  );
+}
+
+/**
+ * THE DRAFT CARD — one frame for every draft (the five Assets drafts, batch 1;
+ * a new identity provider, batch 3). The title is what has been typed; the
+ * footer line says nothing is saved yet, or what is still missing; Create is
+ * the one colored action and stays disabled until it can succeed. A create
+ * whose write did not land says so and keeps every entry. `module` colors
+ * Create with the module's gradient.
+ */
+export function DraftCard({ accent, icon, title, subtitle, noun, problem, touched, failed, gradient, module = 'assets', onCreate, onClose, children }) {
+  return (
+    <Modal
+      record
+      open
+      onClose={onClose}
+      accent={accent}
+      size="modalLg"
+      icon={icon}
+      title={title}
+      subtitle={subtitle}
+      bodyClassName="p-0"
+      footer={
+        <>
+          <DraftNote failed={failed} problem={touched ? problem : null} noun={noun} />
+          <div className="flex gap-2 flex-shrink-0">
+            <Button variant="outline" onClick={onClose}>Close</Button>
+            <Button variant="grad" module={module} gradient={gradient} icon={Check} disabled={!!problem} onClick={onCreate}>
+              Create {noun}
+            </Button>
+          </div>
+        </>
+      }
+    >
+      <div className="px-5 py-4">
+        <EditGrid>{children}</EditGrid>
+      </div>
+    </Modal>
+  );
+}
+
+function DraftNote({ failed, problem, noun }) {
+  const { t } = useTheme();
+  if (failed) return <span role="alert" className={cx('text-xs min-w-0 truncate', t.text)}>{failed}</span>;
+  return <span className={cx('text-xs min-w-0 truncate', t.textMuted)}>{problem || `Nothing is saved until you create the ${noun}.`}</span>;
+}
+
+/** Edit details / Done — the neutral outline: the card's one colored action is its footer's. */
+export function EditToggle({ editing, onToggle, label = 'Edit details', ariaLabel }) {
+  return (
+    <Button size="xs" variant="outline" icon={editing ? Check : PencilLine} aria-pressed={editing}
+      aria-label={ariaLabel ? (editing ? 'Done' : ariaLabel) : undefined} onClick={onToggle}>
+      {editing ? 'Done' : label}
+    </Button>
+  );
+}
+
+/**
+ * A value that can be changed, shown once: a dropdown showing the value
+ * (`ValuePill`), a status filled in its color. The pick is the save.
+ * Written for the estate cards (Assets.jsx); promoted here in W17.10.16 when a
+ * draft proposal's company, contact and owner needed the same control.
+ */
+export function ValueField({ label, value, items, onPick, accent, required, hint, placeholder = 'Not set' }) {
+  const [open, setOpen] = useState(false);
+  const current = items.find(i => i.value === value) || null;
+  return (
+    <Field label={label} hint={hint} required={required}>
+      <div className="relative">
+        <ValuePill name={label} label={current ? current.label : placeholder} icon={current?.icon}
+          hue={current?.hue} filled={!!current?.hue} open={open} onClick={() => setOpen(o => !o)} className="w-full" />
+        <Menu open={open} onClose={() => setOpen(false)} width="w-72">
+          <MenuLabel>{label}</MenuLabel>
+          <div className="max-h-72 overflow-y-auto">
+            {items.map(i => (
+              <MenuItem key={String(i.value)} icon={i.icon} label={i.label} hint={i.hint} accent={accent}
+                selected={i.value === value} onClick={() => { setOpen(false); onPick(i.value); }} />
+            ))}
+          </div>
+        </Menu>
+      </div>
+    </Field>
+  );
+}
+
+/** A count with a button either side. No typing, no native control. (From Assets.jsx, W17.10.16.) */
+export function Stepper({ value, onChange, min = 1, fewer, more }) {
+  const { t } = useTheme();
+  const btn = cx('p-1.5 rounded-md transition-colors', t.bgHover, t.textSecondary);
+  return (
+    <span className={cx('inline-flex items-center rounded-lg border flex-shrink-0', t.bgInput, t.borderLight)}>
+      <button aria-label={fewer} title={fewer} disabled={value <= min}
+        className={cx(btn, value <= min && 'opacity-40 cursor-not-allowed')}
+        onClick={() => value > min && onChange(value - 1)}>
+        <Minus size={ICON.sm} />
+      </button>
+      <span className={cx('text-xs font-medium tabular-nums min-w-7 text-center', t.text)}>{value}</span>
+      <button aria-label={more} title={more} className={btn} onClick={() => onChange(value + 1)}>
+        <Plus size={ICON.sm} />
+      </button>
+    </span>
+  );
+}
+
+function numberOrNull(v) {
+  if (v === '' || v == null) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * A typed value on a record that exists — saved when the reader leaves the
+ * field (or presses Enter), never per keystroke. A value that cannot be saved
+ * says so in words and keeps what was typed; the record keeps its old value.
+ * `multiline` is a text area: Enter makes a new line and ⌘↵ saves.
+ */
+export function CommitInput({ label, value, onCommit, onRefuse, accent, type = 'text', required, hint, placeholder, validate, min, multiline, rows = 4, autoFocus, selectOnFocus, hideLabel, className }) {
+  const shown = value == null ? '' : String(value);
+  const [text, setText] = useState(shown);
+  const [error, setErrorState] = useState(null);
+  /* `onRefuse` hears every refusal and every clear, so a card can keep the
+   * field open while it says why (a Done pressed on an empty title). */
+  const setError = (why) => { setErrorState(why); if (onRefuse) onRefuse(why); };
+  useEffect(() => { setText(shown); setErrorState(null); }, [shown]);
+  const commit = () => {
+    const raw = text.trim();
+    if (raw === shown.trim()) { setError(null); return; }
+    if (required && !raw) { setError(`${label} cannot be empty. Not saved.`); return; }
+    const next = type === 'number' ? numberOrNull(raw) : (raw || null);
+    if (type === 'number' && raw && next == null) { setError('Enter a number. Not saved.'); return; }
+    if (type === 'number' && next != null && min != null && next < min) { setError(`At least ${min}. Not saved.`); return; }
+    const problem = validate ? validate(next) : null;
+    if (problem) { setError(`${problem} Not saved.`); return; }
+    setError(null);
+    onCommit(next);
+  };
+  return (
+    <Field label={hideLabel ? null : label} hint={hint} required={hideLabel ? false : required} error={error} className={className}>
+      {multiline ? (
+        <Textarea accent={accent} aria-label={label} rows={rows} value={text} placeholder={placeholder} autoFocus={autoFocus}
+          onChange={(e) => setText(e.target.value)} onBlur={commit}
+          onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') e.currentTarget.blur(); }} />
+      ) : (
+        <Input accent={accent} aria-label={label} type={type} value={text} placeholder={placeholder} min={min} autoFocus={autoFocus}
+          onFocus={selectOnFocus ? (e) => e.target.select() : undefined}
+          onChange={(e) => setText(e.target.value)} onBlur={commit}
+          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+      )}
+    </Field>
+  );
+}
+
+const norm = (s) => String(s ?? '').trim().toLowerCase();
+
+/**
+ * LABELS AND TAGS — one control for a ticket's labels and a task's tags.
+ *
+ * Every chip can be removed where it stands; one "Add" opens a short list of
+ * the words already in use on records of the same kind, and a word typed that
+ * is not on it is added as it is. There is no separate place to manage the
+ * list: a word is in use because a record carries it.
+ */
+export function LabelEditor({ items = [], offered = [], onChange, accent = 'gray', icon, noun = 'label' }) {
+  const { t } = useTheme();
+  const pop = usePopup();
+  const [query, setQuery] = useState('');
+  const have = new Set(items.map(norm));
+  const q = norm(query);
+  const choices = [...new Set(offered.filter(Boolean).map(String))]
+    .filter(x => !have.has(norm(x)) && (!q || norm(x).includes(q)))
+    .sort((x, y) => x.localeCompare(y))
+    .slice(0, 8);
+  const exact = q && ([...offered, ...items].some(x => norm(x) === q));
+  const close = () => { setQuery(''); pop.close(); };
+  const add = (word) => {
+    const w = String(word).trim();
+    if (!w || have.has(norm(w))) { close(); return; }
+    onChange([...items, w]);
+    close();
+  };
+  const remove = (word) => onChange(items.filter(x => x !== word));
+
+  return (
+    <span className="inline-flex items-center gap-1 flex-wrap min-w-0">
+      {items.map(x => (
+        <Chip key={x} accent={accent} icon={icon} title={String(x)} onRemove={() => remove(x)} removeLabel={`Remove ${noun} ${x}`}>
+          {String(x)}
+        </Chip>
+      ))}
+      <span className="relative" ref={pop.ref}>
+        <button type="button" onClick={pop.toggle} aria-expanded={pop.open} aria-haspopup="menu" aria-label={`Add a ${noun}`}
+          title={`Add a ${noun}`}
+          className={cx('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border border-dashed transition-colors',
+            t.borderLight, t.textSecondary, t.bgHover)}>
+          <Plus size={ICON.xs} className="flex-shrink-0" />
+          {items.length ? null : `Add ${noun}`}
+        </button>
+        <FloatMenu open={pop.open} anchorRef={pop.ref} width={240}>
+          <MenuLabel>{`Add a ${noun}`}</MenuLabel>
+          <div className="px-2 pb-1">
+            <Input autoFocus accent={accent} aria-label={`Find or type a ${noun}`} value={query}
+              placeholder={`Find or type a ${noun}`}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') add(choices.find(x => norm(x) === q) || (exact ? '' : query) || choices[0] || '');
+                if (e.key === 'Escape') close();
+              }} />
+          </div>
+          {q && !exact && (
+            <MenuItem icon={Plus} accent={accent} label={`Add “${query.trim()}”`} onClick={() => add(query)} />
+          )}
+          {choices.map(x => (
+            <MenuItem key={x} icon={icon} accent={accent} label={x} onClick={() => add(x)} />
+          ))}
+          {!choices.length && !q && (
+            <p className={cx('px-3 py-2 text-xs', t.textMuted)}>{`Type a new ${noun}.`}</p>
+          )}
+        </FloatMenu>
+      </span>
+    </span>
   );
 }

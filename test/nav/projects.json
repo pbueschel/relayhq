@@ -521,9 +521,51 @@
     "Retire legacy API keys"
    ],
    "clicks": 1,
-   "expect_text": "Status:",
+   "expect_text": "Reassign",
    "lands_in": "card",
    "hold_ms": 120
+  },
+  {
+   "id": "projects.edit.task-tag-add",
+   "module": "projects",
+   "kind": "edit",
+   "name": "Add a new tag typed on the task card (W17.10.12.2)",
+   "start": "#/projects",
+   "path": ["Retire legacy API keys", "aria:Add a tag", "type:key-rotation", "key:Enter"],
+   "clicks": 2,
+   "expect_card_text": "key-rotation",
+   "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const t = (st.tasks || []).find(x => x.id === 'tsk-crm-05'); return t && t.tags; })()",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "notes": "MUTATES. eval: ['security', 'key-rotation']."
+  },
+  {
+   "id": "projects.edit.task-tag-pick",
+   "module": "projects",
+   "kind": "edit",
+   "name": "Add a tag already in use on tasks, from the offered list (W17.10.12.2)",
+   "start": "#/projects",
+   "path": ["Retire legacy API keys", "aria:Add a tag", "type:cut", "cutover"],
+   "clicks": 3,
+   "expect_card_text": "cutover",
+   "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const t = (st.tasks || []).find(x => x.id === 'tsk-crm-05'); return t && t.tags; })()",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "notes": "MUTATES. eval: ['security', 'cutover']."
+  },
+  {
+   "id": "projects.edit.task-tag-remove",
+   "module": "projects",
+   "kind": "edit",
+   "name": "Remove a tag where it stands on the task card (W17.10.12.2)",
+   "start": "#/projects",
+   "path": ["Retire legacy API keys", "aria:Remove tag security"],
+   "clicks": 2,
+   "expect_card_text": "What this is",
+   "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const t = (st.tasks || []).find(x => x.id === 'tsk-crm-05'); return t && t.tags; })()",
+   "lands_in": "card",
+   "hold_ms": 120,
+   "notes": "MUTATES. eval: []."
   },
   {
    "id": "projects.facet.task-description",

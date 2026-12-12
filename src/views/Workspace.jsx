@@ -7,7 +7,7 @@ import {
   Tag, Play, Crown, MapPin, ShieldCheck, Check, Briefcase,
   MonitorSmartphone, Star, Pause, X, Hash, Target, ShoppingCart,
   BookOpen, Monitor, Key,
-  Eye, EyeOff, Ban, Coins, FileSignature, UserX,
+  Eye, EyeOff, Ban, Coins, FileSignature, UserX, PencilLine, Trash2,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON, DENSITY, PRIORITY, STATUS,
@@ -16,13 +16,15 @@ import {
   Avatar, EmptyState, Card, Panel, Section, GroupLabel,
   Monogram, CompanyCell,
   ListRow, Stat, Banner, Divider,
-  Field, Input, Textarea, Select, TileGroup, SearchInput,
+  Field, Input, Textarea, Select, TileGroup, SearchInput, Toggle,
   Modal, Menu, MenuItem, MenuLabel, FilterPill, ValuePill,
   LensBar, SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
   useDismiss,
 } from '@/ds';
-import { useStore, patchIn, addTo, selfOrgId, uid, nowISO, NOW } from '@/store/store.js';
+import { useStore, patchIn, addTo, update, selfOrgId, uid, nowISO, NOW } from '@/store/store.js';
+import { EditToggle, CommitInput, LabelEditor } from '@/service/recordCard.jsx';
+import { deleteRecord } from '@/lib/deleteRecord.js';
 import { navigate, openCard } from '@/lib/router.js';
 import { canDecide, progress, startApproval, matchingPolicies } from '@/lib/approvals.js';
 import { raiseServiceRequest, nextTicketKey } from '@/lib/servicerequest.js';
@@ -378,7 +380,7 @@ function parseDuration(text) {
  * ==================================================================== */
 
 /** Every entry booked against one ticket, oldest first. */
-function entriesFor(data, ticketId) {
+export function entriesFor(data, ticketId) {
   return (data.timeEntries || [])
     .filter(e => e.ticketId === ticketId)
     .sort((a, b) => (parseDate(a.at)?.getTime() || 0) - (parseDate(b.at)?.getTime() || 0));
@@ -438,8 +440,46 @@ function billableDefault(data, ticket, at) {
   };
 }
 
+/**
+ * Edit one time entry (W17.10.12.2): its duration, note and chargeable flag,
+ * and the activity line that says who changed what — one new state, so the
+ * entry and its line land together. A changed flag keeps the reason given; an
+ * unchanged one keeps the reason it had. Pure, so test/engines.js runs it.
+ */
+export function applyTimeEdit(state, entryId, { minutes, note, billable, reason }, { at, byId, actId, who, changes }) {
+  const entry = (state.timeEntries || []).find(e => e.id === entryId);
+  if (!entry) return state;
+  const ticket = (state.tickets || []).find(x => x.id === entry.ticketId) || null;
+  const flipped = !!billable !== !!entry.billable;
+  return {
+    ...state,
+    timeEntries: state.timeEntries.map(e => (e.id === entryId ? {
+      ...e,
+      minutes,
+      note,
+      billable: !!billable,
+      billableReason: flipped ? (reason || null) : (e.billableReason || null),
+      editedAt: at,
+      editedById: byId,
+    } : e)),
+    activity: [...(state.activity || []), {
+      id: actId, at, actorId: byId, verb: 'updated',
+      targetType: 'ticket', targetId: entry.ticketId,
+      targetLabel: joinDots([ticket?.key, ticket?.title]),
+      detail: `${who} changed a time entry: ${(changes || []).join(' · ')}${reason ? ` · reason: ${reason}` : ''}`,
+    }],
+  };
+}
+
+/** A company's tickets and every entry booked against them — the Time desk's row. */
+export function companyEntries(data, orgId) {
+  const tickets = (data.tickets || []).filter(x => x.orgId === orgId);
+  const ids = new Set(tickets.map(x => x.id));
+  return { tickets, entries: (data.timeEntries || []).filter(e => ids.has(e.ticketId)) };
+}
+
 /** Totals over a set of entries: what was logged and what is chargeable. */
-function timeTotals(entries) {
+export function timeTotals(entries) {
   const logged = entries.reduce((n, e) => n + (Number(e.minutes) || 0), 0);
   const chargeable = entries.filter(e => e.billable).reduce((n, e) => n + (Number(e.minutes) || 0), 0);
   return { count: entries.length, logged, chargeable, free: logged - chargeable };
@@ -456,7 +496,7 @@ function monthKey(at) {
  * `null` when no agreement includes any hours, because "unlimited" and "none"
  * are different claims and neither is an allowance.
  */
-function coverageFor(data, orgId, now) {
+export function coverageFor(data, orgId, now) {
   const contract = contractInForce(data, orgId, now);
   const included = Number(contract?.includedHoursPerMonth) || 0;
   if (!contract || !included) return { contract, included: 0, used: 0, left: 0, unlimited: false };
@@ -1499,9 +1539,7 @@ function TimeDesk({ rows, data, companies, now, multiCompany }) {
   const all = data.timeEntries || [];
 
   const table = useMemo(() => companies.map((org) => {
-    const tickets = (data.tickets || []).filter(x => x.orgId === org.id);
-    const ids = new Set(tickets.map(x => x.id));
-    const entries = all.filter(e => ids.has(e.ticketId));
+    const { tickets, entries } = companyEntries(data, org.id);
     const access = accessFor(data, org.id, 'ticket');
     return {
       org, tickets, entries, access,
@@ -2635,6 +2673,23 @@ function RequesterBlock({ requester, cc = [], children }) {
   );
 }
 
+/* The right end of a time entry's one line (W17.10.16): chargeable as a switch,
+ * then the line's own action. Both sit at an input's height so they line up
+ * with the fields, whose labels sit above them. */
+const LINE_HEIGHT = 'h-[38px] flex items-center flex-shrink-0';
+
+function ChargeableSwitch({ checked, onChange, ariaLabel, title }) {
+  return (
+    <div className={cx(LINE_HEIGHT, 'px-1')}>
+      <Toggle checked={checked} onChange={onChange} label="Chargeable" accent="emerald" ariaLabel={ariaLabel} title={title} />
+    </div>
+  );
+}
+
+function LineAction({ children }) {
+  return <div className={cx(LINE_HEIGHT, 'gap-1.5')}>{children}</div>;
+}
+
 /**
  * THE TIME BAND — billable time, in the card.
  *
@@ -2668,8 +2723,12 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
   const [who, setWho] = useState(meId);
   const [when, setWhen] = useState(() => localStamp(new Date(nowISO())));
   const [billable, setBillable] = useState(null);
+  /* W17.10.12.2: one entry at a time is edited (a draft of its duration, note
+   * and chargeable flag) or is being deleted (a two-step confirm on its row). */
   const [editing, setEditing] = useState(null);
+  const [draft, setDraft] = useState(null);
   const [reason, setReason] = useState('');
+  const [deleting, setDeleting] = useState(null);
 
   const mins = parseDuration(dur);
   const at = `${when}:00`;
@@ -2714,25 +2773,49 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
     return !!d && (now.getTime() - d.getTime()) > 7 * 86400000;
   };
 
-  const flip = (entry) => {
-    const next = !entry.billable;
-    if (needsReason(entry) && !reason.trim()) return;
-    patchIn('timeEntries', entry.id, {
-      billable: next,
-      billableReason: reason.trim() || null,
-    });
-    addTo('activity', {
-      id: uid('act'),
-      at: nowISO(),
-      actorId: meId,
-      verb: 'updated',
-      targetType: 'ticket',
-      targetId: ticket.id,
-      targetLabel: joinDots([ticket.key, ticket.title]),
-      detail: `${personName(data, meId) || 'Someone'} marked ${fmtMins(entry.minutes)} ${next ? 'chargeable' : 'not chargeable'}${reason.trim() ? ` · reason: ${reason.trim()}` : ''}`,
-    });
-    setEditing(null);
+  const startEdit = (entry) => {
+    setDeleting(null);
     setReason('');
+    if (editing === entry.id) { setEditing(null); setDraft(null); return; }
+    setEditing(entry.id);
+    setDraft({ dur: fmtMins(entry.minutes), note: entry.note || '', billable: !!entry.billable });
+  };
+  const stopEdit = () => { setEditing(null); setDraft(null); setReason(''); };
+
+  /* What the draft would change, and the one sentence that refuses it. */
+  const draftOf = (entry) => {
+    const minutes = parseDuration(draft?.dur);
+    const text = String(draft?.note || '').trim();
+    const changes = [];
+    if (minutes && minutes !== entry.minutes) changes.push(`${fmtMins(entry.minutes)} → ${fmtMins(minutes)}`);
+    if (text && text !== String(entry.note || '').trim()) changes.push('note edited');
+    if (!!draft?.billable !== !!entry.billable) changes.push(draft.billable ? 'now chargeable' : 'now not chargeable');
+    const problem = !minutes ? 'Enter a duration such as 45m or 1h 30m.'
+      : !text ? 'A note is required.'
+        : (needsReason(entry) && changes.length && !reason.trim()) ? 'A reason is required.' : null;
+    return { minutes, text, changes, problem };
+  };
+
+  /* The entry and its activity line are one write. */
+  const saveEdit = (entry) => {
+    const d = draftOf(entry);
+    if (d.problem || !d.changes.length) return;
+    update(s => applyTimeEdit(s, entry.id, { minutes: d.minutes, note: d.text, billable: !!draft.billable, reason: reason.trim() }, {
+      at: nowISO(), byId: meId, actId: uid('act'), who: personName(data, meId) || 'Someone', changes: d.changes,
+    }));
+    stopEdit();
+  };
+
+  /* A time entry belongs to nothing else, so the helper only removes it; the line stays in activity. */
+  const removeEntry = (entry) => {
+    deleteRecord('timeentry', entry.id);
+    addTo('activity', {
+      id: uid('act'), at: nowISO(), actorId: meId, verb: 'deleted',
+      targetType: 'ticket', targetId: ticket.id,
+      targetLabel: joinDots([ticket.key, ticket.title]),
+      detail: `${personName(data, meId) || 'Someone'} deleted a time entry: ${fmtMins(entry.minutes)} · ${entry.note || 'no note'}`,
+    });
+    setDeleting(null);
   };
 
   return (
@@ -2744,10 +2827,10 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
             `${totals.count} ${totals.count === 1 ? 'entry' : 'entries'}`,
             fmtMins(totals.logged),
             `${fmtMins(totals.chargeable)} chargeable`,
-            /* The agreement is NAMED once, in the composer's default note
-             * below. What belongs up here is only the case the note cannot
-             * cover: no agreement at all. */
-            def.contract ? null : (org && org.id !== data.settings?.selfOrgId ? 'no agreement in force' : 'our own work'),
+            /* The agreement is NAMED once, here (W17.10.16: the composer's
+             * default note gave way to one line; its sentence is the
+             * chargeable switch's tooltip). */
+            def.contract ? `under ${def.contract.name}` : (org && org.id !== data.settings?.selfOrgId ? 'no agreement in force' : 'our own work'),
           ])}
         </span>
         <Divider className="flex-1" />
@@ -2759,61 +2842,84 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
         </p>
       ) : (
         <div className={DENSITY.rowGap}>
-          {entries.map(entry => (
-            <div key={entry.id}>
-              <TimeEntryRow
-                entry={entry}
-                data={data}
-                action={canWrite ? (
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    onClick={() => { setEditing(editing === entry.id ? null : entry.id); setReason(''); }}
-                  >
-                    Change chargeable
-                  </Button>
-                ) : null}
-              />
-              {editing === entry.id && (
-                <div className={cx('mt-1.5 ml-4 p-3 rounded-xl border space-y-2', t.bgSubtle, t.borderLight)}>
-                  <p className={cx('text-xs', t.text)}>
-                    {`Mark this ${fmtMins(entry.minutes)} ${entry.billable ? 'not chargeable' : 'chargeable'}.`}
-                  </p>
-                  {needsReason(entry) && (
-                    <Field
-                      label="Reason"
-                      required
-                      hint={entry.personId !== meId
-                        ? `${personName(data, entry.personId) || 'Someone else'} logged this, so the change needs a reason.`
-                        : 'This entry is more than seven days old, so the change needs a reason.'}
-                    >
-                      <Input
-                        accent="rose"
-                        value={reason}
-                        onChange={(e) => setReason(e.target.value)}
-                        placeholder="Why is this changing?"
-                      />
-                    </Field>
+          {entries.map(entry => {
+            const named = entry.note || fmtMins(entry.minutes);
+            const d = editing === entry.id && draft ? draftOf(entry) : null;
+            return (
+              <div key={entry.id}>
+                <TimeEntryRow
+                  entry={entry}
+                  data={data}
+                  action={!canWrite ? null : deleting === entry.id ? (
+                    /* A small two-step confirm on the row — the typed confirmation is for whole records. */
+                    <span className="flex items-center gap-1.5" role="group" aria-label="Confirm delete">
+                      <span className={cx('text-xs', t.text)}>{`Delete ${fmtMins(entry.minutes)}?`}</span>
+                      <Button variant="outline" size="xs" onClick={() => setDeleting(null)}>Keep</Button>
+                      <Button variant="solid" accent="red" size="xs" icon={Trash2} onClick={() => removeEntry(entry)}>Delete entry</Button>
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-0.5">
+                      <Button variant="ghost" size="xs" icon={PencilLine} aria-label={`Edit time entry: ${named}`} title="Edit this entry"
+                        aria-pressed={editing === entry.id} onClick={() => startEdit(entry)}>
+                        Edit
+                      </Button>
+                      <Button variant="ghost" size="xs" icon={Trash2} aria-label={`Delete time entry: ${named}`} title="Delete this entry"
+                        onClick={() => { stopEdit(); setDeleting(entry.id); }}>
+                        Delete
+                      </Button>
+                    </span>
                   )}
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="solid"
-                      accent="rose"
-                      size="sm"
-                      disabled={needsReason(entry) && !reason.trim()}
-                      onClick={() => flip(entry)}
-                    >
-                      {entry.billable ? 'Mark not chargeable' : 'Mark chargeable'}
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => { setEditing(null); setReason(''); }}>Cancel</Button>
+                />
+                {d && (
+                  <div className={cx('mt-1.5 ml-4 p-3 rounded-xl border space-y-2', t.bgSubtle, t.borderLight)}>
+                    {/* W17.10.16 (E3): ONE line — the fields, chargeable as a
+                     * switch at the right end, then Save and Cancel. The reason
+                     * takes a second line only when it is required. */}
+                    <div className="flex flex-wrap items-end gap-2">
+                      <Field label="Duration" className="w-24">
+                        <Input accent="rose" aria-label="Duration" className="font-mono" value={draft.dur} autoFocus
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) => setDraft(x => ({ ...x, dur: e.target.value }))} />
+                      </Field>
+                      <Field label="Note" className="flex-1 min-w-[12rem]" required>
+                        <Input accent="rose" aria-label="Note" value={draft.note}
+                          onChange={(e) => setDraft(x => ({ ...x, note: e.target.value }))} />
+                      </Field>
+                      <ChargeableSwitch checked={!!draft.billable} ariaLabel="Entry chargeable"
+                        onChange={(v) => setDraft(x => ({ ...x, billable: v }))} />
+                      <LineAction>
+                        <Button variant="solid" accent="rose" size="sm" disabled={!!d.problem || !d.changes.length} onClick={() => saveEdit(entry)}>
+                          Save entry
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={stopEdit}>Cancel</Button>
+                      </LineAction>
+                    </div>
+                    {needsReason(entry) && (
+                      <Field
+                        label="Reason"
+                        required
+                        hint={entry.personId !== meId
+                          ? `${personName(data, entry.personId) || 'Someone else'} logged this, so a change needs a reason.`
+                          : 'This entry is more than seven days old, so a change needs a reason.'}
+                      >
+                        <Input
+                          accent="rose"
+                          aria-label="Reason"
+                          value={reason}
+                          onChange={(e) => setReason(e.target.value)}
+                          placeholder="Why is this changing?"
+                        />
+                      </Field>
+                    )}
+                    {d.problem && <p role="alert" className={cx('text-xs', t.textSecondary)}>{d.problem}</p>}
+                    {entry.billableReason && (
+                      <p className={cx('text-[11px]', t.textMuted)}>{`Last reason given: ${entry.billableReason}`}</p>
+                    )}
                   </div>
-                  {entry.billableReason && (
-                    <p className={cx('text-[11px]', t.textMuted)}>{`Last reason given: ${entry.billableReason}`}</p>
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -2826,9 +2932,12 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
          * `test/render-check.js` asserts this title on tkt-4808. */
         <Banner accent="amber" icon={Lock} title="Time cannot be logged against this company" />
       ) : (
-        <Card className={cx(DENSITY.cardPad, 'space-y-2')}>
+        <Card className={DENSITY.cardPad}>
+          {/* W17.10.16 (E3): ONE line — the fields, chargeable as a switch at
+           * the right end, then Log. Where the default came from is the
+           * switch's tooltip, and the agreement is named in the Time line above. */}
           <div className="flex flex-wrap items-end gap-2">
-            <Field label="Duration" className="w-24">
+            <Field label="Duration" className="w-20">
               <Input
                 accent="rose"
                 value={dur}
@@ -2840,7 +2949,7 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
             <Field label="When" className="w-52">
               <Input accent="rose" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
             </Field>
-            <Field label="Who did it" className="w-48">
+            <Field label="Who did it" className="w-36">
               <PeoplePicker
                 label="Who did it"
                 /* A lead logging an agent's Saturday night is the normal case in
@@ -2852,7 +2961,7 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
                 allowNone={false}
               />
             </Field>
-            <Field label="Note" className="flex-1 min-w-[12rem]" required>
+            <Field label="Note" className="flex-1 min-w-[6rem]" required>
               <Input
                 accent="rose"
                 value={note}
@@ -2860,43 +2969,21 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
                 placeholder="Say what this time was for"
               />
             </Field>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={cx('text-xs font-medium', t.textMuted)}>Chargeable</span>
-            <Button
-              variant={charge ? 'solid' : 'outline'}
-              accent={charge ? 'emerald' : 'gray'}
-              size="xs"
-              icon={Coins}
-              onClick={() => setBillable(true)}
-            >
-              Yes
-            </Button>
-            <Button
-              variant={!charge ? 'solid' : 'outline'}
-              accent={!charge ? 'slate' : 'gray'}
-              size="xs"
-              icon={Ban}
-              onClick={() => setBillable(false)}
-            >
-              No
-            </Button>
-            <span className={cx('text-[11px] min-w-0 truncate', t.textMuted)}>
-              {billable === null ? `default · ${def.why}` : `you chose this · the default was ${def.billable ? 'Yes' : 'No'}, ${def.why}`}
-            </span>
-            <span className="flex-1" />
-            <Button
-              variant="grad"
-              module={MODULE}
-              icon={Timer}
-              disabled={!mins || !note.trim()}
-              onClick={log}
-            >
-              {!mins
-                ? 'Log time — how long did it take?'
-                : (!note.trim() ? `Log ${fmtMins(mins)} — a note is required` : `Log ${fmtMins(mins)}`)}
-            </Button>
+            <ChargeableSwitch checked={charge} ariaLabel="Chargeable" onChange={setBillable}
+              title={billable === null
+                ? `Default: ${def.billable ? 'chargeable' : 'not chargeable'} · ${def.why}`
+                : `You chose this · the default was ${def.billable ? 'chargeable' : 'not chargeable'}, ${def.why}`} />
+            <LineAction>
+              <Button
+                variant="grad" size="sm"
+                module={MODULE}
+                icon={Timer}
+                disabled={!mins || !note.trim()}
+                onClick={log}
+              >
+                {!mins ? 'Log time' : `Log ${fmtMins(mins)}`}
+              </Button>
+            </LineAction>
           </div>
         </Card>
       )}
@@ -3139,6 +3226,20 @@ function SkippedAssignments({ ticketId, now }) {
   );
 }
 
+/** One title or description edit, said as a system line in the conversation (W17.10.12.2). */
+function EditLine({ entry, now }) {
+  const { t } = useTheme();
+  return (
+    <p className={cx('flex items-start gap-1.5 text-xs', t.textSecondary)} data-relayhq-system-lines="edit">
+      <PencilLine size={ICON.base} className={cx('flex-shrink-0 mt-0.5', t.textMuted)} />
+      <span className="min-w-0">
+        {entry.detail}
+        {entry.at && <span className={t.textMuted}>{` · ${fmtStamp(entry.at, now)}`}</span>}
+      </span>
+    </p>
+  );
+}
+
 function CommentBubble({ comment, data, now }) {
   const { t, a } = useTheme();
   const author = findPerson(data, comment.authorId);
@@ -3365,6 +3466,49 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
   const thread = opener ? comments.slice(1) : comments;
 
   const patch = (fields) => patchIn('tickets', ticket.id, { ...fields, updatedAt: now.toISOString() });
+
+  /* W17.10.12.2: THE TITLE AND THE DESCRIPTION EDIT IN PLACE, AND SAY SO. The
+   * description is what the requester wrote, so an edit never passes silently:
+   * the ticket and its activity line are one write, and the line — who, when,
+   * and for the title from what to what — is drawn in the conversation where
+   * it happened. The first comment, the requester's own message, is never
+   * touched. */
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [editingDescription, setEditingDescription] = useState(false);
+  const titleRefused = useRef(false);
+  const editText = (field, to) => {
+    const at = nowISO();
+    const who = personName(data, meId) || 'Someone';
+    update(s => {
+      const current = (s.tickets || []).find(x => x.id === ticket.id);
+      if (!current) return s;
+      const from = current[field] || '';
+      if ((to || '') === from) return s;
+      return {
+        ...s,
+        tickets: s.tickets.map(x => (x.id === ticket.id ? { ...x, [field]: to, updatedAt: at } : x)),
+        activity: [...(s.activity || []), {
+          id: uid('act'), at, actorId: meId, verb: 'updated',
+          targetType: 'ticket', targetId: ticket.id,
+          targetLabel: joinDots([current.key, field === 'title' ? to : current.title]),
+          edit: field, from, to,
+          detail: field === 'title'
+            ? `${who} changed the title from “${from}” to “${to}”.`
+            : `${who} edited the description.`,
+        }],
+      };
+    });
+  };
+  const edits = (useStore(selectActivity) || [])
+    .filter(e => e && e.targetType === 'ticket' && e.targetId === ticket.id && (e.edit === 'title' || e.edit === 'description'));
+  const describedEdited = edits.some(e => e.edit === 'description');
+  /* Labels: the words already in use on tickets are offered; a new one is typed. */
+  const allTickets = data.tickets || [];
+  const addedLabels = useStore(s => s.settings?.lists?.ticketlabel);
+  /* The managed list (W17.10.12.3): the labels on tickets, plus any added on Configuration › Workspace. */
+  const labelsInUse = useMemo(() => [...new Set([...allTickets.flatMap(x => x.labels || []), ...(addedLabels || [])])], [allTickets, addedLabels]);
+  const hiddenLabels = (ticket.labels || []).filter(l => !labels.includes(l));
+
   /* W17.17: a required custom field left empty holds the ticket open. Resolve and the
    * status menu stay as they are; a press changes nothing and the line names the field. */
   const closeCheck = useCloseBlock('ticket', ticket);
@@ -3442,6 +3586,15 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
       size="modalXl"
       icon={Inbox}
       title={ticket.title}
+      titleEditor={canWork && editingTitle ? (
+        <CommitInput label="Title" hideLabel required autoFocus selectOnFocus accent="rose" value={ticket.title}
+          onRefuse={(why) => { titleRefused.current = !!why; }}
+          onCommit={(v) => { editText('title', v); setEditingTitle(false); }} />
+      ) : null}
+      headerAside={canWork ? (
+        <EditToggle editing={editingTitle} label="Edit title"
+          onToggle={() => { if (editingTitle && titleRefused.current) return; setEditingTitle(v => !v); }} />
+      ) : null}
       /* THE CONDENSED TOP. Key, company, queue, how it arrived, when it
          opened — everything that merely identifies the ticket, in one line
          that lives in the `flex-shrink-0` header and so is still on screen at
@@ -3541,7 +3694,10 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
               <PriorityFlag priority={ticket.priority} />
             </>
           )}
-          {labels.length > 0 && <ChipGroup items={labels} accent="rose" icon={Tag} max={4} />}
+          {canWork ? (
+            <LabelEditor items={labels} offered={labelsInUse} accent="rose" icon={Tag} noun="label"
+              onChange={(next) => patch({ labels: [...hiddenLabels, ...next] })} />
+          ) : labels.length > 0 && <ChipGroup items={labels} accent="rose" icon={Tag} max={4} />}
           {/* Whose desk the record sits on is a multi-company question. With
               one company the requester line below already says Customer or
               Employee, which is the same fact in the reader's own terms. */}
@@ -3638,11 +3794,23 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
             <Avatar name={requester.name} size="md" />
             <PersonLink id={requester.id} name={requester.name} className="text-sm font-medium" />
             <PersonStatusMark id={requester.id} />
-            <span className={cx('text-xs ml-auto', t.textMuted)}>{fmtStamp(ticket.createdAt, now)}</span>
+            <span className={cx('text-xs ml-auto', t.textMuted)}>
+              {fmtStamp(ticket.createdAt, now)}{describedEdited ? ' · description edited' : ''}
+            </span>
+            {canWork && (
+              <EditToggle editing={editingDescription} label="Edit description"
+                onToggle={() => setEditingDescription(v => !v)} />
+            )}
           </div>
-          <p className={cx('text-sm leading-relaxed whitespace-pre-wrap', t.text)}>
-            {ticket.description || 'No description was given.'}
-          </p>
+          {canWork && editingDescription ? (
+            <CommitInput label="Description" hideLabel multiline rows={5} autoFocus accent="rose"
+              value={ticket.description || ''} placeholder="Describe what was asked"
+              onCommit={(v) => { editText('description', v || ''); setEditingDescription(false); }} />
+          ) : (
+            <p className={cx('text-sm leading-relaxed whitespace-pre-wrap', t.text)}>
+              {ticket.description || 'No description was given.'}
+            </p>
+          )}
           {opener && (
             <p className={cx('text-sm leading-relaxed whitespace-pre-wrap mt-2', t.text)}>
               {opener.body}
@@ -3653,9 +3821,12 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
 
         <SkippedAssignments ticketId={ticket.id} now={now} />
 
-        {thread.map(comment => (
-          <CommentBubble key={comment.id} comment={comment} data={data} now={now} />
-        ))}
+        {/* Replies and the title and description edits, in the order they happened. */}
+        {[...thread.map(c => ({ at: c.at, comment: c })), ...edits.map(e => ({ at: e.at, edit: e }))]
+          .sort((x, y) => (parseDate(x.at)?.getTime() || 0) - (parseDate(y.at)?.getTime() || 0))
+          .map(row => (row.comment
+            ? <CommentBubble key={row.comment.id} comment={row.comment} data={data} now={now} />
+            : <EditLine key={row.edit.id} entry={row.edit} now={now} />))}
 
         {canWork ? (
           <>

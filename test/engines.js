@@ -979,6 +979,308 @@ const T0 = '2026-08-16T09:00:00.000Z';
     && IMG.typeProblem(null) === 'No file was chosen.');
 }
 
+/* ================================================================== *
+ * deletes (W17.10.12.0) — a delete leaves no id behind, and every page
+ * and card still renders. The table lives in test/deletes.js; it runs
+ * here so CI, which runs this file, runs it too.
+ * ================================================================== */
+
+{
+  const { deleteTable } = await import('./deletes.js');
+  const { planDelete } = await import('../src/lib/deleteRecord.js');
+  const { rows } = await deleteTable(planDelete);
+  for (const r of rows) {
+    ok(`delete ${r.label} (${r.id}) leaves no reference behind`, r.left.length === 0, r.left.slice(0, 4));
+    ok(`delete ${r.label} (${r.id}): every page and card still renders`, r.readers.length === 0, r.readers.slice(0, 4));
+  }
+  ok('the delete table covers at least 24 cases', rows.length >= 24, rows.length);
+  const { bareRecordsRender } = await import('./deletes.js');
+  const bare = await bareRecordsRender();
+  ok('records as the "New …" cards write them, and the five draft cards, render on every Assets page and card', bare.length === 0, bare.slice(0, 4));
+}
+
+/* ================================================================== *
+ * time entries (W17.10.12.2) — every total that counted an entry is
+ * right after it is edited and after it is deleted: the ticket's Time
+ * line, the Time desk's company row, and the agreement's hours drawn
+ * this month. The edit is the card's own write (applyTimeEdit); the
+ * delete is the helper's (planDelete). Runs after the delete table,
+ * which gives the views the browser globals they import under.
+ * ================================================================== */
+
+{
+  const { buildSeed } = await import('../src/store/seed/index.js');
+  const { planDelete } = await import('../src/lib/deleteRecord.js');
+  const { NOW } = await import('../src/store/store.js');
+  const W = await import('../src/views/Workspace.jsx');
+  const seed = buildSeed();
+  const TICKET = 'tkt-4809';
+  const ticket = seed.tickets.find(t => t.id === TICKET);
+  const [first, second] = W.entriesFor(seed, TICKET);
+  const line = (s) => W.timeTotals(W.entriesFor(s, TICKET));
+  const desk = (s) => W.timeTotals(W.companyEntries(s, ticket.orgId).entries);
+  const drawn = (s) => W.coverageFor(s, ticket.orgId, NOW).used;
+  const before = { line: line(seed), desk: desk(seed), drawn: drawn(seed) };
+  ok('time: the seed ticket has two chargeable entries this month (the fixture this block assumes)',
+    !!first && !!second && first.billable && second.billable && before.line.logged === first.minutes + second.minutes
+    && first.at.slice(0, 7) === NOW.toISOString().slice(0, 7), JSON.stringify(before.line));
+
+  /* Edit: 90m chargeable → 60m not chargeable. */
+  const edited = W.applyTimeEdit(seed, first.id, { minutes: 60, note: 'Rebuilt the export (shorter)', billable: false, reason: '' },
+    { at: '2026-08-16T09:30:00', byId: 'usr-test', actId: 'act-test', who: 'Test', changes: ['1h 30m → 1h', 'now not chargeable'] });
+  const e1 = edited.timeEntries.find(e => e.id === first.id);
+  ok('time edit: the entry carries the new duration, note and flag', e1.minutes === 60 && e1.note === 'Rebuilt the export (shorter)' && e1.billable === false);
+  ok('time edit: one activity line names what changed', edited.activity.length === seed.activity.length + 1
+    && /changed a time entry: 1h 30m → 1h · now not chargeable/.test(edited.activity.at(-1).detail));
+  const afterEdit = { line: line(edited), desk: desk(edited), drawn: drawn(edited) };
+  ok('time edit: the ticket\'s Time line', afterEdit.line.logged === before.line.logged - first.minutes + 60
+    && afterEdit.line.chargeable === before.line.chargeable - first.minutes && afterEdit.line.count === 2, JSON.stringify(afterEdit.line));
+  ok('time edit: the Time desk\'s company row', afterEdit.desk.logged === before.desk.logged - first.minutes + 60
+    && afterEdit.desk.chargeable === before.desk.chargeable - first.minutes, JSON.stringify(afterEdit.desk));
+  ok('time edit: the agreement\'s hours drawn this month', afterEdit.drawn === before.drawn - first.minutes, `${before.drawn} → ${afterEdit.drawn}`);
+
+  /* Delete the other one. */
+  const gone = planDelete(edited, 'timeentry', second.id);
+  ok('time delete: the helper removes only that entry', !gone.summary.refused && !gone.state.timeEntries.some(e => e.id === second.id)
+    && gone.state.timeEntries.length === edited.timeEntries.length - 1);
+  const afterDelete = { line: line(gone.state), desk: desk(gone.state), drawn: drawn(gone.state) };
+  ok('time delete: the ticket\'s Time line', afterDelete.line.count === 1 && afterDelete.line.logged === 60 && afterDelete.line.chargeable === 0, JSON.stringify(afterDelete.line));
+  ok('time delete: the Time desk\'s company row', afterDelete.desk.logged === afterEdit.desk.logged - second.minutes
+    && afterDelete.desk.chargeable === afterEdit.desk.chargeable - second.minutes, JSON.stringify(afterDelete.desk));
+  ok('time delete: the agreement\'s hours drawn this month', afterDelete.drawn === afterEdit.drawn - second.minutes, `${afterEdit.drawn} → ${afterDelete.drawn}`);
+}
+
+/* ================================================================== *
+ * a person's role (W17.10.12.2, W17.10.15) — changed only by an
+ * Administrator on the person card and written to the sync log; a
+ * directory never sets one: a sync leaves every role alone whatever
+ * groups it carries, and everybody it creates is a Requester.
+ * src/lib/identity.js.
+ * ================================================================== */
+
+{
+  const { buildSeed } = await import('../src/store/seed/index.js');
+  const ID = await import('../src/lib/identity.js');
+  const seed = buildSeed();
+  const synced = seed.directory.find(p => p.idpId && p.externalId && p.role === 'agent' && p.status !== 'deprovisioned');
+  const other = seed.directory.find(p => p.idpId && p.externalId && p.id !== synced?.id && (p.role || 'employee') === 'agent' && p.status !== 'deprovisioned');
+  const manual = seed.directory.find(p => !p.idpId && (p.role || 'employee') === 'employee');
+  ok('role: the seed has two synced agents and one requester kept by hand (the fixture this block assumes)', !!synced && !!other && !!manual);
+  const opts = (n) => ({ now: `2026-08-16T10:0${n}:00`, byId: 'usr-admin', runId: `syn-test-${n}` });
+
+  ok('role: the mapping helpers are gone (W17.10.15)',
+    ['roleOrigin', 'mappingRoleIn', 'roleForGroups', 'mappedRoleGuess'].every(k => !(k in ID)), Object.keys(ID).filter(k => /role/i.test(k)).join(', '));
+
+  const s1 = ID.setRoleIn(seed, synced.id, 'manager', opts(1));
+  const p1 = s1.directory.find(p => p.id === synced.id);
+  ok('role change: the role changes, with who and when, and no source or mapping is stored',
+    p1.role === 'manager' && p1.roleSetById === 'usr-admin' && p1.roleSetAt === opts(1).now
+    && !('roleSource' in p1) && !('roleMapped' in p1) && !('roleGroup' in p1),
+    JSON.stringify(p1));
+  ok('role change: every copy of the person agrees', (s1.agents.find(p => p.id === synced.id) || {}).role === 'manager');
+  const run1 = s1.syncRuns.at(-1);
+  ok('role change: one line in the sync log, worded without "by hand" or "mapping"',
+    s1.syncRuns.length === seed.syncRuns.length + 1 && run1.trigger === 'role' && run1.byId === 'usr-admin' && run1.entries[0].personId === synced.id
+    && run1.entries[0].detail === 'Role: Agent → Manager', JSON.stringify(run1));
+  ok('role change: choosing the role it already has changes nothing', ID.setRoleIn(s1, synced.id, 'manager', opts(2)) === s1);
+
+  /* W17.10.15 — THE ATTACK PHIL NAMED: somebody with rights in the directory puts
+   * themselves (and a new account) in an administrators group. A sync takes the
+   * other fields and leaves every role exactly where it was. */
+  const ADMIN_GROUPS = ['relayhq-admins', 'administrators', 'Domain Admins'];
+  const upd = (p, n) => ({ id: `idc-test-${n}`, providerId: p.idpId, kind: 'update', externalId: p.externalId, personId: p.id,
+    changedAt: '2026-08-16T10:30:00', state: 'waiting', attributes: { title: `Title ${n}` }, groups: ADMIN_GROUPS });
+  const joiner = { id: 'idc-test-new', providerId: synced.idpId, kind: 'create', externalId: 'nwd-99999', personId: 'usr-test-new',
+    changedAt: '2026-08-16T10:30:00', state: 'waiting', groups: ADMIN_GROUPS,
+    attributes: { userName: 'mallory@northwind.example', displayName: 'Mallory Test', title: 'Analyst', active: true } };
+  const withChanges = { ...s1, identityChanges: [...(s1.identityChanges || []).map(c => ({ ...c, state: c.state === 'waiting' ? 'applied' : c.state })), upd(synced, 1), upd(other, 2), joiner] };
+  const plan = ID.planSync(withChanges, synced.idpId);
+  const { state: s2, run } = ID.applySync(withChanges, synced.idpId, { now: '2026-08-16T10:31:00', byId: 'usr-admin', runId: 'syn-test-sync' });
+  const p2 = s2.directory.find(p => p.id === synced.id);
+  const o2 = s2.directory.find(p => p.id === other.id);
+  const n2 = s2.directory.find(p => p.id === 'usr-test-new');
+  ok('a sync carrying an administrators group leaves a role an Administrator set alone, and takes the rest',
+    p2.role === 'manager' && p2.title === 'Title 1', JSON.stringify({ role: p2.role, title: p2.title }));
+  ok('…and leaves a role nobody changed here alone too', o2.role === 'agent' && o2.title === 'Title 2', JSON.stringify({ role: o2.role, title: o2.title }));
+  ok('a person a sync creates from an administrators group is a Requester, and is not offered work',
+    !!n2 && (n2.role || 'employee') === 'employee' && !s2.agents.some(p => p.id === n2.id) && !('roleGroup' in n2), JSON.stringify(n2));
+  const said = JSON.stringify({ plan: plan.map(s => ({ changes: s.changes, ignored: s.ignored, role: s.role })), run });
+  ok('the preview and the log say nothing about roles', !/role|Administrator|relayhq-admins/i.test(said), said.slice(0, 400));
+
+  const s4 = ID.setRoleIn(seed, manual.id, 'agent', opts(4));
+  ok('a person nobody syncs: the role changes and they can now be assigned work',
+    s4.directory.find(p => p.id === manual.id).role === 'agent' && s4.agents.some(p => p.id === manual.id));
+  const s5 = ID.setRoleIn(s4, manual.id, 'employee', opts(5));
+  ok('…and a requester again is no longer offered work', !s5.agents.some(p => p.id === manual.id));
+
+  /* Who may change it: an administrator gets the dropdown; anyone else reads plain text.
+   * A server render of the person card (no effects, no clicks) over each signed-in person. */
+  const React = (await import('react')).default;
+  const { renderToString } = await import('react-dom/server');
+  const { ThemeProvider } = await import('../src/ds/ThemeContext.jsx');
+  const store = await import('../src/store/store.js');
+  const { PersonCard } = await import('../src/views/Users.jsx');
+  const cardAs = (me) => {
+    store.initStore({ ...seed, currentUser: { ...seed.currentUser, id: me.id, name: me.name, role: me.role } });
+    return renderToString(React.createElement(ThemeProvider, null, React.createElement(PersonCard, { id: synced.id, onClose: () => {} })));
+  };
+  const admin = seed.directory.find(p => p.role === 'admin');
+  const asAdmin = cardAs(admin);
+  const asAgent = cardAs(other);
+  ok('role: an administrator sees the role as a dropdown, and no group it came from',
+    /aria-label="Role: Agent — change"/.test(asAdmin) && !asAdmin.includes('From service-desk'));
+  ok('role: an agent sees the role as plain text, not a disabled control',
+    !/aria-label="Role: /.test(asAgent) && !asAgent.includes('From service-desk') && asAgent.includes('>Agent<'));
+  store.initStore(seed);
+}
+
+/* ================================================================== *
+ * lists of choices (W17.10.12.3) — rename rewrites every record that
+ * carries the word and every rule that tests for it, in one write; a
+ * name already on the list is refused; a word a directory supplies is
+ * refused; the pickers offer the added words. src/lib/choiceLists.js.
+ * ================================================================== */
+
+{
+  const { buildSeed } = await import('../src/store/seed/index.js');
+  const L = await import('../src/lib/choiceLists.js');
+  const seed = buildSeed();
+
+  const was = seed.tickets.filter(t => (t.labels || []).includes('vip')).map(t => t.id);
+  const r = L.renameEntryIn(seed, 'ticketlabel', 'vip', 'vip-customer');
+  ok('lists: renaming a label rewrites every ticket that carries it', !r.refused
+    && was.every(id => r.state.tickets.find(t => t.id === id).labels.includes('vip-customer'))
+    && !r.state.tickets.some(t => (t.labels || []).includes('vip')), JSON.stringify(r.refused));
+  ok('lists: …and says how many', r.carried === `${was.length} tickets`, r.carried);
+  const vipRule = r.state.rules.find(x => x.name === 'Escalate VIP customers on arrival');
+  ok('lists: …and the rule that adds it adds the new name', JSON.stringify(vipRule).includes('"vip-customer"') && !JSON.stringify(vipRule).includes('"vip"'));
+  ok('lists: …and the old name is no longer on the list', !L.listNames(r.state, 'ticketlabel').includes('vip') && L.listNames(r.state, 'ticketlabel').includes('vip-customer'));
+  ok('lists: a rename to a name already on the list is refused in words',
+    /already on the list/.test(L.renameEntryIn(seed, 'ticketlabel', 'vip', 'Billing').refused || ''));
+  ok('lists: a department the directory supplies is not renamed, and the directory is named',
+    /Northwind directory supplies this department/.test(L.renameEntryIn(seed, 'department', 'Support', 'Customer care').refused || ''));
+
+  const added = L.addEntryIn(seed, 'department', 'Legal');
+  ok('lists: a department added here is on the list though nobody carries it', L.listNames(added.state, 'department').includes('Legal'));
+  ok('lists: adding a name already on the list is refused', /already on the list/.test(L.addEntryIn(seed, 'tasktag', 'Security').refused || ''));
+  const manual = seed.directory.find(p => !p.idpId);
+  const given = { ...added.state, directory: added.state.directory.map(p => (p.id === manual.id ? { ...p, department: 'Legal' } : p)) };
+  const ren = L.renameEntryIn(given, 'department', 'Legal', 'Legal and Compliance');
+  ok('lists: a department entered here renames on the person and in the added list',
+    !ren.refused && ren.state.directory.find(p => p.id === manual.id).department === 'Legal and Compliance'
+    && ren.state.settings.lists.department.includes('Legal and Compliance'), JSON.stringify(ren.refused));
+
+  const jf = L.renameEntryIn(seed, 'jobfunction', 'marketing', 'Brand and demand');
+  ok('lists: a job function renames once, by label; the people who carry it keep its id',
+    jf.state.jobFunctions.find(j => j.id === 'marketing').label === 'Brand and demand'
+    && jf.state.directory.filter(p => p.jobFunction === 'marketing').length === seed.directory.filter(p => p.jobFunction === 'marketing').length);
+
+  /* The pickers: the ticket card offers a label added on Configuration. A server render of
+   * the label menu needs a click, so the offered list is read the way the card builds it. */
+  const withLabel = L.addEntryIn(seed, 'ticketlabel', 'needs-triage').state;
+  ok('lists: a label added on Configuration is in the stored added list the ticket and task cards read',
+    (withLabel.settings.lists.ticketlabel || []).includes('needs-triage'));
+}
+
+/* ================================================================== *
+ * removing an identity provider (W17.10.12.3) — its people stay, entered
+ * here, roles as they were, locks lifted; the person card and the Users
+ * list and Identity sync still render. src/lib/deleteRecord.js ('idp').
+ * ================================================================== */
+
+{
+  const { buildSeed } = await import('../src/store/seed/index.js');
+  const { planDelete } = await import('../src/lib/deleteRecord.js');
+  const ID = await import('../src/lib/identity.js');
+  const seed = buildSeed();
+  const idp = seed.identityProviders[0];
+  const synced = seed.directory.filter(p => p.idpId === idp.id);
+  const { state: next, summary } = planDelete(seed, 'idp', idp.id);
+  ok('idp: the provider is gone', !next.identityProviders.some(p => p.id === idp.id) && !summary.refused);
+  ok('idp: everyone it synced is kept, as a person entered here',
+    synced.every(p => { const n = next.directory.find(x => x.id === p.id); return n && n.source === 'manual' && n.idpId == null; }), `${synced.length} synced`);
+  ok('idp: their roles are as they were', synced.every(p => next.directory.find(x => x.id === p.id).role === p.role));
+  const one = next.directory.find(x => x.id === synced[0].id);
+  ok('idp: the directory no longer locks their fields', ID.managerOfField(next, one, 'department') === null && ID.managerOfField(next, one, 'name') === null);
+  ok('idp: the sync log keeps its lines', next.syncRuns.length === seed.syncRuns.length);
+
+  const React = (await import('react')).default;
+  const { renderToString } = await import('react-dom/server');
+  const { ThemeProvider } = await import('../src/ds/ThemeContext.jsx');
+  const store = await import('../src/store/store.js');
+  const U = await import('../src/views/Users.jsx');
+  store.initStore(next);
+  const render = (el) => { try { return renderToString(React.createElement(ThemeProvider, null, el)); } catch (e) { return `THREW ${e.message}`; } };
+  const card = render(React.createElement(U.PersonCard, { id: one.id, onClose: () => {} }));
+  ok('idp: the person card renders afterwards, with no directory lock', card.length > 2000 && !card.startsWith('THREW') && !card.includes(`Managed by ${idp.name}`), card.slice(0, 120));
+  ok('idp: the card says nothing about the removed directory giving the role (W17.10.15)', !card.includes(`Kept from ${idp.name}`));
+  for (const sub of ['internal', 'sync']) {
+    const page = render(React.createElement(U.default, { route: { section: 'users', sub, id: null, segments: ['users', sub], params: {}, href: '' } }));
+    ok(`idp: Users › ${sub} renders afterwards`, page.length > 2000 && !page.startsWith('THREW'), page.slice(0, 120));
+  }
+  store.initStore(seed);
+}
+
+/* ==================================================================
+ * W17.10.16 (K2) — a contact moves to another company. One write: the
+ * contact's orgId and an activity line naming from and to. Their past tickets,
+ * enrollments and approvals keep the company they were raised under. A company
+ * then empty deletes; the refusal counts enrollments and says the truth about
+ * what cannot move. src/lib/identity.js `moveContactIn`, src/lib/deleteRecord.js.
+ * ================================================================== */
+
+{
+  const { buildSeed } = await import('../src/store/seed/index.js');
+  const ID = await import('../src/lib/identity.js');
+  const DR = await import('../src/lib/deleteRecord.js');
+  const seed = buildSeed();
+  const self = seed.settings.selfOrgId;
+  const contact = seed.contacts.find(c => c.orgId !== self && seed.tickets.some(t => t.requesterId === c.id || t.contactId === c.id));
+  const to = seed.organizations.find(o => o.id !== self && o.id !== contact?.orgId);
+  ok('move: the seed has a contact who raised a ticket, and another company (the fixture)', !!contact && !!to);
+  const fromOrg = seed.organizations.find(o => o.id === contact.orgId);
+  const opts = { now: '2026-08-16T10:00:00', byId: 'usr-admin', actId: 'act-move-test' };
+  const next = ID.moveContactIn(seed, contact.id, to.id, opts);
+  const moved = next.contacts.find(c => c.id === contact.id);
+  ok('move: the contact\'s company changes, with who and when', moved.orgId === to.id && moved.editedById === 'usr-admin' && moved.editedAt === opts.now, JSON.stringify(moved));
+  const line = next.activity.at(-1);
+  ok('move: one activity line, naming from and to and where past requests stay',
+    next.activity.length === seed.activity.length + 1 && line.id === 'act-move-test' && line.verb === 'moved' && line.targetId === contact.id
+    && line.detail === `Moved from ${fromOrg.name} to ${to.name}. Past requests stay with ${fromOrg.name}.`, JSON.stringify(line));
+  const theirs = (s, coll, field) => (s[coll] || []).filter(r => r[field] === contact.id).map(r => `${r.id}:${r.orgId}`).join(',');
+  ok('move: their tickets keep pointing at them and keep the company they were raised under',
+    theirs(next, 'tickets', 'contactId') === theirs(seed, 'tickets', 'contactId') && theirs(seed, 'tickets', 'contactId').length > 0);
+  ok('move: their enrollments keep the company they were raised under', theirs(next, 'enrollments', 'learnerId') === theirs(seed, 'enrollments', 'learnerId'));
+  ok('move: approvals are untouched', next.approvals === seed.approvals);
+  ok('move: nothing else in the store changed',
+    Object.keys(seed).filter(k => !['contacts', 'activity'].includes(k) && next[k] !== seed[k]).length === 0,
+    Object.keys(seed).filter(k => !['contacts', 'activity'].includes(k) && next[k] !== seed[k]).join(', '));
+  ok('move: to the company they are already at changes nothing', ID.moveContactIn(seed, contact.id, contact.orgId, opts) === seed);
+  ok('move: to the operator is refused (no change)', ID.moveContactIn(seed, contact.id, self, opts) === seed);
+  ok('move: to an unknown company changes nothing', ID.moveContactIn(seed, contact.id, 'org-nope', opts) === seed);
+
+  /* The refusal, before and after: tickets stay, so a seeded company is kept, and says so. */
+  const why = DR.refusal(next, 'company', fromOrg.id);
+  ok('move: the old company is still refused, because its tickets stay with it',
+    !!why && why.includes('stay with the company they were raised under, so it is kept') && !why.includes('Move or delete'), why);
+
+  /* A company whose contacts all moved and that has nothing else deletes. */
+  const bare = { id: 'org-k2', name: 'K2 Co', abbr: 'K2', parentId: self, plan: 'Starter', seats: 5, csm: null, domain: 'k2.example', grants: null };
+  const withOne = { ...seed, organizations: [...seed.organizations, bare], contacts: [...seed.contacts, { id: 'con-k2', name: 'Kay Two', orgId: 'org-k2', title: 'Buyer' }] };
+  const before = DR.refusal(withOne, 'company', 'org-k2');
+  ok('move: a company with one contact is refused, and the sentence says to move or delete it', before === '1 contact belongs to it. Move or delete it first.', before);
+  const emptied = ID.moveContactIn(withOne, 'con-k2', to.id, opts);
+  ok('move: once its contact has moved, the company deletes', DR.refusal(emptied, 'company', 'org-k2') === null);
+  const gone = DR.planDelete(emptied, 'company', 'org-k2');
+  ok('move: …and the delete removes it and keeps the contact', !gone.state.organizations.some(o => o.id === 'org-k2') && gone.state.contacts.some(c => c.id === 'con-k2' && c.orgId === to.id));
+
+  /* The audit's hole: enrollments were not counted. */
+  const enrolledOnly = { ...seed, organizations: [...seed.organizations, bare], enrollments: [...seed.enrollments, { ...seed.enrollments[0], id: 'enr-k2', orgId: 'org-k2' }] };
+  const eWhy = DR.refusal(enrolledOnly, 'company', 'org-k2');
+  ok('companyHolds: a company with an enrollment and no contacts is refused, naming the enrollment',
+    eWhy === '1 enrollment belongs to it. Enrollments stay with the company they were raised under, so it is kept.', eWhy);
+}
+
 /* ================================================================== */
 
 if (failures.length) {

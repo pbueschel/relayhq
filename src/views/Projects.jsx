@@ -7,8 +7,9 @@ import {
   ToggleRight, CalendarClock, Eye, BookMarked, GraduationCap,
   MoreHorizontal, Building2, Timer, Lock, EyeOff, Target, Inbox,
   GitBranch, AlertOctagon, Stamp, MonitorSmartphone, CheckSquare,
-  FileSignature,
+  FileSignature, Tag,
 } from 'lucide-react';
+import { LabelEditor } from '@/service/recordCard.jsx';
 import {
   useTheme, useDismiss, cx, ICON, DENSITY, ENTITIES, PRIORITY, priorityMeta, CONTROL_H,
   Button, IconButton, IconTile, Chip, ChipGroup, PriorityFlag,
@@ -20,7 +21,8 @@ import {
   SubTabs, ViewSwitcher, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
-import { useStore, setCollection, addTo, patchIn, removeFrom, uid, NOW, selfOrgId as operatorId } from '@/store/store.js';
+import { useStore, setCollection, addTo, patchIn, uid, NOW, selfOrgId as operatorId } from '@/store/store.js';
+import { deleteRecord, deleteImpact, usedInLine } from '@/lib/deleteRecord.js';
 import { useRoute, navigate, openCard } from '@/lib/router.js';
 import { useMultiCompany } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
@@ -3016,6 +3018,7 @@ export function TaskCard({ id, onClose }) {
   const { tasks, people, tenancy, multiCompany, projectOf } = useWork();
   const courses = useStore(s => s.courses);
   const agents = useStore(s => s.agents);
+  const addedTags = useStore(s => s.settings?.lists?.tasktag);
   const frame = useCardNav();
 
   const [depPicker, setDepPicker] = useState(null);
@@ -3064,6 +3067,8 @@ export function TaskCard({ id, onClose }) {
       onChange={(patch) => patchTask(task.id, patch)} />
   );
   const watchers = (task.watcherIds || []).map(wid => people.find(p => p.id === wid)).filter(Boolean);
+  /* The managed list (W17.10.12.3): the tags on tasks, plus any added on Configuration › Projects. */
+  const tagsInUse = [...new Set([...tasks.flatMap(x => x.tags || []), ...(addedTags || [])])];
 
   /* WHOSE ENGAGEMENT THIS ITEM SERVES. The item's own company is the
    * operator's — the labour is ours even when the engagement is not — so the
@@ -3107,8 +3112,8 @@ export function TaskCard({ id, onClose }) {
 
   const remove = () => {
     setGone(true);
-    for (const k of kids) removeFrom('tasks', k.id);
-    removeFrom('tasks', task.id);
+    /* Its subtasks go with it, and every dependency and link naming them is dropped (src/lib/deleteRecord.js). */
+    deleteRecord('task', task.id);
     setConfirmDelete(false);
     /* Deleted from inside its parent's card: step back to the parent. */
     if (frame && frame.back) frame.back.go(); else onClose();
@@ -3214,7 +3219,9 @@ export function TaskCard({ id, onClose }) {
                   {course.title || course.name}
                 </LinkChip>
               )}
-              <ChipGroup accent="slate" max={3} items={task.tags || []} />
+              {/* W17.10.12.2: the ticket's label control — each tag removes where it stands, one Add offers the tags in use on tasks. */}
+              <LabelEditor items={task.tags || []} offered={tagsInUse} accent="slate" icon={Tag} noun="tag"
+                onChange={(next) => patchTask(task.id, { tags: next })} />
               <span className="ml-auto flex items-center gap-1.5">
                 <span className={cx('text-xs', t.textMuted)}>Assigned</span>
                 {assignee
@@ -3379,7 +3386,8 @@ export function TaskCard({ id, onClose }) {
         open={confirmDelete}
         name={task.title}
         kind="task"
-        cascadeNote={kids.length ? `This also deletes ${kids.length} subtask${kids.length === 1 ? '' : 's'} beneath it.` : undefined}
+        cascadeNote={[kids.length ? `This also deletes ${kids.length} subtask${kids.length === 1 ? '' : 's'} beneath it.` : '',
+          confirmDelete ? usedInLine(deleteImpact('task', task.id)) : ''].filter(Boolean).join(' ') || undefined}
         onCancel={() => setConfirmDelete(false)}
         onConfirm={remove}
       />
@@ -3597,7 +3605,7 @@ function SubtaskSection({ project, task, kids, people }) {
         kind="subtask"
         cascadeNote="Its checklists and dependency links go with it."
         onCancel={() => setConfirm(null)}
-        onConfirm={() => { removeFrom('tasks', confirm.id); setConfirm(null); }}
+        onConfirm={() => { deleteRecord('task', confirm.id); setConfirm(null); }}
       />
     </div>
   );
@@ -4217,8 +4225,7 @@ export function ProjectCard({ id, onClose }) {
         onCancel={() => setConfirmProject(false)}
         onConfirm={() => {
           setGone(true);
-          setCollection('tasks', (list = []) => list.filter(ts => ts.projectId !== project.id));
-          setCollection('projects', (list = []) => list.filter(p => p.id !== project.id));
+          deleteRecord('project', project.id);
           setConfirmProject(false);
           /* Close, not back: the card beneath may be one of the tasks that just
              went. If the page is this project's list, it falls back to All. */

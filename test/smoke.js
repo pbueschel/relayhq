@@ -291,6 +291,18 @@ function personMappingTargetOk(state, field, builtIns) {
   return !!def && !def.archived && (state.fieldPlacements || []).some(p => p.fieldId === def.id && p.kind === 'person');
 }
 
+/* W17.10.16 (L3): the demo's department list must show at least one row that can
+ * be renamed and deleted — a department no directory supplies. Every department a
+ * synced person carries is locked, so without one the list is all locks. */
+{
+  const CL = await import('../src/lib/choiceLists.js');
+  const depts = CL.listEntries(seed, 'department');
+  const free = depts.filter(d => !CL.directorySupplying(seed, 'department', d.id));
+  ok('at least one seeded department is not supplied by a directory, so the list has a row that edits',
+    free.length > 0 && free.every(d => !CL.deleteRefusal(seed, 'department', d.id)),
+    `${depts.length} departments, none free: ${depts.map(d => d.name).join(', ')}`);
+}
+
 /* ------------------------------------------------------------------ *
  * GUARD — a person is a record, and a record says where it came from.
  *
@@ -320,6 +332,7 @@ function personMappingTargetOk(state, field, builtIns) {
   for (const who of everyone) {
     if (!PERSON_STATUSES.includes(who.status)) origin.push(`${who.id}: status ${who.status}`);
     if (!PERSON_SOURCES.includes(who.source)) origin.push(`${who.id}: source ${who.source}`);
+    if ((seed.directory || []).includes(who) && !PERSON_ROLES.includes(who.role || 'employee')) origin.push(`${who.id}: role ${who.role}, not one of the four`);
     if (!who.createdAt) origin.push(`${who.id}: no createdAt`);
     if (who.source === 'idp' && (!providerById.has(who.idpId) || !who.externalId || !who.linkedAt || !who.syncedAt)) {
       origin.push(`${who.id}: synced, with no provider, id or dates behind it`);
@@ -370,8 +383,6 @@ function personMappingTargetOk(state, field, builtIns) {
     }
     if (new Set(rows.map(m => m.field)).size !== rows.length) providerProblems.push(`${prov.id}: a field is mapped twice`);
     if (new Set(rows.map(m => m.attribute)).size !== rows.length) providerProblems.push(`${prov.id}: an attribute is mapped twice`);
-    for (const g of prov.scim?.groups || []) if (!PERSON_ROLES.includes(g.role)) providerProblems.push(`${prov.id}: ${g.group} gives the role ${g.role}`);
-    if (!PERSON_ROLES.includes(prov.scim?.defaultRole)) providerProblems.push(`${prov.id}: default role ${prov.scim?.defaultRole}`);
     if (!dirIds.has(prov.connectedById)) providerProblems.push(`${prov.id}: connected by ${prov.connectedById}`);
     /* A masked field needs the tail and the date. The token itself has no business in a seed. */
     const kept = Object.keys(prov.scim?.token || {}).sort().join();
@@ -381,7 +392,23 @@ function personMappingTargetOk(state, field, builtIns) {
     }
     if (!/^https:\/\/[a-z0-9.-]+\.example\//.test(prov.scim?.baseUrl || '')) providerProblems.push(`${prov.id}: scim.baseUrl is not on a reserved .example host`);
   }
-  ok('the identity provider maps real fields, gives real roles, and stores no token', providerProblems.length === 0, providerProblems.slice(0, 5).join(' | '));
+  ok('the identity provider maps real fields and stores no token', providerProblems.length === 0, providerProblems.slice(0, 5).join(' | '));
+
+  /* W17.10.15 — a directory never sets a role. Phil, 2026-12-12: "Role and Perm
+   * assignments stay in our platform only." Somebody with rights in the directory
+   * must not be able to make themselves an Administrator here, so no provider in
+   * the seed carries a group → role mapping, a default role, or an attribute
+   * mapped onto the role. */
+  const roleMappings = [];
+  for (const prov of seed.identityProviders || []) {
+    const scim = prov.scim || {};
+    if ('defaultRole' in scim) roleMappings.push(`${prov.id}: scim.defaultRole`);
+    if ('groups' in scim) roleMappings.push(`${prov.id}: scim.groups`);
+    for (const [k, v] of Object.entries(scim)) if (/role/i.test(k)) roleMappings.push(`${prov.id}: scim.${k}`);
+    for (const m of scim.mapping || []) if (/role/i.test(m.field || '')) roleMappings.push(`${prov.id}: ${m.attribute} is mapped onto ${m.field}`);
+    if (/"role"\s*:/.test(JSON.stringify(prov))) roleMappings.push(`${prov.id}: a "role" key somewhere in the record`);
+  }
+  ok('no identity provider carries a role mapping or a default role (W17.10.15)', roleMappings.length === 0, roleMappings.join(' | '));
 
   const waitingProblems = [];
   for (const ch of seed.identityChanges || []) {
@@ -2309,22 +2336,32 @@ ok('every card Assets.jsx opens is a kind the registry knows',
 
 /* THE ESTATE'S OWN CARDS KEEP THE FRAME'S CONTRACT (docs/playbooks/phase3-build.md §1).
  *
- * `src/cards/registry.js` names three exports from this file. A card that is
+ * `src/cards/registry.js` names four exports from this file. A card that is
  * not exported shows "cannot be opened here yet" from every other module, and
  * a card whose Modal is not marked `record` silently loses the one-step back
  * link — neither fails a build. Dialogs opened from a card must NOT carry the
- * mark, so the count is exact: the unit, the licence, the site, the agreement. */
-for (const name of ['AssetCard', 'LocationCard', 'ContractCard']) {
+ * mark, so the count is exact: the unit, the licence, the site, the agreement,
+ * the asset model (W17.10.12), and the one draft frame the five "New …" cards
+ * share (`DraftCard`). */
+for (const name of ['AssetCard', 'LocationCard', 'ContractCard', 'AssetModelCard']) {
   ok(`Assets.jsx exports ${name}({ id, onClose })`,
     new RegExp(`export function ${name}\\(\\{ id, onClose \\}\\)`).test(assetsCode));
 }
+/* W17.10.12.3: the draft frame moved to src/service/recordCard.jsx (`DraftCard`), where the
+ * identity provider's draft in Users shares it. It is still counted, exactly: five frames here,
+ * plus the shared one, which must itself be a record Modal, and which the five drafts use. */
 const assetsModals = assetsCode.match(/<Modal\b/g) || [];
 const assetsRecordModals = assetsCode.match(/<Modal\s+record\b/g) || [];
+const sharedParts = stripComments(files.find(f => f.rel.endsWith('src/service/recordCard.jsx'))?.text || '');
+const draftAt = sharedParts.indexOf('export function DraftCard(');
+const draftBody = draftAt < 0 ? '' : sharedParts.slice(draftAt, sharedParts.indexOf('\nfunction ', draftAt + 10));
 ok('every estate card is a record in the card frame, and nothing else is',
-  assetsRecordModals.length === 4 && assetsModals.length === 4,
-  `${assetsRecordModals.length} of ${assetsModals.length} Modals carry \`record\` — expected the unit, the licence, the site and the agreement`);
+  assetsRecordModals.length === 5 && assetsModals.length === 5
+    && /<Modal\s+record\b/.test(draftBody) && (draftBody.match(/<Modal\b/g) || []).length === 1
+    && (assetsCode.match(/<DraftCard\b/g) || []).length === 5,
+  `${assetsRecordModals.length} of ${assetsModals.length} Modals carry \`record\`, ${(assetsCode.match(/<DraftCard\b/g) || []).length} drafts use the shared frame — expected the unit, the licence, the site, the agreement and the model here, and the five drafts in recordCard's DraftCard`);
 ok('a missing estate record says so instead of drawing an empty card',
-  (assetsCode.match(/<CardMissing kind="(asset|location|contract)"/g) || []).length === 3);
+  (assetsCode.match(/<CardMissing kind="(asset|location|contract|assetmodel)"/g) || []).length === 4);
 
 /* SINGLE-COMPANY MODE IS DRAWN IN ONE PLACE (playbook §4).
  *
@@ -2377,9 +2414,9 @@ ok('no person is printed as plain text from an id in Assets.jsx', printedNames =
 /* EVERY MOVEMENT THE MODAL OFFERS ACTUALLY WRITES ONE.
  *
  * Seven movements were drawn in the history and two could be performed, so 42
- * of the 76 seeded events had no producer. `received` is the one exception and
- * it is deliberate: stock arrives by CREATING an asset and there is no
- * create-asset screen for the act to hang on. */
+ * of the 76 seeded events had no producer. `received` was the one exception
+ * until W17.10.12 gave it a writer: stock arrives by CREATING a unit, and the
+ * new-unit card writes it. So every label is held now, `received` included. */
 /* The value can be a ternary — a move off a holder is a `transfer` and a move
  * off nobody is a `checkout` — so every quoted token on an `action:` is
  * collected, not just a bare literal. */
@@ -2393,7 +2430,6 @@ const actionBlock = assetsSrc.slice(
 );
 for (const m of actionBlock.matchAll(/^\s{2}(\w+):/gm)) {
   const key = m[1];
-  if (key === 'received') continue;
   ok(`the movement "${key}" has a writer`, movementActions.has(key),
     'a label in the history that nothing can produce is a drawn act, not a real one');
 }

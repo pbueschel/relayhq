@@ -1887,12 +1887,51 @@
      ],
      "clicks": 1,
      "lands_in": "card",
-     "expect_text": "Only this item is removed.",
+     "expect_text": "Used in 2 places; they will lose it.",
+     "notes": "W17.10.12: the first row is New laptop, named on two proposals, so the confirmation says so (it used to say 'Only this item is removed.', which was not true).",
      "probe": true,
      "requires": [
       "hover",
       "typing"
      ]
+    },
+    {
+     "id": "servicecatalog.delete.item-card",
+     "name": "Delete a service item from its card — the confirmation, with the same where-used line as the row",
+     "kind": "action",
+     "start": "#/catalog/services",
+     "path": [
+      "New laptop",
+      "Delete"
+     ],
+     "clicks": 2,
+     "lands_in": "card",
+     "expect_text": "Used in 2 places; they will lose it.",
+     "expect_card_text": "Type New laptop to delete this service item",
+     "requires": [],
+     "probe": true,
+     "notes": "W17.10.12.3: the audit found Delete only on the list row; the card's footer is RecordFooter now."
+    },
+    {
+     "id": "servicecatalog.delete.item-card-done",
+     "name": "Delete a service item from its card — typed, deleted, the card closes and the proposals lose the line",
+     "kind": "action",
+     "start": "#/catalog/services",
+     "path": [
+      "New laptop",
+      "Delete",
+      "aria:Type New laptop to confirm",
+      "type:New laptop",
+      "Delete service item"
+     ],
+     "clicks": 4,
+     "lands_in": "list",
+     "expect_dialogs": 0,
+     "requires": [],
+     "probe": true,
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1')).state; return { gone: !st.serviceItems.some(i => i.id === 'svc-new-laptop'), proposalLines: st.proposals.flatMap(p => p.lines || []).filter(l => l.serviceItemId === 'svc-new-laptop').length }; })()",
+     "notes": "W17.10.12.3. MUTATES. eval: the item is gone and no proposal line names it."
     },
     {
      "id": "servicecatalog.deeplink.item",

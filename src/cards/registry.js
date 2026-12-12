@@ -66,6 +66,8 @@ export const CARD_KINDS = {
   asset:       { file: view.assets,      name: 'AssetCard',       collection: 'assets',           noun: 'asset',           title: r => r.assetTag || r.product || r.name || r.id },
   location:    { file: view.assets,      name: 'LocationCard',    collection: 'locations',        noun: 'location',        title: r => r.name },
   contract:    { file: view.assets,      name: 'ContractCard',    collection: 'contracts',        noun: 'contract',        title: r => r.name || r.id },
+  /* The kind of hardware a unit is (W17.10.12) — Assets › Models. */
+  assetmodel:  { file: view.assets,      name: 'AssetModelCard',  collection: 'assetModels',      noun: 'asset model',     title: r => r.name },
   catalogitem: { file: view.catalog,     name: 'CatalogItemCard', find: findCatalogNode,          noun: 'catalog item',    title: r => r.name },
   serviceitem: { file: view.services,    name: 'ServiceItemCard', collection: 'serviceItems',     noun: 'service',         title: r => r.name },
   knowledge:   { file: view.knowledge,   name: 'KnowledgeCard',   collection: 'knowledge',        noun: 'knowledge atom',  title: r => r.title },

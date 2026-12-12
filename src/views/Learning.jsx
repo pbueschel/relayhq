@@ -17,6 +17,7 @@ import {
   PageBody, ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
 import { useStore, getState, patchIn, addTo, removeFrom, uid, nowISO, NOW } from '@/store/store.js';
+import { deleteRecord } from '@/lib/deleteRecord.js';
 import { openCard, buildHref } from '@/lib/router.js';
 import { lessonIdsOf, readsBy, creditOf } from '@/lib/reads.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
@@ -755,24 +756,16 @@ function removeCourseFromCurriculum(curriculum, courseId) {
 const DELETED = new Set();
 
 function deleteCourse(course) {
-  const st = getState();
   DELETED.add(course.id);
-  for (const e of (st.enrollments || []).filter(x => x.courseId === course.id)) removeFrom('enrollments', e.id);
-  for (const cur of (st.curricula || []).filter(x => (x.courseIds || []).includes(course.id))) {
-    removeCourseFromCurriculum(cur, course.id);
-  }
-  removeFrom('courses', course.id);
+  /* Its enrollments go; curricula, tasks and workflows that name it drop it (src/lib/deleteRecord.js). */
+  deleteRecord('course', course.id);
 }
 
 /** Deleting a curriculum deletes the grouping, not the work: its courses stay,
  *  and so do the enrollments made under it — they just stop naming it. */
 function deleteCurriculum(curriculum) {
-  const st = getState();
   DELETED.add(curriculum.id);
-  for (const e of (st.enrollments || []).filter(x => x.curriculumId === curriculum.id)) {
-    patchIn('enrollments', e.id, { curriculumId: null });
-  }
-  removeFrom('curricula', curriculum.id);
+  deleteRecord('curriculum', curriculum.id);
 }
 
 /* ==================================================================== *

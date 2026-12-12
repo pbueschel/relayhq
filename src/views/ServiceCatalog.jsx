@@ -20,12 +20,14 @@ import {
   ModuleHeader, ScopedSearch, FilterBar,
   subsetLabel, optionCounts, passes, countActive,
 } from '@/ds';
-import { useStore, addTo, patchIn, removeFrom, uid } from '@/store/store.js';
+import { useStore, addTo, patchIn, uid } from '@/store/store.js';
+import { deleteRecord, deleteImpact, usedInLine } from '@/lib/deleteRecord.js';
 import { useRoute, navigate, openCard } from '@/lib/router.js';
 import { summarize } from '@/lib/conditions.js';
 import { matchingPolicies } from '@/lib/approvals.js';
 import { Q } from '@/store/seed/ids.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
+import { RecordFooter } from '@/service/recordCard.jsx';
 import { CommentThread } from '@/components/CommentThread.jsx';
 import { catalogHref } from '@/catalog/address.js';
 import { AtomBlock, LinkRow, BlockHead, TilePicker } from '@/catalog/atoms.jsx';
@@ -675,7 +677,7 @@ export function ServicesPanel({ route, menu }) {
 
   const removeRecord = useCallback((pending) => {
     if (!pending?.record) return;
-    removeFrom(pending.kind === 'category' ? 'serviceCategories' : 'serviceItems', pending.record.id);
+    deleteRecord(pending.kind === 'category' ? 'servicecategory' : 'serviceitem', pending.record.id);
     setConfirming(null);
   }, []);
 
@@ -881,7 +883,7 @@ function cascadeNote(pending, items) {
     if (!held) return 'No items point at this category.';
     return `${plural(held, 'item points', 'items point')} at this category. They become uncategorized, not deleted.`;
   }
-  return 'Only this item is removed.';
+  return usedInLine(deleteImpact('serviceitem', pending.record.id)) || 'Only this item is removed.';
 }
 
 /* ==================================================================== *
@@ -1466,16 +1468,19 @@ function ServiceItemRecord({ item, onClose }) {
       subtitle={[category ? category.name : 'Uncategorized', pricePhrase(item), deliveryPhrase(item.deliveryDays)].join(' · ')}
       bodyClassName="p-0"
       footer={
-        <>
-          <span className={cx('text-xs min-w-0 truncate', t.textMuted)}>
-            {published
-              ? (item.subformId ? LIVE_FOR[aud.value] : 'Published, but nobody can order it — it has no request form')
-              : 'Draft — nobody can order it'}
-          </span>
-          <div className="flex gap-2 flex-shrink-0">
-            <Button variant="outline" onClick={onClose}>Close</Button>
-            {/* ONE DECISION IN THE FOOTER: is it on offer or not. */}
-            {published ? (
+        /* W17.10.12.3: Delete on the card too, with the same where-used line the list row gives. */
+        <RecordFooter
+          kind="service item"
+          name={item.name || 'Untitled service item'}
+          cascadeNote={() => cascadeNote({ kind: 'item', record: item }, null)}
+          onDelete={() => { deleteRecord('serviceitem', item.id); onClose(); }}
+          note={published
+            ? (item.subformId ? LIVE_FOR[aud.value] : 'Published, but nobody can order it — it has no request form')
+            : 'Draft — nobody can order it'}
+          onClose={onClose}
+          primary={
+            /* ONE DECISION IN THE FOOTER: is it on offer or not. */
+            published ? (
               <Button variant="outline" accent={ITEM_HUE} icon={EyeOff} onClick={() => patch({ status: 'draft' })}>
                 Unpublish
               </Button>
@@ -1483,9 +1488,9 @@ function ServiceItemRecord({ item, onClose }) {
               <Button variant="grad" module="catalog" icon={BadgeCheck} onClick={() => patch({ status: 'published' })}>
                 Publish
               </Button>
-            )}
-          </div>
-        </>
+            )
+          }
+        />
       }
     >
       {/* ---------- 1 · WHERE IT STANDS ---------- */}

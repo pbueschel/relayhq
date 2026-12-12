@@ -11,11 +11,13 @@ import {
   Button, IconButton, IconTile, Chip, Avatar, EmptyState, Card, Panel, GroupLabel, Banner,
   Divider, Monogram,
   Field, Input, Textarea, Select, Toggle, NoteField,
-  Modal, Menu, MenuItem, MenuLabel,
+  Modal, Menu, MenuItem, MenuLabel, ValuePill, FloatMenu, usePopup,
   SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
-import { useStore, update, patchIn, uid, nowISO, NOW, resetDemo } from '@/store/store.js';
+import { useStore, update, patchIn, uid, nowISO, NOW, resetDemo, getState } from '@/store/store.js';
+import { deleteRecord } from '@/lib/deleteRecord.js';
+import { RecordFooter, DraftCard, DraftInput } from '@/service/recordCard.jsx';
 import { navigate, openCard, closeCard } from '@/lib/router.js';
 import { useMultiCompany } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
@@ -29,8 +31,11 @@ import {
   attachedTo, stillAttached, planSync, applySync, showValue,
   parseCsv, planImport, applyImport, IMPORT_COLUMNS, draftProblem, personFromDraft,
   labelOf, customKeyOf, customFieldState, customFieldRef, personCustomFields, mappedCustomFields, customFacts,
+  setRoleIn, moveContactIn, contactMoveNote,
 } from '@/lib/identity.js';
+import { isAdministrator, signedInPerson } from '@/lib/roles.js';
 import { PERSON_FIELDS, PERSON_STATUSES, PERSON_ROLES } from '@/store/seed/identity.js';
+import { listNames } from '@/lib/choiceLists.js';
 import { statusOf, isActive, offerable, statusLabel, PERSON_STATUS_META } from '@/lib/people.js';
 
 /**
@@ -136,7 +141,7 @@ const USER_ID_ATTRIBUTES = [
   { value: 'employeeNumber', label: 'employeeNumber',      hint: 'only safe when every person the directory sends has one' },
 ];
 
-const TRIGGER_LABEL = { first: 'First sync', scheduled: 'Scheduled', manual: 'Sync now' };
+const TRIGGER_LABEL = { first: 'First sync', scheduled: 'Scheduled', manual: 'Sync now', role: 'Role changed' };
 
 /* Rows that show every verdict an import can give: two new people, one whose
  * title changed, one the directory owns, one that is identical, one with no
@@ -388,7 +393,7 @@ function OrgName({ org, multiCompany, mark }) {
     return (
       <span className="inline-flex items-center gap-1.5 min-w-0">
         {mark && <Monogram org={org} size={18} />}
-        <OpenLink kind="company" id={org.id} accent={org.hue || 'slate'} icon={Building2}>{org.name}</OpenLink>
+        <OpenLink kind="company" id={org.id} accent={org.hue || 'slate'} icon={Building2} title={`Open ${org.name}`}>{org.name}</OpenLink>
       </span>
     );
   }
@@ -759,6 +764,7 @@ function PersonRecord({ id, onClose }) {
   const multiCompany = useMultiCompany();
   const [editing, setEditing] = useState(false);
   const [refused, setRefused] = useState(null);
+  const [moved, setMoved] = useState(null);
 
   const person = findPerson(db, id);
   if (!person) return <CardMissing kind="person" id={id} />;
@@ -813,7 +819,7 @@ function PersonRecord({ id, onClose }) {
           <StatusControl person={person} provider={managerOfField(db, person, 'status')} />
           {/* D19: no "Synced · <directory>" chip; Identity source below says it. */}
           {sourceOf(person) !== 'idp' && <SourceChip person={person} db={db} long />}
-          {!external && <Chip accent="gray" icon={KeyRound}>{ROLE_LABEL[person.role] || ROLE_LABEL.employee}</Chip>}
+          {!external && <RoleControl person={person} db={db} />}
           {external && person.vip && <Chip accent="amber" icon={Star}>VIP</Chip>}
           {person.id === db.currentUser?.id && <Chip accent="blue" icon={UserCheck}>This is you</Chip>}
         </>
@@ -847,15 +853,16 @@ function PersonRecord({ id, onClose }) {
         action={<EditToggle editing={editing} accent={hue} onToggle={() => { setEditing(v => !v); setRefused(null); }} />}
       >
         {editing
-          ? <WhoFields person={person} db={db} external={external} org={org} hue={hue}
+          ? <WhoFields person={person} db={db} external={external} org={org} hue={hue} onMoved={setMoved}
               refused={refused} onRefuse={setRefused} />
           : (
             /* D19 extended: custom fields flow into the same three-column grid. */
-            <WhoFacts person={person} db={db} external={external} org={org} multiCompany={multiCompany}>
+            <WhoFacts person={person} db={db} external={external} org={org} multiCompany={multiCompany} onMoved={setMoved}>
               {slot('who-they-are', { editing, bare: true })}
             </WhoFacts>
           )}
         {editing && slot('who-they-are', { editing })}
+        <MovedLine moved={moved} />
       </CardBlock>
 
       {/* ---------- 2 · IDENTITY SOURCE (was "Where this came from", D20) ---------- */}
@@ -937,9 +944,87 @@ function StatusControl({ person, provider }) {
   );
 }
 
+/**
+ * THE ROLE (W17.10.12.2, W17.10.15) — a dropdown showing the value, for an
+ * Administrator; plain text for anyone else. This is the only place a role
+ * changes: a directory never sets one (Phil, 2026-12-12). Each change is a
+ * line in the sync log (src/lib/identity.js `setRoleIn`).
+ */
+function RoleControl({ person, db }) {
+  const [open, setOpen] = useState(false);
+  const role = person.role || 'employee';
+  const mayChange = isAdministrator(signedInPerson(db));
+  const write = (fn) => {
+    update(s => fn(s, { now: nowISO(), byId: s.currentUser?.id || null, runId: uid('syn') }));
+    setOpen(false);
+  };
+  if (!mayChange) {
+    return <Chip accent="gray" icon={KeyRound}>{ROLE_LABEL[role] || ROLE_LABEL.employee}</Chip>;
+  }
+  return (
+    <span className="relative">
+      <ValuePill name="Role" label={ROLE_LABEL[role] || ROLE_LABEL.employee} icon={KeyRound} open={open} onClick={() => setOpen(v => !v)} />
+      <Menu open={open} onClose={() => setOpen(false)} width="w-72" align="right">
+        <MenuLabel>Role</MenuLabel>
+        {PERSON_ROLES.map(r => (
+          <MenuItem key={r} label={ROLE_LABEL[r]} accent={STAFF_HUE} selected={r === role}
+            onClick={() => (r === role ? setOpen(false) : write((s, o) => setRoleIn(s, person.id, r, o)))} />
+        ))}
+      </Menu>
+    </span>
+  );
+}
+
+/**
+ * A CONTACT'S COMPANY (W17.10.16) — the value is the control: a dropdown of
+ * companies, for an Administrator; anyone else reads the name (a link with the
+ * multi-company layer on). A pick is the move: one write in
+ * src/lib/identity.js `moveContactIn`, which leaves their past requests with the
+ * company they were raised under. `onMoved({ from, to })` lets the card say so.
+ */
+function OrgControl({ person, db, org, multiCompany, onMoved }) {
+  const pop = usePopup();
+  const mayChange = isAdministrator(signedInPerson(db));
+  if (!mayChange) return <OrgName org={org} multiCompany={multiCompany} />;
+  const selfId = db.settings?.selfOrgId;
+  const companies = (db.organizations || []).filter(o => o.id !== selfId).sort((x, y) => x.name.localeCompare(y.name));
+  const move = (to) => {
+    pop.close();
+    if (to.id === person.orgId) return;
+    const from = org?.name || 'no company';
+    update(s => moveContactIn(s, person.id, to.id, { now: nowISO(), byId: s.currentUser?.id || null, actId: uid('act') }));
+    const landed = (getState().contacts || []).find(c => c.id === person.id)?.orgId === to.id;
+    onMoved(landed ? { from, to: to.name } : { failed: `${person.name || 'The contact'} was not moved. Nothing changed.` });
+  };
+  return (
+    <div ref={pop.ref} className="inline-flex max-w-full">
+      <ValuePill name="Organization" label={org?.name || 'No organization'} icon={Building2} open={pop.open} onClick={pop.toggle} className="max-w-full" />
+      <FloatMenu open={pop.open} anchorRef={pop.ref} width={288}>
+        <MenuLabel>Move to another company</MenuLabel>
+        {companies.map(o => (
+          <MenuItem key={o.id} label={o.name} hint={o.plan ? `${o.plan} plan` : undefined} accent={CUSTOMER_HUE}
+            selected={o.id === person.orgId} onClick={() => move(o)} />
+        ))}
+      </FloatMenu>
+    </div>
+  );
+}
+
+/** What a move says once it has landed — on the card, under the details. */
+function MovedLine({ moved }) {
+  const { t } = useTheme();
+  if (!moved) return null;
+  if (moved.failed) return <p role="alert" className={cx('text-xs', t.text)}>{moved.failed}</p>;
+  return (
+    <p role="status" className={cx('text-xs', t.textSecondary)}>
+      {`Moved from ${moved.from} to ${moved.to}. ${contactMoveNote(moved.from)}`}
+    </p>
+  );
+}
+
 /* ---------- block 1, read ---------- */
 
-function WhoFacts({ person, db, external, org, multiCompany, children }) {
+function WhoFacts({ person, db, external, org, multiCompany, onMoved, children }) {
   const { t } = useTheme();
   const managed = (field) => managerOfField(db, person, field)?.name || null;
   const site = (db.locations || []).find(l => l.id === person.locationId) || null;
@@ -951,7 +1036,7 @@ function WhoFacts({ person, db, external, org, multiCompany, children }) {
       <Fact label="Name" managedBy={managed('name')}>{person.name || none('No name')}</Fact>
       <Fact label="Title" managedBy={managed('title')}>{person.title || none('No title on record')}</Fact>
       {external ? (
-        <Fact label="Organization"><OrgName org={org} multiCompany={multiCompany} /></Fact>
+        <Fact label="Organization"><OrgControl person={person} db={db} org={org} multiCompany={multiCompany} onMoved={onMoved} /></Fact>
       ) : (
         <Fact label="Department" managedBy={managed('department')}>{person.department || none('No department')}</Fact>
       )}
@@ -1019,7 +1104,7 @@ function PersonInput({ label, field, person, db, hue, onRefuse, display, ...rest
   );
 }
 
-function WhoFields({ person, db, external, org, hue, refused, onRefuse }) {
+function WhoFields({ person, db, external, org, hue, refused, onRefuse, onMoved }) {
   const managerLock = managerOfField(db, person, 'managerId');
   const siteLock = managerOfField(db, person, 'locationId');
   const sites = (db.locations || []).filter(l => l.type !== 'region');
@@ -1039,11 +1124,24 @@ function WhoFields({ person, db, external, org, hue, refused, onRefuse }) {
         <PersonInput label="Name" field="name" person={person} db={db} hue={hue} onRefuse={onRefuse} />
         <PersonInput label="Title" field="title" person={person} db={db} hue={hue} onRefuse={onRefuse} />
         {external ? (
-          <Field label="Organization" hint="Set when the contact is added">
-            <LockedInput label="Organization" value={org?.name || ''} />
-          </Field>
-        ) : (
+          isAdministrator(signedInPerson(db)) ? (
+            <Field label="Organization" hint="Moving them leaves their past requests where they were">
+              <OrgControl person={person} db={db} org={org} onMoved={onMoved} />
+            </Field>
+          ) : (
+            <Field label="Organization" hint="An Administrator moves a contact to another company">
+              <LockedInput label="Organization" value={org?.name || ''} />
+            </Field>
+          )
+        ) : managerOfField(db, person, 'department') ? (
           <PersonInput label="Department" field="department" person={person} db={db} hue={hue} onRefuse={onRefuse} />
+        ) : (
+          /* W17.10.12.3: picked from the managed list (Configuration › Users), as a new person's is. */
+          <Field label="Department">
+            <Select accent={hue} aria-label="Department" value={person.department || ''} placeholder="No department"
+              options={[...new Set([...listNames(db, 'department'), ...(person.department ? [person.department] : [])])]}
+              onChange={(e) => editPerson(person.id, { department: e.target.value })} />
+          </Field>
         )}
         {!external && (managerLock ? (
           <PersonInput label="Manager" field="managerId" person={person} db={db} hue={hue} onRefuse={onRefuse} />
@@ -1349,7 +1447,8 @@ function PersonDraft({ external, onClose }) {
   const sites = (db.locations || []).filter(l => l.type !== 'region');
   /* W17.2: a new person's manager is chosen from active people only. */
   const staff = offerable(db.directory || []).sort(byName);
-  const departments = uniq((db.directory || []).map(p => p.department).filter(Boolean)).sort();
+  /* The managed list (W17.10.12.3): departments in use plus any added on Configuration › Users. */
+  const departments = listNames(db, 'department');
   const problem = draftProblem(db, draft, external);
   const touched = !!(draft.name || draft.email);
   const noun = external ? 'contact' : 'person';
@@ -1689,7 +1788,7 @@ function ResultLink({ label, onClick }) {
  *   the connection          SAML (how staff sign in) and SCIM (how their records
  *                           arrive), read first, with "Edit" turning each into
  *                           its fields; the attribute mapping and who owns each
- *                           field; group → role
+ *                           field. No group → role: a directory never sets a role
  *   the log                 every sync, naming who was created, updated,
  *                           deactivated or linked — each a link to the person
  *   customers               where a customer's own directory would connect
@@ -1705,11 +1804,17 @@ function SyncMenu({ db, menu }) {
   const [filters, setFilters] = useState({});
   const [query, setQuery] = useState('');
   const [lastRunId, setLastRunId] = useState(null);
+  /* W17.10.12.3: providers can be added and removed, so there may be several. */
+  const [chosenId, setChosenId] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const [removed, setRemoved] = useState(null);     // what the last removal did, in words
 
-  const provider = (db.identityProviders || []).find(p => p.audience === 'internal') || (db.identityProviders || [])[0] || null;
+  const providers = db.identityProviders || [];
+  const provider = providers.find(p => p.id === chosenId)
+    || providers.find(p => p.audience === 'internal') || providers[0] || null;
   const plan = useMemo(() => (provider ? planSync(db, provider.id) : []), [db, provider]);
   const runs = useMemo(
-    () => (db.syncRuns || []).filter(r => !provider || r.providerId === provider.id)
+    () => (db.syncRuns || []).filter(r => !provider || r.providerId === provider.id || r.trigger === 'hand')
       .slice().sort((x, y) => String(y.at).localeCompare(String(x.at))),
     [db.syncRuns, provider],
   );
@@ -1778,8 +1883,12 @@ function SyncMenu({ db, menu }) {
         {db.identityProviders === undefined ? (
           <StaleNotice />
         ) : !provider ? (
-          <EmptyState icon={RefreshCw} title="No identity provider is connected"
-            hint="This build ships with one sample directory. “Reset demo data” in the account menu brings it back." />
+          <div className="space-y-4">
+            {removed && <Banner accent="gray" icon={Check} title={removed} />}
+            <EmptyState icon={RefreshCw} title="No identity provider is connected"
+              hint="People are entered here, or imported from a file."
+              action={<Button variant="outline" size="sm" icon={Plus} onClick={() => setAdding(true)}>Add identity provider</Button>} />
+          </div>
         ) : (
           <div className="space-y-4">
             <Banner accent="amber" icon={FlaskConical} title="A prototype of the model — nothing on this page contacts an identity provider">
@@ -1788,13 +1897,19 @@ function SyncMenu({ db, menu }) {
               writes down exactly what it did. “Reset demo data” in the account menu puts everything back.
             </Banner>
 
+            {removed && <Banner accent="gray" icon={Check} title={removed} />}
             {lastRun && <RunResult run={lastRun} />}
+
+            <ProviderRows providers={providers} chosen={provider} db={db}
+              onChoose={(id) => { setChosenId(id); setLastRunId(null); }}
+              onAdd={() => setAdding(true)} />
 
             <Waiting plan={plan} db={db} provider={provider} />
 
-            <ProviderHead provider={provider} kept={kept.length} />
-            <SamlPanel provider={provider} />
-            <ScimPanel provider={provider} db={db} kept={kept.length} />
+            <ProviderHead key={`head-${provider.id}`} provider={provider} kept={kept.length}
+              onRemoved={(words) => { setRemoved(words); setChosenId(null); setLastRunId(null); }} />
+            <SamlPanel key={`saml-${provider.id}`} provider={provider} />
+            <ScimPanel key={`scim-${provider.id}`} provider={provider} db={db} kept={kept.length} />
 
             <SyncLog runs={shownRuns} total={runs.length} narrowed={narrowed} db={db} onClear={clearFilters} />
 
@@ -1802,6 +1917,10 @@ function SyncMenu({ db, menu }) {
           </div>
         )}
       </PageBody>
+      {adding && (
+        <ProviderDraft db={db} onClose={() => setAdding(false)}
+          onCreated={(id) => { setAdding(false); setChosenId(id); setRemoved(null); setLastRunId(null); }} />
+      )}
     </>
   );
 }
@@ -1890,7 +2009,6 @@ function WaitingRow({ step, db }) {
             step.fields.title, step.fields.department,
             manager ? `reports to ${manager.name}` : null,
             step.fields.locationId ? showValue(db, 'locationId', step.fields.locationId) : null,
-            `role ${ROLE_LABEL[step.role.role]}`,
             ...customFacts(db, step.fields),
           ])}</>}
           {step.action === 'link' && <>: somebody here already has this email, so the directory takes that record over</>}
@@ -1920,20 +2038,134 @@ function WaitingRow({ step, db }) {
 
 /* ---------- the connection ---------- */
 
-function ProviderHead({ provider, kept }) {
+function ProviderHead({ provider, kept, onRemoved }) {
   const { t } = useTheme();
+  const [failed, setFailed] = useState(null);
+  const remove = () => {
+    const summary = deleteRecord('idp', provider.id);
+    const gone = !(getState().identityProviders || []).some(p => p.id === provider.id);
+    if (!gone || summary?.refused) { setFailed(summary?.refused || `${provider.name} was not removed. Try again.`); return; }
+    onRemoved(`Removed ${provider.name}. ${kept === 1 ? 'The person it synced stays' : `The ${plural(kept, 'person', 'people')} it synced stay`}, as ${kept === 1 ? 'a person' : 'people'} entered here.`);
+  };
   return (
-    <div className="flex items-center gap-2 flex-wrap pt-2">
-      <h3 className={cx('text-base font-semibold', t.text)}>{provider.name}</h3>
-      <Chip accent={provider.status === 'connected' ? 'emerald' : 'amber'} icon={Check}>
-        {provider.status === 'connected' ? 'Connected' : 'Paused'}
-      </Chip>
-      <Chip accent={STAFF_HUE} icon={User}>Staff</Chip>
-      <span className={cx('text-xs', t.textMuted)}>
-        {plural(kept, 'person', 'people')} kept by it · connected {fmtDate(provider.connectedAt)} by{' '}
-        <PersonLink id={provider.connectedById} className="text-xs" />{' '}<PersonStatusMark id={provider.connectedById} />
-      </span>
+    <div className="space-y-1 pt-2">
+      <div className="flex items-center gap-2 flex-wrap">
+        <h3 className={cx('text-base font-semibold', t.text)}>{provider.name}</h3>
+        <Chip accent={provider.status === 'connected' ? 'emerald' : 'amber'} icon={Check}>
+          {provider.status === 'connected' ? 'Connected' : 'Paused'}
+        </Chip>
+        <Chip accent={STAFF_HUE} icon={User}>Staff</Chip>
+        <span className={cx('text-xs', t.textMuted)}>
+          {plural(kept, 'person', 'people')} kept by it · connected {fmtDate(provider.connectedAt)}
+          {provider.connectedById && <> by{' '}<PersonLink id={provider.connectedById} className="text-xs" />{' '}<PersonStatusMark id={provider.connectedById} /></>}
+        </span>
+      </div>
+      {/* W17.10.12.3: removing a provider is the typed confirmation, with the count of its people. */}
+      <div className="flex items-center gap-3 min-h-9">
+        <RecordFooter
+          kind="identity provider"
+          name={provider.name}
+          cascadeNote={kept
+            ? `${plural(kept, 'person', 'people')} synced from it ${kept === 1 ? 'stays' : 'stay'}, entered here, ${kept === 1 ? 'role' : 'roles'} unchanged.`
+            : 'Nobody was synced from it.'}
+          onDelete={remove} />
+      </div>
+      {failed && <p role="alert" className={cx('text-xs', t.text)}>{failed}</p>}
     </div>
+  );
+}
+
+/** Every connected provider, when there is more than one, and the way to add another. */
+function ProviderRows({ providers, chosen, db, onChoose, onAdd }) {
+  const { t, a } = useTheme();
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-2">
+        <GroupLabel>Identity providers</GroupLabel>
+        <Divider className="flex-1" />
+        <Button variant="outline" size="sm" icon={Plus} onClick={onAdd}>Add identity provider</Button>
+      </div>
+      {providers.length > 1 && (
+        <div className="space-y-1">
+          {providers.map(p => {
+            const n = (db.directory || []).filter(x => x.idpId === p.id).length;
+            const on = p.id === chosen?.id;
+            return (
+              <button key={p.id} type="button" onClick={() => onChoose(p.id)} aria-pressed={on}
+                className={cx('w-full flex items-center gap-3 rounded-lg border px-3 py-2 text-left transition-colors',
+                  on ? cx(a(IDP_HUE).soft, a(IDP_HUE).border) : cx(t.bgCard, t.borderLight, t.bgHover))}>
+                <RefreshCw size={ICON.base} className={cx('flex-shrink-0', a(IDP_HUE).fg)} />
+                <span className={cx('text-sm font-medium flex-1 truncate', t.text)}>{p.name}</span>
+                <span className={cx('text-xs', t.textMuted)}>{joinDots([plural(n, 'person', 'people'), p.scim?.lastSyncAt ? `synced ${fmtShort(p.scim.lastSyncAt)}` : 'never synced'])}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A new identity provider — a draft: nothing is saved until Create, and Create
+ * stays disabled until the required fields are filled. It starts with the
+ * fields every directory sends (email and name, owned by the directory). Everyone
+ * it creates is a Requester; a directory never sets a role (W17.10.15).
+ */
+function ProviderDraft({ db, onClose, onCreated }) {
+  const [d, setD] = useState({ name: '', idpEntityId: '', ssoUrl: '', metadataUrl: '' });
+  const [failed, setFailed] = useState(null);
+  const set = (k) => (v) => { setD(x => ({ ...x, [k]: v })); setFailed(null); };
+  const taken = (db.identityProviders || []).some(p => p.name.trim().toLowerCase() === d.name.trim().toLowerCase());
+  const missing = [!d.name.trim() && 'Name', !d.idpEntityId.trim() && 'Entity ID', !d.ssoUrl.trim() && 'Sign-in URL'].filter(Boolean);
+  const problem = taken ? `${d.name.trim()} is already connected.`
+    : missing.length ? `Still needed: ${listOf(missing)}.` : null;
+  const touched = Object.values(d).some(v => v.trim());
+
+  const create = () => {
+    if (problem) return;
+    const id = uid('idp');
+    const base = (db.identityProviders || [])[0];
+    const host = (base?.saml?.spEntityId || 'https://relayhq.example/saml/metadata').replace(/\/saml\/metadata$/, '');
+    const record = {
+      id, name: d.name.trim(), audience: 'internal', orgId: db.settings?.selfOrgId || null,
+      status: 'connected', connectedAt: nowISO().slice(0, 10), connectedById: db.currentUser?.id || null,
+      saml: {
+        enabled: true, spEntityId: `${host}/saml/${id}/metadata`, acsUrl: `${host}/saml/${id}/acs`,
+        metadataUrl: d.metadataUrl.trim() || null, metadataReadAt: null,
+        idpEntityId: d.idpEntityId.trim(), ssoUrl: d.ssoUrl.trim(),
+        certificate: null, userIdAttribute: 'nameid', requireSso: false,
+      },
+      scim: {
+        enabled: true, baseUrl: `${host}/scim/v2`, token: null,
+        mapping: [
+          { id: uid('map'), attribute: 'userName', field: 'email', owner: 'idp' },
+          { id: uid('map'), attribute: 'displayName', field: 'name', owner: 'idp' },
+        ],
+        lastSyncAt: null,
+      },
+      notes: '',
+    };
+    update(s => ({ ...s, identityProviders: [...(s.identityProviders || []), record] }));
+    if (!(getState().identityProviders || []).some(p => p.id === id)) {
+      setFailed('The provider was not saved. Your entries are kept; try Create again.');
+      return;
+    }
+    onCreated(id);
+  };
+
+  return (
+    <DraftCard accent={IDP_HUE} icon={RefreshCw} module={MODULE} noun="identity provider"
+      title={d.name.trim() || 'New identity provider'} subtitle="Users › Identity sync"
+      problem={problem} touched={touched} failed={failed} onCreate={create} onClose={onClose}>
+      <DraftInput label="Name" value={d.name} onChange={set('name')} accent={IDP_HUE} required autoFocus placeholder="Contoso directory" />
+      <DraftInput label="Entity ID" value={d.idpEntityId} onChange={set('idpEntityId')} accent={IDP_HUE} required
+        placeholder="https://directory.example/idp" />
+      <DraftInput label="Sign-in URL" value={d.ssoUrl} onChange={set('ssoUrl')} accent={IDP_HUE} required
+        placeholder="https://directory.example/idp/sso" />
+      <DraftInput label="Metadata URL" value={d.metadataUrl} onChange={set('metadataUrl')} accent={IDP_HUE}
+        placeholder="https://directory.example/metadata.xml" />
+    </DraftCard>
   );
 }
 
@@ -2163,7 +2395,6 @@ function ScimPanel({ provider, db, kept }) {
   const scim = provider.scim || {};
   const token = scim.token || {};
   const mapping = scim.mapping || [];
-  const groups = scim.groups || [];
   const patch = (fields) => patchScim(provider.id, fields);
 
   const rotate = () => {
@@ -2183,10 +2414,6 @@ function ScimPanel({ provider, db, kept }) {
     mapping: [...(s.mapping || []), { id: uid('map'), attribute, field: customFieldRef(key), owner: 'idp' }],
   }));
   const dropMapping = (rowId) => patch(s => ({ mapping: (s.mapping || []).filter(m => m.id !== rowId) }));
-  const setGroup = (rowId, fields) => patch(s => ({ groups: (s.groups || []).map(g => (g.id === rowId ? { ...g, ...fields } : g)) }));
-  const addGroup = () => patch(s => ({ groups: [...(s.groups || []), { id: uid('grp'), group: '', role: 'agent' }] }));
-  const dropGroup = (rowId) => patch(s => ({ groups: (s.groups || []).filter(g => g.id !== rowId) }));
-  const roleOptions = PERSON_ROLES.map(r => ({ value: r, label: ROLE_LABEL[r] }));
 
   return (
     <Panel icon={RefreshCw} accent={IDP_HUE}
@@ -2294,47 +2521,14 @@ function ScimPanel({ provider, db, kept }) {
           </p>
         </div>
 
-        {/* ---- group → role ---- */}
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <GroupLabel className="flex-shrink-0">Group → role</GroupLabel>
-            <span className={cx('text-xs truncate', t.textMuted)}>the first group somebody is in decides</span>
-          </div>
-          <div className="space-y-1.5">
-            {groups.map(row => (editing ? (
-              <div key={row.id} className="flex items-center gap-2">
-                <Input accent={IDP_HUE} aria-label="Directory group" value={row.group} placeholder="group name in the directory"
-                  className="font-mono" onChange={(e) => setGroup(row.id, { group: e.target.value })} />
-                <ArrowRight size={ICON.sm} className={cx('flex-shrink-0', t.textMuted)} />
-                <div className="w-44 flex-shrink-0">
-                  <Select accent={IDP_HUE} aria-label={`Role for ${row.group || 'this group'}`} value={row.role} options={roleOptions}
-                    onChange={(e) => setGroup(row.id, { role: e.target.value })} />
-                </div>
-                <IconButton icon={Trash2} accent="red" label={`Remove ${row.group || 'this group'}`} onClick={() => dropGroup(row.id)} />
-              </div>
-            ) : (
-              <p key={row.id} className={cx('text-sm flex items-center gap-2', t.text)}>
-                <span className="font-mono text-xs">{row.group || 'unnamed group'}</span>
-                <ArrowRight size={ICON.sm} className={t.textMuted} />
-                <Chip accent="gray" icon={KeyRound}>{ROLE_LABEL[row.role] || row.role}</Chip>
-              </p>
-            )))}
-            {editing ? (
-              <div className="flex items-center gap-2 flex-wrap pt-1">
-                <Button size="xs" variant="soft" accent={IDP_HUE} icon={Plus} onClick={addGroup}>Add a group</Button>
-                <span className={cx('text-xs', t.textMuted)}>Everybody else is a</span>
-                <div className="w-44">
-                  <Select accent={IDP_HUE} aria-label="Role for everybody else" value={scim.defaultRole || 'employee'} options={roleOptions}
-                    onChange={(e) => patch({ defaultRole: e.target.value })} />
-                </div>
-              </div>
-            ) : (
-              <p className={cx('text-xs', t.textMuted)}>
-                Somebody in none of these is a {ROLE_LABEL[scim.defaultRole || 'employee']}: they raise requests and can be named as a manager.
-              </p>
-            )}
-          </div>
-        </div>
+        {/* W17.10.15: no group → role mapping and no default role. */}
+        <p className={cx('text-xs flex items-start gap-1.5', t.textMuted)}>
+          <KeyRound size={ICON.sm} className="flex-shrink-0 mt-0.5" />
+          <span>
+            Roles are never taken from the directory. Everybody a sync creates is a Requester, a sync
+            never changes anyone’s role, and only an Administrator changes a role, on the person’s card.
+          </span>
+        </p>
       </div>
     </Panel>
   );

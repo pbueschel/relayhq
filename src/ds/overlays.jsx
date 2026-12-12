@@ -63,6 +63,9 @@ export function Modal({
   /** D42: put headerAside on its own line under the subtitle, for a header
    *  whose chips would otherwise squeeze the name block. */
   headerAsideBelow = false,
+  /** W17.10.12.2: the title being edited in place. Drawn where the title is;
+   *  `title` stays the dialog's accessible name. */
+  titleEditor = null,
 }) {
   const { t, a } = useTheme();
   const c = a(accent);
@@ -102,7 +105,9 @@ export function Modal({
                     <BackGlyph /><span className="truncate">{back.label}</span>
                   </button>
                 )}
-                {title && <h2 className={cx('text-lg font-semibold truncate', t.text)}>{title}</h2>}
+                {titleEditor
+                  ? <div className="min-w-0 w-[32rem] max-w-full">{titleEditor}</div>
+                  : title && <h2 className={cx('text-lg font-semibold truncate', t.text)}>{title}</h2>}
                 {subtitle && <p className={cx('text-xs mt-0.5', t.textSecondary)}>{subtitle}</p>}
                 {headerAside && headerAsideBelow && (
                   <div className="mt-2 flex items-center gap-2 flex-wrap min-w-0">{headerAside}</div>
