@@ -837,8 +837,13 @@ function PersonRecord({ id, onClose }) {
         {editing
           ? <WhoFields person={person} db={db} external={external} org={org} hue={hue}
               refused={refused} onRefuse={setRefused} />
-          : <WhoFacts person={person} db={db} external={external} org={org} multiCompany={multiCompany} />}
-        {slot('who-they-are', { editing })}
+          : (
+            /* D19 extended: custom fields flow into the same three-column grid. */
+            <WhoFacts person={person} db={db} external={external} org={org} multiCompany={multiCompany}>
+              {slot('who-they-are', { editing, bare: true })}
+            </WhoFacts>
+          )}
+        {editing && slot('who-they-are', { editing })}
       </CardBlock>
 
       {/* ---------- 2 · IDENTITY SOURCE (was "Where this came from", D20) ---------- */}
@@ -922,7 +927,7 @@ function StatusControl({ person, provider }) {
 
 /* ---------- block 1, read ---------- */
 
-function WhoFacts({ person, db, external, org, multiCompany }) {
+function WhoFacts({ person, db, external, org, multiCompany, children }) {
   const { t } = useTheme();
   const managed = (field) => managerOfField(db, person, field)?.name || null;
   const site = (db.locations || []).find(l => l.id === person.locationId) || null;
@@ -955,6 +960,7 @@ function WhoFacts({ person, db, external, org, multiCompany }) {
       {external
         ? <Fact label="Time zone">{person.timezone || none('Not on record')}</Fact>
         : <Fact label="Job function">{jobFunction?.label || none('Not set')}</Fact>}
+      {children}
     </div>
   );
 }
