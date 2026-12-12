@@ -181,7 +181,7 @@ const ROUTES = [
   ['#/problems',    'Problems'],
   ['#/catalog',     'Sub-category'],
   ['#/library/knowledge', '31 atoms'],
-  ['#/library/knowledge?card=knowledge:kb-reset-password', 'one atom, never a copy'],
+  ['#/library/knowledge?card=knowledge:kb-reset-password', 'Add to a course'],   // was 'one atom, never a copy' (removed in D41); only the knowledge card offers this
   ['#/knowledge',   'Library'],            // the old address forwards into Library
   ['#/library/courses', 'New course'],
   ['#/library/curricula', 'New curriculum'],

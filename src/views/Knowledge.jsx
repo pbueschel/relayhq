@@ -900,7 +900,7 @@ function GuideBlock({ atom, altGaps, startEditing }) {
       label="Guide"
       className="@container"
       action={
-        <Button size="sm" variant="soft" accent="purple" icon={editing ? Check : Pencil} onClick={() => setEditing(e => !e)}>
+        <Button size="sm" variant="outline" icon={editing ? Check : Pencil} onClick={() => setEditing(e => !e)}>
           {editing ? 'Done' : 'Edit slides'}
         </Button>
       }
@@ -974,7 +974,7 @@ function SlideEditor({ atom }) {
         <GroupLabel>Slides</GroupLabel>
         <span className={cx('text-xs', t.textMuted)}>{slides.length} in reading order</span>
         <div className="flex-1" />
-        <Button size="sm" variant="soft" accent="purple" icon={Plus} onClick={addSlide}>Add slide</Button>
+        <Button size="sm" variant="outline" icon={Plus} onClick={addSlide}>Add slide</Button>
       </div>
       {slides.length === 0 ? (
         <p className={cx('text-sm', t.textMuted)}>No slides yet.</p>
@@ -1095,7 +1095,7 @@ function UsedInBlock({ atom, reuse, places, courses }) {
   return (
     <CardBlock
       label="Used in"
-      note={places === 0 ? 'Not used anywhere yet' : `${places} place${places === 1 ? '' : 's'} — one atom, never a copy`}
+      note={places === 0 ? 'Not used anywhere yet' : `${places} place${places === 1 ? '' : 's'}`}
       action={<PlaceInCourse atom={atom} courses={courses} />}
     >
       <Facts rows={[
@@ -1160,7 +1160,7 @@ function PlaceInCourse({ atom, courses }) {
 
   return (
     <div className="relative">
-      <Button size="sm" variant="soft" accent="indigo" icon={Plus} aria-expanded={open}
+      <Button size="sm" variant="outline" icon={Plus} aria-expanded={open}
         onClick={() => { if (!open && Date.now() - closedAt.current > 400) setOpen(true); }}>
         Add to a course
       </Button>
