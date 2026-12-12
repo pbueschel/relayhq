@@ -415,3 +415,19 @@ may want differently are also listed as questions in `plan.md` (E17, "Open quest
   every module page and the card of every touched record must render over the post-delete state.
   It runs inside `test/engines.js`, so CI runs it. It does not run effects or clicks; the Chrome
   gates still own those.
+
+## 2026-12-11 — crud, W17.10.12.1: choices in Assets create, edit and delete the brief left open
+
+- The unit and license fields keep the label **Contract** (the tab and the facts already say it);
+  the buttons and the agreement card say **agreement**, as the brief and the card's text do.
+- A **site** license is created without a seat count (the seed stores `null` for site licenses);
+  every other model requires at least 1.
+- Added beyond the brief's field lists: **Type** on a new agreement (lists and subtitles print it),
+  **Time zone** and **Desks** in the location's edit grid, and a unit-level **End of life**
+  (`asset.eol`) that overrides the model's; the brief listed end of life as a unit edit, and the
+  model's date is shown as the fallback.
+- **Edit details / Done is the neutral outline** on every estate card (the person card fills Done):
+  the design rule of 12-11 allows one colored action per card, and the footer's is it.
+- **Models** sits second in the Assets menu, after Hardware, because a model is a kind of hardware.
+- Cover is stored both ways today (`asset.contractId` and the agreement's `assetIds`/`licenseIds`);
+  every edit writes both in one update, and only the agreement a unit names is moved when it changes.

@@ -432,3 +432,61 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   keep a deleted id goes in BOTH `HISTORY_COLLECTIONS` lists (helper and test), with a reason in
   `docs/decisions.md`.
 - **Held/blocked:** none.
+
+## 2026-12-11 — crud, W17.10.12.1: Assets create, edit and delete, and a Models menu
+- **Changed:** `src/views/Assets.jsx`. **Create:** a primary "New …" on the Hardware, Software,
+  Locations, Contracts and Models headers opens the kind's card as a draft
+  (`?card=asset:new-unit`, `asset:new-license`, `location:new`, `contract:new`, `assetmodel:new`),
+  all five in one `DraftCard` frame: nothing is written until Create, Create stays disabled until
+  the required fields are filled, a duplicate asset tag is refused in words, and a write that does
+  not land says so and keeps the entries. A new unit's trail starts with a Received row. **Edit:**
+  "Edit details" (the neutral outline) on the unit, license, agreement, location and model cards
+  turns the facts into a three-across grid; typed values save on leaving the field, picks save on
+  pick (`ValuePill`). The agreement's "What it covers" adds through the change card's
+  `InlinePicker` and removes per row; cover is written both ways (`asset.contractId` and the
+  agreement's lists). **Delete:** `RecordFooter` on all five cards, with a line from the Step 0
+  helper's dry run; `RecordFooter` gains `refusal`, so a model a unit uses says "8 units use this
+  model" and offers nothing to type. **Models:** a new card kind `assetmodel` in
+  `src/cards/registry.js`, a Models menu entry, models in global search (`src/lib/search.js`), a
+  `record-rule` probe `assets:model`. `src/config/sections/assets.js` marks the new editable
+  fields. `addDays` is null-safe, so an agreement with no end date no longer throws. Tip of the
+  code: `2bd99fb` on `w17/crud`.
+- **Gates** (outputs in `/private/tmp/claude-501/s/096756303256/scratchpad/crud/`): on `80fdd56`
+  (the last code change in Assets): `bun test/smoke.js` exit 0, 3032 passed (`gate-smoke.txt`);
+  `bun test/engines.js` exit 0, 330 passed, including the 24-case delete table and the
+  "records as the New cards write them" render (`gate-engines.txt`); `bun run build` exit 0
+  (`gate-build.txt`); `chrome-lock render-check` exit 0, 49 routes (`gate-render.txt`);
+  `chrome-lock width-check` exit 0, 19 routes and 2 pop-ups (`gate-width.txt`);
+  `chrome-lock card-check` exit 1, 26 passed and 1 failed: `portal:request` ("My requests" is not
+  on screen). That one is **inherited**: it fails the same way on the base `f2c015b`
+  (`gate-card-base.txt`) and design/after fixed it at `07971c7`. `nav-check assets` exit 0,
+  136 of 136, the 21 new paths included (`gate-nav-assets.txt`). Also replayed, because Step 0
+  changed their delete code: automations 59/59, library 89/89, rules 83/83 (`gate-nav-others.txt`).
+  Rerun on `2bd99fb` (`gate-nav-rerun.txt`): catalog 126/126; projects 100/101, exit 1. The
+  failing path, `projects.facet.task-identity` (expects "Status:" in the task card), is
+  **inherited**: it fails the same way on the base `f2c015b` (`replay-base-task-identity.txt`).
+  The evals on the new paths were read from direct replays (`replay-crud.json`, `replay-edit.json`,
+  `replay-delete.json`): a created unit is `in_stock` with model `mdl-lat7450` and a `received`
+  first row; Create stays disabled on a duplicate tag; an added cover is stored; a removed cover
+  clears both directions; a deleted agreement leaves 0 units covered.
+- **Not verified:** the full `nav-check` (13 maps plus fixes) was not run, only the six maps
+  named above. Nothing was merged with design/after's tip or with the other agents' branches.
+  Pictures: `shots/before/` (from a build of `f2c015b`) and `shots/after/` (from this tip),
+  1100×739, both themes, taken by `shots.js` in the scratch folder; Phil has not seen them.
+- **Tests changed:** `test/nav/assets.json` gains 21 paths (`assets.create.*`, `assets.edit.*`,
+  `assets.delete.*`, `assets.view.models-list`, `assets.record.model`). `test/nav/catalog.json`
+  `servicecatalog.delete.item` now expects "Used in 2 places; they will lose it." The first row is
+  New laptop, which two proposals name, so the old expected line "Only this item is removed." was
+  false, and **the path was wrong, not the dialog**. `test/smoke.js`: the estate guard now counts 6
+  record Modals (unit, license, site, agreement, model, draft frame) and four exported cards, and
+  `received` is held to a writer like every other movement (that exemption is gone).
+  `test/record-rule.js`: probe `assets:model`. `test/deletes.js` gains `bareRecordsRender`, run
+  from `test/engines.js`.
+- **Next:** for a fresh agent on batch 2 or 3, the patterns to copy are `DraftCard`, `CommitInput`,
+  `ValueField` and `EditToggle` at the end of `src/views/Assets.jsx`, and `RecordFooter` with
+  `deleteRecord` / `deleteImpact` / `usedInLine` from `src/lib/deleteRecord.js`. Add each new delete
+  as a row in `TABLE` (`test/deletes.js`). `nav-replay` takes the Chrome lock itself, so never wrap
+  it in `chrome-lock`: it waits on itself.
+- **Held/blocked:** none. The Assets header subtitle was already cut off at 1280px before this
+  work; with the sixth menu tab it is cut sooner ("38 tracked units · 5 …"). width-check passes,
+  but Phil may want to see it.
