@@ -1275,6 +1275,33 @@ sequence stands — no E18 build item starts before his UI/UX evaluation; nothin
 
 ## Held — awaiting Phil's go-ahead
 
+- **The round-three design artifact — his round-two answers, built** (published 2026-12-11
+  22:52, private, store declared; wording and pictures read by the lead): seven items on
+  `design/after` — `P3` one-page portal, `P1` Back at the top left, `P2` cards hug their content,
+  `D32` no price or timing in list rows **in both portals**, `D39` readers start with the
+  content, `D36` a request in one line, `P4` catalog text is editable (verified in the running
+  app, nothing needed adding). `https://claude.ai/artifact/DrH8ewfZTvK4xH55GgM5Qa`, slug
+  `680f0ce2-58a0-47bb-88c8-924746751bd7`, 47 files. Collections `responses` (ids `P3`, `P1`,
+  `P2`, `D32`, `D39`, `D36`, `P4`) and `changes`. Gates on code tip `9b620ae` (wrap `f1afa96`),
+  read by the lead: smoke 3019, engines 280, build, render 49, card 26 / 0, width 19,
+  portal-addresses 76, portal map 88 of 88. **Not checked:** nobody has opened it on claude.ai;
+  the height animation (`P2`) cannot be shown in a still. **Unblocks:** his seven answers.
+- **The round-four design artifact — four proposals on four branches** (published 2026-12-11
+  22:54, private, store declared; item wording by the lead, page built by `review-page`, its
+  file check and two full-page screenshots read by the lead): thirteen items — `U1`–`U3` portal
+  picture, logo, New portal, the refused upload (`w17/portal-home`); `N1`–`N2` Configuration and
+  Administration as left-side menus, and two names to settle (`w17/admin-nav`, unfinished on
+  purpose); `A1`–`A5` Assets create / edit / delete, the delete clean-up, the Models tab, and
+  the question "tickets and people stay without a delete" (`w17/crud`); `T1`–`T3` the dark
+  theme, its two text grays, the portal wash (`w17/dark-theme`).
+  `https://claude.ai/artifact/MDJZxpuukjpMeP92PBQe8A`, slug
+  `a3ae867a-2425-4d8d-a260-ce8438d65a0b`, 89 files. Collections `responses` (those ids) and
+  `changes`. Page source only in scratch (`…/scratchpad/review-page/page4/`) and on the
+  artifact. **Not checked:** nobody has opened it on claude.ai. **Unblocks:** his answers; `A5`
+  decides whether batches two and three need a delete for tickets or people; `N1` decides
+  whether `w17/admin-nav` is finished or dropped.
+- **Neither URL is to be sent onward**, as with rounds one and two.
+
 - **The round-two design artifact — customer views** (published 2026-12-11, private; changes and
   wording by the lead, built by `design-after`, pictures and gate outputs read by the lead; page
   content read in full): eighteen changes `D27`–`D44` on `design/after` (tip `b18a5ce`) across

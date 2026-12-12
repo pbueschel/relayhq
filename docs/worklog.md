@@ -528,3 +528,35 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   reaches `main` before his round-two answers; W19.6, W19.9, W19.13 wait on Phil; E18 waits on
   his evaluation and the Azure subscription; local `main` is docs-only commits ahead of
   `origin/main`, not pushed.
+
+## 2026-12-11 (late) — lead: two agents stalled and were replaced; rounds three and four published; Assets and the dark theme read
+- **Changed:** nothing on `main` but the plan, this journal and `docs/playbooks/agent-wrap.md`
+  (a new section, "Commands that stall an agent"). On branches, all unmerged and unpushed:
+  `design/after` to `9b620ae` + wrap `f1afa96` (round three finished by a fresh agent,
+  `round3-finish`: D32 now in the customer support portal too, catalog text verified editable,
+  the three review pages' HTML kept under `docs/design/review-pages/`); `w17/dark-theme` to
+  `f7db7b3` + wrap `7baf063`; `w17/crud` to `940add0` (W17.10.12.0 and .1 wrapped) and on into
+  W17.10.12.2 with a fresh agent, `crud2`. Two private artifacts published with their stores
+  declared: round three (`680f0ce2-…`, 47 files, 7 items) and round four (`a3ae867a-…`, 89
+  files, 13 items); details in `plan.md` Held.
+- **What went wrong:** `design-after` and `dark-theme` each sat "running" for 35–50 minutes on a
+  shell call that never returned (an inline python heredoc; `mv … && rm -f … && rmdir …`). The
+  `done.txt` waiter timed out without seeing it. Found from the agents' transcripts ending on a
+  tool call; both stopped; `dark-theme` resumed by message on the same item, round three handed
+  to a fresh agent. `crud` sat idle beside a finished click-path run and needed a message. The
+  waiter now also watches transcript modified times. D32 for the customer portal had not been
+  built when the first agent stalled, although Phil asked for it — the published page has it.
+- **Gates read by the lead (raw files, exit codes):** `design/after` `9b620ae` — smoke 3019,
+  engines 280, build, render 49, card 26 / 0, width 19, portal-addresses 76, portal map 88/88.
+  `w17/dark-theme` `f7db7b3` — smoke 3019, engines 280, contrast 17/17, build, render 49, card
+  26 / 0, width 19. `w17/crud` `940add0` — smoke 3032, engines 330 (24 delete kinds), build,
+  render 49, width 19, nav assets 136/136, catalog 126/126, automations 59, library 89, rules
+  83; card-check 26 passed 1 failed and projects 100/101, both inherited from `design/after`
+  (`portal:request`, fixed at `07971c7`; `projects.facet.task-identity`, repointed by `crud2`).
+- **Not verified:** the full click-path replay on any branch; any two branches merged; either
+  new page opened on claude.ai; `w17/admin-nav` still fails 3 of 118 users paths.
+- **Next:** read `responses` and `changes` on both new slugs when Phil says he has answered.
+  When `crud2` writes `batch2 done` in `…/scratchpad/crud2/done.txt`, read its gate files and
+  pictures, then brief a fresh agent for W17.10.12.3. Then the merge in `plan.md` Held.
+- **Held/blocked:** four artifact URLs not to be sent onward; nothing merges before Phil's
+  answers; local `main` is docs-only commits ahead of `origin/main`, not pushed.
