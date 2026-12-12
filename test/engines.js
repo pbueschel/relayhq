@@ -1019,9 +1019,11 @@ const T0 = '2026-08-16T09:00:00.000Z';
 }
 
 /* ================================================================== *
- * a role set by hand (W17.10.12.2) — remembered as set by hand, left
- * alone by a later sync, written to the sync log, and given back to the
- * group mapping on request. src/lib/identity.js.
+ * a person's role (W17.10.12.2, W17.10.15) — changed only by an
+ * Administrator on the person card and written to the sync log; a
+ * directory never sets one: a sync leaves every role alone whatever
+ * groups it carries, and everybody it creates is a Requester.
+ * src/lib/identity.js.
  * ================================================================== */
 
 {
@@ -1034,47 +1036,48 @@ const T0 = '2026-08-16T09:00:00.000Z';
   ok('role: the seed has two synced agents and one requester kept by hand (the fixture this block assumes)', !!synced && !!other && !!manual);
   const opts = (n) => ({ now: `2026-08-16T10:0${n}:00`, byId: 'usr-admin', runId: `syn-test-${n}` });
 
-  ok('role: a synced agent\'s role is said to come from the mapping', ID.roleOrigin(seed, synced).label === 'From service-desk', ID.roleOrigin(seed, synced).label);
+  ok('role: the mapping helpers are gone (W17.10.15)',
+    ['roleOrigin', 'mappingRoleIn', 'roleForGroups', 'mappedRoleGuess'].every(k => !(k in ID)), Object.keys(ID).filter(k => /role/i.test(k)).join(', '));
 
   const s1 = ID.setRoleIn(seed, synced.id, 'manager', opts(1));
   const p1 = s1.directory.find(p => p.id === synced.id);
-  ok('role by hand: the role changes and is remembered as set by hand, with what the mapping gave',
-    p1.role === 'manager' && p1.roleSource === 'hand' && p1.roleSetById === 'usr-admin' && p1.roleMapped?.role === 'agent' && p1.roleMapped?.group === 'service-desk',
-    JSON.stringify({ role: p1.role, src: p1.roleSource, mapped: p1.roleMapped }));
-  ok('role by hand: every copy of the person agrees', (s1.agents.find(p => p.id === synced.id) || {}).role === 'manager');
-  ok('role by hand: the card says "Set by hand" and offers the way back', ID.roleOrigin(s1, p1).label === 'Set by hand' && ID.roleOrigin(s1, p1).back?.role === 'agent');
+  ok('role change: the role changes, with who and when, and no source or mapping is stored',
+    p1.role === 'manager' && p1.roleSetById === 'usr-admin' && p1.roleSetAt === opts(1).now
+    && !('roleSource' in p1) && !('roleMapped' in p1) && !('roleGroup' in p1),
+    JSON.stringify(p1));
+  ok('role change: every copy of the person agrees', (s1.agents.find(p => p.id === synced.id) || {}).role === 'manager');
   const run1 = s1.syncRuns.at(-1);
-  ok('role by hand: one line in the sync log, the log identity changes already write',
-    s1.syncRuns.length === seed.syncRuns.length + 1 && run1.trigger === 'hand' && run1.entries[0].personId === synced.id
-    && run1.entries[0].detail === 'Role: Agent → Manager · set by hand', JSON.stringify(run1));
-  ok('role by hand: choosing the role it already has changes nothing', ID.setRoleIn(s1, synced.id, 'manager', opts(2)) === s1);
+  ok('role change: one line in the sync log, worded without "by hand" or "mapping"',
+    s1.syncRuns.length === seed.syncRuns.length + 1 && run1.trigger === 'role' && run1.byId === 'usr-admin' && run1.entries[0].personId === synced.id
+    && run1.entries[0].detail === 'Role: Agent → Manager', JSON.stringify(run1));
+  ok('role change: choosing the role it already has changes nothing', ID.setRoleIn(s1, synced.id, 'manager', opts(2)) === s1);
 
-  /* A sync whose change carries groups: the hand-set role stays; the other person's follows the mapping. */
-  const change = (p, n) => ({ id: `idc-test-${n}`, providerId: p.idpId, kind: 'update', externalId: p.externalId, personId: p.id,
-    changedAt: '2026-08-16T10:30:00', state: 'waiting', attributes: { title: `Title ${n}` }, groups: ['relayhq-admins'] });
-  const withChanges = { ...s1, identityChanges: [...(s1.identityChanges || []).map(c => ({ ...c, state: c.state === 'waiting' ? 'applied' : c.state })), change(synced, 1), change(other, 2)] };
+  /* W17.10.15 — THE ATTACK PHIL NAMED: somebody with rights in the directory puts
+   * themselves (and a new account) in an administrators group. A sync takes the
+   * other fields and leaves every role exactly where it was. */
+  const ADMIN_GROUPS = ['relayhq-admins', 'administrators', 'Domain Admins'];
+  const upd = (p, n) => ({ id: `idc-test-${n}`, providerId: p.idpId, kind: 'update', externalId: p.externalId, personId: p.id,
+    changedAt: '2026-08-16T10:30:00', state: 'waiting', attributes: { title: `Title ${n}` }, groups: ADMIN_GROUPS });
+  const joiner = { id: 'idc-test-new', providerId: synced.idpId, kind: 'create', externalId: 'nwd-99999', personId: 'usr-test-new',
+    changedAt: '2026-08-16T10:30:00', state: 'waiting', groups: ADMIN_GROUPS,
+    attributes: { userName: 'mallory@northwind.example', displayName: 'Mallory Test', title: 'Analyst', active: true } };
+  const withChanges = { ...s1, identityChanges: [...(s1.identityChanges || []).map(c => ({ ...c, state: c.state === 'waiting' ? 'applied' : c.state })), upd(synced, 1), upd(other, 2), joiner] };
+  const plan = ID.planSync(withChanges, synced.idpId);
   const { state: s2, run } = ID.applySync(withChanges, synced.idpId, { now: '2026-08-16T10:31:00', byId: 'usr-admin', runId: 'syn-test-sync' });
   const p2 = s2.directory.find(p => p.id === synced.id);
   const o2 = s2.directory.find(p => p.id === other.id);
-  const e1 = run.entries.find(e => e.personId === synced.id) || {};
-  ok('a later sync leaves a hand-set role alone, takes the rest, and says why the role was not taken',
-    p2.role === 'manager' && p2.roleSource === 'hand' && p2.title === 'Title 1'
-    && (e1.ignored || []).some(x => x.label === 'Role' && /set by hand/.test(x.reason)), JSON.stringify(e1));
-  ok('…and remembers what the mapping now gives', p2.roleMapped?.role === 'admin' && p2.roleMapped?.group === 'relayhq-admins');
-  ok('a sync moves a role the mapping gave, and says so', o2.role === 'admin' && o2.roleGroup === 'relayhq-admins'
-    && /Role: Agent → Administrator from relayhq-admins/.test((run.entries.find(e => e.personId === other.id) || {}).detail || ''));
-
-  const s3 = ID.mappingRoleIn(s2, synced.id, opts(3));
-  const p3 = s3.directory.find(p => p.id === synced.id);
-  ok('the way back: the role is the mapping\'s again, and no longer set by hand',
-    p3.role === 'admin' && !p3.roleSource && p3.roleGroup === 'relayhq-admins' && ID.roleOrigin(s3, p3).label === 'From relayhq-admins');
-  ok('the way back: one line in the sync log', s3.syncRuns.at(-1).trigger === 'hand'
-    && /back to the .+ mapping \(relayhq-admins\)/.test(s3.syncRuns.at(-1).entries[0].detail), s3.syncRuns.at(-1).entries[0].detail);
+  const n2 = s2.directory.find(p => p.id === 'usr-test-new');
+  ok('a sync carrying an administrators group leaves a role an Administrator set alone, and takes the rest',
+    p2.role === 'manager' && p2.title === 'Title 1', JSON.stringify({ role: p2.role, title: p2.title }));
+  ok('…and leaves a role nobody changed here alone too', o2.role === 'agent' && o2.title === 'Title 2', JSON.stringify({ role: o2.role, title: o2.title }));
+  ok('a person a sync creates from an administrators group is a Requester, and is not offered work',
+    !!n2 && (n2.role || 'employee') === 'employee' && !s2.agents.some(p => p.id === n2.id) && !('roleGroup' in n2), JSON.stringify(n2));
+  const said = JSON.stringify({ plan: plan.map(s => ({ changes: s.changes, ignored: s.ignored, role: s.role })), run });
+  ok('the preview and the log say nothing about roles', !/role|Administrator|relayhq-admins/i.test(said), said.slice(0, 400));
 
   const s4 = ID.setRoleIn(seed, manual.id, 'agent', opts(4));
-  ok('a person nobody syncs: the role is set by hand, with no mapping to go back to, and they can now be assigned work',
-    s4.directory.find(p => p.id === manual.id).role === 'agent' && ID.roleOrigin(s4, s4.directory.find(p => p.id === manual.id)).back === null
-    && s4.agents.some(p => p.id === manual.id));
+  ok('a person nobody syncs: the role changes and they can now be assigned work',
+    s4.directory.find(p => p.id === manual.id).role === 'agent' && s4.agents.some(p => p.id === manual.id));
   const s5 = ID.setRoleIn(s4, manual.id, 'employee', opts(5));
   ok('…and a requester again is no longer offered work', !s5.agents.some(p => p.id === manual.id));
 
@@ -1092,10 +1095,10 @@ const T0 = '2026-08-16T09:00:00.000Z';
   const admin = seed.directory.find(p => p.role === 'admin');
   const asAdmin = cardAs(admin);
   const asAgent = cardAs(other);
-  ok('role: an administrator sees the role as a dropdown, with where it came from',
-    /aria-label="Role: Agent — change"/.test(asAdmin) && asAdmin.includes('From service-desk'));
-  ok('role: an agent sees the role as plain text, not a disabled control, with where it came from',
-    !/aria-label="Role: /.test(asAgent) && asAgent.includes('From service-desk') && asAgent.includes('>Agent<'));
+  ok('role: an administrator sees the role as a dropdown, and no group it came from',
+    /aria-label="Role: Agent — change"/.test(asAdmin) && !asAdmin.includes('From service-desk'));
+  ok('role: an agent sees the role as plain text, not a disabled control',
+    !/aria-label="Role: /.test(asAgent) && !asAgent.includes('From service-desk') && asAgent.includes('>Agent<'));
   store.initStore(seed);
 }
 
@@ -1168,7 +1171,6 @@ const T0 = '2026-08-16T09:00:00.000Z';
   const one = next.directory.find(x => x.id === synced[0].id);
   ok('idp: the directory no longer locks their fields', ID.managerOfField(next, one, 'department') === null && ID.managerOfField(next, one, 'name') === null);
   ok('idp: the sync log keeps its lines', next.syncRuns.length === seed.syncRuns.length);
-  ok('idp: a mapped role says where it came from', ID.roleOrigin(next, one).label === `Kept from ${idp.name}` || one.roleSource === 'hand', ID.roleOrigin(next, one).label);
 
   const React = (await import('react')).default;
   const { renderToString } = await import('react-dom/server');
@@ -1179,6 +1181,7 @@ const T0 = '2026-08-16T09:00:00.000Z';
   const render = (el) => { try { return renderToString(React.createElement(ThemeProvider, null, el)); } catch (e) { return `THREW ${e.message}`; } };
   const card = render(React.createElement(U.PersonCard, { id: one.id, onClose: () => {} }));
   ok('idp: the person card renders afterwards, with no directory lock', card.length > 2000 && !card.startsWith('THREW') && !card.includes(`Managed by ${idp.name}`), card.slice(0, 120));
+  ok('idp: the card says nothing about the removed directory giving the role (W17.10.15)', !card.includes(`Kept from ${idp.name}`));
   for (const sub of ['internal', 'sync']) {
     const page = render(React.createElement(U.default, { route: { section: 'users', sub, id: null, segments: ['users', sub], params: {}, href: '' } }));
     ok(`idp: Users › ${sub} renders afterwards`, page.length > 2000 && !page.startsWith('THREW'), page.slice(0, 120));

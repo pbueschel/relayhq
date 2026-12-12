@@ -132,7 +132,7 @@ TABLE.push({ kind: 'idp', collection: 'identityProviders',
       const now = next.directory.find(x => x.id === p.id);
       if (!now) { out.push(`${p.id} went with it`); continue; }
       if (now.source !== 'manual') out.push(`${p.id} is not entered here (source ${now.source})`);
-      if (now.role !== p.role || now.roleSource !== p.roleSource) out.push(`${p.id} changed role`);
+      if (now.role !== p.role) out.push(`${p.id} changed role`);
     }
     if ((next.syncRuns || []).length !== (seed.syncRuns || []).length) out.push('the sync log lost lines');
     if (next.currentUser?.idpId === rec.id) out.push('the signed-in copy still names it');

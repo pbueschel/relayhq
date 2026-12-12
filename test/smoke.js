@@ -320,6 +320,7 @@ function personMappingTargetOk(state, field, builtIns) {
   for (const who of everyone) {
     if (!PERSON_STATUSES.includes(who.status)) origin.push(`${who.id}: status ${who.status}`);
     if (!PERSON_SOURCES.includes(who.source)) origin.push(`${who.id}: source ${who.source}`);
+    if ((seed.directory || []).includes(who) && !PERSON_ROLES.includes(who.role || 'employee')) origin.push(`${who.id}: role ${who.role}, not one of the four`);
     if (!who.createdAt) origin.push(`${who.id}: no createdAt`);
     if (who.source === 'idp' && (!providerById.has(who.idpId) || !who.externalId || !who.linkedAt || !who.syncedAt)) {
       origin.push(`${who.id}: synced, with no provider, id or dates behind it`);
@@ -370,8 +371,6 @@ function personMappingTargetOk(state, field, builtIns) {
     }
     if (new Set(rows.map(m => m.field)).size !== rows.length) providerProblems.push(`${prov.id}: a field is mapped twice`);
     if (new Set(rows.map(m => m.attribute)).size !== rows.length) providerProblems.push(`${prov.id}: an attribute is mapped twice`);
-    for (const g of prov.scim?.groups || []) if (!PERSON_ROLES.includes(g.role)) providerProblems.push(`${prov.id}: ${g.group} gives the role ${g.role}`);
-    if (!PERSON_ROLES.includes(prov.scim?.defaultRole)) providerProblems.push(`${prov.id}: default role ${prov.scim?.defaultRole}`);
     if (!dirIds.has(prov.connectedById)) providerProblems.push(`${prov.id}: connected by ${prov.connectedById}`);
     /* A masked field needs the tail and the date. The token itself has no business in a seed. */
     const kept = Object.keys(prov.scim?.token || {}).sort().join();
@@ -381,7 +380,23 @@ function personMappingTargetOk(state, field, builtIns) {
     }
     if (!/^https:\/\/[a-z0-9.-]+\.example\//.test(prov.scim?.baseUrl || '')) providerProblems.push(`${prov.id}: scim.baseUrl is not on a reserved .example host`);
   }
-  ok('the identity provider maps real fields, gives real roles, and stores no token', providerProblems.length === 0, providerProblems.slice(0, 5).join(' | '));
+  ok('the identity provider maps real fields and stores no token', providerProblems.length === 0, providerProblems.slice(0, 5).join(' | '));
+
+  /* W17.10.15 — a directory never sets a role. Phil, 2026-12-12: "Role and Perm
+   * assignments stay in our platform only." Somebody with rights in the directory
+   * must not be able to make themselves an Administrator here, so no provider in
+   * the seed carries a group → role mapping, a default role, or an attribute
+   * mapped onto the role. */
+  const roleMappings = [];
+  for (const prov of seed.identityProviders || []) {
+    const scim = prov.scim || {};
+    if ('defaultRole' in scim) roleMappings.push(`${prov.id}: scim.defaultRole`);
+    if ('groups' in scim) roleMappings.push(`${prov.id}: scim.groups`);
+    for (const [k, v] of Object.entries(scim)) if (/role/i.test(k)) roleMappings.push(`${prov.id}: scim.${k}`);
+    for (const m of scim.mapping || []) if (/role/i.test(m.field || '')) roleMappings.push(`${prov.id}: ${m.attribute} is mapped onto ${m.field}`);
+    if (/"role"\s*:/.test(JSON.stringify(prov))) roleMappings.push(`${prov.id}: a "role" key somewhere in the record`);
+  }
+  ok('no identity provider carries a role mapping or a default role (W17.10.15)', roleMappings.length === 0, roleMappings.join(' | '));
 
   const waitingProblems = [];
   for (const ch of seed.identityChanges || []) {
