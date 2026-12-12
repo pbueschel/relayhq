@@ -1382,9 +1382,8 @@ Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md`
   source and cannot be edited on the card.
 - [ ] W21.7 — **Bulk import of hardware** *(his `A1` note)* — **AC:** a CSV import on Assets on
   the pattern of the people import (preview, row errors in words, nothing written until
-  confirmed), stamping each imported field with its source for W21.6. **Open:** his sentence "We
-  may need to work out an import from" stops; ask what from (an invoice, a device-management
-  tool, a vendor portal).
+  confirmed), stamping each imported field with its source for W21.6. His sentence "We may need to work out an import from" was a leftover
+  (Phil, 2026-12-12: "ignore it"): CSV is the import.
 - [ ] W21.8 — **Documents on assets and agreements** *(his `A1` note: invoices, agreements,
   contracts)* — **Design first:** where the files live in a browser-only build (the picture
   upload's size-capped approach does not stretch to PDFs), what is shown (name, type, who, when),
