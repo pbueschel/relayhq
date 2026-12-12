@@ -924,69 +924,68 @@
      "expect_dialogs": 1
     },
     {
-     "id": "users.view.role-origin",
-     "name": "The role says where it came from — the group mapping, for a synced person (W17.10.12.2)",
+     "id": "users.view.role",
+     "name": "An Administrator sees the role as a dropdown, and nothing says a directory group gave it (W17.10.15)",
      "kind": "facet",
      "start": "#/users",
-     "path": ["Emma Williams"],
-     "clicks": 1,
+     "path": ["Emma Williams", "aria:Role: Agent"],
+     "clicks": 2,
      "lands_in": "card",
-     "expect_card_text": "From service-desk",
+     "expect_card_text": "Requester",
+     "expect_absent": [
+      {
+       "within": "[role=menu]",
+       "text": "Use the mapping"
+      },
+      {
+       "within": "[role=menu]",
+       "text": "mapping"
+      }
+     ],
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "eval": "document.querySelector('[role=dialog] [aria-label^=\"Role: Agent\"]') ? 'role is a dropdown' : 'NO role dropdown'",
-     "expect_dialogs": 1
+     "eval": "(() => { const d = document.querySelector('[role=dialog]'); return { dropdown: !!d.querySelector('[aria-label^=\"Role: Agent\"]'), fromGroup: d.innerText.includes('From service-desk') }; })()",
+     "expect_dialogs": 1,
+     "notes": "REWRITTEN (W17.10.15) from users.view.role-origin, which read \"From service-desk\". The menu offers the four roles and no way back to a mapping. eval: dropdown true, fromGroup false."
     },
     {
      "id": "users.edit.role",
-     "name": "An administrator sets a role by hand; the card says so (W17.10.12.2)",
+     "name": "An Administrator changes a role on the person card; nothing says \"by hand\" (W17.10.15)",
      "kind": "action",
      "start": "#/users",
-     "path": ["Emma Williams", "aria:Role: Agent", "Manager"],
-     "clicks": 3,
+     "path": ["Emma Williams", "aria:Role: Agent", "Manager", "aria:Role: Manager"],
+     "clicks": 4,
      "lands_in": "card",
-     "expect_card_text": "Set by hand",
+     "expect_card_text": "Administrator",
+     "expect_absent": {
+      "within": "div",
+      "text": "set by hand"
+     },
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const p = (st.directory || []).find(x => x.id === 'usr-emma'); const r = (st.syncRuns || []).at(-1) || {}; return p && [p.role, p.roleSource, (p.roleMapped || {}).group, r.trigger, ((r.entries || [])[0] || {}).detail]; })()",
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const p = (st.directory || []).find(x => x.id === 'usr-emma'); const r = (st.syncRuns || []).at(-1) || {}; return p && [p.role, 'roleSource' in p, r.trigger, ((r.entries || [])[0] || {}).detail]; })()",
      "hold_ms": 120,
      "expect_dialogs": 1,
-     "notes": "MUTATES. eval: ['manager', 'hand', 'service-desk', 'hand', 'Role: Agent → Manager · set by hand']."
-    },
-    {
-     "id": "users.edit.role-back",
-     "name": "…and a hand-set role goes back to the mapping (W17.10.12.2)",
-     "kind": "action",
-     "start": "#/users",
-     "path": ["Emma Williams", "aria:Role: Agent", "Manager", "aria:Role: Manager", "Use the mapping"],
-     "clicks": 5,
-     "lands_in": "card",
-     "expect_card_text": "From service-desk",
-     "requires": [],
-     "probe": true,
-     "evidence": "src/views/Users.jsx",
-     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const p = (st.directory || []).find(x => x.id === 'usr-emma'); return p && [p.role, p.roleSource || null, (st.syncRuns || []).filter(r => r.trigger === 'hand').length]; })()",
-     "hold_ms": 120,
-     "expect_dialogs": 1,
-     "notes": "MUTATES. eval: ['agent', null, 2]."
+     "notes": "REWRITTEN (W17.10.15). MUTATES. The last click reopens the menu on the new value, which proves the pill now reads Manager. eval: ['manager', false, 'role', 'Role: Agent → Manager']."
     },
     {
      "id": "users.edit.role-logged",
-     "name": "…and the change is a line in the sync log (W17.10.12.2)",
+     "name": "…and the change is a line in the sync log (W17.10.12.2, W17.10.15)",
      "kind": "action",
      "start": "#/users",
      "path": ["Emma Williams", "aria:Role: Agent", "Manager", "Close", "Identity sync"],
      "clicks": 5,
      "lands_in": "page",
-     "expect_text": "Role: Agent → Manager · set by hand",
+     "expect_text": "Role changed",
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
+     "eval": "['Role changed', 'Role: Agent → Manager', 'set by hand'].map(x => x + ': ' + document.body.innerText.includes(x)).join(' | ')",
      "hold_ms": 120,
      "expect_dialogs": 0,
-     "notes": "MUTATES."
+     "notes": "REWRITTEN (W17.10.15): the run's trigger reads 'Role changed' and the line 'Role: Agent → Manager', with no 'set by hand'. MUTATES. eval: true | true | false."
     },
     {
      "id": "users.create.idp-draft",
@@ -1059,17 +1058,21 @@
     },
     {
      "id": "users.delete.idp-person",
-     "name": "…and a person it synced has no lock left, and their role says where it came from (W17.10.12.3)",
+     "name": "…and a person it synced has no lock left, and keeps their role (W17.10.12.3, W17.10.15)",
      "kind": "action",
      "start": "#/users/sync",
      "path": ["Delete", "aria:Type Northwind directory", "type:Northwind directory", "Delete identity provider", "Internal", "Emma Williams"],
      "clicks": 5,
      "lands_in": "card",
-     "expect_card_text": "Kept from Northwind directory",
+     "expect_card_text": "Agent",
      "hold_ms": 120,
      "requires": [],
      "probe": true,
-     "notes": "MUTATES."
+     "notes": "REWRITTEN (W17.10.15): the card no longer says where a role came from. MUTATES.",
+     "expect_absent": {
+      "within": "div",
+      "text": "Kept from Northwind directory"
+     }
     },
     {
      "id": "users.note.save",
@@ -1748,43 +1751,20 @@
      "expect_dialogs": 1
     },
     {
-     "id": "users.sync.groups.read",
-     "name": "SCIM: group → role",
+     "id": "users.sync.roles-kept-here",
+     "name": "SCIM: roles are never taken from the directory (W17.10.15)",
      "kind": "view",
      "start": "#/users",
-     "path": [
-      "Identity sync"
-     ],
+     "path": ["Identity sync"],
      "clicks": 1,
      "lands_in": "list",
-     "expect_text": "service-desk",
-     "requires": [
-      "scroll"
-     ],
+     "expect_text": "Roles are never taken from the directory",
+     "requires": ["scroll"],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "expect_dialogs": 0
-    },
-    {
-     "id": "users.sync.groups.add",
-     "name": "A group mapping can be added",
-     "kind": "action",
-     "start": "#/users",
-     "path": [
-      "Identity sync",
-      "Edit SCIM",
-      "Add a group",
-      "Done"
-     ],
-     "clicks": 4,
-     "lands_in": "list",
-     "expect_text": "unnamed group",
-     "requires": [
-      "scroll"
-     ],
-     "probe": true,
-     "evidence": "src/views/Users.jsx",
-     "expect_dialogs": 0
+     "eval": "['Group → role', 'service-desk', 'Add a group', 'Role for everybody else'].map(x => x + ': ' + document.body.innerText.includes(x)).join(' | ')",
+     "expect_dialogs": 0,
+     "notes": "REWRITTEN (W17.10.15) from users.sync.groups.read, which read the group → role list. eval: all false."
     },
     {
      "id": "users.sync.customers",
@@ -1810,16 +1790,15 @@
      "name": "Waiting: the joiner, and what a sync will make of her",
      "kind": "view",
      "start": "#/users",
-     "path": [
-      "Identity sync"
-     ],
+     "path": ["Identity sync"],
      "clicks": 1,
      "lands_in": "list",
-     "expect_text": "Will be created: Product Designer · Product · reports to Mike Chen · New York Office · role Requester",
+     "expect_text": "Will be created: Product Designer · Product · reports to Mike Chen · New York Office",
      "requires": [],
      "probe": true,
      "evidence": "src/views/Users.jsx",
-     "expect_dialogs": 0
+     "expect_dialogs": 0,
+     "notes": "W17.10.15: the preview no longer names a role."
     },
     {
      "id": "users.sync.waiting.change",
