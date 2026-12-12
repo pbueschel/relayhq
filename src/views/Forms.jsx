@@ -2112,7 +2112,7 @@ function VisitorPreview({ portal, look }) {
     <div data-relayhq-look={look.background}
       className={cx('relative overflow-hidden rounded-2xl px-6 pt-4 pb-7 text-center', box)}>
       {look.background === 'tint' && (
-        <span aria-hidden className={cx('absolute inset-0 pointer-events-none', a(look.tintHue).soft,
+        <span aria-hidden className={cx('absolute inset-0 pointer-events-none', a(look.tintHue).wash,
           '[mask-image:linear-gradient(to_bottom,rgba(0,0,0,1),rgba(0,0,0,0))]')} />
       )}
       <div className="relative">

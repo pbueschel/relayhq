@@ -2817,7 +2817,7 @@ function HeroBackdrop({ compact }) {
     return (
       <span aria-hidden data-relayhq-backdrop="tint" className="absolute inset-0 overflow-hidden pointer-events-none">
         <span
-          className={cx('absolute inset-0', a(look.tintHue).soft,
+          className={cx('absolute inset-0', a(look.tintHue).wash,
             '[mask-image:linear-gradient(to_bottom,rgba(0,0,0,1),rgba(0,0,0,0))]')}
         />
       </span>
