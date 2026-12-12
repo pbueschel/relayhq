@@ -470,3 +470,27 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   text, republish (base version `1797036398-4a34` unless he has been republished since), and
   re-read `responses` and `changes` for anything new.
 - **Held/blocked:** unchanged; W17.10.3 waits on Phil's confirmation of its shape.
+
+## 2026-12-11 (evening) — Follow-ups from Phil's answers republished; two agents running
+
+- **Changed:** nothing on `main`. `design/after` is at `be76a91`: `D14` and `D21` reverted, `D18`
+  Status column restored, `D17` extended (Service Catalog footer, the question line in each door
+  card and the supporting line are gone from the portal home), `D19` Details in three columns,
+  `D20` the chip bar's contents moved into the person card's header. Gates on that tip, read by
+  the lead: smoke 3016, engines 280, build clean, render-check 49/49, card-check 26 / 0 owed,
+  width-check 19 routes × four widths, no sleep. Page republished at version `1797037028-ccfd`
+  (26 items, ids unchanged). Phil said "go" on home page customization (W17.10.3).
+- **Running when this was written:** `design-after` is taking before/now pictures of the
+  customer-facing views for round two (W17.10.5) — marker `capture2 done` in
+  `scratchpad/design-after/done.txt`, pictures in `page2/shots/{before,now}/`. `portal-home` is
+  building W17.10.3 on `w17/portal-home` (worktree `relayhq-wt/portal-home`, branched from
+  `be76a91`) — marker in `scratchpad/portal-home/done.txt`, gates in `gate-*.txt`, pictures in
+  `shots/`. The scratchpad does not survive a reboot; the branches do.
+- **Not verified:** the click-path replay on either branch; anything `portal-home` builds.
+- **Next:** (1) read the round-two pictures and write the changes from `D27` on, then brief
+  `design-after` to build them and the second page; (2) read `portal-home`'s gate files and
+  pictures, and put its pictures on the round-two page; (3) when Phil has answered round two, one
+  integrator merges `w17/portal-home` into `design/after`, runs all seven gates including the
+  replay (about 50 minutes, lid open), and only then is anything merged to `main` and pushed.
+- **Held/blocked:** unchanged — no artifact URL is sent onward; the landing pitch is not cleared;
+  E18 waits on his evaluation and the Azure subscription; W19.6, W19.9, W19.13 wait on Phil.
