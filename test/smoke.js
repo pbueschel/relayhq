@@ -3562,6 +3562,29 @@ const notUserText = (s) => /^[a-z0-9_.,\-/@:#]*$/.test(s.text.trim())
 }
 
 /* ------------------------------------------------------------------ *
+ * GUARD — no picture comes from someone else's server (D40).
+ *
+ * Every seeded slide pointed at a third-party photo service: the guides showed
+ * stock photos that had nothing to do with their steps, and the pictures
+ * depended on a server this product does not run. Image slides now name a
+ * local placeholder drawn by scripts/gen-slide-placeholders.js. No source or
+ * seed file may name an http(s) image host again, and every slide picture the
+ * seed names must exist under public/.
+ * ------------------------------------------------------------------ */
+{
+  const IMAGE_HOST = /https?:\/\/[^\s'"`)]*(picsum\.photos|unsplash\.com|placehold|loremflickr|dummyimage|via\.placeholder|\.(?:png|jpe?g|gif|webp|avif|svg)(?:[?#'"`\s)]|$))/i;
+  const hosts = files.filter(f => IMAGE_HOST.test(f.text)).map(f => f.rel);
+  ok('no source or seed file names an http(s) image host (D40)', hosts.length === 0, hosts.join(', '));
+  const { existsSync } = await import('node:fs');
+  const slideUrls = (seed.knowledge || []).flatMap(k => (k.slides || []).filter(sl => sl.type === 'image' && sl.url).map(sl => ({ id: k.id, url: sl.url })));
+  const remote = slideUrls.filter(x => /^https?:/i.test(x.url));
+  ok(`every seeded image slide is a local picture (${slideUrls.length} slides)`, remote.length === 0, remote.slice(0, 3).map(x => `${x.id}: ${x.url}`).join(' | '));
+  const missing = slideUrls.filter(x => !/^https?:/i.test(x.url) && !existsSync(join(ROOT, 'public', x.url)));
+  ok('every seeded slide picture exists under public/ (bun scripts/gen-slide-placeholders.js)', missing.length === 0,
+    missing.slice(0, 3).map(x => `${x.id}: ${x.url}`).join(' | '));
+}
+
+/* ------------------------------------------------------------------ *
  * Report
  * ------------------------------------------------------------------ */
 

@@ -31,7 +31,9 @@
 import { KB, USR } from './ids.js';
 
 /** Portrait story frames. Deterministic per slug so a reload looks the same. */
-const shot = (slug) => `https://picsum.photos/seed/${slug}/540/960`;
+/* D40: a local placeholder drawn by scripts/gen-slide-placeholders.js — never a
+ * third-party photo service. Relative, so it resolves under the site's base. */
+const shot = (slug) => `slides/${slug}.svg`;
 
 export const KNOWLEDGE = [
   /* ================================================================== *

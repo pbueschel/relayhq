@@ -953,7 +953,7 @@ function SlideEditor({ atom }) {
     const s = {
       id: uid('sl'),
       type: 'image',
-      url: 'https://picsum.photos/seed/relay-new-slide/540/960',
+      url: 'slides/new-slide.svg',   // D40: a local placeholder, replaced by a real screenshot
       heading: 'New slide',
       caption: '',
       seconds: 5,
