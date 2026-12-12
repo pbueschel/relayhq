@@ -387,3 +387,27 @@ may want differently are also listed as questions in `plan.md` (E17, "Open quest
   that the gate came from more than one run.
 - **Worktrees:** Phil's go-ahead of 12-10 covers the six `r3b/*` worktrees, their branches and
   `r3/integrate`. `r3/spelling` is not covered — deleting it needs a force — and stays.
+
+## 2026-12-11 — dark-theme, W17.10.14: the dark theme's neutrals are VS Code's default dark, adjusted where contrast or the source said so
+
+- **The ramp is `night-100…950` in `src/index.css` `@theme`**, numbered dark→light the way Tailwind's own
+  ramps are (page = `night-950`), not the brief's example of page = 900 — so `night-950` sits where
+  `stone-950` did. Only `src/ds/tokens.js` names it; smoke guard 2 now also catches `bg|text|border-night-*`
+  in any other file. **Rejected:** naming the steps after VS Code roles — the brief asked for RelayHQ names.
+- **`textMuted` #858585 → #A6A6A6.** #858585 (VS Code's line-number grey) measures 2.99:1 on the input and
+  4.15:1 on a card. #A6A6A6 is VS Code's own `input.placeholderForeground` / `tab.inactiveForeground`, and
+  the lowest grey that clears 4.5:1 on #3C3C3C (4.53:1). Lighter by 0x21 per channel.
+- **`textSecondary` #CCCCCC → #BBBBBB.** #CCCCCC beside #D4D4D4 is eight steps apart and reads as the same
+  colour. #BBBBBB is VS Code's `sideBarTitle.foreground`, and sits between text and muted (D4 / BB / A6).
+- **#2D2D30 (`bgSubtle`, `floatBg`) is kept although it is not VS Code's.** At the commit read it appears
+  nowhere in the theme or the colour registry (it is Visual Studio's environment colour); it is kept because
+  it falls between the card (#252526) and the input (#3C3C3C) and the brief named it.
+- **`#454545` is the menu border, not `widget.border`** — `dark_vs.json` at that commit sets `widget.border`
+  #303031. #454545 is used for `borderLight`, `floatBorder`, `rule`, `trackOff`.
+- **Values the brief left open:** `textInverse` → `night-950`; `portalCard` → card fill, `night-700` border,
+  `night-850` hover (opaque, replacing white at 5%); `portalInput` → `night-600` with a `night-500` border;
+  `canvasGrid` #454545, `canvasEdge` #858585 (a line, not text); `HEAD_WASH.dark` → `bg-night-900/40`
+  (same 40% lift, on the new card colour); `portalBg` keeps its `via-purple-950/80` (a hue, not a neutral).
+- **Not changed, flagged:** the portal hero wash (`WASH` in `Portal.jsx`, 16% sheet / 30% glow) was tuned
+  for a near-black page and reads a little muddier on #1E1E1E. It is the brand gradient, not a neutral; its
+  strength is Phil's call after the pictures.

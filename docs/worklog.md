@@ -395,3 +395,51 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   sent onward; E18 waits on the UI/UX evaluation and the separate Azure subscription (not
   TrueVet's). Local `main` is two docs commits ahead of `origin/main` (`76f1f06`); they ride
   with the next push rather than spend a 50-minute replay on journal lines.
+
+## 2026-12-11 — dark-theme, W17.10.14: the dark theme's neutrals re-based on VS Code's default dark — a proposal, nothing merged
+- **Changed:** branch `w17/dark-theme` (off `design/after` at `07971c7`), code commit `f7db7b3`.
+  `src/index.css` declares a `night-100…950` ramp in a Tailwind v4 `@theme` block; `DARK` in
+  `src/ds/tokens.js` and `HEAD_WASH.dark` point at it (LIGHT, accents and `gen-accents.js` untouched —
+  the generator bakes no dark neutral). Mapping: bg #1E1E1E; bgSidebar / bgCard / modal / canvasBg
+  #252526 (opaque); bgSubtle / floatBg #2D2D30; bgInput #3C3C3C; bgHover / bgActive #2A2D2E solid;
+  border / divide / divideSoft #333333; borderLight / floatBorder / rule / trackOff #454545; ringOnBg
+  and textInverse #1E1E1E; text #D4D4D4; textSecondary #BBBBBB; textMuted #A6A6A6; overlay black 60%;
+  portalCard #252526 + #333333 border + #2A2D2E hover; portalInput #3C3C3C + #454545 border; portalBg
+  gradient on #1E1E1E (purple kept); canvasGrid #454545; canvasEdge #858585; head wash #252526 at 40%.
+  New `test/contrast.js` (in `test` and `check` scripts); smoke guard 2 now also forbids `night-*`
+  outside tokens.js.
+- **Source:** github.com/microsoft/vscode at commit `b761d86e2cfb74b72d397567fe525000887c1e76`, read
+  2026-12-11 with `gh api`. Dark+ (`dark_plus.json`) sets no workbench colours of its own — it
+  `include`s `dark_vs.json` — so every value is from **dark_vs** or the colour registry it falls back
+  on; **Dark Modern** (`dark_modern.json`) was fetched and not used. From `dark_vs.json`: #1E1E1E
+  `editor.background`, #D4D4D4 `editor.foreground`, #252526 `menu.background`, #454545
+  `menu.border`, #A6A6A6 `input.placeholderForeground`, #BBBBBB `sideBarTitle.foreground`. From the
+  registry (dark defaults): #252526 `sideBar.background` / `editorWidget.background`, #333333
+  `activityBar.background`, #2A2D2E `list.hoverBackground`, #3C3C3C `input.background`, #CCCCCC
+  `foreground`, #858585 `editorLineNumber.foreground`. **#2D2D30 is in none of them** (it is Visual
+  Studio's); kept from the brief. `widget.border` at that commit is #303031, not the published #454545.
+- **Gates (on `f7db7b3`, scratch `…/scratchpad/dark-theme/`):** smoke exit 0, 3019 passed
+  (`gate-smoke.txt`); engines exit 0, 280 (`gate-engines.txt`); contrast exit 0, 17/17
+  (`gate-contrast.txt`); build exit 0 (`build.txt`); render-check exit 0, 49 routes
+  (`gate-render.txt`); card-check exit 0, 26 passed 0 owed (`gate-card.txt`); width-check exit 0,
+  19 routes × 4 widths + 2 pop-ups (`gate-width.txt`). All Chrome runs under chrome-lock, no
+  sleep/display-off. nav-check not run (nothing clickable moved).
+- **Pictures:** `shots/before|after` (eleven gen-shots screens) and `shots/before-extra|after-extra`
+  (portal home, a Get Help topic card, Configuration), both themes, 1100×739. gen-shots' dark-darker
+  guard passed on all eleven. Read: cards read as surfaces on the page; borders visible; muted text
+  is clearly easier to read; pills sit fine. Cards inside a modal now share its fill and are carried
+  by their border alone; the portal hero wash reads slightly muddier on grey; Configuration's grey
+  "fixed" pills (#2D2D30 on #252526) are low-contrast as fills (their text is fine).
+- **Not verified:** a merge with any other W17.10 branch; nav-check; light theme (untouched, and
+  contrast.js reports light muted on bgSubtle at 4.41:1 — pre-existing, not enforced).
+  `public/shots/` was not regenerated, so the landing page's dark pictures are now stale if this merges.
+  `src/views/Landing.jsx` (held) bypasses tokens and was left: `bg-[#0a0812]` section (l.638),
+  `bg-white/10` (l.643), `border-white/10 bg-white/[0.04]` (l.675), a dark-only gradient (l.353).
+  Theme-independent literals left as they are: the image-carousel `bg-black/55` controls in Portal.jsx
+  (l.4396–4409), `ring-stone-400/30` in forms.jsx:185, `hover:border-stone-400` in primitives.jsx:313.
+- **Tests changed:** `test/contrast.js` added; `test/smoke.js` RAW_GREY gains `night` (stricter).
+  No expectation repointed.
+- **Next:** Phil reads the before/after pictures. If he takes it, merge `w17/dark-theme`, regenerate
+  `public/shots/` (`bun run build && bun scripts/chrome-lock.js bun scripts/gen-shots.js`), and decide
+  the portal hero wash strength for the lighter page.
+- **Held/blocked:** the whole item is a proposal to photograph — not merged until Phil says so.
