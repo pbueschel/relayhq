@@ -67,7 +67,29 @@ export const DELETE_KINDS = {
   jobfunction:     { collection: 'jobFunctions',      noun: 'job function', scoped: true },
   /* W17.10.12.3: the people it synced stay, as people entered here (their locks lift); roles stay as they are; the sync log keeps its lines. */
   idp:             { collection: 'identityProviders', noun: 'identity provider' },
+  /* Only when nothing belongs to it — see `companyHolds`. */
+  company:         { collection: 'organizations',     noun: 'company' },
+  /* Only while a draft — a sent, accepted or declined proposal is a record of what was offered. */
+  proposal:        { collection: 'proposals',         noun: 'proposal' },
 };
+
+/**
+ * What belongs to a company and keeps it from being deleted: [{ n, one, many }]
+ * with n > 0 only. The people, work, agreements and offers that name it, and the
+ * companies below it.
+ */
+export function companyHolds(state, id) {
+  const count = (coll) => (state[coll] || []).filter(r => r.orgId === id).length;
+  return [
+    [count('contacts'), 'contact', 'contacts'],
+    [count('tickets'), 'ticket', 'tickets'],
+    [count('contracts'), 'agreement', 'agreements'],
+    [count('proposals'), 'proposal', 'proposals'],
+    [count('projects'), 'project', 'projects'],
+    [count('assets'), 'unit or license', 'units and licenses'],
+    [(state.organizations || []).filter(o => o.parentId === id).length, 'company below it', 'companies below it'],
+  ].filter(([n]) => n > 0).map(([n, one, many]) => ({ n, one, many }));
+}
 
 /* Records that belong to another record and go when it goes. Checked to a fixed
  * point, so a project's tasks take their subtasks and their comments with them. */
@@ -78,7 +100,8 @@ const CASCADE = {
   approvals:    r => [r.targetId],
   comments:     r => [r.on?.id],
   noteVersions: r => [r.on?.id],
-  childNodes:   r => [r.nodeId, r.parentNodeId],
+  /* A company's own copies of catalog rows belong to it (W17.10.12.3). */
+  childNodes:   r => [r.nodeId, r.parentNodeId, r.orgId],
 };
 
 /* Logs: what happened stays written as it happened. Whole collections, and
@@ -124,6 +147,17 @@ export function refusal(state, kind, id) {
   const rec = findDeletable(state, kind, id);
   if (!rec) return null;
   if (CHOICE_LISTS[kind]) return deleteRefusal(state, kind, id);
+  if (kind === 'company') {
+    if (id === state.settings?.selfOrgId) return 'It is the company RelayHQ is run by.';
+    const holds = companyHolds(state, id);
+    if (holds.length) {
+      const parts = holds.map(h => `${h.n} ${h.n === 1 ? h.one : h.many}`);
+      const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+      const total = holds.reduce((n, h) => n + h.n, 0);
+      return `${list} ${total === 1 ? 'belongs' : 'belong'} to it. Move or delete ${total === 1 ? 'it' : 'them'} first.`;
+    }
+  }
+  if (kind === 'proposal' && rec.status !== 'draft') return 'Only a draft can be deleted; a sent proposal is a record of what was offered.';
   if (kind === 'queue' && rec.isDefault) return 'The default queue cannot be deleted; every unrouted ticket lands in it.';
   if (kind === 'assetmodel') {
     const n = (state.assets || []).filter(a => a.modelId === id).length;

@@ -139,6 +139,25 @@ TABLE.push({ kind: 'idp', collection: 'identityProviders',
     return out;
   } });
 
+/* W17.10.12.3: a company. One with something that belongs to it is refused; one with
+ * nothing (as "Add a company" makes it, plus a catalog copy of its own) goes, copy and all. */
+TABLE.push(
+  { kind: 'company', collection: 'organizations', label: 'company (in use)', pick: (o, s) => o.id !== s.settings.selfOrgId, refuse: true },
+  { kind: 'company', collection: 'organizations', label: 'company (the operator)', pick: (o, s) => o.id === s.settings.selfOrgId, refuse: true },
+  { kind: 'company', collection: 'organizations', label: 'company (nothing belongs to it)',
+    record: s => s.organizations.find(o => o.id === 'org-bare'),
+    prepare: (seed) => ({ ...seed,
+      organizations: [...seed.organizations, { id: 'org-bare', name: 'Bare Co', abbr: 'BC', parentId: seed.settings.selfOrgId, plan: 'Starter', seats: 5, csm: null, domain: 'bare.example', grants: null }],
+      childNodes: [...(seed.childNodes || []), { id: 'cn-bare', orgId: 'org-bare', kind: 'catalog', nodeId: null, parentNodeId: null }] }),
+    check: (seed, next) => ((next.childNodes || []).some(r => r.orgId === 'org-bare') ? ['its catalog copy stayed'] : []) },
+);
+
+/* W17.10.12.3: a proposal — a draft goes (its comments with it); a sent one is refused. */
+TABLE.push(
+  { kind: 'proposal', collection: 'proposals', label: 'proposal (draft)', pick: p => p.status === 'draft' },
+  { kind: 'proposal', collection: 'proposals', label: 'proposal (sent)', pick: p => p.status !== 'draft', refuse: true },
+);
+
 /* A word on the managed list, as the delete helper names it. */
 function wordRecord(state, kind, word) {
   return { id: word, name: word, kind };
@@ -259,7 +278,9 @@ async function loadRenderer() {
   const { runRules } = await import(SRC + 'lib/rules.js');
 
   const PAGES = ['Workspace', 'Projects', 'Changes', 'Problems', 'Catalog', 'Library',
-    'Users', 'Configuration', 'BusinessRules', 'Automations', 'Assets', 'Portal'];
+    'Users', 'Configuration', 'BusinessRules', 'Automations', 'Assets', 'Portal',
+    /* W17.10.12.3: the multi-company pages, where a company and a proposal are deleted. */
+    'Companies', 'Proposals'];
   const SECTION = { ServiceCatalog: 'servicecatalog', BusinessRules: 'rules' };
   const pages = [];
   for (const name of PAGES) {
@@ -344,7 +365,7 @@ export async function deleteTable(plan, { render = true } = {}) {
       /* A row that names its record (the lists of choices): prepared first, then picked. */
       seed = row.prepare ? row.prepare(base) : base;
       record = row.record(seed) || null;
-      refs = record ? row.refs(seed, new Set([record.id])).length : 0;
+      refs = record ? (row.refs || referencesTo)(seed, new Set([record.id])).length : 0;
     } else {
       const got = pickRecord(base, row);
       refs = got.refs;
