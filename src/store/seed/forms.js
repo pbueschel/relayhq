@@ -755,6 +755,9 @@ export const FORMS = [
     productIds: [CAT.P_STOREFRONT],
     published: true,
     slug: 'support',
+    /* W17.10.3: the one seeded portal with its own look, so the feature shows in the demo. */
+    homeBackground: 'tint',
+    brandHue: 'teal',
     fallbackSubformId: SF.NOT_LISTED,
     requireSignIn: false,
     showKnowledge: true,

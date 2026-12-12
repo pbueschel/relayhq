@@ -42,6 +42,8 @@ export const SECTIONS = {
     { id: 'strip', label: 'Where it stands', fields: [f('Status', true), f('Audience', true), f('Who can raise a request', true), f('Before the form', true), f('Owner')] },
     /* Shown here; the headline and supporting line are edited under Properties. */
     { id: 'visitor-meets', label: 'What a visitor meets', fields: [f('Headline'), f('Supporting line')] },
+    /* W17.10.3: the home page's look. Saves as it changes; read only to anyone but an Administrator or the owner. */
+    { id: 'home-page', label: 'Home page', fields: [f('Background', true), f('Brand color', true), f('Show the supporting line', true)] },
     { id: 'products-in-scope', label: 'Products in scope', fields: [f('Products', true)] },
     { id: 'forms-reachable', label: 'Request forms reachable', fields: [f('Request forms')] },
     { id: 'properties', label: 'Properties', fields: [f('Portal name', true), f('Description', true), f('Portal path', true), f('Headline', true), f('Supporting line', true), f('Portal id')] },

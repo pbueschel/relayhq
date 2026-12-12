@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import {
   Settings2, SlidersHorizontal, GripVertical, ArrowUp, ArrowDown, Plus, Pencil, Lock, Archive,
-  ArchiveRestore, Eye, Trash2,
+  ArchiveRestore, Eye, Trash2, LayoutTemplate,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON,
   Button, IconButton, Chip, Card, GroupLabel, Banner, Divider,
   Field, Input, Textarea, Select, Toggle, TileGroup,
-  Modal, SubTabs, PageBody, ModuleHeader,
+  Modal, SubTabs, PageBody, ModuleHeader, ListRow, DENSITY, entityHue,
 } from '@/ds';
 import { useStore, update, uid } from '@/store/store.js';
 import { navigate, openCard } from '@/lib/router.js';
@@ -21,6 +21,7 @@ import {
   withAddedField, withMovedPlacement, withPatchedField, withRemovedPlacement, nameProblem, keyProblem, suggestKey,
 } from '@/lib/fields.js';
 import { RETENTION_KEY } from '@/lib/renewals.js';
+import { portalLook, lookSummary } from '@/lib/portalLook.js';
 
 /**
  * Configuration — what each module's cards let people edit, and the custom fields
@@ -48,6 +49,9 @@ import { RETENTION_KEY } from '@/lib/renewals.js';
  *   - Only an Administrator changes anything. Everyone else reads the page.
  *   - The Assets entry also holds the one setting W17.11 needs: how long the
  *     record of an ended agreement is kept.
+ *   - The Portals entry (W17.10.3), after Library, is not a sidebar item: it lists
+ *     every portal with a summary of its home page's look, and a row opens that
+ *     portal's card (`?card=portalform:<id>`), where the look is changed.
  *
  * In the single-company build the Companies module is not in the sidebar, but a
  * company still carries fields (Customer tier) — the contacts on Users belong to
@@ -75,11 +79,15 @@ function useAdmin() {
   return isAdministrator(signedInPerson({ currentUser, directory }));
 }
 
-/** The menu: the sidebar's items, in its order, without this page. */
+/** The Portals entry (W17.10.3): not a sidebar item, so it is placed by hand, after Library. */
+const PORTALS_ENTRY = { id: 'portals', label: 'Portals' };
+
+/** The menu: the sidebar's items, in its order, without this page — and Portals after Library. */
 function useMenu() {
   const multiCompany = useMultiCompany();
   return useMemo(() => navGroups(multiCompany).flatMap(g => g.items)
-    .filter(item => item.id !== 'configuration' && MODULE_SECTIONS[item.id]), [multiCompany]);
+    .filter(item => item.id !== 'configuration' && MODULE_SECTIONS[item.id])
+    .flatMap(item => (item.id === 'library' ? [item, PORTALS_ENTRY] : [item])), [multiCompany]);
 }
 
 /** The card kinds a menu entry describes. */
@@ -107,6 +115,10 @@ export default function Configuration({ route }) {
   const current = menu.find(m => m.id === sub);
   const kinds = kindsFor(sub, multiCompany);
   const placed = kinds.filter(canCarry).reduce((n, k) => n + placementsOn(state, k).filter(x => !x.def.archived).length, 0);
+  const portals = state.forms || [];
+  const subtitle = sub === 'portals'
+    ? `Portals · ${plural(portals.length, 'portal')} · each one's home page look`
+    : current ? `${current.label} · ${plural(kinds.length, 'card')} · ${plural(placed, 'custom field')}` : 'Nothing to configure';
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden min-w-0">
@@ -114,7 +126,7 @@ export default function Configuration({ route }) {
         icon={Settings2}
         module={MODULE}
         title="Configuration"
-        subtitle={current ? `${current.label} · ${plural(kinds.length, 'card')} · ${plural(placed, 'custom field')}` : 'Nothing to configure'}
+        subtitle={subtitle}
         nav={
           <SubTabs inline value={sub} onChange={(v) => navigate('configuration', v)}
             /* No icons: ten entries is the longest menu row in the app, and the sidebar
@@ -130,14 +142,60 @@ export default function Configuration({ route }) {
             </Banner>
           )}
           {sub === 'assets' && <RetentionSetting admin={admin} value={state.settings?.[RETENTION_KEY] ?? null} />}
-          {kinds.map(kind => (
-            <KindBlock key={kind} kind={kind} state={state} admin={admin} onAdd={() => setAdding(kind)} />
-          ))}
-          {!kinds.length && <p className={cx('text-sm', t.textMuted)}>This module has no cards to configure.</p>}
+          {sub === 'portals' ? <PortalsList portals={portals} /> : (
+            <>
+              {kinds.map(kind => (
+                <KindBlock key={kind} kind={kind} state={state} admin={admin} onAdd={() => setAdding(kind)} />
+              ))}
+              {!kinds.length && <p className={cx('text-sm', t.textMuted)}>This module has no cards to configure.</p>}
+            </>
+          )}
         </div>
       </PageBody>
       {adding && <AddFieldDialog kind={adding} moduleId={sub} state={state} onClose={() => setAdding(null)} />}
     </div>
+  );
+}
+
+/* ==================================================================== *
+ * Portals — each portal's home page look (W17.10.3)
+ * ==================================================================== */
+
+const AUDIENCE_LABEL = { internal: 'Internal — employees', external: 'External — customers', both: 'Everyone' };
+
+function PortalsList({ portals }) {
+  const { t } = useTheme();
+  if (!portals.length) return <p className={cx('text-sm', t.textMuted)}>There are no portals yet. Add one under Library › Forms.</p>;
+  return (
+    <Card className="overflow-hidden">
+      <div className={cx('px-4 py-3 border-b flex items-center gap-2', t.border, t.bgSubtle)}>
+        <h3 className={cx('text-sm font-semibold', t.text)}>Portal home pages</h3>
+        <span className={cx('text-xs', t.textMuted)}>Open a portal to change its background, brand color and supporting line</span>
+      </div>
+      <div className={DENSITY.rowGap}>
+        {portals.map(p => <PortalLookRow key={p.id} portal={p} />)}
+      </div>
+    </Card>
+  );
+}
+
+function PortalLookRow({ portal }) {
+  const { t } = useTheme();
+  const look = portalLook(portal);
+  return (
+    <ListRow
+      accent={entityHue('form')}
+      icon={LayoutTemplate}
+      title={portal.name}
+      subtitle={`${AUDIENCE_LABEL[portal.audience] || AUDIENCE_LABEL.internal} · ${lookSummary(portal)}`}
+      meta={look.brandHue && (
+        <span className="flex items-center gap-1.5">
+          <span aria-hidden className={cx('w-3.5 h-3.5 rounded-sm flex-shrink-0', look.brandFill)} />
+          <span className={cx('text-xs', t.textMuted)}>{look.brandLabel}</span>
+        </span>
+      )}
+      onClick={() => openCard('portalform', portal.id)}
+    />
   );
 }
 

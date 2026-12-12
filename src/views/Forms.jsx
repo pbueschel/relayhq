@@ -5,6 +5,7 @@ import {
   AlertTriangle, GitBranch, Globe, Building2, Users, Layers, Type, AlignLeft,
   List, ListChecks, CheckSquare, Mail, Phone, Calendar, Hash, DollarSign,
   Paperclip, User, Server, Folder, Send, Filter, Share2, Library as LibraryIcon,
+  Image as ImageIcon, Palette, Square, Droplet,
 } from 'lucide-react';
 import {
   useTheme, cx, DENSITY, ICON, entityHue,
@@ -25,6 +26,10 @@ import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
 import { offerable } from '@/lib/people.js';
 import { CommentThread } from '@/components/CommentThread.jsx';
 import { EXIT_FORM_PURPOSE } from '@/lib/renewals.js';
+import { isAdministrator, signedInPerson } from '@/lib/roles.js';
+import {
+  portalLook, HOME_BACKGROUNDS, PORTAL_HUES, HUE_LABEL, hueFill,
+} from '@/lib/portalLook.js';
 import {
   CardStrip, CardBlock, LinkChip, LinkChipList, Facts, TilePicker, ListPicker, joinDots, shortDate,
 } from '@/components/AtomCardParts.jsx';
@@ -1878,8 +1883,9 @@ function FormProperties({ subform, onPatch }) {
 
 export function PortalFormCard({ id, onClose }) {
   const { t } = useTheme();
-  const { portal, catalog, serviceItems, subforms, directory } = useStore(s => ({
+  const { portal, catalog, serviceItems, subforms, directory, currentUser } = useStore(s => ({
     portal: (s.forms || []).find(f => f.id === id || f.slug === id) || null,
+    currentUser: s.currentUser || null,
     catalog: s.catalog || [],
     serviceItems: s.serviceItems || [],
     subforms: s.subforms || [],
@@ -1901,6 +1907,10 @@ export function PortalFormCard({ id, onClose }) {
   const scoped = (portal.productIds || []).length > 0;
   const owner = directory.find(p => p.id === portal.ownerId) || null;
   const general = portal.fallbackSubformId ? subformById.get(portal.fallbackSubformId) || null : null;
+  const look = portalLook(portal);
+  /* Who may change the home page's look: an Administrator, or the portal's owner. */
+  const me = signedInPerson({ currentUser, directory });
+  const canEditLook = isAdministrator(me) || (!!me && me.id === portal.ownerId);
 
   const patch = (p) => patchIn('forms', portal.id, { ...p, updatedAt: nowISO() });
   const toggleProduct = (pid) => patch({
@@ -1990,14 +2000,14 @@ export function PortalFormCard({ id, onClose }) {
           label="What a visitor meets"
           action={<Button size="sm" variant="soft" accent="purple" icon={Eye} onClick={previewInPortal}>Preview in portal</Button>}
         >
-          <div className={cx('rounded-2xl px-6 py-7 text-center', t.portalBg)}>
-            <p className={cx('text-xl font-semibold tracking-tight', portal.headline ? t.text : t.textMuted)}>
-              {portal.headline || 'No headline yet'}
-            </p>
-            <p className={cx('text-sm mt-1.5 max-w-xl mx-auto', t.textSecondary)}>
-              {portal.subhead || 'No supporting line yet.'}
-            </p>
-          </div>
+          <VisitorPreview portal={portal} look={look} />
+        </CardBlock>
+
+        {/* ---------- 1a · HOME PAGE — the portal's own look (W17.10.3) ---------- */}
+        <CardBlock label="Home page" note="How this portal's home page looks to a visitor">
+          {canEditLook
+            ? <HomePageControls look={look} onPatch={patch} />
+            : <HomePageFacts look={look} />}
         </CardBlock>
 
         {/* ---------- 2 · PRODUCTS IN SCOPE ---------- */}
@@ -2064,6 +2074,101 @@ export function PortalFormCard({ id, onClose }) {
         onConfirm={() => { setConfirming(false); removeFrom('forms', portal.id); onClose(); }}
       />
     </>
+  );
+}
+
+/* ==================================================================== *
+ * THE PORTAL'S HOME PAGE LOOK (W17.10.3)
+ *
+ * Three fields, resolved by `portalLook` (src/lib/portalLook.js): the hero's
+ * backdrop, the brand color, and whether the supporting line is printed. The
+ * preview above them draws what a visitor meets with those settings.
+ * ==================================================================== */
+
+const BACKGROUND_ICON = { wash: ImageIcon, plain: Square, tint: Droplet };
+
+/** A palette hue as a tile's glyph: a filled swatch, ignoring the tile's text color. */
+function makeSwatch(fill) {
+  return function Swatch() {
+    return <span aria-hidden className={cx('inline-block w-5 h-5 rounded-md flex-shrink-0', fill)} />;
+  };
+}
+const SWATCH = Object.fromEntries(PORTAL_HUES.map(h => [h, makeSwatch(hueFill(h))]));
+const DEFAULT_SWATCH = makeSwatch(hueFill(null));
+
+const BACKGROUND_OPTIONS = HOME_BACKGROUNDS.map(b => ({
+  value: b.value, label: b.label, hint: b.hint, icon: BACKGROUND_ICON[b.value],
+}));
+const NO_HUE = 'default';
+const BRAND_OPTIONS = [
+  { value: NO_HUE, label: 'Default', hint: 'Purple', icon: DEFAULT_SWATCH },
+  ...PORTAL_HUES.map(h => ({ value: h, label: HUE_LABEL[h], icon: SWATCH[h], accent: h, pillHue: h, dot: true })),
+];
+
+function VisitorPreview({ portal, look }) {
+  const { t, a } = useTheme();
+  const box = look.background === 'wash' ? t.portalBg : cx('border', t.bg, t.border);
+  return (
+    <div data-relayhq-look={look.background}
+      className={cx('relative overflow-hidden rounded-2xl px-6 pt-4 pb-7 text-center', box)}>
+      {look.background === 'tint' && (
+        <span aria-hidden className={cx('absolute inset-0 pointer-events-none', a(look.tintHue).soft,
+          '[mask-image:linear-gradient(to_bottom,rgba(0,0,0,1),rgba(0,0,0,0))]')} />
+      )}
+      <div className="relative">
+        <span className="flex items-center gap-2 text-left">
+          <span aria-hidden className={cx('w-5 h-5 rounded-md flex-shrink-0', look.brandFill)} />
+          <span className={cx('text-xs font-medium truncate', t.textSecondary)}>{portal.name}</span>
+        </span>
+        <p className={cx('mt-4 text-xl font-semibold tracking-tight', portal.headline ? t.text : t.textMuted)}>
+          {portal.headline || 'No headline yet'}
+        </p>
+        {look.showSubhead && (
+          <p className={cx('text-sm mt-1.5 max-w-xl mx-auto', t.textSecondary)}>
+            {portal.subhead || 'No supporting line yet.'}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function HomePageControls({ look, onPatch }) {
+  return (
+    <div className="flex items-center gap-2 flex-wrap">
+      <TilePicker
+        label="Background" valueName="Background" icon={ImageIcon}
+        value={look.background} onChange={(v) => onPatch({ homeBackground: v })}
+        columns={3} width="w-80" options={BACKGROUND_OPTIONS}
+      />
+      <TilePicker
+        label="Brand color" valueName="Brand color" icon={Palette}
+        value={look.brandHue || NO_HUE} onChange={(v) => onPatch({ brandHue: v === NO_HUE ? null : v })}
+        columns={3} width="w-80" options={BRAND_OPTIONS}
+      />
+      <Toggle
+        className="ml-1"
+        checked={look.showSubhead}
+        onChange={(v) => onPatch({ showSubhead: v })}
+        label="Show the supporting line under the headline"
+      />
+    </div>
+  );
+}
+
+function HomePageFacts({ look }) {
+  const { t } = useTheme();
+  return (
+    <Facts rows={[
+      { label: 'Background', value: look.backgroundLabel },
+      { label: 'Brand color', value: (
+        <span className="inline-flex items-center gap-1.5">
+          {look.brandHue && <span aria-hidden className={cx('w-3 h-3 rounded-sm flex-shrink-0', look.brandFill)} />}
+          {look.brandHue ? look.brandLabel : <span className={t.textMuted}>Default</span>}
+        </span>
+      ) },
+      { label: 'Supporting line', value: look.showSubhead ? 'Shown under the headline' : 'Hidden' },
+    ]} />
   );
 }
 

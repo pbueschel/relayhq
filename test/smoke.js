@@ -2983,6 +2983,20 @@ ok('the push-down writers never write to knowledge or subforms',
   const sectionIdsUnique = Object.values(MODULE_SECTIONS).flatMap(byKind => Object.entries(byKind))
     .filter(([, secs]) => new Set(secs.map(s => s.id)).size !== secs.length).map(([k]) => k);
   ok('section ids are unique within each card', sectionIdsUnique.length === 0, sectionIdsUnique.join(', '));
+
+  /* W17.10.3 — a portal's home page look: the three fields hold only the values
+   * src/lib/portalLook.js allows, and the card declares the section that edits them. */
+  const LOOK = await import('../src/lib/portalLook.js');
+  const backgrounds = LOOK.HOME_BACKGROUNDS.map(b => b.value);
+  const badBackground = (seed.forms || []).filter(f => f.homeBackground != null && !backgrounds.includes(f.homeBackground));
+  ok('every portal homeBackground is wash, plain or tint', badBackground.length === 0, badBackground.map(f => f.id).join(', '));
+  const badHue = (seed.forms || []).filter(f => f.brandHue != null && !LOOK.PORTAL_HUES.includes(f.brandHue));
+  ok('every portal brandHue is in the eight-hue palette', badHue.length === 0, badHue.map(f => f.id).join(', '));
+  ok('the portal palette is eight hues the accent map defines',
+    LOOK.PORTAL_HUES.length === 8 && LOOK.PORTAL_HUES.every(h => ACCENT_HUES.includes(h)));
+  const badSubhead = (seed.forms || []).filter(f => f.showSubhead != null && typeof f.showSubhead !== 'boolean');
+  ok('every portal showSubhead, when set, is true or false', badSubhead.length === 0, badSubhead.map(f => f.id).join(', '));
+  ok('the portal card declares its Home page section (home-page)', sectionsOf('portalform').some(s => s.id === 'home-page'));
   const keys = new Set(defs.map(d => d.key));
   const strayValues = ['tickets', 'changes', 'assets', 'contracts', 'tasks', 'directory', 'contacts', 'organizations']
     .flatMap(c => (seed[c] || []).filter(r => r.custom && Object.keys(r.custom).some(k => !keys.has(k))).map(r => r.id));

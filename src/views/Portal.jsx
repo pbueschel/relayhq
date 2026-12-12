@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef, createContext, useContext } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft, ArrowRight, ChevronDown, ChevronLeft, ChevronRight, BookOpen, Layers,
@@ -15,7 +15,7 @@ import {
   Eye, ListChecks, Check, RotateCcw,
 } from 'lucide-react';
 import {
-  useTheme, cx, useDismiss, ICON, DENSITY, LAYOUT, GRADIENT, FLAT, entityHue, moduleGradient,
+  useTheme, cx, useDismiss, ICON, DENSITY, LAYOUT, GRADIENT, FLAT, entityHue,
   tint, statusMeta,
   Button, IconButton, IconTile, Chip, ChipGroup, StatusPill, PriorityFlag, EntityTag,
   Avatar, EmptyState, Panel, GroupLabel, Banner,
@@ -33,6 +33,7 @@ import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
 import { resolveSlaPolicy } from '@/lib/sla.js';
 import { creditOf, readsBy } from '@/lib/reads.js';
 import { useRoute, navigate, buildHref } from '@/lib/router.js';
+import { portalLook } from '@/lib/portalLook.js';
 import { Q, USR, CON, CAT } from '@/store/seed/ids.js';
 
 /**
@@ -144,6 +145,15 @@ const WASH = {
   sheet: { light: 'opacity-[0.10]', dark: 'opacity-[0.16]' },
   glow: { light: 'opacity-20', dark: 'opacity-30' },
 };
+
+/* THE PORTAL'S OWN LOOK (W17.10.3). Which backdrop the hero draws, the brand
+ * mark's color and whether the supporting line is printed are fields on the
+ * portal record, resolved once by `portalLook` (src/lib/portalLook.js) and
+ * handed down here so the backdrop, the bar, the footer and the slideshow read
+ * the same answer. Outside a portal (the Knowledge card's slideshow) the
+ * default look applies — today's purple. */
+const PortalLookContext = createContext(portalLook(null));
+const usePortalLook = () => useContext(PortalLookContext);
 
 /* ==================================================================== *
  * Catalog helpers
@@ -1092,6 +1102,8 @@ export default function Portal({ route }) {
     () => (s.assets || []).filter(x => x.orgId === requesterOrgId),
     [s.assets, requesterOrgId],
   );
+  /* W17.10.3: this portal's own look — the backdrop, brand color and supporting line. */
+  const look = useMemo(() => portalLook(form), [form]);
 
   /* WHO THE PORTAL CAN BE READ AS: EVERYONE WHO HAS SOMETHING HERE.
    *
@@ -2166,6 +2178,7 @@ export default function Portal({ route }) {
     : null;
 
   return (
+    <PortalLookContext.Provider value={look}>
     <div className={cx('h-screen flex flex-col overflow-hidden', t.bg, t.text)}>
       <PreviewStrip
         form={form}
@@ -2511,6 +2524,7 @@ export default function Portal({ route }) {
           onClose={closeCard} returnFocusTo={scroller} />
       ))}
     </div>
+    </PortalLookContext.Provider>
   );
 }
 
@@ -2586,6 +2600,7 @@ function PortalBar({
   onHome, onTab, onToggleTheme,
 }) {
   const { t } = useTheme();
+  const look = usePortalLook();
   const Brand = brandIcon;
   return (
     <header className={cx('flex-shrink-0 border-b relative z-30', t.border, t.bgSidebar)}>
@@ -2602,7 +2617,7 @@ function PortalBar({
           className="flex items-center gap-3 min-w-0 shrink basis-auto max-w-[15rem] mr-1"
           aria-label="Back to the help center">
           <span className={cx('w-9 h-9 rounded-xl flex items-center justify-center shadow-md flex-shrink-0',
-            moduleGradient('portal', 'tile'))}>
+            look.brandFill)}>
             <Brand size={ICON.lg} className="text-white" />
           </span>
           {/* The mark alone carries the brand until there is room for the words. */}
@@ -2792,9 +2807,24 @@ function BrandPicker({ forms, form, open, onOpen, onClose, onPick }) {
  * own clipping box and the section stays open.
  */
 function HeroBackdrop({ compact }) {
-  const { dark } = useTheme();
+  const { dark, a } = useTheme();
+  const look = usePortalLook();
+  /* 'plain': no backdrop at all — the hero sits on the page color. */
+  if (look.background === 'plain') return null;
+  /* 'tint': one hue, its soft fill fading downward into the page. No glow —
+   * the glow is what makes the default wash a "moment"; a brand tint is quieter. */
+  if (look.background === 'tint') {
+    return (
+      <span aria-hidden data-relayhq-backdrop="tint" className="absolute inset-0 overflow-hidden pointer-events-none">
+        <span
+          className={cx('absolute inset-0', a(look.tintHue).soft,
+            '[mask-image:linear-gradient(to_bottom,rgba(0,0,0,1),rgba(0,0,0,0))]')}
+        />
+      </span>
+    );
+  }
   return (
-    <span aria-hidden className="absolute inset-0 overflow-hidden pointer-events-none">
+    <span aria-hidden data-relayhq-backdrop="wash" className="absolute inset-0 overflow-hidden pointer-events-none">
       <span
         className={cx('absolute inset-0', GRADIENT.brandBar,
           dark ? WASH.sheet.dark : WASH.sheet.light,
@@ -3138,6 +3168,10 @@ function PortalHero({
   const { t, dark } = useTheme();
   const services = door.scope !== 'help';
   const headline = services ? door.headline : (form.headline || form.name || door.headline);
+  /* D17 extended (2026-12-11): the supporting line is not printed unless the
+   * portal turns it on (`showSubhead`, W17.10.3). The services door never had one. */
+  const look = usePortalLook();
+  const sub = !services && look.showSubhead ? (form.subhead || form.description || null) : null;
 
   return (
     <section className="relative">
@@ -3149,9 +3183,12 @@ function PortalHero({
           {headline}
         </h1>
 
-        {/* D17 extended: the portal's subhead is not printed here — the
-            search bar's placeholder says the same. The field stays on the
-            portal record and in its editor. */}
+        {sub && (
+          <p className={cx('mt-3 text-base leading-relaxed max-w-3xl mx-auto text-pretty', t.textSecondary)}>
+            {sub}
+          </p>
+        )}
+
         <div className="mt-6 max-w-2xl mx-auto">
           <PortalSearch
             size="lg"
@@ -4491,6 +4528,7 @@ function GuideAsText({ atom }) {
  */
 export function CarouselViewer({ atom }) {
   const { t, a } = useTheme();
+  const look = usePortalLook();
   const c = a(entityHue('guide'));
   const slides = atom.slides || [];
   const [index, setIndex] = useState(0);
@@ -4632,7 +4670,7 @@ export function CarouselViewer({ atom }) {
                  keyboard-reachable and invisible. */
               className={cx('h-1.5 rounded-full transition-all',
                 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current', c.fg,
-                i === at ? cx('w-6', FLAT.brandBar) : cx('w-1.5', t.trackOff, 'hover:opacity-70'))}
+                i === at ? cx('w-6', look.brandFill) : cx('w-1.5', t.trackOff, 'hover:opacity-70'))}
             />
           ))}
         </div>
@@ -6130,12 +6168,13 @@ function PortalFooter({
   form, orgName, external, requester, hasApprovals, hasAcademy, onTab,
 }) {
   const { t } = useTheme();
+  const look = usePortalLook();
   return (
     <footer className={cx('border-t mt-4', t.border)}>
       <div className={cx(WIDE, 'py-12 grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1.2fr]')}>
         <div>
           <span className="flex items-center gap-2.5">
-            <span className={cx('w-8 h-8 rounded-lg flex-shrink-0', FLAT.brand)} />
+            <span className={cx('w-8 h-8 rounded-lg flex-shrink-0', look.brandFill)} />
             <span className={cx('text-base font-semibold', t.text)}>{orgName}</span>
           </span>
           {form.description && (
