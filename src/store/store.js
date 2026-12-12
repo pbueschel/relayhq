@@ -131,8 +131,14 @@ const STORAGE_KEY = 'relayhq.demo.v1';
  * seeded records carry `custom` values. A v5 blob has no fields to place them in.
  * 7 — round three (2026-12-05): renewals (W17.11). Licenses and models carry `supportQueueId`, a
  * renewal decision carries terms or exit answers, an ended agreement carries its audit record, and
- * the seed gained the "Ending an agreement" form and an agreement that has already ended. */
-const SCHEMA_VERSION = 7;
+ * the seed gained the "Ending an agreement" form and an agreement that has already ended.
+ * 8 — the W21.1 merge (2026-12-12): round three's slide pictures moved from picsum.photos to
+ * the app's own files (D40, 57 addresses), portals carry look fields (W17.10.3/.10), every
+ * delete cleans the ids that pointed at it and contacts can move company (W17.10.12, .16), and
+ * people lost `roleSource` / `roleMapped` / `roleGroup` and providers their role mapping
+ * (W17.10.15). A v7 blob would keep the external picture addresses and the removed role fields,
+ * so it is dropped and the new seed loads. */
+export const SCHEMA_VERSION = 8;
 
 let persistTimer = null;
 let persistEnabled = true;

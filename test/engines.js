@@ -1281,6 +1281,36 @@ const T0 = '2026-08-16T09:00:00.000Z';
     eWhy === '1 enrollment belongs to it. Enrollments stay with the company they were raised under, so it is kept.', eWhy);
 }
 
+/* ================================================================== *
+ * Saved demo data from before the W21.1 merge (D40). A browser that saved
+ * at schema 7 holds picsum.photos slide addresses and the role-mapping
+ * fields W17.10.15 removed; loadPersisted must refuse that blob so
+ * main.jsx falls back to the new seed. A blob at the current version loads.
+ * ================================================================== */
+{
+  const { loadPersisted, SCHEMA_VERSION } = await import('../src/store/store.js');
+  const held = {};
+  const prior = globalThis.localStorage;
+  globalThis.localStorage = {
+    getItem: k => (k in held ? held[k] : null),
+    setItem: (k, v) => { held[k] = String(v); },
+    removeItem: k => { delete held[k]; },
+  };
+  try {
+    const old = { people: [{ id: 'p1', roleSource: 'mapped', roleMapped: 'agent' }],
+      knowledge: [{ id: 'k1', slides: [{ image: 'https://picsum.photos/seed/x/800/450' }] }] };
+    held['relayhq.demo.v1'] = JSON.stringify({ v: 7, state: old });
+    ok('schema: the version moved past 7 at the W21.1 merge', SCHEMA_VERSION >= 8, SCHEMA_VERSION);
+    ok('schema: a blob saved at v7 (picsum slides, mapped roles) is refused, so the new seed loads',
+      loadPersisted() === null);
+    held['relayhq.demo.v1'] = JSON.stringify({ v: SCHEMA_VERSION, state: { marker: 1 } });
+    const now = loadPersisted();
+    ok('schema: a blob saved at the current version still loads', now && now.marker === 1, now);
+  } finally {
+    globalThis.localStorage = prior;
+  }
+}
+
 /* ================================================================== */
 
 if (failures.length) {
