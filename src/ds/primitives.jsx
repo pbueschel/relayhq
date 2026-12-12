@@ -369,16 +369,17 @@ export function ListRow({
       onKeyDown={onClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(e); } } : undefined}
       /* D3: a row is a row, not a box. No border of its own, no rounding, and
        * no gap from the list's rowGap (`my-0!` beats the container's space-y);
-       * one hairline under each row instead. The kind rail stays. */
+       * one hairline under each row instead. The kind rail stays — and on an
+       * alert row (D7: overdue) the rail turns red instead of a red box. */
       className={cx(
         'group flex items-center gap-3 border-b last:border-b-0 my-0! transition-colors', DENSITY.rowPad,
-        alert ? 'border-red-400' : t.borderLight,
+        t.borderLight,
         selected ? c.soft : t.bgHover,
         onClick && 'cursor-pointer',
         className,
       )}
     >
-      <span className={cx('w-1 self-stretch min-h-8 rounded-full flex-shrink-0', c.rail)} />
+      <span className={cx('w-1 self-stretch min-h-8 rounded-full flex-shrink-0', alert ? a('red').dot : c.rail)} />
       {Icon && <Icon size={ICON.base} className={cx(c.fg, 'flex-shrink-0')} />}
       <div className="flex-1 min-w-0">
         <p className={cx('text-sm font-medium truncate', t.text)}>{title}</p>
