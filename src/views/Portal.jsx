@@ -133,7 +133,10 @@ const PROSE = 'max-w-[70ch]';
  * looser rhythm than DENSITY.rowGap, which paces an agent's dense record list;
  * this is an end user picking ONE thing from a short list, and the extra air is
  * what stops it reading as a table. The row's own padding is DENSITY.cardPad. */
-const OPTION_STACK = 'space-y-3';
+/* D27: portal lists are rows, not boxes — one list, a hairline between rows.
+ * Each row carries PORTAL_ROW; `my-0!` overrides any space-y of the container. */
+const OPTION_STACK = '';
+const PORTAL_ROW = 'border-b last:border-b-0 my-0! transition-colors';
 /* The reading column the home page's option list shares with the search box. */
 const OPTION_COL = 'max-w-2xl mx-auto';
 
@@ -3045,8 +3048,7 @@ function ApprovalRow({ approval, verdict, onOpen }) {
   return (
     <button
       onClick={onOpen}
-      className={cx('group w-full text-left rounded-xl border flex items-center gap-3 shadow-sm transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-lg',
-        DENSITY.rowPad, t.portalCard)}
+      className={cx('group w-full text-left flex items-center gap-3', PORTAL_ROW, DENSITY.rowPad, t.borderLight, t.bgHover)}
     >
       <IconTile icon={Stamp} accent={verdict ? 'slate' : hue} size="sm" />
       <span className="min-w-0 flex-1">
@@ -3510,9 +3512,8 @@ function OptionRow({ icon: Glyph, hue = 'gray', name, secondary, meta, trailing,
   return (
     <button
       onClick={onClick}
-      className={cx('group w-full flex items-center gap-4 rounded-2xl border text-left shadow-sm',
-        'transition-all duration-200 hover:shadow-lg', DENSITY.cardPad, t.portalCard,
-        emphasise && c.borderStrong)}
+      className={cx('group w-full flex items-center gap-4 text-left px-2 py-3', PORTAL_ROW, t.borderLight,
+        emphasise ? c.soft : t.bgHover)}
     >
       <span className={cx('p-3 rounded-xl flex-shrink-0', c.softStrong)}>
         <Glyph size={ICON.lg} className={c.fg} />
@@ -4297,7 +4298,7 @@ function LeafServiceItem({ item, categoryName, atoms, subform, queue, policy, on
           {/* It looked like a row and was not one: the form opened only from the
               footer. A thing drawn as a control is a control. */}
           <button onClick={() => onIntake(subform.id)}
-            className={cx('group w-full text-left rounded-xl border flex items-center gap-3', DENSITY.rowPad, t.portalCard)}>
+            className={cx('group w-full text-left flex items-center gap-3', PORTAL_ROW, DENSITY.rowPad, t.borderLight, t.bgHover)}>
             <IconTile icon={FileQuestion} accent={entityHue('subform')} size="sm" />
             <span className={cx('text-xs flex-1 min-w-0', t.textSecondary)}>
               {plural(fields, 'question', 'questions')}
@@ -4377,12 +4378,11 @@ function LeafReading({ atom }) {
 function ArticleBody({ atom }) {
   const { t } = useTheme();
   return (
-    <div className={cx('rounded-2xl border p-5 sm:p-7', t.portalCard)}>
-      <article
-        className={cx('rhq-prose text-[15px] leading-7 space-y-4', PROSE, t.text)}
-        dangerouslySetInnerHTML={{ __html: atom.body || '<p>This article has no body yet.</p>' }}
-      />
-    </div>
+    /* D27: the body sits in the card, not in a second box inside it. */
+    <article
+      className={cx('rhq-prose text-[15px] leading-7 space-y-4', PROSE, t.text)}
+      dangerouslySetInnerHTML={{ __html: atom.body || '<p>This article has no body yet.</p>' }}
+    />
   );
 }
 
@@ -4709,7 +4709,8 @@ function LeafIntake({
         </Banner>
       )}
 
-      <div className={cx('rounded-2xl border p-5 space-y-5 shadow-sm', t.portalCard)}>
+      {/* D27: the fields sit in the card, not in a second box inside it. */}
+      <div className="space-y-5">
         {shown.map(f => (
           <IntakeField
             key={f.id}
@@ -5034,8 +5035,7 @@ function RequestRow({ ticket, queue, muted, blocked, clock, onOpen }) {
   return (
     <button
       onClick={onOpen}
-      className={cx('group w-full text-left rounded-xl border flex items-center gap-3 shadow-sm transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-lg',
-        DENSITY.rowPad, t.portalCard)}
+      className={cx('group w-full text-left flex items-center gap-3', PORTAL_ROW, DENSITY.rowPad, t.borderLight, t.bgHover)}
     >
       <IconTile icon={ticket.serviceItemId ? ShoppingCart : Inbox} accent={hue} size="sm" />
       <span className="min-w-0 flex-1">
