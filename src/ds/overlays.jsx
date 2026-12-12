@@ -57,6 +57,9 @@ export function Modal({
   bodyClassName,
   className,
   record = false,
+  /** What sits in the header on the right, before the close button — a card's
+   *  standing (avatar, kind, role) when it has no band of its own (D20). */
+  headerAside,
 }) {
   const { t, a } = useTheme();
   const c = a(accent);
@@ -100,11 +103,16 @@ export function Modal({
                 {subtitle && <p className={cx('text-xs mt-0.5', t.textSecondary)}>{subtitle}</p>}
               </div>
             </div>
-            {onClose && (
-              <button onClick={onClose} aria-label="Close"
-                className={cx('p-2 rounded-full flex-shrink-0', t.bgHover, t.textSecondary)}>
-                <XGlyph />
-              </button>
+            {(headerAside || onClose) && (
+              <div className="flex items-center gap-2 flex-shrink-0 min-w-0 self-center">
+                {headerAside && <div className="flex items-center justify-end gap-2 flex-wrap min-w-0">{headerAside}</div>}
+                {onClose && (
+                  <button onClick={onClose} aria-label="Close"
+                    className={cx('p-2 rounded-full flex-shrink-0', t.bgHover, t.textSecondary)}>
+                    <XGlyph />
+                  </button>
+                )}
+              </div>
             )}
           </header>
         )}

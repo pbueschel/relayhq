@@ -801,21 +801,30 @@ function PersonRecord({ id, onClose }) {
       footer={
         <CardFooter onClose={onClose} note={<FooterNote person={person} />} />
       }
+      headerAside={
+        <>
+          <Avatar name={person.name} size="lg" />
+          {external
+            ? <Chip accent={CUSTOMER_HUE} icon={Building2}>Customer</Chip>
+            : <Chip accent={STAFF_HUE} icon={User}>Staff</Chip>}
+          <StatusControl person={person} provider={managerOfField(db, person, 'status')} />
+          {/* D19: no "Synced · <directory>" chip; Identity source below says it. */}
+          {sourceOf(person) !== 'idp' && <SourceChip person={person} db={db} long />}
+          {!external && <Chip accent="gray" icon={KeyRound}>{ROLE_LABEL[person.role] || ROLE_LABEL.employee}</Chip>}
+          {external && person.vip && <Chip accent="amber" icon={Star}>VIP</Chip>}
+          {person.id === db.currentUser?.id && <Chip accent="blue" icon={UserCheck}>This is you</Chip>}
+        </>
+      }
     >
-      {/* ---------- WHERE THEY STAND ---------- */}
-      <CardStrip>
-        <Avatar name={person.name} size="lg" />
-        {external
-          ? <Chip accent={CUSTOMER_HUE} icon={Building2}>Customer</Chip>
-          : <Chip accent={STAFF_HUE} icon={User}>Staff</Chip>}
-        <StatusControl person={person} provider={managerOfField(db, person, 'status')} />
-        {/* D19: no "Synced · <directory>" chip; Identity source below says it. */}
-        {sourceOf(person) !== 'idp' && <SourceChip person={person} db={db} long />}
-        {!external && <Chip accent="gray" icon={KeyRound}>{ROLE_LABEL[person.role] || ROLE_LABEL.employee}</Chip>}
-        {external && person.vip && <Chip accent="amber" icon={Star}>VIP</Chip>}
-        {person.id === db.currentUser?.id && <Chip accent="blue" icon={UserCheck}>This is you</Chip>}
+      {/* ---------- WHERE THEY STAND ----------
+          D20 changed: no gray band of its own — the avatar, kind, status (when
+          it is not Active, or when it is kept here and so a picker), source
+          when not synced, role and VIP sit in the header beside the name. A
+          custom field placed in this section still gets a band, only when
+          there is one to show. */}
+      <div className={cx('px-5 py-2.5 border-b flex items-center gap-2 flex-wrap empty:hidden', t.border, t.bgSubtle)}>
         {slot('strip', { bare: true })}
-      </CardStrip>
+      </div>
 
       {still && still.total > 0 && (
         <div className={cx('px-5 pt-4')}>
