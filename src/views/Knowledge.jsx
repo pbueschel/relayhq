@@ -743,26 +743,21 @@ export function KnowledgeCard({ id, onClose }) {
         <CardStrip>
           {/* One row: an atom has two states and three things that change them,
               and every line spent here is a line of the article pushed down. */}
+          {/* D25: the value is the control. Status and audience are each shown
+              once, as a dropdown showing the current value; the owner stays a
+              name that opens their card, with Change owner beside it. */}
           <div className="flex items-center gap-2 flex-wrap">
-            <StatusPill status={atom.status} />
-            <Chip accent={au.hue} icon={au.icon} title={au.hint}>{au.label}</Chip>
-            {/* Each pill names what it CHANGES; the value is beside it. */}
             <TilePicker
-              label="Status" pillLabel="Change status" icon={Target}
+              label="Status" valueName="Status" icon={Target}
               value={atom.status} onChange={(v) => touch(atom.id, { status: v })}
-              columns={3} accent={f.hue} options={STATUSES}
+              columns={3} accent={f.hue}
+              options={STATUSES.map(o => ({ ...o, dot: true, pillHue: o.accent }))}
             />
             <TilePicker
-              label="Audience" pillLabel="Change audience" icon={Users}
+              label="Audience" valueName="Audience" icon={Users}
               value={atom.audience || 'internal'} onChange={(v) => touch(atom.id, { audience: v })}
               columns={3} accent={f.hue} width="w-80"
-              options={Object.entries(AUDIENCES).map(([value, m]) => ({ value, label: m.label, icon: m.icon, accent: m.hue }))}
-            />
-            <ListPicker
-              label="Owner" pillLabel={owner ? 'Change owner' : 'Set an owner'} icon={User}
-              value={atom.ownerId || null} onChange={(v) => touch(atom.id, { ownerId: v })}
-              accent={f.hue} none={{ label: 'Unassigned', hint: 'Nobody answers for this atom' }}
-              options={offerable(directory, [atom.ownerId]).map(p => ({ value: p.id, label: p.name, hint: joinDots([p.title, p.department]) }))}
+              options={Object.entries(AUDIENCES).map(([value, m]) => ({ value, label: m.label, icon: m.icon, accent: m.hue, pillHue: m.hue }))}
             />
             <span className="ml-auto flex items-center gap-1.5">
               <span className={cx('text-xs', t.textMuted)}>Owner</span>
@@ -770,6 +765,12 @@ export function KnowledgeCard({ id, onClose }) {
                 /* A person is a record: the name opens their card (round two, 2026-11-28). */
                 ? <><Avatar name={owner.name} size="md" /><PersonLink id={owner.id} className="text-xs" /><PersonStatusMark person={owner} /></>
                 : <Chip accent="amber">Unassigned</Chip>}
+              <ListPicker
+                label="Owner" pillLabel={owner ? 'Change owner' : 'Set an owner'} icon={User}
+                value={atom.ownerId || null} onChange={(v) => touch(atom.id, { ownerId: v })}
+                accent={f.hue} none={{ label: 'Unassigned', hint: 'Nobody answers for this atom' }} align="right"
+                options={offerable(directory, [atom.ownerId]).map(p => ({ value: p.id, label: p.name, hint: joinDots([p.title, p.department]) }))}
+              />
             </span>
           </div>
         </CardStrip>

@@ -270,7 +270,7 @@
      "start": "#/library/knowledge",
      "path": [
       "Return Northwind equipment",
-      "Change status",
+      "aria:Status:",
       "Archived"
      ],
      "clicks": 3,
@@ -286,7 +286,7 @@
      "start": "#/library/knowledge",
      "path": [
       "Reset your Northwind password",
-      "Change audience",
+      "aria:Audience:",
       "Internal"
      ],
      "clicks": 3,

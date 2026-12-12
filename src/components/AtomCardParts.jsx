@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
   useTheme, cx, ICON,
-  GroupLabel, Divider, Menu, MenuLabel, MenuItem, TileGroup, FilterPill,
+  GroupLabel, Divider, Menu, MenuLabel, MenuItem, TileGroup, FilterPill, ValuePill,
 } from '@/ds';
 
 /**
@@ -130,6 +130,19 @@ function usePillMenu() {
   };
 }
 
+/** The closed pill both pickers share: a ValuePill when the value is the control. */
+function PickerPill({ icon, label, pillLabel, current, valueName, emptyLabel, open, onClick }) {
+  if (valueName && current) {
+    return <ValuePill name={valueName} label={current.label} icon={current.icon || icon} dot={current.dot}
+      hue={current.pillHue} open={open} onClick={onClick} />;
+  }
+  return (
+    <FilterPill icon={icon}
+      label={pillLabel || (valueName ? emptyLabel || label : current?.label || label)}
+      active={!pillLabel && !valueName && !!current} open={open} onClick={onClick} />
+  );
+}
+
 /**
  * The ticket card's tile picker: a pill that names what it CHANGES, and a small
  * grid of tiles under it. The value itself is already printed, in colour, on
@@ -137,13 +150,19 @@ function usePillMenu() {
  *
  * D4: a pill with a `pillLabel` is a card's secondary action, so it stays the
  * neutral outline; colour is kept for the card's one primary action.
+ *
+ * D24/D25: THE VALUE IS THE CONTROL. With `valueName` the closed pill is a
+ * ValuePill showing the current value in its own colour ("Status: Published —
+ * change"), and the card prints no separate chip for it; an empty value shows
+ * `emptyLabel`. An option's `pillHue` colours the pill (`dot` draws a dot in
+ * place of its icon).
  */
-export function TilePicker({ label, pillLabel, icon, value, options, onChange, columns = 3, accent = 'purple', width = 'w-72', align }) {
+export function TilePicker({ label, pillLabel, icon, value, options, onChange, columns = 3, accent = 'purple', width = 'w-72', align, valueName, emptyLabel }) {
   const m = usePillMenu();
   const current = options.find(o => o.value === value);
   return (
     <div className="relative">
-      <FilterPill icon={icon} label={pillLabel || current?.label || label} active={!pillLabel && !!current} open={m.open} onClick={m.toggle} />
+      <PickerPill icon={icon} label={label} pillLabel={pillLabel} current={current} valueName={valueName} emptyLabel={emptyLabel} open={m.open} onClick={m.toggle} />
       <Menu open={m.open} onClose={m.close} width={width} align={align}>
         <MenuLabel>{label}</MenuLabel>
         <div className="p-2">
@@ -158,12 +177,12 @@ export function TilePicker({ label, pillLabel, icon, value, options, onChange, c
  * The ticket card's people picker, for any list too long for tiles: queues,
  * approval policies, owners. `none` adds the row that clears the value.
  */
-export function ListPicker({ label, pillLabel, icon, value, options, onChange, none, accent = 'purple', width = 'w-72', align }) {
+export function ListPicker({ label, pillLabel, icon, value, options, onChange, none, accent = 'purple', width = 'w-72', align, valueName, emptyLabel }) {
   const m = usePillMenu();
   const current = options.find(o => o.value === value);
   return (
     <div className="relative">
-      <FilterPill icon={icon} label={pillLabel || current?.label || label} active={!pillLabel && !!current} open={m.open} onClick={m.toggle} />
+      <PickerPill icon={icon} label={label} pillLabel={pillLabel} current={current} valueName={valueName} emptyLabel={emptyLabel} open={m.open} onClick={m.toggle} />
       <Menu open={m.open} onClose={m.close} width={width} align={align}>
         <MenuLabel>{label}</MenuLabel>
         {/* The list scrolls, not the menu: the menu clips its own corners. */}
