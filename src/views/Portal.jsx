@@ -4155,6 +4155,8 @@ function LeafAtomRow({ atom, onOpen }) {
       name={atom.title}
       secondary={atom.summary}
       meta={<>
+        {/* D31: the kind is a plain word on the meta line, not an uppercase tag. */}
+        <span className={cx('font-medium', c.fg)}>{guide ? 'Guide' : 'Article'}</span>
         {guide && slides > 0 && <OptionFact icon={LayoutGrid}>{plural(slides, 'screen', 'screens')}</OptionFact>}
         {atom.minutes ? <OptionFact icon={Clock}>{atom.minutes} min read</OptionFact> : null}
         {atom.helpfulYes ? (
@@ -4163,7 +4165,6 @@ function LeafAtomRow({ atom, onOpen }) {
           </OptionFact>
         ) : null}
       </>}
-      trailing={<EntityTag kind={guide ? 'guide' : 'article'} />}
       onClick={onOpen}
     />
   );
@@ -4337,15 +4338,14 @@ function LeafReading({ atom }) {
     <div className="space-y-5">
       <div>
         <p className={cx('text-[15px] leading-relaxed', t.textSecondary)}>{atom.summary}</p>
-        <div className="mt-2 flex items-center gap-2 flex-wrap">
-          {atom.minutes ? <Chip accent="slate" icon={Clock}>{atom.minutes} min read</Chip> : null}
-          {atom.helpfulYes ? (
-            <Chip accent={statusMeta('resolved').hue} icon={ThumbsUp}>
-              {atom.helpfulYes.toLocaleString()} found this helpful
-            </Chip>
-          ) : null}
-          {atom.updatedAt && <span className={cx('text-xs', t.textMuted)}>Updated {fmtWhen(atom.updatedAt)}</span>}
-        </div>
+        {/* D31: read time, helpfulness and last update as one plain muted line. */}
+        <p className={cx('mt-2 text-xs', t.textMuted)}>
+          {joinParts([
+            atom.minutes ? `${atom.minutes} min read` : null,
+            atom.helpfulYes ? `${atom.helpfulYes.toLocaleString()} found this helpful` : null,
+            atom.updatedAt ? `Updated ${fmtWhen(atom.updatedAt)}` : null,
+          ])}
+        </p>
       </div>
 
       {guide ? <GuideBody atom={atom} /> : <ArticleBody atom={atom} />}
