@@ -2829,7 +2829,8 @@ function MyWork({ tickets, approvals, blocked, queues, clocks, onTicket, onAppro
           waiting on. */}
       {approvals.length > 0 && (
         <div>
-          <SectionHead eyebrow="Waiting on you" title={plural(approvals.length, 'approval', 'approvals')} />
+          {/* D37: one heading, not an eyebrow over a count. */}
+          <SectionHead title={`${plural(approvals.length, 'approval', 'approvals')} waiting on you`} />
           <div className={DENSITY.rowGap}>
             {approvals.map(ap => (
               <ApprovalRow key={ap.id} approval={ap} onOpen={() => onApproval(ap.id)} />
@@ -2840,7 +2841,7 @@ function MyWork({ tickets, approvals, blocked, queues, clocks, onTicket, onAppro
 
       {open.length > 0 && (
         <div>
-          <SectionHead eyebrow="Your requests" title={`${plural(open.length, 'request', 'requests')} on the go`} />
+          <SectionHead title={`${plural(open.length, 'request', 'requests')} on the go`} />
           <div className={DENSITY.rowGap}>
             {open.map(tk => (
               <RequestRow key={tk.id} ticket={tk} queue={queues.get(tk.queueId)}
@@ -2852,7 +2853,7 @@ function MyWork({ tickets, approvals, blocked, queues, clocks, onTicket, onAppro
 
       {closed.length > 0 && (
         <div>
-          <SectionHead eyebrow="Closed" title={plural(closed.length, 'request', 'requests')} />
+          <SectionHead title={`Closed · ${closed.length}`} />
           <div className={DENSITY.rowGap}>
             {closed.map(tk => (
               <RequestRow key={tk.id} ticket={tk} queue={queues.get(tk.queueId)} muted
@@ -3061,11 +3062,11 @@ function ApprovalsScreen({ waiting, decided, meId, requester, onOpen }) {
       <PageBand
         icon={Stamp}
         hue={entityHue('approval')}
-        eyebrow="Approvals"
+        /* D37 (with D29's rule): no "Approvals" eyebrow — the tab says it — and
+           no explainer line; the heading carries the count. */
         title={waiting.length
           ? `${plural(waiting.length, 'approval', 'approvals')} waiting on you`
           : 'Nothing is waiting on you'}
-        sub={requester ? `Decisions other people need from ${requester.name}.` : null}
       />
 
       <div className={cx(WIDE, 'pb-16 space-y-10')}>
@@ -3084,7 +3085,7 @@ function ApprovalsScreen({ waiting, decided, meId, requester, onOpen }) {
 
         {decided.length > 0 && (
           <section>
-            <SectionHead eyebrow="Decided by you" title={plural(decided.length, 'decision', 'decisions')} />
+            <SectionHead title={`Decided by you · ${decided.length}`} />
             <div className={DENSITY.rowGap}>
               {decided.map(ap => (
                 <ApprovalRow key={ap.id} approval={ap} verdict={myVerdict(ap, meId)} onOpen={() => onOpen(ap.id)} />
@@ -4954,7 +4955,8 @@ function RequestsScreen({ tickets, orgTickets, org, queues, clocks, blocked, req
 
         {closed.length > 0 && (
           <section>
-            <SectionHead eyebrow="Closed" title={plural(closed.length, 'request', 'requests')} />
+            {/* D37: one heading, not an eyebrow over a count. */}
+            <SectionHead title={`Closed · ${closed.length}`} />
             <div className={DENSITY.rowGap}>
               {closed.map(tk => (
                 <RequestRow key={tk.id} ticket={tk} queue={queues.get(tk.queueId)} muted
