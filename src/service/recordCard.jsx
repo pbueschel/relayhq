@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, Lock, Pencil, PencilLine, Plus, ShieldAlert, Trash2, TriangleAlert, User, X } from 'lucide-react';
+import { ArrowRight, Check, Lock, Minus, Pencil, PencilLine, Plus, ShieldAlert, Trash2, TriangleAlert, User, X } from 'lucide-react';
 import {
   useTheme, cx, ICON,
   Button, IconButton, Chip, GroupLabel, Divider, ListRow, Input, SearchInput, TileGroup,
@@ -532,6 +532,53 @@ export function EditToggle({ editing, onToggle, label = 'Edit details', ariaLabe
       aria-label={ariaLabel ? (editing ? 'Done' : ariaLabel) : undefined} onClick={onToggle}>
       {editing ? 'Done' : label}
     </Button>
+  );
+}
+
+/**
+ * A value that can be changed, shown once: a dropdown showing the value
+ * (`ValuePill`), a status filled in its color. The pick is the save.
+ * Written for the estate cards (Assets.jsx); promoted here in W17.10.16 when a
+ * draft proposal's company, contact and owner needed the same control.
+ */
+export function ValueField({ label, value, items, onPick, accent, required, hint, placeholder = 'Not set' }) {
+  const [open, setOpen] = useState(false);
+  const current = items.find(i => i.value === value) || null;
+  return (
+    <Field label={label} hint={hint} required={required}>
+      <div className="relative">
+        <ValuePill name={label} label={current ? current.label : placeholder} icon={current?.icon}
+          hue={current?.hue} filled={!!current?.hue} open={open} onClick={() => setOpen(o => !o)} className="w-full" />
+        <Menu open={open} onClose={() => setOpen(false)} width="w-72">
+          <MenuLabel>{label}</MenuLabel>
+          <div className="max-h-72 overflow-y-auto">
+            {items.map(i => (
+              <MenuItem key={String(i.value)} icon={i.icon} label={i.label} hint={i.hint} accent={accent}
+                selected={i.value === value} onClick={() => { setOpen(false); onPick(i.value); }} />
+            ))}
+          </div>
+        </Menu>
+      </div>
+    </Field>
+  );
+}
+
+/** A count with a button either side. No typing, no native control. (From Assets.jsx, W17.10.16.) */
+export function Stepper({ value, onChange, min = 1, fewer, more }) {
+  const { t } = useTheme();
+  const btn = cx('p-1.5 rounded-md transition-colors', t.bgHover, t.textSecondary);
+  return (
+    <span className={cx('inline-flex items-center rounded-lg border flex-shrink-0', t.bgInput, t.borderLight)}>
+      <button aria-label={fewer} title={fewer} disabled={value <= min}
+        className={cx(btn, value <= min && 'opacity-40 cursor-not-allowed')}
+        onClick={() => value > min && onChange(value - 1)}>
+        <Minus size={ICON.sm} />
+      </button>
+      <span className={cx('text-xs font-medium tabular-nums min-w-7 text-center', t.text)}>{value}</span>
+      <button aria-label={more} title={more} className={btn} onClick={() => onChange(value + 1)}>
+        <Plus size={ICON.sm} />
+      </button>
+    </span>
   );
 }
 

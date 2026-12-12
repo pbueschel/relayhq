@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Receipt, Search, FileText, Send, CircleCheck, CircleSlash, Building2, Store,
-  Plus, Minus, Trash2, Ban, FileSignature, PenLine,
+  Plus, Minus, Trash2, Ban, FileSignature, PenLine, X,
   CircleDollarSign, Check, TriangleAlert, Package, Tag, Handshake, RotateCcw, MessageSquare,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON,
-  Button, Chip, EmptyState, ListRow, GroupLabel, Panel, Banner, Stat,
+  Button, IconButton, Chip, EmptyState, ListRow, GroupLabel, Panel, Banner, Stat,
   Modal, SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar,
   Field, Input, Textarea, Select, subsetLabel, optionCounts, passes, useHeaderFilters,
@@ -16,7 +16,7 @@ import {
 } from '@/store/store.js';
 import { navigate } from '@/lib/router.js';
 import { deleteRecord, deleteImpact, usedInLine } from '@/lib/deleteRecord.js';
-import { RecordFooter, EditToggle } from '@/service/recordCard.jsx';
+import { RecordFooter, EditToggle, CardBlock, EditGrid, ValueField, Stepper } from '@/service/recordCard.jsx';
 import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
 import { CommentThread } from '@/components/CommentThread.jsx';
 import { offerable } from '@/lib/people.js';
@@ -728,6 +728,7 @@ function ProposalCard({ proposal, org, gate, shelfRows, itemOf, contacts, direct
       accent={st.accent}
       size="modalLg"
       icon={Receipt}
+      bodyClassName="p-0"
       title={`${proposal.key} · ${proposal.title}`}
       subtitle={[
         org?.name, org?.plan, st.label,
@@ -739,6 +740,7 @@ function ProposalCard({ proposal, org, gate, shelfRows, itemOf, contacts, direct
         <RecordFooter
           kind="proposal"
           name={proposal.key}
+          onClose={onClose}
           cascadeNote={() => usedInLine(deleteImpact('proposal', proposal.id))}
           onDelete={() => { deleteRecord('proposal', proposal.id); onClose(); }}
           note={[
@@ -812,9 +814,14 @@ function ProposalCard({ proposal, org, gate, shelfRows, itemOf, contacts, direct
         </>
       )}
     >
-      <div className="space-y-4">
-        {/* WHAT WAS SAID — the decision, verbatim, attributed and timed. */}
-        {proposal.decidedAt && (
+      {/* W17.10.16 (Q1): the body is the record card's stacked blocks — a block's
+          name, one line of what it holds, a rule and its own action, then its
+          content — as the person, asset and agreement cards are built. It was a
+          column of Panels whose content ran to their borders. */}
+
+      {/* WHAT WAS SAID — the decision, verbatim, attributed and timed. */}
+      {proposal.decidedAt && (
+        <div className="px-5 pt-4">
           <Banner
             accent={st.accent}
             icon={st.icon}
@@ -824,167 +831,160 @@ function ProposalCard({ proposal, org, gate, shelfRows, itemOf, contacts, direct
               ? <span className="italic">“{proposal.decisionNote}”</span>
               : 'Recorded with a name and a time. RelayHQ does not collect a signature.'}
           </Banner>
-        )}
+        </div>
+      )}
 
-        {decision && (
-          <Panel
-            icon={decision === 'accepted' ? Handshake : CircleSlash}
-            accent={decision === 'accepted' ? 'emerald' : 'rose'}
-            title={decision === 'accepted' ? 'Record what they accepted' : 'Record why they declined'}
+      {decision && (
+        <CardBlock title={decision === 'accepted' ? 'Record what they accepted' : 'Record why they declined'}>
+          <Field
+            label={decision === 'accepted' ? 'What they said' : 'Why — required'}
+            hint={decision === 'accepted'
+              ? 'Accepting writes a contract for the twelve-month term. It does not write an invoice.'
+              : 'A decline with no reason cannot be answered with a better offer.'}
+            required={decision === 'declined'}
           >
-            <Field
-              label={decision === 'accepted' ? 'What they said' : 'Why — required'}
-              hint={decision === 'accepted'
-                ? 'Accepting writes a contract for the twelve-month term. It does not write an invoice.'
-                : 'A decline with no reason cannot be answered with a better offer.'}
-              required={decision === 'declined'}
-            >
-              <Textarea
-                accent={decision === 'accepted' ? 'emerald' : 'rose'}
-                rows={3}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder={decision === 'accepted'
-                  ? 'Happy to go ahead. Please sort the seat charge on the August invoice first.'
-                  : 'Not this budget year. Ask us again after the peak season review.'}
-              />
-            </Field>
-          </Panel>
-        )}
+            <Textarea
+              accent={decision === 'accepted' ? 'emerald' : 'rose'}
+              rows={3}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder={decision === 'accepted'
+                ? 'Happy to go ahead. Please sort the seat charge on the August invoice first.'
+                : 'Not this budget year. Ask us again after the peak season review.'}
+            />
+          </Field>
+        </CardBlock>
+      )}
 
-        {/* WHAT THE RECORD IS. */}
-        <Panel icon={Package} accent={st.accent} title="What was offered"
-          subtitle={`${proposal.lines.length} ${proposal.lines.length === 1 ? 'line' : 'lines'}, each naming a service in the catalog`}>
-          {proposal.lines.length === 0 ? (
-            <p className={cx('text-sm', t.textMuted)}>
-              Nothing on this document yet. Add a line from what {org?.name || 'this client'} can be sold.
-            </p>
-          ) : (
-            <div className={cx('divide-y', t.divide)}>
-              {proposal.lines.map((line, i) => (
-                <LineRow
-                  key={`${line.serviceItemId || 'line'}-${i}`}
-                  line={line}
-                  item={itemOf.get(line.serviceItemId)}
-                  editable={editable}
-                  onQty={(q) => setQty(proposal, i, q)}
-                  onRemove={() => removeLine(proposal, i)}
-                />
-              ))}
-            </div>
-          )}
-
-          {editable && (
-            <div className="mt-3">
-              {!adding ? (
-                <Button variant="soft" accent="green" size="sm" icon={Plus} onClick={() => setAdding(true)}>
-                  Add a line — {candidates.length} {candidates.length === 1 ? 'item' : 'items'} {org?.name || 'this client'} can be sold
-                </Button>
-              ) : (
-                <div className={cx('rounded-xl border p-2 space-y-1', t.borderLight)}>
-                  <div className="flex items-center justify-between px-1 pb-1">
-                    <GroupLabel>From what {org?.name} can be sold</GroupLabel>
-                    <Button variant="ghost" size="xs" onClick={() => setAdding(false)}>Close</Button>
-                  </div>
-                  {candidates.length === 0 && (
-                    <p className={cx('text-xs px-1 py-2', t.textMuted)}>
-                      Every item on this client's shelf is already on the document.
-                    </p>
-                  )}
-                  {candidates.map(row => {
-                    const r = resolveOffer(row, itemOf.get(row.serviceItemId));
-                    return (
-                      <button
-                        key={row.id}
-                        onClick={() => { addLine(proposal, row, itemOf.get(row.serviceItemId)); setAdding(false); }}
-                        className={cx('w-full flex items-center gap-3 px-2 py-1.5 rounded-lg text-left', t.bgHover)}
-                      >
-                        <Plus size={ICON.base} className={t.textMuted} />
-                        <span className={cx('text-sm flex-1 truncate', t.text)}>{r.name}</span>
-                        <span className={cx('text-xs tabular-nums', t.textSecondary)}>
-                          {r.includedIn ? 'Included' : priceOf(r)}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          <p className={cx('mt-3 text-[11px]', t.textMuted)}>
-            Every line names a service in the catalog and holds the price it was offered at. Nothing about
-            the service itself is copied here, so a price rise cannot rewrite what a client already accepted.
+      {/* WHAT THE RECORD IS. */}
+      <CardBlock title="What was offered"
+        note={`${proposal.lines.length} ${proposal.lines.length === 1 ? 'line' : 'lines'}, each naming a service in the catalog`}>
+        {proposal.lines.length === 0 ? (
+          <p className={cx('text-sm', t.textMuted)}>
+            Nothing on this document yet. Add a line from what {org?.name || 'this client'} can be sold.
           </p>
-        </Panel>
-
-        {/* THE THREE TOTALS, and never one. */}
-        <Panel icon={CircleDollarSign} accent="green" title="Totals">
+        ) : (
           <div className={cx('divide-y', t.divide)}>
-            <TotalLine label="Today" value={money(totals.once)} />
-            <TotalLine label="Every month" value={money(totals.monthly)} />
-            {totals.quarterly > 0 && <TotalLine label="Every quarter" value={money(totals.quarterly)} />}
-            <TotalLine label="Over 12 months" value={money(totals.year)} strong />
-          </div>
-          <p className={cx('mt-3 text-[11px]', t.textMuted)}>
-            12-month term · USD · every price is stamped the moment this is sent, and held for the term.
-          </p>
-        </Panel>
-
-        {/* THE GATE — the same five counts with a verb and an owner, because a
-            count with no owner is a complaint. Only what is unmet is drawn. */}
-        {(proposal.status === 'draft' || proposal.status === 'sent') && gate && (
-          <GateList proposal={proposal} org={org} gate={gate} owner={owner} contact={contact} itemOf={itemOf} />
-        )}
-
-        {/* WHAT ACCEPTANCE WROTE, and what it deliberately did not. */}
-        {proposal.status === 'accepted' && (
-          <Panel icon={FileSignature} accent="emerald" title="What acceptance wrote">
-            {contract ? (
-              <ListRow
-                accent="lime"
-                icon={FileSignature}
-                title={contract.name}
-                subtitle={`${money(contract.value)} · ${contract.currency} · ${day(contract.startDate)} → ${day(contract.endDate)} · ${contract.autoRenew ? 'auto-renews' : 'does not renew'} · ${contract.noticeDays} days' notice`}
-                meta={<Chip accent="lime">Contract</Chip>}
+            {proposal.lines.map((line, i) => (
+              <LineRow
+                key={`${line.serviceItemId || 'line'}-${i}`}
+                line={line}
+                item={itemOf.get(line.serviceItemId)}
+                editable={editable}
+                onQty={(q) => setQty(proposal, i, q)}
+                onRemove={() => removeLine(proposal, i)}
               />
-            ) : (
-              <p className={cx('text-sm', t.textMuted)}>No contract is attached to this acceptance.</p>
-            )}
-            <p className={cx('mt-3 text-[11px]', t.textMuted)}>
-              No invoice exists. RelayHQ does not bill — the contract is what a logged hour charges
-              against and what a finance system reads. The client's plan did not change either: the
-              service target on a ticket is the one stamped when it was raised.
-            </p>
-          </Panel>
+            ))}
+          </div>
         )}
 
-        {/* FACTS. One block, never a column. */}
-        {/* W17.10.12.3: while a draft, company, who it is sent to and owner edit here.
-            A sent, accepted or declined proposal shows the facts and no control. */}
-        <Panel icon={Building2} accent="slate" title="Facts"
-          action={editable && <EditToggle editing={editingFacts} onToggle={() => setEditingFacts(v => !v)} />}>
-          {editable && editingFacts ? (
-            <DraftFacts proposal={proposal} contacts={contacts} directory={directory} />
+        {editable && (
+          !adding ? (
+            <Button variant="outline" size="sm" icon={Plus} onClick={() => setAdding(true)}>
+              Add a line — {candidates.length} {candidates.length === 1 ? 'item' : 'items'} {org?.name || 'this client'} can be sold
+            </Button>
           ) : (
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
-              <Fact label="Company">{org?.name || '—'}</Fact>
-              <Fact label="Plan">{org?.plan || '—'}</Fact>
-              <Fact label="Sent to">{contact ? <>{contact.name} · {contact.title}{' '}<PersonStatusMark person={contact} /></> : 'Nobody named'}</Fact>
-              <Fact label="Owner">{owner ? <>{owner.name}{' '}<PersonStatusMark person={owner} /></> : 'Nobody named'}</Fact>
-              <Fact label="Sent">{stamp(proposal.sentAt) || 'Not yet'}</Fact>
-              <Fact label="Decided">{stamp(proposal.decidedAt) || 'Not yet'}</Fact>
-            </dl>
-          )}
-        </Panel>
+            <div className={cx('rounded-xl border p-2 space-y-1', t.bgSubtle, t.borderLight)}>
+              <div className="flex items-center justify-between px-1 pb-1">
+                <GroupLabel>From what {org?.name} can be sold</GroupLabel>
+                <Button variant="ghost" size="xs" onClick={() => setAdding(false)}>Close</Button>
+              </div>
+              {candidates.length === 0 && (
+                <p className={cx('text-xs px-1 py-2', t.textMuted)}>
+                  Every item on this client's shelf is already on the document.
+                </p>
+              )}
+              {candidates.map(row => {
+                const r = resolveOffer(row, itemOf.get(row.serviceItemId));
+                return (
+                  <button
+                    key={row.id}
+                    onClick={() => { addLine(proposal, row, itemOf.get(row.serviceItemId)); setAdding(false); }}
+                    className={cx('w-full flex items-center gap-3 px-2 py-1.5 rounded-lg text-left', t.bgHover)}
+                  >
+                    <Plus size={ICON.base} className={t.textMuted} />
+                    <span className={cx('text-sm flex-1 truncate', t.text)}>{r.name}</span>
+                    <span className={cx('text-xs tabular-nums', t.textSecondary)}>
+                      {r.includedIn ? 'Included' : priceOf(r)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )
+        )}
 
-        {/* COMMENTS — what people said about this proposal, last in the scroll (W17.9). */}
-        <Panel icon={MessageSquare} accent="slate" title="Comments" subtitle="Signed and dated; never edited">
-          <div className="p-4">
-            <CommentThread kind="proposal" id={proposal.id} accent={HUE} />
-          </div>
-        </Panel>
-      </div>
+        <p className={cx('text-[11px]', t.textMuted)}>
+          Every line names a service in the catalog and holds the price it was offered at. Nothing about
+          the service itself is copied here, so a price rise cannot rewrite what a client already accepted.
+        </p>
+      </CardBlock>
+
+      {/* THE THREE TOTALS, and never one. */}
+      <CardBlock title="Totals">
+        <div className={cx('divide-y', t.divide)}>
+          <TotalLine label="Today" value={money(totals.once)} />
+          <TotalLine label="Every month" value={money(totals.monthly)} />
+          {totals.quarterly > 0 && <TotalLine label="Every quarter" value={money(totals.quarterly)} />}
+          <TotalLine label="Over 12 months" value={money(totals.year)} strong />
+        </div>
+        <p className={cx('text-[11px]', t.textMuted)}>
+          12-month term · USD · every price is stamped the moment this is sent, and held for the term.
+        </p>
+      </CardBlock>
+
+      {/* THE GATE — the same five counts with a verb and an owner, because a
+          count with no owner is a complaint. Only what is unmet is drawn. */}
+      {(proposal.status === 'draft' || proposal.status === 'sent') && gate && (
+        <GateList proposal={proposal} org={org} gate={gate} owner={owner} contact={contact} itemOf={itemOf} />
+      )}
+
+      {/* WHAT ACCEPTANCE WROTE, and what it deliberately did not. */}
+      {proposal.status === 'accepted' && (
+        <CardBlock title="What acceptance wrote">
+          {contract ? (
+            <ListRow
+              accent="lime"
+              icon={FileSignature}
+              title={contract.name}
+              subtitle={`${money(contract.value)} · ${contract.currency} · ${day(contract.startDate)} → ${day(contract.endDate)} · ${contract.autoRenew ? 'auto-renews' : 'does not renew'} · ${contract.noticeDays} days' notice`}
+              meta={<Chip accent="lime">Contract</Chip>}
+            />
+          ) : (
+            <p className={cx('text-sm', t.textMuted)}>No contract is attached to this acceptance.</p>
+          )}
+          <p className={cx('text-[11px]', t.textMuted)}>
+            No invoice exists. RelayHQ does not bill — the contract is what a logged hour charges
+            against and what a finance system reads. The client's plan did not change either: the
+            service target on a ticket is the one stamped when it was raised.
+          </p>
+        </CardBlock>
+      )}
+
+      {/* DETAILS. W17.10.12.3: while a draft, company, who it is sent to and
+          owner edit here, each a value that is its own dropdown (W17.10.16).
+          A sent, accepted or declined proposal shows the facts and no control. */}
+      <CardBlock title="Details"
+        note={editable ? (editingFacts ? 'a pick is saved as you make it' : 'company, contact and owner edit while a draft') : null}
+        action={editable && <EditToggle editing={editingFacts} onToggle={() => setEditingFacts(v => !v)} />}>
+        {editable && editingFacts ? (
+          <DraftFacts proposal={proposal} contacts={contacts} directory={directory} />
+        ) : (
+          <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-3">
+            <Fact label="Company">{org?.name || '—'}</Fact>
+            <Fact label="Plan">{org?.plan || '—'}</Fact>
+            <Fact label="Sent to">{contact ? <>{contact.name} · {contact.title}{' '}<PersonStatusMark person={contact} /></> : 'Nobody named'}</Fact>
+            <Fact label="Owner">{owner ? <>{owner.name}{' '}<PersonStatusMark person={owner} /></> : 'Nobody named'}</Fact>
+            <Fact label="Sent">{stamp(proposal.sentAt) || 'Not yet'}</Fact>
+            <Fact label="Decided">{stamp(proposal.decidedAt) || 'Not yet'}</Fact>
+          </dl>
+        )}
+      </CardBlock>
+
+      {/* COMMENTS — what people said about this proposal, last in the scroll (W17.9). */}
+      <CardBlock title="Comments" note="signed and dated; never edited">
+        <CommentThread kind="proposal" id={proposal.id} accent={HUE} />
+      </CardBlock>
     </Modal>
   );
 }
@@ -1018,13 +1018,8 @@ function LineRow({ line, item, editable, onQty, onRemove }) {
         </div>
 
         {editable ? (
-          <div className="flex items-center gap-1 flex-shrink-0">
-            <Button variant="ghost" size="xs" icon={Minus} onClick={() => onQty(Math.max(1, (line.qty || 1) - 1))}
-              aria-label="One fewer" />
-            <span className={cx('text-xs tabular-nums w-6 text-center', t.text)}>{line.qty}</span>
-            <Button variant="ghost" size="xs" icon={Plus} onClick={() => onQty((line.qty || 1) + 1)}
-              aria-label="One more" />
-          </div>
+          /* W17.10.16: the shared count control (an asset card's seats use it). */
+          <Stepper value={line.qty || 1} onChange={onQty} fewer="One fewer" more="One more" />
         ) : (
           <span className={cx('text-xs tabular-nums flex-shrink-0', t.textMuted)}>×{line.qty}</span>
         )}
@@ -1040,7 +1035,8 @@ function LineRow({ line, item, editable, onQty, onRemove }) {
         </span>
 
         {editable && (
-          <Button variant="ghost" size="xs" icon={Trash2} onClick={onRemove} aria-label="Remove this line" />
+          /* The way a card takes a row away (RecordRow's): always visible, named. */
+          <IconButton icon={X} label="Remove this line" accent="red" onClick={onRemove} />
         )}
       </div>
 
@@ -1106,11 +1102,9 @@ function GateList({ proposal, org, gate, owner, contact, itemOf }) {
   const openRows = rows.filter(r => !r.ok);
 
   return (
-    <Panel
-      icon={openRows.length ? TriangleAlert : Check}
-      accent={openRows.length ? 'amber' : 'emerald'}
+    <CardBlock
       title={openRows.length ? 'Before this is sent' : 'Nothing is blocking this'}
-      subtitle={openRows.length
+      note={openRows.length
         ? `${openRows.length} of 5 checks want an answer`
         : 'All five checks are clear'}
     >
@@ -1129,7 +1123,7 @@ function GateList({ proposal, org, gate, owner, contact, itemOf }) {
           </div>
         ))}
       </div>
-    </Panel>
+    </CardBlock>
   );
 }
 
@@ -1138,6 +1132,10 @@ function GateList({ proposal, org, gate, owner, contact, itemOf }) {
  * the save. A new company takes the draft's lines with it — the gate reads them
  * against that company's shelf — and a contact who is not at the new company is
  * cleared, so the draft never names someone it cannot be sent to.
+ *
+ * W17.10.16 (Q1): each is a value that is its own dropdown (`ValueField`, as the
+ * agreement card's owner and type are) in the shared three-across `EditGrid`.
+ * They were native selects in a grid of the card's own.
  */
 function DraftFacts({ proposal, contacts, directory }) {
   const organizations = useStore(s => s.organizations) || [];
@@ -1151,24 +1149,19 @@ function DraftFacts({ proposal, contacts, directory }) {
     const keeps = contacts.some(c => c.id === proposal.contactId && c.orgId === orgId);
     patch({ orgId, contactId: keeps ? proposal.contactId : null });
   };
+  const NOBODY = { value: null, label: 'Nobody named' };
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-start">
-      <Field label="Company">
-        <Select accent={HUE} aria-label="Company" value={proposal.orgId || ''}
-          options={clients.map(o => ({ value: o.id, label: o.name }))}
-          onChange={(e) => setCompany(e.target.value)} />
-      </Field>
-      <Field label="Sent to">
-        <Select accent={HUE} aria-label="Sent to" value={proposal.contactId || ''} placeholder="Nobody named"
-          options={people.map(c => ({ value: c.id, label: `${c.name} · ${c.title}` }))}
-          onChange={(e) => patch({ contactId: e.target.value || null })} />
-      </Field>
-      <Field label="Owner">
-        <Select accent={HUE} aria-label="Owner" value={proposal.ownerId || ''} placeholder="Nobody named"
-          options={staff.map(p => ({ value: p.id, label: p.name }))}
-          onChange={(e) => patch({ ownerId: e.target.value || null })} />
-      </Field>
-    </div>
+    <EditGrid>
+      <ValueField label="Company" accent={HUE} value={proposal.orgId || null}
+        items={clients.map(o => ({ value: o.id, label: o.name, hint: o.plan ? `${o.plan} plan` : undefined, icon: Building2 }))}
+        onPick={setCompany} />
+      <ValueField label="Sent to" accent={HUE} value={proposal.contactId || null}
+        items={[NOBODY, ...people.map(c => ({ value: c.id, label: c.name, hint: c.title }))]}
+        onPick={(v) => patch({ contactId: v || null })} />
+      <ValueField label="Owner" accent={HUE} value={proposal.ownerId || null}
+        items={[NOBODY, ...staff.map(p => ({ value: p.id, label: p.name, hint: p.title }))]}
+        onPick={(v) => patch({ ownerId: v || null })} />
+    </EditGrid>
   );
 }
 
@@ -1177,7 +1170,7 @@ function Fact({ label, children }) {
   return (
     <div className="min-w-0">
       <dt className={cx('text-xs font-medium', t.textMuted)}>{label}</dt>
-      <dd className={cx('text-sm truncate', t.text)}>{children}</dd>
+      <dd className={cx('text-sm font-medium truncate', t.text)}>{children}</dd>
     </div>
   );
 }

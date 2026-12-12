@@ -22,7 +22,7 @@ import {
 import { useStore, patchIn, addTo, getState, update, selfOrgId, uid, nowISO, NOW } from '@/store/store.js';
 import { navigate, openCard, closeCard } from '@/lib/router.js';
 import { deleteRecord, deleteImpact, usedInLine, refusal } from '@/lib/deleteRecord.js';
-import { RecordFooter, InlinePicker, EditToggle, CommitInput, EditGrid, DraftInput, DraftCard } from '@/service/recordCard.jsx';
+import { RecordFooter, InlinePicker, EditToggle, CommitInput, EditGrid, DraftInput, DraftCard, ValueField, Stepper } from '@/service/recordCard.jsx';
 import { useMultiCompany, ownRecords } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
@@ -1069,24 +1069,8 @@ function MenuPicker({
   );
 }
 
-/** A count with a button either side. No typing, no native control. */
-function Stepper({ value, onChange, min = 1, fewer, more }) {
-  const { t } = useTheme();
-  const btn = cx('p-1.5 rounded-md transition-colors', t.bgHover, t.textSecondary);
-  return (
-    <span className={cx('inline-flex items-center rounded-lg border flex-shrink-0', t.bgInput, t.borderLight)}>
-      <button aria-label={fewer} title={fewer} disabled={value <= min}
-        className={cx(btn, value <= min && 'opacity-40 cursor-not-allowed')}
-        onClick={() => value > min && onChange(value - 1)}>
-        <Minus size={ICON.sm} />
-      </button>
-      <span className={cx('text-xs font-medium tabular-nums min-w-7 text-center', t.text)}>{value}</span>
-      <button aria-label={more} title={more} className={btn} onClick={() => onChange(value + 1)}>
-        <Plus size={ICON.sm} />
-      </button>
-    </span>
-  );
-}
+/* Stepper (a count with a button either side) lives in src/service/recordCard.jsx since W17.10.16, where a draft
+ * proposal's quantities share it. */
 
 /* ------------------------------------------------------------------ *
  * The company dimension — multi-company build only
@@ -4491,31 +4475,8 @@ function contractItems(contracts) {
 /* EditGrid, DraftInput and DraftCard live in src/service/recordCard.jsx since
  * batch 3, where the identity provider's draft in Users shares them. */
 
-/**
- * A value that can be changed, shown once: a dropdown showing the value
- * (`ValuePill`), a status filled in its color. The pick is the save.
- */
-function ValueField({ label, value, items, onPick, accent, required, hint, placeholder = 'Not set' }) {
-  const [open, setOpen] = useState(false);
-  const current = items.find(i => i.value === value) || null;
-  return (
-    <Field label={label} hint={hint} required={required}>
-      <div className="relative">
-        <ValuePill name={label} label={current ? current.label : placeholder} icon={current?.icon}
-          hue={current?.hue} filled={!!current?.hue} open={open} onClick={() => setOpen(o => !o)} className="w-full" />
-        <Menu open={open} onClose={() => setOpen(false)} width="w-72">
-          <MenuLabel>{label}</MenuLabel>
-          <div className="max-h-72 overflow-y-auto">
-            {items.map(i => (
-              <MenuItem key={String(i.value)} icon={i.icon} label={i.label} hint={i.hint} accent={accent}
-                selected={i.value === value} onClick={() => { setOpen(false); onPick(i.value); }} />
-            ))}
-          </div>
-        </Menu>
-      </div>
-    </Field>
-  );
-}
+/* ValueField (a value that is its own dropdown) lives in src/service/recordCard.jsx
+ * since W17.10.16, where a draft proposal's company, contact and owner share it. */
 
 /** Write a new record and confirm it landed. Returns true when it is in the store. */
 function writeNew(collection, record) {
