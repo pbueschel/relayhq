@@ -7,9 +7,10 @@
    "module": "configuration",
    "file": "src/views/Configuration.jsx",
    "landing": "#/configuration",
-   "menu": "#/configuration/<one entry per sidebar item>",
+   "menu": "#/configuration/<one entry per sidebar item>, and #/configuration/portals after Library (W17.10.3)",
    "cards": {
-    "field": "FieldCard"
+    "field": "FieldCard",
+    "portalform": "PortalFormCard"
    },
    "counting": "clicks are from the start address; from the nav bar add one. A typed step is not a click; a select is two.",
    "destinations": [
@@ -109,6 +110,41 @@
      "expect_hash": "?card=field:fld-business-criticality",
      "expect_dialogs": 1,
      "notes": "Three clicks from the nav bar: Configuration › Assets › the field."
+    },
+    {
+     "probe": true,
+     "requires": [],
+     "id": "configuration.view.portals",
+     "name": "The Portals entry: every portal with a summary of its home page look",
+     "kind": "view",
+     "start": "#/configuration",
+     "path": [
+      "Portals"
+     ],
+     "clicks": 1,
+     "lands_in": "page",
+     "expect_text": "Default wash · Default color · supporting line hidden",
+     "expect_hash": "#/configuration/portals",
+     "expect_dialogs": 0,
+     "notes": "W17.10.3. The one menu entry that is not a sidebar item, placed after Library. Five rows; the Employee Help Center reads Default wash · Default color · supporting line hidden, the storefront support portal Color wash · Teal."
+    },
+    {
+     "probe": true,
+     "requires": [],
+     "id": "configuration.portals.card",
+     "name": "A portal row opens that portal's card over the page",
+     "kind": "record",
+     "start": "#/configuration/portals",
+     "path": [
+      "Employee Help Center"
+     ],
+     "clicks": 1,
+     "lands_in": "card",
+     "expect_text": "What a visitor meets",
+     "expect_card_text": "Home page",
+     "expect_hash": "#/configuration/portals?card=portalform:form-employee-help",
+     "expect_dialogs": 1,
+     "notes": "W17.10.3. Three clicks from the nav bar: Configuration › Portals › the portal. openCard('portalform', id); the page behind does not move."
     },
     {
      "probe": true,

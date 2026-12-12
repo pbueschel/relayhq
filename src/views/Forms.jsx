@@ -28,7 +28,7 @@ import { CommentThread } from '@/components/CommentThread.jsx';
 import { EXIT_FORM_PURPOSE } from '@/lib/renewals.js';
 import { isAdministrator, signedInPerson } from '@/lib/roles.js';
 import {
-  portalLook, HOME_BACKGROUNDS, PORTAL_HUES, HUE_LABEL, hueFill,
+  portalLook, lookSummary, HOME_BACKGROUNDS, PORTAL_HUES, HUE_LABEL, hueFill,
 } from '@/lib/portalLook.js';
 import {
   CardStrip, CardBlock, LinkChip, LinkChipList, Facts, TilePicker, ListPicker, joinDots, shortDate,
@@ -2004,7 +2004,7 @@ export function PortalFormCard({ id, onClose }) {
         </CardBlock>
 
         {/* ---------- 1a · HOME PAGE — the portal's own look (W17.10.3) ---------- */}
-        <CardBlock label="Home page" note="How this portal's home page looks to a visitor">
+        <CardBlock label="Home page" note={lookSummary(portal)}>
           {canEditLook
             ? <HomePageControls look={look} onPatch={patch} />
             : <HomePageFacts look={look} />}
