@@ -12,12 +12,12 @@ import {
 import {
   useTheme, cx, ICON, DENSITY, PRIORITY, STATUS,
   SLA_STATE, statusMeta, priorityMeta, entityHue,
-  Button, Chip, ChipGroup, StatusPill, PriorityFlag,
+  Button, Chip, ChipGroup, StatusPill, DotLabel, PriorityFlag,
   Avatar, EmptyState, Card, Panel, Section, GroupLabel,
   Monogram, CompanyCell,
   ListRow, Stat, Banner, Divider,
   Field, Input, Textarea, Select, TileGroup, SearchInput,
-  Modal, Menu, MenuItem, MenuLabel, FilterPill,
+  Modal, Menu, MenuItem, MenuLabel, FilterPill, ValuePill,
   LensBar, SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
   useDismiss,
@@ -741,11 +741,11 @@ function statusInfoFor(status, project) {
   return { key: status, label: meta.label, hue: meta.hue, group: meta.group, custom: !STATUS[status] };
 }
 
-/** StatusPill for a registered status, an accent Chip for a project's own. */
+/** A registered status or a project's own, as a dot and the word — no pill (D9). */
 function StatusBadge({ info }) {
   if (!info) return null;
-  if (!info.custom) return <StatusPill status={info.key} />;
-  return <Chip accent={info.hue}>{info.label}</Chip>;
+  if (!info.custom) return <StatusPill status={info.key} plain />;
+  return <DotLabel accent={info.hue}>{info.label}</DotLabel>;
 }
 
 /* ==================================================================== *
@@ -1309,7 +1309,7 @@ function ScopeChip({ companies, selfId, value = [], counts, onChange }) {
           className={cx('fixed w-80 rounded-xl border shadow-2xl overflow-hidden z-50', t.modal, t.borderLight)}
         >
           <div className={cx('px-3 py-2 border-b', t.borderLight)}>
-            <span className={cx('text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>Scope</span>
+            <span className={cx('text-xs font-medium', t.textMuted)}>Scope</span>
           </div>
           <div className="max-h-80 overflow-auto py-0.5">
             <button
@@ -1382,23 +1382,6 @@ function ReadinessStrip({ tiles, value, onChange }) {
         />
       ))}
     </div>
-  );
-}
-
-/**
- * The mark that says a block is the agent's half of the card.
- *
- * ONE CARD SERVES THE ISSUER AND THE AGENT. What an agent sees extra does not
- * get a different layout — it gets the same card with the extra blocks marked,
- * so the two readers are looking at one record and not at two products.
- */
-function StaffOnly({ children }) {
-  const { t } = useTheme();
-  return (
-    <span className={cx('inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>
-      <Lock size={ICON.xs} />
-      {children || 'Agent only'}
-    </span>
   );
 }
 
@@ -1478,11 +1461,11 @@ function TimeCompanyRow({ row, t }) {
       </div>
       <div className="text-right flex-shrink-0 w-20">
         <p className={cx('text-sm font-semibold tabular-nums', t.text)}>{cols[0]}</p>
-        <p className={cx('text-[10px] uppercase tracking-wider', t.textMuted)}>logged</p>
+        <p className={cx('text-xs font-medium', t.textMuted)}>logged</p>
       </div>
       <div className="text-right flex-shrink-0 w-20">
         <p className={cx('text-sm font-semibold tabular-nums', t.text)}>{cols[1]}</p>
-        <p className={cx('text-[10px] uppercase tracking-wider', t.textMuted)}>chargeable</p>
+        <p className={cx('text-xs font-medium', t.textMuted)}>chargeable</p>
       </div>
       <div className="text-right flex-shrink-0 w-56 min-w-0">
         <p className={cx('text-xs truncate', t.textSecondary)}>
@@ -2145,8 +2128,6 @@ export default function Workspace({ route }) {
     return [...out.values()];
   }, [counted, filters.company]);
 
-  const deskTickets = desk.filter(i => i.kind === 'ticket').length;
-  const basisTickets = inMenu.filter(i => i.kind === 'ticket').length;
   const openCount = desk.filter(i => i.kind === 'ticket' && !i.done).length;
   const breachedCount = desk.filter(i => i.slaState === 'breached').length;
   const scopeNames = (filters.company || []).map(id => companyOf(data, id)?.name).filter(Boolean);
@@ -2266,27 +2247,19 @@ export default function Workspace({ route }) {
       <PageBody>
         <div className="space-y-3">
           {showStrip && <ReadinessStrip tiles={stripTiles} value={focus} onChange={setFocus} />}
-          <p className={cx('text-xs', t.textMuted)}>
-            {onTime
-              ? joinDots([
+          {/* D8: the desk's "Counted over the … tickets the filters show" line
+              is gone; the header already says how many are shown. The time
+              view keeps its totals line. */}
+          {onTime && (
+            <p className={cx('text-xs', t.textMuted)}>
+              {joinDots([
                 `${deskEntries.length} entries`,
                 fmtMins(timeTotals(deskEntries.map(r => r.entry)).logged) + ' logged',
                 fmtMins(timeTotals(deskEntries.map(r => r.entry)).chargeable) + ' chargeable',
                 'no rate is applied',
-              ])
-              : joinDots([
-                /* THE STRIP'S BASIS, stated: the tiles count the tickets in the
-                 * list below, so when a filter is narrowing it the line says by
-                 * how much — the six breaches on the whole desk are one
-                 * "Clear all" away, not hidden behind a tile that says 2. */
-                !showStrip ? null
-                  : basisTickets === deskTickets ? `Counted over all ${deskTickets} tickets`
-                    : `Counted over the ${basisTickets} of ${deskTickets} tickets the filters show`,
-                multiCompany ? `${companies.length} companies` : null,
-                `${openCount} open`,
-                `${desk.length} records on the desk`,
               ])}
-          </p>
+            </p>
+          )}
 
           {redactions.map(r => (
             <p key={`${r.org?.id}-${r.kind}`} className={cx('text-xs', t.textMuted)}>
@@ -2390,6 +2363,12 @@ function NewMenu({ onCreate }) {
  * monogram and no column, because the desk is one company's; a record that
  * belongs to a CUSTOMER still names the customer's organisation, in words.
  */
+/** "Personal Task" → "Personal task": the row's kind word reads as a word. */
+function sentenceCase(s) {
+  const str = String(s || '');
+  return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
+}
+
 function WorkRow({ item, data, meId, now, multiCompany, onOpen, onDecide }) {
   const { t, a } = useTheme();
   const meta = KIND_META[item.kind];
@@ -2471,9 +2450,9 @@ function WorkRow({ item, data, meId, now, multiCompany, onOpen, onDecide }) {
       {/* The service type, said out loud, then the queue it sits in. Both used
           to be encoded only in the rail colour and a joined sentence. */}
       <span className="mt-0.5 flex items-center gap-1.5 text-xs min-w-0">
-        <span className={cx('inline-flex items-center rounded px-1.5 py-[1px] font-semibold uppercase tracking-wide text-[10px] flex-shrink-0',
-          c.soft, c.fgOnSoft)}>
-          {item.typeLabel || meta.type}
+        {/* D6: the kind is a plain word in the kind's colour — no pill, no caps. */}
+        <span className={cx('font-medium flex-shrink-0', c.fg)}>
+          {sentenceCase(item.typeLabel || meta.type)}
         </span>
         {multiCompany
           ? <CompanyCell org={item.org} self={item.access?.self} mark={false} className="flex-shrink-0 max-w-[12rem]" />
@@ -2760,9 +2739,6 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
     <div className="px-5 py-4 space-y-3">
       <div className="flex items-center gap-2 flex-wrap">
         <GroupLabel>Time</GroupLabel>
-        {/* No second StaffOnly here — the controls row above already marks where
-            the agent-only half of this card begins, and repeating the badge on
-            every section makes the mark meaningless. */}
         <span className={cx('text-xs', t.textSecondary)}>
           {joinDots([
             `${totals.count} ${totals.count === 1 ? 'entry' : 'entries'}`,
@@ -2887,7 +2863,7 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className={cx('text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>Chargeable</span>
+            <span className={cx('text-xs font-medium', t.textMuted)}>Chargeable</span>
             <Button
               variant={charge ? 'solid' : 'outline'}
               accent={charge ? 'emerald' : 'gray'}
@@ -3174,10 +3150,9 @@ function CommentBubble({ comment, data, now }) {
         <Avatar name={author?.name || 'Unknown'} size="md" />
         <PersonLink id={comment.authorId} name={author?.name || 'Unknown author'} className="text-sm font-medium" />
         <PersonStatusMark person={author} />
-        {author?.external && <Chip accent="green" icon={Building2}>Customer</Chip>}
-        {internal
-          ? <Chip accent="amber" icon={Lock}>Internal note</Chip>
-          : <Chip accent="emerald" icon={Globe}>Public reply</Chip>}
+        {/* D11: only an internal note is marked. A reply is public by default,
+            and the requester band above already says Customer once. */}
+        {internal && <Chip accent="amber" icon={Lock}>Internal note</Chip>}
         <span className={cx('text-xs ml-auto', t.textMuted)}>{fmtStamp(comment.at, now)}</span>
       </div>
       <p className={cx('text-sm leading-relaxed whitespace-pre-wrap', internal ? t.textSecondary : t.text)}>
@@ -3249,25 +3224,34 @@ function Composer({ onSend, accent = 'rose' }) {
 /**
  * A dropdown whose options are a compact tile grid rather than a native select.
  *
- * `pillLabel` makes the closed pill name the ACTION instead of the current
- * value. The ticket card shows status and priority as coloured pills one row
- * above these controls, and a picker that also printed "Open" made three facts
- * into six renderings inside one 60-pixel band. Left unset — as the task card
- * leaves it — the pill still reads its own value.
+ * THE VALUE IS THE CONTROL (D24, Phil 2026-12-11: "having them in two separate
+ * places is redundant"). This reverses the earlier rule, under which
+ * `pillLabel` made the closed pill name the ACTION ("Change status") because
+ * the value was printed as a chip one row above. Now `valueName` makes the
+ * closed pill a ValuePill: the current value in its own colour, named
+ * "Status: Open — change", and the card prints no separate chip for it. An
+ * empty value shows `emptyLabel` ("Choose a queue"). `pillLabel` remains for a
+ * picker that genuinely names an action; left unset with no `valueName`, the
+ * pill reads its own value as before.
  */
-function TilePicker({ label, icon, value, options, onChange, columns = 3, accent = 'purple', width = 'w-72', pillLabel, note }) {
+function TilePicker({ label, icon, value, options, onChange, columns = 3, accent = 'purple', width = 'w-72', pillLabel, note, valueName, emptyLabel }) {
   const { t } = useTheme();
   const [open, setOpen] = useState(false);
   const current = options.find(o => o.value === value);
   return (
     <div className="relative">
-      <FilterPill
-        icon={icon}
-        label={pillLabel || current?.label || label}
-        active={!!current}
-        open={open}
-        onClick={() => setOpen(o => !o)}
-      />
+      {valueName && current ? (
+        <ValuePill name={valueName} label={current.label} icon={current.icon} dot={current.dot}
+          hue={current.pillHue} filled={current.fill} open={open} onClick={() => setOpen(o => !o)} />
+      ) : (
+        <FilterPill
+          icon={icon}
+          label={pillLabel || (valueName ? emptyLabel || label : current?.label || label)}
+          active={!pillLabel && !valueName && !!current}
+          open={open}
+          onClick={() => setOpen(o => !o)}
+        />
+      )}
       <Menu open={open} onClose={() => setOpen(false)} width={width}>
         <MenuLabel>{label}</MenuLabel>
         <div className="p-2">
@@ -3285,7 +3269,7 @@ function TilePicker({ label, icon, value, options, onChange, columns = 3, accent
   );
 }
 
-function PeoplePicker({ label, people, value, onChange, allowNone = true, pillLabel }) {
+function PeoplePicker({ label, people, value, onChange, allowNone = true, pillLabel, align }) {
   const [open, setOpen] = useState(false);
   const current = people.find(p => p.id === value);
   return (
@@ -3293,11 +3277,11 @@ function PeoplePicker({ label, people, value, onChange, allowNone = true, pillLa
       <FilterPill
         icon={User}
         label={pillLabel || current?.name || 'Unassigned'}
-        active={!!current}
+        active={!pillLabel && !!current}
         open={open}
         onClick={() => setOpen(o => !o)}
       />
-      <Menu open={open} onClose={() => setOpen(false)} width="w-64">
+      <Menu open={open} onClose={() => setOpen(false)} width="w-64" align={align}>
         <MenuLabel>{label}</MenuLabel>
         {allowNone && (
           <MenuItem label="Unassigned" hint="Stays in the queue" selected={!value} onClick={() => { onChange(null); setOpen(false); }} />
@@ -3361,10 +3345,11 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
    * catalog item it was raised against. Both are stated nowhere else on the
    * card and neither is worth a cell of its own; together they are the one
    * sentence that says how the ticket got its shape. */
+  /* D12: said as two labelled facts, not a sentence. */
   const intake = subform && item
-    ? `Came in on ${subform.name}, raised against ${item.name}.`
-    : subform ? `Came in on ${subform.name}.`
-      : item ? `Raised against ${item.name}.` : null;
+    ? `Form: ${subform.name} · Item: ${item.name}`
+    : subform ? `Form: ${subform.name}`
+      : item ? `Item: ${item.name}` : null;
 
   /* THE DESCRIPTION AND THE FIRST COMMENT ARE ONE UTTERANCE. On all 23 seeded
    * tickets the first comment carries the requester's own id and the ticket's
@@ -3466,19 +3451,17 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
         /* One company on the desk: our own name on our own ticket says nothing.
          * A customer's ticket always names the customer's organisation. */
         multiCompany || !access.self ? org?.name : null,
-        queue?.name || 'General queue',
+        /* D24: the queue dropdown in the band shows it for someone who can work the ticket. */
+        canWork ? null : queue?.name || 'General queue',
         `via ${source.label.toLowerCase()}`,
         `opened ${fmtStamp(ticket.createdAt, now)}`,
       ])}
       bodyClassName="p-0"
       footer={
         <>
+          {/* D13: no SLA badge here — the SLA line under the controls already
+              says Breached (or how it stands), once. */}
           <div className="flex items-center gap-2 min-w-0">
-            {sla && (
-              <Chip accent={SLA_STATE[slaOverall(sla)].hue} icon={Timer}>
-                {SLA_STATE[slaOverall(sla)].label}
-              </Chip>
-            )}
             <span className={cx('text-xs truncate', t.textMuted)}>Updated {fmtStamp(ticket.updatedAt, now)}</span>
           </div>
           <div className="flex gap-2">
@@ -3501,14 +3484,64 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
       }
     >
       {/* ---------- 1 · WHERE IT STANDS ----------
-          State and permission only. The record type is the rose Inbox tile in
-          the header, the key and the company are in the subtitle three pixels
-          above, and the queue is in the subtitle too — this row used to print
-          all four a second time. */}
+          State and permission. THE VALUE IS THE CONTROL (D24): for someone who
+          can work the ticket, status, priority and queue are each shown once, as
+          a dropdown showing the current value — no chip above a "Change …"
+          button. The record type is the rose Inbox tile in the header and the
+          key and company are in the subtitle. A reader who cannot work it keeps
+          the read-only chips and the one sentence about the grant. */}
       <div className={cx('px-5 py-2.5 border-b space-y-2', t.border, t.bgSubtle)}>
         <div className="flex items-center gap-2 flex-wrap">
-          <StatusPill status={ticket.status} />
-          <PriorityFlag priority={ticket.priority} />
+          {canWork ? (
+            <>
+              <TilePicker
+                label="Status"
+                valueName="Status"
+                icon={Target}
+                value={ticket.status}
+                onChange={setStatus}
+                columns={3}
+                accent="rose"
+                options={['open', 'in_progress', 'pending', 'on_hold', 'resolved', 'closed']
+                  .map(s => ({
+                    value: s, label: statusMeta(s).label, accent: statusMeta(s).hue, icon: Target,
+                    dot: true, pillHue: statusMeta(s).hue, fill: true,
+                  }))}
+              />
+              <TilePicker
+                label="Priority"
+                valueName="Priority"
+                icon={Filter}
+                value={ticket.priority}
+                onChange={(v) => patch({ priority: v })}
+                columns={4}
+                accent="rose"
+                width="w-80"
+                options={Object.keys(PRIORITY).map(p => ({
+                  value: p, label: PRIORITY[p].label, accent: PRIORITY[p].hue, icon: PRIORITY[p].icon,
+                  pillHue: PRIORITY[p].hue, fill: true,
+                }))}
+              />
+              <TilePicker
+                label="Queue"
+                valueName="Queue"
+                emptyLabel="Choose a queue"
+                icon={Inbox}
+                value={ticket.queueId}
+                onChange={(v) => patch({ queueId: v })}
+                columns={2}
+                accent="rose"
+                width="w-80"
+                options={(data.queues || []).map(q => ({ value: q.id, label: q.name, accent: q.hue || 'gray', icon: Inbox }))}
+              />
+            </>
+          ) : (
+            <>
+              <StatusPill status={ticket.status} />
+              <PriorityFlag priority={ticket.priority} />
+            </>
+          )}
+          {labels.length > 0 && <ChipGroup items={labels} accent="rose" icon={Tag} max={4} />}
           {/* Whose desk the record sits on is a multi-company question. With
               one company the requester line below already says Customer or
               Employee, which is the same fact in the reader's own terms. */}
@@ -3521,11 +3554,11 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
             </button>
           )}
           <AccessChip access={access} />
-          {labels.length > 0 && <ChipGroup items={labels} accent="rose" icon={Tag} max={4} />}
           <span className="ml-auto flex items-center gap-1.5">
             <span className={cx('text-xs', t.textMuted)}>Assigned</span>
             {/* The avatar said who by initials only; the name beside it is the
-                link to the person the ticket is with. */}
+                link to the person the ticket is with. The name stays a link, not
+                a dropdown; Reassign sits right after it (D24). */}
             {ticket.assigneeId
               ? (
                 <>
@@ -3535,75 +3568,28 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
                 </>
               )
               : <Chip accent="amber">Unassigned</Chip>}
-          </span>
-        </div>
-
-        {/* The agent's half of the same card, marked rather than moved. */}
-        <div className="flex items-center gap-2 flex-wrap">
-          {/* The ONE agent-only mark on the card. It sits here, at the first
-              agent-only thing the reader meets; the Time block used to repeat it
-              and a badge on every section marks nothing. */}
-          <StaffOnly />
-          {canWork ? (
-            <>
-              {/* Each pill names what it CHANGES. The value it would otherwise
-                  print is already on the row above, in colour, or in the
-                  subtitle above that. */}
-              <TilePicker
-                label="Status"
-                pillLabel="Change status"
-                icon={Target}
-                value={ticket.status}
-                onChange={setStatus}
-                columns={3}
-                accent="rose"
-                options={['open', 'in_progress', 'pending', 'on_hold', 'resolved', 'closed']
-                  .map(s => ({
-                    value: s, label: statusMeta(s).label, accent: statusMeta(s).hue, icon: Target,
-                  }))}
-              />
-              <TilePicker
-                label="Priority"
-                pillLabel="Change priority"
-                icon={Filter}
-                value={ticket.priority}
-                onChange={(v) => patch({ priority: v })}
-                columns={4}
-                accent="rose"
-                width="w-80"
-                options={Object.keys(PRIORITY).map(p => ({
-                  value: p, label: PRIORITY[p].label, accent: PRIORITY[p].hue, icon: PRIORITY[p].icon,
-                }))}
-              />
-              <TilePicker
-                label="Queue"
-                pillLabel="Move queue"
-                icon={Inbox}
-                value={ticket.queueId}
-                onChange={(v) => patch({ queueId: v })}
-                columns={2}
-                accent="rose"
-                width="w-80"
-                options={(data.queues || []).map(q => ({ value: q.id, label: q.name, accent: q.hue || 'gray', icon: Inbox }))}
-              />
+            {canWork && (
               <PeoplePicker
                 label="Assign to"
                 pillLabel={ticket.assigneeId ? 'Reassign' : 'Assign'}
                 people={pickablePeople(data, [ticket.assigneeId])}
                 value={ticket.assigneeId}
                 onChange={(v) => patch({ assigneeId: v })}
+                align="right"
               />
-            </>
-          ) : (
-            /* The ONE statement of the grant on this card. The time block and
-               the conversation used to repeat the whole sentence, so a
-               read-only ticket said the same thing three times. */
-            <span className={cx('text-xs', t.textSecondary)}>
-              {grantStamp(data, access) || 'This company has not shared its tickets for work.'}
-              {granter ? <>{' '}Ask <PersonLink id={granter.id} /> to raise Tickets to Work.</> : ''}
-            </span>
-          )}
+            )}
+          </span>
         </div>
+
+        {!canWork && (
+          /* The ONE statement of the grant on this card. The time block and
+             the conversation used to repeat the whole sentence, so a
+             read-only ticket said the same thing three times. */
+          <p className={cx('text-xs', t.textSecondary)}>
+            {grantStamp(data, access) || 'This company has not shared its tickets for work.'}
+            {granter ? <>{' '}Ask <PersonLink id={granter.id} /> to raise Tickets to Work.</> : ''}
+          </p>
+        )}
 
         {/* THE CLOCK, in one sentence. The chip form of it is in the footer,
             which is also always on screen, so it is not drawn twice. */}
@@ -3652,8 +3638,6 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
             <Avatar name={requester.name} size="md" />
             <PersonLink id={requester.id} name={requester.name} className="text-sm font-medium" />
             <PersonStatusMark id={requester.id} />
-            {requester.external && <Chip accent="green" icon={Building2}>Customer</Chip>}
-            <Chip accent="rose" icon={Inbox}>Opened the ticket</Chip>
             <span className={cx('text-xs ml-auto', t.textMuted)}>{fmtStamp(ticket.createdAt, now)}</span>
           </div>
           <p className={cx('text-sm leading-relaxed whitespace-pre-wrap', t.text)}>

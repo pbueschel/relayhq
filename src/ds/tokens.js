@@ -302,7 +302,7 @@ export const PRIORITY = {
   urgent: { hue: 'red',    label: 'Urgent', rank: 4, icon: BurstGlyph },
   high:   { hue: 'orange', label: 'High',   rank: 3, icon: Flame },
   medium: { hue: 'amber',  label: 'Medium', rank: 2, icon: AlertTriangle },
-  low:    { hue: 'gray',   label: 'Low',    rank: 1, icon: BangGlyph },
+  low:    { hue: 'emerald', label: 'Low',   rank: 1, icon: BangGlyph },   // was gray; green→yellow→orange→red (D26)
 };
 
 export function priorityMeta(key) {
@@ -367,21 +367,23 @@ export const LAYOUT = {
 };
 
 /* ------------------------------------------------------------------ *
- * Avatars — deterministic gradient per person so the same name is always
+ * Avatars — deterministic colour per person so the same name is always
  * the same colour across every view.
  * ------------------------------------------------------------------ */
 
+/* Flat since D1 (design/after): one solid per person, same hue family as the
+ * gradient it replaced, from accents.js so the classes stay literal. */
 const AVATAR_GRADIENTS = [
-  'from-rose-400 to-orange-400',
-  'from-amber-400 to-yellow-400',
-  'from-emerald-400 to-teal-400',
-  'from-cyan-400 to-blue-400',
-  'from-blue-400 to-indigo-400',
-  'from-violet-400 to-purple-400',
-  'from-purple-400 to-pink-400',
-  'from-pink-400 to-rose-400',
-  'from-teal-400 to-cyan-400',
-  'from-lime-400 to-emerald-400',
+  ACCENTS.rose.dot.light,
+  ACCENTS.amber.dot.light,
+  ACCENTS.emerald.dot.light,
+  ACCENTS.cyan.dot.light,
+  ACCENTS.blue.dot.light,
+  ACCENTS.violet.dot.light,
+  ACCENTS.purple.dot.light,
+  ACCENTS.pink.dot.light,
+  ACCENTS.teal.dot.light,
+  ACCENTS.lime.dot.light,
 ];
 
 export function avatarGradient(name) {
@@ -420,6 +422,29 @@ export const GRADIENT = {
 };
 
 /**
+ * FLAT — the solid fill that stands in for each signature gradient inside the
+ * app (D1, design/after). Each is the `solid` of the gradient's first hue, read
+ * from accents.js so Tailwind sees a literal. GRADIENT above stays for the
+ * landing page only.
+ */
+export const FLAT = {
+  brand: ACCENTS.purple.solid.light,
+  brandBar: ACCENTS.purple.solid.light,
+  workspace: ACCENTS.teal.solid.light,
+  workspaceBar: ACCENTS.teal.solid.light,
+  projects: ACCENTS.violet.solid.light,
+  projectsBar: ACCENTS.violet.solid.light,
+  rules: ACCENTS.rose.solid.light,
+  rulesBr: ACCENTS.rose.solid.light,
+  hardware: ACCENTS.cyan.solid.light,
+  hardwareBr: ACCENTS.cyan.solid.light,
+  software: ACCENTS.purple.solid.light,
+  learning: ACCENTS.indigo.solid.light,
+  learningBar: ACCENTS.indigo.solid.light,
+  guide: ACCENTS.purple.solid.light,
+};
+
+/**
  * MODULE GRADIENT — which signature gradient a module owns.
  *
  * v1 assigned a gradient per area and used it for the module's header tile and
@@ -429,20 +454,20 @@ export const GRADIENT = {
  * `PageHeader` both read it.
  */
 export const MODULE_GRADIENT = {
-  workspace:   { tile: GRADIENT.workspace,  bar: GRADIENT.workspaceBar },
-  projects:    { tile: GRADIENT.projects,   bar: GRADIENT.projectsBar },
-  approvals:   { tile: GRADIENT.rulesBr,    bar: GRADIENT.rules },
-  changes:     { tile: GRADIENT.rulesBr,    bar: GRADIENT.rules },
-  problems:    { tile: GRADIENT.rulesBr,    bar: GRADIENT.rules },
-  catalog:     { tile: GRADIENT.brand,      bar: GRADIENT.brandBar },
-  knowledge:   { tile: GRADIENT.brand,      bar: GRADIENT.brandBar },
-  learning:    { tile: GRADIENT.learning,   bar: GRADIENT.learningBar },
-  forms:       { tile: GRADIENT.brand,      bar: GRADIENT.brandBar },
-  rules:       { tile: GRADIENT.rulesBr,    bar: GRADIENT.rules },
-  automations: { tile: GRADIENT.hardwareBr, bar: GRADIENT.hardware },
-  assets:      { tile: GRADIENT.hardwareBr, bar: GRADIENT.hardware },
-  portal:      { tile: GRADIENT.brand,      bar: GRADIENT.brandBar },
-  design:      { tile: GRADIENT.brand,      bar: GRADIENT.brandBar },
+  workspace:   { tile: FLAT.workspace,  bar: FLAT.workspaceBar },
+  projects:    { tile: FLAT.projects,   bar: FLAT.projectsBar },
+  approvals:   { tile: FLAT.rulesBr,    bar: FLAT.rules },
+  changes:     { tile: FLAT.rulesBr,    bar: FLAT.rules },
+  problems:    { tile: FLAT.rulesBr,    bar: FLAT.rules },
+  catalog:     { tile: FLAT.brand,      bar: FLAT.brandBar },
+  knowledge:   { tile: FLAT.brand,      bar: FLAT.brandBar },
+  learning:    { tile: FLAT.learning,   bar: FLAT.learningBar },
+  forms:       { tile: FLAT.brand,      bar: FLAT.brandBar },
+  rules:       { tile: FLAT.rulesBr,    bar: FLAT.rules },
+  automations: { tile: FLAT.hardwareBr, bar: FLAT.hardware },
+  assets:      { tile: FLAT.hardwareBr, bar: FLAT.hardware },
+  portal:      { tile: FLAT.brand,      bar: FLAT.brandBar },
+  design:      { tile: FLAT.brand,      bar: FLAT.brandBar },
 };
 
 export function moduleGradient(key, role = 'tile') {
@@ -450,39 +475,41 @@ export function moduleGradient(key, role = 'tile') {
 }
 
 /**
- * ACTIVE TINT — the soft gradient behind a selected nav item or tree row.
+ * ACTIVE TINT — the soft fill behind a selected nav item or tree row (flat since D1).
  *
  * v1 used the `-100` pair in light mode and a `/20` alpha pair in dark, always
  * with a matching border. Both spellings are literal here so Tailwind sees them.
  */
+const cx2 = (...xs) => xs.join(' ');
+
 export const TINT = {
   workspace: {
-    light: 'bg-gradient-to-r from-teal-100 to-cyan-100 border-teal-300',
-    dark:  'bg-gradient-to-r from-teal-500/20 to-cyan-500/20 border-teal-500/30',
+    light: cx2(ACCENTS.teal.softStrong.light, ACCENTS.teal.border.light),
+    dark:  cx2(ACCENTS.teal.softStrong.dark, ACCENTS.teal.border.dark),
   },
   projects: {
-    light: 'bg-gradient-to-r from-violet-100 to-purple-100 border-violet-300',
-    dark:  'bg-gradient-to-r from-violet-500/20 to-purple-500/20 border-violet-500/30',
+    light: cx2(ACCENTS.violet.softStrong.light, ACCENTS.violet.border.light),
+    dark:  cx2(ACCENTS.violet.softStrong.dark, ACCENTS.violet.border.dark),
   },
   catalog: {
-    light: 'bg-gradient-to-r from-purple-100 to-amber-100 border-purple-300',
-    dark:  'bg-gradient-to-r from-purple-500/20 to-amber-500/20 border-purple-500/30',
+    light: cx2(ACCENTS.purple.softStrong.light, ACCENTS.purple.border.light),
+    dark:  cx2(ACCENTS.purple.softStrong.dark, ACCENTS.purple.border.dark),
   },
   rules: {
-    light: 'bg-gradient-to-r from-rose-100 to-orange-100 border-rose-300',
-    dark:  'bg-gradient-to-r from-rose-500/20 to-orange-500/20 border-rose-500/30',
+    light: cx2(ACCENTS.rose.softStrong.light, ACCENTS.rose.border.light),
+    dark:  cx2(ACCENTS.rose.softStrong.dark, ACCENTS.rose.border.dark),
   },
   assets: {
-    light: 'bg-gradient-to-r from-cyan-100 to-blue-100 border-cyan-300',
-    dark:  'bg-gradient-to-r from-cyan-500/20 to-blue-500/20 border-cyan-500/30',
+    light: cx2(ACCENTS.cyan.softStrong.light, ACCENTS.cyan.border.light),
+    dark:  cx2(ACCENTS.cyan.softStrong.dark, ACCENTS.cyan.border.dark),
   },
   learning: {
-    light: 'bg-gradient-to-r from-indigo-100 to-violet-100 border-indigo-300',
-    dark:  'bg-gradient-to-r from-indigo-500/20 to-violet-500/20 border-indigo-500/30',
+    light: cx2(ACCENTS.indigo.softStrong.light, ACCENTS.indigo.border.light),
+    dark:  cx2(ACCENTS.indigo.softStrong.dark, ACCENTS.indigo.border.dark),
   },
   knowledge: {
-    light: 'bg-gradient-to-r from-blue-100 to-indigo-100 border-blue-300',
-    dark:  'bg-gradient-to-r from-blue-500/20 to-indigo-500/20 border-blue-500/30',
+    light: cx2(ACCENTS.blue.softStrong.light, ACCENTS.blue.border.light),
+    dark:  cx2(ACCENTS.blue.softStrong.dark, ACCENTS.blue.border.dark),
   },
 };
 
@@ -496,8 +523,9 @@ export function tint(key, dark) {
  * Subtle in light; in dark it lifts the header off the near-black ground.
  */
 export const HEAD_WASH = {
-  light: 'bg-gradient-to-b from-stone-50 to-transparent',
-  dark:  'bg-gradient-to-b from-stone-900/60 to-transparent',
+  /* Flat since D1: no fade. Light sits on the page colour; dark keeps a flat lift. */
+  light: '',
+  dark:  'bg-stone-900/40',
 };
 
 export function headWash(dark) {

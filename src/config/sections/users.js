@@ -25,21 +25,21 @@ export const SECTIONS = {
   person: [
     { id: 'strip', label: 'Where it stands', fields: [f('Staff or customer'), f('Status', true), f('Source'), f('Role'), f('VIP')] },
     {
-      id: 'who-they-are', label: 'Who they are',
+      id: 'who-they-are', label: 'Details',
       fields: [
         f('Name', true), f('Title', true), f('Department', true), f('Organization'), f('Manager', true),
         f('Location', true), f('Email', true), f('Phone', true), f('Job function', true), f('Time zone', true), f('VIP', true),
       ],
     },
     {
-      id: 'where-this-came-from', label: 'Where this came from',
+      id: 'where-this-came-from', label: 'Identity source',
       fields: [
         f('Identity provider'), f('Their id there'), f('Last synced'), f('Import'), f('Imported'), f('Run by'),
         f('Entered'), f('By'), f('Directory owns'), f('Kept here'),
       ],
     },
     {
-      id: 'what-is-attached', label: 'What is attached',
+      id: 'what-is-attached', label: 'Linked records',
       fields: [
         f('Organization'), f('SLA'), f('Reports to'), f('Their reports'), f('Holds'), f('Assigned to them'),
         f('Raised by them'), f('Approvals waiting'), f('Open tasks'), f('Queues'), f('Customer accounts'), f('Learning'),

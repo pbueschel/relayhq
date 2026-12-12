@@ -15,7 +15,7 @@ import {
   Avatar, EmptyState, Card, GroupLabel, Banner, Divider,
   Monogram,
   Field, Input, Textarea, NoteField, Select, Checkbox, Toggle, TileGroup,
-  Modal, ConfirmDelete, Menu, MenuItem, MenuDivider, MenuLabel, FilterPill, useCardNav,
+  Modal, ConfirmDelete, Menu, MenuItem, MenuDivider, MenuLabel, FilterPill, ValuePill, useCardNav,
   FloatMenu, usePopup,
   SubTabs, ViewSwitcher, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
@@ -2254,7 +2254,7 @@ function BoardView({ lens, rows, topLevel, people, groupBy, pruneEmpty }) {
                   <span className={cx('text-xs tabular-nums flex-shrink-0', t.textMuted)}>{g.tasks.length}</span>
                   <span className="flex-1" />
                   {g.kind === 'status' && (
-                    <span className={cx('text-[10px] uppercase tracking-wider flex-shrink-0', t.textMuted)}>
+                    <span className={cx('text-xs font-medium flex-shrink-0', t.textMuted)}>
                       {STATUS_GROUPS.find(x => x.id === g.group)?.label}
                     </span>
                   )}
@@ -2423,7 +2423,7 @@ function CalendarView({ lens, rows }) {
       <Card className="overflow-hidden">
         <div className={cx('grid grid-cols-7 border-b', t.border, t.bgSubtle)}>
           {WEEKDAYS.map(d => (
-            <div key={d} className={cx('px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-center', t.textMuted)}>
+            <div key={d} className={cx('px-2 py-1.5 text-xs font-medium text-center', t.textMuted)}>
               {d}
             </div>
           ))}
@@ -2745,7 +2745,7 @@ function Fact({ icon: Icon, label, accent, children, span, editable }) {
   const c = accent ? a(accent) : null;
   return (
     <div className={cx('min-w-0', span && 'col-span-2 @2xl:col-span-4')}>
-      <p className={cx('text-[10px] uppercase tracking-wider flex items-center gap-1 mb-1', t.textMuted)}>
+      <p className={cx('text-xs font-medium flex items-center gap-1 mb-1', t.textMuted)}>
         {Icon && <Icon size={ICON.xs} />}{label}
       </p>
       <div className={cx('text-xs min-w-0', c ? c.fg : t.text, editable && '-mx-1.5')}>{children}</div>
@@ -2793,15 +2793,21 @@ function InlineLink({ accent = HUE_PROJECT, onClick, children }) {
 
 /**
  * The tile and people pickers the ticket card uses, on this module's pop-up.
- * `pillLabel` makes the closed pill name the ACTION: the value it would
- * otherwise print is already on the row above it, in colour.
+ * D25: THE VALUE IS THE CONTROL. With `valueName` the closed pill is a
+ * ValuePill — the current value in its own colour, "Status: In progress —
+ * change" — and the card prints no separate chip for it. `pillLabel` (which
+ * used to name the action because the value sat on the row above) remains for
+ * a pill that names an action, such as Reassign.
  */
-function TilePicker({ label, pillLabel, icon, value, options, onChange, columns = 3, accent = HUE_PROJECT, width = 288 }) {
+function TilePicker({ label, pillLabel, icon, value, options, onChange, columns = 3, accent = HUE_PROJECT, width = 288, valueName }) {
   const pop = usePopup();
   const current = options.find(o => o.value === value);
   return (
     <div className="relative" ref={pop.ref}>
-      <FilterPill icon={icon} label={pillLabel || current?.label || label} active={!!current} open={pop.open} onClick={pop.toggle} />
+      {valueName && current
+        ? <ValuePill name={valueName} label={current.label} icon={current.icon || icon} dot={current.dot}
+            hue={current.pillHue} filled={current.fill} open={pop.open} onClick={pop.toggle} />
+        : <FilterPill icon={icon} label={pillLabel || current?.label || label} active={!pillLabel && !!current} open={pop.open} onClick={pop.toggle} />}
       <FloatMenu open={pop.open} anchorRef={pop.ref} width={width}>
         <MenuLabel>{label}</MenuLabel>
         <div className="p-2">
@@ -2820,7 +2826,7 @@ function PeoplePicker({ label, pillLabel, people, value, onChange, allowNone = t
   const offered = offerable(people, [value]);
   return (
     <div className="relative" ref={pop.ref}>
-      <FilterPill icon={User} label={pillLabel || current?.name || 'Unassigned'} active={!!current} open={pop.open} onClick={pop.toggle} />
+      <FilterPill icon={User} label={pillLabel || current?.name || 'Unassigned'} active={!pillLabel && !!current} open={pop.open} onClick={pop.toggle} />
       <FloatMenu open={pop.open} anchorRef={pop.ref} width={256}>
         <MenuLabel>{label}</MenuLabel>
         {allowNone && (
@@ -3175,9 +3181,30 @@ export function TaskCard({ id, onClose }) {
               is and which project it belongs to are in the header above, so
               neither is printed again here. */}
           <div className={cx('px-5 py-2.5 border-b space-y-2', t.border, t.bgSubtle)}>
+            {/* D25: status and priority are each one dropdown showing the value;
+                Reassign sits beside the assignee's name, which stays a link.
+                A project task moves through ITS project's statuses. */}
             <div className="flex items-center gap-2 flex-wrap">
-              <StatusTag status={meta} />
-              <PriorityFlag priority={task.priority || 'medium'} />
+              <TilePicker
+                label="Status" valueName="Status" icon={Target} accent={hue} columns={3}
+                value={task.status}
+                onChange={(v) => {
+                  const g = statusMetaOf(project, v).group;
+                  if (!done && (g === 'done' || g === 'closed') && !closeCheck.tryClose()) return;
+                  setStatus(project, task, v);
+                }}
+                options={(project.statuses || PERSONAL_STATUSES).map(st => ({
+                  value: st.id, label: st.label, accent: st.hue || 'gray', icon: Circle, dot: true, pillHue: st.hue || 'gray', fill: true,
+                }))}
+              />
+              <TilePicker
+                label="Priority" valueName="Priority" icon={Flag} accent={hue} columns={4} width={320}
+                value={task.priority || 'medium'}
+                onChange={(v) => patchTask(task.id, { priority: v })}
+                options={PRIORITY_ORDER.map(p => ({
+                  value: p, label: PRIORITY[p].label, accent: PRIORITY[p].hue, icon: PRIORITY[p].icon, pillHue: PRIORITY[p].hue, fill: true,
+                }))}
+              />
               <Chip accent={overdue ? 'red' : 'gray'} icon={CalendarClock}>
                 {task.dueDate ? `Due ${fmtDay(task.dueDate)}${overdue ? ' · overdue' : ''}` : 'No due date'}
               </Chip>
@@ -3193,39 +3220,13 @@ export function TaskCard({ id, onClose }) {
                 {assignee
                   ? <><Avatar name={assignee.name} size="md" /><PersonLink id={assignee.id} className="text-xs" /><PersonStatusMark person={assignee} /></>
                   : <Chip accent="amber">Unassigned</Chip>}
+                <PeoplePicker
+                  label="Assign to" pillLabel={assignee ? 'Reassign' : 'Assign'}
+                  people={owners} value={task.assigneeId || null}
+                  noneHint={personalTask ? undefined : 'Stays with the project'}
+                  onChange={(v) => patchTask(task.id, { assigneeId: v })}
+                />
               </span>
-            </div>
-
-            {/* Each pill names what it CHANGES. The value it would otherwise
-                print is on the row above, in colour. A project task moves
-                through ITS project's statuses, not a generic list. */}
-            <div className="flex items-center gap-2 flex-wrap">
-              <TilePicker
-                label="Status" pillLabel="Change status" icon={Target} accent={hue} columns={3}
-                value={task.status}
-                onChange={(v) => {
-                  const g = statusMetaOf(project, v).group;
-                  if (!done && (g === 'done' || g === 'closed') && !closeCheck.tryClose()) return;
-                  setStatus(project, task, v);
-                }}
-                options={(project.statuses || PERSONAL_STATUSES).map(st => ({
-                  value: st.id, label: st.label, accent: st.hue || 'gray', icon: Circle,
-                }))}
-              />
-              <TilePicker
-                label="Priority" pillLabel="Change priority" icon={Flag} accent={hue} columns={4} width={320}
-                value={task.priority || 'medium'}
-                onChange={(v) => patchTask(task.id, { priority: v })}
-                options={PRIORITY_ORDER.map(p => ({
-                  value: p, label: PRIORITY[p].label, accent: PRIORITY[p].hue, icon: PRIORITY[p].icon,
-                }))}
-              />
-              <PeoplePicker
-                label="Assign to" pillLabel={assignee ? 'Reassign' : 'Assign'}
-                people={owners} value={task.assigneeId || null}
-                noneHint={personalTask ? undefined : 'Stays with the project'}
-                onChange={(v) => patchTask(task.id, { assigneeId: v })}
-              />
             </div>
 
             {started && blockers.length > 0 && (
@@ -3966,6 +3967,12 @@ export function ProjectCard({ id, onClose }) {
                 {owner
                   ? <><Avatar name={owner.name} size="md" /><PersonLink id={owner.id} className="text-xs" /><PersonStatusMark person={owner} /></>
                   : <Chip accent="amber">No owner</Chip>}
+                {/* D25: Change owner sits beside the name, which stays a link. */}
+                <PeoplePicker
+                  label="Owner" pillLabel="Change owner" allowNone={false}
+                  people={members.length ? members : people} value={project.ownerId || null}
+                  onChange={(v) => patchProject({ ownerId: v })}
+                />
               </span>
             </div>
             {/* THE SETTINGS, NAMED, ON ARRIVAL. This is what the labelled
@@ -3973,11 +3980,6 @@ export function ProjectCard({ id, onClose }) {
                 are here and not a scroll away; each opens its block for
                 editing, in place, and brings it to the top of the card. */}
             <div className="flex items-center gap-2 flex-wrap">
-              <PeoplePicker
-                label="Owner" pillLabel="Change owner" allowNone={false}
-                people={members.length ? members : people} value={project.ownerId || null}
-                onChange={(v) => patchProject({ ownerId: v })}
-              />
               <Button size="sm" variant="soft" accent={HUE_PROJECT} icon={Circle} onClick={() => setEditing('workflow')}>Edit workflow</Button>
               <Button size="sm" variant="soft" accent={HUE_PROJECT} icon={Columns3} onClick={() => setEditing('fields')}>Edit fields</Button>
               <Button size="sm" variant="soft" accent={HUE_PROJECT} icon={User} onClick={() => setEditing('members')}>Edit members</Button>
@@ -4065,7 +4067,7 @@ export function ProjectCard({ id, onClose }) {
               <div className="grid grid-cols-2 @2xl:grid-cols-4 gap-x-4 gap-y-3">
                 {STATUS_GROUPS.map(g => (
                   <div key={g.id} className="min-w-0">
-                    <p className={cx('text-[10px] uppercase tracking-wider flex items-center gap-1.5 mb-1.5', t.textMuted)}>
+                    <p className={cx('text-xs font-medium flex items-center gap-1.5 mb-1.5', t.textMuted)}>
                       <span className={cx('w-2 h-2 rounded-full', a(g.hue).dot)} />{g.label}
                     </p>
                     <div className="flex flex-col items-start gap-1">

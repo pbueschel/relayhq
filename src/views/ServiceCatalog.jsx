@@ -1492,40 +1492,38 @@ function ServiceItemRecord({ item, onClose }) {
       <div className={cx('px-5 py-2.5 border-b space-y-2', t.border, t.bgSubtle)}>
         <div className="flex items-center gap-2 flex-wrap">
           <StatusPill status={item.status || 'draft'} />
-          <Chip accent={aud.hue} icon={aud.icon}>{aud.label}</Chip>
-          {category
-            ? <Chip accent={CATEGORY_HUE} icon={iconFor(category.icon)}>{category.name}</Chip>
-            : <Chip accent="red" icon={AlertCircle}>No category</Chip>}
-          {item.popular && <Chip accent="amber" icon={Star}>Popular</Chip>}
-          {item.grantsAccess && <Chip accent="slate" icon={KeyRound}>Grants access</Chip>}
-          {!item.subformId && <Chip accent="amber" icon={AlertCircle}>Cannot be ordered yet</Chip>}
-          <span className={cx('ml-auto text-sm font-medium tabular-nums', t.text)}>{priceCompact(item)}</span>
-        </div>
-
-        {/* Each pill names what it CHANGES; the value is on the row above. */}
-        <div className="flex items-center gap-2 flex-wrap">
+          {/* D25: audience and category are each shown once, as the dropdown
+              that changes them — no chip above a "Change audience" pill. */}
           <TilePicker
             label="Audience"
-            pillLabel="Change audience"
+            valueName="Audience"
             icon={Users}
             value={item.audience || 'internal'}
             onChange={(v) => patch({ audience: v })}
             columns={3}
             accent={ITEM_HUE}
             width="w-80"
-            options={AUDIENCE_TILES}
+            options={AUDIENCE_TILES.map(a => ({ ...a, pillHue: a.accent }))}
           />
           <TilePicker
             label="Category"
-            pillLabel="Move category"
+            valueName="Category"
+            emptyLabel="Choose a category"
             icon={Folder}
             value={item.categoryId}
             onChange={(v) => patch({ categoryId: v })}
             columns={2}
             accent={CATEGORY_HUE}
             width="w-80"
-            options={cats.map(c => ({ value: c.id, label: c.name, icon: iconFor(c.icon), accent: CATEGORY_HUE }))}
+            options={cats.map(c => ({ value: c.id, label: c.name, icon: iconFor(c.icon), accent: CATEGORY_HUE, pillHue: CATEGORY_HUE }))}
           />
+          {item.popular && <Chip accent="amber" icon={Star}>Popular</Chip>}
+          {item.grantsAccess && <Chip accent="slate" icon={KeyRound}>Grants access</Chip>}
+          {!item.subformId && <Chip accent="amber" icon={AlertCircle}>Cannot be ordered yet</Chip>}
+          <span className={cx('ml-auto text-sm font-medium tabular-nums', t.text)}>{priceCompact(item)}</span>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
           <Button variant="outline" size="sm" icon={Star} onClick={() => patch({ popular: !item.popular })}>
             {item.popular ? 'Stop featuring' : 'Feature in the portal'}
           </Button>
@@ -1738,7 +1736,7 @@ function OptionPicker({ label, pillLabel, icon, value, options, onChange, none }
   const pick = (v) => { onChange(v); setOpen(false); };
   return (
     <div className="relative">
-      <FilterPill icon={icon} label={pillLabel} active={!!value} open={open} onClick={() => setOpen(o => !o)} />
+      <FilterPill icon={icon} label={pillLabel} active={false} open={open} onClick={() => setOpen(o => !o)} />
       <Menu open={open} onClose={() => setOpen(false)} align="right" width="w-72">
         <MenuLabel>{label}</MenuLabel>
         <div className="max-h-64 overflow-auto">

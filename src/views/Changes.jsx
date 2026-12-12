@@ -1392,7 +1392,7 @@ function CalendarView({ entries }) {
           <div className="min-w-[46rem]">
             <div className="grid grid-cols-7 gap-1 mb-1">
               {WEEKDAYS.map(d => (
-                <div key={d} className={cx('text-[11px] font-semibold uppercase tracking-wider text-center py-1', t.textMuted)}>{d}</div>
+                <div key={d} className={cx('text-xs font-medium text-center py-1', t.textMuted)}>{d}</div>
               ))}
             </div>
             {weeks.map((week, wi) => (
@@ -2380,13 +2380,13 @@ function RiskMatrix({ risk, impact }) {
       <div className="grid grid-cols-4 gap-1 text-[10px]">
         <div />
         {SCALE_KEYS.slice().reverse().map(k => (
-          <div key={k} className={cx('text-center font-semibold uppercase tracking-wider py-0.5', t.textMuted)}>
+          <div key={k} className={cx('text-center font-medium py-0.5', t.textMuted)}>
             {IMPACT[k].label}
           </div>
         ))}
         {SCALE_KEYS.map(rk => (
           <React.Fragment key={rk}>
-            <div className={cx('flex items-center justify-end pr-1 font-semibold uppercase tracking-wider', t.textMuted)}>
+            <div className={cx('flex items-center justify-end pr-1 font-medium', t.textMuted)}>
               {riskMeta(rk).label}
             </div>
             {SCALE_KEYS.slice().reverse().map(ik => {

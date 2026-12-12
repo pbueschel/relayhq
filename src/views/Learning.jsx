@@ -859,7 +859,7 @@ function Fact({ label, value, hint }) {
   const { t } = useTheme();
   return (
     <div className="min-w-0">
-      <p className={cx('text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>{label}</p>
+      <p className={cx('text-xs font-medium', t.textMuted)}>{label}</p>
       <p className={cx('text-sm font-medium truncate', t.text)}>{value}</p>
       {hint && <p className={cx('text-[11px] truncate', t.textMuted)}>{hint}</p>}
     </div>
@@ -1151,7 +1151,7 @@ function CourseRow({ db, course }) {
     >
       {inCurricula.length > 0 && (
         <div className="mt-1 flex items-center gap-1.5">
-          <span className={cx('text-[10px] uppercase tracking-wider font-semibold', t.textMuted)}>In</span>
+          <span className={cx('text-xs font-medium', t.textMuted)}>In</span>
           <ChipGroup accent="indigo" icon={GraduationCap} max={2} items={inCurricula} render={(x) => x.name} />
         </div>
       )}
@@ -1537,7 +1537,7 @@ export function LearnersPanel({ menu }) {
                 <thead>
                   <tr className={cx('border-b', t.border)}>
                     {['Learner', 'Enrolled in', 'Progress', 'Overdue', 'Last completion', ''].map(h => (
-                      <th key={h} className={cx('px-3 py-2 text-[11px] font-semibold uppercase tracking-wider', t.textMuted)}>{h}</th>
+                      <th key={h} className={cx('px-3 py-2 text-xs font-medium', t.textMuted)}>{h}</th>
                     ))}
                   </tr>
                 </thead>

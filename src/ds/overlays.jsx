@@ -57,6 +57,12 @@ export function Modal({
   bodyClassName,
   className,
   record = false,
+  /** What sits in the header on the right, before the close button — a card's
+   *  standing (avatar, kind, role) when it has no band of its own (D20). */
+  headerAside,
+  /** D42: put headerAside on its own line under the subtitle, for a header
+   *  whose chips would otherwise squeeze the name block. */
+  headerAsideBelow = false,
 }) {
   const { t, a } = useTheme();
   const c = a(accent);
@@ -98,13 +104,21 @@ export function Modal({
                 )}
                 {title && <h2 className={cx('text-lg font-semibold truncate', t.text)}>{title}</h2>}
                 {subtitle && <p className={cx('text-xs mt-0.5', t.textSecondary)}>{subtitle}</p>}
+                {headerAside && headerAsideBelow && (
+                  <div className="mt-2 flex items-center gap-2 flex-wrap min-w-0">{headerAside}</div>
+                )}
               </div>
             </div>
-            {onClose && (
-              <button onClick={onClose} aria-label="Close"
-                className={cx('p-2 rounded-full flex-shrink-0', t.bgHover, t.textSecondary)}>
-                <XGlyph />
-              </button>
+            {((headerAside && !headerAsideBelow) || onClose) && (
+              <div className={cx('flex items-center gap-2 flex-shrink-0 min-w-0', headerAsideBelow ? 'self-start' : 'self-center')}>
+                {headerAside && !headerAsideBelow && <div className="flex items-center justify-end gap-2 flex-wrap min-w-0">{headerAside}</div>}
+                {onClose && (
+                  <button onClick={onClose} aria-label="Close"
+                    className={cx('p-2 rounded-full flex-shrink-0', t.bgHover, t.textSecondary)}>
+                    <XGlyph />
+                  </button>
+                )}
+              </div>
             )}
           </header>
         )}
@@ -411,7 +425,7 @@ export function MenuLabel({ children, action }) {
   const { t } = useTheme();
   return (
     <div className={cx('px-3 py-1.5 flex items-center justify-between border-b mb-1', t.borderLight)}>
-      <span className={cx('text-[11px] font-semibold uppercase tracking-wider', t.textMuted)}>{children}</span>
+      <span className={cx('text-xs font-medium', t.textMuted)}>{children}</span>
       {action}
     </div>
   );
@@ -434,6 +448,45 @@ export function FilterPill({ icon: Icon, label, active, open, onClick, className
     >
       {Icon && <Icon size={ICON.base} className={active ? c.fg : t.textMuted} />}
       {label}
+      <ChevronGlyph className={cx(t.textMuted, 'transition-transform', open && 'rotate-180')} />
+    </button>
+  );
+}
+
+/**
+ * A value that is its own control (D24). The closed pill shows the CURRENT
+ * value — in that value's own colour, with its own dot or icon — on the same
+ * neutral outline as FilterPill, and a chevron says it opens. Its accessible
+ * name and tooltip read "Status: Open — change". Use it wherever a card would
+ * otherwise print a value as a chip AND offer a "Change …" button for it: the
+ * value is shown once, and the value is the control.
+ *
+ * `filled` (D26) is for a STATUS or a PRIORITY: the pill takes the hue's soft
+ * fill, on-soft text and soft border, so the value's colour reads at a glance.
+ * Other values (a queue, an audience) stay on the neutral outline.
+ */
+export function ValuePill({ name, label, icon: Icon, dot, hue, filled, open, onClick, className }) {
+  const { t, a } = useTheme();
+  const c = hue ? a(hue) : null;
+  const tip = `${name}: ${label} — change`;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={!!open}
+      aria-haspopup="menu"
+      aria-label={tip}
+      title={tip}
+      className={cx('flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium border transition-colors',
+        filled && c
+          ? cx(c.soft, c.border, c.fgOnSoft, c.softHover)
+          : cx(t.bgInput, t.borderLight, t.bgHover, c ? c.fg : t.text),
+        className)}
+    >
+      {dot && c
+        ? <span className={cx('w-1.5 h-1.5 rounded-full flex-shrink-0', c.dot)} />
+        : Icon && <Icon size={ICON.base} className={cx('flex-shrink-0', c ? (filled ? c.fgOnSoft : c.fg) : t.textMuted)} />}
+      <span className="truncate">{label}</span>
       <ChevronGlyph className={cx(t.textMuted, 'transition-transform', open && 'rotate-180')} />
     </button>
   );

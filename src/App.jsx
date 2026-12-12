@@ -4,7 +4,7 @@ import {
   GraduationCap, Workflow, Globe, Palette, GitBranch, AlertOctagon, Stamp,
   Building2, Receipt, Moon, Sun, ChevronRight, Users as UsersIcon, Settings2,
 } from 'lucide-react';
-import { useTheme, cx, ICON, GRADIENT, tint } from '@/ds';
+import { useTheme, cx, ICON, FLAT, tint } from '@/ds';
 import { useRoute, navigate } from '@/lib/router.js';
 import { TopBar } from '@/components/TopBar.jsx';
 import { CommandPalette } from '@/components/CommandPalette.jsx';
@@ -246,13 +246,12 @@ function Sidebar({ collapsed, setCollapsed, route, dark, toggle }) {
     >
       {/* Brand */}
       <div className={cx('p-3 border-b flex items-center', t.border, collapsed ? 'justify-center' : 'gap-2.5')}>
-        <span className={cx('w-9 h-9 rounded-xl flex items-center justify-center shadow-lg flex-shrink-0', GRADIENT.brand)}>
+        <span className={cx('w-9 h-9 rounded-xl flex items-center justify-center shadow-lg flex-shrink-0', FLAT.brand)}>
           <RelayMark />
         </span>
         {!collapsed && (
           <div className="min-w-0">
             <h1 className={cx('font-semibold leading-tight', t.text)}>RelayHQ</h1>
-            <p className={cx('text-[11px]', t.textMuted)}>Service · Support · Training</p>
           </div>
         )}
       </div>
@@ -271,7 +270,7 @@ function Sidebar({ collapsed, setCollapsed, route, dark, toggle }) {
         {navGroups(multiCompany).map(group => (
           <div key={group.label} className="mb-1">
             {!collapsed && (
-              <p className={cx('px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>
+              <p className={cx('px-3 pt-2 pb-1 text-xs font-medium', t.textMuted)}>
                 {group.label}
               </p>
             )}

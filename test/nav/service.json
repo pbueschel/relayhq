@@ -1242,7 +1242,7 @@
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
      "notes": "NEW. The address must be #/changes?card=person:usr-priya. PersonCard arrives with the Users branch, so no expect_text yet.",
-     "expect_card_text": "Where this came from"
+     "expect_card_text": "Identity source"
     },
     {
      "id": "changes.person.popover",
@@ -1337,7 +1337,7 @@
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
      "notes": "NEW. Address must be #/changes?card=person:usr-emma.",
-     "expect_card_text": "Where this came from"
+     "expect_card_text": "Identity source"
     },
     {
      "id": "changes.link.person-after-reassign",
@@ -1358,7 +1358,7 @@
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
      "notes": "NEW. MUTATES. Regression: the shared link kept naming and opening the previous person after a reassignment. The address must be ?card=person:usr-mike.",
-     "expect_card_text": "Where this came from"
+     "expect_card_text": "Identity source"
     },
     {
      "id": "changes.link.person-holder",
@@ -1376,7 +1376,7 @@
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
      "notes": "NEW. The name sits inside the asset row: the address must be ?card=person:usr-mike, not ?card=asset:…",
-     "expect_card_text": "Where this came from"
+     "expect_card_text": "Identity source"
     },
     {
      "id": "changes.comment.post",
@@ -1781,7 +1781,7 @@
      ],
      "clicks": 1,
      "lands_in": "card",
-     "expect_text": "Change priority",
+     "expect_text": "Priority:",
      "probe": true,
      "notes": "Were two unnamed native selects."
     },
@@ -1970,7 +1970,7 @@
      "start": "#/problems",
      "path": [
       "PRB-202",
-      "Change status"
+      "aria:Status:"
      ],
      "clicks": 2,
      "lands_in": "card",
@@ -2004,7 +2004,7 @@
      "start": "#/problems",
      "path": [
       "PRB-202",
-      "Change priority",
+      "aria:Priority:",
       "Urgent"
      ],
      "clicks": 3,
@@ -2022,7 +2022,7 @@
      "start": "#/problems",
      "path": [
       "PRB-203",
-      "Change status",
+      "aria:Status:",
       "Investigating"
      ],
      "clicks": 3,
@@ -2055,7 +2055,7 @@
      "start": "#/problems",
      "path": [
       "PRB-202",
-      "Change status",
+      "aria:Status:",
       "Known error"
      ],
      "clicks": 3,
@@ -2508,7 +2508,7 @@
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
      "notes": "NEW. Address must be #/problems?card=person:usr-priya.",
-     "expect_card_text": "Where this came from"
+     "expect_card_text": "Identity source"
     },
     {
      "id": "problems.link.person-after-reassign",
@@ -2529,7 +2529,7 @@
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
      "notes": "NEW. MUTATES. Regression: the avatar said Mike Chen and the link still said, and opened, Priya Raman. The address must be ?card=person:usr-mike.",
-     "expect_card_text": "Where this came from"
+     "expect_card_text": "Identity source"
     },
     {
      "id": "problems.link.person-requester",
@@ -2547,7 +2547,7 @@
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
      "notes": "NEW. A customer contact: the address must be ?card=person:con-…, not ?card=ticket:…",
-     "expect_card_text": "Where this came from"
+     "expect_card_text": "Identity source"
     },
     {
      "id": "problems.picker.leaver-absent",

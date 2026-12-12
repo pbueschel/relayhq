@@ -35,6 +35,14 @@
 [contenteditable] li { margin: 0.25rem 0; }
 
 /* Rendered rich text from the knowledge base. */
+/* D43: headings in an article read as headings — one step above the body
+ * size, semibold, with air above. Colour is inherited from the reader's own
+ * text token, so nothing here is a grey. Every place stored article HTML is
+ * rendered (portal reader, knowledge card, editor) carries .rhq-prose. */
+.rhq-prose h2, .rhq-prose h3, .rhq-prose h4 { font-weight: 600; line-height: 1.3; padding-top: 0.4em; }
+.rhq-prose h2 { font-size: 1.25em; }
+.rhq-prose h3 { font-size: 1.125em; }
+.rhq-prose h4 { font-size: 1em; }
 .rhq-prose ul { margin: 0.25rem 0 0.25rem 1.1rem; list-style: disc; }
 .rhq-prose ol { margin: 0.25rem 0 0.25rem 1.2rem; list-style: decimal; }
 .rhq-prose li { margin: 1px 0; }

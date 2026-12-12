@@ -401,16 +401,6 @@ function slaForOrg(db, org) {
   return (db.slaPolicies || []).find(p => p.appliesTo?.kind === 'plan' && p.appliesTo.plan === org.plan) || null;
 }
 
-/** The strip under a card's header: where the record stands. */
-function CardStrip({ children }) {
-  const { t } = useTheme();
-  return (
-    <div className={cx('px-5 py-2.5 border-b flex items-center gap-2 flex-wrap', t.border, t.bgSubtle)}>
-      {children}
-    </div>
-  );
-}
-
 /** One block of a card's single scroll. */
 function CardBlock({ label, note, action, last, children }) {
   const { t } = useTheme();
@@ -433,7 +423,7 @@ function LinkGroup({ label, icon: Icon, empty, children }) {
   const any = React.Children.toArray(children).length > 0;
   return (
     <div className="flex items-start gap-2 flex-wrap">
-      <span className={cx('flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider w-40 flex-shrink-0 pt-1 whitespace-nowrap',
+      <span className={cx('flex items-center gap-1.5 text-xs font-medium w-40 flex-shrink-0 pt-1 whitespace-nowrap',
         t.textMuted)}>
         {Icon && <Icon size={ICON.sm} className="flex-shrink-0" />} {label}
       </span>
@@ -449,7 +439,7 @@ function Fact({ label, managedBy, children }) {
   const { t, a } = useTheme();
   return (
     <div className="min-w-0">
-      <p className={cx('flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>
+      <p className={cx('flex items-center gap-1 text-xs font-medium', t.textMuted)}>
         {label}
         {managedBy && (
           <span title={`Managed by ${managedBy}`} className={cx('inline-flex', a(IDP_HUE).fg)}>
@@ -464,7 +454,7 @@ function Fact({ label, managedBy, children }) {
 
 function EditToggle({ editing, onToggle, accent, label = 'Edit details' }) {
   return (
-    <Button size="xs" variant={editing ? 'solid' : 'soft'} accent={accent} icon={editing ? Check : Pencil} onClick={onToggle}>
+    <Button size="xs" variant={editing ? 'solid' : 'outline'} accent={accent} icon={editing ? Check : Pencil} onClick={onToggle}>
       {editing ? 'Done' : label}
     </Button>
   );
@@ -638,7 +628,7 @@ function PeopleMenu({ audience, db, menu }) {
                 <thead>
                   <tr className={cx('border-b', t.border)}>
                     {columns.map((h, i) => (
-                      <th key={h || i} className={cx('px-3 py-2 text-[11px] font-semibold uppercase tracking-wider', t.textMuted)}>{h}</th>
+                      <th key={h || i} className={cx('px-3 py-2 text-xs font-medium', t.textMuted)}>{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -717,7 +707,12 @@ function PersonRow({ person, external, db, org, site, multiCompany }) {
           <td className={cx('px-3 py-2 text-xs', t.textSecondary)}>{site?.name || dash}</td>
         </>
       )}
-      <td className="px-3 py-2"><SourceChip person={person} db={db} /></td>
+      {/* D18: Source says nothing when Synced and is plain text otherwise.
+          Status keeps its pill for everyone (Phil, 2026-12-11: "status will
+          change over time"). */}
+      <td className={cx('px-3 py-2 text-xs', t.textSecondary)}>
+        {sourceOf(person) === 'idp' ? null : SOURCE_META[sourceOf(person)].short}
+      </td>
       <td className="px-3 py-2"><StatusChip status={status} /></td>
       <td className="px-3 py-2"><ChevronRight size={ICON.base} className={t.textMuted} /></td>
     </tr>
@@ -777,6 +772,18 @@ function PersonRecord({ id, onClose }) {
   const first = String(person.name || '').split(' ')[0] || 'They';
   /* A custom field sits in every section of the card (W17.12); one the directory owns is read-only (F5). */
   const locked = lockedCustom(db, person);
+  /* D42: how many chips the header carries. More than three (an external
+   * customer, a person kept by hand) and they take their own line under the
+   * subtitle instead of squeezing the name block. */
+  const statusProvider = managerOfField(db, person, 'status');
+  const headerChips = [
+    true,                                                   // Staff / Customer
+    !statusProvider || statusOf(person) !== 'active',       // status picker or chip
+    sourceOf(person) !== 'idp',                             // By hand / Imported
+    !external,                                              // role
+    external && !!person.vip,                               // VIP
+    person.id === db.currentUser?.id,                       // This is you
+  ].filter(Boolean).length;
   const slot = (sectionId, more) => (
     <CustomFieldSlot kind="person" record={person} sectionId={sectionId} accent={hue} locked={locked}
       onChange={(patch) => editPerson(person.id, patch)} {...more} />
@@ -796,20 +803,31 @@ function PersonRecord({ id, onClose }) {
       footer={
         <CardFooter onClose={onClose} note={<FooterNote person={person} />} />
       }
+      headerAsideBelow={headerChips > 3}
+      headerAside={
+        <>
+          <Avatar name={person.name} size="lg" />
+          {external
+            ? <Chip accent={CUSTOMER_HUE} icon={Building2}>Customer</Chip>
+            : <Chip accent={STAFF_HUE} icon={User}>Staff</Chip>}
+          <StatusControl person={person} provider={managerOfField(db, person, 'status')} />
+          {/* D19: no "Synced · <directory>" chip; Identity source below says it. */}
+          {sourceOf(person) !== 'idp' && <SourceChip person={person} db={db} long />}
+          {!external && <Chip accent="gray" icon={KeyRound}>{ROLE_LABEL[person.role] || ROLE_LABEL.employee}</Chip>}
+          {external && person.vip && <Chip accent="amber" icon={Star}>VIP</Chip>}
+          {person.id === db.currentUser?.id && <Chip accent="blue" icon={UserCheck}>This is you</Chip>}
+        </>
+      }
     >
-      {/* ---------- WHERE THEY STAND ---------- */}
-      <CardStrip>
-        <Avatar name={person.name} size="lg" />
-        {external
-          ? <Chip accent={CUSTOMER_HUE} icon={Building2}>Customer</Chip>
-          : <Chip accent={STAFF_HUE} icon={User}>Staff</Chip>}
-        <StatusControl person={person} provider={managerOfField(db, person, 'status')} />
-        <SourceChip person={person} db={db} long />
-        {!external && <Chip accent="gray" icon={KeyRound}>{ROLE_LABEL[person.role] || ROLE_LABEL.employee}</Chip>}
-        {external && person.vip && <Chip accent="amber" icon={Star}>VIP</Chip>}
-        {person.id === db.currentUser?.id && <Chip accent="blue" icon={UserCheck}>This is you</Chip>}
+      {/* ---------- WHERE THEY STAND ----------
+          D20 changed: no gray band of its own — the avatar, kind, status (when
+          it is not Active, or when it is kept here and so a picker), source
+          when not synced, role and VIP sit in the header beside the name. A
+          custom field placed in this section still gets a band, only when
+          there is one to show. */}
+      <div className={cx('px-5 py-2.5 border-b flex items-center gap-2 flex-wrap empty:hidden', t.border, t.bgSubtle)}>
         {slot('strip', { bare: true })}
-      </CardStrip>
+      </div>
 
       {still && still.total > 0 && (
         <div className={cx('px-5 pt-4')}>
@@ -822,28 +840,33 @@ function PersonRecord({ id, onClose }) {
         </div>
       )}
 
-      {/* ---------- 1 · WHO THEY ARE ---------- */}
+      {/* ---------- 1 · DETAILS (was "Who they are", D20) ---------- */}
       <CardBlock
-        label="Who they are"
+        label="Details"
         note={provider ? `a lock marks what ${provider.name} owns` : 'every field edits here'}
         action={<EditToggle editing={editing} accent={hue} onToggle={() => { setEditing(v => !v); setRefused(null); }} />}
       >
         {editing
           ? <WhoFields person={person} db={db} external={external} org={org} hue={hue}
               refused={refused} onRefuse={setRefused} />
-          : <WhoFacts person={person} db={db} external={external} org={org} multiCompany={multiCompany} />}
-        {slot('who-they-are', { editing })}
+          : (
+            /* D19 extended: custom fields flow into the same three-column grid. */
+            <WhoFacts person={person} db={db} external={external} org={org} multiCompany={multiCompany}>
+              {slot('who-they-are', { editing, bare: true })}
+            </WhoFacts>
+          )}
+        {editing && slot('who-they-are', { editing })}
       </CardBlock>
 
-      {/* ---------- 2 · WHERE THIS CAME FROM ---------- */}
-      <CardBlock label="Where this came from"
+      {/* ---------- 2 · IDENTITY SOURCE (was "Where this came from", D20) ---------- */}
+      <CardBlock label="Identity source"
         note={db.identityProviders === undefined ? 'not on record in this browser' : SOURCE_META[sourceOf(person)].label}>
         {db.identityProviders === undefined ? <StaleNotice /> : <SourceStory person={person} db={db} />}
         {slot('where-this-came-from')}
       </CardBlock>
 
-      {/* ---------- 3 · WHAT IS ATTACHED ---------- */}
-      <CardBlock label={still ? 'Still attached' : 'What is attached'}
+      {/* ---------- 3 · LINKED RECORDS (was "What is attached", D20) ---------- */}
+      <CardBlock label={still ? 'Still attached' : 'Linked records'}
         note={still ? 'nothing here moved when their status changed' : 'each one opens in this card'}>
         <Attached person={person} db={db} external={external} org={org} multiCompany={multiCompany} />
         {slot('what-is-attached')}
@@ -891,13 +914,10 @@ function StatusStory({ person, db }) {
 function StatusControl({ person, provider }) {
   const [open, setOpen] = useState(false);
   const status = statusOf(person);
+  /* D19: a provider-owned status shows only when it is not the normal one,
+   * and without the "Status set by" chip — Identity source below says who owns it. */
   if (provider) {
-    return (
-      <>
-        <StatusChip status={status} />
-        <Chip accent={IDP_HUE} icon={Lock} title={`${provider.name} decides who is active`}>Status set by {provider.name}</Chip>
-      </>
-    );
+    return status === 'active' ? null : <StatusChip status={status} />;
   }
   return (
     <div className="relative">
@@ -919,7 +939,7 @@ function StatusControl({ person, provider }) {
 
 /* ---------- block 1, read ---------- */
 
-function WhoFacts({ person, db, external, org, multiCompany }) {
+function WhoFacts({ person, db, external, org, multiCompany, children }) {
   const { t } = useTheme();
   const managed = (field) => managerOfField(db, person, field)?.name || null;
   const site = (db.locations || []).find(l => l.id === person.locationId) || null;
@@ -952,6 +972,7 @@ function WhoFacts({ person, db, external, org, multiCompany }) {
       {external
         ? <Fact label="Time zone">{person.timezone || none('Not on record')}</Fact>
         : <Fact label="Job function">{jobFunction?.label || none('Not set')}</Fact>}
+      {children}
     </div>
   );
 }
@@ -1357,6 +1378,8 @@ function PersonDraft({ external, onClose }) {
       icon={UserPlus}
       title={draft.name || (external ? 'New customer contact' : 'New person')}
       subtitle={external ? 'Customer contact · entered by hand' : 'Staff · entered by hand'}
+      /* D42 refined: no chips at all. The subtitle says "Staff · entered by
+         hand"; the title and the footer line say it is not created yet. */
       bodyClassName="p-0"
       footer={
         <CardFooter onClose={onClose}
@@ -1367,16 +1390,10 @@ function PersonDraft({ external, onClose }) {
         </CardFooter>
       }
     >
-      <CardStrip>
-        <Chip accent="amber" icon={Plus}>Not created yet</Chip>
-        {external
-          ? <Chip accent={CUSTOMER_HUE} icon={Building2}>Customer</Chip>
-          : <Chip accent={STAFF_HUE} icon={User}>Staff</Chip>}
-        <Chip accent="gray" icon={PenLine}>Entered by hand</Chip>
-      </CardStrip>
-
-      <CardBlock label="Who they are" note="a name and an email address are all it takes" last>
-        <div className="grid sm:grid-cols-2 gap-3">
+      {/* D42 refined: three across like the person card's Details, two when
+          narrow; no note beside the label — the required marks say it. */}
+      <CardBlock label="Details" last>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-start">
           <Field label="Name" required>
             <Input accent={hue} aria-label="Name" autoFocus value={draft.name} placeholder="e.g. Hana Kobayashi"
               onChange={(e) => set({ name: e.target.value })} />
@@ -1436,11 +1453,7 @@ function PersonDraft({ external, onClose }) {
           <Toggle checked={draft.vip} accent="amber" label="VIP — a business rule can treat their tickets differently"
             onChange={(v) => set({ vip: v })} />
         )}
-        <p className={cx('text-xs', t.textMuted)}>
-          {external
-            ? 'A customer contact can raise requests in the portal and be enrolled in the academy. Their organization decides the plan and the SLA they are under.'
-            : 'A person added here raises requests and can be named as a manager. Somebody the staff directory sends later with the same email takes this record over rather than making a second one.'}
-        </p>
+        {/* D42 refined: no closing paragraph explaining what a person record does. */}
       </CardBlock>
     </Modal>
   );
@@ -1935,7 +1948,7 @@ function CopyValue({ label, value }) {
   };
   return (
     <div className="min-w-0">
-      <p className={cx('text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>{label}</p>
+      <p className={cx('text-xs font-medium', t.textMuted)}>{label}</p>
       <div className="flex items-center gap-1 min-w-0">
         <span className={cx('font-mono text-xs truncate select-all', t.text)} title={value}>{value}</span>
         <IconButton icon={state === 'copied' ? Check : Copy} size={ICON.sm} onClick={copy}
@@ -1952,7 +1965,7 @@ function ConfigFact({ label, mono, children }) {
   const { t } = useTheme();
   return (
     <div className="min-w-0">
-      <p className={cx('text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>{label}</p>
+      <p className={cx('text-xs font-medium', t.textMuted)}>{label}</p>
       <div className={cx('text-sm truncate', mono && 'font-mono text-xs', t.text)}>{children}</div>
     </div>
   );
@@ -2055,7 +2068,7 @@ function SamlPanel({ provider }) {
           ) : (
             <div className="grid sm:grid-cols-2 gap-x-4 gap-y-3">
               <div className="min-w-0">
-                <p className={cx('text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>The user’s id is</p>
+                <p className={cx('text-xs font-medium', t.textMuted)}>The user’s id is</p>
                 <p className={cx('text-sm', t.text)}>{idAttr.label}</p>
                 <p className={cx('text-xs', t.textMuted)}>{idAttr.hint}</p>
               </div>
@@ -2186,7 +2199,7 @@ function ScimPanel({ provider, db, kept }) {
           <div className="grid sm:grid-cols-2 gap-x-4 gap-y-3">
             <CopyValue label="Base URL" value={scim.baseUrl || ''} />
             <div className="min-w-0">
-              <p className={cx('text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>Bearer token</p>
+              <p className={cx('text-xs font-medium', t.textMuted)}>Bearer token</p>
               <div className="flex items-center gap-2 min-w-0">
                 <span className={cx('font-mono text-xs truncate', t.text)} aria-label={`Token ending ${token.last4}`}>
                   ••••••••••••••••••••{token.last4 || '????'}
@@ -2240,7 +2253,7 @@ function ScimPanel({ provider, db, kept }) {
               <thead>
                 <tr className={cx('border-b', t.border, t.bgSubtle)}>
                   {['Directory attribute', '', 'RelayHQ field', 'Owned by'].map((h, i) => (
-                    <th key={h || i} className={cx('px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider', t.textMuted)}>{h}</th>
+                    <th key={h || i} className={cx('px-3 py-1.5 text-xs font-medium', t.textMuted)}>{h}</th>
                   ))}
                 </tr>
               </thead>

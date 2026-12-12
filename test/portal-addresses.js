@@ -36,28 +36,30 @@ const SRC = join(ROOT, 'src');
 /* [address, …text that must be on screen; `!text` must not be] */
 const CASES = [
   /* --- the brand and the tab --- */
-  ['#/portal', 'Where do you need help?', 'Devices & Hardware', 'What kind of thing do you need?', 'Back to RelayHQ', 'Waiting on you', 'My requests (2)', 'Approvals (1)', 'Academy (7)'],
+  /* P3: one page — the bar keeps Get Help and Academy; requests and approvals are listed under the doors. */
+  ['#/portal', 'Something is wrong, or I have a question', 'Devices & Hardware', 'I want something', 'Back to RelayHQ', '1 approval waiting on you', '1 request on the go', 'Closed · 1', '!My requests (', '!Approvals (', 'Academy (7)'],
   ['#/portal/support', 'Storefront support', 'Problems & feedback', 'Additional Storefront seats', 'Dana Whitmore', 'Lumen Retail Group', 'Academy (2)', '!Approvals'],
   ['#/portal/technology', 'Something wrong with your kit'],
   ['#/portal/onboarding', 'Bringing someone new in?'],
   ['#/portal/nonsense', 'How can we help?'],
-  ['#/portal/help/services', 'Everything you can order', 'Hardware'],
-  ['#/portal/support/services', 'Everything you can order', 'Additional Storefront seats'],
-  ['#/portal/help/requests', '1 request on the go', 'Everything Sarah Johnson has raised through this portal.', 'Closed'],
+  /* P3: the old tab addresses land on the one page. */
+  ['#/portal/help/services', 'I want something', 'Hardware', '!Everything you can order'],
+  ['#/portal/support/services', 'Storefront support', 'Additional Storefront seats', '!Everything you can order'],
+  ['#/portal/help/requests', '1 request on the go', 'Cannot sign in to the reporting console', 'Closed'],
   ['#/portal/support/requests', '2 requests on the go', 'Also open at Lumen Retail Group', 'Store 214 register'],
   ['#/portal/help/approvals', '1 approval waiting on you', 'TKT-4823'],
-  ['#/portal/support/approvals', 'Nothing is waiting on you'],
+  ['#/portal/support/approvals', 'Storefront support', '!waiting on you'],
 
   /* --- who the portal is read as: every approver can be shown --- */
-  ['#/portal/help?as=usr-jen', 'Approvals (2)', 'Jennifer Lopez'],
+  ['#/portal/help?as=usr-jen', '2 approvals waiting on you', 'Jennifer Lopez'],
   ['#/portal/help/approvals?as=usr-admin', '2 approvals waiting on you', 'TKT-4814', 'CHG-1045'],
   ['#/portal/help/approvals?as=usr-michael', '2 approvals waiting on you'],
   ['#/portal/help/approvals?as=usr-emma', '1 approval waiting on you', 'CHG-1044'],
-  ['#/portal/help/approvals?as=usr-tom', 'Nothing is waiting on you'],
+  ['#/portal/help/approvals?as=usr-tom', '!approval waiting on you', '!approvals waiting on you'],
 
   /* --- Get Help: Category › Sub-category › Item --- */
-  ['#/portal/help?node=cat-p-netsec', 'Step 2 of 3', 'Narrow it down.', 'Sign-in & passwords'],
-  ['#/portal/help?node=cat-s-signin', 'Step 3 of 3', 'Choose the thing you need.'],
+  ['#/portal/help?node=cat-p-netsec', 'Network & Security', 'Getting in, staying in', 'Sign-in & passwords'],
+  ['#/portal/help?node=cat-s-signin', 'Sign-in & passwords', 'Cannot sign in'],
   ['#/portal/help?node=cat-i-cannot-sign-in', 'Try these before you raise anything', 'Report a sign-in problem', 'Get Help'],
   ['#/portal/help?node=cat-i-cannot-sign-in&answer=kb-reset-password', 'Did this resolve your issue?'],
   ['#/portal/help?node=cat-i-cannot-sign-in&answer=kb-account-locked', 'A locked account is almost never a deleted account'],
@@ -67,7 +69,7 @@ const CASES = [
   ['#/portal/help?node=cat-i-devices-not-listed', 'Laptop repair or replacement'],
 
   /* --- the customer portal: one product, so its sub-categories are the tier --- */
-  ['#/portal/support?node=cat-s-problems-feedback', 'Step 2 of 2', 'Checkout failing for shoppers'],
+  ['#/portal/support?node=cat-s-problems-feedback', 'Problems & feedback', 'Checkout failing for shoppers'],
   ['#/portal/support?node=cat-i-checkout-failing', 'Try these before you raise anything', 'Report a Storefront bug', '!Northwind Storefront ›'],
   ['#/portal/support?node=cat-i-checkout-failing&answer=kb-connect-payments', 'Did this resolve your issue?'],
   ['#/portal/support?node=cat-i-checkout-failing&subform=sf-storefront-bug', 'This goes to Customer Support'],
@@ -76,15 +78,15 @@ const CASES = [
   /* --- no item is a dead end (W9.1): the general request, routed by the item --- */
   ['#/portal/help?node=cat-i-apps-not-listed', 'Nothing written up for this yet', 'Raise a request', 'Tell us what is happening', 'IT Support', '!No request form attached'],
   ['#/portal/help?node=cat-i-apps-not-listed&subform=sf-not-listed', 'This goes to IT Support', 'One-line summary'],
-  ['#/portal/help?node=cat-i-working-a-queue', 'Still stuck?', 'Tell us what is happening', 'Facilities'],
+  ['#/portal/help?node=cat-i-working-a-queue', 'Raise a request', 'Tell us what is happening', 'Facilities'],
   ['#/portal/technology?node=cat-i-apps-not-listed', 'Nothing written up for this yet'],
 
   /* --- Service Catalog --- */
-  ['#/portal/help?cat=svc-cat-hardware', 'Step 2 of 2', 'Choose what to order'],
+  ['#/portal/help?cat=svc-cat-hardware', 'Hardware', 'Choose what to order'],
   ['#/portal/help?svc=svc-headset', 'Order a headset', 'Request this', 'Hardware'],
   ['#/portal/help?svc=svc-headset&subform=sf-svc-headset', 'This goes to IT Support'],
   /* What to read before ordering does not ask whether it fixed a fault. */
-  ['#/portal/help?svc=svc-new-laptop&answer=kb-laptop-setup', 'Read as text', 'Request this', '!Did this resolve your issue?'],
+  ['#/portal/help?svc=svc-new-laptop&answer=kb-laptop-setup', 'Check the box contents first', 'Request this', '!Did this resolve your issue?'],
 
   /* --- my requests, my approvals, and only mine --- */
   ['#/portal/help/requests?request=tkt-4812', 'Send reply', 'TKT-4812', 'My requests'],

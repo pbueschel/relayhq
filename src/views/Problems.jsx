@@ -795,9 +795,36 @@ function ProblemCardBody({ record, onClose }) {
       <div className="@container">
         {/* ---------- WHERE IT STANDS ---------- */}
         <CardStrip>
+          {/* D25: the value is the control — status and priority are each one
+              dropdown showing the current value, not a chip above a "Change …" pill. */}
           <div className="flex items-center gap-2 flex-wrap">
-            <StatusPill status={problem.status} />
-            <PriorityFlag priority={problem.priority} />
+            <TilePicker
+              label="Status"
+              valueName="Status"
+              icon={Target}
+              value={problem.status}
+              onChange={moveTo}
+              columns={3}
+              accent={HUE}
+              options={LIFECYCLE.map(s => ({
+                value: s.key, label: s.label, icon: s.icon, accent: statusMeta(s.key).hue,
+                hint: s.key === 'known_error' && !ready ? 'needs a workaround' : undefined,
+                dot: true, pillHue: statusMeta(s.key).hue, fill: true,
+              }))}
+            />
+            <TilePicker
+              label="Priority"
+              valueName="Priority"
+              icon={ListFilter}
+              value={problem.priority}
+              onChange={(v) => patch({ priority: v })}
+              columns={4}
+              accent={HUE}
+              options={PRIORITY_KEYS.map(k => ({
+                value: k, label: priorityMeta(k).label, accent: priorityMeta(k).hue, icon: priorityMeta(k).icon,
+                pillHue: priorityMeta(k).hue, fill: true,
+              }))}
+            />
             {ready
               ? <Chip accent="emerald" icon={Lightbulb}>Workaround documented</Chip>
               : <Chip accent={violation ? 'red' : 'amber'} icon={Lightbulb}>No workaround</Chip>}
@@ -805,8 +832,7 @@ function ProblemCardBody({ record, onClose }) {
 
           <LifecycleTrack steps={steps} accent={HUE} label="Problem lifecycle" />
 
-          {/* WHO OWNS IT, and the three controls the ticket card has. Each pill
-              names what it CHANGES; the value is on the row above, in colour. */}
+          {/* WHO OWNS IT. The name opens their card; Reassign sits beside it. */}
           <div className="flex items-center gap-2 flex-wrap">
             <span className={cx('text-xs', t.textMuted)}>Owner</span>
             {owner
@@ -819,32 +845,6 @@ function ProblemCardBody({ record, onClose }) {
               value={problem.assigneeId}
               noneHint="Nobody owns the diagnosis"
               onChange={(v) => patch({ assigneeId: v })}
-            />
-            <TilePicker
-              label="Status"
-              pillLabel="Change status"
-              icon={Target}
-              value={problem.status}
-              onChange={moveTo}
-              columns={3}
-              accent={HUE}
-              options={LIFECYCLE.map(s => ({
-                value: s.key, label: s.label, icon: s.icon, accent: statusMeta(s.key).hue,
-                hint: s.key === 'known_error' && !ready ? 'needs a workaround' : undefined,
-              }))}
-            />
-            <TilePicker
-              label="Priority"
-              pillLabel="Change priority"
-              align="right"
-              icon={ListFilter}
-              value={problem.priority}
-              onChange={(v) => patch({ priority: v })}
-              columns={4}
-              accent={HUE}
-              options={PRIORITY_KEYS.map(k => ({
-                value: k, label: priorityMeta(k).label, accent: priorityMeta(k).hue, icon: priorityMeta(k).icon,
-              }))}
             />
           </div>
 
@@ -1386,7 +1386,7 @@ function RcaField({ field, recordId, editing, value, error, onChange }) {
     <div>
       <div className="flex items-center gap-1.5 mb-1">
         <Icon size={ICON.base} className={c.fg} />
-        <span className={cx('text-xs font-semibold uppercase tracking-wider', t.textSecondary)}>{field.label}</span>
+        <span className={cx('text-xs font-medium', t.textSecondary)}>{field.label}</span>
         {field.required && <span className={cx('text-xs', danger.fg)}>*</span>}
       </div>
       {editing ? (

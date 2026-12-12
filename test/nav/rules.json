@@ -1276,7 +1276,7 @@
      "evidence": "src/views/BusinessRules.jsx",
      "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
      "notes": "On a list row the name opens the PERSON, not the row: the address is card=person, not card=queue. Was a chip that opened nothing.",
-     "expect_card_text": "Where this came from"
+     "expect_card_text": "Identity source"
     },
     {
      "id": "rules.person.popover",
@@ -1315,7 +1315,7 @@
      "evidence": "src/views/BusinessRules.jsx",
      "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
      "notes": "The members are listed above the picker as links. In the picker below, a name is the checkbox's own label and ticks the box (rules.edit.queue-member).",
-     "expect_card_text": "Where this came from"
+     "expect_card_text": "Identity source"
     },
     {
      "id": "rules.person.rule-row-assignee",
@@ -1335,7 +1335,7 @@
      "evidence": "src/views/BusinessRules.jsx",
      "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
      "notes": "The chip still reads \"Assign → Lisa Park\"; the name is what opens.",
-     "expect_card_text": "Where this came from"
+     "expect_card_text": "Identity source"
     },
     {
      "id": "rules.person.rule-assignee",
@@ -1358,7 +1358,7 @@
      "evidence": "src/views/BusinessRules.jsx",
      "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
      "notes": "Beside the \"Assign person\" select, whose options cannot be links.",
-     "expect_card_text": "Where this came from"
+     "expect_card_text": "Identity source"
     },
     {
      "id": "rules.person.policy-row-approver",
@@ -1378,7 +1378,7 @@
      "evidence": "src/views/BusinessRules.jsx",
      "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
      "notes": "Only a NAMED approver is a person. \"Requester's manager\", a role or a department head is a lookup and stays a description.",
-     "expect_card_text": "Where this came from"
+     "expect_card_text": "Identity source"
     },
     {
      "id": "rules.person.policy-approver",
@@ -1401,7 +1401,7 @@
      "evidence": "src/views/BusinessRules.jsx",
      "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
      "notes": "Beside the stage's approver select.",
-     "expect_card_text": "Where this came from"
+     "expect_card_text": "Identity source"
     },
     {
      "id": "rules.person.policy-requester",
@@ -1424,7 +1424,7 @@
      "evidence": "src/views/BusinessRules.jsx",
      "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
      "notes": "The card's Test block: the requester, their manager, and everyone the policy resolves to are links.",
-     "expect_card_text": "Where this came from"
+     "expect_card_text": "Identity source"
     },
     {
      "id": "rules.person.tester-assignee",
@@ -1448,7 +1448,7 @@
      "evidence": "src/views/BusinessRules.jsx",
      "eval": "location.hash + \" dialogs=\" + document.querySelectorAll(\"[role=dialog]\").length",
      "notes": "Four from the landing, like the rest of the whole-run tester.",
-     "expect_card_text": "Where this came from"
+     "expect_card_text": "Identity source"
     },
     {
      "id": "rules.leaver.not-offered",

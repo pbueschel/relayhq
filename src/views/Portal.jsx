@@ -1,8 +1,8 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft, ArrowRight, ChevronDown, ChevronLeft, ChevronRight, BookOpen, Layers,
-  Folder, Circle, Inbox, FileQuestion, CircleCheck, CircleAlert, AlignLeft,
+  Folder, Circle, Inbox, FileQuestion, CircleCheck, CircleAlert,
   Sparkles, GraduationCap, BookMarked, Clock, Stamp, Send, ThumbsUp, ThumbsDown, Info,
   Moon, Sun, Building2, Users, User, Route, Award, Paperclip,
   LayoutGrid, MessageSquare, ShieldCheck, Video, Search, X,
@@ -15,7 +15,7 @@ import {
   Eye, ListChecks, Check, RotateCcw,
 } from 'lucide-react';
 import {
-  useTheme, cx, useDismiss, ICON, DENSITY, LAYOUT, GRADIENT, entityHue, moduleGradient,
+  useTheme, cx, useDismiss, ICON, DENSITY, LAYOUT, GRADIENT, FLAT, entityHue, moduleGradient,
   tint, statusMeta,
   Button, IconButton, IconTile, Chip, ChipGroup, StatusPill, PriorityFlag, EntityTag,
   Avatar, EmptyState, Panel, GroupLabel, Banner,
@@ -133,7 +133,10 @@ const PROSE = 'max-w-[70ch]';
  * looser rhythm than DENSITY.rowGap, which paces an agent's dense record list;
  * this is an end user picking ONE thing from a short list, and the extra air is
  * what stops it reading as a table. The row's own padding is DENSITY.cardPad. */
-const OPTION_STACK = 'space-y-3';
+/* D27: portal lists are rows, not boxes — one list, a hairline between rows.
+ * Each row carries PORTAL_ROW; `my-0!` overrides any space-y of the container. */
+const OPTION_STACK = '';
+const PORTAL_ROW = 'border-b last:border-b-0 my-0! transition-colors';
 /* The reading column the home page's option list shares with the search box. */
 const OPTION_COL = 'max-w-2xl mx-auto';
 
@@ -339,6 +342,13 @@ function fmtDelivery(days) {
 /* ==================================================================== *
  * Formatting
  * ==================================================================== */
+
+/** "Aug 16, 2026 at 9:42 AM" — the actual moment, for a record's raised time (D36). */
+function fmtStamp(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} at ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+}
 
 function fmtWhen(iso) {
   if (!iso) return '';
@@ -924,12 +934,6 @@ function enrolmentAfter(enrollment, course, credited, pass, today) {
   };
 }
 
-/* The step copy for a browse level inside the card. The home page is step one —
- * it shows each door's first tier — so the card never has a step one of its own. */
-const TIER_HINT = {
-  subcategory: 'Narrow it down.',
-  item: 'Choose the thing you need.',
-};
 
 /* The two front doors, and the vocabulary each one uses.
  *
@@ -952,7 +956,6 @@ const DOOR = {
     scope: 'help',
     tierTitle: 'Where do you need help?',
     pageTitle: 'Every area we support',
-    browseHint: 'Pick the area your question belongs to.',
   },
   services: {
     kind: 'service',
@@ -966,7 +969,6 @@ const DOOR = {
     scope: 'the service catalog',
     tierTitle: 'What kind of thing do you need?',
     pageTitle: 'Everything you can order',
-    browseHint: 'Pick the kind of thing you need.',
   },
 };
 
@@ -1007,7 +1009,13 @@ export default function Portal({ route }) {
     }),
     [s.forms, r.sub, q.form, q.subform, s.catalog, s.serviceItems, s.subforms]);
 
-  const tab = TABS.includes(r.id) ? r.id : 'help';
+  /* P3: ONE PAGE. The bar keeps Get Help and Academy only. An old address for
+   * the Service Catalog, My requests or Approvals tab still resolves — to the
+   * home page, scrolled to that section — and every card address keeps opening
+   * its card over it. */
+  const routedTab = TABS.includes(r.id) ? r.id : 'help';
+  const tab = routedTab === 'academy' ? 'academy' : 'help';
+  const section = routedTab === 'requests' || routedTab === 'approvals' ? routedTab : null;
 
   const [query, setQuery] = useState('');
   /* The half-filled request form. Keyed by the item and the form it belongs to,
@@ -1252,7 +1260,7 @@ export default function Portal({ route }) {
     : first.type === 'node' ? 'help'
     : first.type === 'category' || first.type === 'service' ? 'service'
     /* A form, an answer or a receipt with nothing beneath it. */
-    : tab === 'services' ? 'service' : 'help';
+    : routedTab === 'services' ? 'service' : 'help';
   const drilling = cardKind === 'help' || cardKind === 'service';
 
   /* The ITEM the card is standing on — the deepest frame that is a catalog item
@@ -1345,36 +1353,37 @@ export default function Portal({ route }) {
     const hit = (...vals) => vals.some(v => String(v ?? '').toLowerCase().includes(needle));
     const readable = (k) => readableAtom(k, form?.audience);
 
-    if (tab === 'services') {
-      const things = svcItems
+    /* P3: the home search covers help and services together, now that the
+     * catalog's own search went with its tab. */
+    const services = svcItems
         .filter(i => hit(i.name, i.shortDescription, i.description))
-        .slice(0, 5)
+        .slice(0, 3)
         .map(i => ({
           id: i.id, kind: 'service', name: i.name,
           path: svcCategories.find(c => c.id === i.categoryId)?.name || 'Service catalog',
           icon: serviceGlyph(i.icon),
         }));
-      const atoms = [...svcHost.entries()]
+      const svcAtoms = [...svcHost.entries()]
         .map(([id, host]) => ({ k: byKb.get(id), host }))
         .filter(x => readable(x.k) && hit(x.k.title, x.k.summary, ...(x.k.tags || [])))
-        .slice(0, 5)
         .map(x => ({ ...x.k, leaf: { kind: 'service', id: x.host.id } }));
-      return { atoms, things, thingLabel: 'Services you can order' };
-    }
 
-    const things = helpItems
+    const helpThings = helpItems
       .filter(x => hit(x.node.name, x.node.description))
-      .slice(0, 5)
+      .slice(0, 4)
       .map(x => ({
         id: x.node.id, kind: 'help', name: x.node.name,
         path: x.trail.filter(n => n.id !== soleProduct?.id).map(n => n.name).join(' › '), icon: Circle,
       }));
-    const atoms = [...helpHost.entries()]
+    const helpAtoms = [...helpHost.entries()]
       .map(([id, host]) => ({ k: byKb.get(id), host }))
       .filter(x => readable(x.k) && hit(x.k.title, x.k.summary, ...(x.k.tags || [])))
-      .slice(0, 6)
       .map(x => ({ ...x.k, leaf: { kind: 'help', id: x.host.node.id } }));
-    return { atoms, things, thingLabel: 'Where to report it' };
+    /* One atom can sit under a help item and a service; list it once. */
+    const seen = new Set();
+    const atoms = [...helpAtoms, ...svcAtoms].filter(k => !seen.has(k.id) && seen.add(k.id)).slice(0, 6);
+    const things = [...helpThings, ...services].slice(0, 6);
+    return { atoms, things, thingLabel: 'Where to report it, or what to order' };
   }, [query, tab, svcItems, svcCategories, svcHost, helpItems, helpHost, byKb, form, soleProduct]);
 
   /* ---------------- my requests ---------------- */
@@ -1642,6 +1651,14 @@ export default function Portal({ route }) {
   useEffect(() => {
     if (scroller.current) scroller.current.scrollTop = 0;
   }, [tab, form?.id]);
+
+  /* P3: an old /requests or /approvals address lands on the home page at that
+   * section. */
+  useEffect(() => {
+    if (!section) return;
+    const el = document.getElementById(`portal-${section}`);
+    if (el) el.scrollIntoView({ block: 'start' });
+  }, [section, form?.id]);
 
   /* "No, I need help" promises to land you on the request forms for this thing.
    * Inside the card that is a jump back down to its item, with the forms
@@ -2046,19 +2063,10 @@ export default function Portal({ route }) {
   const brandIcon = external ? Building2 : Users;
   const tabs = [
     { value: 'help', label: DOOR.help.label, icon: DOOR.help.icon, accent: DOOR.help.hue },
-    { value: 'services', label: DOOR.services.label, icon: DOOR.services.icon, accent: DOOR.services.hue },
-    { value: 'requests', label: 'My requests', icon: Inbox, accent: entityHue('ticket'), count: myTickets.length },
   ];
-  /* APPROVALS HAVE A PLACE. "Waiting on you" was a block on the Get Help home
-   * only, at the fold of a 900px screen and counted nowhere. It is a tab now,
-   * with its count in the bar on every screen — shown to anyone with a decision
-   * to make or one already made, and to nobody else. */
-  if (myApprovals.length || myDecided.length || tab === 'approvals') {
-    tabs.push({
-      value: 'approvals', label: 'Approvals', icon: Stamp,
-      accent: entityHue('approval'), count: myApprovals.length,
-    });
-  }
+  /* P3: Service Catalog, My requests and Approvals are no longer tabs — the
+   * catalog is the home page's second door, and requests and approvals are
+   * listed on the home page under the doors. */
   if (academyCourses.length || tab === 'academy') {
     tabs.push({
       value: 'academy', label: 'Academy', icon: GraduationCap,
@@ -2080,8 +2088,9 @@ export default function Portal({ route }) {
     ? {
       title: soleCategory.name,
       rows: svcItems.filter(i => i.categoryId === soleCategory.id).map(i => ({
+        /* D32 (extended): no price on a door row, in either portal — the
+           service's own card names it before the form. */
         id: i.id, name: i.name, icon: serviceGlyph(i.icon), hue: entityHue('item'),
-        note: fmtMoney(i.price) || 'No charge',
         onOpen: () => openService(i.id),
       })),
     }
@@ -2099,12 +2108,6 @@ export default function Portal({ route }) {
   const cardDoor = cardKind === 'service' ? DOOR.services : DOOR.help;
   const browsing = frameKind === 'category'
     || (frameKind === 'node' && frameNode?.node.type !== 'item');
-  /* How many tiers the browse runs to in this portal, and which one this level
-   * is. The home page is step one, so a card never opens on it. */
-  const tierCount = cardKind === 'service' || soleProduct ? 2 : 3;
-  const tierStep = frameKind === 'category' ? 2
-    : frameNode ? frameNode.trail.length + (soleProduct ? 1 : 2)
-    : null;
 
   /* The card's frame decides its own accent, eyebrow and title, so the border
    * tells you what you are standing on without a second label. */
@@ -2116,12 +2119,9 @@ export default function Portal({ route }) {
     : frameKind === 'category' ? entityHue('product')
     : frameKind === 'node' ? entityHue(frameNode?.node.type || 'product')
     : entityHue('item');
-  const cardEyebrow = frameKind === 'atom' ? (frameAtom?.format === 'guide' ? 'Guide' : 'Article')
-    : frameKind === 'form' ? 'Request'
-    : frameKind === 'receipt' ? 'Submitted'
-    : frameKind === 'resolved' ? 'Sorted'
-    : browsing && tierStep ? `Step ${tierStep} of ${tierCount}`
-    : cardKind === 'service' ? 'Service' : 'Help';
+  /* D28: nothing above the card's title — no "Step 2 of 3", "Request", "Help",
+   * "Article" or "Guide". The breadcrumb under the title says where you are. */
+  const cardEyebrow = null;
   const cardTitle = frameKind === 'atom' ? (frameAtom?.title || 'Article')
     : frameKind === 'form' ? (frameIntake?.name || 'Request')
     : frameKind === 'receipt' ? 'Request received'
@@ -2232,12 +2232,15 @@ export default function Portal({ route }) {
               query={query}
               onQuery={setQuery}
               results={results}
+              placeholder="Search help and services…"
               onAtom={(hit) => {
                 recordRead(hit.id, 'deflection');
                 setQuery('');
-                openFrames([...helpTrail(byNode, hit.leaf.id, soleProduct?.id), { type: 'atom', id: hit.id }]);
+                openFrames(hit.leaf.kind === 'service'
+                  ? [...serviceTrail(svcItems, hit.leaf.id, soleCategory?.id), { type: 'atom', id: hit.id }]
+                  : [...helpTrail(byNode, hit.leaf.id, soleProduct?.id), { type: 'atom', id: hit.id }]);
               }}
-              onThing={(hit) => openHelpNode(hit.id)}
+              onThing={(hit) => (hit.kind === 'service' ? openService(hit.id) : openHelpNode(hit.id))}
               doors={<DoorCards facts={doorFacts} help={helpDoor} services={servicesDoor} />}
             />
 
@@ -2246,7 +2249,11 @@ export default function Portal({ route }) {
                 grew their own first tier; nothing was added here. */}
             <MyWork
               tickets={myTickets}
+              orgTickets={orgTickets}
+              org={org}
               approvals={myApprovals}
+              decided={myDecided.filter(ap => !myApprovals.includes(ap))}
+              meId={requester?.id || null}
               blocked={blockedTickets}
               queues={byQueue}
               clocks={clocks}
@@ -2254,59 +2261,6 @@ export default function Portal({ route }) {
               onApproval={openApprovalCard}
             />
           </>
-        )}
-
-        {tab === 'services' && (
-          <>
-            <PortalHero
-              door={DOOR.services}
-              form={form}
-              external={external}
-              orgName={orgName}
-              query={query}
-              onQuery={setQuery}
-              results={results}
-              onAtom={(hit) => {
-                recordRead(hit.id, 'deflection');
-                setQuery('');
-                openFrames([...serviceTrail(svcItems, hit.leaf.id, soleCategory?.id), { type: 'atom', id: hit.id }]);
-              }}
-              onThing={(hit) => openService(hit.id)}
-            />
-            <ServiceCategoriesScreen
-              categories={svcCategories}
-              items={svcItems}
-              sole={soleCategory}
-              policies={s.approvalPolicies || []}
-              onPick={openCategory}
-              onItem={openService}
-            />
-          </>
-        )}
-
-        {tab === 'requests' && (
-          <RequestsScreen
-            tickets={myTickets}
-            orgTickets={orgTickets}
-            org={org}
-            queues={byQueue}
-            clocks={clocks}
-            blocked={blockedTickets}
-            requester={requester}
-            onOpen={openRequest}
-            onBrowse={() => goTab('help')}
-          />
-        )}
-
-        {tab === 'approvals' && (
-          <ApprovalsScreen
-            waiting={myApprovals}
-            decided={myDecided.filter(ap => !myApprovals.includes(ap))}
-            meId={requester?.id || null}
-            requester={requester}
-            nameOf={nameOf}
-            onOpen={openApprovalCard}
-          />
         )}
 
         {tab === 'academy' && (
@@ -2347,25 +2301,27 @@ export default function Portal({ route }) {
           wide={browsing || (frameKind === 'atom' && frameAtom?.format === 'guide')}
           levelKey={`${cardKind}:${stack.length}:${frameKind}:${frame?.id || ''}`}
           onClose={closeCard}
+          onBack={cardBack}
           returnFocusTo={scroller}
-          footer={
+          /* P1: a footer with nothing left in it is not drawn. */
+          footer={(frame?.type === 'atom' && frameAtom && !ordering) || frame?.type === 'receipt'
+            || frame?.type === 'resolved' || cardPrimary ? (
             <LeafFooter
               frame={frame}
-              onBack={cardBack}
               onClose={closeCard}
-              backLabel={stack.length > 1 ? 'Back' : 'Back to browse'}
               primary={cardPrimary}
               /* "Did this resolve your issue?" is the help drill's question.
                  Under a thing somebody is about to ORDER it asked whether a
                  buying guide had fixed a fault, and "Yes" ended on "Glad that
                  sorted it" with the order left behind. */
               resolve={frameAtom && !ordering ? {
+                helpful: frameAtom.helpfulYes || 0,
                 onYes: () => onArticleYes(frameAtom.id),
                 onNo: onArticleNo,
               } : null}
               onRequests={() => goTab('requests')}
             />
-          }
+          ) : null}
         >
           {frameKind === 'atom' && frameAtom ? (
             <LeafReading atom={frameAtom} />
@@ -2545,9 +2501,9 @@ function PreviewStrip({
   return (
     <div className={cx('flex-shrink-0 border-b relative', STRIP.height, LAYOUT.zNestedModal, t.border, t.bgSubtle)}>
       <div className="w-full h-full px-5 flex items-center gap-2">
-        <span className={cx('flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] flex-shrink-0', t.textMuted)}>
+        <span className={cx('flex items-center gap-1.5 text-xs font-medium flex-shrink-0', t.textMuted)}>
           <Eye size={ICON.sm} />
-          <span className="hidden md:inline">Portal preview</span>
+          <span className="hidden md:inline">Preview</span>
         </span>
 
         {form && (forms || []).length > 1 && (
@@ -2561,11 +2517,6 @@ function PreviewStrip({
           />
         )}
         {draft && <Chip accent="amber" icon={CircleAlert}>Draft — not published</Chip>}
-        {form && (
-          <span className={cx('hidden xl:block text-[11px] truncate min-w-0', t.textMuted)}>
-            {external ? 'This is what a customer sees.' : 'This is what an employee sees.'}
-          </span>
-        )}
 
         <span className="flex-1" />
 
@@ -2827,60 +2778,111 @@ function relDays(iso) {
   return 'a while ago';
 }
 
-function MyWork({ tickets, approvals, blocked, queues, clocks, onTicket, onApproval }) {
-  const { t } = useTheme();
+function MyWork({ tickets, orgTickets = [], org, approvals, decided = [], meId, blocked, queues, clocks, onTicket, onApproval }) {
   const done = ['resolved', 'closed', 'cancelled'];
   const open = tickets.filter(tk => !done.includes(tk.status));
   const closed = tickets.filter(tk => done.includes(tk.status));
 
-  if (!tickets.length && !approvals.length) {
+  if (!tickets.length && !approvals.length && !decided.length && !orgTickets.length) {
     return (
-      <section className={cx(WIDE, 'pb-16')}>
+      <section id="portal-requests" className={cx(WIDE, 'pb-16 scroll-mt-4')}>
         <EmptyState icon={Inbox} title="Nothing open"
           hint="Anything you raise here will show up with its status and the team working it." />
       </section>
     );
   }
 
+  /* P3: ONE PAGE. Requests, then approvals, under the doors — what the My
+   * requests and Approvals tabs used to hold. Closed requests and decided
+   * approvals wait behind one quiet row each, collapsed. */
   return (
     <section className={cx(WIDE, 'pb-16 space-y-10')}>
-      {/* Approvals lead: something waiting on YOU outranks something you are
-          waiting on. */}
-      {approvals.length > 0 && (
-        <div>
-          <SectionHead eyebrow="Waiting on you" title={plural(approvals.length, 'approval', 'approvals')} />
-          <div className={DENSITY.rowGap}>
-            {approvals.map(ap => (
-              <ApprovalRow key={ap.id} approval={ap} onOpen={() => onApproval(ap.id)} />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {open.length > 0 && (
-        <div>
-          <SectionHead eyebrow="Your requests" title={`${plural(open.length, 'request', 'requests')} on the go`} />
+      {tickets.length > 0 && (
+        <div id="portal-requests" className="scroll-mt-4">
+          <SectionHead title={open.length ? `${plural(open.length, 'request', 'requests')} on the go` : 'Nothing on the go'} />
           <div className={DENSITY.rowGap}>
             {open.map(tk => (
               <RequestRow key={tk.id} ticket={tk} queue={queues.get(tk.queueId)}
                 clock={clocks?.get(tk.id)} blocked={blocked.has(tk.id)} onOpen={() => onTicket(tk.id)} />
             ))}
           </div>
+          {closed.length > 0 && (
+            <Expander label={`Closed · ${closed.length}`}>
+              {closed.map(tk => (
+                <RequestRow key={tk.id} ticket={tk} queue={queues.get(tk.queueId)} muted
+                  onOpen={() => onTicket(tk.id)} />
+              ))}
+            </Expander>
+          )}
         </div>
       )}
 
-      {closed.length > 0 && (
+      {orgTickets.length > 0 && (
         <div>
-          <SectionHead eyebrow="Closed" title={plural(closed.length, 'request', 'requests')} />
+          <SectionHead title={`Also open at ${org?.name || 'your organization'}`} hint="Colleagues on the same account." />
           <div className={DENSITY.rowGap}>
-            {closed.map(tk => (
+            {orgTickets.map(tk => (
               <RequestRow key={tk.id} ticket={tk} queue={queues.get(tk.queueId)} muted
-                onOpen={() => onTicket(tk.id)} />
+                clock={clocks?.get(tk.id)} onOpen={() => onTicket(tk.id)} />
             ))}
           </div>
         </div>
       )}
+
+      {(approvals.length > 0 || decided.length > 0) && (
+        <div id="portal-approvals" className="scroll-mt-4">
+          <SectionHead title={approvals.length
+            ? `${plural(approvals.length, 'approval', 'approvals')} waiting on you`
+            : 'Nothing is waiting on you'} />
+          <div className={DENSITY.rowGap}>
+            {approvals.map(ap => (
+              <ApprovalRow key={ap.id} approval={ap} onOpen={() => onApproval(ap.id)} />
+            ))}
+          </div>
+          {decided.length > 0 && (
+            <Expander label={`Decided by you · ${decided.length}`}>
+              {decided.map(ap => (
+                <ApprovalRow key={ap.id} approval={ap} verdict={myVerdict(ap, meId)} onOpen={() => onApproval(ap.id)} />
+              ))}
+            </Expander>
+          )}
+        </div>
+      )}
     </section>
+  );
+}
+
+/**
+ * P3 — a quiet row that opens in place ("Closed · 2"). Collapsed by default;
+ * its height animates with the same short spring-like ease as the portal's
+ * cards (P2), and not at all under reduced motion.
+ */
+function Expander({ label, children }) {
+  const { t } = useTheme();
+  const reduced = usePrefersReducedMotion();
+  const [open, setOpen] = useState(false);
+  const inner = useRef(null);
+  const [h, setH] = useState(0);
+  useLayoutEffect(() => {
+    const el = inner.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => setH(el.offsetHeight));
+    observer.observe(el);
+    setH(el.offsetHeight);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div className="mt-2">
+      <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open}
+        className={cx('w-full flex items-center gap-2 py-2.5 px-2 text-sm font-medium text-left border-b', t.borderLight, t.textSecondary, t.bgHover)}>
+        <ChevronRight size={ICON.md} className={cx('flex-shrink-0', !reduced && 'transition-transform duration-200', open && 'rotate-90')} />
+        {label}
+      </button>
+      <div style={{ height: open ? h : 0 }} aria-hidden={!open} inert={open ? undefined : ''}
+        className={cx('overflow-hidden', !reduced && 'transition-[height] duration-[240ms] ease-[cubic-bezier(0.34,1.3,0.64,1)]')}>
+        <div ref={inner}>{children}</div>
+      </div>
+    </div>
   );
 }
 
@@ -2944,12 +2946,12 @@ function ApprovalCard({ approval, meId, nameOf, onList, onClose, returnFocusTo }
   return (
     <LeafCard
       accent={hue}
-      eyebrow="Approval"
       title={approval.subject || 'A decision is waiting on you'}
       subtitle={askedBy ? `${askedBy} asked for this` : null}
       crumbs={[{ name: 'Approvals', go: onList }, { name: approval.subject || 'Approval' }]}
       levelKey={`approval:${approval.id}:${mine ? 'open' : 'decided'}`}
       onClose={onClose}
+      onBack={onList}
       returnFocusTo={returnFocusTo}
       footer={mine ? (
         <>
@@ -3050,8 +3052,7 @@ function ApprovalRow({ approval, verdict, onOpen }) {
   return (
     <button
       onClick={onOpen}
-      className={cx('group w-full text-left rounded-xl border flex items-center gap-3 shadow-sm transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-lg',
-        DENSITY.rowPad, t.portalCard)}
+      className={cx('group w-full text-left flex items-center gap-3', PORTAL_ROW, DENSITY.rowPad, t.borderLight, t.bgHover)}
     >
       <IconTile icon={Stamp} accent={verdict ? 'slate' : hue} size="sm" />
       <span className="min-w-0 flex-1">
@@ -3069,52 +3070,6 @@ function ApprovalRow({ approval, verdict, onOpen }) {
         <ChevronRight size={ICON.md} className={cx('opacity-0 group-hover:opacity-100 transition-opacity', c.fg)} />
       </span>
     </button>
-  );
-}
-
-/* ==================================================================== *
- * Approvals — the place a decision waits, and stays once it is made.
- * ==================================================================== */
-
-function ApprovalsScreen({ waiting, decided, meId, requester, onOpen }) {
-  return (
-    <>
-      <PageBand
-        icon={Stamp}
-        hue={entityHue('approval')}
-        eyebrow="Approvals"
-        title={waiting.length
-          ? `${plural(waiting.length, 'approval', 'approvals')} waiting on you`
-          : 'Nothing is waiting on you'}
-        sub={requester ? `Decisions other people need from ${requester.name}.` : null}
-      />
-
-      <div className={cx(WIDE, 'pb-16 space-y-10')}>
-        <section>
-          {waiting.length === 0 ? (
-            <EmptyState icon={Stamp} title="Nothing to decide"
-              hint="When something needs your sign-off it appears here, and on the home page." />
-          ) : (
-            <div className={DENSITY.rowGap}>
-              {waiting.map(ap => (
-                <ApprovalRow key={ap.id} approval={ap} onOpen={() => onOpen(ap.id)} />
-              ))}
-            </div>
-          )}
-        </section>
-
-        {decided.length > 0 && (
-          <section>
-            <SectionHead eyebrow="Decided by you" title={plural(decided.length, 'decision', 'decisions')} />
-            <div className={DENSITY.rowGap}>
-              {decided.map(ap => (
-                <ApprovalRow key={ap.id} approval={ap} verdict={myVerdict(ap, meId)} onOpen={() => onOpen(ap.id)} />
-              ))}
-            </div>
-          </section>
-        )}
-      </div>
-    </>
   );
 }
 
@@ -3138,44 +3093,32 @@ function ApprovalsScreen({ waiting, decided, meId, requester, onOpen }) {
  */
 function PortalHero({
   door, form, external, orgName, query, onQuery, results,
-  onAtom, onThing, doors,
+  onAtom, onThing, doors, placeholder,
 }) {
   const { t, dark } = useTheme();
   const services = door.scope !== 'help';
-  const Brand = services ? Store : external ? Building2 : Users;
-  const eyebrow = services
-    ? `${orgName} service catalog`
-    : external ? `${orgName} support` : `${orgName} help center`;
   const headline = services ? door.headline : (form.headline || form.name || door.headline);
-  const sub = services ? null : (form.subhead || form.description || null);
 
   return (
     <section className="relative">
       <HeroBackdrop />
       <div className={cx('relative text-center', WIDE, 'pt-10 pb-10 sm:pt-12 sm:pb-12')}>
-        <span className={cx('inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] font-semibold uppercase tracking-[0.14em]',
-          tint('catalog', dark), t.text)}>
-          <Brand size={ICON.sm} />
-          {eyebrow}
-        </span>
-
-        <h1 className={cx('mt-4 text-4xl sm:text-5xl font-semibold tracking-tight text-balance', t.text)}>
+        {/* D15: no pill naming the help center above the headline — the
+            portal header already carries the company and the portal's name. */}
+        <h1 className={cx('text-4xl sm:text-5xl font-semibold tracking-tight text-balance', t.text)}>
           {headline}
         </h1>
 
-        {sub && (
-          <p className={cx('mt-3 text-base leading-relaxed max-w-3xl mx-auto text-pretty', t.textSecondary)}>
-            {sub}
-          </p>
-        )}
-
+        {/* D17 extended: the portal's subhead is not printed here — the
+            search bar's placeholder says the same. The field stays on the
+            portal record and in its editor. */}
         <div className="mt-6 max-w-2xl mx-auto">
           <PortalSearch
             size="lg"
             value={query}
             onChange={onQuery}
             results={results}
-            placeholder={door.search}
+            placeholder={placeholder || door.search}
             onAtom={onAtom}
             onThing={onThing}
           />
@@ -3220,8 +3163,9 @@ function PortalHero({
 function DoorCards({ facts, help, services }) {
   return (
     <div className="mt-7 max-w-4xl mx-auto grid gap-4 sm:grid-cols-2 text-left items-start">
-      <DoorCard door={DOOR.help} fact={facts.help} tier={help} />
-      <DoorCard door={DOOR.services} fact={facts.services} tier={services} />
+      {/* D17: neither door carries a footer count. */}
+      <DoorCard door={DOOR.help} fact={null} tier={help} />
+      <DoorCard door={DOOR.services} fact={null} tier={services} />
     </div>
   );
 }
@@ -3229,8 +3173,9 @@ function DoorCards({ facts, help, services }) {
 /**
  * One door. The accent is the entity hue of what lies behind it — knowledge for
  * Get Help, orderable items for the catalog — so the colour has already told you
- * which world you are entering before you read the words. The rail is present at
- * rest, not on hover: at rest is when the distinction has to be legible.
+ * which world you are entering before you read the words. Since D16 the hue
+ * sits on the icon tile only: no bar along the top edge, rows split by hairlines
+ * instead of each in its own box, and the tagline in muted text without quotes.
  */
 function DoorCard({ door, fact, tier }) {
   const { t, a } = useTheme();
@@ -3243,35 +3188,38 @@ function DoorCard({ door, fact, tier }) {
       aria-label={door.label}
       className={cx('relative rounded-3xl border overflow-hidden text-left flex flex-col p-5 shadow-sm', t.bgCard, t.border)}
     >
-      <span aria-hidden className={cx('absolute inset-x-0 top-0 h-1.5', c.rail)} />
-
       <div className="flex items-center gap-3.5">
         <span className={cx('w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0', c.softStrong)}>
           <Glyph size={ICON.tile} className={c.fg} />
         </span>
         <div className="min-w-0">
           <h2 className={cx('text-lg font-semibold tracking-tight leading-tight', t.text)}>{door.label}</h2>
-          <p className={cx('text-sm font-medium leading-snug', c.fg)}>“{door.question}”</p>
+          <p className={cx('text-sm leading-snug', t.textMuted)}>{door.question}</p>
         </div>
       </div>
 
-      <p className={cx('mt-4 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em]', t.textMuted)}>
-        {tier.title}
-      </p>
+      {/* D17 extended: no question line ("Where do you need help?") — the
+          title and tagline above already say it. A door narrowed to one
+          product still names that product. */}
+      {tier.title && tier.title !== door.tierTitle
+        ? <p className={cx('mt-4 mb-1.5 text-xs font-medium', t.textMuted)}>{tier.title}</p>
+        : <span className="block mt-3" aria-hidden />}
       {tier.rows.length === 0 ? (
         <p className={cx('text-sm py-2', t.textMuted)}>Nothing has been made available to you here yet.</p>
       ) : (
-        <ul className="space-y-1">
+        <ul className={cx('divide-y', t.divide)}>
           {tier.rows.map(row => (
             <li key={row.id}><DoorTierRow row={row} /></li>
           ))}
         </ul>
       )}
 
-      <p className={cx('mt-4 pt-3 flex items-center gap-2 text-xs border-t', t.textMuted, t.border)}>
-        <FactGlyph size={ICON.xs} className="flex-shrink-0" />
-        {fact}
-      </p>
+      {fact && (
+        <p className={cx('mt-4 pt-3 flex items-center gap-2 text-xs border-t', t.textMuted, t.border)}>
+          <FactGlyph size={ICON.xs} className="flex-shrink-0" />
+          {fact}
+        </p>
+      )}
     </section>
   );
 }
@@ -3292,7 +3240,7 @@ function DoorTierRow({ row }) {
   return (
     <button
       onClick={row.onOpen}
-      className={cx('group w-full flex items-center gap-3 rounded-xl border px-2.5 py-2 text-left transition-colors', t.portalCard)}
+      className={cx('group w-full flex items-center gap-3 px-2.5 py-2 text-left transition-colors', t.bgHover)}
     >
       <span className={cx('p-1.5 rounded-lg flex-shrink-0', c.softStrong)}>
         <Glyph size={ICON.md} className={c.fg} />
@@ -3320,7 +3268,7 @@ function PageBand({ icon: Glyph, hue = 'purple', eyebrow, title, sub, meta, acti
           {Glyph && <IconTile icon={Glyph} accent={hue} size="lg" className="mt-1" />}
           <div className="min-w-0 flex-1">
             {eyebrow && (
-              <p className={cx('text-[11px] font-semibold uppercase tracking-[0.14em] mb-2', t.textMuted)}>{eyebrow}</p>
+              <p className={cx('text-xs font-medium mb-2', t.textMuted)}>{eyebrow}</p>
             )}
             <h1 className={cx('text-3xl sm:text-4xl font-semibold tracking-tight leading-tight text-balance', t.text)}>
               {title}
@@ -3343,7 +3291,7 @@ function SectionHead({ eyebrow, title, hint, action, className }) {
     <div className={cx('flex items-end justify-between gap-4 flex-wrap mb-6', className)}>
       <div className="min-w-0">
         {eyebrow && (
-          <p className={cx('text-[11px] font-semibold uppercase tracking-[0.14em] mb-2', t.textMuted)}>{eyebrow}</p>
+          <p className={cx('text-xs font-medium mb-2', t.textMuted)}>{eyebrow}</p>
         )}
         <h2 className={cx('text-2xl font-semibold tracking-tight', t.text)}>{title}</h2>
         {hint && <p className={cx('mt-2 text-sm leading-relaxed max-w-2xl', t.textSecondary)}>{hint}</p>}
@@ -3359,7 +3307,7 @@ function LeafSectionHead({ eyebrow, title, hint }) {
   return (
     <div className="mb-3">
       {eyebrow && (
-        <p className={cx('text-[11px] font-semibold uppercase tracking-[0.14em] mb-1', t.textMuted)}>{eyebrow}</p>
+        <p className={cx('text-xs font-medium mb-1', t.textMuted)}>{eyebrow}</p>
       )}
       <h3 className={cx('text-lg font-semibold tracking-tight', t.text)}>{title}</h3>
       {hint && <p className={cx('mt-1 text-sm leading-relaxed', t.textSecondary)}>{hint}</p>}
@@ -3522,9 +3470,8 @@ function OptionRow({ icon: Glyph, hue = 'gray', name, secondary, meta, trailing,
   return (
     <button
       onClick={onClick}
-      className={cx('group w-full flex items-center gap-4 rounded-2xl border text-left shadow-sm',
-        'transition-all duration-200 hover:shadow-lg', DENSITY.cardPad, t.portalCard,
-        emphasise && c.borderStrong)}
+      className={cx('group w-full flex items-center gap-4 text-left px-2 py-3', PORTAL_ROW, t.borderLight,
+        emphasise ? c.soft : t.bgHover)}
     >
       <span className={cx('p-3 rounded-xl flex-shrink-0', c.softStrong)}>
         <Glyph size={ICON.lg} className={c.fg} />
@@ -3586,17 +3533,18 @@ function NodeOptionRow({ node, stats: statsFor, onPick }) {
         {node.type === 'product' && stats.children > 0 && (
           <OptionFact icon={Layers}>{plural(stats.children, 'category', 'categories')}</OptionFact>
         )}
+        {/* D35: in Get Help these are topics, as the home page counts them. */}
         {node.type === 'product' && stats.items > 0 && (
-          <OptionFact icon={Circle}>{plural(stats.items, 'service', 'services')}</OptionFact>
+          <OptionFact icon={Circle}>{plural(stats.items, 'topic', 'topics')}</OptionFact>
         )}
         {node.type === 'subcategory' && stats.children > 0 && (
-          <OptionFact icon={Circle}>{plural(stats.children, 'service', 'services')}</OptionFact>
+          <OptionFact icon={Circle}>{plural(stats.children, 'topic', 'topics')}</OptionFact>
         )}
         {stats.help > 0 && <OptionFact icon={BookOpen}>{plural(stats.help, 'answer', 'answers')}</OptionFact>}
         {stats.intakes > 0 && <OptionFact icon={FileQuestion}>{plural(stats.intakes, 'form', 'forms')}</OptionFact>}
-        {node.fulfillment && <OptionFact icon={Clock}>{node.fulfillment}</OptionFact>}
+        {/* D32 (extended): no turnaround on a list row, in either portal — it
+            fluctuates, and nobody should be held to it. */}
       </>}
-      trailing={node.popular ? <Chip accent="amber" icon={Sparkles}>Popular</Chip> : null}
       onClick={() => onPick(node)}
     />
   );
@@ -3612,17 +3560,13 @@ function NodeOptionRow({ node, stats: statsFor, onPick }) {
  */
 function LeafHelpBrowse({ node, nodes, stats, onPick }) {
   const { t } = useTheme();
-  const hint = TIER_HINT[nodes[0]?.type] || TIER_HINT.item;
   return (
     <div className="space-y-5">
       {node?.description && (
         <p className={cx('text-[15px] leading-relaxed', t.textSecondary)}>{node.description}</p>
       )}
+      {/* D29: no "Choose one" / "Narrow it down." — the rows are the choice. */}
       <div>
-        <LeafSectionHead
-          title={nodes.length ? 'Choose one' : 'Nothing here yet'}
-          hint={nodes.length ? hint : undefined}
-        />
         {nodes.length === 0 ? (
           <EmptyState icon={Folder} title="Nothing here yet"
             hint="Try another section, or go back and search." />
@@ -3645,72 +3589,21 @@ function LeafHelpBrowse({ node, nodes, stats, onPick }) {
  * ==================================================================== */
 
 /**
- * ONE SERVICE CATEGORY AS A ROW.
- *
- * A category groups orderable things, so it is coloured like the grouping level
- * of the other catalog. The registry decides, not this file.
- */
-function ServiceCategoryOptionRow({ category, items, onPick }) {
-  const free = items.filter(i => !Number(i.price)).length;
-  const approvals = items.filter(i => i.approvalPolicyId).length;
-  return (
-    <OptionRow
-      icon={serviceGlyph(category.icon, Boxes)}
-      hue={entityHue('product')}
-      name={category.name}
-      secondary={category.description}
-      meta={<>
-        <OptionFact icon={Package}>{plural(items.length, 'service', 'services')}</OptionFact>
-        {free > 0 && <OptionFact icon={DollarSign}>{free} at no charge</OptionFact>}
-        {approvals > 0 && <OptionFact icon={Stamp}>{approvals} need sign-off</OptionFact>}
-      </>}
-      onClick={() => onPick(category.id)}
-    />
-  );
-}
-
-/**
  * ONE ORDERABLE SERVICE AS A ROW.
  *
- * Price, recurrence and delivery sit on the meta line; the named approval and
- * the Popular flag are trailing chips. Every fact the card carried is still
- * here — a person choosing between two laptops still sees what each costs and
- * when it turns up, without opening either.
+ * The name and what it is, nothing more. D32 (extended), in both portals: a
+ * list row carries no price, lead time, approval or turnaround — the cost is
+ * not known until the options on the request form are chosen, and nobody
+ * should be held to a turnaround. The service's own card (LeafServiceItem)
+ * names the cost, the delivery and the approval before the form.
  */
-function ServiceItemOptionRow({ item, policy, onPick }) {
-  const { a } = useTheme();
-  const c = a(entityHue('item'));
-  const price = fmtMoney(item.price) || 'No charge';
-  const recurring = fmtRecurring(item);
-  const delivery = fmtDelivery(item.deliveryDays);
-
+function ServiceItemOptionRow({ item, onPick }) {
   return (
     <OptionRow
       icon={serviceGlyph(item.icon)}
       hue={entityHue('item')}
       name={item.name}
       secondary={item.shortDescription}
-      meta={<>
-        <OptionFact icon={DollarSign} className={cx('font-semibold', c.fg)}>{price}</OptionFact>
-        {recurring && <OptionFact>then {recurring}</OptionFact>}
-        {delivery && <OptionFact icon={Truck}>{delivery}</OptionFact>}
-      </>}
-      trailing={<>
-        {item.popular && <Chip accent="amber" icon={Sparkles}>Popular</Chip>}
-        {/* The chip carries the VALUE — the policy that will run — not a count
-            and not a generic label, and it appears BEFORE the form so nobody
-            fills one in to discover it needs their director. The name only
-            falls back to the generic wording when the policy is missing. */}
-        {item.approvalPolicyId && (
-          <Chip
-            accent={entityHue('approval')}
-            icon={Stamp}
-            title={policy ? `Approval required — ${policy.name}` : 'Approval required'}
-          >
-            {policy?.name || 'Approval required'}
-          </Chip>
-        )}
-      </>}
       onClick={() => onPick(item.id)}
     />
   );
@@ -3731,12 +3624,7 @@ function LeafServiceItems({ category, items, policies, onPick }) {
         ) : (
           <div className={OPTION_STACK}>
             {items.map(item => (
-              <ServiceItemOptionRow
-                key={item.id}
-                item={item}
-                policy={policies.find(p => p.id === item.approvalPolicyId) || null}
-                onPick={onPick}
-              />
+              <ServiceItemOptionRow key={item.id} item={item} onPick={onPick} />
             ))}
           </div>
         )}
@@ -3745,95 +3633,6 @@ function LeafServiceItems({ category, items, policies, onPick }) {
   );
 }
 
-/**
- * THE SERVICE CATALOG TAB — everything that can be ordered, by category.
- *
- * Where a portal offers a single category its items ARE the first tier, here as
- * on the door: a grid of one card is a click that narrows nothing.
- */
-function ServiceCategoriesScreen({ categories, items, sole, policies, onPick, onItem }) {
-  return (
-    <section className={cx(WIDE, 'pt-8 pb-16')}>
-      <SectionHead
-        eyebrow={sole ? sole.name : 'Browse'}
-        title={DOOR.services.pageTitle}
-        hint={sole ? sole.description : DOOR.services.browseHint}
-      />
-      {categories.length === 0 ? (
-        <EmptyState icon={ShoppingCart} title="Nothing to order yet"
-          hint="Nothing has been made available to you here." />
-      ) : sole ? (
-        <div className={cx(OPTION_COL, OPTION_STACK)}>
-          {items.filter(i => i.categoryId === sole.id).map(item => (
-            <ServiceItemOptionRow
-              key={item.id}
-              item={item}
-              policy={(policies || []).find(p => p.id === item.approvalPolicyId) || null}
-              onPick={onItem}
-            />
-          ))}
-        </div>
-      ) : (
-        <div className="flex flex-wrap gap-4 items-stretch">
-          {categories.map(cat => (
-            <ServiceCategoryCard
-              key={cat.id}
-              category={cat}
-              items={items.filter(i => i.categoryId === cat.id)}
-              onPick={onPick}
-            />
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
-
-function ServiceCategoryCard({ category, items, onPick }) {
-  const { t, a } = useTheme();
-  /* A category groups orderable things, so it is coloured like the grouping
-     level of the other catalog. The registry decides, not this file. */
-  const hue = entityHue('product');
-  const c = a(hue);
-  const Glyph = serviceGlyph(category.icon, Boxes);
-  const free = items.filter(i => !Number(i.price)).length;
-  const approvals = items.filter(i => i.approvalPolicyId).length;
-
-  return (
-    <button
-      onClick={() => onPick(category.id)}
-      className={cx('group relative text-left rounded-2xl border overflow-hidden p-5 flex flex-col',
-        'flex-1 basis-[18rem] min-w-[16rem] shadow-sm',
-        'transition-transform duration-200 hover:-translate-y-1 hover:shadow-xl', t.portalCard)}
-    >
-      <span aria-hidden className={cx('absolute inset-x-0 top-0 h-1 opacity-0 group-hover:opacity-100 transition-opacity', c.rail)} />
-      <span aria-hidden className={cx('absolute inset-0 rounded-2xl border-2 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity', c.borderStrong)} />
-
-      <span className="flex items-start justify-between gap-3">
-        <IconTile icon={Glyph} accent={hue} size="lg" />
-        <ChevronRight size={ICON.lg}
-          className={cx('mt-2 flex-shrink-0 -translate-x-1 opacity-0 group-hover:opacity-100 group-hover:translate-x-0 transition-all', c.fg)} />
-      </span>
-
-      <span className={cx('mt-4 block text-base font-semibold leading-snug text-balance', t.text)}>{category.name}</span>
-      <span className={cx('mt-2 block text-sm leading-relaxed line-clamp-2 min-h-[2.75rem]', t.textSecondary)}>
-        {category.description}
-      </span>
-
-      <span className={cx('mt-auto pt-4 flex items-center gap-x-4 gap-y-1 flex-wrap text-xs border-t', t.textMuted, t.border)}>
-        <span className="flex items-center gap-1.5">
-          <Package size={ICON.xs} />{plural(items.length, 'service', 'services')}
-        </span>
-        {free > 0 && (
-          <span className="flex items-center gap-1.5"><DollarSign size={ICON.xs} />{free} at no charge</span>
-        )}
-        {approvals > 0 && (
-          <span className="flex items-center gap-1.5"><Stamp size={ICON.xs} />{approvals} need sign-off</span>
-        )}
-      </span>
-    </button>
-  );
-}
 
 /* ==================================================================== *
  * THE CONTAINED CARD
@@ -3866,7 +3665,40 @@ function ServiceCategoryCard({ category, items, onPick }) {
  * scroll is locked, focus returns to the opener.
  * ==================================================================== */
 
-function LeafCard({ accent, eyebrow, title, subtitle, crumbs, wide, levelKey, onClose, returnFocusTo, footer, children }) {
+/**
+ * P2 — the card's height follows its content. Measures the card's chrome (all
+ * but the body) and the body's content, and returns the height the card should
+ * be: the content's, held between 18rem and the room the overlay has. It is
+ * re-measured whenever the content, the card or the window changes size, so
+ * stepping category → topic → article, or slide to slide, moves the height and
+ * the card's CSS transition animates it. One place, for every portal card.
+ */
+function useCardHeight(cardRef, bodyRef) {
+  const contentRef = useRef(null);
+  const [height, setHeight] = useState(null);
+  useLayoutEffect(() => {
+    const card = cardRef.current, body = bodyRef.current, content = contentRef.current;
+    if (!card || !body || !content || typeof ResizeObserver === 'undefined') return undefined;
+    const MIN = 288;   // 18rem
+    const measure = () => {
+      const room = card.parentElement ? card.parentElement.clientHeight
+        - parseFloat(getComputedStyle(card.parentElement).paddingTop)
+        - parseFloat(getComputedStyle(card.parentElement).paddingBottom) : window.innerHeight;
+      const chrome = card.offsetHeight - body.offsetHeight;
+      const pad = parseFloat(getComputedStyle(body).paddingTop) + parseFloat(getComputedStyle(body).paddingBottom);
+      const want = Math.round(chrome + pad + content.offsetHeight);
+      setHeight(Math.max(MIN, Math.min(room, want)));
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(content);
+    if (card.parentElement) observer.observe(card.parentElement);
+    measure();
+    return () => observer.disconnect();
+  }, [cardRef, bodyRef]);
+  return { contentRef, height };
+}
+
+function LeafCard({ accent, eyebrow, title, subtitle, crumbs, wide, levelKey, onClose, onBack, returnFocusTo, footer, children }) {
   const { t, a } = useTheme();
   const c = a(accent);
   const trail = (crumbs || []).slice(0, -1);
@@ -3890,6 +3722,7 @@ function LeafCard({ accent, eyebrow, title, subtitle, crumbs, wide, levelKey, on
   };
 
   const shell = useDialogShell(true, requestClose, levelKey, returnFocusTo);
+  const fit = useCardHeight(shell.ref, shell.bodyRef);
 
   return createPortal(
     <div
@@ -3912,9 +3745,14 @@ function LeafCard({ accent, eyebrow, title, subtitle, crumbs, wide, levelKey, on
         aria-modal="true"
         aria-label={typeof title === 'string' ? title : undefined}
         tabIndex={-1}
-        className={cx('w-full max-w-4xl h-full max-h-[90vh] rounded-3xl border-2 shadow-2xl',
+        /* P2: the card hugs its content — its height is measured and set (min
+           18rem, max the window less its margins), and animates to the new
+           height with a short spring-like ease when the content changes. The
+           width never changes. Nothing animates under reduced motion. */
+        style={fit.height ? { height: fit.height } : undefined}
+        className={cx('w-full max-w-4xl max-h-full min-h-[18rem] rounded-3xl border-2 shadow-2xl',
           'flex flex-col overflow-hidden outline-none', t.modal, c.borderStrong,
-          !reduced && cx('transition-transform duration-200 ease-out',
+          !reduced && cx('transition-[transform,height] duration-[240ms] ease-[cubic-bezier(0.34,1.3,0.64,1)]',
             leaving ? 'scale-[0.97]' : 'scale-[1] starting:scale-[0.97]'))}
       >
         {/* PINNED HEADER. The close control sits left and a spacer of equal width
@@ -3923,20 +3761,25 @@ function LeafCard({ accent, eyebrow, title, subtitle, crumbs, wide, levelKey, on
             this card holds a whole drill, so where you are has to be legible
             without leaving it. */}
         <header className={cx(DENSITY.modalHeaderPad, 'flex-shrink-0 border-b', t.border, c.soft)}>
+          {/* P1: Back at the top left at every level (at the first level it
+              returns to where the card was opened from), the close X at the top
+              right; the footer no longer carries a Back button. */}
           <div className="flex items-center gap-3">
-            <span className="w-20 flex-shrink-0 flex justify-start">
-              <IconButton icon={X} label="Close" onClick={requestClose} />
+            <span className="w-24 flex-shrink-0 flex justify-start">
+              {onBack && <Button variant="ghost" size="sm" icon={ArrowLeft} onClick={onBack}>Back</Button>}
             </span>
             <span className="min-w-0 flex-1 text-center">
               {eyebrow && (
-                <span className={cx('block text-[11px] font-semibold uppercase tracking-[0.14em]', t.textMuted)}>
+                <span className={cx('block text-xs font-medium', t.textMuted)}>
                   {eyebrow}
                 </span>
               )}
               <h2 className={cx('text-base sm:text-lg font-semibold leading-tight truncate', t.text)}>{title}</h2>
               {subtitle && <span className={cx('block text-xs truncate mt-0.5', t.textMuted)}>{subtitle}</span>}
             </span>
-            <span aria-hidden className="w-20 flex-shrink-0" />
+            <span className="w-24 flex-shrink-0 flex justify-end">
+              <IconButton icon={X} label="Close" onClick={requestClose} />
+            </span>
           </div>
           {trail.length > 0 && (
             <div className="mt-2.5 flex justify-center">
@@ -3945,9 +3788,10 @@ function LeafCard({ accent, eyebrow, title, subtitle, crumbs, wide, levelKey, on
           )}
         </header>
 
+        {/* P2: the body's top and bottom padding one density step tighter. */}
         <div ref={shell.bodyRef}
-          className={cx('flex-1 min-h-0 overflow-auto overscroll-contain', DENSITY.modalBodyPad)}>
-          <div className={cx('mx-auto w-full', wide ? 'max-w-3xl' : 'max-w-2xl')}>
+          className="flex-1 min-h-0 overflow-auto overscroll-contain px-5 py-4">
+          <div ref={fit.contentRef} className={cx('mx-auto w-full', wide ? 'max-w-3xl' : 'max-w-2xl')}>
             <LeafLevel key={levelKey} reduced={reduced}>{children}</LeafLevel>
           </div>
         </div>
@@ -4039,7 +3883,7 @@ function LeafLevel({ reduced, children }) {
  * left, the ONE primary action on the right. The gradient lives on that primary
  * action and nowhere else inside the card.
  */
-function LeafFooter({ frame, onBack, onClose, backLabel, primary, resolve, onRequests }) {
+function LeafFooter({ frame, onClose, primary, resolve, onRequests }) {
   const { t } = useTheme();
 
   /* Reading an atom: the resolve question rides the footer bar rather than
@@ -4048,13 +3892,17 @@ function LeafFooter({ frame, onBack, onClose, backLabel, primary, resolve, onReq
   if (frame?.type === 'atom' && resolve) {
     return (
       <>
-        <Button variant="outline" icon={ArrowLeft} onClick={onBack}>{backLabel}</Button>
-        <div className="flex items-center gap-3 min-w-0">
+        {/* D39 (changed): the helpful count, small and muted, beside the question. */}
+        {resolve.helpful > 0 && (
+          <span className={cx('text-xs', t.textMuted)}>{resolve.helpful.toLocaleString()} found this helpful</span>
+        )}
+        <div className="flex items-center gap-3 min-w-0 ml-auto">
           <span className={cx('text-sm font-medium truncate', t.text)}>Did this resolve your issue?</span>
           <Button variant="solid" accent={statusMeta('resolved').hue} icon={ThumbsUp} onClick={resolve.onYes}>
             Yes, all done
           </Button>
-          <Button variant="soft" accent={entityHue('ticket')} icon={ThumbsDown} onClick={resolve.onNo}>
+          {/* D30: one colored action — "Yes, all done"; the other is neutral. */}
+          <Button variant="outline" icon={ThumbsDown} onClick={resolve.onNo}>
             No, I need help
           </Button>
         </div>
@@ -4078,7 +3926,7 @@ function LeafFooter({ frame, onBack, onClose, backLabel, primary, resolve, onReq
   if (frame?.type === 'resolved') {
     return (
       <>
-        <Button variant="outline" icon={ArrowLeft} onClick={onBack}>Back</Button>
+        <span />
         <Button variant="grad" module="portal" onClick={onClose}>Done</Button>
       </>
     );
@@ -4086,7 +3934,7 @@ function LeafFooter({ frame, onBack, onClose, backLabel, primary, resolve, onReq
 
   return (
     <>
-      <Button variant="outline" icon={ArrowLeft} onClick={onBack}>{backLabel}</Button>
+      <span />
       {primary && (
         <Button variant="grad" module="portal" size="lg" icon={primary.icon} onClick={primary.onClick}>
           {primary.label}
@@ -4106,18 +3954,12 @@ function LeafHelpItem({ item, trailText, atoms, forms, general, queueOf, policie
   return (
     <div className="space-y-7">
       <div>
-        {trailText && (
-          <p className={cx('text-xs', t.textMuted)}>{trailText}</p>
-        )}
+        {/* D35: no path line here — the breadcrumb in the header says it. */}
         {item.description && (
-          <p className={cx('mt-2 text-[15px] leading-relaxed', t.textSecondary)}>{item.description}</p>
+          <p className={cx('text-[15px] leading-relaxed', t.textSecondary)}>{item.description}</p>
         )}
-        {(item.popular || item.fulfillment) && (
-          <div className="mt-3 flex items-center gap-2 flex-wrap">
-            {item.popular && <Chip accent="amber" icon={Sparkles}>Most requested</Chip>}
-            {item.fulfillment && <Chip accent="slate" icon={Clock}>{item.fulfillment}</Chip>}
-          </div>
-        )}
+        {/* D32: no "Most requested" pill. D32 (extended): no turnaround line
+            either, in either portal — it fluctuates. */}
       </div>
 
       {/* HELP FIRST. This ordering is the deflection mechanic: the answers are
@@ -4126,7 +3968,6 @@ function LeafHelpItem({ item, trailText, atoms, forms, general, queueOf, policie
       {atoms.length > 0 && (
         <section>
           <LeafSectionHead
-            eyebrow="Answers first"
             title="Try these before you raise anything"
           />
           <div className={OPTION_STACK}>
@@ -4145,7 +3986,8 @@ function LeafHelpItem({ item, trailText, atoms, forms, general, queueOf, policie
       {forms.length > 0 ? (
         <section>
           <LeafSectionHead
-            eyebrow={general && !atoms.length ? 'Nothing written up for this yet' : 'Still stuck?'}
+            /* D29: "Still stuck?" goes; "Nothing written up for this yet" is a fact and stays. */
+            eyebrow={general && !atoms.length ? 'Nothing written up for this yet' : null}
             title={forms.length > 1 ? 'Tell us what you need' : 'Raise a request'}
           />
           {emphasise && (
@@ -4187,6 +4029,8 @@ function LeafAtomRow({ atom, onOpen }) {
       name={atom.title}
       secondary={atom.summary}
       meta={<>
+        {/* D31: the kind is a plain word on the meta line, not an uppercase tag. */}
+        <span className={cx('font-medium', c.fg)}>{guide ? 'Guide' : 'Article'}</span>
         {guide && slides > 0 && <OptionFact icon={LayoutGrid}>{plural(slides, 'screen', 'screens')}</OptionFact>}
         {atom.minutes ? <OptionFact icon={Clock}>{atom.minutes} min read</OptionFact> : null}
         {atom.helpfulYes ? (
@@ -4195,7 +4039,6 @@ function LeafAtomRow({ atom, onOpen }) {
           </OptionFact>
         ) : null}
       </>}
-      trailing={<EntityTag kind={guide ? 'guide' : 'article'} />}
       onClick={onOpen}
     />
   );
@@ -4211,8 +4054,6 @@ function LeafAtomRow({ atom, onOpen }) {
  * who has to sign it off.
  */
 function LeafIntakeRow({ subform, queue, policy, emphasise, onStart }) {
-  const { a } = useTheme();
-  const c = a(entityHue('subform'));
   const fields = (subform.fields || []).length;
   const conditional = (subform.fields || []).filter(f => f.showIf).length;
 
@@ -4230,7 +4071,8 @@ function LeafIntakeRow({ subform, queue, policy, emphasise, onStart }) {
         {policy && <Chip accent={entityHue('approval')} icon={Stamp} title={policy.description}>{policy.name}</Chip>}
         <span>{plural(fields, 'question', 'questions')}{conditional ? ` · ${conditional} conditional` : ''}</span>
       </>}
-      trailing={<span className={cx('text-xs font-medium', c.fg)}>{subform.submitLabel || 'Start'}</span>}
+      /* D30: no "Report the problem" link on the row — the footer button does the
+         same; the row keeps its chevron and still opens the form. */
       onClick={onStart}
     />
   );
@@ -4309,7 +4151,7 @@ function LeafServiceItem({ item, categoryName, atoms, subform, queue, policy, on
           {/* It looked like a row and was not one: the form opened only from the
               footer. A thing drawn as a control is a control. */}
           <button onClick={() => onIntake(subform.id)}
-            className={cx('group w-full text-left rounded-xl border flex items-center gap-3', DENSITY.rowPad, t.portalCard)}>
+            className={cx('group w-full text-left flex items-center gap-3', PORTAL_ROW, DENSITY.rowPad, t.borderLight, t.bgHover)}>
             <IconTile icon={FileQuestion} accent={entityHue('subform')} size="sm" />
             <span className={cx('text-xs flex-1 min-w-0', t.textSecondary)}>
               {plural(fields, 'question', 'questions')}
@@ -4336,7 +4178,7 @@ function ServiceFact({ icon: Glyph, hue, label, value, note }) {
     <div className="flex items-start gap-2.5 min-w-0">
       <Glyph size={ICON.md} className={cx('flex-shrink-0 mt-0.5', c.fg)} />
       <div className="min-w-0">
-        <p className={cx('text-[11px] font-semibold uppercase tracking-wider', t.textMuted)}>{label}</p>
+        <p className={cx('text-xs font-medium', t.textMuted)}>{label}</p>
         <p className={cx('text-sm font-medium leading-snug', t.text)}>{value}</p>
         {note && <p className={cx('text-[11px] mt-0.5 leading-relaxed', t.textMuted)}>{note}</p>}
       </div>
@@ -4363,38 +4205,22 @@ function ServiceFact({ icon: Glyph, hue, label, value, note }) {
  * it takes to read, when it was last touched, and how many people it worked for.
  */
 function LeafReading({ atom }) {
-  const { t } = useTheme();
   const guide = atom.format === 'guide';
 
-  return (
-    <div className="space-y-5">
-      <div>
-        <p className={cx('text-[15px] leading-relaxed', t.textSecondary)}>{atom.summary}</p>
-        <div className="mt-2 flex items-center gap-2 flex-wrap">
-          {atom.minutes ? <Chip accent="slate" icon={Clock}>{atom.minutes} min read</Chip> : null}
-          {atom.helpfulYes ? (
-            <Chip accent={statusMeta('resolved').hue} icon={ThumbsUp}>
-              {atom.helpfulYes.toLocaleString()} found this helpful
-            </Chip>
-          ) : null}
-          {atom.updatedAt && <span className={cx('text-xs', t.textMuted)}>Updated {fmtWhen(atom.updatedAt)}</span>}
-        </div>
-      </div>
-
-      {guide ? <GuideBody atom={atom} /> : <ArticleBody atom={atom} />}
-    </div>
-  );
+  /* D39 (changed): no summary line under the header (the title says it), no
+   * read time or last-updated line; the helpful count sits in the footer
+   * beside "Did this resolve your issue?". The body starts with the content. */
+  return guide ? <GuideBody atom={atom} /> : <ArticleBody atom={atom} />;
 }
 
 function ArticleBody({ atom }) {
   const { t } = useTheme();
   return (
-    <div className={cx('rounded-2xl border p-5 sm:p-7', t.portalCard)}>
-      <article
-        className={cx('rhq-prose text-[15px] leading-7 space-y-4', PROSE, t.text)}
-        dangerouslySetInnerHTML={{ __html: atom.body || '<p>This article has no body yet.</p>' }}
-      />
-    </div>
+    /* D27: the body sits in the card, not in a second box inside it. */
+    <article
+      className={cx('rhq-prose text-[15px] leading-7 space-y-4', PROSE, t.text)}
+      dangerouslySetInnerHTML={{ __html: atom.body || '<p>This article has no body yet.</p>' }}
+    />
   );
 }
 
@@ -4426,81 +4252,13 @@ function ArticleBody({ atom }) {
  * simply never reads it.
  * ==================================================================== */
 
+/* D39 (changed): no "Read as text" — it is a slideshow, and the screens are the
+ * reading. Each screen's heading, caption and alt text are still announced by
+ * the viewer's live region for a screen reader. */
 function GuideBody({ atom }) {
-  const { t } = useTheme();
-  const [asText, setAsText] = useState(false);
-  const slides = atom.slides || [];
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <span className={cx('text-sm', t.textMuted)}>
-          {plural(slides.length, 'screen', 'screens')}
-        </span>
-        <Button
-          variant={asText ? 'solid' : 'soft'}
-          accent={entityHue('guide')}
-          size="sm"
-          icon={asText ? LayoutGrid : AlignLeft}
-          onClick={() => setAsText(v => !v)}
-        >
-          {asText ? 'Back to the screens' : 'Read as text'}
-        </Button>
-      </div>
-
-      {asText ? <GuideAsText atom={atom} /> : <CarouselViewer atom={atom} />}
-    </div>
-  );
+  return <CarouselViewer atom={atom} />;
 }
 
-function GuideAsText({ atom }) {
-  const { t } = useTheme();
-  return (
-    <div className={cx('rounded-2xl border p-5 sm:p-6', t.portalCard)}>
-      <ol className={cx('space-y-5', PROSE)}>
-        {(atom.slides || []).map((sl, i) => (
-          <li key={sl.id} className="flex gap-3">
-            <span className={cx('text-sm font-semibold tabular-nums pt-0.5 flex-shrink-0', t.textMuted)}>{i + 1}.</span>
-            <div className="min-w-0 flex-1">
-              {sl.heading && <p className={cx('text-sm font-semibold', t.text)}>{sl.heading}</p>}
-              {sl.type === 'image' && sl.url && (
-                <img src={sl.url} alt={sl.alt || ''} loading="lazy"
-                  className={cx('mt-2 rounded-xl border w-44 object-cover', t.borderLight)} />
-              )}
-              {sl.type === 'image' && sl.alt && (
-                <p className={cx('text-[11px] mt-1.5 italic', t.textMuted)}>Image: {sl.alt}</p>
-              )}
-              {sl.type === 'video' && (
-                <p className={cx('text-[11px] mt-1.5 flex items-center gap-1', t.textMuted)}>
-                  <Video size={ICON.xs} /> Video screen
-                </p>
-              )}
-              {sl.caption && (
-                <div className={cx('rhq-prose text-sm mt-1.5 leading-relaxed', t.textSecondary)}
-                  dangerouslySetInnerHTML={{ __html: sl.caption }} />
-              )}
-            </div>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
-
-/**
- * THE CAROUSEL. v1's shape, restored whole.
- *
- * A 16:9 media box, one screen at a time, with round chevrons at the edges, a
- * "3 / 5" counter, the caption underneath and dots below that. Either half of
- * the media is also a click target, which is the one Stories habit worth
- * keeping — it costs nothing and it is what a thumb reaches for.
- *
- * Moving is the reader's job in every mode: `step` is called from the arrows,
- * the dots, the half-clicks and the keyboard, and from nowhere else. There is
- * no effect in this component and no timer anywhere in this file.
- *
- * Stepping wraps, as v1 did, so neither arrow is ever a dead control.
- */
 export function CarouselViewer({ atom }) {
   const { t, a } = useTheme();
   const c = a(entityHue('guide'));
@@ -4539,7 +4297,10 @@ export function CarouselViewer({ atom }) {
         aria-label={`${atom.title} — screen ${at + 1} of ${slides.length}`}
         tabIndex={0}
         onKeyDown={onKeyDown}
-        className={cx('relative rounded-2xl overflow-hidden border-2 aspect-video focus:outline-none',
+        /* D39: the frame takes the slide's own landscape shape (16:10, as the
+           placeholders and screenshots are) up to 26rem tall, so a picture fills
+           it with no gray bars, and the heading, caption and dots still fit. */
+        className={cx('relative mx-auto rounded-2xl overflow-hidden border-2 aspect-[16/10] w-full max-w-[41.6rem] focus:outline-none',
           t.bgSubtle, t.borderLight, c.ring)}
       >
         {slide.type === 'image' && slide.url && (
@@ -4644,17 +4405,13 @@ export function CarouselViewer({ atom }) {
                  keyboard-reachable and invisible. */
               className={cx('h-1.5 rounded-full transition-all',
                 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current', c.fg,
-                i === at ? cx('w-6', GRADIENT.brandBar) : cx('w-1.5', t.trackOff, 'hover:opacity-70'))}
+                i === at ? cx('w-6', FLAT.brandBar) : cx('w-1.5', t.trackOff, 'hover:opacity-70'))}
             />
           ))}
         </div>
       )}
 
-      {many && (
-        <p className={cx('text-[11px] text-center', t.textMuted)}>
-          Use the arrows, the dots, either half of the picture, or your arrow keys.
-        </p>
-      )}
+      {/* D29: no sentence explaining the controls — the arrows and dots show it. */}
 
       {/* The position, the heading and — for any screen carrying media — its
           description, so a screen reader hears the same thing a sighted
@@ -4721,7 +4478,8 @@ function LeafIntake({
         </Banner>
       )}
 
-      <div className={cx('rounded-2xl border p-5 space-y-5 shadow-sm', t.portalCard)}>
+      {/* D27: the fields sit in the card, not in a second box inside it. */}
+      <div className="space-y-5">
         {shown.map(f => (
           <IntakeField
             key={f.id}
@@ -4743,11 +4501,11 @@ function LeafIntake({
         )}
       </div>
 
-      <p className={cx('text-xs', t.textMuted)}>
-        {touched && missing.length
-          ? `Still needed: ${missing.map(f => f.label).join(', ')}`
-          : `${plural(shown.length, 'question', 'questions')} · ${shown.filter(f => f.required).length} required`}
-      </p>
+      {/* D29: no "4 questions · 3 required" — the asterisks say it; what is
+          still needed is said once you try to send. */}
+      {touched && missing.length > 0 && (
+        <p className={cx('text-xs', t.textMuted)}>Still needed: {missing.map(f => f.label).join(', ')}</p>
+      )}
     </div>
   );
 }
@@ -4907,7 +4665,7 @@ function LeafReceipt({ receipt, queue, approval, directory, onOpen }) {
         {/* The reference was a number to copy down and go looking for. The
             request it names is one press from here — one control, in words. */}
         <p className="mt-3">
-          <Button variant="soft" accent={entityHue('ticket')} size="sm" icon={Inbox} onClick={onOpen}>
+          <Button variant="outline" size="sm" icon={Inbox} onClick={onOpen}>
             Open this request
           </Button>
         </p>
@@ -4963,77 +4721,6 @@ function LeafReceipt({ receipt, queue, approval, directory, onOpen }) {
  * My requests
  * ==================================================================== */
 
-function RequestsScreen({ tickets, orgTickets, org, queues, clocks, blocked, requester, onOpen, onBrowse }) {
-  /* THE SAME COUNT AND THE SAME SPLIT AS THE HOME PAGE. This tab said "2
-     requests on the go" where the home page said "1" for the same person,
-     because it counted closed ones and listed them mixed in; and its rows never
-     said a request was waiting on an approval, where the home page's did. One
-     person, one answer, on both screens. */
-  const done = ['resolved', 'closed', 'cancelled'];
-  const open = tickets.filter(tk => !done.includes(tk.status));
-  const closed = tickets.filter(tk => done.includes(tk.status));
-
-  return (
-    <>
-      <PageBand
-        icon={Inbox}
-        hue={entityHue('ticket')}
-        eyebrow="My requests"
-        title={open.length ? `${plural(open.length, 'request', 'requests')} on the go` : 'Nothing on the go'}
-        sub={requester
-          ? `Everything ${requester.name} has raised through this portal.`
-          : 'Everything you have raised through this portal.'}
-      />
-
-      <div className={cx(WIDE, 'pb-16 space-y-10')}>
-        <section>
-          {tickets.length === 0 ? (
-            <EmptyState icon={Inbox} title="Nothing raised yet"
-              action={<Button variant="grad" module="portal" onClick={onBrowse}>Browse the help center</Button>} />
-          ) : open.length === 0 ? (
-            <EmptyState icon={Inbox} title="Nothing on the go"
-              hint="Everything you raised has been closed. It is listed below." />
-          ) : (
-            <div className={DENSITY.rowGap}>
-              {open.map(tk => (
-                <RequestRow key={tk.id} ticket={tk} queue={queues.get(tk.queueId)}
-                  clock={clocks?.get(tk.id)} blocked={blocked?.has(tk.id)} onOpen={() => onOpen(tk.id)} />
-              ))}
-            </div>
-          )}
-        </section>
-
-        {closed.length > 0 && (
-          <section>
-            <SectionHead eyebrow="Closed" title={plural(closed.length, 'request', 'requests')} />
-            <div className={DENSITY.rowGap}>
-              {closed.map(tk => (
-                <RequestRow key={tk.id} ticket={tk} queue={queues.get(tk.queueId)} muted
-                  onOpen={() => onOpen(tk.id)} />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {orgTickets.length > 0 && (
-          <section>
-            <SectionHead
-              eyebrow="Shared visibility"
-              title={`Also open at ${org.name}`}
-              hint="Colleagues on the same account."
-            />
-            <div className={DENSITY.rowGap}>
-              {orgTickets.map(tk => (
-                <RequestRow key={tk.id} ticket={tk} queue={queues.get(tk.queueId)} muted
-                  clock={clocks?.get(tk.id)} onOpen={() => onOpen(tk.id)} />
-              ))}
-            </div>
-          </section>
-        )}
-      </div>
-    </>
-  );
-}
 
 function RequestRow({ ticket, queue, muted, blocked, clock, onOpen }) {
   const { t, a } = useTheme();
@@ -5046,8 +4733,7 @@ function RequestRow({ ticket, queue, muted, blocked, clock, onOpen }) {
   return (
     <button
       onClick={onOpen}
-      className={cx('group w-full text-left rounded-xl border flex items-center gap-3 shadow-sm transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-lg',
-        DENSITY.rowPad, t.portalCard)}
+      className={cx('group w-full text-left flex items-center gap-3', PORTAL_ROW, DENSITY.rowPad, t.borderLight, t.bgHover)}
     >
       <IconTile icon={ticket.serviceItemId ? ShoppingCart : Inbox} accent={hue} size="sm" />
       <span className="min-w-0 flex-1">
@@ -5374,10 +5060,10 @@ function RequestCard({
   const narrativeField = answered.find(f => f.type === 'textarea') || null;
   const narrative = narrativeField ? String(answers[narrativeField.id]) : (answered.length ? null : ticket.description);
 
+  /* D36: no Reference / Raised / With rows — the key, the dates and the team are
+   * already in the header and the chips. What is left is only what is not said
+   * elsewhere: who raised it for you, and the answers you gave. */
   const facts = [
-    ['Reference', ticket.key || ticket.id],
-    ['Raised', joinParts([fmtDay(ticket.createdAt), fmtWhen(ticket.createdAt)])],
-    ['With', queue?.name || 'Waiting to be routed'],
     ticket.contactId && requester && ticket.contactId !== requester.id
       ? ['Raised by', nameOf(ticket.contactId) || 'A colleague']
       : null,
@@ -5389,15 +5075,19 @@ function RequestCard({
   return (
     <LeafCard
       accent={entityHue('ticket')}
-      eyebrow={ticket.key || 'Request'}
+      /* D36 (extended): nothing above the title; one line under it carries the
+         key, the actual date and time it was raised, and how long since it was
+         updated. */
       title={ticket.title}
       subtitle={joinParts([
-        `raised ${fmtWhen(ticket.createdAt)}`,
-        ticket.updatedAt ? `updated ${fmtWhen(ticket.updatedAt)}` : null,
+        ticket.key || null,
+        ticket.createdAt ? `Raised ${fmtStamp(ticket.createdAt)}` : null,
+        ticket.updatedAt ? `Updated ${fmtWhen(ticket.updatedAt)}` : null,
       ])}
       crumbs={[{ name: 'My requests', go: onList }, { name: ticket.key || 'Request' }]}
       levelKey={`request:${ticket.id}`}
       onClose={onClose}
+      onBack={onList}
       returnFocusTo={returnFocusTo}
       footer={
         <div className="w-full flex items-end gap-3">
@@ -5417,7 +5107,9 @@ function RequestCard({
         </div>
       }
     >
-      <div className="space-y-5">
+      {/* D36 (extended): tighter gaps between the chips, the reply line, the
+          account and the messages. */}
+      <div className="space-y-3">
         <div className="flex items-center gap-2 flex-wrap">
           <StatusPill status={ticket.status} />
           <PriorityFlag priority={ticket.priority} />
@@ -5434,7 +5126,7 @@ function RequestCard({
           * The headline stays because it is the one thing a waiting person opened
           * the card for, and it carries its own colour when we are late. */}
         {clock && (
-          <p className={cx('flex items-start gap-2 rounded-xl border p-3 text-sm font-semibold',
+          <p className={cx('flex items-start gap-2 rounded-xl border px-3 py-2 text-sm font-semibold',
             clockAccent.soft, clockAccent.border, clockAccent.fgOnSoft)}>
             <Clock size={ICON.md} className="mt-0.5 flex-shrink-0" />
             <span>{clock.headline}</span>
@@ -5444,7 +5136,7 @@ function RequestCard({
         {narrative && (
           <div>
             <GroupLabel>What you told us</GroupLabel>
-            <p className={cx('text-sm mt-1.5 whitespace-pre-line leading-relaxed', t.textSecondary)}>
+            <p className={cx('text-sm mt-1 whitespace-pre-line leading-relaxed', t.textSecondary)}>
               {narrative}
             </p>
           </div>
@@ -5452,10 +5144,10 @@ function RequestCard({
 
         {facts.length > 0 && (
           <div>
-            <GroupLabel>Facts</GroupLabel>
-            <dl className={cx('mt-1.5 rounded-xl border divide-y', t.portalCard, t.divideSoft)}>
+            <GroupLabel>Your answers</GroupLabel>
+            <dl className={cx('mt-1.5 divide-y', t.divideSoft)}>
               {facts.map(([label, value], i) => (
-                <div key={`${label}-${i}`} className="flex items-baseline gap-3 px-3 py-2">
+                <div key={`${label}-${i}`} className="flex items-baseline gap-3 py-2">
                   <dt className={cx('flex-shrink-0 w-36 text-xs truncate', t.textMuted)}>{label}</dt>
                   <dd className={cx('text-sm min-w-0 flex-1', t.text)}>{value}</dd>
                 </div>
@@ -5471,7 +5163,7 @@ function RequestCard({
               Nothing yet — the first reply from the team shows up here.
             </p>
           ) : (
-            <div className="mt-1.5 space-y-2">
+            <div className="mt-1 space-y-2">
               {messages.map(c => (
                 <MessageBubble
                   key={c.id}
@@ -5763,7 +5455,7 @@ function AcademyCard({
 
   const footer = level === 'course' ? (
     <>
-      <Button variant="outline" icon={ArrowLeft} onClick={onList}>Back to the Academy</Button>
+      <span />
       {standing?.next ? (
         <Button variant="grad" module="portal" size="lg" iconRight={ArrowRight} onClick={() => take(standing.next)}>
           {begun ? 'Carry on' : 'Start the course'}
@@ -5774,7 +5466,7 @@ function AcademyCard({
     </>
   ) : level === 'lesson' ? (
     <>
-      <Button variant="outline" icon={ArrowLeft} onClick={onCourse}>Back to the course</Button>
+      <span />
       <span className="flex items-center gap-3 min-w-0">
         {afterName && <span className={cx('hidden sm:block text-xs truncate max-w-[18rem]', t.textMuted)}>Up next: {afterName}</span>}
         {after ? (
@@ -5791,7 +5483,7 @@ function AcademyCard({
     </>
   ) : (
     <>
-      <Button variant="outline" icon={ArrowLeft} onClick={onCourse}>Back to the course</Button>
+      <span />
       {!taken.result ? (
         <Button variant="grad" module="portal" size="lg" icon={ListChecks}
           disabled={!questions.length || questions.some(question => !(taken.answers[question.id] || []).length)}
@@ -5824,6 +5516,7 @@ function AcademyCard({
       wide={guide}
       levelKey={`academy:${course.id}:${level}:${lessonId || checkId || ''}`}
       onClose={onClose}
+      onBack={level === 'course' ? onList : onCourse}
       returnFocusTo={returnFocusTo}
       footer={footer}
     >
@@ -6144,10 +5837,10 @@ function PortalFooter({
   const { t } = useTheme();
   return (
     <footer className={cx('border-t mt-4', t.border)}>
-      <div className={cx(WIDE, 'py-12 grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1.2fr]')}>
+      <div className={cx(WIDE, 'py-12')}>
         <div>
           <span className="flex items-center gap-2.5">
-            <span className={cx('w-8 h-8 rounded-lg flex-shrink-0', GRADIENT.brand)} />
+            <span className={cx('w-8 h-8 rounded-lg flex-shrink-0', FLAT.brand)} />
             <span className={cx('text-base font-semibold', t.text)}>{orgName}</span>
           </span>
           {form.description && (
@@ -6155,49 +5848,9 @@ function PortalFooter({
           )}
         </div>
 
-        <nav aria-label="Portal">
-          <p className={cx('text-[11px] font-semibold uppercase tracking-[0.14em] mb-3', t.textMuted)}>This portal</p>
-          <ul className="space-y-2.5">
-            {/* The same places the bar names, in the same order, going to the
-                same addresses. Worded as destinations — "Help centre", not a
-                second control called Get Help. */}
-            <li>
-              <button onClick={() => onTab('help')} className={cx('text-sm hover:underline', t.textSecondary)}>Help center home</button>
-            </li>
-            <li>
-              <button onClick={() => onTab('services')} className={cx('text-sm hover:underline', t.textSecondary)}>Everything you can order</button>
-            </li>
-            <li>
-              <button onClick={() => onTab('requests')} className={cx('text-sm hover:underline', t.textSecondary)}>Requests you have raised</button>
-            </li>
-            {hasApprovals && (
-              <li>
-                <button onClick={() => onTab('approvals')} className={cx('text-sm hover:underline', t.textSecondary)}>Decisions waiting on you</button>
-              </li>
-            )}
-            {hasAcademy && (
-              <li>
-                <button onClick={() => onTab('academy')} className={cx('text-sm hover:underline', t.textSecondary)}>Courses</button>
-              </li>
-            )}
-          </ul>
-        </nav>
-
-        <div>
-          <p className={cx('text-[11px] font-semibold uppercase tracking-[0.14em] mb-3', t.textMuted)}>Signing in</p>
-          <p className={cx('text-sm leading-relaxed', t.textSecondary)}>
-            {form.requireSignIn ? (
-              <>
-                This portal requires an {external ? 'account' : `${orgName}`} sign-in.
-                {requester && <> You are signed in as <strong className={t.text}>{requester.name}</strong>.</>}
-              </>
-            ) : (
-              <>
-                Anyone can read and search without signing in. A sign-in is only asked for when you raise a request.
-              </>
-            )}
-          </p>
-        </div>
+        {/* D38: no column of links repeating the tabs under other names, and no
+            "Signing in" note — the footer keeps the portal's mark, name and
+            description. */}
       </div>
 
       <div className={cx('border-t', t.border)}>
@@ -6206,7 +5859,7 @@ function PortalFooter({
           <span className={cx('flex items-center gap-1.5', t.textMuted)}>
             Powered by
             <span className={cx('inline-flex items-center gap-1.5 font-medium', t.textSecondary)}>
-              <span className={cx('w-3.5 h-3.5 rounded-[4px] flex-shrink-0', GRADIENT.brand)} />
+              <span className={cx('w-3.5 h-3.5 rounded-[4px] flex-shrink-0', FLAT.brand)} />
               RelayHQ
             </span>
           </span>

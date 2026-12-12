@@ -40,8 +40,8 @@ export function Button({
   const { t, a } = useTheme();
   const c = a(accent);
 
-  // v1's primary actions were gradients, not flat fills. `grad` restores that;
-  // `solid` stays for secondary commits where a gradient would be noise.
+  // v1's primary actions were gradients; since D1 `grad` is the module's flat solid.
+  // `solid` stays for secondary commits in the caller's accent.
   const gradClass = gradient || moduleGradient(moduleKey || 'catalog', 'bar');
 
   const look =
@@ -170,10 +170,27 @@ export function ChipGroup({ items = [], render = (x) => String(x), max = 2, acce
  * Status + priority
  * ==================================================================== */
 
-export function StatusPill({ status, className, showDot = true }) {
+/**
+ * A state said quietly: a coloured dot and the word in plain text — no pill
+ * background, no border (D9). For a state that varies row to row, where the
+ * pill's weight would make every row shout.
+ */
+export function DotLabel({ accent = 'gray', children, className }) {
+  const { t, a } = useTheme();
+  return (
+    <span className={cx('inline-flex items-center gap-1.5 text-xs whitespace-nowrap', t.textSecondary, className)}>
+      <span className={cx('w-1.5 h-1.5 rounded-full flex-shrink-0', a(accent).dot)} />
+      {children}
+    </span>
+  );
+}
+
+/** `plain` renders the state as a DotLabel instead of a pill (D9). */
+export function StatusPill({ status, className, showDot = true, plain = false }) {
   const { a } = useTheme();
   const meta = statusMeta(status);
   const c = a(meta.hue);
+  if (plain) return <DotLabel accent={meta.hue} className={className}>{meta.label}</DotLabel>;
   return (
     <span className={cx('inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium',
       c.soft, c.fgOnSoft, className)}>
@@ -236,7 +253,7 @@ export function Avatar({ name, size = 'md', className, ring }) {
   return (
     <span
       title={name}
-      className={cx('inline-flex items-center justify-center rounded-full bg-gradient-to-br text-white font-medium flex-shrink-0',
+      className={cx('inline-flex items-center justify-center rounded-full text-white font-medium flex-shrink-0',
         AVATAR_SIZE[size], avatarGradient(name),
         ring && cx('border-2', t.ringOnBg),
         className)}
@@ -340,11 +357,11 @@ export function Section({ title, hint, action, children, className }) {
   );
 }
 
-/** Small uppercase label that heads a group inside a panel. */
+/** Small muted sentence-case label that heads a group inside a panel (D2). */
 export function GroupLabel({ children, className }) {
   const { t } = useTheme();
   return (
-    <p className={cx('text-[11px] font-semibold uppercase tracking-wider', t.textMuted, className)}>
+    <p className={cx('text-xs font-medium', t.textMuted, className)}>
       {children}
     </p>
   );
@@ -367,14 +384,19 @@ export function ListRow({
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
       onKeyDown={onClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(e); } } : undefined}
+      /* D3: a row is a row, not a box. No border of its own, no rounding, and
+       * no gap from the list's rowGap (`my-0!` beats the container's space-y);
+       * one hairline under each row instead. The kind rail stays — and on an
+       * alert row (D7: overdue) the rail turns red instead of a red box. */
       className={cx(
-        'group flex items-center gap-3 rounded-lg border transition-colors', DENSITY.rowPad,
-        selected ? cx(c.soft, c.borderStrong) : cx(t.bgCard, alert ? 'border-red-400' : t.borderLight, t.bgHover),
+        'group flex items-center gap-3 border-b last:border-b-0 my-0! transition-colors', DENSITY.rowPad,
+        t.borderLight,
+        selected ? c.soft : t.bgHover,
         onClick && 'cursor-pointer',
         className,
       )}
     >
-      <span className={cx('w-1 self-stretch min-h-8 rounded-full flex-shrink-0', c.rail)} />
+      <span className={cx('w-1 self-stretch min-h-8 rounded-full flex-shrink-0', alert ? a('red').dot : c.rail)} />
       {Icon && <Icon size={ICON.base} className={cx(c.fg, 'flex-shrink-0')} />}
       <div className="flex-1 min-w-0">
         <p className={cx('text-sm font-medium truncate', t.text)}>{title}</p>
@@ -485,7 +507,7 @@ export function CompanyCell({ org, self, size = 18, mark = true, className }) {
     <span className={cx('inline-flex items-center gap-1.5 min-w-0', className)}>
       {mark && <Monogram org={org} size={size} />}
       <span className={cx('truncate', t.textSecondary)}>{org?.name || 'No company'}</span>
-      {self && <span className={cx('text-[10px] uppercase tracking-wide flex-shrink-0', t.textMuted)}>us</span>}
+      {self && <span className={cx('text-xs font-medium flex-shrink-0', t.textMuted)}>us</span>}
     </span>
   );
 }

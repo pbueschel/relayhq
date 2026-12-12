@@ -1474,7 +1474,19 @@ function CatalogNodeCard({ node, catalog, onClose }) {
       <div className={cx('px-5 py-2.5 border-b space-y-2', t.border, t.bgSubtle)}>
         <div className="flex items-center gap-2 flex-wrap">
           <TierTag type={node.type} />
-          <Chip accent={aud.hue} icon={aud.icon}>{aud.label}</Chip>
+          {/* D25: the audience is shown once, as the dropdown that changes it. */}
+          <TilePicker
+            label="Audience"
+            valueName="Audience"
+            emptyLabel="Set an audience"
+            icon={Users}
+            value={node.audience || null}
+            onChange={(value) => patchCatalogNode(node.id, { audience: value })}
+            columns={3}
+            accent={hue}
+            width="w-80"
+            options={AUDIENCE_TILES.map(a => ({ ...a, pillHue: a.accent }))}
+          />
           {node.popular && <Chip accent="amber" icon={Star}>Popular</Chip>}
           {node.fulfillment && <Chip accent="gray" icon={Clock}>{node.fulfillment}</Chip>}
           {owner && (
@@ -1491,20 +1503,7 @@ function CatalogNodeCard({ node, catalog, onClose }) {
 
         <div className="flex items-center gap-2 flex-wrap">
           {renaming === null ? (
-            <>
-              <TilePicker
-                label="Audience"
-                pillLabel="Change audience"
-                icon={Users}
-                value={node.audience || null}
-                onChange={(value) => patchCatalogNode(node.id, { audience: value })}
-                columns={3}
-                accent={hue}
-                width="w-80"
-                options={AUDIENCE_TILES}
-              />
-              <Button variant="outline" size="sm" icon={Pencil} onClick={() => setRenaming(node.name)}>Rename</Button>
-            </>
+            <Button variant="outline" size="sm" icon={Pencil} onClick={() => setRenaming(node.name)}>Rename</Button>
           ) : (
             <>
               <Input

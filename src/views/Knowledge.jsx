@@ -516,7 +516,7 @@ function CourseChip({ course, className }) {
   );
 }
 
-function ReuseChips({ reuse, max = 2, empty = null }) {
+function ReuseChips({ reuse, max = 2, empty = null, total = null }) {
   const { t } = useTheme();
   /* In a row a chip is a pointer, not the whole name: it keeps to a width so one
    * long course title cannot cost the row a line. The title holds the rest. */
@@ -527,6 +527,18 @@ function ReuseChips({ reuse, max = 2, empty = null }) {
   ];
   const courses = reuse.courses.map(course => ({ key: `k:${course.id}`, el: <CourseChip course={course} className={slim} /> }));
   if (!places.length && !courses.length) return empty;
+  /* `total` (D22, the Library row): one budget across every kind, so the row
+   * keeps to one line; the chip shown may shrink and truncate, the count may not. */
+  if (total != null) {
+    const all = [...places, ...courses];
+    const more = Math.max(0, all.length - total);
+    return (
+      <>
+        {all.slice(0, total).map(p => <span key={p.key} className="min-w-0 flex">{p.el}</span>)}
+        {more > 0 && <span className={cx('text-[11px] flex-shrink-0 whitespace-nowrap', t.textMuted)}>+{more} more</span>}
+      </>
+    );
+  }
   const rest = Math.max(0, places.length - max) + Math.max(0, courses.length - max);
   return (
     <>
@@ -566,13 +578,15 @@ function AtomRow({ atom, reuse, owner, ownerPerson }) {
         </>
       }
     >
-      <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
-        <Chip accent={au.hue} icon={au.icon} title={au.hint}>{au.label}</Chip>
-        <ChipGroup items={atom.tags || []} accent="blue" icon={Tag} max={3} />
-        <Divider vertical className="h-4" />
-        <ReuseChips reuse={reuse} max={2}
+      {/* D22: the chips keep to ONE line. Two tags and one place it is used,
+          and everything else goes into the "+N" counts. */}
+      <div className="mt-1.5 flex items-center gap-1.5 flex-nowrap min-w-0 overflow-hidden">
+        <span className="flex flex-shrink-0"><Chip accent={au.hue} icon={au.icon} title={au.hint}>{au.label}</Chip></span>
+        <span className="flex flex-shrink-0"><ChipGroup items={atom.tags || []} accent="blue" icon={Tag} max={2} /></span>
+        <Divider vertical className="h-4 flex-shrink-0" />
+        <ReuseChips reuse={reuse} total={1}
           empty={<Chip accent="gray" icon={AlertCircle} title="No catalog item, service or course references this atom">Not linked anywhere</Chip>} />
-        {altGaps > 0 && <Chip accent="red" icon={AlertCircle}>{altGaps} slide{altGaps === 1 ? '' : 's'} missing alt text</Chip>}
+        {altGaps > 0 && <span className="flex flex-shrink-0"><Chip accent="red" icon={AlertCircle}>{altGaps} slide{altGaps === 1 ? '' : 's'} missing alt text</Chip></span>}
       </div>
     </ListRow>
   );
@@ -725,26 +739,21 @@ export function KnowledgeCard({ id, onClose }) {
         <CardStrip>
           {/* One row: an atom has two states and three things that change them,
               and every line spent here is a line of the article pushed down. */}
+          {/* D25: the value is the control. Status and audience are each shown
+              once, as a dropdown showing the current value; the owner stays a
+              name that opens their card, with Change owner beside it. */}
           <div className="flex items-center gap-2 flex-wrap">
-            <StatusPill status={atom.status} />
-            <Chip accent={au.hue} icon={au.icon} title={au.hint}>{au.label}</Chip>
-            {/* Each pill names what it CHANGES; the value is beside it. */}
             <TilePicker
-              label="Status" pillLabel="Change status" icon={Target}
+              label="Status" valueName="Status" icon={Target}
               value={atom.status} onChange={(v) => touch(atom.id, { status: v })}
-              columns={3} accent={f.hue} options={STATUSES}
+              columns={3} accent={f.hue}
+              options={STATUSES.map(o => ({ ...o, dot: true, pillHue: o.accent, fill: true }))}
             />
             <TilePicker
-              label="Audience" pillLabel="Change audience" icon={Users}
+              label="Audience" valueName="Audience" icon={Users}
               value={atom.audience || 'internal'} onChange={(v) => touch(atom.id, { audience: v })}
               columns={3} accent={f.hue} width="w-80"
-              options={Object.entries(AUDIENCES).map(([value, m]) => ({ value, label: m.label, icon: m.icon, accent: m.hue }))}
-            />
-            <ListPicker
-              label="Owner" pillLabel={owner ? 'Change owner' : 'Set an owner'} icon={User}
-              value={atom.ownerId || null} onChange={(v) => touch(atom.id, { ownerId: v })}
-              accent={f.hue} none={{ label: 'Unassigned', hint: 'Nobody answers for this atom' }}
-              options={offerable(directory, [atom.ownerId]).map(p => ({ value: p.id, label: p.name, hint: joinDots([p.title, p.department]) }))}
+              options={Object.entries(AUDIENCES).map(([value, m]) => ({ value, label: m.label, icon: m.icon, accent: m.hue, pillHue: m.hue }))}
             />
             <span className="ml-auto flex items-center gap-1.5">
               <span className={cx('text-xs', t.textMuted)}>Owner</span>
@@ -752,6 +761,12 @@ export function KnowledgeCard({ id, onClose }) {
                 /* A person is a record: the name opens their card (round two, 2026-11-28). */
                 ? <><Avatar name={owner.name} size="md" /><PersonLink id={owner.id} className="text-xs" /><PersonStatusMark person={owner} /></>
                 : <Chip accent="amber">Unassigned</Chip>}
+              <ListPicker
+                label="Owner" pillLabel={owner ? 'Change owner' : 'Set an owner'} icon={User}
+                value={atom.ownerId || null} onChange={(v) => touch(atom.id, { ownerId: v })}
+                accent={f.hue} none={{ label: 'Unassigned', hint: 'Nobody answers for this atom' }} align="right"
+                options={offerable(directory, [atom.ownerId]).map(p => ({ value: p.id, label: p.name, hint: joinDots([p.title, p.department]) }))}
+              />
             </span>
           </div>
         </CardStrip>
@@ -807,10 +822,11 @@ function ArticleBlock({ atom, startEditing }) {
   const [editing, setEditing] = useState(!!startEditing);
 
   return (
+    /* D23: no "Article" label over the body — the card's header already says
+     * it is an article. The Edit article button stays where it was. */
     <CardBlock
-      label="Article"
       action={
-        <Button size="sm" variant="soft" accent="blue" icon={editing ? Check : Pencil} onClick={() => setEditing(e => !e)}>
+        <Button size="sm" variant={editing ? 'soft' : 'outline'} accent="blue" icon={editing ? Check : Pencil} onClick={() => setEditing(e => !e)}>
           {editing ? 'Done' : 'Edit article'}
         </Button>
       }
@@ -829,10 +845,8 @@ function ArticleBlock({ atom, startEditing }) {
         <p className={cx('text-sm', t.textMuted)}>This article has no body yet.</p>
       ) : (
         <article
-          /* The shared prose rules style lists and emphasis but not headings, so
-             an article's own h3s read as body text. Styled here, on the reader. */
-          className={cx('rhq-prose text-sm leading-relaxed space-y-3 max-w-[70ch]',
-            '[&_h3]:text-[15px] [&_h3]:font-semibold [&_h3]:pt-1.5', t.text)}
+          /* Headings are styled by the shared .rhq-prose rules (D43). */
+          className={cx('rhq-prose text-sm leading-relaxed space-y-3 max-w-[70ch]', t.text)}
           dangerouslySetInnerHTML={{ __html: atom.body }}
         />
       )}
@@ -884,7 +898,7 @@ function GuideBlock({ atom, altGaps, startEditing }) {
       label="Guide"
       className="@container"
       action={
-        <Button size="sm" variant="soft" accent="purple" icon={editing ? Check : Pencil} onClick={() => setEditing(e => !e)}>
+        <Button size="sm" variant="outline" icon={editing ? Check : Pencil} onClick={() => setEditing(e => !e)}>
           {editing ? 'Done' : 'Edit slides'}
         </Button>
       }
@@ -937,7 +951,7 @@ function SlideEditor({ atom }) {
     const s = {
       id: uid('sl'),
       type: 'image',
-      url: 'https://picsum.photos/seed/relay-new-slide/540/960',
+      url: 'slides/new-slide.svg',   // D40: a local placeholder, replaced by a real screenshot
       heading: 'New slide',
       caption: '',
       seconds: 5,
@@ -958,7 +972,7 @@ function SlideEditor({ atom }) {
         <GroupLabel>Slides</GroupLabel>
         <span className={cx('text-xs', t.textMuted)}>{slides.length} in reading order</span>
         <div className="flex-1" />
-        <Button size="sm" variant="soft" accent="purple" icon={Plus} onClick={addSlide}>Add slide</Button>
+        <Button size="sm" variant="outline" icon={Plus} onClick={addSlide}>Add slide</Button>
       </div>
       {slides.length === 0 ? (
         <p className={cx('text-sm', t.textMuted)}>No slides yet.</p>
@@ -1079,7 +1093,7 @@ function UsedInBlock({ atom, reuse, places, courses }) {
   return (
     <CardBlock
       label="Used in"
-      note={places === 0 ? 'Not used anywhere yet' : `${places} place${places === 1 ? '' : 's'} — one atom, never a copy`}
+      note={places === 0 ? 'Not used anywhere yet' : `${places} place${places === 1 ? '' : 's'}`}
       action={<PlaceInCourse atom={atom} courses={courses} />}
     >
       <Facts rows={[
@@ -1144,7 +1158,7 @@ function PlaceInCourse({ atom, courses }) {
 
   return (
     <div className="relative">
-      <Button size="sm" variant="soft" accent="indigo" icon={Plus} aria-expanded={open}
+      <Button size="sm" variant="outline" icon={Plus} aria-expanded={open}
         onClick={() => { if (!open && Date.now() - closedAt.current > 400) setOpen(true); }}>
         Add to a course
       </Button>

@@ -10,7 +10,7 @@ import {
   PencilLine, CircleOff, Archive, LifeBuoy, ClipboardList,
 } from 'lucide-react';
 import {
-  useTheme, cx, ICON, DENSITY, GRADIENT, CONTROL_H, CONTROL_R, useDismiss,
+  useTheme, cx, ICON, DENSITY, FLAT, CONTROL_H, CONTROL_R, useDismiss,
   Button, IconButton, IconTile, Chip, StatusPill, Avatar,
   EmptyState, Card, Panel, Section, GroupLabel, ListRow, Banner, Divider,
   TileGroup, SearchInput,
@@ -1332,7 +1332,7 @@ function ViewPicker({ value, onChange, options, accent = 'cyan' }) {
           className={cx('fixed w-64 rounded-xl border shadow-2xl overflow-hidden z-50', t.modal, t.borderLight)}
         >
           <div className={cx('px-3 py-2 border-b', t.borderLight)}>
-            <span className={cx('text-[10px] font-semibold uppercase tracking-wider', t.textMuted)}>
+            <span className={cx('text-xs font-medium', t.textMuted)}>
               The same units, drawn as
             </span>
           </div>
@@ -1918,11 +1918,11 @@ function UnitCard({ asset, estate, onClose }) {
             {!movable ? (
               <Chip accent="gray" icon={Recycle}>Retired — no further movement</Chip>
             ) : held ? (
-              <Button variant="grad" gradient={GRADIENT.hardware} icon={LogIn} onClick={() => move('stock')}>
+              <Button variant="grad" gradient={FLAT.hardware} icon={LogIn} onClick={() => move('stock')}>
                 Check in
               </Button>
             ) : (
-              <MenuPicker trigger="primary" gradient={GRADIENT.hardware} icon={LogOut}
+              <MenuPicker trigger="primary" gradient={FLAT.hardware} icon={LogOut}
                 label="Check out" heading="Check out to" items={people} onPick={toPerson} />
             )}
           </div>
@@ -2629,7 +2629,7 @@ function LicenceCard({ license, estate, onClose }) {
             {seated && (
               <>
                 <Stepper value={buy} onChange={setChosen} fewer="Buy one seat fewer" more="Buy one seat more" />
-                <Button variant="grad" gradient={GRADIENT.software} icon={Plus} onClick={purchase}>
+                <Button variant="grad" gradient={FLAT.software} icon={Plus} onClick={purchase}>
                   Add {plural(buy, 'seat', 'seats')}
                 </Button>
               </>
@@ -3309,7 +3309,7 @@ function RenewalCard({ contract, days, noticeBy, noticeDays, directory }) {
         </div>
         <span className={cx('text-right flex-shrink-0')}>
           <span className={cx('block text-lg font-semibold tabular-nums leading-tight', c.fg)}>{days}</span>
-          <span className={cx('block text-[10px] uppercase tracking-wider', t.textMuted)}>days left</span>
+          <span className={cx('block text-xs font-medium', t.textMuted)}>days left</span>
         </span>
       </div>
       <div className="flex items-center gap-1.5 flex-wrap">
@@ -4160,7 +4160,7 @@ function ComplianceTab({ estate, tabs }) {
                 <thead>
                   <tr className={cx('border-b', t.border)}>
                     {['Product', 'Model', 'Owned', 'Allocated', 'Position', 'Per seat', 'Exposure', 'Renews'].map(h => (
-                      <th key={h} className={cx('px-3 py-2 text-[11px] font-semibold uppercase tracking-wider', t.textMuted)}>{h}</th>
+                      <th key={h} className={cx('px-3 py-2 text-xs font-medium', t.textMuted)}>{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -4284,7 +4284,7 @@ function FindingCard({ license, position, contract, hue, action }) {
         </div>
         <span className="text-right flex-shrink-0">
           <span className={cx('block text-lg font-semibold tabular-nums leading-tight', c.fg)}>{fmtMoney(position.exposure)}</span>
-          <span className={cx('block text-[10px] uppercase tracking-wider', t.textMuted)}>
+          <span className={cx('block text-xs font-medium', t.textMuted)}>
             {position.key === 'over' ? 'unlicensed' : 'per year'}
           </span>
         </span>

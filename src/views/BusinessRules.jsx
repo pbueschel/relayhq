@@ -631,7 +631,7 @@ function LinkGroup({ label, icon: Icon, empty, children }) {
   const any = React.Children.toArray(children).length > 0;
   return (
     <div className="flex items-start gap-2 flex-wrap">
-      <span className={cx('flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider w-36 flex-shrink-0 pt-1',
+      <span className={cx('flex items-center gap-1.5 text-xs font-medium w-36 flex-shrink-0 pt-1',
         t.textMuted)}>
         {Icon && <Icon size={ICON.sm} />} {label}
       </span>
@@ -1769,7 +1769,7 @@ function ConditionGroupEditor({ group, path, depth, accent, options, onUpdate, o
     <div className={cx('rounded-xl border', depth === 0 ? cx(t.bgCard, t.borderLight) : cx(c.soft, c.border))}>
       <div className="flex items-center justify-between gap-2 px-3 py-2 flex-wrap">
         <div className="flex items-center gap-2">
-          <span className={cx('text-[11px] font-semibold uppercase tracking-wider', t.textMuted)}>
+          <span className={cx('text-xs font-medium', t.textMuted)}>
             {depth === 0 ? 'Match' : 'Nested group — match'}
           </span>
           <div className={cx('inline-flex gap-0.5 p-0.5 rounded-lg', t.bgSubtle)}>
@@ -1813,7 +1813,7 @@ function ConditionGroupEditor({ group, path, depth, accent, options, onUpdate, o
         <div className="px-2 pb-2 space-y-1.5">
           {rows.map((row, i) => (
             <div key={i} className="flex items-start gap-1.5">
-              <span className={cx('text-[10px] font-semibold uppercase w-8 pt-2.5 text-right flex-shrink-0', t.textMuted)}>
+              <span className={cx('text-xs font-medium w-8 pt-2.5 text-right flex-shrink-0', t.textMuted)}>
                 {i === 0 ? '' : mode === 'all' ? 'and' : 'or'}
               </span>
               <div className="flex-1 min-w-0">
@@ -2071,7 +2071,7 @@ function ActionsEditor({ actions, onChange, data }) {
           action" button, which made adding a step two presses from a screen
           that was already three presses deep. */}
       <div className="flex items-center gap-1.5 flex-wrap">
-        <span className={cx('text-[11px] font-semibold uppercase tracking-wider mr-1', t.textMuted)}>Add a step</span>
+        <span className={cx('text-xs font-medium mr-1', t.textMuted)}>Add a step</span>
         {ACTION_TYPES.map((at) => (
           <Button key={at.value} size="xs" variant="soft" accent={at.accent} icon={at.icon}
             onClick={() => onChange([...actions, defaultAction(at.value, data)])}>
@@ -2604,7 +2604,7 @@ function TesterResultRow({ index, result, open, onToggle, data, linked }) {
           {result.trace && <TraceNode node={result.trace} data={data} />}
           {result.state === 'fired' && (
             <div className="flex items-center gap-1.5 flex-wrap pt-1">
-              <span className={cx('text-[11px] font-semibold uppercase tracking-wider', t.textMuted)}>Then</span>
+              <span className={cx('text-xs font-medium', t.textMuted)}>Then</span>
               {(rule.actions || []).map((act, i) => <ActionChip key={i} action={act} data={data} link />)}
             </div>
           )}
@@ -2641,7 +2641,7 @@ function TraceNode({ node, data, depth = 0 }) {
       <div className={cx(depth > 0 && 'ml-2 pl-2 border-l', depth > 0 && t.borderLight)}>
         <div className="flex items-center gap-2 py-1">
           <Split size={ICON.sm} className={t.textMuted} />
-          <span className={cx('text-[11px] font-semibold uppercase tracking-wider', t.textMuted)}>
+          <span className={cx('text-xs font-medium', t.textMuted)}>
             {node.match === 'any' ? 'Any of' : 'All of'}
           </span>
           <span className={cx('text-[11px] px-1.5 py-0.5 rounded-full font-semibold', c.soft, c.fgOnSoft)}>
@@ -2811,7 +2811,7 @@ function OutcomeList({ label, icon: Icon, accent, items, empty }) {
   const { t } = useTheme();
   return (
     <div className="flex items-start gap-2 flex-wrap">
-      <span className={cx('flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider w-40 flex-shrink-0 pt-0.5', t.textMuted)}>
+      <span className={cx('flex items-center gap-1.5 text-xs font-medium w-40 flex-shrink-0 pt-0.5', t.textMuted)}>
         <Icon size={ICON.sm} /> {label}
       </span>
       {items.length === 0
@@ -2897,7 +2897,7 @@ function PoliciesMenu({ data, menu }) {
                 >
                   <div className="mt-1.5 space-y-1.5">
                     <p className={cx('text-xs', t.textSecondary)}>
-                      <span className={cx('font-semibold uppercase tracking-wider text-[10px] mr-1.5', t.textMuted)}>When</span>
+                      <span className={cx('font-medium text-xs mr-1.5', t.textMuted)}>When</span>
                       {readableSummary(p.appliesWhen, data.options)}
                     </p>
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -3418,7 +3418,7 @@ function PolicyPreview({ policy, data }) {
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              <span className={cx('text-[11px] font-semibold uppercase tracking-wider', t.textMuted)}>Asks</span>
+              <span className={cx('text-xs font-medium', t.textMuted)}>Asks</span>
               {(stage.approvers || []).map((spec, k) => (
                 <ApproverChip key={k} spec={spec} ctx={{ directory, queues }} />
               ))}
