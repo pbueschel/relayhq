@@ -451,3 +451,22 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   `W17.10.n` through every gate including the replay (about 50 minutes, lid open).
 - **Held/blocked:** unchanged from the entry above; local `main` is docs-only commits ahead of
   `origin/main` and not pushed.
+
+## 2026-12-11 (later still) — Correction, and Phil's first answers on the page
+
+- **Correction to the entry above:** it says `responses` was "still empty" and that nobody had
+  confirmed the page renders and saves. Both were wrong when written — the store was read in the
+  same step as the commit, and it already held 21 answers from Phil (00:33–00:46 UTC, 12-12). So
+  the page works on claude.ai: it renders and it saves.
+- **Changed:** nothing on `main`. Phil's answers so far: approved as built `D1`–`D12`, `D15`,
+  `D16`, `D17`, `D19`, `D22`; Not now on `D14` and `D21`; Change it on `D20`; a note without a
+  decision on `D18`; notes asking for more on `D17` and `D19`. Six follow-ups went to
+  `design-after` (W17.10.4). His `D14` note asked whether a portal's home page can be customized
+  from Configuration — it cannot; that is now W17.10.3 with a recommended shape awaiting his word.
+- **Not verified:** the six follow-ups are being built as this is written — no gate has run on
+  them. `D13` and `D23`–`D26` were unanswered at the read.
+- **Next:** when `done.txt` in the agent's scratch folder says `answers-round done`, read the
+  `gate4-*.txt` files and the portal, users, person and library pictures, read the changed page
+  text, republish (base version `1797036398-4a34` unless he has been republished since), and
+  re-read `responses` and `changes` for anything new.
+- **Held/blocked:** unchanged; W17.10.3 waits on Phil's confirmation of its shape.

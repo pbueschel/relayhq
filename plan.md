@@ -889,6 +889,29 @@ Needs something shown to Phil, or an answer, before it can be briefed:
     emerald so priority runs green → yellow → orange → red everywhere Low is drawn; queue and other
     dropdowns stay neutral. **His to confirm on the page:** Low as green, and gray for Closed and
     On Hold.
+  - [ ] W17.10.3 — **Each portal's home page can be given its own look** *(Phil, 2026-12-11, on
+    `D14`: "I want to make sure we have a background for our customer. Did we have homepage
+    customization as part of the configuration dashboard? If not, we need to add it.")* — there is
+    none today: a portal record holds its name, headline, subhead and audience
+    (`src/store/seed/forms.js`), Configuration has no portal section (`src/config/sections/`), and
+    every portal draws one hard-coded purple-to-amber wash (`HeroBackdrop`, `Portal.jsx`).
+    **Recommended shape, for Phil to confirm before it is built:** a "Home page" block on the
+    portal's own card (where its headline and audience already are) with a link to it from a new
+    Configuration › Portals entry — background (the current wash, a plain page, or a wash in a
+    color the owner picks), a brand color, and whether the sentence under the headline shows; a
+    logo and a background picture wait for E18, because an upload needs a server. **AC (once
+    confirmed):** the setting is per portal, saved like any field, shown live in the preview, and
+    defaults to today's wash so no existing portal changes; both themes; a click path in
+    `test/nav/` proves it; every gate including the replay.
+  - [ ] W17.10.4 — **Phil's answers on the before/after page, first pass (2026-12-11)** — approved
+    as built: `D1`–`D12`, `D15`, `D16`, `D17`, `D19`, `D22`. Follow-ups being built on
+    `design/after`: `D14` withdrawn (the wash stays until W17.10.3); `D21` withdrawn (the
+    Published pill stays — "an assurance for the worker"); `D18` Status column back as it was,
+    Source stays quiet; `D17` also drops the Service Catalog card's footer, the question line in
+    each door card and the sentence under the headline; `D19` Details fields fill three columns;
+    `D20` the chip bar goes and its avatar and chips move into the header. Not yet answered when
+    read: `D13`, `D23`–`D26`. **AC:** each follow-up is a commit on the branch, shown on the
+    republished page, and merged with the approved set only through every gate including the replay.
 
 Parked by Phil ("Not now"): L1–L4, the landing page's wording and whether it is cleared for sharing.
 
