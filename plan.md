@@ -986,6 +986,18 @@ Needs something shown to Phil, or an answer, before it can be briefed:
     free space (remove pictures, reset demo data); an engines test fills storage and asserts the
     line appears and that no write after it is reported as saved. **Recommended before W17.10.10
     merges.** At E18 this path is replaced by the server's answer.
+  - [ ] W17.10.14 — **A dark theme that is not nearly black** *(Phil, 2026-12-11: "I think we need
+    to make the dark theme a little less dark. It's nearly black; we should look to VS Code for
+    their standard dark color palette.")* — a proposal on `w17/dark-theme` (worktree
+    `relayhq-wt/dark-theme`, agent `dark-theme`, branched from `design/after`). The lead's reading:
+    "standard" is VS Code's classic default, **Dark+** (page `#1E1E1E`, surfaces `#252526`,
+    inputs `#3C3C3C`) — its newer default, Dark Modern, is darker, which is the opposite of what
+    he asked. Neutrals only; accent hues and the light theme untouched. **AC:** the palette is
+    read from VS Code's own theme files and cited in `tokens.js`; one named ramp in an `@theme`
+    block and the `DARK` token object repointed at it; nothing dark bypasses the tokens (the held
+    landing page listed, not changed); a new `test/contrast.js` gate holds the three text levels
+    at 4.5:1 or better on every dark surface; before and after dark pictures of the eleven
+    standard screens plus the portal home, a portal card and Configuration.
   - [ ] W17.10.11 — **Configuration and Administration as two left-side menus** *(his `H2`: "We may
     need to separate Configuration and Administration into two separate left-side menus with each
     one called out appropriately as this will be more complex")* — a proposal on `w17/admin-nav`,
