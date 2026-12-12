@@ -1159,3 +1159,19 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   `public/shots/` (`bun run build && bun scripts/chrome-lock.js bun scripts/gen-shots.js`), and decide
   the portal hero wash strength for the lighter page.
 - **Held/blocked:** the whole item is a proposal to photograph — not merged until Phil says so.
+## 2026-12-12 — mc-audit, W20.1: what the multi-company layer does today, at 20201f5
+- **Changed:** one document, `docs/design/2026-12-12-multi-company-audit.md`, on branch
+  `docs/mc-audit` (worktree `relayhq-wt/mc-audit`, based on `20201f5`). No product code, no tests.
+  Counts come from `/private/tmp/claude-501/s/096756303256/scratchpad/mc-audit/count.js` (output
+  in `count.out` beside it); citations are `file:line` at `20201f5`.
+- **Gates:** `bun test/smoke.js` on `aaf9e46`: exit 0, 3042 passed (output in the scratch folder,
+  `smoke.out`). No other gate run; nothing in `src/` changed.
+- **Not verified:** nothing was clicked in a browser; the document's "Not checked" list names
+  six open points (company card by `?card=` with the switch off, guard 6, the agreement link on
+  the Time section, among others).
+- **Tests changed:** none.
+- **Next:** the lead reads sections 1, 7 and 8 and writes the questions page. The findings most
+  likely to shape it: a customer and a client company are the same `organizations` row with no
+  field to tell them apart; the grant is read in two opposite directions (desk vs estate); the
+  projects grant and chargeable time both run with the switch off; `?mc=1` persists.
+- **Held/blocked:** none.
