@@ -2664,10 +2664,11 @@
      "path": [
       "Identity sync",
       "Sync now",
+      "nav:Back",
       "Companies",
       "Parkway Logistics"
      ],
-     "clicks": 4,
+     "clicks": 5,
      "lands_in": "card",
      "expect_card_text": "deprovisioned",
      "hold_ms": 120,
@@ -2685,10 +2686,11 @@
      "path": [
       "Identity sync",
       "Sync now",
+      "nav:Back",
       "Companies",
       "Add a company"
      ],
-     "clicks": 4,
+     "clicks": 5,
      "lands_in": "card",
      "expect_card_text": "account manager",
      "expect_absent": {
@@ -2709,10 +2711,11 @@
      "path": [
       "Identity sync",
       "Sync now",
+      "nav:Back",
       "Proposals",
       "PRO-1004"
      ],
-     "clicks": 4,
+     "clicks": 5,
      "lands_in": "card",
      "expect_card_text": "deprovisioned",
      "hold_ms": 120,
