@@ -74,21 +74,26 @@ export const DELETE_KINDS = {
 };
 
 /**
- * What belongs to a company and keeps it from being deleted: [{ n, one, many }]
- * with n > 0 only. The people, work, agreements and offers that name it, and the
- * companies below it.
+ * What belongs to a company and keeps it from being deleted: [{ n, one, many, kept }]
+ * with n > 0 only. The people, work, agreements, offers and enrollments that name
+ * it, and the companies below it. `kept`: a record that stays with the company it
+ * was raised under and can be neither moved nor deleted (a ticket, an enrollment).
+ *
+ * W17.10.16: enrollments were not counted, so a company whose contacts had all
+ * moved but whose learners' enrollments still named it could be deleted.
  */
 export function companyHolds(state, id) {
   const count = (coll) => (state[coll] || []).filter(r => r.orgId === id).length;
   return [
     [count('contacts'), 'contact', 'contacts'],
-    [count('tickets'), 'ticket', 'tickets'],
+    [count('tickets'), 'ticket', 'tickets', true],
     [count('contracts'), 'agreement', 'agreements'],
     [count('proposals'), 'proposal', 'proposals'],
     [count('projects'), 'project', 'projects'],
     [count('assets'), 'unit or license', 'units and licenses'],
+    [count('enrollments'), 'enrollment', 'enrollments', true],
     [(state.organizations || []).filter(o => o.parentId === id).length, 'company below it', 'companies below it'],
-  ].filter(([n]) => n > 0).map(([n, one, many]) => ({ n, one, many }));
+  ].filter(([n]) => n > 0).map(([n, one, many, kept]) => ({ n, one, many, kept: !!kept }));
 }
 
 /* Records that belong to another record and go when it goes. Checked to a fixed
@@ -154,7 +159,18 @@ export function refusal(state, kind, id) {
       const parts = holds.map(h => `${h.n} ${h.n === 1 ? h.one : h.many}`);
       const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
       const total = holds.reduce((n, h) => n + h.n, 0);
-      return `${list} ${total === 1 ? 'belongs' : 'belong'} to it. Move or delete ${total === 1 ? 'it' : 'them'} first.`;
+      const said = `${list} ${total === 1 ? 'belongs' : 'belong'} to it.`;
+      /* W17.10.16: contacts move now, and agreements, drafts, projects, units
+       * and companies below can be moved or deleted. Tickets and enrollments
+       * cannot: they stay with the company they were raised under, so while a
+       * company has any, "move or delete them first" would be untrue. */
+      const kept = holds.filter(h => h.kept);
+      if (kept.length) {
+        const nouns = kept.map(h => h.many);
+        const named = nouns.length === 1 ? nouns[0] : `${nouns.slice(0, -1).join(', ')} and ${nouns[nouns.length - 1]}`;
+        return `${said} ${named[0].toUpperCase()}${named.slice(1)} stay with the company they were raised under, so it is kept.`;
+      }
+      return `${said} Move or delete ${total === 1 ? 'it' : 'them'} first.`;
     }
   }
   if (kind === 'proposal' && rec.status !== 'draft') return 'Only a draft can be deleted; a sent proposal is a record of what was offered.';

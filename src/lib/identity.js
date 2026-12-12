@@ -343,6 +343,50 @@ export function setRoleIn(state, id, role, { now, byId, runId }) {
 }
 
 /**
+ * Move a customer contact to another company (W17.10.16, Phil: "let a contact
+ * move so a company can be deleted"). ONE write: the contact's `orgId`, who
+ * moved them and when, and an activity line naming from and to.
+ *
+ * Nothing else moves. Their past tickets, enrollments and approvals keep
+ * pointing at the contact AND keep the company they were raised under
+ * (`ticket.orgId` is not rewritten): that company is who the work was for,
+ * which SLA and agreement applied, and what its numbers count. The operator is
+ * not a company a contact can move to.
+ *
+ * Returns the state unchanged when the contact or the company is unknown, or
+ * the contact is already there.
+ */
+export function moveContactIn(state, id, toOrgId, { now, byId, actId }) {
+  const contact = (state.contacts || []).find(p => p.id === id);
+  const orgs = state.organizations || [];
+  const to = orgs.find(o => o.id === toOrgId);
+  if (!contact || !to || to.id === state.settings?.selfOrgId || contact.orgId === to.id) return state;
+  const from = orgs.find(o => o.id === contact.orgId) || null;
+  const fromName = from?.name || 'no company';
+  const next = patchPersonIn(state, id, { orgId: to.id, editedAt: now, editedById: byId || null });
+  return {
+    ...next,
+    activity: [...(next.activity || []), {
+      id: actId,
+      at: now,
+      actorId: byId || null,
+      verb: 'moved',
+      targetType: 'person',
+      targetId: id,
+      targetLabel: contact.name || 'Contact',
+      detail: `Moved from ${fromName} to ${to.name}. ${contactMoveNote(fromName)}`,
+      from: from?.id || null,
+      to: to.id,
+    }],
+  };
+}
+
+/** The sentence a move ends with, on the card and in the activity line. */
+export function contactMoveNote(fromName) {
+  return `Past requests stay with ${fromName}.`;
+}
+
+/**
  * Turn every waiting change into what a sync would do with it.
  *
  * @returns {{change:object, action:'create'|'link'|'update'|'deactivate'|'skip',

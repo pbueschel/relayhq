@@ -11,7 +11,7 @@ import {
   Button, IconButton, IconTile, Chip, Avatar, EmptyState, Card, Panel, GroupLabel, Banner,
   Divider, Monogram,
   Field, Input, Textarea, Select, Toggle, NoteField,
-  Modal, Menu, MenuItem, MenuLabel, ValuePill,
+  Modal, Menu, MenuItem, MenuLabel, ValuePill, FloatMenu, usePopup,
   SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
@@ -31,7 +31,7 @@ import {
   attachedTo, stillAttached, planSync, applySync, showValue,
   parseCsv, planImport, applyImport, IMPORT_COLUMNS, draftProblem, personFromDraft,
   labelOf, customKeyOf, customFieldState, customFieldRef, personCustomFields, mappedCustomFields, customFacts,
-  setRoleIn,
+  setRoleIn, moveContactIn, contactMoveNote,
 } from '@/lib/identity.js';
 import { isAdministrator, signedInPerson } from '@/lib/roles.js';
 import { PERSON_FIELDS, PERSON_STATUSES, PERSON_ROLES } from '@/store/seed/identity.js';
@@ -764,6 +764,7 @@ function PersonRecord({ id, onClose }) {
   const multiCompany = useMultiCompany();
   const [editing, setEditing] = useState(false);
   const [refused, setRefused] = useState(null);
+  const [moved, setMoved] = useState(null);
 
   const person = findPerson(db, id);
   if (!person) return <CardMissing kind="person" id={id} />;
@@ -852,15 +853,16 @@ function PersonRecord({ id, onClose }) {
         action={<EditToggle editing={editing} accent={hue} onToggle={() => { setEditing(v => !v); setRefused(null); }} />}
       >
         {editing
-          ? <WhoFields person={person} db={db} external={external} org={org} hue={hue}
+          ? <WhoFields person={person} db={db} external={external} org={org} hue={hue} onMoved={setMoved}
               refused={refused} onRefuse={setRefused} />
           : (
             /* D19 extended: custom fields flow into the same three-column grid. */
-            <WhoFacts person={person} db={db} external={external} org={org} multiCompany={multiCompany}>
+            <WhoFacts person={person} db={db} external={external} org={org} multiCompany={multiCompany} onMoved={setMoved}>
               {slot('who-they-are', { editing, bare: true })}
             </WhoFacts>
           )}
         {editing && slot('who-they-are', { editing })}
+        <MovedLine moved={moved} />
       </CardBlock>
 
       {/* ---------- 2 · IDENTITY SOURCE (was "Where this came from", D20) ---------- */}
@@ -973,9 +975,56 @@ function RoleControl({ person, db }) {
   );
 }
 
+/**
+ * A CONTACT'S COMPANY (W17.10.16) — the value is the control: a dropdown of
+ * companies, for an Administrator; anyone else reads the name (a link with the
+ * multi-company layer on). A pick is the move: one write in
+ * src/lib/identity.js `moveContactIn`, which leaves their past requests with the
+ * company they were raised under. `onMoved({ from, to })` lets the card say so.
+ */
+function OrgControl({ person, db, org, multiCompany, onMoved }) {
+  const pop = usePopup();
+  const mayChange = isAdministrator(signedInPerson(db));
+  if (!mayChange) return <OrgName org={org} multiCompany={multiCompany} />;
+  const selfId = db.settings?.selfOrgId;
+  const companies = (db.organizations || []).filter(o => o.id !== selfId).sort((x, y) => x.name.localeCompare(y.name));
+  const move = (to) => {
+    pop.close();
+    if (to.id === person.orgId) return;
+    const from = org?.name || 'no company';
+    update(s => moveContactIn(s, person.id, to.id, { now: nowISO(), byId: s.currentUser?.id || null, actId: uid('act') }));
+    const landed = (getState().contacts || []).find(c => c.id === person.id)?.orgId === to.id;
+    onMoved(landed ? { from, to: to.name } : { failed: `${person.name || 'The contact'} was not moved. Nothing changed.` });
+  };
+  return (
+    <div ref={pop.ref} className="inline-flex max-w-full">
+      <ValuePill name="Organization" label={org?.name || 'No organization'} icon={Building2} open={pop.open} onClick={pop.toggle} className="max-w-full" />
+      <FloatMenu open={pop.open} anchorRef={pop.ref} width={288}>
+        <MenuLabel>Move to another company</MenuLabel>
+        {companies.map(o => (
+          <MenuItem key={o.id} label={o.name} hint={o.plan ? `${o.plan} plan` : undefined} accent={CUSTOMER_HUE}
+            selected={o.id === person.orgId} onClick={() => move(o)} />
+        ))}
+      </FloatMenu>
+    </div>
+  );
+}
+
+/** What a move says once it has landed — on the card, under the details. */
+function MovedLine({ moved }) {
+  const { t } = useTheme();
+  if (!moved) return null;
+  if (moved.failed) return <p role="alert" className={cx('text-xs', t.text)}>{moved.failed}</p>;
+  return (
+    <p role="status" className={cx('text-xs', t.textSecondary)}>
+      {`Moved from ${moved.from} to ${moved.to}. ${contactMoveNote(moved.from)}`}
+    </p>
+  );
+}
+
 /* ---------- block 1, read ---------- */
 
-function WhoFacts({ person, db, external, org, multiCompany, children }) {
+function WhoFacts({ person, db, external, org, multiCompany, onMoved, children }) {
   const { t } = useTheme();
   const managed = (field) => managerOfField(db, person, field)?.name || null;
   const site = (db.locations || []).find(l => l.id === person.locationId) || null;
@@ -987,7 +1036,7 @@ function WhoFacts({ person, db, external, org, multiCompany, children }) {
       <Fact label="Name" managedBy={managed('name')}>{person.name || none('No name')}</Fact>
       <Fact label="Title" managedBy={managed('title')}>{person.title || none('No title on record')}</Fact>
       {external ? (
-        <Fact label="Organization"><OrgName org={org} multiCompany={multiCompany} /></Fact>
+        <Fact label="Organization"><OrgControl person={person} db={db} org={org} multiCompany={multiCompany} onMoved={onMoved} /></Fact>
       ) : (
         <Fact label="Department" managedBy={managed('department')}>{person.department || none('No department')}</Fact>
       )}
@@ -1055,7 +1104,7 @@ function PersonInput({ label, field, person, db, hue, onRefuse, display, ...rest
   );
 }
 
-function WhoFields({ person, db, external, org, hue, refused, onRefuse }) {
+function WhoFields({ person, db, external, org, hue, refused, onRefuse, onMoved }) {
   const managerLock = managerOfField(db, person, 'managerId');
   const siteLock = managerOfField(db, person, 'locationId');
   const sites = (db.locations || []).filter(l => l.type !== 'region');
@@ -1075,9 +1124,15 @@ function WhoFields({ person, db, external, org, hue, refused, onRefuse }) {
         <PersonInput label="Name" field="name" person={person} db={db} hue={hue} onRefuse={onRefuse} />
         <PersonInput label="Title" field="title" person={person} db={db} hue={hue} onRefuse={onRefuse} />
         {external ? (
-          <Field label="Organization" hint="Set when the contact is added">
-            <LockedInput label="Organization" value={org?.name || ''} />
-          </Field>
+          isAdministrator(signedInPerson(db)) ? (
+            <Field label="Organization" hint="Moving them leaves their past requests where they were">
+              <OrgControl person={person} db={db} org={org} onMoved={onMoved} />
+            </Field>
+          ) : (
+            <Field label="Organization" hint="An Administrator moves a contact to another company">
+              <LockedInput label="Organization" value={org?.name || ''} />
+            </Field>
+          )
         ) : managerOfField(db, person, 'department') ? (
           <PersonInput label="Department" field="department" person={person} db={db} hue={hue} onRefuse={onRefuse} />
         ) : (

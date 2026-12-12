@@ -152,6 +152,32 @@ TABLE.push(
     check: (seed, next) => ((next.childNodes || []).some(r => r.orgId === 'org-bare') ? ['its catalog copy stayed'] : []) },
 );
 
+/* W17.10.16: a company whose only contact moved to another company deletes; one
+ * with no contacts left but an enrollment that still names it is refused (the
+ * hole the audit found: enrollments were not counted). */
+const { moveContactIn } = await import('../src/lib/identity.js');
+const bareOrg = (seed, id, name) => ({ id, name, abbr: 'XX', parentId: seed.settings.selfOrgId, plan: 'Starter', seats: 5, csm: null, domain: `${id}.example`, grants: null });
+TABLE.push(
+  { kind: 'company', collection: 'organizations', label: 'company (its one contact moved away)',
+    record: s => s.organizations.find(o => o.id === 'org-moved'),
+    prepare: (seed) => {
+      const to = seed.organizations.find(o => o.id !== seed.settings.selfOrgId);
+      const s = { ...seed,
+        organizations: [...seed.organizations, bareOrg(seed, 'org-moved', 'Moved Co')],
+        contacts: [...seed.contacts, { id: 'con-moved', name: 'Pat Mover', email: 'pat@moved.example', orgId: 'org-moved', title: 'Buyer' }] };
+      return moveContactIn(s, 'con-moved', to.id, { now: '2026-08-16T10:00:00', byId: 'usr-admin', actId: 'act-moved' });
+    },
+    check: (seed, next) => {
+      const c = next.contacts.find(x => x.id === 'con-moved');
+      return !c ? ['the moved contact went with the company'] : (c.orgId === 'org-moved' ? ['the contact never moved'] : []);
+    } },
+  { kind: 'company', collection: 'organizations', label: 'company (no contacts, an enrollment)', refuse: true,
+    record: s => s.organizations.find(o => o.id === 'org-enrolled'),
+    prepare: (seed) => ({ ...seed,
+      organizations: [...seed.organizations, bareOrg(seed, 'org-enrolled', 'Enrolled Co')],
+      enrollments: [...seed.enrollments, { ...seed.enrollments[0], id: 'enr-enrolled', orgId: 'org-enrolled' }] }) },
+);
+
 /* W17.10.12.3: a proposal — a draft goes (its comments with it); a sent one is refused. */
 TABLE.push(
   { kind: 'proposal', collection: 'proposals', label: 'proposal (draft)', pick: p => p.status === 'draft' },

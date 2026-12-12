@@ -1189,6 +1189,66 @@ const T0 = '2026-08-16T09:00:00.000Z';
   store.initStore(seed);
 }
 
+/* ==================================================================
+ * W17.10.16 (K2) — a contact moves to another company. One write: the
+ * contact's orgId and an activity line naming from and to. Their past tickets,
+ * enrollments and approvals keep the company they were raised under. A company
+ * then empty deletes; the refusal counts enrollments and says the truth about
+ * what cannot move. src/lib/identity.js `moveContactIn`, src/lib/deleteRecord.js.
+ * ================================================================== */
+
+{
+  const { buildSeed } = await import('../src/store/seed/index.js');
+  const ID = await import('../src/lib/identity.js');
+  const DR = await import('../src/lib/deleteRecord.js');
+  const seed = buildSeed();
+  const self = seed.settings.selfOrgId;
+  const contact = seed.contacts.find(c => c.orgId !== self && seed.tickets.some(t => t.requesterId === c.id || t.contactId === c.id));
+  const to = seed.organizations.find(o => o.id !== self && o.id !== contact?.orgId);
+  ok('move: the seed has a contact who raised a ticket, and another company (the fixture)', !!contact && !!to);
+  const fromOrg = seed.organizations.find(o => o.id === contact.orgId);
+  const opts = { now: '2026-08-16T10:00:00', byId: 'usr-admin', actId: 'act-move-test' };
+  const next = ID.moveContactIn(seed, contact.id, to.id, opts);
+  const moved = next.contacts.find(c => c.id === contact.id);
+  ok('move: the contact\'s company changes, with who and when', moved.orgId === to.id && moved.editedById === 'usr-admin' && moved.editedAt === opts.now, JSON.stringify(moved));
+  const line = next.activity.at(-1);
+  ok('move: one activity line, naming from and to and where past requests stay',
+    next.activity.length === seed.activity.length + 1 && line.id === 'act-move-test' && line.verb === 'moved' && line.targetId === contact.id
+    && line.detail === `Moved from ${fromOrg.name} to ${to.name}. Past requests stay with ${fromOrg.name}.`, JSON.stringify(line));
+  const theirs = (s, coll, field) => (s[coll] || []).filter(r => r[field] === contact.id).map(r => `${r.id}:${r.orgId}`).join(',');
+  ok('move: their tickets keep pointing at them and keep the company they were raised under',
+    theirs(next, 'tickets', 'contactId') === theirs(seed, 'tickets', 'contactId') && theirs(seed, 'tickets', 'contactId').length > 0);
+  ok('move: their enrollments keep the company they were raised under', theirs(next, 'enrollments', 'learnerId') === theirs(seed, 'enrollments', 'learnerId'));
+  ok('move: approvals are untouched', next.approvals === seed.approvals);
+  ok('move: nothing else in the store changed',
+    Object.keys(seed).filter(k => !['contacts', 'activity'].includes(k) && next[k] !== seed[k]).length === 0,
+    Object.keys(seed).filter(k => !['contacts', 'activity'].includes(k) && next[k] !== seed[k]).join(', '));
+  ok('move: to the company they are already at changes nothing', ID.moveContactIn(seed, contact.id, contact.orgId, opts) === seed);
+  ok('move: to the operator is refused (no change)', ID.moveContactIn(seed, contact.id, self, opts) === seed);
+  ok('move: to an unknown company changes nothing', ID.moveContactIn(seed, contact.id, 'org-nope', opts) === seed);
+
+  /* The refusal, before and after: tickets stay, so a seeded company is kept, and says so. */
+  const why = DR.refusal(next, 'company', fromOrg.id);
+  ok('move: the old company is still refused, because its tickets stay with it',
+    !!why && why.includes('stay with the company they were raised under, so it is kept') && !why.includes('Move or delete'), why);
+
+  /* A company whose contacts all moved and that has nothing else deletes. */
+  const bare = { id: 'org-k2', name: 'K2 Co', abbr: 'K2', parentId: self, plan: 'Starter', seats: 5, csm: null, domain: 'k2.example', grants: null };
+  const withOne = { ...seed, organizations: [...seed.organizations, bare], contacts: [...seed.contacts, { id: 'con-k2', name: 'Kay Two', orgId: 'org-k2', title: 'Buyer' }] };
+  const before = DR.refusal(withOne, 'company', 'org-k2');
+  ok('move: a company with one contact is refused, and the sentence says to move or delete it', before === '1 contact belongs to it. Move or delete it first.', before);
+  const emptied = ID.moveContactIn(withOne, 'con-k2', to.id, opts);
+  ok('move: once its contact has moved, the company deletes', DR.refusal(emptied, 'company', 'org-k2') === null);
+  const gone = DR.planDelete(emptied, 'company', 'org-k2');
+  ok('move: …and the delete removes it and keeps the contact', !gone.state.organizations.some(o => o.id === 'org-k2') && gone.state.contacts.some(c => c.id === 'con-k2' && c.orgId === to.id));
+
+  /* The audit's hole: enrollments were not counted. */
+  const enrolledOnly = { ...seed, organizations: [...seed.organizations, bare], enrollments: [...seed.enrollments, { ...seed.enrollments[0], id: 'enr-k2', orgId: 'org-k2' }] };
+  const eWhy = DR.refusal(enrolledOnly, 'company', 'org-k2');
+  ok('companyHolds: a company with an enrollment and no contacts is refused, naming the enrollment',
+    eWhy === '1 enrollment belongs to it. Enrollments stay with the company they were raised under, so it is kept.', eWhy);
+}
+
 /* ================================================================== */
 
 if (failures.length) {
