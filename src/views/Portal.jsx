@@ -2351,13 +2351,14 @@ export default function Portal({ route }) {
           wide={browsing || (frameKind === 'atom' && frameAtom?.format === 'guide')}
           levelKey={`${cardKind}:${stack.length}:${frameKind}:${frame?.id || ''}`}
           onClose={closeCard}
+          onBack={cardBack}
           returnFocusTo={scroller}
-          footer={
+          /* P1: a footer with nothing left in it is not drawn. */
+          footer={(frame?.type === 'atom' && frameAtom && !ordering) || frame?.type === 'receipt'
+            || frame?.type === 'resolved' || cardPrimary ? (
             <LeafFooter
               frame={frame}
-              onBack={cardBack}
               onClose={closeCard}
-              backLabel={stack.length > 1 ? 'Back' : 'Back to browse'}
               primary={cardPrimary}
               /* "Did this resolve your issue?" is the help drill's question.
                  Under a thing somebody is about to ORDER it asked whether a
@@ -2370,7 +2371,7 @@ export default function Portal({ route }) {
               } : null}
               onRequests={() => goTab('requests')}
             />
-          }
+          ) : null}
         >
           {frameKind === 'atom' && frameAtom ? (
             <LeafReading atom={frameAtom} />
@@ -2951,6 +2952,7 @@ function ApprovalCard({ approval, meId, nameOf, onList, onClose, returnFocusTo }
       crumbs={[{ name: 'Approvals', go: onList }, { name: approval.subject || 'Approval' }]}
       levelKey={`approval:${approval.id}:${mine ? 'open' : 'decided'}`}
       onClose={onClose}
+      onBack={onList}
       returnFocusTo={returnFocusTo}
       footer={mine ? (
         <>
@@ -3846,7 +3848,7 @@ function ServiceCategoryCard({ category, items, onPick }) {
  * scroll is locked, focus returns to the opener.
  * ==================================================================== */
 
-function LeafCard({ accent, eyebrow, title, subtitle, crumbs, wide, levelKey, onClose, returnFocusTo, footer, children }) {
+function LeafCard({ accent, eyebrow, title, subtitle, crumbs, wide, levelKey, onClose, onBack, returnFocusTo, footer, children }) {
   const { t, a } = useTheme();
   const c = a(accent);
   const trail = (crumbs || []).slice(0, -1);
@@ -3903,9 +3905,12 @@ function LeafCard({ accent, eyebrow, title, subtitle, crumbs, wide, levelKey, on
             this card holds a whole drill, so where you are has to be legible
             without leaving it. */}
         <header className={cx(DENSITY.modalHeaderPad, 'flex-shrink-0 border-b', t.border, c.soft)}>
+          {/* P1: Back at the top left at every level (at the first level it
+              returns to where the card was opened from), the close X at the top
+              right; the footer no longer carries a Back button. */}
           <div className="flex items-center gap-3">
-            <span className="w-20 flex-shrink-0 flex justify-start">
-              <IconButton icon={X} label="Close" onClick={requestClose} />
+            <span className="w-24 flex-shrink-0 flex justify-start">
+              {onBack && <Button variant="ghost" size="sm" icon={ArrowLeft} onClick={onBack}>Back</Button>}
             </span>
             <span className="min-w-0 flex-1 text-center">
               {eyebrow && (
@@ -3916,7 +3921,9 @@ function LeafCard({ accent, eyebrow, title, subtitle, crumbs, wide, levelKey, on
               <h2 className={cx('text-base sm:text-lg font-semibold leading-tight truncate', t.text)}>{title}</h2>
               {subtitle && <span className={cx('block text-xs truncate mt-0.5', t.textMuted)}>{subtitle}</span>}
             </span>
-            <span aria-hidden className="w-20 flex-shrink-0" />
+            <span className="w-24 flex-shrink-0 flex justify-end">
+              <IconButton icon={X} label="Close" onClick={requestClose} />
+            </span>
           </div>
           {trail.length > 0 && (
             <div className="mt-2.5 flex justify-center">
@@ -4019,7 +4026,7 @@ function LeafLevel({ reduced, children }) {
  * left, the ONE primary action on the right. The gradient lives on that primary
  * action and nowhere else inside the card.
  */
-function LeafFooter({ frame, onBack, onClose, backLabel, primary, resolve, onRequests }) {
+function LeafFooter({ frame, onClose, primary, resolve, onRequests }) {
   const { t } = useTheme();
 
   /* Reading an atom: the resolve question rides the footer bar rather than
@@ -4028,7 +4035,6 @@ function LeafFooter({ frame, onBack, onClose, backLabel, primary, resolve, onReq
   if (frame?.type === 'atom' && resolve) {
     return (
       <>
-        <Button variant="outline" icon={ArrowLeft} onClick={onBack}>{backLabel}</Button>
         {/* D39 (changed): the helpful count, small and muted, beside the question. */}
         {resolve.helpful > 0 && (
           <span className={cx('text-xs', t.textMuted)}>{resolve.helpful.toLocaleString()} found this helpful</span>
@@ -4063,7 +4069,7 @@ function LeafFooter({ frame, onBack, onClose, backLabel, primary, resolve, onReq
   if (frame?.type === 'resolved') {
     return (
       <>
-        <Button variant="outline" icon={ArrowLeft} onClick={onBack}>Back</Button>
+        <span />
         <Button variant="grad" module="portal" onClick={onClose}>Done</Button>
       </>
     );
@@ -4071,7 +4077,7 @@ function LeafFooter({ frame, onBack, onClose, backLabel, primary, resolve, onReq
 
   return (
     <>
-      <Button variant="outline" icon={ArrowLeft} onClick={onBack}>{backLabel}</Button>
+      <span />
       {primary && (
         <Button variant="grad" module="portal" size="lg" icon={primary.icon} onClick={primary.onClick}>
           {primary.label}
@@ -5298,6 +5304,7 @@ function RequestCard({
       crumbs={[{ name: 'My requests', go: onList }, { name: ticket.key || 'Request' }]}
       levelKey={`request:${ticket.id}`}
       onClose={onClose}
+      onBack={onList}
       returnFocusTo={returnFocusTo}
       footer={
         <div className="w-full flex items-end gap-3">
@@ -5665,7 +5672,7 @@ function AcademyCard({
 
   const footer = level === 'course' ? (
     <>
-      <Button variant="outline" icon={ArrowLeft} onClick={onList}>Back to the Academy</Button>
+      <span />
       {standing?.next ? (
         <Button variant="grad" module="portal" size="lg" iconRight={ArrowRight} onClick={() => take(standing.next)}>
           {begun ? 'Carry on' : 'Start the course'}
@@ -5676,7 +5683,7 @@ function AcademyCard({
     </>
   ) : level === 'lesson' ? (
     <>
-      <Button variant="outline" icon={ArrowLeft} onClick={onCourse}>Back to the course</Button>
+      <span />
       <span className="flex items-center gap-3 min-w-0">
         {afterName && <span className={cx('hidden sm:block text-xs truncate max-w-[18rem]', t.textMuted)}>Up next: {afterName}</span>}
         {after ? (
@@ -5693,7 +5700,7 @@ function AcademyCard({
     </>
   ) : (
     <>
-      <Button variant="outline" icon={ArrowLeft} onClick={onCourse}>Back to the course</Button>
+      <span />
       {!taken.result ? (
         <Button variant="grad" module="portal" size="lg" icon={ListChecks}
           disabled={!questions.length || questions.some(question => !(taken.answers[question.id] || []).length)}
@@ -5726,6 +5733,7 @@ function AcademyCard({
       wide={guide}
       levelKey={`academy:${course.id}:${level}:${lessonId || checkId || ''}`}
       onClose={onClose}
+      onBack={level === 'course' ? onList : onCourse}
       returnFocusTo={returnFocusTo}
       footer={footer}
     >
