@@ -998,6 +998,15 @@ Needs something shown to Phil, or an answer, before it can be briefed:
     landing page listed, not changed); a new `test/contrast.js` gate holds the three text levels
     at 4.5:1 or better on every dark surface; before and after dark pictures of the eleven
     standard screens plus the portal home, a portal card and Configuration.
+    **Built and wrapped 2026-12-11** (code `f7db7b3`, wrap `7baf063`; the agent's entry is on the
+    branch): a `night-100…950` ramp, `DARK` repointed; colors read from microsoft/vscode at
+    `b761d86` — Dark+ includes `dark_vs.json`, so values are from that file and the color
+    registry; Dark Modern fetched, not used. Two departures, in its decisions entry: muted text
+    `#858585`→`#A6A6A6` and secondary `#CCCCCC`→`#BBBBBB` (contrast). Gates on `f7db7b3`, read by
+    the lead: smoke 3019, engines 280, contrast 17/17, build, render 49, card 26 / 0, width 19.
+    **Owed at the merge:** regenerate `public/shots/` (the landing page's dark pictures go stale);
+    Phil's call on the portal hero wash, which reads muddier on gray; `Landing.jsx` (held) keeps
+    its hard-coded dark colors. On the round-four page as `T1`–`T3`.
   - **Wrapped 2026-12-11 by `portal-home`** (its own entry is in `docs/worklog.md` on
     `w17/portal-home`, wrap commit `532d6aa`, build tip `526805c`): W17.10.3 and W17.10.10 are
     built — look fields, the Home page card section, Configuration › Portals with New portal and
@@ -1045,6 +1054,21 @@ Needs something shown to Phil, or an answer, before it can be briefed:
     `W17.10.12.3` lists of choices and the multi-company layer, each briefed when the one before
     is read. The lead's reading of his agreement: tickets and people stay without a delete
     (resolve / close, deactivate) — he was told so twice and did not object; confirm on the page.
+    **`W17.10.12.0` and `.1` built and wrapped 2026-12-11** (tip `940add0`; the agent's two
+    entries and two decisions are on the branch). Step 0 found 14 of the existing delete kinds
+    left dangling ids (a queue: 61); `src/lib/deleteRecord.js` now cleans every kind, a queue's
+    references fall back to the default queue, logs keep names, and `test/deletes.js` (24 kinds,
+    run inside `engines.js`) holds it. Assets: New on five tabs through one `DraftCard`, Edit
+    details, typed delete with the count of what loses the record, a Models tab and card kind
+    (a model in use refuses delete). Gates read by the lead: smoke 3032, engines 330, build,
+    render 49, width 19, nav assets 136/136, catalog 126/126, automations 59, library 89, rules
+    83. **Two inherited failures, both from `design/after`'s round three, to clear before the
+    merge:** card-check `portal:request` (fixed at `07971c7`) and `projects.facet.task-identity`
+    (the path expects "Status:", which the design round removed — `crud2` repoints it). On the
+    round-four page as `A1`–`A5`. **`W17.10.12.2` in progress** — fresh agent `crud2`, same
+    branch, scratch `…/scratchpad/crud2/`: ticket title / description / labels, task tags, time
+    entry edit and delete, a person's role by hand (hand-set survives a sync; way back to the
+    mapping). `W17.10.12.3` goes to another fresh agent after that.
 
 Parked by Phil ("Not now"): L1–L4, the landing page's wording and whether it is cleared for sharing.
 
