@@ -2145,8 +2145,6 @@ export default function Workspace({ route }) {
     return [...out.values()];
   }, [counted, filters.company]);
 
-  const deskTickets = desk.filter(i => i.kind === 'ticket').length;
-  const basisTickets = inMenu.filter(i => i.kind === 'ticket').length;
   const openCount = desk.filter(i => i.kind === 'ticket' && !i.done).length;
   const breachedCount = desk.filter(i => i.slaState === 'breached').length;
   const scopeNames = (filters.company || []).map(id => companyOf(data, id)?.name).filter(Boolean);
@@ -2266,27 +2264,19 @@ export default function Workspace({ route }) {
       <PageBody>
         <div className="space-y-3">
           {showStrip && <ReadinessStrip tiles={stripTiles} value={focus} onChange={setFocus} />}
-          <p className={cx('text-xs', t.textMuted)}>
-            {onTime
-              ? joinDots([
+          {/* D8: the desk's "Counted over the … tickets the filters show" line
+              is gone; the header already says how many are shown. The time
+              view keeps its totals line. */}
+          {onTime && (
+            <p className={cx('text-xs', t.textMuted)}>
+              {joinDots([
                 `${deskEntries.length} entries`,
                 fmtMins(timeTotals(deskEntries.map(r => r.entry)).logged) + ' logged',
                 fmtMins(timeTotals(deskEntries.map(r => r.entry)).chargeable) + ' chargeable',
                 'no rate is applied',
-              ])
-              : joinDots([
-                /* THE STRIP'S BASIS, stated: the tiles count the tickets in the
-                 * list below, so when a filter is narrowing it the line says by
-                 * how much — the six breaches on the whole desk are one
-                 * "Clear all" away, not hidden behind a tile that says 2. */
-                !showStrip ? null
-                  : basisTickets === deskTickets ? `Counted over all ${deskTickets} tickets`
-                    : `Counted over the ${basisTickets} of ${deskTickets} tickets the filters show`,
-                multiCompany ? `${companies.length} companies` : null,
-                `${openCount} open`,
-                `${desk.length} records on the desk`,
               ])}
-          </p>
+            </p>
+          )}
 
           {redactions.map(r => (
             <p key={`${r.org?.id}-${r.kind}`} className={cx('text-xs', t.textMuted)}>
