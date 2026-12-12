@@ -560,3 +560,37 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   pictures, then brief a fresh agent for W17.10.12.3. Then the merge in `plan.md` Held.
 - **Held/blocked:** four artifact URLs not to be sent onward; nothing merges before Phil's
   answers; local `main` is docs-only commits ahead of `origin/main`, not pushed.
+
+## 2026-12-12 (00:45) — lead: create / edit / delete finished in three batches; round five published; nothing running
+- **Changed:** on `main`, only `plan.md` and this journal. On `w17/crud` (unmerged, unpushed):
+  W17.10.12.2 by `crud2` (code `4a9d553`, wrap `9fd3557`) and W17.10.12.3 by `crud3` (code
+  `401d208`, wrap `20201f5`) — each a fresh agent briefed from the wrap entry before it, each
+  wrapped on the branch. The four click paths that `design/after`'s D24 broke (one in projects,
+  three in workspace) are repointed on this branch. Round five published privately with its
+  store declared (`44d0af95-…`, 51 files, 13 items); details in `plan.md` Held.
+- **Gates read by the lead (raw files, exit codes):** `w17/crud` `4a9d553` — smoke 3032,
+  engines 358, build, render 49, card 27 / 0, width 19, nav projects 104/104, users 122/122,
+  assets 136/136, workspace 125/128 (inherited). `w17/crud` `401d208` — smoke 3042, engines 404,
+  build, render 49, card 27 / 0, width 19, nav workspace 128/128, configuration 29/29, users
+  138/138, catalog 128/128, projects 104/104, assets 136/136, all exit 0, no sleep in any
+  Chrome window.
+- **Process notes:** `crud3` went idle beside a background click-path run and was not woken
+  when it finished — the third time this session. A watcher on the run's process, then a
+  message, got it going. Briefs now say "foreground"; agents still background long runs, so the
+  lead watches the process, not only `done.txt`. No agent stalled on an approval after the
+  no-`rm` / no-heredoc rule went into the briefs; three agents each admitted one harmless slip.
+- **Not verified:** the full click-path replay on any branch; any two branches merged; rounds
+  three, four and five opened on claude.ai (their `responses` stores were empty at 00:41);
+  `w17/admin-nav` still fails 3 of 118 users paths.
+- **Next:** when Phil says he has answered, read `responses` and `changes` on slugs
+  `680f0ce2-…` (round three), `a3ae867a-…` (round four) and `44d0af95-…` (round five), write
+  the follow-up work items, then brief one integrator: cut `w17/integrate` from `main`, merge
+  `design/after` (`f1afa96`), `w17/portal-home` (`532d6aa`), `w17/crud` (`20201f5`),
+  `w17/dark-theme` (`7baf063`) and — only if `N1` is approved — `w17/admin-nav`; expect
+  conflicts in `Portal.jsx` and `tokens.js`; run all seven gates with the full replay (about 50
+  minutes per run, lid open, and expect paths to repoint after D24); reset saved demo data
+  (`D40`); regenerate `public/shots/`; then merge to `main` and push.
+- **Held/blocked:** five artifact URLs not to be sent onward; nothing merges before Phil's
+  answers; W19.6, W19.9, W19.13 wait on Phil; local `main` is docs-only commits ahead of
+  `origin/main` (`76f1f06`), not pushed, because a push starts a 50-minute replay for no
+  product change.

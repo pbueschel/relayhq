@@ -1333,7 +1333,20 @@ sequence stands — no E18 build item starts before his UI/UX evaluation; nothin
   artifact. **Not checked:** nobody has opened it on claude.ai. **Unblocks:** his answers; `A5`
   decides whether batches two and three need a delete for tickets or people; `N1` decides
   whether `w17/admin-nav` is finished or dropped.
-- **Neither URL is to be sent onward**, as with rounds one and two.
+- **The round-five design artifact — create / edit / delete, batches two and three** (published
+  2026-12-12 00:40, private, store declared; item wording by the lead, page built by
+  `review-page5`, its file check and Chrome capture read by the lead): thirteen items on
+  `w17/crud` (code `401d208`, wrap `20201f5`) — `E1`–`E5` ticket title and description, labels
+  and tags, time entries, a role by hand, and **a sync now re-applies roles** (builder's
+  decision); `L1`–`L3` managed lists, rename follows the word into rules, **all eight
+  departments locked**; `I1` identity providers; `K1`–`K2` company details and **why no company
+  can be deleted yet** (recommended: let a contact move); `Q1` draft proposals; `S1` a service's
+  card. `https://claude.ai/artifact/9Vru7YbBQ95weh7Sui8ogZ`, slug
+  `44d0af95-ecce-4d47-be37-11a531dff5d6`, 51 files. Collections `responses` (those ids) and
+  `changes`. **Not checked:** nobody has opened it on claude.ai. **Unblocks:** his answers;
+  `K2` approved means one more small work item (move a contact; delete a company once empty).
+- **None of the three URLs is to be sent onward**, as with rounds one and two. At 00:41 on
+  2026-12-12 the `responses` collections of rounds three and four were empty.
 - **For the integrator, from the round-three wrap:** `.gitattributes` (`merge=union` on the two
   journals) and `docs/playbooks/agent-wrap.md` exist only on `main` — cut the integration branch
   from `main` and merge the proposal branches into it, or the journals will conflict. Two calls
