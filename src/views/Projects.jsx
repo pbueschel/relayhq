@@ -7,8 +7,9 @@ import {
   ToggleRight, CalendarClock, Eye, BookMarked, GraduationCap,
   MoreHorizontal, Building2, Timer, Lock, EyeOff, Target, Inbox,
   GitBranch, AlertOctagon, Stamp, MonitorSmartphone, CheckSquare,
-  FileSignature,
+  FileSignature, Tag,
 } from 'lucide-react';
+import { LabelEditor } from '@/service/recordCard.jsx';
 import {
   useTheme, useDismiss, cx, ICON, DENSITY, ENTITIES, PRIORITY, priorityMeta, CONTROL_H,
   Button, IconButton, IconTile, Chip, ChipGroup, PriorityFlag,
@@ -3065,6 +3066,7 @@ export function TaskCard({ id, onClose }) {
       onChange={(patch) => patchTask(task.id, patch)} />
   );
   const watchers = (task.watcherIds || []).map(wid => people.find(p => p.id === wid)).filter(Boolean);
+  const tagsInUse = [...new Set(tasks.flatMap(x => x.tags || []))];
 
   /* WHOSE ENGAGEMENT THIS ITEM SERVES. The item's own company is the
    * operator's — the labour is ours even when the engagement is not — so the
@@ -3215,7 +3217,9 @@ export function TaskCard({ id, onClose }) {
                   {course.title || course.name}
                 </LinkChip>
               )}
-              <ChipGroup accent="slate" max={3} items={task.tags || []} />
+              {/* W17.10.12.2: the ticket's label control — each tag removes where it stands, one Add offers the tags in use on tasks. */}
+              <LabelEditor items={task.tags || []} offered={tagsInUse} accent="slate" icon={Tag} noun="tag"
+                onChange={(next) => patchTask(task.id, { tags: next })} />
               <span className="ml-auto flex items-center gap-1.5">
                 <span className={cx('text-xs', t.textMuted)}>Assigned</span>
                 {assignee
