@@ -909,16 +909,19 @@ in each of these areas as we move towards an actual product"* — eight links un
 The same day, mid-session: *"The Design guidelines will require some work, I would like to see
 those as before and after claude artifacts for our most common screens."*
 
-**What the sources say** (read 2026-12-11; captions only — no reel's video or transcript could be
-read, and three "comment for the list" hand-outs are not public):
+**What the sources say** — every reel was read in full on 2026-12-11 (video downloaded, audio
+transcribed, on-screen text read frame by frame); the lists behind "comment for the link" were
+recovered from the frames. Method, the full lists and the RelayHQ mapping:
+`docs/research/2026-12-11-product-readiness-sources.md`. Only the authors' direct-message hand-outs
+were not obtained.
 
 | Area | Source | What it asks for |
 |---|---|---|
-| Legal | reel `DgyH-vUpukz` (Kocher) | five written things before launch: security rules, login rules, data rules, a threat map, a launch checklist that proves it was built. The question list itself is behind a comment gate. |
-| Legal | reel `DfGYOhIu9Ga` (Brown) | terms that actually cover you (user content, arbitration, data ownership, privacy; not a competitor's template); a read/write load test on the main record; a real security audit; a backup you have restored; a live payment test |
-| Legal | reel `DfqOgGco3yg` (Aroca) | **not readable** — the caption carries no advice; the list is in the video |
-| Security | reel `DfsWbkrB6vN` (Murphy; listed twice) | twenty public attacks; four are named in the caption (a 398M requests-per-second flood, a 52-character-username sign-in bug, a SAML signature bypass, a Unicode-username account takeover); the other sixteen are behind a comment gate |
-| Planning | reel `DgVcQvHhy7Z` (Ta) | a feature map per repo, and a check that drives the app as a user would, so parallel agents' work can be trusted |
+| Legal | reel `DgyH-vUpukz` (Kocher) | five one-page sheets before anyone uses the app: security rules, login rules, data rules, a threat map, and a launch checklist that links each to its proof and is signed |
+| Legal | reel `DfGYOhIu9Ga` (Brown) | terms that actually cover you; a read/write load test on the main record; a security audit with every P0/P1 fixed; a backup you have restored; a live payment test; budgets on anything that auto-scales |
+| Legal | reel `DfqOgGco3yg` (Aroca) | twenty checks so a site does not get sued: privacy, terms, cookie and refund pages; consent; data minimization; analytics and embeds; accessibility (alt text, contrast, keyboard forms, button labels); no fake reviews or unsupported claims; business details; image rights; local law |
+| Security | reel `DfsWbkrB6vN` (Murphy; listed twice) | twenty public attacks, each with its source — all twenty are in the research file with RelayHQ's answer |
+| Planning | reel `DgVcQvHhy7Z` (Ta) | a feature map per repo and a check that drives the app as a user would; behind it, five layers: code structure, types and lint, rules and skills, independent review, verification with evidence |
 | Planning | reel `Dgvvi5Txj8U` (Heitmann) | install four third-party tool sets for Claude Code (gstack, pstack, mattpocock/skills, an "LLM wiki" pattern) |
 | Design | gist `birep/bb865b27…` "LLM UI Smells" | eight smells — small-caps eyebrows, the build explaining itself in copy, badges for normal states, purple gradients, boxes in boxes, emoji, marketing copy, the "tasteful" over-correction — and a seven-row checklist |
 
@@ -942,16 +945,17 @@ sequence stands — no E18 build item starts before his UI/UX evaluation; nothin
 
 **Security**
 
-- [ ] W19.1 — **Threat model and the three rule sheets** *(before UAT; a document, can be written
-  now)* — **AC:** `docs/security/threat-model.md` for the E18 shape Phil picks — what is worth
-  stealing or breaking, who might, every way in, where trust changes hands — and
-  `docs/security/rules.md` with the security, sign-in and data rules as numbered statements, each
-  naming the test or setting that enforces it or marked "not enforced yet". Includes one row per
-  attack class the Murphy reel names (flood → platform limits, replica cap, spend alert; over-long
-  or hashed identifiers → no hand-rolled password sign-in; SAML → the simulated identity sync is
-  never made real with hand-written signature checking; Unicode look-alike identifiers → emails and
-  usernames normalized before matching), each with RelayHQ's answer and the check that proves it.
-  The sixteen unnamed attacks are added if Phil gets the list.
+- [ ] W19.1 — **The five sheets** *(before UAT; documents, can be written now)* — **AC:**
+  `docs/security/` holds Kocher's five, written for the E18 shape Phil picks, each rule a numbered
+  statement naming the test or setting that enforces it or marked "not enforced yet":
+  `01-security-rules.md` (what each input accepts and rejects; where secrets live; lockout, HTTPS,
+  patch cadence), `02-login-rules.md` (who signs in; idle sign-out; the role × collection grid that
+  U4's test is generated from), `03-data-rules.md` (every kind of personal data RelayHQ holds —
+  kept, encrypted, shortened or never stored; retention and deletion; which country's rules apply),
+  `04-threat-map.md` (every way in, its risk, tested or not — including one row for each of
+  Murphy's twenty attacks, from the research file), `05-launch-checklist.md` (each sheet → the
+  link that proves it; a dated sign-off line for Phil). A penetration test by someone other than
+  the builders is on the checklist before an outside user.
 - [ ] W19.2 — **Stored HTML is sanitized in one place** *(before UAT; client code, buildable now)* —
   **AC:** one sanitizer in `src/lib/` with an allow-list of tags and attributes; the five sinks
   (`Portal.jsx` ×3, `Knowledge.jsx` ×2) and the article editor go through it; `bun test/engines.js`
@@ -964,11 +968,21 @@ sequence stands — no E18 build item starts before his UI/UX evaluation; nothin
 - [ ] W19.4 — **Roles and tenants, checked on the server** *(before UAT — this is E18's U4, extended)*
   — **AC:** U4's `bun test/server-roles.js` (role × collection × create/update/delete) also covers
   company × company once multi-company is on, and the deployed probe (U6) sends a forged identity
-  header and is refused — the one thing W18.1 marked "not verified".
+  header and is refused — the one thing W18.1 marked "not verified". A signed-in person is matched
+  to their RelayHQ record on the token's immutable id and tenant, never on its email (attack 4,
+  "nOAuth"); a test signs in with a second account carrying the first one's email and is refused.
 - [ ] W19.5 — **Restore drill, load test, spend cap** *(before UAT; restore is E18's U7)* — **AC:**
   U7's drill run against the deployed database, not only a local one; a load script that reads and
   writes tickets at ten times the UAT team's expected rate and reports latency and errors; an Azure
   budget alert and a replica ceiling, both shown in the worklog.
+- [ ] W19.17 — **Server guards the twenty attacks call for** *(before UAT; built with E18's server,
+  not before)* — **AC:** each is a test in `bun test/server.js`: a document or custom-field name
+  with `__proto__`, `constructor` or `prototype` is refused (attack 16); anything that grants
+  access is drawn from the crypto generator and smoke fails `Math.random` in server code (13);
+  `/api` answers carry `no-store` and no address is built from a request header (10); the
+  forwarding header is trusted from the platform hop only (11); a batch is capped in operations
+  and every field in length (5, 7); secrets are compared in constant time (14); emails and
+  usernames pass through one normalization function wherever they are compared (20).
 
 **Legal** — drafts are mine; none is final until an attorney has read it.
 
@@ -988,6 +1002,17 @@ sequence stands — no E18 build item starts before his UI/UX evaluation; nothin
   trademark; errors-and-omissions / cyber cover. **AC:** his answers in `docs/decisions.md`.
 - [ ] W19.10 — **A live payment test** *(before a paying customer)* — nothing to test until billing
   exists; listed so it is not forgotten. **AC:** a real card charged and refunded in production.
+- [ ] W19.18 — **An accessibility gate** *(before an outside user; the customer portal is public-facing)*
+  — **AC:** an automated check in the Chrome gates over every route and every card, in both
+  themes: images have alt text, text meets contrast, every form control has a label and is
+  reachable and operable by keyboard, every button has a name. Failures are named by route. The
+  first run's findings become work items; nothing is waived without Phil.
+- [ ] W19.19 — **Aroca's twenty, on the public pages** *(before the pitch is shared — it is held)* —
+  **AC:** a table in `docs/legal/site-checklist.md`, one row per item, each "done — where",
+  "not applicable — why" or "owed": the pitch and portal link to the terms and privacy pages
+  (W19.7); every claim and figure on the pitch is true of the build or removed; business details
+  are shown; no third-party embed, tracker or image without rights (none today — keep it checked
+  by a smoke guard on external addresses); cookie consent re-decided the day analytics is added.
 
 **Planning**
 
@@ -999,14 +1024,27 @@ sequence stands — no E18 build item starts before his UI/UX evaluation; nothin
   `docs/archive/plan-2026-08-to-11.md` with a pointer; `plan.md` is under 500 lines and still
   carries every open item and the whole Held section.
 - [ ] W19.13 — **The four tool sets from the Heitmann reel — recommended: install none** *(Phil's
-  decision)* — the repo already has what they sell (plan and journals as memory, gates, the replay,
-  `/code-review`, `/security-review`), and the global rule forbids installing on a recommendation
-  alone. None of the four was inspected. **AC:** his decision in `docs/decisions.md`; if he wants
-  one evaluated, its hooks and servers are listed first and it is vendored at a recorded commit.
+  decision)* — `garrytan/gstack`, `pstack` in `cursor/plugins`, `mattpocock/skills`, Karpathy's
+  "LLM wiki". The repo already has what they sell (plan and journals as memory, gates, the replay,
+  `/code-review`, `/security-review`), the global rule forbids installing on a recommendation
+  alone, and none of the four was opened. What is worth taking is taken natively: a feature map
+  (W19.11), types and lint (W19.20), a fresh-eyes review (W19.21). **AC:** his decision in
+  `docs/decisions.md`; if he wants one evaluated, its hooks and servers are listed first and it is
+  vendored at a recorded commit.
 - [ ] W19.14 — **From UAT to a first customer** *(before an outside user)* — **AC:** a dated synthesis
   in `docs/research/`: sign-up and company provisioning, billing, support and status, monitoring
   and alerting, what a customer asks for in a security questionnaire — each as a later epic or
   "not yet", with the reason.
+- [ ] W19.20 — **A linter and a type check as gates** *(now for lint; types with E18's server)* —
+  there is neither today; `test/smoke.js` carries hand-written structural guards instead. **AC:**
+  one linter with a committed config, run in CI and listed under Verification gates, clean on
+  `main` without blanket ignores; the E18 server is written in TypeScript and type-checked in CI;
+  whether the existing JSX is type-checked too is a recommendation brought to Phil with the count
+  of errors a first run reports.
+- [ ] W19.21 — **A fresh-eyes review before every push** *(now)* — **AC:** the round playbook has a
+  step where an agent that built nothing in the round runs `/code-review` on the merged diff; its
+  findings and what was done about each are in the worklog entry; a round is not pushed with an
+  unanswered finding.
 
 **Design**
 
