@@ -3123,7 +3123,31 @@ ok('the push-down writers never write to knowledge or subforms',
     && /(fieldDefs|fieldPlacements)['"]?\s*[,:]/.test(f.text)).map(f => f.rel)
     .filter(r => !['src/views/Configuration.jsx', 'src/lib/fields.js', 'src/store/seed/index.js', 'src/store/seed/fields.js', 'src/store/schema.js'].includes(r));
   ok('only Configuration (through src/lib/fields.js) writes field definitions and placements', writers.length === 0, writers.join(', '));
-  ok('Configuration is under Administration, after Users', /id: 'users'[\s\S]{0,400}id: 'configuration'/.test(readFileSync(join(SRC, 'App.jsx'), 'utf8')));
+  /* W17.10.11 (Phil, 2026-12-11, H2) replaced "Configuration is under Administration, after Users":
+   * Configuration and Administration are now two areas of their own, each one entry in the main
+   * sidebar after Content and each its own left-side menu. Configuration holds Business Rules,
+   * Automations and the cards-and-fields page; Administration holds Users. */
+  {
+    const app = readFileSync(join(SRC, 'App.jsx'), 'utf8');
+    ok('Configuration and Administration are the sidebar\'s two areas, after Content, in that order',
+      /label: 'Content'[\s\S]*?area: 'configuration'[\s\S]*?area: 'administration'/.test(app));
+    ok('the Configuration area holds Business Rules, Automations and the cards-and-fields page; Administration holds Users',
+      /area: 'configuration',[\s\S]*?items: \[\s*\{ id: 'rules'[\s\S]*?\{ id: 'automations'[\s\S]*?\{ id: 'configuration'[\s\S]*?area: 'administration',[\s\S]*?items: \[\s*\{ id: 'users'/.test(app));
+    /* W21.2: the rest of W17.10.11's acceptance, held in the source. */
+    const menuSrc = app.slice(app.indexOf('function areaMenu('), app.indexOf('const AREA_HOME'));
+    ok('Configuration\'s left-side menu is Portals, Business Rules, Automations, then Cards and fields per module',
+      /label: 'Portals'[\s\S]*?label: 'Business Rules'[\s\S]*?label: 'Automations'[\s\S]*?heading: 'Cards and fields'[\s\S]*?configurationEntries\(multiCompany\)/.test(menuSrc));
+    ok('Administration\'s left-side menu is Internal people, External people, Identity sync',
+      /label: 'Internal people'[\s\S]*?label: 'External people'[\s\S]*?label: 'Identity sync'/.test(menuSrc));
+    ok('an area menu carries a Back row and the area\'s name as its heading',
+      /function AreaMenu\b[\s\S]*?aria-label="Back to the main menu"[\s\S]*?<h2\b[\s\S]*?\{group\.entry\.label\}/.test(app));
+    ok('the area menus change no address: they navigate to configuration, rules, automations and users only',
+      [...menuSrc.matchAll(/go: \['(\w+)'/g)].every(m => ['configuration', 'rules', 'automations', 'users'].includes(m[1]))
+        && /AREA_HOME = \{ configuration: \['configuration', 'portals'\], administration: \['users', 'internal'\] \}/.test(app));
+    ok('the Configuration and Users headers carry no tab strip (the area menu is the menu)',
+      !/<SubTabs inline value=\{sub\}/.test(readFileSync(join(SRC, 'views/Configuration.jsx'), 'utf8'))
+        && /const menu = null;/.test(readFileSync(join(SRC, 'views/Users.jsx'), 'utf8')));
+  }
   ok('the change card carries a slot in every section its sections file declares',
     sectionsOf('change').every(s => new RegExp(`section="${s.id}"`).test(readFileSync(join(SRC, 'views/Changes.jsx'), 'utf8'))));
 }

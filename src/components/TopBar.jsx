@@ -25,12 +25,14 @@ const SECTION_LABEL = {
   catalog: ['Content', 'Products & Services'], servicecatalog: ['Content', 'Service Catalog'],
   knowledge: ['Content', 'Knowledge'], learning: ['Content', 'Learning'],
   forms: ['Content', 'Forms'],
-  rules: ['Configure', 'Business Rules'], automations: ['Configure', 'Automations'],
+  rules: ['Configuration', 'Business Rules'], automations: ['Configuration', 'Automations'],
   assets: ['Service', 'Assets'],
   library: ['Content', 'Library'],
-  users: ['Administration', 'Users'], configuration: ['Administration', 'Configuration'],
+  users: ['Administration', 'Users'], configuration: ['Configuration', 'Cards and fields'],
   portal: ['RelayHQ', 'Customer Portal'], design: ['RelayHQ', 'Design System'],
 };
+
+const USERS_PAGE = { internal: 'Internal people', external: 'External people', sync: 'Identity sync' };
 
 export function TopBar({ onOpenPalette }) {
   const { t, a } = useTheme();
@@ -40,7 +42,11 @@ export function TopBar({ onOpenPalette }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const inputRef = useRef(null);
   const route = useRoute();
-  const crumb = SECTION_LABEL[route.section] || ['RelayHQ', 'Workspace'];
+  /* W17.10.11: Configuration and Administration are areas with their own left menus;
+   * the crumb names the page inside them. */
+  const crumb = route.section === 'configuration' && route.sub === 'portals' ? ['Configuration', 'Portals']
+    : route.section === 'users' ? ['Administration', USERS_PAGE[route.sub] || USERS_PAGE.internal]
+    : SECTION_LABEL[route.section] || ['RelayHQ', 'Workspace'];
 
   const { results, total } = useMemo(
     () => (query.trim() ? runSearch(query) : { results: [], total: 0 }),

@@ -12,7 +12,7 @@ import {
   Divider, Monogram,
   Field, Input, Textarea, Select, Toggle, NoteField,
   Modal, Menu, MenuItem, MenuLabel, ValuePill, FloatMenu, usePopup,
-  SubTabs, PageBody,
+  PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
 import { useStore, update, patchIn, uid, nowISO, NOW, resetDemo, getState } from '@/store/store.js';
@@ -50,7 +50,8 @@ import { statusOf, isActive, offerable, statusLabel, PERSON_STATUS_META } from '
  * Until now a person had no record: a name was plain text everywhere and eight
  * staff could not be opened at all. So:
  *
- *   - the menu (click two) is Internal · External · Identity sync, at
+ *   - the menu (click two) is Internal people · External people · Identity sync — since
+ *     W17.10.11 the Administration area's left-side menu (App.jsx), not a header tab strip — at
  *     #/users/<internal|external|sync>;
  *   - every row opens the person's card, `?card=person:<id>`, the ticket card's
  *     anatomy — who they are → where the record came from → what is attached →
@@ -305,22 +306,10 @@ export default function Users({ route }) {
   const sub = MENU.some(m => m.value === route?.sub) ? route.sub : 'internal';
   const db = useUsers();
 
-  /* Each count is the number of rows its list shows: people, contacts, and the
-   * changes waiting at the identity provider. */
-  const counts = {
-    internal: (db.directory || []).length,
-    external: (db.contacts || []).length,
-    sync: (db.identityChanges || []).filter(c => c.state === 'waiting').length,
-  };
-
-  const menu = (
-    <SubTabs
-      value={sub}
-      onChange={(v) => navigate('users', v)}
-      items={MENU.map(x => ({ ...x, count: counts[x.value] }))}
-      inline
-    />
-  );
+  /* W17.10.11: the menu is Administration's left-side menu now (App.jsx, the area menus) —
+   * Internal people · External people · Identity sync — so the header carries no tab strip.
+   * (The counts the tabs carried went with them; each list's subtitle still counts its rows.) */
+  const menu = null;
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden min-w-0">

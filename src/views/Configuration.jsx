@@ -10,11 +10,11 @@ import {
   Modal, SubTabs, PageBody, ModuleHeader, ListRow, DENSITY, entityHue,
 } from '@/ds';
 import { useStore, update, uid, getState } from '@/store/store.js';
-import { navigate, openCard } from '@/lib/router.js';
+import { openCard } from '@/lib/router.js';
 import { useMultiCompany } from '@/lib/tenancy.js';
 import { isAdministrator, signedInPerson } from '@/lib/roles.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
-import { navGroups } from '@/App.jsx';
+import { configurationEntries } from '@/App.jsx';
 import { MODULE_SECTIONS, KIND_LABEL, sectionsOf } from '@/config/sections/index.js';
 import {
   FIELD_TYPES, TYPE_LABEL, CARRYING_KINDS, canCarry, hasChoices, placementsOn, kindsOf, usage, inUse,
@@ -41,8 +41,10 @@ import { deleteRecord } from '@/lib/deleteRecord.js';
  * add the common eight"*. And (F6): required is *"administrator toggled when
  * added in the configuration panel"*.
  *
- *   - The menu (click two) has one entry per sidebar item, in sidebar order, at
+ *   - The menu (click two) has one entry per sidebar module, in sidebar order, at
  *     #/configuration/<module>. Configuration itself is left out — it has no cards.
+ *     Since W17.10.11 it is the "Cards and fields" part of Configuration's own
+ *     left-side menu (App.jsx), not a tab strip in the header.
  *   - For the chosen module, one block per card kind it owns: WHAT PEOPLE CAN EDIT
  *     (from src/config/sections/<module>.js — it describes the card, read only),
  *     then CUSTOM FIELDS grouped by section. A row opens the field as its card,
@@ -85,15 +87,15 @@ function useAdmin() {
   return isAdministrator(signedInPerson({ currentUser, directory }));
 }
 
-/** The Portals entry (W17.10.3): not a sidebar item, so it is placed by hand, after Library. */
+/** The Portals entry (W17.10.3): not a sidebar module, so it is placed by hand. */
 const PORTALS_ENTRY = { id: 'portals', label: 'Portals' };
 
-/** The menu: the sidebar's items, in its order, without this page — and Portals after Library. */
+/** The entries this page answers to: the cards-and-fields modules, in sidebar order, then Portals.
+ * Since W17.10.11 they are chosen in Configuration's left-side menu (App.jsx), not a tab strip;
+ * the first module stays the landing for a bare `#/configuration`, as before. */
 function useMenu() {
   const multiCompany = useMultiCompany();
-  return useMemo(() => navGroups(multiCompany).flatMap(g => g.items)
-    .filter(item => item.id !== 'configuration' && MODULE_SECTIONS[item.id])
-    .flatMap(item => (item.id === 'library' ? [item, PORTALS_ENTRY] : [item])), [multiCompany]);
+  return useMemo(() => [...configurationEntries(multiCompany), PORTALS_ENTRY], [multiCompany]);
 }
 
 /** The card kinds a menu entry describes. */
@@ -134,12 +136,7 @@ export default function Configuration({ route }) {
         module={MODULE}
         title="Configuration"
         subtitle={subtitle}
-        nav={
-          <SubTabs inline value={sub} onChange={(v) => navigate('configuration', v)}
-            /* No icons: ten entries is the longest menu row in the app, and the sidebar
-             * beside it already pairs each name with its icon. */
-            items={menu.map(m => ({ value: m.id, label: m.label }))} />
-        }
+        /* W17.10.11: no tab strip — Configuration's left-side menu is the menu. */
         primary={sub === 'portals'
           ? <Button variant="grad" module="forms" icon={Plus} className="whitespace-nowrap" onClick={() => setCreatingPortal(true)}>New portal</Button>
           : undefined}
