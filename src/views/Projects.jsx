@@ -2801,7 +2801,7 @@ function TilePicker({ label, pillLabel, icon, value, options, onChange, columns 
   const current = options.find(o => o.value === value);
   return (
     <div className="relative" ref={pop.ref}>
-      <FilterPill icon={icon} label={pillLabel || current?.label || label} active={!!current} open={pop.open} onClick={pop.toggle} />
+      <FilterPill icon={icon} label={pillLabel || current?.label || label} active={!pillLabel && !!current} open={pop.open} onClick={pop.toggle} />
       <FloatMenu open={pop.open} anchorRef={pop.ref} width={width}>
         <MenuLabel>{label}</MenuLabel>
         <div className="p-2">
@@ -2820,7 +2820,7 @@ function PeoplePicker({ label, pillLabel, people, value, onChange, allowNone = t
   const offered = offerable(people, [value]);
   return (
     <div className="relative" ref={pop.ref}>
-      <FilterPill icon={User} label={pillLabel || current?.name || 'Unassigned'} active={!!current} open={pop.open} onClick={pop.toggle} />
+      <FilterPill icon={User} label={pillLabel || current?.name || 'Unassigned'} active={!pillLabel && !!current} open={pop.open} onClick={pop.toggle} />
       <FloatMenu open={pop.open} anchorRef={pop.ref} width={256}>
         <MenuLabel>{label}</MenuLabel>
         {allowNone && (

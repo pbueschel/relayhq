@@ -3239,7 +3239,7 @@ function TilePicker({ label, icon, value, options, onChange, columns = 3, accent
       <FilterPill
         icon={icon}
         label={pillLabel || current?.label || label}
-        active={!!current}
+        active={!pillLabel && !!current}
         open={open}
         onClick={() => setOpen(o => !o)}
       />
@@ -3268,7 +3268,7 @@ function PeoplePicker({ label, people, value, onChange, allowNone = true, pillLa
       <FilterPill
         icon={User}
         label={pillLabel || current?.name || 'Unassigned'}
-        active={!!current}
+        active={!pillLabel && !!current}
         open={open}
         onClick={() => setOpen(o => !o)}
       />

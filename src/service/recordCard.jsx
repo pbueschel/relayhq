@@ -129,7 +129,7 @@ export function TilePicker({ label, pillLabel, icon, value, options, onChange, c
   const current = options.find(o => o.value === value);
   return (
     <div className="relative">
-      <FilterPill icon={icon} label={pillLabel || current?.label || label} active={!!current} open={open}
+      <FilterPill icon={icon} label={pillLabel || current?.label || label} active={!pillLabel && !!current} open={open}
         onClick={() => setOpen(o => !o)} />
       {/* `align="right"` for a pill near the card's right edge: a menu hung from
           its left would run past the card and give the body a sideways scroll. */}
@@ -149,7 +149,7 @@ export function PeoplePicker({ label, pillLabel, people, value, onChange, noneLa
   const current = people.find(p => p.id === value);
   return (
     <div className="relative">
-      <FilterPill icon={User} label={pillLabel || current?.name || noneLabel} active={!!current} open={open}
+      <FilterPill icon={User} label={pillLabel || current?.name || noneLabel} active={!pillLabel && !!current} open={open}
         onClick={() => setOpen(o => !o)} />
       {/* The directory is longer than the card is tall, so the list scrolls
           inside the menu rather than stretching the card under it. */}

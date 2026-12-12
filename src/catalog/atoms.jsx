@@ -647,7 +647,7 @@ export function TilePicker({ label, pillLabel, icon, value, options, onChange, c
       <FilterPill
         icon={icon}
         label={pillLabel || current?.label || label}
-        active={!!current}
+        active={!pillLabel && !!current}
         open={open}
         onClick={() => setOpen(o => !o)}
       />

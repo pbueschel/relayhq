@@ -1738,7 +1738,7 @@ function OptionPicker({ label, pillLabel, icon, value, options, onChange, none }
   const pick = (v) => { onChange(v); setOpen(false); };
   return (
     <div className="relative">
-      <FilterPill icon={icon} label={pillLabel} active={!!value} open={open} onClick={() => setOpen(o => !o)} />
+      <FilterPill icon={icon} label={pillLabel} active={false} open={open} onClick={() => setOpen(o => !o)} />
       <Menu open={open} onClose={() => setOpen(false)} align="right" width="w-72">
         <MenuLabel>{label}</MenuLabel>
         <div className="max-h-64 overflow-auto">
