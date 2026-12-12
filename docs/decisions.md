@@ -540,3 +540,13 @@ Read from the round-five page's store (`responses`, slug `44d0af95-…`) at abou
   the switched-off layer does today, a short market read on the three things his notes raise
   (chargeable defaults, license versus permission, directory-driven access), then one questions
   page (E20). Nothing in that layer is built before his answers.
+
+## 2026-12-12 — Round three answered: all seven approved as shown
+
+Read from the round-three page's store (slug `680f0ce2-…`) at 10:46 CST: `P3` the portal on one
+page, `P1` Back at the top left and close at the top right, `P2` cards hug their content, `D32`
+no price or timing in list rows (both portals), `D39` readers start with the content, `D36` a
+request in one line, `P4` catalog text is editable. No notes; `changes` empty. `design/after`
+(`f1afa96`) is cleared to merge. The two calls the lead did not list as items (request-form rows
+in a topic card keep their approval and queue chips; a service category's text is edited in a
+dialog, not a card) stand as built unless he says otherwise.

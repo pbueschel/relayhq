@@ -1377,6 +1377,11 @@ access coming from a directory (`E5`). Nothing in this layer is built before his
   read by the lead: smoke 3019, engines 280, build, render 49, card 26 / 0, width 19,
   portal-addresses 76, portal map 88 of 88. **Not checked:** nobody has opened it on claude.ai;
   the height animation (`P2`) cannot be shown in a still. **Unblocks:** his seven answers.
+  **ANSWERED 2026-12-12 10:44: all seven approved, no notes, `changes` empty.** `design/after`
+  (`f1afa96`) is cleared to merge. It is not merged alone: the four click paths D24 broke are
+  repointed only on `w17/crud` (`0196a43`, `632eaac`), and crud waits on round four's `A1`–`A5`.
+  The integrator takes it with the rest once round four is in; if round four is slow, it merges
+  `design/after` first with those two test commits picked across.
 - **The round-four design artifact — four proposals on four branches** (published 2026-12-11
   22:54, private, store declared; item wording by the lead, page built by `review-page`, its
   file check and two full-page screenshots read by the lead): thirteen items — `U1`–`U3` portal
