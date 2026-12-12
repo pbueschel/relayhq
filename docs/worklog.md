@@ -1268,3 +1268,23 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
 - **Next:** the lead reads the gate files; then fast-forward `main` to the wrap commit and push.
   W21.2 (the two left-side menus) starts from that `main`.
 - **Held/blocked:** none. Landing page still held.
+
+## 2026-12-12 — journey (scout), W21.5: fact-finding for the request ↔ asset walkthrough
+- **Changed:** no product code. Added `docs/design/2026-12-12-request-asset-journey-findings.md`:
+  the three runs (employee asks for a laptop, for an Adobe seat, reports a fault on a laptop they
+  hold), each step with who acts, the control's words, the record written and what it links to; the
+  other brief points (external contact, changes, asset card, search, offboarding); every link field
+  with file:line; 14 gaps; seed counts. Branch `w21/journey`.
+- **Gates:** none run — no product change. Seed counts: `bun count.js`, exit 0, output in
+  `/private/tmp/claude-501/s/096756303256/scratchpad/journey/count-output.txt`. Capture run 1
+  (`capture.js` under `chrome-lock`): 34 pictures, 0 faults, **exit 4 VOID** — the screen was locked
+  with the display off; kept in `…/journey/shots-run1-void/`.
+- **Not verified:** every picture is to be retaken with the display on (the findings say so at the
+  top); five pictures (07b, 25b, 25c, 30b, 36-*) and the dump of the written records exist only after
+  the retake. Approving and completing a request end to end was not walked. Multi-company mode, the
+  Technology and Onboarding portals not walked.
+- **Tests changed:** none.
+- **Next:** when the display is on, rerun `bun scripts/chrome-lock.js bun …/journey/capture.js` from
+  this worktree, open every picture, fix any path in the findings, recopy them to scratch, then
+  `done.txt`. The lead writes the walkthrough page's wording from the findings.
+- **Held/blocked:** the retake waits on the screen being unlocked.
