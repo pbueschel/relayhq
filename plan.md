@@ -895,14 +895,18 @@ Needs something shown to Phil, or an answer, before it can be briefed:
     none today: a portal record holds its name, headline, subhead and audience
     (`src/store/seed/forms.js`), Configuration has no portal section (`src/config/sections/`), and
     every portal draws one hard-coded purple-to-amber wash (`HeroBackdrop`, `Portal.jsx`).
-    **Recommended shape, for Phil to confirm before it is built:** a "Home page" block on the
-    portal's own card (where its headline and audience already are) with a link to it from a new
-    Configuration › Portals entry — background (the current wash, a plain page, or a wash in a
-    color the owner picks), a brand color, and whether the sentence under the headline shows; a
-    logo and a background picture wait for E18, because an upload needs a server. **AC (once
-    confirmed):** the setting is per portal, saved like any field, shown live in the preview, and
-    defaults to today's wash so no existing portal changes; both themes; a click path in
-    `test/nav/` proves it; every gate including the replay.
+    **Shape — Phil said "go on the home page customization", 2026-12-11:** three optional fields
+    on the portal record — `homeBackground` (`wash`, the default and today's look; `plain`;
+    `tint`, a soft wash in the brand color), `brandHue` (none, or one of eight existing hues; it
+    colors the portal's own mark and the tint, never the doors or record kinds) and `showSubhead`
+    (off unless set, per his `D17` note) — set in a new "Home page" section on the portal's card,
+    with a Configuration › Portals list whose rows open that card. A logo and a background picture
+    wait for E18: an upload needs a server. Being built by `portal-home` on `w17/portal-home`
+    (worktree `relayhq-wt/portal-home`, branched from `design/after`). **AC:** each setting is per
+    portal, saves like the card's other controls, shows in the card's own preview and on the live
+    portal, in both themes; absent fields change nothing about an existing portal except the
+    supporting line; a smoke guard holds the allowed values; click paths in `test/nav/` prove the
+    list, the card and one change; merged only through every gate including the replay.
   - [ ] W17.10.4 — **Phil's answers on the before/after page, first pass (2026-12-11)** — approved
     as built: `D1`–`D12`, `D15`, `D16`, `D17`, `D19`, `D22`. Follow-ups being built on
     `design/after`: `D14` withdrawn (the wash stays until W17.10.3); `D21` withdrawn (the

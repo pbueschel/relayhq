@@ -433,3 +433,22 @@ may want differently are also listed as questions in `plan.md` (E17, "Open quest
   from gray to emerald** so priority runs green → yellow → orange → red, everywhere Low is drawn.
   **Rejected:** a ticket-only color map (two meanings for one color); blue for Low (it would sit
   beside a blue Open). Low as green and gray for Closed / On Hold are his to confirm on the page.
+
+## 2026-12-11 — Phil's answers on the design page; a portal's home page gets its own look
+
+- **All 26 answered by Phil on the before/after page** (store, slug `f4aecaf1-…`, collection
+  `responses`). Approved as built: `D1`–`D13`, `D15`–`D17`, `D19`, `D22`–`D26`. So the gist's
+  main rules are adopted for the app — flat color, sentence-case labels, rows not boxes, one
+  colored action, no copy that explains the system — **including `D1`, which sets aside "the v1
+  visual language is preserved" for gradients inside the app.** The landing page is untouched.
+- **Kept against the guideline, in his words:** the Published pill on Library rows — "it's an
+  assurance for the worker" (`D21`); the Status column in Users — "those will change over time"
+  (`D18`); the portal's background until it can be customized (`D14`). A badge for a normal state
+  is therefore not banned outright: it stays where the worker reads it as assurance.
+- **Home page customization is a per-portal setting, on the portal's card, listed under
+  Configuration › Portals** (Phil: "go", after asking whether Configuration had it). Background is
+  wash / plain / tint; brand color is one of eight existing hues; the supporting line is off unless
+  switched on. **Rejected for now:** a logo and a background picture — an upload needs a server
+  (E18); a free color picker — it would leave the token system (hard rule 3).
+- **Next review is the customer-facing views** (his entry `C1`): slideshow, and the portal's
+  Service Catalog, Get Help, article and slideshow readers — W17.10.5, a second page, from `D27`.
