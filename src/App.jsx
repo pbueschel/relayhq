@@ -252,7 +252,6 @@ function Sidebar({ collapsed, setCollapsed, route, dark, toggle }) {
         {!collapsed && (
           <div className="min-w-0">
             <h1 className={cx('font-semibold leading-tight', t.text)}>RelayHQ</h1>
-            <p className={cx('text-[11px]', t.textMuted)}>Service · Support · Training</p>
           </div>
         )}
       </div>
