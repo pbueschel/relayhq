@@ -22,7 +22,7 @@ import {
 import { useStore, patchIn, addTo, getState, update, selfOrgId, uid, nowISO, NOW } from '@/store/store.js';
 import { navigate, openCard, closeCard } from '@/lib/router.js';
 import { deleteRecord, deleteImpact, usedInLine, refusal } from '@/lib/deleteRecord.js';
-import { RecordFooter, InlinePicker, EditToggle, CommitInput } from '@/service/recordCard.jsx';
+import { RecordFooter, InlinePicker, EditToggle, CommitInput, EditGrid, DraftInput, DraftCard } from '@/service/recordCard.jsx';
 import { useMultiCompany, ownRecords } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
@@ -4488,20 +4488,8 @@ function contractItems(contracts) {
 /* EditToggle and CommitInput live in src/service/recordCard.jsx since batch 2,
  * where the ticket, task and person cards share them. */
 
-/** Field grids run three across. */
-function EditGrid({ children }) {
-  return <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-start">{children}</div>;
-}
-
-/** A typed value in a draft — held in the draft until Create. */
-function DraftInput({ label, value, onChange, accent, type = 'text', required, hint, error, placeholder, autoFocus, min }) {
-  return (
-    <Field label={label} hint={hint} required={required} error={error}>
-      <Input accent={accent} aria-label={label} type={type} value={value} placeholder={placeholder} autoFocus={autoFocus} min={min}
-        onChange={(e) => onChange(e.target.value)} />
-    </Field>
-  );
-}
+/* EditGrid, DraftInput and DraftCard live in src/service/recordCard.jsx since
+ * batch 3, where the identity provider's draft in Users shares them. */
 
 /**
  * A value that can be changed, shown once: a dropdown showing the value
@@ -4527,49 +4515,6 @@ function ValueField({ label, value, items, onPick, accent, required, hint, place
       </div>
     </Field>
   );
-}
-
-/**
- * THE DRAFT CARD — one frame for the five drafts. The title is what has been
- * typed; the footer line says nothing is saved yet, or what is still missing;
- * Create is the one colored action and stays disabled until it can succeed.
- * A create whose write did not land says so and keeps every entry.
- */
-function DraftCard({ accent, icon, title, subtitle, noun, problem, touched, failed, gradient, onCreate, onClose, children }) {
-  return (
-    <Modal
-      record
-      open
-      onClose={onClose}
-      accent={accent}
-      size="modalLg"
-      icon={icon}
-      title={title}
-      subtitle={subtitle}
-      bodyClassName="p-0"
-      footer={
-        <>
-          <DraftNote failed={failed} problem={touched ? problem : null} noun={noun} />
-          <div className="flex gap-2 flex-shrink-0">
-            <Button variant="outline" onClick={onClose}>Close</Button>
-            <Button variant="grad" module="assets" gradient={gradient} icon={Check} disabled={!!problem} onClick={onCreate}>
-              Create {noun}
-            </Button>
-          </div>
-        </>
-      }
-    >
-      <div className="px-5 py-4">
-        <EditGrid>{children}</EditGrid>
-      </div>
-    </Modal>
-  );
-}
-
-function DraftNote({ failed, problem, noun }) {
-  const { t } = useTheme();
-  if (failed) return <span role="alert" className={cx('text-xs min-w-0 truncate', t.text)}>{failed}</span>;
-  return <span className={cx('text-xs min-w-0 truncate', t.textMuted)}>{problem || `Nothing is saved until you create the ${noun}.`}</span>;
 }
 
 /** Write a new record and confirm it landed. Returns true when it is in the store. */

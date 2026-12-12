@@ -65,6 +65,8 @@ export const DELETE_KINDS = {
   tasktag:         { values: true,                    noun: 'task tag' },
   department:      { values: true,                    noun: 'department' },
   jobfunction:     { collection: 'jobFunctions',      noun: 'job function', scoped: true },
+  /* W17.10.12.3: the people it synced stay, as people entered here (their locks lift); roles stay as they are; the sync log keeps its lines. */
+  idp:             { collection: 'identityProviders', noun: 'identity provider' },
 };
 
 /* Records that belong to another record and go when it goes. Checked to a fixed
@@ -245,6 +247,26 @@ export function planDelete(state, kind, id, { now = null } = {}) {
       ? { ...t, status: 'done', completedAt: at.slice(0, 10), updatedAt: at.slice(0, 10),
           description: `${t.description || ''}\n\n> Closed on ${at.slice(0, 10)}: the agreement ${rec.name} was deleted.`.trim() }
       : t));
+  }
+
+  /* An identity provider's people are kept and become people entered here: the source is
+   * RelayHQ, the directory's ids and stamps go, and nothing else about them changes — not the
+   * role (set by hand or by the mapping), not a field the directory used to own. */
+  if (kind === 'idp') {
+    const at = (now || nowISO()).slice(0, 10);
+    const detach = (p) => (p && p.idpId === id
+      ? { ...p, idpId: null, source: 'manual', externalId: null, linkedAt: null, syncedAt: null, detachedFrom: { name: rec.name, at } }
+      : p);
+    for (const coll of ['directory', 'agents', 'contacts']) {
+      const list = next[coll] || [];
+      if (!list.some(p => p.idpId === id)) continue;
+      next[coll] = list.map(p => {
+        const out = detach(p);
+        if (out !== p) summary.changed.push({ collection: coll, id: p.id });
+        return out;
+      });
+    }
+    if (next.currentUser?.idpId === id) next.currentUser = detach(next.currentUser);
   }
 
   /* The record and what belongs to it. */

@@ -1147,6 +1147,45 @@ const T0 = '2026-08-16T09:00:00.000Z';
     (withLabel.settings.lists.ticketlabel || []).includes('needs-triage'));
 }
 
+/* ================================================================== *
+ * removing an identity provider (W17.10.12.3) — its people stay, entered
+ * here, roles as they were, locks lifted; the person card and the Users
+ * list and Identity sync still render. src/lib/deleteRecord.js ('idp').
+ * ================================================================== */
+
+{
+  const { buildSeed } = await import('../src/store/seed/index.js');
+  const { planDelete } = await import('../src/lib/deleteRecord.js');
+  const ID = await import('../src/lib/identity.js');
+  const seed = buildSeed();
+  const idp = seed.identityProviders[0];
+  const synced = seed.directory.filter(p => p.idpId === idp.id);
+  const { state: next, summary } = planDelete(seed, 'idp', idp.id);
+  ok('idp: the provider is gone', !next.identityProviders.some(p => p.id === idp.id) && !summary.refused);
+  ok('idp: everyone it synced is kept, as a person entered here',
+    synced.every(p => { const n = next.directory.find(x => x.id === p.id); return n && n.source === 'manual' && n.idpId == null; }), `${synced.length} synced`);
+  ok('idp: their roles are as they were', synced.every(p => next.directory.find(x => x.id === p.id).role === p.role));
+  const one = next.directory.find(x => x.id === synced[0].id);
+  ok('idp: the directory no longer locks their fields', ID.managerOfField(next, one, 'department') === null && ID.managerOfField(next, one, 'name') === null);
+  ok('idp: the sync log keeps its lines', next.syncRuns.length === seed.syncRuns.length);
+  ok('idp: a mapped role says where it came from', ID.roleOrigin(next, one).label === `Kept from ${idp.name}` || one.roleSource === 'hand', ID.roleOrigin(next, one).label);
+
+  const React = (await import('react')).default;
+  const { renderToString } = await import('react-dom/server');
+  const { ThemeProvider } = await import('../src/ds/ThemeContext.jsx');
+  const store = await import('../src/store/store.js');
+  const U = await import('../src/views/Users.jsx');
+  store.initStore(next);
+  const render = (el) => { try { return renderToString(React.createElement(ThemeProvider, null, el)); } catch (e) { return `THREW ${e.message}`; } };
+  const card = render(React.createElement(U.PersonCard, { id: one.id, onClose: () => {} }));
+  ok('idp: the person card renders afterwards, with no directory lock', card.length > 2000 && !card.startsWith('THREW') && !card.includes(`Managed by ${idp.name}`), card.slice(0, 120));
+  for (const sub of ['internal', 'sync']) {
+    const page = render(React.createElement(U.default, { route: { section: 'users', sub, id: null, segments: ['users', sub], params: {}, href: '' } }));
+    ok(`idp: Users › ${sub} renders afterwards`, page.length > 2000 && !page.startsWith('THREW'), page.slice(0, 120));
+  }
+  store.initStore(seed);
+}
+
 /* ================================================================== */
 
 if (failures.length) {

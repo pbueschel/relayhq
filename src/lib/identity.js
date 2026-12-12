@@ -324,6 +324,10 @@ export function roleForGroups(provider, groups) {
 export function roleOrigin(state, person) {
   const provider = providerOf(state, person);
   const role = person?.role || 'employee';
+  /* W17.10.12.3: the provider that mapped this role was removed; the role stayed as it was. */
+  if (!provider && person?.detachedFrom && person.roleSource !== 'hand') {
+    return { hand: false, provider: null, back: null, label: `Kept from ${person.detachedFrom.name}` };
+  }
   if (!provider || person?.roleSource === 'hand') {
     return {
       hand: true, label: 'Set by hand', provider,

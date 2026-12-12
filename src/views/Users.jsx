@@ -15,7 +15,9 @@ import {
   SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
-import { useStore, update, patchIn, uid, nowISO, NOW, resetDemo } from '@/store/store.js';
+import { useStore, update, patchIn, uid, nowISO, NOW, resetDemo, getState } from '@/store/store.js';
+import { deleteRecord } from '@/lib/deleteRecord.js';
+import { RecordFooter, DraftCard, DraftInput } from '@/service/recordCard.jsx';
 import { navigate, openCard, closeCard } from '@/lib/router.js';
 import { useMultiCompany } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
@@ -1768,8 +1770,14 @@ function SyncMenu({ db, menu }) {
   const [filters, setFilters] = useState({});
   const [query, setQuery] = useState('');
   const [lastRunId, setLastRunId] = useState(null);
+  /* W17.10.12.3: providers can be added and removed, so there may be several. */
+  const [chosenId, setChosenId] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const [removed, setRemoved] = useState(null);     // what the last removal did, in words
 
-  const provider = (db.identityProviders || []).find(p => p.audience === 'internal') || (db.identityProviders || [])[0] || null;
+  const providers = db.identityProviders || [];
+  const provider = providers.find(p => p.id === chosenId)
+    || providers.find(p => p.audience === 'internal') || providers[0] || null;
   const plan = useMemo(() => (provider ? planSync(db, provider.id) : []), [db, provider]);
   const runs = useMemo(
     () => (db.syncRuns || []).filter(r => !provider || r.providerId === provider.id || r.trigger === 'hand')
@@ -1841,8 +1849,12 @@ function SyncMenu({ db, menu }) {
         {db.identityProviders === undefined ? (
           <StaleNotice />
         ) : !provider ? (
-          <EmptyState icon={RefreshCw} title="No identity provider is connected"
-            hint="This build ships with one sample directory. “Reset demo data” in the account menu brings it back." />
+          <div className="space-y-4">
+            {removed && <Banner accent="gray" icon={Check} title={removed} />}
+            <EmptyState icon={RefreshCw} title="No identity provider is connected"
+              hint="People are entered here, or imported from a file."
+              action={<Button variant="outline" size="sm" icon={Plus} onClick={() => setAdding(true)}>Add identity provider</Button>} />
+          </div>
         ) : (
           <div className="space-y-4">
             <Banner accent="amber" icon={FlaskConical} title="A prototype of the model — nothing on this page contacts an identity provider">
@@ -1851,13 +1863,19 @@ function SyncMenu({ db, menu }) {
               writes down exactly what it did. “Reset demo data” in the account menu puts everything back.
             </Banner>
 
+            {removed && <Banner accent="gray" icon={Check} title={removed} />}
             {lastRun && <RunResult run={lastRun} />}
+
+            <ProviderRows providers={providers} chosen={provider} db={db}
+              onChoose={(id) => { setChosenId(id); setLastRunId(null); }}
+              onAdd={() => setAdding(true)} />
 
             <Waiting plan={plan} db={db} provider={provider} />
 
-            <ProviderHead provider={provider} kept={kept.length} />
-            <SamlPanel provider={provider} />
-            <ScimPanel provider={provider} db={db} kept={kept.length} />
+            <ProviderHead key={`head-${provider.id}`} provider={provider} kept={kept.length}
+              onRemoved={(words) => { setRemoved(words); setChosenId(null); setLastRunId(null); }} />
+            <SamlPanel key={`saml-${provider.id}`} provider={provider} />
+            <ScimPanel key={`scim-${provider.id}`} provider={provider} db={db} kept={kept.length} />
 
             <SyncLog runs={shownRuns} total={runs.length} narrowed={narrowed} db={db} onClear={clearFilters} />
 
@@ -1865,6 +1883,10 @@ function SyncMenu({ db, menu }) {
           </div>
         )}
       </PageBody>
+      {adding && (
+        <ProviderDraft db={db} onClose={() => setAdding(false)}
+          onCreated={(id) => { setAdding(false); setChosenId(id); setRemoved(null); setLastRunId(null); }} />
+      )}
     </>
   );
 }
@@ -1983,20 +2005,134 @@ function WaitingRow({ step, db }) {
 
 /* ---------- the connection ---------- */
 
-function ProviderHead({ provider, kept }) {
+function ProviderHead({ provider, kept, onRemoved }) {
   const { t } = useTheme();
+  const [failed, setFailed] = useState(null);
+  const remove = () => {
+    const summary = deleteRecord('idp', provider.id);
+    const gone = !(getState().identityProviders || []).some(p => p.id === provider.id);
+    if (!gone || summary?.refused) { setFailed(summary?.refused || `${provider.name} was not removed. Try again.`); return; }
+    onRemoved(`Removed ${provider.name}. ${kept === 1 ? 'The person it synced stays' : `The ${plural(kept, 'person', 'people')} it synced stay`}, as ${kept === 1 ? 'a person' : 'people'} entered here.`);
+  };
   return (
-    <div className="flex items-center gap-2 flex-wrap pt-2">
-      <h3 className={cx('text-base font-semibold', t.text)}>{provider.name}</h3>
-      <Chip accent={provider.status === 'connected' ? 'emerald' : 'amber'} icon={Check}>
-        {provider.status === 'connected' ? 'Connected' : 'Paused'}
-      </Chip>
-      <Chip accent={STAFF_HUE} icon={User}>Staff</Chip>
-      <span className={cx('text-xs', t.textMuted)}>
-        {plural(kept, 'person', 'people')} kept by it · connected {fmtDate(provider.connectedAt)} by{' '}
-        <PersonLink id={provider.connectedById} className="text-xs" />{' '}<PersonStatusMark id={provider.connectedById} />
-      </span>
+    <div className="space-y-1 pt-2">
+      <div className="flex items-center gap-2 flex-wrap">
+        <h3 className={cx('text-base font-semibold', t.text)}>{provider.name}</h3>
+        <Chip accent={provider.status === 'connected' ? 'emerald' : 'amber'} icon={Check}>
+          {provider.status === 'connected' ? 'Connected' : 'Paused'}
+        </Chip>
+        <Chip accent={STAFF_HUE} icon={User}>Staff</Chip>
+        <span className={cx('text-xs', t.textMuted)}>
+          {plural(kept, 'person', 'people')} kept by it · connected {fmtDate(provider.connectedAt)}
+          {provider.connectedById && <> by{' '}<PersonLink id={provider.connectedById} className="text-xs" />{' '}<PersonStatusMark id={provider.connectedById} /></>}
+        </span>
+      </div>
+      {/* W17.10.12.3: removing a provider is the typed confirmation, with the count of its people. */}
+      <div className="flex items-center gap-3 min-h-9">
+        <RecordFooter
+          kind="identity provider"
+          name={provider.name}
+          cascadeNote={kept
+            ? `${plural(kept, 'person', 'people')} synced from it ${kept === 1 ? 'stays' : 'stay'}, entered here, with ${kept === 1 ? 'their role' : 'their roles'} as they are. The sync log keeps its lines.`
+            : 'Nobody was synced from it. The sync log keeps its lines.'}
+          onDelete={remove} />
+      </div>
+      {failed && <p role="alert" className={cx('text-xs', t.text)}>{failed}</p>}
     </div>
+  );
+}
+
+/** Every connected provider, when there is more than one, and the way to add another. */
+function ProviderRows({ providers, chosen, db, onChoose, onAdd }) {
+  const { t, a } = useTheme();
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-2">
+        <GroupLabel>Identity providers</GroupLabel>
+        <Divider className="flex-1" />
+        <Button variant="outline" size="sm" icon={Plus} onClick={onAdd}>Add identity provider</Button>
+      </div>
+      {providers.length > 1 && (
+        <div className="space-y-1">
+          {providers.map(p => {
+            const n = (db.directory || []).filter(x => x.idpId === p.id).length;
+            const on = p.id === chosen?.id;
+            return (
+              <button key={p.id} type="button" onClick={() => onChoose(p.id)} aria-pressed={on}
+                className={cx('w-full flex items-center gap-3 rounded-lg border px-3 py-2 text-left transition-colors',
+                  on ? cx(a(IDP_HUE).soft, a(IDP_HUE).border) : cx(t.bgCard, t.borderLight, t.bgHover))}>
+                <RefreshCw size={ICON.base} className={cx('flex-shrink-0', a(IDP_HUE).fg)} />
+                <span className={cx('text-sm font-medium flex-1 truncate', t.text)}>{p.name}</span>
+                <span className={cx('text-xs', t.textMuted)}>{joinDots([plural(n, 'person', 'people'), p.scim?.lastSyncAt ? `synced ${fmtShort(p.scim.lastSyncAt)}` : 'never synced'])}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A new identity provider — a draft: nothing is saved until Create, and Create
+ * stays disabled until the required fields are filled. It starts with the
+ * fields every directory sends (email and name, owned by the directory) and no
+ * group mapping, so everyone it creates is a requester until a group is mapped.
+ */
+function ProviderDraft({ db, onClose, onCreated }) {
+  const [d, setD] = useState({ name: '', idpEntityId: '', ssoUrl: '', metadataUrl: '' });
+  const [failed, setFailed] = useState(null);
+  const set = (k) => (v) => { setD(x => ({ ...x, [k]: v })); setFailed(null); };
+  const taken = (db.identityProviders || []).some(p => p.name.trim().toLowerCase() === d.name.trim().toLowerCase());
+  const missing = [!d.name.trim() && 'Name', !d.idpEntityId.trim() && 'Entity ID', !d.ssoUrl.trim() && 'Sign-in URL'].filter(Boolean);
+  const problem = taken ? `${d.name.trim()} is already connected.`
+    : missing.length ? `Still needed: ${listOf(missing)}.` : null;
+  const touched = Object.values(d).some(v => v.trim());
+
+  const create = () => {
+    if (problem) return;
+    const id = uid('idp');
+    const base = (db.identityProviders || [])[0];
+    const host = (base?.saml?.spEntityId || 'https://relayhq.example/saml/metadata').replace(/\/saml\/metadata$/, '');
+    const record = {
+      id, name: d.name.trim(), audience: 'internal', orgId: db.settings?.selfOrgId || null,
+      status: 'connected', connectedAt: nowISO().slice(0, 10), connectedById: db.currentUser?.id || null,
+      saml: {
+        enabled: true, spEntityId: `${host}/saml/${id}/metadata`, acsUrl: `${host}/saml/${id}/acs`,
+        metadataUrl: d.metadataUrl.trim() || null, metadataReadAt: null,
+        idpEntityId: d.idpEntityId.trim(), ssoUrl: d.ssoUrl.trim(),
+        certificate: null, userIdAttribute: 'nameid', requireSso: false,
+      },
+      scim: {
+        enabled: true, baseUrl: `${host}/scim/v2`, token: null,
+        mapping: [
+          { id: uid('map'), attribute: 'userName', field: 'email', owner: 'idp' },
+          { id: uid('map'), attribute: 'displayName', field: 'name', owner: 'idp' },
+        ],
+        groups: [], defaultRole: 'employee', lastSyncAt: null,
+      },
+      notes: '',
+    };
+    update(s => ({ ...s, identityProviders: [...(s.identityProviders || []), record] }));
+    if (!(getState().identityProviders || []).some(p => p.id === id)) {
+      setFailed('The provider was not saved. Your entries are kept; try Create again.');
+      return;
+    }
+    onCreated(id);
+  };
+
+  return (
+    <DraftCard accent={IDP_HUE} icon={RefreshCw} module={MODULE} noun="identity provider"
+      title={d.name.trim() || 'New identity provider'} subtitle="Users › Identity sync"
+      problem={problem} touched={touched} failed={failed} onCreate={create} onClose={onClose}>
+      <DraftInput label="Name" value={d.name} onChange={set('name')} accent={IDP_HUE} required autoFocus placeholder="Contoso directory" />
+      <DraftInput label="Entity ID" value={d.idpEntityId} onChange={set('idpEntityId')} accent={IDP_HUE} required
+        placeholder="https://directory.example/idp" />
+      <DraftInput label="Sign-in URL" value={d.ssoUrl} onChange={set('ssoUrl')} accent={IDP_HUE} required
+        placeholder="https://directory.example/idp/sso" />
+      <DraftInput label="Metadata URL" value={d.metadataUrl} onChange={set('metadataUrl')} accent={IDP_HUE}
+        placeholder="https://directory.example/metadata.xml" />
+    </DraftCard>
   );
 }
 

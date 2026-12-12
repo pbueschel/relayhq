@@ -3,7 +3,7 @@ import { ArrowRight, Check, Lock, Pencil, PencilLine, Plus, ShieldAlert, Trash2,
 import {
   useTheme, cx, ICON,
   Button, IconButton, Chip, GroupLabel, Divider, ListRow, Input, SearchInput, TileGroup,
-  FilterPill, ValuePill, Menu, MenuItem, MenuLabel, Field, Textarea, FloatMenu, usePopup,
+  FilterPill, ValuePill, Menu, MenuItem, MenuLabel, Field, Textarea, FloatMenu, usePopup, Modal,
 } from '@/ds';
 import { PersonLink } from '@/components/PersonLink.jsx';
 
@@ -446,10 +446,13 @@ export function RecordFooter({ kind, name, cascadeNote, onDelete, note, onClose,
         <Button variant="ghost" icon={Trash2} size="sm" onClick={() => setConfirming(true)}>Delete</Button>
         {note && <span className={cx('text-xs truncate', t.textMuted)}>{note}</span>}
       </div>
-      <div className="flex gap-2 flex-shrink-0">
-        <Button variant="outline" onClick={onClose}>Close</Button>
-        {primary}
-      </div>
+      {/* No onClose: the footer stands on a page (an identity provider), not on a card. */}
+      {(onClose || primary) && (
+        <div className="flex gap-2 flex-shrink-0">
+          {onClose && <Button variant="outline" onClick={onClose}>Close</Button>}
+          {primary}
+        </div>
+      )}
     </>
   );
 }
@@ -461,6 +464,66 @@ export function RecordFooter({ kind, name, cascadeNote, onDelete, note, onClose,
  * ticket, the task and the person card needed the same ones (batch 2): one
  * toggle, one typed value that saves on leaving the field, one label control.
  * ==================================================================== */
+
+/** Field grids run three across. */
+export function EditGrid({ children }) {
+  return <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-start">{children}</div>;
+}
+
+/** A typed value in a draft — held in the draft until Create. */
+export function DraftInput({ label, value, onChange, accent, type = 'text', required, hint, error, placeholder, autoFocus, min }) {
+  return (
+    <Field label={label} hint={hint} required={required} error={error}>
+      <Input accent={accent} aria-label={label} type={type} value={value} placeholder={placeholder} autoFocus={autoFocus} min={min}
+        onChange={(e) => onChange(e.target.value)} />
+    </Field>
+  );
+}
+
+/**
+ * THE DRAFT CARD — one frame for every draft (the five Assets drafts, batch 1;
+ * a new identity provider, batch 3). The title is what has been typed; the
+ * footer line says nothing is saved yet, or what is still missing; Create is
+ * the one colored action and stays disabled until it can succeed. A create
+ * whose write did not land says so and keeps every entry. `module` colors
+ * Create with the module's gradient.
+ */
+export function DraftCard({ accent, icon, title, subtitle, noun, problem, touched, failed, gradient, module = 'assets', onCreate, onClose, children }) {
+  return (
+    <Modal
+      record
+      open
+      onClose={onClose}
+      accent={accent}
+      size="modalLg"
+      icon={icon}
+      title={title}
+      subtitle={subtitle}
+      bodyClassName="p-0"
+      footer={
+        <>
+          <DraftNote failed={failed} problem={touched ? problem : null} noun={noun} />
+          <div className="flex gap-2 flex-shrink-0">
+            <Button variant="outline" onClick={onClose}>Close</Button>
+            <Button variant="grad" module={module} gradient={gradient} icon={Check} disabled={!!problem} onClick={onCreate}>
+              Create {noun}
+            </Button>
+          </div>
+        </>
+      }
+    >
+      <div className="px-5 py-4">
+        <EditGrid>{children}</EditGrid>
+      </div>
+    </Modal>
+  );
+}
+
+function DraftNote({ failed, problem, noun }) {
+  const { t } = useTheme();
+  if (failed) return <span role="alert" className={cx('text-xs min-w-0 truncate', t.text)}>{failed}</span>;
+  return <span className={cx('text-xs min-w-0 truncate', t.textMuted)}>{problem || `Nothing is saved until you create the ${noun}.`}</span>;
+}
 
 /** Edit details / Done — the neutral outline: the card's one colored action is its footer's. */
 export function EditToggle({ editing, onToggle, label = 'Edit details', ariaLabel }) {

@@ -2320,11 +2320,19 @@ for (const name of ['AssetCard', 'LocationCard', 'ContractCard', 'AssetModelCard
   ok(`Assets.jsx exports ${name}({ id, onClose })`,
     new RegExp(`export function ${name}\\(\\{ id, onClose \\}\\)`).test(assetsCode));
 }
+/* W17.10.12.3: the draft frame moved to src/service/recordCard.jsx (`DraftCard`), where the
+ * identity provider's draft in Users shares it. It is still counted, exactly: five frames here,
+ * plus the shared one, which must itself be a record Modal, and which the five drafts use. */
 const assetsModals = assetsCode.match(/<Modal\b/g) || [];
 const assetsRecordModals = assetsCode.match(/<Modal\s+record\b/g) || [];
+const sharedParts = stripComments(files.find(f => f.rel.endsWith('src/service/recordCard.jsx'))?.text || '');
+const draftAt = sharedParts.indexOf('export function DraftCard(');
+const draftBody = draftAt < 0 ? '' : sharedParts.slice(draftAt, sharedParts.indexOf('\nfunction ', draftAt + 10));
 ok('every estate card is a record in the card frame, and nothing else is',
-  assetsRecordModals.length === 6 && assetsModals.length === 6,
-  `${assetsRecordModals.length} of ${assetsModals.length} Modals carry \`record\` — expected the unit, the licence, the site, the agreement, the model and the draft frame`);
+  assetsRecordModals.length === 5 && assetsModals.length === 5
+    && /<Modal\s+record\b/.test(draftBody) && (draftBody.match(/<Modal\b/g) || []).length === 1
+    && (assetsCode.match(/<DraftCard\b/g) || []).length === 5,
+  `${assetsRecordModals.length} of ${assetsModals.length} Modals carry \`record\`, ${(assetsCode.match(/<DraftCard\b/g) || []).length} drafts use the shared frame — expected the unit, the licence, the site, the agreement and the model here, and the five drafts in recordCard's DraftCard`);
 ok('a missing estate record says so instead of drawing an empty card',
   (assetsCode.match(/<CardMissing kind="(asset|location|contract|assetmodel)"/g) || []).length === 4);
 

@@ -121,6 +121,24 @@ export const TABLE = [
   { kind: 'jobfunction', label: 'jobfunction (courses built for it)', record: s => s.jobFunctions.find(j => j.id === 'support-agent'), collection: 'jobFunctions', refs: listRefs('jobfunction'), refuse: true },
 ];
 
+/* W17.10.12.3: an identity provider. Its people stay, entered here, with the same roles;
+ * the sync log keeps its lines (a log, so it may keep naming the provider). */
+TABLE.push({ kind: 'idp', collection: 'identityProviders',
+  check: (seed, next, rec) => {
+    const out = [];
+    const synced = seed.directory.filter(p => p.idpId === rec.id);
+    if (!synced.length) out.push('the seed has nobody synced from it');
+    for (const p of synced) {
+      const now = next.directory.find(x => x.id === p.id);
+      if (!now) { out.push(`${p.id} went with it`); continue; }
+      if (now.source !== 'manual') out.push(`${p.id} is not entered here (source ${now.source})`);
+      if (now.role !== p.role || now.roleSource !== p.roleSource) out.push(`${p.id} changed role`);
+    }
+    if ((next.syncRuns || []).length !== (seed.syncRuns || []).length) out.push('the sync log lost lines');
+    if (next.currentUser?.idpId === rec.id) out.push('the signed-in copy still names it');
+    return out;
+  } });
+
 /* A word on the managed list, as the delete helper names it. */
 function wordRecord(state, kind, word) {
   return { id: word, name: word, kind };
@@ -250,7 +268,9 @@ async function loadRenderer() {
   }
   /* Approvals and Service Catalog are forwarders now (to workspace/approvals and catalog/services). Library's menus each render a different list; the Assets tabs likewise. */
   const SUBS = { Library: ['knowledge', 'forms', 'courses', 'curricula', 'learners'], Assets: ['hardware', 'software', 'locations', 'contracts', 'compliance', 'models'],
-    Workspace: [null, 'tickets', 'approvals'], Catalog: ['products', 'services'], Projects: [null], Changes: [null], Problems: [null] };
+    Workspace: [null, 'tickets', 'approvals'], Catalog: ['products', 'services'], Projects: [null], Changes: [null], Problems: [null],
+    /* W17.10.12.3: Identity sync too, where a removed provider's people and log are read. */
+    Users: ['internal', 'external', 'sync'] };
 
   const collectionKind = {};
   for (const [kind, def] of Object.entries(CARD_KINDS)) if (def.collection && !collectionKind[def.collection]) collectionKind[def.collection] = kind;
