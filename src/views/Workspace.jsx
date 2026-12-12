@@ -3449,12 +3449,9 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
       bodyClassName="p-0"
       footer={
         <>
+          {/* D13: no SLA badge here — the SLA line under the controls already
+              says Breached (or how it stands), once. */}
           <div className="flex items-center gap-2 min-w-0">
-            {sla && (
-              <Chip accent={SLA_STATE[slaOverall(sla)].hue} icon={Timer}>
-                {SLA_STATE[slaOverall(sla)].label}
-              </Chip>
-            )}
             <span className={cx('text-xs truncate', t.textMuted)}>Updated {fmtStamp(ticket.updatedAt, now)}</span>
           </div>
           <div className="flex gap-2">
