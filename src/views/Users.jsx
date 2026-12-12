@@ -717,8 +717,14 @@ function PersonRow({ person, external, db, org, site, multiCompany }) {
           <td className={cx('px-3 py-2 text-xs', t.textSecondary)}>{site?.name || dash}</td>
         </>
       )}
-      <td className="px-3 py-2"><SourceChip person={person} db={db} /></td>
-      <td className="px-3 py-2"><StatusChip status={status} /></td>
+      {/* D18: the normal case says nothing — Synced and Active are blank; any
+          other source or status is plain text, not a pill. */}
+      <td className={cx('px-3 py-2 text-xs', t.textSecondary)}>
+        {sourceOf(person) === 'idp' ? null : SOURCE_META[sourceOf(person)].short}
+      </td>
+      <td className={cx('px-3 py-2 text-xs', t.textSecondary)}>
+        {status === 'active' ? null : (STATUS_META[status] || STATUS_META.active).label}
+      </td>
       <td className="px-3 py-2"><ChevronRight size={ICON.base} className={t.textMuted} /></td>
     </tr>
   );
