@@ -1069,6 +1069,24 @@ Needs something shown to Phil, or an answer, before it can be briefed:
     branch, scratch `…/scratchpad/crud2/`: ticket title / description / labels, task tags, time
     entry edit and delete, a person's role by hand (hand-set survives a sync; way back to the
     mapping). `W17.10.12.3` goes to another fresh agent after that.
+    **`W17.10.12.2` built and wrapped 2026-12-11 23:29** (code `4a9d553`, wrap `9fd3557`; the
+    agent's entry is on the branch): ticket title and description edit on the staff card, each
+    edit one activity line with from / to, the requester's first comment never touched, the
+    portal's view still read-only; labels and task tags through one `LabelEditor`; a time entry
+    edits in place and deletes with a two-step confirm through `deleteRecord`; a person's role is
+    a dropdown for an administrator, remembered as set by hand, left alone by a sync, with "Use
+    the mapping" as the way back, logged in the identity sync log. Gates on `4a9d553`, read by
+    the lead: smoke 3032, engines 358, build, render 49, card 27 / 0 (the inherited failure gone
+    with the merge of `07971c7`), width 19, nav projects 104/104, users 122/122, assets 136/136;
+    **workspace 125/128, exit 1 — three paths inherited from `design/after`'s D24** (status and
+    queue left the card's words), repointed by `crud3` as its Step 0. Not yet on a review page:
+    pictures in `…/scratchpad/crud2/shots/`. **`W17.10.12.3` in progress** — fresh agent `crud3`,
+    scratch `…/scratchpad/crud3/`: managed lists (ticket labels, task tags, departments, job
+    functions) on the Configuration page of the module that uses them; identity provider add
+    and remove; company Edit details and a delete refused while anything belongs to it; draft
+    proposal edit and delete; `RecordFooter` on the service item card. **Lesson for the merge:**
+    `design/after` was never replayed beyond the portal map after D24 — the full replay will
+    find more paths like these four; budget for repointing them.
 
 Parked by Phil ("Not now"): L1–L4, the landing page's wording and whether it is cleared for sharing.
 
