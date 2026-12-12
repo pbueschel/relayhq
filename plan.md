@@ -930,6 +930,16 @@ Needs something shown to Phil, or an answer, before it can be briefed:
     new-person card loses its gray chip band the way the person card did under `D20` — its chips
     move into the header — and the external person's header, which wraps with five chips, is
     looked at in the same pass.
+    **Pictures taken and read 2026-12-11; sixteen changes `D27`–`D42` briefed to `design-after`:**
+    portal lists as rows and no box inside a card (`D27`); nothing above a card's title (`D28`);
+    section eyebrows and explainer lines gone (`D29`); one colored action (`D30`); quiet markers
+    (`D31`); "Popular" / "Most requested" gone (`D32`); an even catalog grid with a one-fact footer
+    (`D33`); the routing box as one line (`D34`); "topics" not "services" and no duplicate path
+    (`D35`); no Facts table on a request (`D36`); one heading per list (`D37`); a footer without
+    the repeated links (`D38`); the slideshow fits its card (`D39`); **slide pictures from the
+    app's own files instead of `picsum.photos`, with a smoke guard against any external image
+    host (`D40`)**; the agent's slideshow card (`D41`); the new-person card and a wrapping header
+    (`D42`). The second page also carries the home page customization pictures (W17.10.3).
 
 Parked by Phil ("Not now"): L1–L4, the landing page's wording and whether it is cleared for sharing.
 

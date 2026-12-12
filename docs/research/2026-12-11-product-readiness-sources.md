@@ -121,7 +121,7 @@ one test: does the flourish communicate state or guide attention; if not, cut it
 |---|---|---|
 | Kocher's five sheets | none exist; E18's research covers roles and restore in prose | **gap** — W19.1, in his five-sheet shape, each rule tied to its proof |
 | Terms, privacy, cookie, refund pages | none | **gap** — W19.7; refund waits for billing |
-| Cookie consent | the app stores a theme and its own data in `localStorage`; no analytics, no third-party embeds, no external script or font (checked `index.html` and `src/`) | likely not needed today — confirm with the attorney; re-check the day analytics is added |
+| Cookie consent | the app stores a theme and its own data in `localStorage`; no analytics, no external script or font. **Corrected the same day:** it does load third-party pictures — slideshow seeds point at `picsum.photos` (found when the slideshow was photographed; the first check read `index.html` and `fetch`/`import` calls and missed image addresses in seed data). Replacing them with local files is `D40` on `design/after` | likely not needed today — confirm with the attorney; re-check the day analytics is added |
 | Accessibility (items 10–14) | 380 `aria-`/`role` attributes, three images of which two have alt text; **no automated accessibility check in any gate** | **gap** — W19.18; the customer portal is public-facing |
 | Fake reviews, unsupported claims, business details, image rights | the pitch page is held; its figures are generated, not typed (a smoke guard); seed companies are fictional `.example` domains; no business details anywhere | W19.19 before the pitch is shared |
 | Load test, restore, spend cap, live payment | none; restore is planned as E18's U7 | W19.5, W19.10 |
