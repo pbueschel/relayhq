@@ -944,7 +944,8 @@ Needs something shown to Phil, or an answer, before it can be briefed:
     built: `D27`–`D31`, `D35`, `D38`, `D40`–`D44`, and `H1`. Follow-ups on `design/after`: `D34`
     withdrawn (the routing box stays); `D32` — list rows in the employee portal carry no price, no
     lead time, no spend hint, no turnaround ("the selectable option will change that… we don't want
-    our agents to be held responsible"); `D36` — key, real raised date and time, and updated on one
+    our agents to be held responsible"); **in both portals — Phil, same day: "apply the D32 change to
+    the customer support portal too";** `D36` — key, real raised date and time, and updated on one
     line, gaps tightened; `D39` — no descriptor, no read time or updated, helpful count into the
     footer, no "Read as text", landscape placeholders so a picture fills its frame. **AC:** each a
     commit, shown on a third page, merged only through every gate including the replay.
@@ -997,6 +998,15 @@ Needs something shown to Phil, or an answer, before it can be briefed:
     cleaning up the ids that point at it; smoke checks the seed only. **AC for that:** an engines
     test that deletes one of each kind from a seeded store and asserts no reader throws and no
     dangling id remains (or the delete is refused while referenced), before any new delete ships.
+    **Phil, 2026-12-11: "I agree with building them in batches, do them sequentially as you've
+    ordered them."** Agent `crud` on `w17/crud` (worktree `relayhq-wt/crud`, branched from
+    `design/after`): `W17.10.12.0` the delete test and one shared delete helper that cleans
+    references; `W17.10.12.1` Assets — create, edit and delete for units, licenses, agreements and
+    locations, and an asset models list and card; then `W17.10.12.2` everyday records (ticket
+    title, description, labels; task tags; time-entry delete; a person's role by hand) and
+    `W17.10.12.3` lists of choices and the multi-company layer, each briefed when the one before
+    is read. The lead's reading of his agreement: tickets and people stay without a delete
+    (resolve / close, deactivate) — he was told so twice and did not object; confirm on the page.
 
 Parked by Phil ("Not now"): L1–L4, the landing page's wording and whether it is cleared for sharing.
 
