@@ -1046,15 +1046,34 @@ export function RequestFormCard({ id, onClose }) {
       >
         {/* ---------- WHERE IT STANDS ---------- */}
         <CardStrip>
+          {/* D25: the value is the control. Audience and what a submission
+              raises are each one dropdown showing the current value. The queue
+              and the approval policy are records, so each stays a link that
+              opens it, with its Change pill right beside it. */}
           <div className="flex items-center gap-2 flex-wrap">
             {open
               ? <Chip accent="emerald" icon={Check}>Accepting submissions</Chip>
               : <Chip accent="slate" icon={Lock}>Closed — hidden in the portal</Chip>}
-            <Chip accent={aud.accent} icon={aud.icon} title={aud.hint}>{aud.label}</Chip>
-            {raises && (
-              <Chip accent={raises.accent} icon={raises.icon}>
-                Raises {raises.label.toLowerCase()}{subform.fulfils ? ` · provisions ${subform.fulfils.kind}` : ''}
-              </Chip>
+            <TilePicker
+              label="Audience" valueName="Audience" icon={Users}
+              value={subform.audience || 'internal'} onChange={(v) => patch({ audience: v })}
+              columns={3} width="w-80" options={AUDIENCES.map(a => ({ ...a, pillHue: a.accent }))}
+            />
+            {/* A form that provisions something is a service request by
+                definition (smoke: an incident carries no fulfillment target),
+                so the choice is only offered where it is a choice. */}
+            {subform.fulfils ? (
+              raises && (
+                <Chip accent={raises.accent} icon={raises.icon}>
+                  Raises {raises.label.toLowerCase()} · provisions {subform.fulfils.kind}
+                </Chip>
+              )
+            ) : (
+              <TilePicker
+                label="A submission becomes" valueName="Raises" emptyLabel="Choose what it raises" icon={Inbox}
+                value={subform.raises || null} onChange={(v) => patch({ raises: v })}
+                columns={2} width="w-80" options={RAISES.map(r => ({ ...r, pillHue: r.accent }))}
+              />
             )}
             {/* WHERE IT GOES, AND WHO APPROVES. Both are records, so both open. */}
             {queue ? (
@@ -1069,16 +1088,7 @@ export function RequestFormCard({ id, onClose }) {
               <LinkChip accent="amber" icon={AlertTriangle} title="No queue is set. Open the queue it falls to."
                 onClick={() => openCard('queue', Q.GENERAL)}>No queue — falls to {general?.name || 'General'}</LinkChip>
             )}
-            {policy ? (
-              <LinkChip accent="amber" icon={Stamp} title={policy.description || 'Open this approval policy'}
-                onClick={() => openCard('policy', policy.id)}>Approval: {policy.name}</LinkChip>
-            ) : (
-              <span className={cx('text-xs', t.textMuted)}>No approval</span>
-            )}
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* Each pill names what it CHANGES; the value is on the row above. */}
-            {/* The ticket card's "Move queue", tile for tile. */}
+            {/* The ticket card's queue picker, tile for tile; the link above opens the queue. */}
             <TilePicker
               label="Destination queue" pillLabel="Change queue" icon={Inbox}
               value={subform.routing?.queueId || NO_QUEUE}
@@ -1093,28 +1103,19 @@ export function RequestFormCard({ id, onClose }) {
                 { value: NO_QUEUE, label: 'No queue', accent: 'amber', icon: AlertTriangle, hint: `Falls to ${general?.name || 'General'}` },
               ]}
             />
+            {policy ? (
+              <LinkChip accent="amber" icon={Stamp} title={policy.description || 'Open this approval policy'}
+                onClick={() => openCard('policy', policy.id)}>Approval: {policy.name}</LinkChip>
+            ) : (
+              <span className={cx('text-xs', t.textMuted)}>No approval</span>
+            )}
             <ListPicker
-              label="Approval policy" pillLabel="Change approval" icon={Stamp} accent="amber" width="w-80"
+              label="Approval policy" pillLabel={policy ? 'Change approval' : 'Require approval'} icon={Stamp} accent="amber" width="w-80"
               value={subform.approvalPolicyId || null}
               onChange={(v) => patch({ approvalPolicyId: v || undefined })}
               none={{ label: 'No approval', hint: 'A submission goes straight to the queue' }}
               options={policies.map(p => ({ value: p.id, label: p.name, hint: p.description }))}
             />
-            <TilePicker
-              label="Audience" pillLabel="Change audience" icon={Users}
-              value={subform.audience || 'internal'} onChange={(v) => patch({ audience: v })}
-              columns={3} width="w-80" options={AUDIENCES}
-            />
-            {/* A form that provisions something is a service request by
-                definition (smoke: an incident carries no fulfillment target),
-                so the choice is only offered where it is a choice. */}
-            {!subform.fulfils && (
-              <TilePicker
-                label="A submission becomes" pillLabel="Change what it raises" icon={Inbox}
-                value={subform.raises || null} onChange={(v) => patch({ raises: v })}
-                columns={2} width="w-80" options={RAISES}
-              />
-            )}
           </div>
         </CardStrip>
 
@@ -1948,28 +1949,15 @@ export function PortalFormCard({ id, onClose }) {
         <CardStrip>
           <div className="flex items-center gap-2 flex-wrap">
             <StatusPill status={portal.published ? 'published' : 'draft'} />
-            <Chip accent={aud.accent} icon={aud.icon} title={aud.hint}>{aud.label}</Chip>
-            <Chip accent="gray" icon={portal.requireSignIn ? Lock : Globe}>
-              {portal.requireSignIn ? 'Sign-in required' : 'Open to anyone with the link'}
-            </Chip>
-            {portal.showKnowledge && <Chip accent="blue" icon={BookOpen}>Answers before the form</Chip>}
-            {owner && (
-              <span className="ml-auto flex items-center gap-1.5">
-                <span className={cx('text-xs', t.textMuted)}>Owner</span>
-                <Avatar name={owner.name} size="md" />
-                <PersonLink id={owner.id} className="text-xs" />
-                <PersonStatusMark person={owner} />
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
+            {/* D25: audience, sign-in and what comes first are each one dropdown
+                showing the current value — no chip above a "Change …" pill. */}
             <TilePicker
-              label="Audience" pillLabel="Change audience" icon={Users}
+              label="Audience" valueName="Audience" icon={Users}
               value={portal.audience || 'internal'} onChange={(v) => patch({ audience: v })}
-              columns={3} width="w-80" options={AUDIENCES}
+              columns={3} width="w-80" options={AUDIENCES.map(a => ({ ...a, pillHue: a.accent }))}
             />
             <TilePicker
-              label="Who can raise a request" pillLabel="Change sign-in" icon={Lock}
+              label="Who can raise a request" valueName="Who can raise a request" icon={Lock}
               value={portal.requireSignIn ? 'signin' : 'open'} onChange={(v) => patch({ requireSignIn: v === 'signin' })}
               columns={2} width="w-80"
               options={[
@@ -1978,7 +1966,7 @@ export function PortalFormCard({ id, onClose }) {
               ]}
             />
             <TilePicker
-              label="Before the form" pillLabel="Change what comes first" icon={BookOpen}
+              label="Before the form" valueName="Before the form" icon={BookOpen}
               value={portal.showKnowledge ? 'answers' : 'form'} onChange={(v) => patch({ showKnowledge: v === 'answers' })}
               columns={2} width="w-80"
               options={[
@@ -1986,6 +1974,14 @@ export function PortalFormCard({ id, onClose }) {
                 { value: 'form', label: 'Straight to the form', icon: FileQuestion, accent: 'purple', hint: 'No knowledge shown' },
               ]}
             />
+            {owner && (
+              <span className="ml-auto flex items-center gap-1.5">
+                <span className={cx('text-xs', t.textMuted)}>Owner</span>
+                <Avatar name={owner.name} size="md" />
+                <PersonLink id={owner.id} className="text-xs" />
+                <PersonStatusMark person={owner} />
+              </span>
+            )}
           </div>
         </CardStrip>
 
