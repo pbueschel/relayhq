@@ -9,7 +9,7 @@ import {
   LayoutGrid, Filter, Target,
 } from 'lucide-react';
 import {
-  useTheme, cx, ACCENT_HUES, ENTITIES, STATUS, PRIORITY, ICON, DENSITY, GRADIENT,
+  useTheme, cx, ACCENT_HUES, ENTITIES, STATUS, PRIORITY, ICON, DENSITY, FLAT,
   entityHue, statusMeta,
   Button, IconButton, IconTile, Chip, ChipGroup, StatusPill, PriorityFlag, EntityTag,
   Avatar, AvatarStack, EmptyState, Card, Panel, Section, GroupLabel, ListRow, Stat,
@@ -49,7 +49,7 @@ export default function DesignSystem() {
           exact drift this page exists to make impossible. */}
       <ModuleHeader
         icon={Palette}
-        gradient={GRADIENT.brand}
+        gradient={FLAT.brand}
         title="RelayHQ Design System"
         subtitle="The visual language, rendered live from @/ds — this page cannot drift from the app"
         nav={<SubTabs items={SECTIONS} value={section} onChange={setSection} inline />}
@@ -158,9 +158,9 @@ function Foundations() {
         </div>
       </Section>
 
-      <Section title="Signature gradients" hint="Used sparingly, only where v1 used them — brand mark, primary create actions, module headers.">
+      <Section title="Signature fills" hint="Flat solids for the brand mark, primary create actions and module header tiles. The gradients they replaced stay on the landing page only.">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {Object.entries(GRADIENT).map(([k, v]) => <Swatch key={k} label={k} className={v} />)}
+          {Object.entries(FLAT).map(([k, v]) => <Swatch key={k} label={k} className={v} />)}
         </div>
       </Section>
     </div>

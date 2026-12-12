@@ -10,7 +10,7 @@ import {
   PencilLine, CircleOff, Archive, LifeBuoy, ClipboardList,
 } from 'lucide-react';
 import {
-  useTheme, cx, ICON, DENSITY, GRADIENT, CONTROL_H, CONTROL_R, useDismiss,
+  useTheme, cx, ICON, DENSITY, FLAT, CONTROL_H, CONTROL_R, useDismiss,
   Button, IconButton, IconTile, Chip, StatusPill, Avatar,
   EmptyState, Card, Panel, Section, GroupLabel, ListRow, Banner, Divider,
   TileGroup, SearchInput,
@@ -1918,11 +1918,11 @@ function UnitCard({ asset, estate, onClose }) {
             {!movable ? (
               <Chip accent="gray" icon={Recycle}>Retired — no further movement</Chip>
             ) : held ? (
-              <Button variant="grad" gradient={GRADIENT.hardware} icon={LogIn} onClick={() => move('stock')}>
+              <Button variant="grad" gradient={FLAT.hardware} icon={LogIn} onClick={() => move('stock')}>
                 Check in
               </Button>
             ) : (
-              <MenuPicker trigger="primary" gradient={GRADIENT.hardware} icon={LogOut}
+              <MenuPicker trigger="primary" gradient={FLAT.hardware} icon={LogOut}
                 label="Check out" heading="Check out to" items={people} onPick={toPerson} />
             )}
           </div>
@@ -2629,7 +2629,7 @@ function LicenceCard({ license, estate, onClose }) {
             {seated && (
               <>
                 <Stepper value={buy} onChange={setChosen} fewer="Buy one seat fewer" more="Buy one seat more" />
-                <Button variant="grad" gradient={GRADIENT.software} icon={Plus} onClick={purchase}>
+                <Button variant="grad" gradient={FLAT.software} icon={Plus} onClick={purchase}>
                   Add {plural(buy, 'seat', 'seats')}
                 </Button>
               </>

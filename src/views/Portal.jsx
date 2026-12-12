@@ -15,7 +15,7 @@ import {
   Eye, ListChecks, Check, RotateCcw,
 } from 'lucide-react';
 import {
-  useTheme, cx, useDismiss, ICON, DENSITY, LAYOUT, GRADIENT, entityHue, moduleGradient,
+  useTheme, cx, useDismiss, ICON, DENSITY, LAYOUT, GRADIENT, FLAT, entityHue, moduleGradient,
   tint, statusMeta,
   Button, IconButton, IconTile, Chip, ChipGroup, StatusPill, PriorityFlag, EntityTag,
   Avatar, EmptyState, Panel, GroupLabel, Banner,
@@ -4644,7 +4644,7 @@ export function CarouselViewer({ atom }) {
                  keyboard-reachable and invisible. */
               className={cx('h-1.5 rounded-full transition-all',
                 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current', c.fg,
-                i === at ? cx('w-6', GRADIENT.brandBar) : cx('w-1.5', t.trackOff, 'hover:opacity-70'))}
+                i === at ? cx('w-6', FLAT.brandBar) : cx('w-1.5', t.trackOff, 'hover:opacity-70'))}
             />
           ))}
         </div>
@@ -6147,7 +6147,7 @@ function PortalFooter({
       <div className={cx(WIDE, 'py-12 grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1.2fr]')}>
         <div>
           <span className="flex items-center gap-2.5">
-            <span className={cx('w-8 h-8 rounded-lg flex-shrink-0', GRADIENT.brand)} />
+            <span className={cx('w-8 h-8 rounded-lg flex-shrink-0', FLAT.brand)} />
             <span className={cx('text-base font-semibold', t.text)}>{orgName}</span>
           </span>
           {form.description && (
@@ -6206,7 +6206,7 @@ function PortalFooter({
           <span className={cx('flex items-center gap-1.5', t.textMuted)}>
             Powered by
             <span className={cx('inline-flex items-center gap-1.5 font-medium', t.textSecondary)}>
-              <span className={cx('w-3.5 h-3.5 rounded-[4px] flex-shrink-0', GRADIENT.brand)} />
+              <span className={cx('w-3.5 h-3.5 rounded-[4px] flex-shrink-0', FLAT.brand)} />
               RelayHQ
             </span>
           </span>

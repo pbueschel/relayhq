@@ -40,8 +40,8 @@ export function Button({
   const { t, a } = useTheme();
   const c = a(accent);
 
-  // v1's primary actions were gradients, not flat fills. `grad` restores that;
-  // `solid` stays for secondary commits where a gradient would be noise.
+  // v1's primary actions were gradients; since D1 `grad` is the module's flat solid.
+  // `solid` stays for secondary commits in the caller's accent.
   const gradClass = gradient || moduleGradient(moduleKey || 'catalog', 'bar');
 
   const look =
@@ -236,7 +236,7 @@ export function Avatar({ name, size = 'md', className, ring }) {
   return (
     <span
       title={name}
-      className={cx('inline-flex items-center justify-center rounded-full bg-gradient-to-br text-white font-medium flex-shrink-0',
+      className={cx('inline-flex items-center justify-center rounded-full text-white font-medium flex-shrink-0',
         AVATAR_SIZE[size], avatarGradient(name),
         ring && cx('border-2', t.ringOnBg),
         className)}
