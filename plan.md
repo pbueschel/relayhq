@@ -1131,6 +1131,18 @@ Needs something shown to Phil, or an answer, before it can be briefed:
     proposal editor is built from the same parts as the other edit cards (`DraftCard`,
     `EditGrid`, the design system's inputs), with a before and after picture; the agent says what
     was off-style.
+    **Built and wrapped 2026-12-12** by `r5-small` (code `e2ea805`, wrap `c344d83`; its entry and
+    decisions are on the branch). Gates on `e2ea805`, read by the lead from the files: smoke 3044,
+    engines 421 (delete table 40 kinds), build, render 49, card 27 / 0, width 19, nav workspace
+    128/128, users 138/138, configuration 30/30, assets 136/136 — all exit 0. One users replay
+    was VOID (the display went off 11:34–11:38) and one failed 137/138 on the earlier tip; both
+    outputs kept, the path fixed in `e2ea805`. The lead looked at `E3-after` and `Q1-after`.
+    **Calls the builder made, to tell Phil:** the chargeable default's reason became the switch's
+    tooltip; tickets and enrollments never move with a contact, so no seeded company can be
+    emptied and the refusal now says they "stay with the company they were raised under"; the
+    whole proposal card was restyled, not only its edit state; locked department rows look like
+    the free one until pressed. Pictures in `…/scratchpad/r5-small/shots/` for the next page.
+    **Not verified:** dark theme; a company delete by click.
   - [ ] W17.10.17 — **Role is a license; permissions are separate** *(his `E4`)*. A person is an
     Agent or a Requester; what an Agent may do is a set of permissions an Administrator gives
     them in a pop-up from the person card; the permissions are defined in Administration.
@@ -1355,6 +1367,23 @@ Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md`
   and exit code in a file, including the full click-path replay with no sleep or display-off;
   paths broken by an approved change are repointed, each listed; `public/shots/` regenerated;
   then `main` fast-forwarded and pushed only after the lead has read the files.
+  **Merged and read 2026-12-12 (lead read every gate file and exit code; tested tree `c826b94`,
+  wrap `862fad9`):** smoke 3073, engines 432, build clean, render 49 routes, width 19 routes + 2
+  pop-ups, card 27/0, search 275, portal-addresses 76, contrast 17/17, deletes 40 kinds,
+  catalog-guards 38 — all exit 0. Click paths: 1297 of 1297 replayable reached across 14 maps
+  (1301 mapped), no VOID, no sleep or display-off in the power log from 12:20 to 13:26.
+  **Two things short of the AC as written, accepted:** (a) the replay ran as fourteen one-map
+  runs, not one no-argument run (the agent's shell stops a foreground command at ten minutes);
+  seven maps ran on `a124ca2` and seven on `1c36dda`, and `git diff --stat a124ca2 c826b94`
+  lists only `test/nav/service.json` and `public/shots/*.png`; (b) one path was repointed —
+  `problems.facet.header-controls` expected "Priority:", which round three's `D25` made an
+  aria-label only; it now expects the visible "Reassign", and its `eval` records the two named
+  dropdowns but **does not assert them** (`nav-replay.js:492` only prints an eval). Owed in
+  W21.2: make that path fail when either dropdown loses its name. Integrator's fixes, one
+  commit each: `61ab47e` (portal's collapsed section really inert under React 19), `2086bd5`
+  (`SCHEMA_VERSION` 7 → 8), `a124ca2` (two hints gone), `1c36dda` (the repoint), `c826b94`
+  (22 pictures). **Not verified:** a real picture or logo upload on the merged tree; the
+  "57 addresses" count in the schema comment; nobody has looked at the merged product by eye.
 - [ ] W21.2 — **The two left-side menus, finished on the merged tree** *(his `N1`, approved)* —
   fresh agent after W21.1. **AC:** W17.10.11's change reapplied on top of `main` as merged (not
   a merge of `3b2b1b5`'s click-path maps: the maps are rewritten again from the merged ones);
