@@ -446,8 +446,12 @@ export function FilterPill({ icon: Icon, label, active, open, onClick, className
  * name and tooltip read "Status: Open — change". Use it wherever a card would
  * otherwise print a value as a chip AND offer a "Change …" button for it: the
  * value is shown once, and the value is the control.
+ *
+ * `filled` (D26) is for a STATUS or a PRIORITY: the pill takes the hue's soft
+ * fill, on-soft text and soft border, so the value's colour reads at a glance.
+ * Other values (a queue, an audience) stay on the neutral outline.
  */
-export function ValuePill({ name, label, icon: Icon, dot, hue, open, onClick, className }) {
+export function ValuePill({ name, label, icon: Icon, dot, hue, filled, open, onClick, className }) {
   const { t, a } = useTheme();
   const c = hue ? a(hue) : null;
   const tip = `${name}: ${label} — change`;
@@ -460,11 +464,14 @@ export function ValuePill({ name, label, icon: Icon, dot, hue, open, onClick, cl
       aria-label={tip}
       title={tip}
       className={cx('flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium border transition-colors',
-        t.bgInput, t.borderLight, t.bgHover, c ? c.fg : t.text, className)}
+        filled && c
+          ? cx(c.soft, c.border, c.fgOnSoft, c.softHover)
+          : cx(t.bgInput, t.borderLight, t.bgHover, c ? c.fg : t.text),
+        className)}
     >
       {dot && c
         ? <span className={cx('w-1.5 h-1.5 rounded-full flex-shrink-0', c.dot)} />
-        : Icon && <Icon size={ICON.base} className={cx('flex-shrink-0', c ? c.fg : t.textMuted)} />}
+        : Icon && <Icon size={ICON.base} className={cx('flex-shrink-0', c ? (filled ? c.fgOnSoft : c.fg) : t.textMuted)} />}
       <span className="truncate">{label}</span>
       <ChevronGlyph className={cx(t.textMuted, 'transition-transform', open && 'rotate-180')} />
     </button>

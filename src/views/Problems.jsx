@@ -809,7 +809,7 @@ function ProblemCardBody({ record, onClose }) {
               options={LIFECYCLE.map(s => ({
                 value: s.key, label: s.label, icon: s.icon, accent: statusMeta(s.key).hue,
                 hint: s.key === 'known_error' && !ready ? 'needs a workaround' : undefined,
-                dot: true, pillHue: statusMeta(s.key).hue,
+                dot: true, pillHue: statusMeta(s.key).hue, fill: true,
               }))}
             />
             <TilePicker
@@ -822,7 +822,7 @@ function ProblemCardBody({ record, onClose }) {
               accent={HUE}
               options={PRIORITY_KEYS.map(k => ({
                 value: k, label: priorityMeta(k).label, accent: priorityMeta(k).hue, icon: priorityMeta(k).icon,
-                pillHue: priorityMeta(k).hue,
+                pillHue: priorityMeta(k).hue, fill: true,
               }))}
             />
             {ready

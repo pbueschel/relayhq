@@ -302,7 +302,7 @@ export const PRIORITY = {
   urgent: { hue: 'red',    label: 'Urgent', rank: 4, icon: BurstGlyph },
   high:   { hue: 'orange', label: 'High',   rank: 3, icon: Flame },
   medium: { hue: 'amber',  label: 'Medium', rank: 2, icon: AlertTriangle },
-  low:    { hue: 'gray',   label: 'Low',    rank: 1, icon: BangGlyph },
+  low:    { hue: 'emerald', label: 'Low',   rank: 1, icon: BangGlyph },   // was gray; green→yellow→orange→red (D26)
 };
 
 export function priorityMeta(key) {

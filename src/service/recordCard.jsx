@@ -133,7 +133,7 @@ export function TilePicker({ label, pillLabel, icon, value, options, onChange, c
     <div className="relative">
       {valueName && current
         ? <ValuePill name={valueName} label={current.label} icon={current.icon || icon} dot={current.dot}
-            hue={current.pillHue} open={open} onClick={() => setOpen(o => !o)} />
+            hue={current.pillHue} filled={current.fill} open={open} onClick={() => setOpen(o => !o)} />
         : <FilterPill icon={icon} label={pillLabel || (valueName ? emptyLabel || label : current?.label || label)}
             active={!pillLabel && !valueName && !!current} open={open} onClick={() => setOpen(o => !o)} />}
       {/* `align="right"` for a pill near the card's right edge: a menu hung from

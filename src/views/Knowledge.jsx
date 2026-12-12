@@ -751,7 +751,7 @@ export function KnowledgeCard({ id, onClose }) {
               label="Status" valueName="Status" icon={Target}
               value={atom.status} onChange={(v) => touch(atom.id, { status: v })}
               columns={3} accent={f.hue}
-              options={STATUSES.map(o => ({ ...o, dot: true, pillHue: o.accent }))}
+              options={STATUSES.map(o => ({ ...o, dot: true, pillHue: o.accent, fill: true }))}
             />
             <TilePicker
               label="Audience" valueName="Audience" icon={Users}

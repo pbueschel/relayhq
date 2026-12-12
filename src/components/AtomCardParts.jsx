@@ -134,7 +134,7 @@ function usePillMenu() {
 function PickerPill({ icon, label, pillLabel, current, valueName, emptyLabel, open, onClick }) {
   if (valueName && current) {
     return <ValuePill name={valueName} label={current.label} icon={current.icon || icon} dot={current.dot}
-      hue={current.pillHue} open={open} onClick={onClick} />;
+      hue={current.pillHue} filled={current.fill} open={open} onClick={onClick} />;
   }
   return (
     <FilterPill icon={icon}

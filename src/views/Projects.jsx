@@ -2806,7 +2806,7 @@ function TilePicker({ label, pillLabel, icon, value, options, onChange, columns 
     <div className="relative" ref={pop.ref}>
       {valueName && current
         ? <ValuePill name={valueName} label={current.label} icon={current.icon || icon} dot={current.dot}
-            hue={current.pillHue} open={pop.open} onClick={pop.toggle} />
+            hue={current.pillHue} filled={current.fill} open={pop.open} onClick={pop.toggle} />
         : <FilterPill icon={icon} label={pillLabel || current?.label || label} active={!pillLabel && !!current} open={pop.open} onClick={pop.toggle} />}
       <FloatMenu open={pop.open} anchorRef={pop.ref} width={width}>
         <MenuLabel>{label}</MenuLabel>
@@ -3194,7 +3194,7 @@ export function TaskCard({ id, onClose }) {
                   setStatus(project, task, v);
                 }}
                 options={(project.statuses || PERSONAL_STATUSES).map(st => ({
-                  value: st.id, label: st.label, accent: st.hue || 'gray', icon: Circle, dot: true, pillHue: st.hue || 'gray',
+                  value: st.id, label: st.label, accent: st.hue || 'gray', icon: Circle, dot: true, pillHue: st.hue || 'gray', fill: true,
                 }))}
               />
               <TilePicker
@@ -3202,7 +3202,7 @@ export function TaskCard({ id, onClose }) {
                 value={task.priority || 'medium'}
                 onChange={(v) => patchTask(task.id, { priority: v })}
                 options={PRIORITY_ORDER.map(p => ({
-                  value: p, label: PRIORITY[p].label, accent: PRIORITY[p].hue, icon: PRIORITY[p].icon, pillHue: PRIORITY[p].hue,
+                  value: p, label: PRIORITY[p].label, accent: PRIORITY[p].hue, icon: PRIORITY[p].icon, pillHue: PRIORITY[p].hue, fill: true,
                 }))}
               />
               <Chip accent={overdue ? 'red' : 'gray'} icon={CalendarClock}>

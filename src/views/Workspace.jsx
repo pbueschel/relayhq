@@ -3242,7 +3242,7 @@ function TilePicker({ label, icon, value, options, onChange, columns = 3, accent
     <div className="relative">
       {valueName && current ? (
         <ValuePill name={valueName} label={current.label} icon={current.icon} dot={current.dot}
-          hue={current.pillHue} open={open} onClick={() => setOpen(o => !o)} />
+          hue={current.pillHue} filled={current.fill} open={open} onClick={() => setOpen(o => !o)} />
       ) : (
         <FilterPill
           icon={icon}
@@ -3505,7 +3505,7 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
                 options={['open', 'in_progress', 'pending', 'on_hold', 'resolved', 'closed']
                   .map(s => ({
                     value: s, label: statusMeta(s).label, accent: statusMeta(s).hue, icon: Target,
-                    dot: true, pillHue: statusMeta(s).hue,
+                    dot: true, pillHue: statusMeta(s).hue, fill: true,
                   }))}
               />
               <TilePicker
@@ -3519,7 +3519,7 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
                 width="w-80"
                 options={Object.keys(PRIORITY).map(p => ({
                   value: p, label: PRIORITY[p].label, accent: PRIORITY[p].hue, icon: PRIORITY[p].icon,
-                  pillHue: PRIORITY[p].hue,
+                  pillHue: PRIORITY[p].hue, fill: true,
                 }))}
               />
               <TilePicker
