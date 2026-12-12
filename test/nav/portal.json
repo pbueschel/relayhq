@@ -176,7 +176,7 @@
           "kind": "view",
           "start": "#/portal",
           "path": [
-            "My requests (2)"
+            "My requests (1)"
           ],
           "clicks": 1,
           "lands_in": "list",
@@ -1357,7 +1357,7 @@
           "kind": "record",
           "start": "#/portal",
           "path": [
-            "My requests (2)",
+            "My requests (1)",
             "Cannot sign in to the reporting console"
           ],
           "clicks": 2,
@@ -1373,7 +1373,7 @@
           "kind": "record",
           "start": "#/portal",
           "path": [
-            "My requests (2)",
+            "My requests (1)",
             "Sponsorship deposit for the Retail Ops Summit"
           ],
           "clicks": 2,
@@ -1391,7 +1391,7 @@
           "kind": "action",
           "start": "#/portal",
           "path": [
-            "My requests (2)",
+            "My requests (1)",
             "Cannot sign in to the reporting console",
             "aria:Anything that helps",
             "type:Still failing after the cache clear",

@@ -2042,7 +2042,10 @@ export default function Portal({ route }) {
   const tabs = [
     { value: 'help', label: DOOR.help.label, icon: DOOR.help.icon, accent: DOOR.help.hue },
     { value: 'services', label: DOOR.services.label, icon: DOOR.services.icon, accent: DOOR.services.hue },
-    { value: 'requests', label: 'My requests', icon: Inbox, accent: entityHue('ticket'), count: myTickets.length },
+    /* D44: the tab counts what the page leads with — requests on the go, not
+       every request ever raised (closed ones are listed below, uncounted). */
+    { value: 'requests', label: 'My requests', icon: Inbox, accent: entityHue('ticket'),
+      count: myTickets.filter(tk => !['resolved', 'closed', 'cancelled'].includes(tk.status)).length },
   ];
   /* APPROVALS HAVE A PLACE. "Waiting on you" was a block on the Get Help home
    * only, at the fold of a 900px screen and counted nowhere. It is a tab now,
