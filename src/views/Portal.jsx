@@ -2920,7 +2920,7 @@ function Expander({ label, children }) {
         <ChevronRight size={ICON.md} className={cx('flex-shrink-0', !reduced && 'transition-transform duration-200', open && 'rotate-90')} />
         {label}
       </button>
-      <div style={{ height: open ? h : 0 }} aria-hidden={!open} inert={open ? undefined : ''}
+      <div style={{ height: open ? h : 0 }} aria-hidden={!open} inert={!open}
         className={cx('overflow-hidden', !reduced && 'transition-[height] duration-[240ms] ease-[cubic-bezier(0.34,1.3,0.64,1)]')}>
         <div ref={inner}>{children}</div>
       </div>
