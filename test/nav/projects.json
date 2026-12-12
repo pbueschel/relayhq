@@ -521,7 +521,7 @@
     "Retire legacy API keys"
    ],
    "clicks": 1,
-   "expect_text": "Status:",
+   "expect_text": "Reassign",
    "lands_in": "card",
    "hold_ms": 120
   },
