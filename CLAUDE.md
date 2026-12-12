@@ -163,10 +163,12 @@ the plan. The Opus agents will perform all build operations."*
   own, writing each gate's full output and exit code to a file. The lead reads those files, not the
   integrator's summary, before anything is called done. Where `docs/playbooks/phase3-build.md` has
   the lead merging or running gates, read "the integrator".
-- **Nobody waits on a notice.** Background-job and agent notices were lost again and again on
-  12-04 and 12-05. An agent runs a gate in the foreground or polls its output file; it marks done
-  with a one-line `done.txt` in its scratch folder, and the lead watches those files and the gate
-  files, not messages. A brief that leaves this out will stall.
+- **Nobody waits on a notice** (they were lost again and again on 12-04/05). An agent runs a gate
+  in the foreground; it marks done with a one-line `done.txt` in its scratch folder, and the lead
+  watches those files and the gate files, not messages. A brief that leaves this out will stall.
+- **An agent wraps after every work item, and the next item goes to a fresh agent** (Phil,
+  12-11, so a filling context loses nothing): commit, a worklog entry and any decision on its own
+  branch — never `plan.md`. The procedure is `docs/playbooks/agent-wrap.md`; every brief cites it.
 - **Push when merged and green** is Phil's standing go-ahead for this repo (12-04). After a push the
   lead tells him the commit and the gate results. Sharing a link is still held (below).
 

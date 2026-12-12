@@ -479,3 +479,18 @@ may want differently are also listed as questions in `plan.md` (E17, "Open quest
   audit comes first; nothing is built from it before he has seen the ranked gaps.
 - **Configuration and Administration become two left-side menus** — his direction in place of the
   lead's recommended dropdown. Built as a proposal to photograph, not merged.
+
+## 2026-12-11 — A build agent wraps after every work item; the next item goes to a fresh agent
+
+- **Phil:** "Let's also make sure we're not going to run into compression issues with token
+  utilization for the worker teammates. We should have them wrap-session after each work item."
+- **How it is done here** (`docs/playbooks/agent-wrap.md`): the agent commits, appends its own
+  worklog entry and any decision on its branch, and stops; the lead reads it, updates `plan.md`,
+  and starts a new agent for the next item. **Adapted from the `wrap-session` skill in one
+  respect — the lead's call, told to Phil:** an agent does not edit `plan.md`, because the lead
+  edits it on `main` throughout and a branch copy would conflict at every merge.
+- **`.gitattributes` sets `merge=union` on both journals** so several branches appending to the
+  end of the same file merge without a conflict. **Accepted:** entries from different branches
+  land in merge order, not strictly by time; each heading carries its date and the agent's name.
+- **Rejected:** a handoff file per agent (a second journal — the global rule forbids it); keeping
+  one long-lived agent per branch and trusting its context (what prompted this).
