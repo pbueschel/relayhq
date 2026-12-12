@@ -53,6 +53,7 @@ export const DELETE_KINDS = {
   contract:        { collection: 'contracts',         noun: 'agreement' },
   location:        { collection: 'locations',         noun: 'location' },
   assetmodel:      { collection: 'assetModels',       noun: 'asset model' },
+  timeentry:       { collection: 'timeEntries',       noun: 'time entry' },
 };
 
 /* Records that belong to another record and go when it goes. Checked to a fixed

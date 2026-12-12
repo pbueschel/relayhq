@@ -17,9 +17,10 @@ export const SECTIONS = {
   /* TicketCard (Workspace.jsx). Every section carries a <CustomFieldSlot>. The
    * ticket has no comment thread: its replies and internal notes are its notes. */
   ticket: [
-    { id: 'strip', label: 'Where it stands', fields: [f('Status', true), f('Priority', true), f('Queue', true), f('Assigned', true), f('Labels'), f('Access'), f('SLA')] },
+    /* W17.10.12.2: the title (edited from the card's header) is listed here, the section under it. */
+    { id: 'strip', label: 'Where it stands', fields: [f('Title', true), f('Status', true), f('Priority', true), f('Queue', true), f('Assigned', true), f('Labels', true), f('Access'), f('SLA')] },
     { id: 'requester', label: 'Who it is from', fields: [f('Requester'), f('Customer or employee'), f('VIP'), f('Copied in'), f('Email'), f('Plan and seats')] },
-    { id: 'conversation', label: 'Conversation', fields: [f('Description'), f('Came in on'), f('Raised against'), f('Replies and internal notes', true), f('Request form answers')] },
+    { id: 'conversation', label: 'Conversation', fields: [f('Description', true), f('Came in on'), f('Raised against'), f('Replies and internal notes', true), f('Request form answers')] },
     { id: 'linked-items', label: 'Linked items', fields: [f('Linked items'), f('Linked task', true)] },
     { id: 'time', label: 'Time', fields: [f('Entries', true), f('Logged'), f('Chargeable', true), f('Agreement')] },
   ],

@@ -7,7 +7,7 @@ import {
   Tag, Play, Crown, MapPin, ShieldCheck, Check, Briefcase,
   MonitorSmartphone, Star, Pause, X, Hash, Target, ShoppingCart,
   BookOpen, Monitor, Key,
-  Eye, EyeOff, Ban, Coins, FileSignature, UserX,
+  Eye, EyeOff, Ban, Coins, FileSignature, UserX, PencilLine, Trash2,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON, DENSITY, PRIORITY, STATUS,
@@ -22,7 +22,9 @@ import {
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
   useDismiss,
 } from '@/ds';
-import { useStore, patchIn, addTo, selfOrgId, uid, nowISO, NOW } from '@/store/store.js';
+import { useStore, patchIn, addTo, update, selfOrgId, uid, nowISO, NOW } from '@/store/store.js';
+import { EditToggle, CommitInput, LabelEditor } from '@/service/recordCard.jsx';
+import { deleteRecord } from '@/lib/deleteRecord.js';
 import { navigate, openCard } from '@/lib/router.js';
 import { canDecide, progress, startApproval, matchingPolicies } from '@/lib/approvals.js';
 import { raiseServiceRequest, nextTicketKey } from '@/lib/servicerequest.js';
@@ -3139,6 +3141,20 @@ function SkippedAssignments({ ticketId, now }) {
   );
 }
 
+/** One title or description edit, said as a system line in the conversation (W17.10.12.2). */
+function EditLine({ entry, now }) {
+  const { t } = useTheme();
+  return (
+    <p className={cx('flex items-start gap-1.5 text-xs', t.textSecondary)} data-relayhq-system-lines="edit">
+      <PencilLine size={ICON.base} className={cx('flex-shrink-0 mt-0.5', t.textMuted)} />
+      <span className="min-w-0">
+        {entry.detail}
+        {entry.at && <span className={t.textMuted}>{` · ${fmtStamp(entry.at, now)}`}</span>}
+      </span>
+    </p>
+  );
+}
+
 function CommentBubble({ comment, data, now }) {
   const { t, a } = useTheme();
   const author = findPerson(data, comment.authorId);
@@ -3365,6 +3381,47 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
   const thread = opener ? comments.slice(1) : comments;
 
   const patch = (fields) => patchIn('tickets', ticket.id, { ...fields, updatedAt: now.toISOString() });
+
+  /* W17.10.12.2: THE TITLE AND THE DESCRIPTION EDIT IN PLACE, AND SAY SO. The
+   * description is what the requester wrote, so an edit never passes silently:
+   * the ticket and its activity line are one write, and the line — who, when,
+   * and for the title from what to what — is drawn in the conversation where
+   * it happened. The first comment, the requester's own message, is never
+   * touched. */
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [editingDescription, setEditingDescription] = useState(false);
+  const titleRefused = useRef(false);
+  const editText = (field, to) => {
+    const at = nowISO();
+    const who = personName(data, meId) || 'Someone';
+    update(s => {
+      const current = (s.tickets || []).find(x => x.id === ticket.id);
+      if (!current) return s;
+      const from = current[field] || '';
+      if ((to || '') === from) return s;
+      return {
+        ...s,
+        tickets: s.tickets.map(x => (x.id === ticket.id ? { ...x, [field]: to, updatedAt: at } : x)),
+        activity: [...(s.activity || []), {
+          id: uid('act'), at, actorId: meId, verb: 'updated',
+          targetType: 'ticket', targetId: ticket.id,
+          targetLabel: joinDots([current.key, field === 'title' ? to : current.title]),
+          edit: field, from, to,
+          detail: field === 'title'
+            ? `${who} changed the title from “${from}” to “${to}”.`
+            : `${who} edited the description.`,
+        }],
+      };
+    });
+  };
+  const edits = (useStore(selectActivity) || [])
+    .filter(e => e && e.targetType === 'ticket' && e.targetId === ticket.id && (e.edit === 'title' || e.edit === 'description'));
+  const describedEdited = edits.some(e => e.edit === 'description');
+  /* Labels: the words already in use on tickets are offered; a new one is typed. */
+  const allTickets = data.tickets || [];
+  const labelsInUse = useMemo(() => [...new Set(allTickets.flatMap(x => x.labels || []))], [allTickets]);
+  const hiddenLabels = (ticket.labels || []).filter(l => !labels.includes(l));
+
   /* W17.17: a required custom field left empty holds the ticket open. Resolve and the
    * status menu stay as they are; a press changes nothing and the line names the field. */
   const closeCheck = useCloseBlock('ticket', ticket);
@@ -3442,6 +3499,15 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
       size="modalXl"
       icon={Inbox}
       title={ticket.title}
+      titleEditor={canWork && editingTitle ? (
+        <CommitInput label="Title" hideLabel required autoFocus accent="rose" value={ticket.title}
+          onRefuse={(why) => { titleRefused.current = !!why; }}
+          onCommit={(v) => { editText('title', v); setEditingTitle(false); }} />
+      ) : null}
+      headerAside={canWork ? (
+        <EditToggle editing={editingTitle} label="Edit title"
+          onToggle={() => { if (editingTitle && titleRefused.current) return; setEditingTitle(v => !v); }} />
+      ) : null}
       /* THE CONDENSED TOP. Key, company, queue, how it arrived, when it
          opened — everything that merely identifies the ticket, in one line
          that lives in the `flex-shrink-0` header and so is still on screen at
@@ -3541,7 +3607,10 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
               <PriorityFlag priority={ticket.priority} />
             </>
           )}
-          {labels.length > 0 && <ChipGroup items={labels} accent="rose" icon={Tag} max={4} />}
+          {canWork ? (
+            <LabelEditor items={labels} offered={labelsInUse} accent="rose" icon={Tag} noun="label"
+              onChange={(next) => patch({ labels: [...hiddenLabels, ...next] })} />
+          ) : labels.length > 0 && <ChipGroup items={labels} accent="rose" icon={Tag} max={4} />}
           {/* Whose desk the record sits on is a multi-company question. With
               one company the requester line below already says Customer or
               Employee, which is the same fact in the reader's own terms. */}
@@ -3638,11 +3707,23 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
             <Avatar name={requester.name} size="md" />
             <PersonLink id={requester.id} name={requester.name} className="text-sm font-medium" />
             <PersonStatusMark id={requester.id} />
-            <span className={cx('text-xs ml-auto', t.textMuted)}>{fmtStamp(ticket.createdAt, now)}</span>
+            <span className={cx('text-xs ml-auto', t.textMuted)}>
+              {fmtStamp(ticket.createdAt, now)}{describedEdited ? ' · description edited' : ''}
+            </span>
+            {canWork && (
+              <EditToggle editing={editingDescription} label="Edit description"
+                onToggle={() => setEditingDescription(v => !v)} />
+            )}
           </div>
-          <p className={cx('text-sm leading-relaxed whitespace-pre-wrap', t.text)}>
-            {ticket.description || 'No description was given.'}
-          </p>
+          {canWork && editingDescription ? (
+            <CommitInput label="Description" hideLabel multiline rows={5} autoFocus accent="rose"
+              value={ticket.description || ''} placeholder="Describe what was asked"
+              onCommit={(v) => { editText('description', v || ''); setEditingDescription(false); }} />
+          ) : (
+            <p className={cx('text-sm leading-relaxed whitespace-pre-wrap', t.text)}>
+              {ticket.description || 'No description was given.'}
+            </p>
+          )}
           {opener && (
             <p className={cx('text-sm leading-relaxed whitespace-pre-wrap mt-2', t.text)}>
               {opener.body}
@@ -3653,9 +3734,12 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
 
         <SkippedAssignments ticketId={ticket.id} now={now} />
 
-        {thread.map(comment => (
-          <CommentBubble key={comment.id} comment={comment} data={data} now={now} />
-        ))}
+        {/* Replies and the title and description edits, in the order they happened. */}
+        {[...thread.map(c => ({ at: c.at, comment: c })), ...edits.map(e => ({ at: e.at, edit: e }))]
+          .sort((x, y) => (parseDate(x.at)?.getTime() || 0) - (parseDate(y.at)?.getTime() || 0))
+          .map(row => (row.comment
+            ? <CommentBubble key={row.comment.id} comment={row.comment} data={data} now={now} />
+            : <EditLine key={row.edit.id} entry={row.edit} now={now} />))}
 
         {canWork ? (
           <>

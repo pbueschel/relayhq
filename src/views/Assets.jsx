@@ -22,7 +22,7 @@ import {
 import { useStore, patchIn, addTo, getState, update, selfOrgId, uid, nowISO, NOW } from '@/store/store.js';
 import { navigate, openCard, closeCard } from '@/lib/router.js';
 import { deleteRecord, deleteImpact, usedInLine, refusal } from '@/lib/deleteRecord.js';
-import { RecordFooter, InlinePicker } from '@/service/recordCard.jsx';
+import { RecordFooter, InlinePicker, EditToggle, CommitInput } from '@/service/recordCard.jsx';
 import { useMultiCompany, ownRecords } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
@@ -4485,49 +4485,12 @@ function contractItems(contracts) {
 
 /* ---------- the pieces ---------- */
 
-/** Edit details / Done — the neutral outline: the card's one colored action is its footer's. */
-function EditToggle({ editing, onToggle, label = 'Edit details' }) {
-  return (
-    <Button size="xs" variant="outline" icon={editing ? Check : PencilLine} aria-pressed={editing} onClick={onToggle}>
-      {editing ? 'Done' : label}
-    </Button>
-  );
-}
+/* EditToggle and CommitInput live in src/service/recordCard.jsx since batch 2,
+ * where the ticket, task and person cards share them. */
 
 /** Field grids run three across. */
 function EditGrid({ children }) {
   return <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-start">{children}</div>;
-}
-
-/**
- * A typed value on a record that exists — saved when the reader leaves the
- * field (or presses Enter), never per keystroke. A value that cannot be saved
- * says so in words and keeps what was typed.
- */
-function CommitInput({ label, value, onCommit, accent, type = 'text', required, hint, placeholder, validate, min }) {
-  const shown = value == null ? '' : String(value);
-  const [text, setText] = useState(shown);
-  const [error, setError] = useState(null);
-  useEffect(() => { setText(shown); setError(null); }, [shown]);
-  const commit = () => {
-    const raw = text.trim();
-    if (raw === shown) { setError(null); return; }
-    if (required && !raw) { setError(`${label} cannot be empty. Not saved.`); return; }
-    const next = type === 'number' ? numberOrNull(raw) : (raw || null);
-    if (type === 'number' && raw && next == null) { setError('Enter a number. Not saved.'); return; }
-    if (type === 'number' && next != null && min != null && next < min) { setError(`At least ${min}. Not saved.`); return; }
-    const problem = validate ? validate(next) : null;
-    if (problem) { setError(`${problem} Not saved.`); return; }
-    setError(null);
-    onCommit(next);
-  };
-  return (
-    <Field label={label} hint={hint} required={required} error={error}>
-      <Input accent={accent} aria-label={label} type={type} value={text} placeholder={placeholder} min={min}
-        onChange={(e) => setText(e.target.value)} onBlur={commit}
-        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-    </Field>
-  );
 }
 
 /** A typed value in a draft — held in the draft until Create. */

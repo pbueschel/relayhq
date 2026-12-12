@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, Lock, Pencil, ShieldAlert, Trash2, TriangleAlert, User, X } from 'lucide-react';
+import { ArrowRight, Check, Lock, Pencil, PencilLine, Plus, ShieldAlert, Trash2, TriangleAlert, User, X } from 'lucide-react';
 import {
   useTheme, cx, ICON,
   Button, IconButton, Chip, GroupLabel, Divider, ListRow, Input, SearchInput, TileGroup,
-  FilterPill, ValuePill, Menu, MenuItem, MenuLabel,
+  FilterPill, ValuePill, Menu, MenuItem, MenuLabel, Field, Textarea, FloatMenu, usePopup,
 } from '@/ds';
 import { PersonLink } from '@/components/PersonLink.jsx';
 
@@ -451,5 +451,141 @@ export function RecordFooter({ kind, name, cascadeNote, onDelete, note, onClose,
         {primary}
       </div>
     </>
+  );
+}
+
+/* ==================================================================== *
+ * IN-PLACE EDITING — the pieces every card edits with (W17.10.12)
+ *
+ * Written for the estate cards (Assets.jsx, batch 1) and promoted here when the
+ * ticket, the task and the person card needed the same ones (batch 2): one
+ * toggle, one typed value that saves on leaving the field, one label control.
+ * ==================================================================== */
+
+/** Edit details / Done — the neutral outline: the card's one colored action is its footer's. */
+export function EditToggle({ editing, onToggle, label = 'Edit details', ariaLabel }) {
+  return (
+    <Button size="xs" variant="outline" icon={editing ? Check : PencilLine} aria-pressed={editing}
+      aria-label={ariaLabel ? (editing ? 'Done' : ariaLabel) : undefined} onClick={onToggle}>
+      {editing ? 'Done' : label}
+    </Button>
+  );
+}
+
+function numberOrNull(v) {
+  if (v === '' || v == null) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * A typed value on a record that exists — saved when the reader leaves the
+ * field (or presses Enter), never per keystroke. A value that cannot be saved
+ * says so in words and keeps what was typed; the record keeps its old value.
+ * `multiline` is a text area: Enter makes a new line and ⌘↵ saves.
+ */
+export function CommitInput({ label, value, onCommit, onRefuse, accent, type = 'text', required, hint, placeholder, validate, min, multiline, rows = 4, autoFocus, hideLabel, className }) {
+  const shown = value == null ? '' : String(value);
+  const [text, setText] = useState(shown);
+  const [error, setErrorState] = useState(null);
+  /* `onRefuse` hears every refusal and every clear, so a card can keep the
+   * field open while it says why (a Done pressed on an empty title). */
+  const setError = (why) => { setErrorState(why); if (onRefuse) onRefuse(why); };
+  useEffect(() => { setText(shown); setErrorState(null); }, [shown]);
+  const commit = () => {
+    const raw = text.trim();
+    if (raw === shown.trim()) { setError(null); return; }
+    if (required && !raw) { setError(`${label} cannot be empty. Not saved.`); return; }
+    const next = type === 'number' ? numberOrNull(raw) : (raw || null);
+    if (type === 'number' && raw && next == null) { setError('Enter a number. Not saved.'); return; }
+    if (type === 'number' && next != null && min != null && next < min) { setError(`At least ${min}. Not saved.`); return; }
+    const problem = validate ? validate(next) : null;
+    if (problem) { setError(`${problem} Not saved.`); return; }
+    setError(null);
+    onCommit(next);
+  };
+  return (
+    <Field label={hideLabel ? null : label} hint={hint} required={hideLabel ? false : required} error={error} className={className}>
+      {multiline ? (
+        <Textarea accent={accent} aria-label={label} rows={rows} value={text} placeholder={placeholder} autoFocus={autoFocus}
+          onChange={(e) => setText(e.target.value)} onBlur={commit}
+          onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') e.currentTarget.blur(); }} />
+      ) : (
+        <Input accent={accent} aria-label={label} type={type} value={text} placeholder={placeholder} min={min} autoFocus={autoFocus}
+          onChange={(e) => setText(e.target.value)} onBlur={commit}
+          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+      )}
+    </Field>
+  );
+}
+
+const norm = (s) => String(s ?? '').trim().toLowerCase();
+
+/**
+ * LABELS AND TAGS — one control for a ticket's labels and a task's tags.
+ *
+ * Every chip can be removed where it stands; one "Add" opens a short list of
+ * the words already in use on records of the same kind, and a word typed that
+ * is not on it is added as it is. There is no separate place to manage the
+ * list: a word is in use because a record carries it.
+ */
+export function LabelEditor({ items = [], offered = [], onChange, accent = 'gray', icon, noun = 'label' }) {
+  const { t } = useTheme();
+  const pop = usePopup();
+  const [query, setQuery] = useState('');
+  const have = new Set(items.map(norm));
+  const q = norm(query);
+  const choices = [...new Set(offered.filter(Boolean).map(String))]
+    .filter(x => !have.has(norm(x)) && (!q || norm(x).includes(q)))
+    .sort((x, y) => x.localeCompare(y))
+    .slice(0, 8);
+  const exact = q && ([...offered, ...items].some(x => norm(x) === q));
+  const close = () => { setQuery(''); pop.close(); };
+  const add = (word) => {
+    const w = String(word).trim();
+    if (!w || have.has(norm(w))) { close(); return; }
+    onChange([...items, w]);
+    close();
+  };
+  const remove = (word) => onChange(items.filter(x => x !== word));
+
+  return (
+    <span className="inline-flex items-center gap-1 flex-wrap min-w-0">
+      {items.map(x => (
+        <Chip key={x} accent={accent} icon={icon} title={String(x)} onRemove={() => remove(x)} removeLabel={`Remove ${noun} ${x}`}>
+          {String(x)}
+        </Chip>
+      ))}
+      <span className="relative" ref={pop.ref}>
+        <button type="button" onClick={pop.toggle} aria-expanded={pop.open} aria-haspopup="menu" aria-label={`Add a ${noun}`}
+          title={`Add a ${noun}`}
+          className={cx('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border border-dashed transition-colors',
+            t.borderLight, t.textSecondary, t.bgHover)}>
+          <Plus size={ICON.xs} className="flex-shrink-0" />
+          {items.length ? null : `Add ${noun}`}
+        </button>
+        <FloatMenu open={pop.open} anchorRef={pop.ref} width={240}>
+          <MenuLabel>{`Add a ${noun}`}</MenuLabel>
+          <div className="px-2 pb-1">
+            <Input autoFocus accent={accent} aria-label={`Find or type a ${noun}`} value={query}
+              placeholder={`Find or type a ${noun}`}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') add(choices.find(x => norm(x) === q) || (exact ? '' : query) || choices[0] || '');
+                if (e.key === 'Escape') close();
+              }} />
+          </div>
+          {q && !exact && (
+            <MenuItem icon={Plus} accent={accent} label={`Add “${query.trim()}”`} onClick={() => add(query)} />
+          )}
+          {choices.map(x => (
+            <MenuItem key={x} icon={icon} accent={accent} label={x} onClick={() => add(x)} />
+          ))}
+          {!choices.length && !q && (
+            <p className={cx('px-3 py-2 text-xs', t.textMuted)}>{`Type a new ${noun}.`}</p>
+          )}
+        </FloatMenu>
+      </span>
+    </span>
   );
 }
