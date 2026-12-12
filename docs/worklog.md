@@ -395,3 +395,37 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   sent onward; E18 waits on the UI/UX evaluation and the separate Azure subscription (not
   TrueVet's). Local `main` is two docs commits ahead of `origin/main` (`76f1f06`); they ride
   with the next push rather than spend a 50-minute replay on journal lines.
+
+## 2026-12-11 — E19 product readiness: eight sources read in full, 21 work items, and a design before/after page for Phil
+
+- **Changed:** no product code on `main`. Phil sent eight links (legal ×3, security, planning ×2,
+  design) and asked for coverage as RelayHQ moves toward a product. A first pass read captions
+  only; he asked for the reels in full, so each was downloaded, transcribed and its on-screen text
+  read from frames (`yt-dlp`, `ffmpeg`, `whisper-cpp`, installed with Homebrew) — which recovered
+  the lists behind "comment for the link". Written: `docs/research/2026-12-11-product-readiness-sources.md`
+  (method, every list, a 20-row table of attacks with RelayHQ's answer) and **E19** in `plan.md`
+  (W19.1–W19.21, each marked now / before UAT / before an outside user / before a paying
+  customer). Found on the way: five unsanitized `dangerouslySetInnerHTML` sinks; the repo is
+  public and unlicensed; no linter, type checker or accessibility check in any gate.
+- **Design:** mid-session Phil asked for the guideline as before/after artifacts on the most common
+  screens. One Opus agent (`design-after`, medium effort) built `D1`–`D23` on branch
+  `design/after` (tip `575624c`), took real pictures before and after, and built the page; the
+  lead read its gate outputs (smoke 3016, engines 280, build clean, render-check 49/49, no sleep)
+  and the page in full, had three item texts corrected to match what was built, and published it
+  privately with the store declared: `https://claude.ai/artifact/XDSVKbcEL39FZcdN1FVL92`
+  (29 files confirmed by `list_files`; both collections empty).
+- **Not verified:** the page has not been opened on claude.ai by anyone — rendering and saving
+  there are unchecked until Phil opens it. Width-check, card-check and the click-path replay were
+  not run on the branch. No reel's claim was checked against its primary source. The reel videos
+  and transcripts exist only in this session's scratchpad.
+- **Next:** read Phil's answers — `db_list` on slug `f4aecaf1-f577-4b87-8cce-f3d2ca4226fd`,
+  collections `responses` (`D1`…`D23`) and `changes`. Rework each "Change it" and revert each
+  "Not now" on `design/after`, then have an integrator merge the approved set as `W17.10.n` items
+  through all seven gates (tell Phil the lid stays open about 50 minutes for the replay). His own
+  UI/UX list (W17.10) is still expected in chat. Of E19's "now" items, W19.2 (sanitize stored
+  HTML) is the one to build first once he says go.
+- **Held/blocked:** the before/after page and every earlier artifact URL are not to be sent
+  onward; the landing pitch is not cleared for sharing; `design/after` is not merged; W19.6,
+  W19.9 and W19.13 wait on Phil; E18 waits on his UI/UX evaluation and the separate Azure
+  subscription. Local `main` is ahead of `origin/main` (`76f1f06`) by docs-only commits, not
+  pushed — a push spends a 50-minute replay; they ride with the next code push.

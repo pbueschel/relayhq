@@ -1048,16 +1048,16 @@ sequence stands — no E18 build item starts before his UI/UX evaluation; nothin
 
 **Design**
 
-- [ ] W19.15 — **Before and after, on the seven most-used screens** *(in progress 2026-12-11)* —
-  branch `design/after` (worktree `relayhq-wt/design-after`, unmerged, a proposal) applies 23
-  numbered changes `D1`–`D23`, one commit each so any can be dropped; real screenshots of the desk,
-  the ticket card, the portal, Users, the person card, Library and the knowledge card are taken
-  from `main` and from the branch with `gen-shots`. **AC:** a private artifact showing each pair
-  with the changes on that screen, each answerable Approve / Change it / Not now with a note
-  (collection `responses`, ids `D1`…`D23`), a section naming where the guideline collides with a
-  standing rule, and the "Your changes" list (collection `changes`). Smoke, engines, build and
-  render-check results on the branch are stated, with every failure named. The full click-path
-  replay is **not** run on a proposal and is owed before any merge.
+- [x] W19.15 — **Before and after, on the seven most-used screens** *(done 2026-12-11)* —
+  branch `design/after` (worktree `relayhq-wt/design-after`, tip `575624c`, unmerged, a proposal)
+  applies 23 numbered changes `D1`–`D23`, one commit each (`D4` and `D8` have a follow-up commit)
+  so any can be dropped; real screenshots of the desk, the ticket card, the portal, Users, the
+  person card, Library and the knowledge card were taken from `main` and from the branch with
+  `gen-shots`, both themes. On the branch at `575624c`: smoke 3016, engines 280, build clean,
+  render-check 49 of 49 routes, no sleep in any Chrome window (outputs read by the lead).
+  **Not run:** width-check, card-check and the click-path replay — owed before any merge. Tests
+  changed on the branch only where a pinned word was one the proposal removes (`test/nav/*.json`,
+  `test/render-check.js`; listed on the page). The page is in **Held**, below.
 - [ ] W19.16 — **Build what he approves; make the adopted rules executable** — **AC:** each approved
   `D` item is merged as a `W17.10.n` item (this is his UI/UX pass) through every gate including the
   replay; each rule he adopts from the guideline is a smoke guard, a line on the styleguide's Rules
@@ -1068,6 +1068,28 @@ sequence stands — no E18 build item starts before his UI/UX evaluation; nothin
   entity color map (Rule 0), the record card.
 
 ## Held — awaiting Phil's go-ahead
+
+- **The design before/after artifact** (published 2026-12-11, private; changes and wording by the
+  lead, built by `design-after`, read in full by the lead before publishing): seven screens, each
+  a real before and after picture in both themes, and the 23 changes `D1`–`D23` on branch
+  `design/after`, each Approve / Change it / Not now with a note; a section on where the guideline
+  collides with a standing rule (`D1` flat color and `D14` the portal's plain background go
+  against "the v1 visual language is preserved"); the checks run; and the "Your changes" list.
+  Saved to the artifact's store — collection `responses`, document id = `D1`…`D23`, `decision` =
+  `approve` | `change` | `notnow`, `note`, `title`, `at`; collection `changes`, fields `n`, `text`,
+  `at`, `edited`. Read both with the artifact `db_list` tool (slug
+  `f4aecaf1-f577-4b87-8cce-f3d2ca4226fd`). Both collections were empty at publish. Its source is
+  the artifact itself — the scratchpad copy does not survive a reboot. **Not checked:** nobody has
+  opened it on claude.ai yet; the files and the store were confirmed from the server side only.
+  Not cleared for sharing; the URL is not to be sent onward:
+  `https://claude.ai/artifact/XDSVKbcEL39FZcdN1FVL92`
+  **What it unblocks:** W19.16 — each approved `D` item is merged as a `W17.10.n` item through
+  every gate including the replay; each "Change it" is reworked on the branch first; each
+  "Not now" is reverted there. Nothing from `design/after` reaches `main` before his answers.
+- **Three recommendations from E19 await his word** (2026-12-11): the repo's visibility (W19.6 —
+  recommended: this demo stays public, the deployable product starts in a new private repo); the
+  four tool sets from the Heitmann reel (W19.13 — recommended: install none); who owns and sells
+  RelayHQ, the name as a trademark, insurance (W19.9).
 
 - **The round-three questions artifact** (published 2026-12-07, private; wording by the lead, page
   built by `r3-questions`, read in full by the lead before publishing): what round three built

@@ -387,3 +387,28 @@ may want differently are also listed as questions in `plan.md` (E17, "Open quest
   that the gate came from more than one run.
 - **Worktrees:** Phil's go-ahead of 12-10 covers the six `r3b/*` worktrees, their branches and
   `r3/integrate`. `r3/spelling` is not covered — deleting it needs a force — and stays.
+
+## 2026-12-11 — Product readiness becomes E19; the design guideline is a lens, not yet a rule; reels are read in full
+
+- **E19 exists, and every item says when it must be true** — now, before UAT, before an outside
+  user, before a paying customer. **Why:** Phil's eight sources (legal, security, planning, design)
+  mostly bite when data becomes shared, and his 12-04 sequence — no E18 build before his UI/UX
+  evaluation — stands; a flat to-do list would have read as "all of this next".
+- **A design proposal is real code on an unmerged branch, photographed — not a drawn mockup.**
+  `design/after` carries `D1`–`D23`, one commit each; before and after are both `gen-shots`
+  pictures. **Why:** the global rule that a mockup depicting the product is generated from it; an
+  approved change is already built; a rejected one is one revert. **Rejected:** a hand-drawn
+  "after" — it would show a product that does not exist. **Cost accepted:** the click-path replay
+  is not run on a proposal and is owed before any merge.
+- **The "LLM UI Smells" gist is reference, not rule.** It is kept on the branch with its address and
+  revision. It does not override "the v1 visual language is preserved, not redesigned", signature
+  gradients as a token role, the entity color map or the record card without Phil's word — `D1`
+  and `D14` are put to him as exactly that question. What he adopts becomes a smoke guard (W19.16).
+- **Reels and videos sent as sources are read in full** — downloaded, transcribed, and their
+  on-screen text read from frames — after Phil rejected a captions-only pass. The synthesis goes in
+  `docs/research/` in our own words; the videos and transcripts stay out of the repo (it is public,
+  and they are other people's work). `yt-dlp`, `ffmpeg` and `whisper-cpp` were installed on this
+  Mac with Homebrew for it.
+- **Recommended, awaiting Phil — not decided:** leave this demo repo public and start the
+  deployable product in a new private one (W19.6); install none of the four tool sets from the
+  Heitmann reel (W19.13); legal documents are drafted here and reviewed by an attorney (W19.7).
