@@ -3733,7 +3733,9 @@ function ServiceCategoriesScreen({ categories, items, sole, policies, onPick, on
           ))}
         </div>
       ) : (
-        <div className="flex flex-wrap gap-4 items-stretch">
+        /* D33: one even grid — three across, every card the same size, a short
+           last row left-aligned (it used to stretch the last two wide). */
+        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 items-stretch">
           {categories.map(cat => (
             <ServiceCategoryCard
               key={cat.id}
@@ -3755,14 +3757,11 @@ function ServiceCategoryCard({ category, items, onPick }) {
   const hue = entityHue('product');
   const c = a(hue);
   const Glyph = serviceGlyph(category.icon, Boxes);
-  const free = items.filter(i => !Number(i.price)).length;
-  const approvals = items.filter(i => i.approvalPolicyId).length;
-
   return (
     <button
       onClick={() => onPick(category.id)}
       className={cx('group relative text-left rounded-2xl border overflow-hidden p-5 flex flex-col',
-        'flex-1 basis-[18rem] min-w-[16rem] shadow-sm',
+        'shadow-sm',
         'transition-transform duration-200 hover:-translate-y-1 hover:shadow-xl', t.portalCard)}
     >
       <span aria-hidden className={cx('absolute inset-x-0 top-0 h-1 opacity-0 group-hover:opacity-100 transition-opacity', c.rail)} />
@@ -3783,12 +3782,7 @@ function ServiceCategoryCard({ category, items, onPick }) {
         <span className="flex items-center gap-1.5">
           <Package size={ICON.xs} />{plural(items.length, 'service', 'services')}
         </span>
-        {free > 0 && (
-          <span className="flex items-center gap-1.5"><DollarSign size={ICON.xs} />{free} at no charge</span>
-        )}
-        {approvals > 0 && (
-          <span className="flex items-center gap-1.5"><Stamp size={ICON.xs} />{approvals} need sign-off</span>
-        )}
+        {/* D33: the footer keeps only the count. */}
       </span>
     </button>
   );
