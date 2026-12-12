@@ -2536,9 +2536,9 @@ function PreviewStrip({
   return (
     <div className={cx('flex-shrink-0 border-b relative', STRIP.height, LAYOUT.zNestedModal, t.border, t.bgSubtle)}>
       <div className="w-full h-full px-5 flex items-center gap-2">
-        <span className={cx('flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] flex-shrink-0', t.textMuted)}>
+        <span className={cx('flex items-center gap-1.5 text-xs font-medium flex-shrink-0', t.textMuted)}>
           <Eye size={ICON.sm} />
-          <span className="hidden md:inline">Portal preview</span>
+          <span className="hidden md:inline">Preview</span>
         </span>
 
         {form && (forms || []).length > 1 && (
@@ -2552,11 +2552,6 @@ function PreviewStrip({
           />
         )}
         {draft && <Chip accent="amber" icon={CircleAlert}>Draft — not published</Chip>}
-        {form && (
-          <span className={cx('hidden xl:block text-[11px] truncate min-w-0', t.textMuted)}>
-            {external ? 'This is what a customer sees.' : 'This is what an employee sees.'}
-          </span>
-        )}
 
         <span className="flex-1" />
 
@@ -3173,7 +3168,8 @@ function PortalHero({
 function DoorCards({ facts, help, services }) {
   return (
     <div className="mt-7 max-w-4xl mx-auto grid gap-4 sm:grid-cols-2 text-left items-start">
-      <DoorCard door={DOOR.help} fact={facts.help} tier={help} />
+      {/* D17: the Get Help card carries no footer count. */}
+      <DoorCard door={DOOR.help} fact={null} tier={help} />
       <DoorCard door={DOOR.services} fact={facts.services} tier={services} />
     </div>
   );
@@ -3220,10 +3216,12 @@ function DoorCard({ door, fact, tier }) {
         </ul>
       )}
 
-      <p className={cx('mt-4 pt-3 flex items-center gap-2 text-xs border-t', t.textMuted, t.border)}>
-        <FactGlyph size={ICON.xs} className="flex-shrink-0" />
-        {fact}
-      </p>
+      {fact && (
+        <p className={cx('mt-4 pt-3 flex items-center gap-2 text-xs border-t', t.textMuted, t.border)}>
+          <FactGlyph size={ICON.xs} className="flex-shrink-0" />
+          {fact}
+        </p>
+      )}
     </section>
   );
 }
