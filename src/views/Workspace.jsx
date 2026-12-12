@@ -17,7 +17,7 @@ import {
   Monogram, CompanyCell,
   ListRow, Stat, Banner, Divider,
   Field, Input, Textarea, Select, TileGroup, SearchInput,
-  Modal, Menu, MenuItem, MenuLabel, FilterPill,
+  Modal, Menu, MenuItem, MenuLabel, FilterPill, ValuePill,
   LensBar, SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
   useDismiss,
@@ -3224,25 +3224,34 @@ function Composer({ onSend, accent = 'rose' }) {
 /**
  * A dropdown whose options are a compact tile grid rather than a native select.
  *
- * `pillLabel` makes the closed pill name the ACTION instead of the current
- * value. The ticket card shows status and priority as coloured pills one row
- * above these controls, and a picker that also printed "Open" made three facts
- * into six renderings inside one 60-pixel band. Left unset — as the task card
- * leaves it — the pill still reads its own value.
+ * THE VALUE IS THE CONTROL (D24, Phil 2026-12-11: "having them in two separate
+ * places is redundant"). This reverses the earlier rule, under which
+ * `pillLabel` made the closed pill name the ACTION ("Change status") because
+ * the value was printed as a chip one row above. Now `valueName` makes the
+ * closed pill a ValuePill: the current value in its own colour, named
+ * "Status: Open — change", and the card prints no separate chip for it. An
+ * empty value shows `emptyLabel` ("Choose a queue"). `pillLabel` remains for a
+ * picker that genuinely names an action; left unset with no `valueName`, the
+ * pill reads its own value as before.
  */
-function TilePicker({ label, icon, value, options, onChange, columns = 3, accent = 'purple', width = 'w-72', pillLabel, note }) {
+function TilePicker({ label, icon, value, options, onChange, columns = 3, accent = 'purple', width = 'w-72', pillLabel, note, valueName, emptyLabel }) {
   const { t } = useTheme();
   const [open, setOpen] = useState(false);
   const current = options.find(o => o.value === value);
   return (
     <div className="relative">
-      <FilterPill
-        icon={icon}
-        label={pillLabel || current?.label || label}
-        active={!pillLabel && !!current}
-        open={open}
-        onClick={() => setOpen(o => !o)}
-      />
+      {valueName && current ? (
+        <ValuePill name={valueName} label={current.label} icon={current.icon} dot={current.dot}
+          hue={current.pillHue} open={open} onClick={() => setOpen(o => !o)} />
+      ) : (
+        <FilterPill
+          icon={icon}
+          label={pillLabel || (valueName ? emptyLabel || label : current?.label || label)}
+          active={!pillLabel && !valueName && !!current}
+          open={open}
+          onClick={() => setOpen(o => !o)}
+        />
+      )}
       <Menu open={open} onClose={() => setOpen(false)} width={width}>
         <MenuLabel>{label}</MenuLabel>
         <div className="p-2">
@@ -3260,7 +3269,7 @@ function TilePicker({ label, icon, value, options, onChange, columns = 3, accent
   );
 }
 
-function PeoplePicker({ label, people, value, onChange, allowNone = true, pillLabel }) {
+function PeoplePicker({ label, people, value, onChange, allowNone = true, pillLabel, align }) {
   const [open, setOpen] = useState(false);
   const current = people.find(p => p.id === value);
   return (
@@ -3272,7 +3281,7 @@ function PeoplePicker({ label, people, value, onChange, allowNone = true, pillLa
         open={open}
         onClick={() => setOpen(o => !o)}
       />
-      <Menu open={open} onClose={() => setOpen(false)} width="w-64">
+      <Menu open={open} onClose={() => setOpen(false)} width="w-64" align={align}>
         <MenuLabel>{label}</MenuLabel>
         {allowNone && (
           <MenuItem label="Unassigned" hint="Stays in the queue" selected={!value} onClick={() => { onChange(null); setOpen(false); }} />
@@ -3442,7 +3451,8 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
         /* One company on the desk: our own name on our own ticket says nothing.
          * A customer's ticket always names the customer's organisation. */
         multiCompany || !access.self ? org?.name : null,
-        queue?.name || 'General queue',
+        /* D24: the queue dropdown in the band shows it for someone who can work the ticket. */
+        canWork ? null : queue?.name || 'General queue',
         `via ${source.label.toLowerCase()}`,
         `opened ${fmtStamp(ticket.createdAt, now)}`,
       ])}
@@ -3474,14 +3484,64 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
       }
     >
       {/* ---------- 1 · WHERE IT STANDS ----------
-          State and permission only. The record type is the rose Inbox tile in
-          the header, the key and the company are in the subtitle three pixels
-          above, and the queue is in the subtitle too — this row used to print
-          all four a second time. */}
+          State and permission. THE VALUE IS THE CONTROL (D24): for someone who
+          can work the ticket, status, priority and queue are each shown once, as
+          a dropdown showing the current value — no chip above a "Change …"
+          button. The record type is the rose Inbox tile in the header and the
+          key and company are in the subtitle. A reader who cannot work it keeps
+          the read-only chips and the one sentence about the grant. */}
       <div className={cx('px-5 py-2.5 border-b space-y-2', t.border, t.bgSubtle)}>
         <div className="flex items-center gap-2 flex-wrap">
-          <StatusPill status={ticket.status} />
-          <PriorityFlag priority={ticket.priority} />
+          {canWork ? (
+            <>
+              <TilePicker
+                label="Status"
+                valueName="Status"
+                icon={Target}
+                value={ticket.status}
+                onChange={setStatus}
+                columns={3}
+                accent="rose"
+                options={['open', 'in_progress', 'pending', 'on_hold', 'resolved', 'closed']
+                  .map(s => ({
+                    value: s, label: statusMeta(s).label, accent: statusMeta(s).hue, icon: Target,
+                    dot: true, pillHue: statusMeta(s).hue,
+                  }))}
+              />
+              <TilePicker
+                label="Priority"
+                valueName="Priority"
+                icon={Filter}
+                value={ticket.priority}
+                onChange={(v) => patch({ priority: v })}
+                columns={4}
+                accent="rose"
+                width="w-80"
+                options={Object.keys(PRIORITY).map(p => ({
+                  value: p, label: PRIORITY[p].label, accent: PRIORITY[p].hue, icon: PRIORITY[p].icon,
+                  pillHue: PRIORITY[p].hue,
+                }))}
+              />
+              <TilePicker
+                label="Queue"
+                valueName="Queue"
+                emptyLabel="Choose a queue"
+                icon={Inbox}
+                value={ticket.queueId}
+                onChange={(v) => patch({ queueId: v })}
+                columns={2}
+                accent="rose"
+                width="w-80"
+                options={(data.queues || []).map(q => ({ value: q.id, label: q.name, accent: q.hue || 'gray', icon: Inbox }))}
+              />
+            </>
+          ) : (
+            <>
+              <StatusPill status={ticket.status} />
+              <PriorityFlag priority={ticket.priority} />
+            </>
+          )}
+          {labels.length > 0 && <ChipGroup items={labels} accent="rose" icon={Tag} max={4} />}
           {/* Whose desk the record sits on is a multi-company question. With
               one company the requester line below already says Customer or
               Employee, which is the same fact in the reader's own terms. */}
@@ -3494,11 +3554,11 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
             </button>
           )}
           <AccessChip access={access} />
-          {labels.length > 0 && <ChipGroup items={labels} accent="rose" icon={Tag} max={4} />}
           <span className="ml-auto flex items-center gap-1.5">
             <span className={cx('text-xs', t.textMuted)}>Assigned</span>
             {/* The avatar said who by initials only; the name beside it is the
-                link to the person the ticket is with. */}
+                link to the person the ticket is with. The name stays a link, not
+                a dropdown; Reassign sits right after it (D24). */}
             {ticket.assigneeId
               ? (
                 <>
@@ -3508,72 +3568,28 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
                 </>
               )
               : <Chip accent="amber">Unassigned</Chip>}
-          </span>
-        </div>
-
-        {/* The agent's half of the same card, marked rather than moved. */}
-        <div className="flex items-center gap-2 flex-wrap">
-          {/* D10: no "Agent only" mark beside the controls — only agents see them. */}
-          {canWork ? (
-            <>
-              {/* Each pill names what it CHANGES. The value it would otherwise
-                  print is already on the row above, in colour, or in the
-                  subtitle above that. */}
-              <TilePicker
-                label="Status"
-                pillLabel="Change status"
-                icon={Target}
-                value={ticket.status}
-                onChange={setStatus}
-                columns={3}
-                accent="rose"
-                options={['open', 'in_progress', 'pending', 'on_hold', 'resolved', 'closed']
-                  .map(s => ({
-                    value: s, label: statusMeta(s).label, accent: statusMeta(s).hue, icon: Target,
-                  }))}
-              />
-              <TilePicker
-                label="Priority"
-                pillLabel="Change priority"
-                icon={Filter}
-                value={ticket.priority}
-                onChange={(v) => patch({ priority: v })}
-                columns={4}
-                accent="rose"
-                width="w-80"
-                options={Object.keys(PRIORITY).map(p => ({
-                  value: p, label: PRIORITY[p].label, accent: PRIORITY[p].hue, icon: PRIORITY[p].icon,
-                }))}
-              />
-              <TilePicker
-                label="Queue"
-                pillLabel="Move queue"
-                icon={Inbox}
-                value={ticket.queueId}
-                onChange={(v) => patch({ queueId: v })}
-                columns={2}
-                accent="rose"
-                width="w-80"
-                options={(data.queues || []).map(q => ({ value: q.id, label: q.name, accent: q.hue || 'gray', icon: Inbox }))}
-              />
+            {canWork && (
               <PeoplePicker
                 label="Assign to"
                 pillLabel={ticket.assigneeId ? 'Reassign' : 'Assign'}
                 people={pickablePeople(data, [ticket.assigneeId])}
                 value={ticket.assigneeId}
                 onChange={(v) => patch({ assigneeId: v })}
+                align="right"
               />
-            </>
-          ) : (
-            /* The ONE statement of the grant on this card. The time block and
-               the conversation used to repeat the whole sentence, so a
-               read-only ticket said the same thing three times. */
-            <span className={cx('text-xs', t.textSecondary)}>
-              {grantStamp(data, access) || 'This company has not shared its tickets for work.'}
-              {granter ? <>{' '}Ask <PersonLink id={granter.id} /> to raise Tickets to Work.</> : ''}
-            </span>
-          )}
+            )}
+          </span>
         </div>
+
+        {!canWork && (
+          /* The ONE statement of the grant on this card. The time block and
+             the conversation used to repeat the whole sentence, so a
+             read-only ticket said the same thing three times. */
+          <p className={cx('text-xs', t.textSecondary)}>
+            {grantStamp(data, access) || 'This company has not shared its tickets for work.'}
+            {granter ? <>{' '}Ask <PersonLink id={granter.id} /> to raise Tickets to Work.</> : ''}
+          </p>
+        )}
 
         {/* THE CLOCK, in one sentence. The chip form of it is in the footer,
             which is also always on screen, so it is not drawn twice. */}

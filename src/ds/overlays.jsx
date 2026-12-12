@@ -439,6 +439,38 @@ export function FilterPill({ icon: Icon, label, active, open, onClick, className
   );
 }
 
+/**
+ * A value that is its own control (D24). The closed pill shows the CURRENT
+ * value — in that value's own colour, with its own dot or icon — on the same
+ * neutral outline as FilterPill, and a chevron says it opens. Its accessible
+ * name and tooltip read "Status: Open — change". Use it wherever a card would
+ * otherwise print a value as a chip AND offer a "Change …" button for it: the
+ * value is shown once, and the value is the control.
+ */
+export function ValuePill({ name, label, icon: Icon, dot, hue, open, onClick, className }) {
+  const { t, a } = useTheme();
+  const c = hue ? a(hue) : null;
+  const tip = `${name}: ${label} — change`;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={!!open}
+      aria-haspopup="menu"
+      aria-label={tip}
+      title={tip}
+      className={cx('flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium border transition-colors',
+        t.bgInput, t.borderLight, t.bgHover, c ? c.fg : t.text, className)}
+    >
+      {dot && c
+        ? <span className={cx('w-1.5 h-1.5 rounded-full flex-shrink-0', c.dot)} />
+        : Icon && <Icon size={ICON.base} className={cx('flex-shrink-0', c ? c.fg : t.textMuted)} />}
+      <span className="truncate">{label}</span>
+      <ChevronGlyph className={cx(t.textMuted, 'transition-transform', open && 'rotate-180')} />
+    </button>
+  );
+}
+
 function ChevronGlyph({ className }) {
   return (
     <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true" className={cx('flex-shrink-0', className)}>
