@@ -1385,23 +1385,6 @@ function ReadinessStrip({ tiles, value, onChange }) {
   );
 }
 
-/**
- * The mark that says a block is the agent's half of the card.
- *
- * ONE CARD SERVES THE ISSUER AND THE AGENT. What an agent sees extra does not
- * get a different layout — it gets the same card with the extra blocks marked,
- * so the two readers are looking at one record and not at two products.
- */
-function StaffOnly({ children }) {
-  const { t } = useTheme();
-  return (
-    <span className={cx('inline-flex items-center gap-1 text-xs font-medium', t.textMuted)}>
-      <Lock size={ICON.xs} />
-      {children || 'Agent only'}
-    </span>
-  );
-}
-
 /* ==================================================================== *
  * THE TIME DESK — the same list, switched to its Time lens
  *
@@ -2756,9 +2739,6 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
     <div className="px-5 py-4 space-y-3">
       <div className="flex items-center gap-2 flex-wrap">
         <GroupLabel>Time</GroupLabel>
-        {/* No second StaffOnly here — the controls row above already marks where
-            the agent-only half of this card begins, and repeating the badge on
-            every section makes the mark meaningless. */}
         <span className={cx('text-xs', t.textSecondary)}>
           {joinDots([
             `${totals.count} ${totals.count === 1 ? 'entry' : 'entries'}`,
@@ -3536,10 +3516,7 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
 
         {/* The agent's half of the same card, marked rather than moved. */}
         <div className="flex items-center gap-2 flex-wrap">
-          {/* The ONE agent-only mark on the card. It sits here, at the first
-              agent-only thing the reader meets; the Time block used to repeat it
-              and a badge on every section marks nothing. */}
-          <StaffOnly />
+          {/* D10: no "Agent only" mark beside the controls — only agents see them. */}
           {canWork ? (
             <>
               {/* Each pill names what it CHANGES. The value it would otherwise
