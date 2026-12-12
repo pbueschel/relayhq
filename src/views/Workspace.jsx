@@ -16,7 +16,7 @@ import {
   Avatar, EmptyState, Card, Panel, Section, GroupLabel,
   Monogram, CompanyCell,
   ListRow, Stat, Banner, Divider,
-  Field, Input, Textarea, Select, TileGroup, SearchInput,
+  Field, Input, Textarea, Select, TileGroup, SearchInput, Toggle,
   Modal, Menu, MenuItem, MenuLabel, FilterPill, ValuePill,
   LensBar, SubTabs, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
@@ -2673,6 +2673,23 @@ function RequesterBlock({ requester, cc = [], children }) {
   );
 }
 
+/* The right end of a time entry's one line (W17.10.16): chargeable as a switch,
+ * then the line's own action. Both sit at an input's height so they line up
+ * with the fields, whose labels sit above them. */
+const LINE_HEIGHT = 'h-[38px] flex items-center flex-shrink-0';
+
+function ChargeableSwitch({ checked, onChange, ariaLabel, title }) {
+  return (
+    <div className={cx(LINE_HEIGHT, 'px-1')}>
+      <Toggle checked={checked} onChange={onChange} label="Chargeable" accent="emerald" ariaLabel={ariaLabel} title={title} />
+    </div>
+  );
+}
+
+function LineAction({ children }) {
+  return <div className={cx(LINE_HEIGHT, 'gap-1.5')}>{children}</div>;
+}
+
 /**
  * THE TIME BAND — billable time, in the card.
  *
@@ -2810,10 +2827,10 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
             `${totals.count} ${totals.count === 1 ? 'entry' : 'entries'}`,
             fmtMins(totals.logged),
             `${fmtMins(totals.chargeable)} chargeable`,
-            /* The agreement is NAMED once, in the composer's default note
-             * below. What belongs up here is only the case the note cannot
-             * cover: no agreement at all. */
-            def.contract ? null : (org && org.id !== data.settings?.selfOrgId ? 'no agreement in force' : 'our own work'),
+            /* The agreement is NAMED once, here (W17.10.16: the composer's
+             * default note gave way to one line; its sentence is the
+             * chargeable switch's tooltip). */
+            def.contract ? `under ${def.contract.name}` : (org && org.id !== data.settings?.selfOrgId ? 'no agreement in force' : 'our own work'),
           ])}
         </span>
         <Divider className="flex-1" />
@@ -2855,8 +2872,11 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
                 />
                 {d && (
                   <div className={cx('mt-1.5 ml-4 p-3 rounded-xl border space-y-2', t.bgSubtle, t.borderLight)}>
+                    {/* W17.10.16 (E3): ONE line — the fields, chargeable as a
+                     * switch at the right end, then Save and Cancel. The reason
+                     * takes a second line only when it is required. */}
                     <div className="flex flex-wrap items-end gap-2">
-                      <Field label="Duration" className="w-28">
+                      <Field label="Duration" className="w-24">
                         <Input accent="rose" aria-label="Duration" className="font-mono" value={draft.dur} autoFocus
                           onFocus={(e) => e.target.select()}
                           onChange={(e) => setDraft(x => ({ ...x, dur: e.target.value }))} />
@@ -2865,19 +2885,14 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
                         <Input accent="rose" aria-label="Note" value={draft.note}
                           onChange={(e) => setDraft(x => ({ ...x, note: e.target.value }))} />
                       </Field>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={cx('text-xs font-medium', t.textMuted)}>Chargeable</span>
-                      <Button variant={draft.billable ? 'solid' : 'outline'} accent={draft.billable ? 'emerald' : 'gray'} size="xs" icon={Coins}
-                        aria-label="Entry chargeable: Yes" aria-pressed={draft.billable}
-                        onClick={() => setDraft(x => ({ ...x, billable: true }))}>
-                        Yes
-                      </Button>
-                      <Button variant={!draft.billable ? 'solid' : 'outline'} accent={!draft.billable ? 'slate' : 'gray'} size="xs" icon={Ban}
-                        aria-label="Entry chargeable: No" aria-pressed={!draft.billable}
-                        onClick={() => setDraft(x => ({ ...x, billable: false }))}>
-                        No
-                      </Button>
+                      <ChargeableSwitch checked={!!draft.billable} ariaLabel="Entry chargeable"
+                        onChange={(v) => setDraft(x => ({ ...x, billable: v }))} />
+                      <LineAction>
+                        <Button variant="solid" accent="rose" size="sm" disabled={!!d.problem || !d.changes.length} onClick={() => saveEdit(entry)}>
+                          Save entry
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={stopEdit}>Cancel</Button>
+                      </LineAction>
                     </div>
                     {needsReason(entry) && (
                       <Field
@@ -2896,13 +2911,7 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
                         />
                       </Field>
                     )}
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <Button variant="solid" accent="rose" size="sm" disabled={!!d.problem || !d.changes.length} onClick={() => saveEdit(entry)}>
-                        Save entry
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={stopEdit}>Cancel</Button>
-                      {d.problem && <span role="alert" className={cx('text-xs', t.textSecondary)}>{d.problem}</span>}
-                    </div>
+                    {d.problem && <p role="alert" className={cx('text-xs', t.textSecondary)}>{d.problem}</p>}
                     {entry.billableReason && (
                       <p className={cx('text-[11px]', t.textMuted)}>{`Last reason given: ${entry.billableReason}`}</p>
                     )}
@@ -2923,9 +2932,12 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
          * `test/render-check.js` asserts this title on tkt-4808. */
         <Banner accent="amber" icon={Lock} title="Time cannot be logged against this company" />
       ) : (
-        <Card className={cx(DENSITY.cardPad, 'space-y-2')}>
+        <Card className={DENSITY.cardPad}>
+          {/* W17.10.16 (E3): ONE line — the fields, chargeable as a switch at
+           * the right end, then Log. Where the default came from is the
+           * switch's tooltip, and the agreement is named in the Time line above. */}
           <div className="flex flex-wrap items-end gap-2">
-            <Field label="Duration" className="w-24">
+            <Field label="Duration" className="w-20">
               <Input
                 accent="rose"
                 value={dur}
@@ -2937,7 +2949,7 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
             <Field label="When" className="w-52">
               <Input accent="rose" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
             </Field>
-            <Field label="Who did it" className="w-48">
+            <Field label="Who did it" className="w-36">
               <PeoplePicker
                 label="Who did it"
                 /* A lead logging an agent's Saturday night is the normal case in
@@ -2949,7 +2961,7 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
                 allowNone={false}
               />
             </Field>
-            <Field label="Note" className="flex-1 min-w-[12rem]" required>
+            <Field label="Note" className="flex-1 min-w-[6rem]" required>
               <Input
                 accent="rose"
                 value={note}
@@ -2957,43 +2969,21 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
                 placeholder="Say what this time was for"
               />
             </Field>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={cx('text-xs font-medium', t.textMuted)}>Chargeable</span>
-            <Button
-              variant={charge ? 'solid' : 'outline'}
-              accent={charge ? 'emerald' : 'gray'}
-              size="xs"
-              icon={Coins}
-              onClick={() => setBillable(true)}
-            >
-              Yes
-            </Button>
-            <Button
-              variant={!charge ? 'solid' : 'outline'}
-              accent={!charge ? 'slate' : 'gray'}
-              size="xs"
-              icon={Ban}
-              onClick={() => setBillable(false)}
-            >
-              No
-            </Button>
-            <span className={cx('text-[11px] min-w-0 truncate', t.textMuted)}>
-              {billable === null ? `default · ${def.why}` : `you chose this · the default was ${def.billable ? 'Yes' : 'No'}, ${def.why}`}
-            </span>
-            <span className="flex-1" />
-            <Button
-              variant="grad"
-              module={MODULE}
-              icon={Timer}
-              disabled={!mins || !note.trim()}
-              onClick={log}
-            >
-              {!mins
-                ? 'Log time — how long did it take?'
-                : (!note.trim() ? `Log ${fmtMins(mins)} — a note is required` : `Log ${fmtMins(mins)}`)}
-            </Button>
+            <ChargeableSwitch checked={charge} ariaLabel="Chargeable" onChange={setBillable}
+              title={billable === null
+                ? `Default: ${def.billable ? 'chargeable' : 'not chargeable'} · ${def.why}`
+                : `You chose this · the default was ${def.billable ? 'chargeable' : 'not chargeable'}, ${def.why}`} />
+            <LineAction>
+              <Button
+                variant="grad" size="sm"
+                module={MODULE}
+                icon={Timer}
+                disabled={!mins || !note.trim()}
+                onClick={log}
+              >
+                {!mins ? 'Log time' : `Log ${fmtMins(mins)}`}
+              </Button>
+            </LineAction>
           </div>
         </Card>
       )}
