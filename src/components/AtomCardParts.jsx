@@ -132,13 +132,16 @@ function usePillMenu() {
  * The ticket card's tile picker: a pill that names what it CHANGES, and a small
  * grid of tiles under it. The value itself is already printed, in colour, on
  * the row above — so the pill does not print it a second time.
+ *
+ * D4: a pill with a `pillLabel` is a card's secondary action, so it stays the
+ * neutral outline; colour is kept for the card's one primary action.
  */
 export function TilePicker({ label, pillLabel, icon, value, options, onChange, columns = 3, accent = 'purple', width = 'w-72', align }) {
   const m = usePillMenu();
   const current = options.find(o => o.value === value);
   return (
     <div className="relative">
-      <FilterPill icon={icon} label={pillLabel || current?.label || label} active={!!current} open={m.open} onClick={m.toggle} />
+      <FilterPill icon={icon} label={pillLabel || current?.label || label} active={!pillLabel && !!current} open={m.open} onClick={m.toggle} />
       <Menu open={m.open} onClose={m.close} width={width} align={align}>
         <MenuLabel>{label}</MenuLabel>
         <div className="p-2">
@@ -158,7 +161,7 @@ export function ListPicker({ label, pillLabel, icon, value, options, onChange, n
   const current = options.find(o => o.value === value);
   return (
     <div className="relative">
-      <FilterPill icon={icon} label={pillLabel || current?.label || label} active={!!current} open={m.open} onClick={m.toggle} />
+      <FilterPill icon={icon} label={pillLabel || current?.label || label} active={!pillLabel && !!current} open={m.open} onClick={m.toggle} />
       <Menu open={m.open} onClose={m.close} width={width} align={align}>
         <MenuLabel>{label}</MenuLabel>
         {/* The list scrolls, not the menu: the menu clips its own corners. */}

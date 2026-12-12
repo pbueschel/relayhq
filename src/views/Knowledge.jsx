@@ -810,7 +810,7 @@ function ArticleBlock({ atom, startEditing }) {
     <CardBlock
       label="Article"
       action={
-        <Button size="sm" variant="soft" accent="blue" icon={editing ? Check : Pencil} onClick={() => setEditing(e => !e)}>
+        <Button size="sm" variant={editing ? 'soft' : 'outline'} accent="blue" icon={editing ? Check : Pencil} onClick={() => setEditing(e => !e)}>
           {editing ? 'Done' : 'Edit article'}
         </Button>
       }

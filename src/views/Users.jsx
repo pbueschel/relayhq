@@ -464,7 +464,7 @@ function Fact({ label, managedBy, children }) {
 
 function EditToggle({ editing, onToggle, accent, label = 'Edit details' }) {
   return (
-    <Button size="xs" variant={editing ? 'solid' : 'soft'} accent={accent} icon={editing ? Check : Pencil} onClick={onToggle}>
+    <Button size="xs" variant={editing ? 'solid' : 'outline'} accent={accent} icon={editing ? Check : Pencil} onClick={onToggle}>
       {editing ? 'Done' : label}
     </Button>
   );
