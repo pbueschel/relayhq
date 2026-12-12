@@ -1087,6 +1087,21 @@ Needs something shown to Phil, or an answer, before it can be briefed:
     proposal edit and delete; `RecordFooter` on the service item card. **Lesson for the merge:**
     `design/after` was never replayed beyond the portal map after D24 — the full replay will
     find more paths like these four; budget for repointing them.
+    **`W17.10.12.3` built and wrapped 2026-12-12 00:33** (code `401d208`, wrap `20201f5`; the
+    agent's entry and decisions are on the branch): the three inherited workspace paths
+    repointed; managed lists in `src/lib/choiceLists.js` on Configuration › Workspace / Projects
+    / Users (a rename also rewrites rules that test for the word; a delete is refused while a
+    rule tests for it; every seeded department is directory-supplied and so locked); identity
+    provider add (draft) and remove (people kept as entered by hand); company Edit details and a
+    delete refused while anything belongs to it; draft proposal edit and delete; the service
+    item card deletes. Gates on `401d208`, read by the lead: smoke 3042, engines 404 (delete
+    table 38 rows), build, render 49, card 27 / 0, width 19, nav workspace 128/128,
+    configuration 29/29, users 138/138, catalog 128/128, projects 104/104, assets 136/136 — all
+    exit 0. **Open, to Phil on the round-five page:** `E5` a sync now re-applies roles through
+    the mapping (builder's decision in batch two); `L3` all eight departments locked; `K2` no
+    company can be deleted in practice, because a contact can be neither moved nor deleted
+    (recommended: let a contact move). Batches two and three go on the round-five page
+    (`review-page5`, scratch `…/scratchpad/review-page5/page5/`).
 
 Parked by Phil ("Not now"): L1–L4, the landing page's wording and whether it is cleared for sharing.
 
