@@ -2102,12 +2102,6 @@ export default function Portal({ route }) {
   const cardDoor = cardKind === 'service' ? DOOR.services : DOOR.help;
   const browsing = frameKind === 'category'
     || (frameKind === 'node' && frameNode?.node.type !== 'item');
-  /* How many tiers the browse runs to in this portal, and which one this level
-   * is. The home page is step one, so a card never opens on it. */
-  const tierCount = cardKind === 'service' || soleProduct ? 2 : 3;
-  const tierStep = frameKind === 'category' ? 2
-    : frameNode ? frameNode.trail.length + (soleProduct ? 1 : 2)
-    : null;
 
   /* The card's frame decides its own accent, eyebrow and title, so the border
    * tells you what you are standing on without a second label. */
@@ -2119,12 +2113,9 @@ export default function Portal({ route }) {
     : frameKind === 'category' ? entityHue('product')
     : frameKind === 'node' ? entityHue(frameNode?.node.type || 'product')
     : entityHue('item');
-  const cardEyebrow = frameKind === 'atom' ? (frameAtom?.format === 'guide' ? 'Guide' : 'Article')
-    : frameKind === 'form' ? 'Request'
-    : frameKind === 'receipt' ? 'Submitted'
-    : frameKind === 'resolved' ? 'Sorted'
-    : browsing && tierStep ? `Step ${tierStep} of ${tierCount}`
-    : cardKind === 'service' ? 'Service' : 'Help';
+  /* D28: nothing above the card's title — no "Step 2 of 3", "Request", "Help",
+   * "Article" or "Guide". The breadcrumb under the title says where you are. */
+  const cardEyebrow = null;
   const cardTitle = frameKind === 'atom' ? (frameAtom?.title || 'Article')
     : frameKind === 'form' ? (frameIntake?.name || 'Request')
     : frameKind === 'receipt' ? 'Request received'
@@ -2942,7 +2933,6 @@ function ApprovalCard({ approval, meId, nameOf, onList, onClose, returnFocusTo }
   return (
     <LeafCard
       accent={hue}
-      eyebrow="Approval"
       title={approval.subject || 'A decision is waiting on you'}
       subtitle={askedBy ? `${askedBy} asked for this` : null}
       crumbs={[{ name: 'Approvals', go: onList }, { name: approval.subject || 'Approval' }]}

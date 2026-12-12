@@ -56,8 +56,8 @@ const CASES = [
   ['#/portal/help/approvals?as=usr-tom', 'Nothing is waiting on you'],
 
   /* --- Get Help: Category › Sub-category › Item --- */
-  ['#/portal/help?node=cat-p-netsec', 'Step 2 of 3', 'Narrow it down.', 'Sign-in & passwords'],
-  ['#/portal/help?node=cat-s-signin', 'Step 3 of 3', 'Choose the thing you need.'],
+  ['#/portal/help?node=cat-p-netsec', 'Network & Security', 'Narrow it down.', 'Sign-in & passwords'],
+  ['#/portal/help?node=cat-s-signin', 'Sign-in & passwords', 'Choose the thing you need.'],
   ['#/portal/help?node=cat-i-cannot-sign-in', 'Try these before you raise anything', 'Report a sign-in problem', 'Get Help'],
   ['#/portal/help?node=cat-i-cannot-sign-in&answer=kb-reset-password', 'Did this resolve your issue?'],
   ['#/portal/help?node=cat-i-cannot-sign-in&answer=kb-account-locked', 'A locked account is almost never a deleted account'],
@@ -67,7 +67,7 @@ const CASES = [
   ['#/portal/help?node=cat-i-devices-not-listed', 'Laptop repair or replacement'],
 
   /* --- the customer portal: one product, so its sub-categories are the tier --- */
-  ['#/portal/support?node=cat-s-problems-feedback', 'Step 2 of 2', 'Checkout failing for shoppers'],
+  ['#/portal/support?node=cat-s-problems-feedback', 'Problems & feedback', 'Checkout failing for shoppers'],
   ['#/portal/support?node=cat-i-checkout-failing', 'Try these before you raise anything', 'Report a Storefront bug', '!Northwind Storefront ›'],
   ['#/portal/support?node=cat-i-checkout-failing&answer=kb-connect-payments', 'Did this resolve your issue?'],
   ['#/portal/support?node=cat-i-checkout-failing&subform=sf-storefront-bug', 'This goes to Customer Support'],
@@ -80,7 +80,7 @@ const CASES = [
   ['#/portal/technology?node=cat-i-apps-not-listed', 'Nothing written up for this yet'],
 
   /* --- Service Catalog --- */
-  ['#/portal/help?cat=svc-cat-hardware', 'Step 2 of 2', 'Choose what to order'],
+  ['#/portal/help?cat=svc-cat-hardware', 'Hardware', 'Choose what to order'],
   ['#/portal/help?svc=svc-headset', 'Order a headset', 'Request this', 'Hardware'],
   ['#/portal/help?svc=svc-headset&subform=sf-svc-headset', 'This goes to IT Support'],
   /* What to read before ordering does not ask whether it fixed a fault. */
