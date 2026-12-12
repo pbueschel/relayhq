@@ -831,3 +831,22 @@ approved, `N2` to change.
 - **Not changed, flagged:** the portal hero wash (`WASH` in `Portal.jsx`, 16% sheet / 30% glow) was tuned
   for a near-black page and reads a little muddier on #1E1E1E. It is the brand gradient, not a neutral; its
   strength is Phil's call after the pictures.
+
+## 2026-12-12 — integrate, W21.1: choices the merge brief left open
+- **`heroScrim` in the dark theme is `night-950`, not `stone-950`.** portal-home added the scrim
+  against the old near-black page; dark-theme rebased every neutral on the night ramp. Keeping
+  `stone-950` would fade the picture into a color the page no longer has. **Rejected:** leaving
+  the stone value (a stray off-ramp neutral, and a visible band at the hero's foot).
+- **The "two explainer hints" are the muted lines under Background picture and Logo** on the portal
+  card's Home page section. They are the only explainer sentences portal-home added to the card; the
+  tile captions ("Purple to amber", "One you upload") are option labels, not explainers, and stay.
+  The red refusal line under each control stays (a failed save must say so).
+- **Saved data is dropped, not migrated** (schema 7 → 8): the store's own pattern since v3, and the
+  seed is the demo. **Rejected:** a v7 → v8 migration that rewrites picsum addresses and strips role
+  fields — more code for demo data nobody keeps.
+- **`problems.facet.header-controls` is repointed to "Reassign" plus an eval of the two aria
+  names**, not to clicking the priority dropdown: the path is a one-click facet and its meaning
+  (the controls are in the strip) is kept; the click is already covered by `problems.edit.priority`.
+- **The full replay was run map by map** (`bun test/nav-check.js <map>`, 14 pieces) because the
+  agent shell holds a foreground command for at most 10 minutes; each piece took the lock itself
+  and checked its own power window. The pieces are recorded separately for the lead to assemble.

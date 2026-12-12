@@ -1190,3 +1190,81 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   sub-question under Phil's IdP ruling is whether the seat itself (Agent versus Requester) may
   come from the directory (Freshservice lets it; see Q3 "Middle positions").
 - **Held/blocked:** none.
+
+## 2026-12-12 — integrate, W21.1: the approved branches merged on `w17/integrate`, every gate green on `c826b94`
+- **Changed:** branch `w17/integrate` (worktree `~/Developer/relayhq-wt/integrate`), cut from `main`
+  at `62341ba`. Not pushed; `main` untouched. Merges, in order, each `--no-ff`:
+  `design/after` `f1afa96` → `d19af78`; `w17/portal-home` `532d6aa` → `b92c48d`;
+  `w17/crud` `c344d83` → `5763f16`; `w17/dark-theme` `7baf063` → `833efe2`; `docs/mc-audit`
+  `7572734` → `7049603`; `docs/msp-research` `3704867` → `5f3f03a`. `w17/admin-nav` and
+  `r3/spelling` not merged.
+  - **Conflicts and how each was resolved:**
+    - `src/views/Portal.jsx` (portal-home): only the `react` import line; union of both
+      (`useLayoutEffect` from design/after, `createContext`/`useContext` from portal-home). Every
+      portal-home hunk (look context, logo, backdrop variants, D15/D16/D17 edits) auto-applied onto
+      design/after's rewrite; checked by reading portal-home's whole diff against the merged file.
+    - `src/views/Configuration.jsx` (crud): two import blocks; union (portal-home's
+      `LayoutTemplate`, `portalLook`, `NewRecordModal`; crud's `Check`, `choiceLists`, `deleteRecord`).
+    - `src/views/Forms.jsx` (crud): the store import; portal-home's `patchInDurably` and
+      `imageUpload` kept, crud's `deleteRecord` added, `removeFrom` dropped because crud had replaced
+      both of its calls (subform and portal delete) with `deleteRecord`.
+    - `test/engines.js` (crud): both sides appended a block at the same place (portal-home's
+      image-upload tests, crud's delete/identity/move tests); both kept, nothing dropped.
+    - `src/ds/tokens.js` (dark-theme): the `DARK` object. dark-theme's night ramp taken, plus the one
+      key portal-home added, `heroScrim`, repointed from `stone-950` to `night-950` so the picture
+      scrim fades into the new page color. No other key differed between the two sides.
+    - No conflict in `src/index.css`, `test/smoke.js`, `test/nav/*.json`, `package.json` or the
+      journals (union).
+  - **Counts recounted on the merged tree:** smoke 3073 (3019 after design/after, 3048 after
+    portal-home, 3073 after crud; dark-theme and the documents add none); engines 432 (429 after the merges + 3 schema tests added here).
+- **Fixes and owed items, one commit each:**
+  - `61ab47e` — the portal's expanding section (design/after) passed `inert=''` when closed; React
+    19 reads `''` as false, so collapsed rows stayed focusable. Found because crud's page-render test
+    made React warn after the merge. Now `inert={!open}`.
+  - `2086bd5` — **saved demo data:** `SCHEMA_VERSION` 7 → 8 in `src/store/store.js`, with the reason
+    in its comment (D40 slide addresses, portal look fields, delete clean-up, role fields removed).
+    `loadPersisted` returns null for any other version and `main.jsx` then loads `buildSeed()`.
+    **Proved by a test**: three engines checks stub `localStorage`, put a v7 blob with picsum slides
+    and mapped roles, assert it is refused, and assert a current-version blob loads.
+  - `a124ca2` — **the portal card's two explainer hints removed**: the muted line under Background
+    picture ("Drawn behind the headline…" / "No picture yet…") and under Logo ("Shown on the brand
+    tile…" / "No logo…") in `Forms.jsx › MediaField`. Identified as the only explainer sentences
+    portal-home added to the card; a refusal still prints in red there.
+  - `1c36dda` — path repointed (below).
+  - `c826b94` — `public/shots/` regenerated (22 pictures, power log clean); looked at portal dark,
+    ticket light, desk dark — gray dark theme, value dropdowns, no external pictures.
+  - `src/views/Landing.jsx` untouched (`git diff 62341ba c826b94 -- src/views/Landing.jsx` empty).
+- **Gates:** final tested sha `c826b94`; files in
+  `/private/tmp/claude-501/s/096756303256/scratchpad/integrate/gates/`, each alone, foreground.
+  | Gate | Exit | Count | File | Sha |
+  |---|---|---|---|---|
+  | smoke | 0 | 3073 passed | `smoke.txt` | c826b94 |
+  | engines | 0 | 432 passed | `engines.txt` | c826b94 |
+  | build | 0 | clean | `build.txt` | c826b94 |
+  | render-check | 0 | 49 routes | `render-check.txt` | c826b94 |
+  | width-check | 0 | 19 routes, 2 pop-ups | `width-check.txt` | c826b94 |
+  | card-check | 0 | 27 passed, 0 owed | `card-check.txt` | c826b94 |
+  | nav-check, 14 maps | 0 each | 1297 / 1297 replayable (1301 mapped) | `nav-*.txt`, `nav-summary.txt` | a124ca2 / 1c36dda |
+  | search, portal-addresses, contrast, deletes, catalog-guards | 0 | 275, 76, 17/17, 40 kinds, 38 | `extra-*.txt` | c826b94 |
+  No Chrome run was VOID. `record-rule.js` is a data module read by smoke and card-check; run alone it
+  prints nothing and exits 0. `package.json` names no other test script.
+  The nav replay ran as one `bun test/nav-check.js <map>` per map, not one no-argument run: the agent's
+  shell caps a foreground command at 10 minutes. Seven maps ran on `a124ca2`, seven on `1c36dda`;
+  `a124ca2..c826b94` changes only `test/nav/service.json` (one expectation) and `public/shots/`
+  (only `Landing.jsx` reads them, and no map visits it), so the results stand for `c826b94`.
+- **Tests changed:**
+  - Repointed: `problems.facet.header-controls` (service map). D25 had set `expect_text` to
+    `Priority:`, which is only the dropdown's aria-label; the replay reads `innerText`, so the path
+    could not reach on `design/after` either. It now expects the owner's visible "Reassign" beside the
+    two value dropdowns, and its eval records both aria names (`status: true, priority: true`).
+    First service run on `a124ca2`: 152/153, exit 1 (`nav-service-run1-a124ca2.txt`); after: 153/153.
+  - Added: three engines checks for the schema version. No path deleted, no guard weakened.
+- **Not verified:** a single no-argument `nav-check` run (pieces only, see above); the upload of a real
+  picture or logo on the merged tree (not drivable by the replay); the portal hero wash on gray (Phil's
+  call, T-items); the 57-address count in the schema comment is taken from `plan.md`, not recounted.
+  Slips: one inline `bun -p` to print the temp dir, and a `chrome-lock` wrapper around `nav-replay`
+  that deadlocked on the lock nav-replay takes itself (stopped after 5 minutes; rerun bare). `git
+  config merge.conflictstyle diff3` was set on the shared repo for one step and unset straight after.
+- **Next:** the lead reads the gate files; then fast-forward `main` to the wrap commit and push.
+  W21.2 (the two left-side menus) starts from that `main`.
+- **Held/blocked:** none. Landing page still held.
