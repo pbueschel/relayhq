@@ -2390,6 +2390,12 @@ function NewMenu({ onCreate }) {
  * monogram and no column, because the desk is one company's; a record that
  * belongs to a CUSTOMER still names the customer's organisation, in words.
  */
+/** "Personal Task" → "Personal task": the row's kind word reads as a word. */
+function sentenceCase(s) {
+  const str = String(s || '');
+  return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
+}
+
 function WorkRow({ item, data, meId, now, multiCompany, onOpen, onDecide }) {
   const { t, a } = useTheme();
   const meta = KIND_META[item.kind];
@@ -2471,9 +2477,9 @@ function WorkRow({ item, data, meId, now, multiCompany, onOpen, onDecide }) {
       {/* The service type, said out loud, then the queue it sits in. Both used
           to be encoded only in the rail colour and a joined sentence. */}
       <span className="mt-0.5 flex items-center gap-1.5 text-xs min-w-0">
-        <span className={cx('inline-flex items-center rounded px-1.5 py-[1px] font-semibold uppercase tracking-wide text-[10px] flex-shrink-0',
-          c.soft, c.fgOnSoft)}>
-          {item.typeLabel || meta.type}
+        {/* D6: the kind is a plain word in the kind's colour — no pill, no caps. */}
+        <span className={cx('font-medium flex-shrink-0', c.fg)}>
+          {sentenceCase(item.typeLabel || meta.type)}
         </span>
         {multiCompany
           ? <CompanyCell org={item.org} self={item.access?.self} mark={false} className="flex-shrink-0 max-w-[12rem]" />
