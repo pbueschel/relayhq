@@ -1302,6 +1302,10 @@ sequence stands — no E18 build item starts before his UI/UX evaluation; nothin
   by a script from `src/cards/registry.js`, the module list and `test/nav/` — every module, its
   records, what each can do, the click paths that prove it; smoke fails when the file is older than
   its sources; `CLAUDE.md` Memory points at it.
+- [ ] W19.20 — **CI's actions off Node.js 20** *(now; seen on run 49016911151, 2026-12-12)* —
+  GitHub warns that `actions/checkout@v4`, `configure-pages@v5`, `upload-artifact@v4` and
+  `deploy-pages@v4` target Node.js 20 and are being forced onto 24. **AC:** each action moved to
+  a release that targets a supported Node; one push proves the run still deploys the same bundle.
 - [ ] W19.12 — **Roll this file** *(now)* — **AC:** closed epics move to
   `docs/archive/plan-2026-08-to-11.md` with a pointer; `plan.md` is under 500 lines and still
   carries every open item and the whole Held section.
@@ -1503,6 +1507,22 @@ access coming from a directory (`E5`). Nothing in this layer is built before his
 - [ ] W20.4+ — not written until his answers.
 
 ## Held — awaiting Phil's go-ahead
+
+- **Blocked on the Mac, not on a decision (2026-12-12 15:30):** the screen has been locked with
+  the display off since 13:33, so no Chrome gate or picture counts. Three branches wait on it,
+  none merged, none pushed: `w21/menus` (W21.2 — source, rewritten maps and the `expect_eval`
+  check committed; all Chrome gates and pictures owed), `w21/asset-link` (W21.10 — built and
+  wrapped at `0fc3d6a`, tested `1a5dfe4`: smoke 3084, engines 452, build, search 275,
+  portal-addresses 76, contrast 17/17, deletes 40, catalog-guards 38 read by the lead, all exit
+  0; render, width, card, the click paths for portal / workspace / assets / service and the five
+  after-pictures owed), `w21/journey` (W21.5 — findings committed at `7e62395`; every picture to
+  be retaken). **What unblocks it:** Phil unlocks the Mac and leaves the display on for about
+  two hours; the lead then messages `menus`, `journey` and `assetlink` to run what is owed.
+- **The request-and-asset walkthrough (W21.5) — not yet a page.** Wording by the lead in
+  `docs/design/2026-12-12-request-asset-journey-walkthrough.md` (`F1` the fix, `R1`–`R7` seven
+  decisions, "Your changes"). **What unblocks it:** the retaken pictures and W21.10's five
+  after-pictures; then the `journey` agent builds the page and the lead publishes it privately
+  and declares its store. `w21/asset-link` is merged only on his `F1`.
 
 - **The round-six artifact — companies, time and access** (published 2026-12-12 10:55, private,
   store declared; wording by the lead in `docs/design/2026-12-12-round-six-questions.md`, page

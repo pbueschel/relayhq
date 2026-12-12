@@ -850,3 +850,32 @@ approved, `N2` to change.
 - **The full replay was run map by map** (`bun test/nav-check.js <map>`, 14 pieces) because the
   agent shell holds a foreground command for at most 10 minutes; each piece took the lock itself
   and checked its own power window. The pieces are recorded separately for the lead to assemble.
+
+## 2026-12-12 — The merge is accepted on fourteen one-map replays; the weakened path is fixed in W21.2
+- **Why:** the lead read every gate file on `c826b94`; all exit 0, 1297 of 1297 replayable paths,
+  no sleep or display-off in the window. The seven maps run two commits earlier stand because
+  `git diff --stat a124ca2 c826b94` lists only `test/nav/service.json` and `public/shots/`. CI then
+  replayed everything in one run on `1762b25` and passed.
+- **Rejected:** holding the push for one whole no-argument local run — the agent shell cannot hold
+  a 50-minute command, and CI does that run anyway. Reverting the repoint of
+  `problems.facet.header-controls` — the old expectation could never pass; instead the path gets
+  an assertion on its eval (W21.2), because `nav-replay.js` only printed it.
+
+## 2026-12-12 — The asset link is built before Phil is asked; everything past it is asked first
+- **Why:** he wrote "We need to figure out a way for Service Requests to be tied to Software and
+  Hardware Assets where applicable" and asked for a walkthrough. The walk (W21.5) found the link
+  mechanism complete and read everywhere, and the portal writing `links: []` while printing
+  "undefined" in the picker and a raw record id on the requester's own card. Those three are
+  defects in the thing he asked for, with one right answer each, so W21.10 fixes them on
+  `w21/asset-link` and the walkthrough shows today beside the fix (`F1` asks to put it on the demo
+  — not merged before his answer). He told the lead on round four's `N2` that a question without
+  the screen is not answerable; a walkthrough of a broken journey with the fix only described
+  would repeat that.
+- **Asked, not built** (`R1`–`R7` on the walkthrough, each with a recommendation): an agent
+  attaching an asset to a ticket; raising a ticket from an asset card; which assets a form offers
+  (state shown, hardware / software / either, "It's not listed"); fulfilment assigning a unit or
+  a seat (warns, does not block); the approval under Linked items; search following the link; the
+  agent's New Service Request showing the service's own form.
+- **Rejected:** building `R1`–`R7` unasked (each is a design choice — `R4` changes what closing a
+  request means); a customer-facing "which device?" now (whether a customer sees company
+  equipment is round six's `P` group).

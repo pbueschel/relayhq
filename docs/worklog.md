@@ -1268,3 +1268,43 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
 - **Next:** the lead reads the gate files; then fast-forward `main` to the wrap commit and push.
   W21.2 (the two left-side menus) starts from that `main`.
 - **Held/blocked:** none. Landing page still held.
+
+## 2026-12-12 — Lead: rounds three, four and five answered and LIVE at `1762b25`; round six out; three branches parked behind a locked screen
+- **Changed:**
+  - Phil answered round five (11 approved, `E4` change, `E5` not now), round three (7 of 7) and
+    round four (12 approved, `N2` change); each is in `docs/decisions.md` with his notes verbatim.
+    His `E5` ruling: roles and permissions are assigned in the platform only, never by a directory.
+  - Built on `w17/crud` and read by the lead: W17.10.15 (a directory never sets a role) and
+    W17.10.16 (time entry on one line, a contact moves company, a hand-made department, the draft
+    proposal restyled).
+  - E20 reopened: the multi-company audit (`docs/design/2026-12-12-multi-company-audit.md`) and
+    the MSP research (`docs/research/2026-12-12-msp-billing-access.md`) written; round six
+    published privately (25 decisions; wording `docs/design/2026-12-12-round-six-questions.md`).
+  - **W21.1 done and LIVE.** Six approved branches merged on `w17/integrate`; the lead read every
+    gate file (smoke 3073, engines 432, build, render 49, width 19 + 2, card 27/0, 1297 of 1297
+    click paths, five extras — all exit 0); pushed as `1762b25` at 13:34; CI run 49016911151
+    green at 14:25; the live page serves the same bundle names as the local build.
+  - W21.5 fact-finding done (`w21/journey` `7e62395`): the portal asks which machine and writes
+    no link. The lead wrote the walkthrough's wording
+    (`docs/design/2026-12-12-request-asset-journey-walkthrough.md`: `F1`, `R1`–`R7`).
+  - W21.10 built and wrapped (`w21/asset-link`, tested `1a5dfe4`, wrap `0fc3d6a`): non-Chrome
+    gates read by the lead, all exit 0 (smoke 3084, engines 452). W21.2 built on `w21/menus`,
+    not yet gated.
+  - `plan.md`: E20, E21 (W21.1–W21.10), W17.10.15–17, W19.20 (CI's actions off Node.js 20).
+- **Not verified:** nobody has looked at the live product by eye; no Chrome gate has run on
+  `w21/menus` or `w21/asset-link`; every walkthrough picture is from a run taken with the screen
+  locked; round six has not been opened on claude.ai by anyone but (perhaps) Phil.
+- **Next:** when the Mac is unlocked with the display on (check `ioreg -n Root -d1 -a` for
+  `IOConsoleLocked` and the last "Display is turned" line of `pmset -g log`), message agents
+  `menus`, `assetlink` and `journey` to run what each owes — or, in a new session, brief one
+  fresh Opus agent per branch from its last worklog entry. Read each one's gate files in
+  `scratchpad/<name>/gates/` (scratch does not survive a reboot; if it is gone the gates are
+  rerun). Then: have the walkthrough page built from the wording and the retaken pictures,
+  publish it privately, declare `responses` and `changes`; send `w21/menus` to an integrator and
+  push when green; read round six's answers (slug `90431ff4-3c6a-4ea3-a424-530e3a07bb46`) when
+  Phil says it is done and write W20.4+ and W17.10.17's acceptance criteria.
+- **Held/blocked:** see `plan.md` Held — the locked screen; the walkthrough page; round six
+  awaiting answers; `w21/asset-link` not merged before `F1`; `main` is docs-only commits ahead
+  of `origin/main` (`1762b25`) and is not pushed on its own. Open readings Phil has not
+  confirmed: `E1` (the system line counts as "shows as a note"), `A3` (retire; delete only for
+  never-used units), `E5` (a synced person arrives as a Requester).
