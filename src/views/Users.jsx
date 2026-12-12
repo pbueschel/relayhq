@@ -393,7 +393,7 @@ function OrgName({ org, multiCompany, mark }) {
     return (
       <span className="inline-flex items-center gap-1.5 min-w-0">
         {mark && <Monogram org={org} size={18} />}
-        <OpenLink kind="company" id={org.id} accent={org.hue || 'slate'} icon={Building2}>{org.name}</OpenLink>
+        <OpenLink kind="company" id={org.id} accent={org.hue || 'slate'} icon={Building2} title={`Open ${org.name}`}>{org.name}</OpenLink>
       </span>
     );
   }

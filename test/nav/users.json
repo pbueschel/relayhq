@@ -728,12 +728,12 @@
     },
     {
      "id": "users.link.customer.company-mc",
-     "name": "With the multi-company layer on, the organization is a link to the company",
+     "name": "With the multi-company layer on, the organization is a link to the company (under Linked records; in Details it is an Administrator's move control since W17.10.16)",
      "kind": "record",
      "start": "?mc=1#/users/external",
      "path": [
       "Dana Whitmore",
-      "Lumen Retail Group"
+      "aria:Open Lumen Retail Group"
      ],
      "clicks": 2,
      "lands_in": "card",
