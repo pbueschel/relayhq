@@ -43,7 +43,7 @@ const CASES = [
   ['#/portal/nonsense', 'How can we help?'],
   ['#/portal/help/services', 'Everything you can order', 'Hardware'],
   ['#/portal/support/services', 'Everything you can order', 'Additional Storefront seats'],
-  ['#/portal/help/requests', '1 request on the go', 'Everything Sarah Johnson has raised through this portal.', 'Closed'],
+  ['#/portal/help/requests', '1 request on the go', 'Cannot sign in to the reporting console', 'Closed'],
   ['#/portal/support/requests', '2 requests on the go', 'Also open at Lumen Retail Group', 'Store 214 register'],
   ['#/portal/help/approvals', '1 approval waiting on you', 'TKT-4823'],
   ['#/portal/support/approvals', 'Nothing is waiting on you'],
@@ -56,8 +56,8 @@ const CASES = [
   ['#/portal/help/approvals?as=usr-tom', 'Nothing is waiting on you'],
 
   /* --- Get Help: Category › Sub-category › Item --- */
-  ['#/portal/help?node=cat-p-netsec', 'Network & Security', 'Narrow it down.', 'Sign-in & passwords'],
-  ['#/portal/help?node=cat-s-signin', 'Sign-in & passwords', 'Choose the thing you need.'],
+  ['#/portal/help?node=cat-p-netsec', 'Network & Security', 'Getting in, staying in', 'Sign-in & passwords'],
+  ['#/portal/help?node=cat-s-signin', 'Sign-in & passwords', 'Cannot sign in'],
   ['#/portal/help?node=cat-i-cannot-sign-in', 'Try these before you raise anything', 'Report a sign-in problem', 'Get Help'],
   ['#/portal/help?node=cat-i-cannot-sign-in&answer=kb-reset-password', 'Did this resolve your issue?'],
   ['#/portal/help?node=cat-i-cannot-sign-in&answer=kb-account-locked', 'A locked account is almost never a deleted account'],
@@ -76,7 +76,7 @@ const CASES = [
   /* --- no item is a dead end (W9.1): the general request, routed by the item --- */
   ['#/portal/help?node=cat-i-apps-not-listed', 'Nothing written up for this yet', 'Raise a request', 'Tell us what is happening', 'IT Support', '!No request form attached'],
   ['#/portal/help?node=cat-i-apps-not-listed&subform=sf-not-listed', 'This goes to IT Support', 'One-line summary'],
-  ['#/portal/help?node=cat-i-working-a-queue', 'Still stuck?', 'Tell us what is happening', 'Facilities'],
+  ['#/portal/help?node=cat-i-working-a-queue', 'Raise a request', 'Tell us what is happening', 'Facilities'],
   ['#/portal/technology?node=cat-i-apps-not-listed', 'Nothing written up for this yet'],
 
   /* --- Service Catalog --- */

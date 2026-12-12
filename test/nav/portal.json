@@ -180,7 +180,7 @@
           ],
           "clicks": 1,
           "lands_in": "list",
-          "expect_text": "Everything Sarah Johnson has raised through this portal.",
+          "expect_text": "Cannot sign in to the reporting console",
           "requires": [],
           "probe": true,
           "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). #/portal/help/requests. The title now counts what is on the go (1) and lists closed requests apart, the same split the home page uses."
@@ -241,7 +241,7 @@
           ],
           "clicks": 1,
           "lands_in": "card",
-          "expect_text": "Narrow it down.",
+          "expect_text": "Getting in, staying in",
           "requires": [],
           "probe": true,
           "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). ONE click (was two: the door, then the product). Card header reads “Step 2 of 3”; the home page is step one."
@@ -257,7 +257,7 @@
           ],
           "clicks": 2,
           "lands_in": "card",
-          "expect_text": "Choose the thing you need.",
+          "expect_text": "Cannot sign in",
           "requires": [],
           "probe": true,
           "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Two clicks (was three). “Step 3 of 3”."
@@ -618,7 +618,7 @@
           ],
           "clicks": 3,
           "lands_in": "card",
-          "expect_text": "Narrow it down.",
+          "expect_text": "Getting in, staying in",
           "requires": [],
           "probe": true,
           "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). Footer Back steps up exactly one level; at the first level it reads “Back to browse” and closes the card."
@@ -636,7 +636,7 @@
           ],
           "clicks": 4,
           "lands_in": "card",
-          "expect_text": "Narrow it down.",
+          "expect_text": "Getting in, staying in",
           "requires": [],
           "probe": true,
           "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee)."
@@ -653,7 +653,7 @@
           ],
           "clicks": 3,
           "lands_in": "card",
-          "expect_text": "Narrow it down.",
+          "expect_text": "Getting in, staying in",
           "requires": [],
           "probe": true,
           "notes": "Audience: internal — Employee Help Centre, read as Sarah Johnson (the default employee). FIXED. Was portal.view.drill-breadcrumb-parent-inert, a defect probe whose pass meant the click did nothing: the parent crumb was drawn as the current page. The eval lists the crumbs and whether any is inert.",

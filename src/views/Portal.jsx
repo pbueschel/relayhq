@@ -927,12 +927,6 @@ function enrolmentAfter(enrollment, course, credited, pass, today) {
   };
 }
 
-/* The step copy for a browse level inside the card. The home page is step one —
- * it shows each door's first tier — so the card never has a step one of its own. */
-const TIER_HINT = {
-  subcategory: 'Narrow it down.',
-  item: 'Choose the thing you need.',
-};
 
 /* The two front doors, and the vocabulary each one uses.
  *
@@ -955,7 +949,6 @@ const DOOR = {
     scope: 'help',
     tierTitle: 'Where do you need help?',
     pageTitle: 'Every area we support',
-    browseHint: 'Pick the area your question belongs to.',
   },
   services: {
     kind: 'service',
@@ -969,7 +962,6 @@ const DOOR = {
     scope: 'the service catalog',
     tierTitle: 'What kind of thing do you need?',
     pageTitle: 'Everything you can order',
-    browseHint: 'Pick the kind of thing you need.',
   },
 };
 
@@ -3591,17 +3583,13 @@ function NodeOptionRow({ node, stats: statsFor, onPick }) {
  */
 function LeafHelpBrowse({ node, nodes, stats, onPick }) {
   const { t } = useTheme();
-  const hint = TIER_HINT[nodes[0]?.type] || TIER_HINT.item;
   return (
     <div className="space-y-5">
       {node?.description && (
         <p className={cx('text-[15px] leading-relaxed', t.textSecondary)}>{node.description}</p>
       )}
+      {/* D29: no "Choose one" / "Narrow it down." — the rows are the choice. */}
       <div>
-        <LeafSectionHead
-          title={nodes.length ? 'Choose one' : 'Nothing here yet'}
-          hint={nodes.length ? hint : undefined}
-        />
         {nodes.length === 0 ? (
           <EmptyState icon={Folder} title="Nothing here yet"
             hint="Try another section, or go back and search." />
@@ -3734,9 +3722,9 @@ function ServiceCategoriesScreen({ categories, items, sole, policies, onPick, on
   return (
     <section className={cx(WIDE, 'pt-8 pb-16')}>
       <SectionHead
-        eyebrow={sole ? sole.name : 'Browse'}
+        /* D29: no "Browse" eyebrow and no "Pick the kind of thing you need." */
         title={DOOR.services.pageTitle}
-        hint={sole ? sole.description : DOOR.services.browseHint}
+        hint={sole ? sole.description : null}
       />
       {categories.length === 0 ? (
         <EmptyState icon={ShoppingCart} title="Nothing to order yet"
@@ -4105,7 +4093,6 @@ function LeafHelpItem({ item, trailText, atoms, forms, general, queueOf, policie
       {atoms.length > 0 && (
         <section>
           <LeafSectionHead
-            eyebrow="Answers first"
             title="Try these before you raise anything"
           />
           <div className={OPTION_STACK}>
@@ -4124,7 +4111,8 @@ function LeafHelpItem({ item, trailText, atoms, forms, general, queueOf, policie
       {forms.length > 0 ? (
         <section>
           <LeafSectionHead
-            eyebrow={general && !atoms.length ? 'Nothing written up for this yet' : 'Still stuck?'}
+            /* D29: "Still stuck?" goes; "Nothing written up for this yet" is a fact and stays. */
+            eyebrow={general && !atoms.length ? 'Nothing written up for this yet' : null}
             title={forms.length > 1 ? 'Tell us what you need' : 'Raise a request'}
           />
           {emphasise && (
@@ -4628,11 +4616,7 @@ export function CarouselViewer({ atom }) {
         </div>
       )}
 
-      {many && (
-        <p className={cx('text-[11px] text-center', t.textMuted)}>
-          Use the arrows, the dots, either half of the picture, or your arrow keys.
-        </p>
-      )}
+      {/* D29: no sentence explaining the controls — the arrows and dots show it. */}
 
       {/* The position, the heading and — for any screen carrying media — its
           description, so a screen reader hears the same thing a sighted
@@ -4722,11 +4706,11 @@ function LeafIntake({
         )}
       </div>
 
-      <p className={cx('text-xs', t.textMuted)}>
-        {touched && missing.length
-          ? `Still needed: ${missing.map(f => f.label).join(', ')}`
-          : `${plural(shown.length, 'question', 'questions')} · ${shown.filter(f => f.required).length} required`}
-      </p>
+      {/* D29: no "4 questions · 3 required" — the asterisks say it; what is
+          still needed is said once you try to send. */}
+      {touched && missing.length > 0 && (
+        <p className={cx('text-xs', t.textMuted)}>Still needed: {missing.map(f => f.label).join(', ')}</p>
+      )}
     </div>
   );
 }
@@ -4957,11 +4941,8 @@ function RequestsScreen({ tickets, orgTickets, org, queues, clocks, blocked, req
       <PageBand
         icon={Inbox}
         hue={entityHue('ticket')}
-        eyebrow="My requests"
+        /* D29: no "My requests" eyebrow (the tab says it) and no explainer line. */
         title={open.length ? `${plural(open.length, 'request', 'requests')} on the go` : 'Nothing on the go'}
-        sub={requester
-          ? `Everything ${requester.name} has raised through this portal.`
-          : 'Everything you have raised through this portal.'}
       />
 
       <div className={cx(WIDE, 'pb-16 space-y-10')}>
