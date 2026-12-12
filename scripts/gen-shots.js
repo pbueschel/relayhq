@@ -68,7 +68,7 @@ const THEMES = ['light', 'dark'];
  */
 const SHOTS = [
   { id: 'ticket',      route: '#/workspace?card=ticket:tkt-4809',                                 text: 'Quarterly access review export', what: 'A ticket, as the card every record opens in' },
-  { id: 'desk',        route: '#/workspace',                                                      text: 'records on the desk',            what: 'My Workspace — one inbox' },
+  { id: 'desk',        route: '#/workspace',                                                      text: 'Waiting on the customer',        what: 'My Workspace — one inbox' },
   { id: 'catalog',     route: '#/catalog/products/cat-i-crm-signin',                              text: 'Cannot sign in to Salesforce',   what: 'Products & Services — an item beside its tree' },
   /* An ARTICLE, on purpose: the guides' slides are fetched from a placeholder
    * image service, and a pitch picture must not depend on someone else's server. */
