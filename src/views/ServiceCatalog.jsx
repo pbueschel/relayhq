@@ -882,7 +882,7 @@ function cascadeNote(pending, items) {
     if (!held) return 'No items point at this category.';
     return `${plural(held, 'item points', 'items point')} at this category. They become uncategorized, not deleted.`;
   }
-  return usedInLine(deleteImpact('serviceitem', pending.record.id)) || 'Nothing else uses this item.';
+  return usedInLine(deleteImpact('serviceitem', pending.record.id)) || 'Only this item is removed.';
 }
 
 /* ==================================================================== *
