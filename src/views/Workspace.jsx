@@ -12,7 +12,7 @@ import {
 import {
   useTheme, cx, ICON, DENSITY, PRIORITY, STATUS,
   SLA_STATE, statusMeta, priorityMeta, entityHue,
-  Button, Chip, ChipGroup, StatusPill, PriorityFlag,
+  Button, Chip, ChipGroup, StatusPill, DotLabel, PriorityFlag,
   Avatar, EmptyState, Card, Panel, Section, GroupLabel,
   Monogram, CompanyCell,
   ListRow, Stat, Banner, Divider,
@@ -741,11 +741,11 @@ function statusInfoFor(status, project) {
   return { key: status, label: meta.label, hue: meta.hue, group: meta.group, custom: !STATUS[status] };
 }
 
-/** StatusPill for a registered status, an accent Chip for a project's own. */
+/** A registered status or a project's own, as a dot and the word — no pill (D9). */
 function StatusBadge({ info }) {
   if (!info) return null;
-  if (!info.custom) return <StatusPill status={info.key} />;
-  return <Chip accent={info.hue}>{info.label}</Chip>;
+  if (!info.custom) return <StatusPill status={info.key} plain />;
+  return <DotLabel accent={info.hue}>{info.label}</DotLabel>;
 }
 
 /* ==================================================================== *

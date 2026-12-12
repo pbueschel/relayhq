@@ -170,10 +170,27 @@ export function ChipGroup({ items = [], render = (x) => String(x), max = 2, acce
  * Status + priority
  * ==================================================================== */
 
-export function StatusPill({ status, className, showDot = true }) {
+/**
+ * A state said quietly: a coloured dot and the word in plain text — no pill
+ * background, no border (D9). For a state that varies row to row, where the
+ * pill's weight would make every row shout.
+ */
+export function DotLabel({ accent = 'gray', children, className }) {
+  const { t, a } = useTheme();
+  return (
+    <span className={cx('inline-flex items-center gap-1.5 text-xs whitespace-nowrap', t.textSecondary, className)}>
+      <span className={cx('w-1.5 h-1.5 rounded-full flex-shrink-0', a(accent).dot)} />
+      {children}
+    </span>
+  );
+}
+
+/** `plain` renders the state as a DotLabel instead of a pill (D9). */
+export function StatusPill({ status, className, showDot = true, plain = false }) {
   const { a } = useTheme();
   const meta = statusMeta(status);
   const c = a(meta.hue);
+  if (plain) return <DotLabel accent={meta.hue} className={className}>{meta.label}</DotLabel>;
   return (
     <span className={cx('inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium',
       c.soft, c.fgOnSoft, className)}>
