@@ -516,7 +516,7 @@ function CourseChip({ course, className }) {
   );
 }
 
-function ReuseChips({ reuse, max = 2, empty = null }) {
+function ReuseChips({ reuse, max = 2, empty = null, total = null }) {
   const { t } = useTheme();
   /* In a row a chip is a pointer, not the whole name: it keeps to a width so one
    * long course title cannot cost the row a line. The title holds the rest. */
@@ -527,6 +527,18 @@ function ReuseChips({ reuse, max = 2, empty = null }) {
   ];
   const courses = reuse.courses.map(course => ({ key: `k:${course.id}`, el: <CourseChip course={course} className={slim} /> }));
   if (!places.length && !courses.length) return empty;
+  /* `total` (D22, the Library row): one budget across every kind, so the row
+   * keeps to one line; the chip shown may shrink and truncate, the count may not. */
+  if (total != null) {
+    const all = [...places, ...courses];
+    const more = Math.max(0, all.length - total);
+    return (
+      <>
+        {all.slice(0, total).map(p => <span key={p.key} className="min-w-0 flex">{p.el}</span>)}
+        {more > 0 && <span className={cx('text-[11px] flex-shrink-0 whitespace-nowrap', t.textMuted)}>+{more} more</span>}
+      </>
+    );
+  }
   const rest = Math.max(0, places.length - max) + Math.max(0, courses.length - max);
   return (
     <>
@@ -570,13 +582,15 @@ function AtomRow({ atom, reuse, owner, ownerPerson }) {
         </>
       }
     >
-      <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
-        <Chip accent={au.hue} icon={au.icon} title={au.hint}>{au.label}</Chip>
-        <ChipGroup items={atom.tags || []} accent="blue" icon={Tag} max={3} />
-        <Divider vertical className="h-4" />
-        <ReuseChips reuse={reuse} max={2}
+      {/* D22: the chips keep to ONE line. Two tags and one place it is used,
+          and everything else goes into the "+N" counts. */}
+      <div className="mt-1.5 flex items-center gap-1.5 flex-nowrap min-w-0 overflow-hidden">
+        <span className="flex flex-shrink-0"><Chip accent={au.hue} icon={au.icon} title={au.hint}>{au.label}</Chip></span>
+        <span className="flex flex-shrink-0"><ChipGroup items={atom.tags || []} accent="blue" icon={Tag} max={2} /></span>
+        <Divider vertical className="h-4 flex-shrink-0" />
+        <ReuseChips reuse={reuse} total={1}
           empty={<Chip accent="gray" icon={AlertCircle} title="No catalog item, service or course references this atom">Not linked anywhere</Chip>} />
-        {altGaps > 0 && <Chip accent="red" icon={AlertCircle}>{altGaps} slide{altGaps === 1 ? '' : 's'} missing alt text</Chip>}
+        {altGaps > 0 && <span className="flex flex-shrink-0"><Chip accent="red" icon={AlertCircle}>{altGaps} slide{altGaps === 1 ? '' : 's'} missing alt text</Chip></span>}
       </div>
     </ListRow>
   );
