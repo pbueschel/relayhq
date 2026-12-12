@@ -1102,6 +1102,34 @@ Needs something shown to Phil, or an answer, before it can be briefed:
     company can be deleted in practice, because a contact can be neither moved nor deleted
     (recommended: let a contact move). Batches two and three go on the round-five page
     (`review-page5`, scratch `…/scratchpad/review-page5/page5/`).
+    **Round five answered 2026-12-12** (13 of 13; `docs/decisions.md` of that day): eleven
+    approved, `E4` to change, `E5` not now. Follow-ups are W17.10.15–17 below.
+  - [ ] W17.10.15 — **A directory never sets a role** *(his `E5`: "Role and Perm assignments stay
+    in our platform only")*. On `w17/crud`. **AC:** an identity provider's card has no
+    group-to-role mapping and no default role; a sync never changes a role, whatever groups the
+    change carries, and says nothing about roles in its preview or its log; a person a sync
+    creates is a Requester; the role is changed only by an Administrator on the person card, and
+    that change is logged; `roleSource`, `roleMapped`, `roleGroup` and "Use the mapping" are gone
+    from code and seed; `test/engines.js` proves a sync change carrying an administrators group
+    leaves the role alone, and smoke fails if a provider in the seed carries a role mapping. A
+    sync still updates the other fields and still deactivates a person the directory removed.
+  - [ ] W17.10.16 — **Round five's small follow-ups** *(after W17.10.15, fresh agent, same
+    branch)*. **AC:** `E3` — a time entry's edit is one line, with chargeable a switch at the
+    right end of it (where chargeable is configured is W20, not here); `K2` — a contact can be
+    moved to another company from its card, its tickets and enrollments keep pointing at the
+    contact, and a company with nothing left belonging to it deletes; the refusal's "Move or
+    delete them first" is then true; `L3` — the demo data has one department made in RelayHQ, so
+    the list shows a row that can be renamed and deleted beside the locked ones; `Q1` — the
+    proposal editor is built from the same parts as the other edit cards (`DraftCard`,
+    `EditGrid`, the design system's inputs), with a before and after picture; the agent says what
+    was off-style.
+  - [ ] W17.10.17 — **Role is a license; permissions are separate** *(his `E4`)*. A person is an
+    Agent or a Requester; what an Agent may do is a set of permissions an Administrator gives
+    them in a pop-up from the person card; the permissions are defined in Administration.
+    **Design first:** the questions go on the round-six page with E20's (what the permissions
+    are, whether they are given one by one or as named sets, what "Administrator" and "Manager"
+    become, whether a permission can be limited to some companies). **AC:** written after his
+    answers. Touches round four's `N1`, unanswered.
 
 Parked by Phil ("Not now"): L1–L4, the landing page's wording and whether it is cleared for sharing.
 
@@ -1305,6 +1333,36 @@ sequence stands — no E18 build item starts before his UI/UX evaluation; nothin
   guideline does not override without his word:** "the v1 visual language is preserved, not
   redesigned" (Constraints, above), signature gradients as a token role (`src/ds/tokens.js`), the
   entity color map (Rule 0), the record card.
+
+### E20 — Multi-company, managed service provider, consultancy: settle the model (reopened 2026-12-12)
+
+Phil, 2026-12-12, after round five: the client-specific items "are going to lead into
+multi-company/Managed Service Provider/Consultancy questions that we need to iron out that we've
+sidelined." The state it is reopened in: the layer (Companies, Proposals, the grant grid, client
+catalogs, chargeable time) was built for v2 on 08-26/27 and **switched off** on 11-27
+(`settings.multiCompany`, `src/lib/tenancy.js`; `?mc=1` turns it on); the brief behind it
+(`docs/research/2026-08-25-crm-client-space-multi-company.md`) recommended one firm working
+across many client companies and put **seven questions to Phil that were never answered**; its
+screen spec was lost with a scratchpad (W14.8, W14.6). Round five added three more: where
+chargeable is switched on and off (`E3`), license versus permission (`E4`), and nothing about
+access coming from a directory (`E5`). Nothing in this layer is built before his answers.
+
+- [ ] W20.1 — **What the switched-off layer does today** — **AC:**
+  `docs/design/2026-12-12-multi-company-audit.md`, facts cited to `file:line` on `w17/crud`: each
+  screen and record the switch hides, what it can and cannot do, how a record gets its company,
+  what chargeable time reads (company, agreement, project), what a role or the signed-in person
+  changes, which of the 08-25 brief's decisions were built, which were not, and which the code
+  contradicts; the brief's seven questions restated with what the code assumes for each. No code.
+- [ ] W20.2 — **How the market does the three things his notes raise** — **AC:**
+  `docs/research/2026-12-12-msp-billing-access.md`, each claim with a URL and a confidence
+  marker: where service-desk and PSA products for MSPs and consultancies set chargeable defaults
+  (company, agreement, project, work type) and what overrides what; how they separate a paid
+  agent seat from what the agent may do; whether and how they let a directory assign access, and
+  the documented attacks when they do. One page of findings, then the detail.
+- [ ] W20.3 — **Round six: the questions** — **AC:** one private page, the lead's wording and one
+  recommendation per question, built from W20.1 and W20.2 and carrying W17.10.17's questions; the
+  "Your changes" section; the store declared. Held like the others.
+- [ ] W20.4+ — not written until his answers.
 
 ## Held — awaiting Phil's go-ahead
 

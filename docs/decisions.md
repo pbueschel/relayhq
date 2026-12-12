@@ -494,3 +494,49 @@ may want differently are also listed as questions in `plan.md` (E17, "Open quest
   land in merge order, not strictly by time; each heading carries its date and the agent's name.
 - **Rejected:** a handoff file per agent (a second journal — the global rule forbids it); keeping
   one long-lived agent per branch and trusting its context (what prompted this).
+
+## 2026-12-12 — Round five answered (13 of 13): a directory never sets a role; role and permission are two things; multi-company comes back to the table
+
+Read from the round-five page's store (`responses`, slug `44d0af95-…`) at about 10:30 CST;
+`changes` was empty. Eleven approved, one to change (`E4`), one not now (`E5`).
+
+- **A role or a permission is assigned in RelayHQ and nowhere else** (`E5`, not now). Phil: "We
+  want to make sure that our system can't be attacked via a third party bad actor. What if a
+  disgruntled employee put themselves in the administrators group because they had permissions
+  through the IDP and then they can now edit our system. Role and Perm assignments stay in our
+  platform only." **So:** the builder's batch-two change (a sync re-applies roles through the group
+  mapping) is withdrawn, and the group-to-role mapping on an identity provider goes with it. **The
+  lead's reading, told to Phil:** a person a sync creates arrives as a Requester; a sync still
+  updates name, department and manager and still deactivates someone the directory removes
+  (that direction only takes access away). **Rejected:** keeping the mapping for creation only —
+  the first sync after someone joins the administrators group is the attack he describes.
+- **Role and permission are different things** (`E4`, change). Phil: "This should just be Agent
+  and Requester. Roles and Permissions are different things. Role assigns the license to make
+  someone an Agent, then Permissions need to be applied to that person, and that should only be
+  able to be done by an administrator, so this will necessitate a pop-up for assigning the user
+  permissions, which need to be defined somewhere in the Administration menu." Today a person has
+  one of four roles (Administrator, Agent, Manager, Requester) and "administrator" is a role.
+  **Not built until designed:** what the permissions are, how they are grouped, and where in
+  Administration they are defined go to Phil on the next questions page (W17.10.17). It also
+  touches round four's `N1` (the Administration menu), which he has not answered.
+- **A time entry is one line, with chargeable as a switch at its right** (`E3`, approved with a
+  note). And: "this chargeable toggle is a configuration item. It needs some deeper thought, as if
+  we were to offer this to an MSP/Consultancy firm, they would need to toggle it off for internal
+  and external projects or at the client level." The layout is built now; where chargeable is
+  switched on and off (company, project, agreement) is a question for the multi-company round.
+- **An edited title or description must show as a note** (`E1`, approved "as long as the edit
+  shows as a note"). As built, each edit writes a system line in the ticket's conversation, by
+  time, naming who changed what. The lead reads that as meeting his condition and has told him so;
+  if he meant an entry in Notes, it is a small change.
+- **The proposal editor is approved but not in the product's style** (`Q1`) — to be restyled.
+- **Approved as shown:** `E2`, `I1`, `K1`, `K2` (so a contact may move to another company, which
+  is what makes a company deletable), `L1`, `L2`, `L3` (departments stay locked when the directory
+  supplies them; the demo data gains one made by hand), `S1`.
+- **Multi-company, managed service provider and consultancy questions are reopened** (Phil, in
+  chat, the same morning): the client-specific items in this round "are going to lead into
+  multi-company/Managed Service Provider/Consultancy questions that we need to iron out that we've
+  sidelined." The layer was switched off on 2026-11-27, the 08-25 brief's seven questions to him
+  were never answered, and its spec was lost with a scratchpad (W14.8). **Next:** an audit of what
+  the switched-off layer does today, a short market read on the three things his notes raise
+  (chargeable defaults, license versus permission, directory-driven access), then one questions
+  page (E20). Nothing in that layer is built before his answers.
