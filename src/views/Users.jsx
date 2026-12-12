@@ -2033,8 +2033,8 @@ function ProviderHead({ provider, kept, onRemoved }) {
           kind="identity provider"
           name={provider.name}
           cascadeNote={kept
-            ? `${plural(kept, 'person', 'people')} synced from it ${kept === 1 ? 'stays' : 'stay'}, entered here, with ${kept === 1 ? 'their role' : 'their roles'} as they are. The sync log keeps its lines.`
-            : 'Nobody was synced from it. The sync log keeps its lines.'}
+            ? `${plural(kept, 'person', 'people')} synced from it ${kept === 1 ? 'stays' : 'stay'}, entered here, ${kept === 1 ? 'role' : 'roles'} unchanged.`
+            : 'Nobody was synced from it.'}
           onDelete={remove} />
       </div>
       {failed && <p role="alert" className={cx('text-xs', t.text)}>{failed}</p>}
