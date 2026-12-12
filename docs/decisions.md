@@ -412,3 +412,24 @@ may want differently are also listed as questions in `plan.md` (E17, "Open quest
 - **Recommended, awaiting Phil — not decided:** leave this demo repo public and start the
   deployable product in a new private one (W19.6); install none of the four tool sets from the
   Heitmann reel (W19.13); legal documents are drafted here and reviewed by an attorney (W19.7).
+
+## 2026-12-11 — A value is shown once, and the value is the control; status and priority carry their color
+
+- **Phil, on the ticket card's band:** *"These items should be listed in the menu with a dropdown
+  allowing the user to change them. Having them in two separate places is redundant."* A field's
+  current value is shown once, as the dropdown that changes it. This **reverses** the earlier
+  answer to the same redundancy — pickers that named the action ("Change status") under a row of
+  read-only chips (`pillLabel`, `Workspace.jsx`). Built as `ValuePill` in `src/ds/overlays.jsx`
+  on `design/after` (`D24` ticket card, `D25` every other card).
+- **Exceptions, the lead's call, put to Phil on the page:** a person's name stays a link to their
+  card with Reassign / Change owner beside it, and so does any linked record (a form's queue, an
+  approval policy) — a dropdown there would cost the link. A requester's view keeps its read-only
+  chips. An empty value loses its old warning color (amber "Not set", red "No category").
+- **Phil, the same day:** *"we should have the status and priority pills be a color associated with
+  the status and priority (lighter hues of blue, green, yellow, orange, & red)."* Status and
+  priority dropdowns are filled with the soft tint of the value's hue (`D26`). **The STATUS map is
+  not re-colored** — it is shared by tickets, tasks, changes and more so that a color means one
+  thing; its hues already sit in his five, with gray for Closed and On Hold. **`PRIORITY.low` moves
+  from gray to emerald** so priority runs green → yellow → orange → red, everywhere Low is drawn.
+  **Rejected:** a ticket-only color map (two meanings for one color); blue for Low (it would sit
+  beside a blue Open). Low as green and gray for Closed / On Hold are his to confirm on the page.

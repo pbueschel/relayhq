@@ -429,3 +429,25 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   W19.9 and W19.13 wait on Phil; E18 waits on his UI/UX evaluation and the separate Azure
   subscription. Local `main` is ahead of `origin/main` (`76f1f06`) by docs-only commits, not
   pushed — a push spends a 50-minute replay; they ride with the next code push.
+
+## 2026-12-11 (later) — Phil's first two UI notes built on the proposal branch; the page republished with 26 items
+
+- **Changed:** still no product code on `main`. Phil reacted to the before/after page in chat:
+  values and their "Change …" buttons are redundant — make the value the dropdown (W17.10.1);
+  and tint the status and priority pills with their color (W17.10.2). `design-after` built
+  `D24` (ticket card), `D25` (knowledge, problem, project task, project, Products & Services,
+  service item, request form and portal cards) and `D26` (soft tints; `PRIORITY.low` gray →
+  emerald) on `design/after`, tip `70e08ea`; new `ValuePill` in `src/ds/overlays.jsx`. The lead
+  read the gate outputs on that tip (smoke 3016, engines 280, build clean, render-check 49/49,
+  card-check 26 passed / 0 owed, width-check 19 routes × four widths, no sleep) and the ticket
+  and knowledge pictures in both themes, then republished the page — 26 items, 14 after-pictures
+  replaced, version `1797036398-4a34`; `D1`–`D23` ids unchanged; `responses` still empty.
+- **Not verified:** the click-path replay has not run on the branch; nav steps in
+  `test/nav/{workspace,library,service,catalog,projects}.json` were repointed from "Change …"
+  buttons to `aria:Status:` / `aria:Priority:` / `aria:Audience:` and are unproven until it does.
+  Nobody has confirmed the page renders and saves on claude.ai.
+- **Next:** unchanged — read `responses` and `changes` on slug
+  `f4aecaf1-f577-4b87-8cce-f3d2ca4226fd`; rework, revert, then merge the approved set as
+  `W17.10.n` through every gate including the replay (about 50 minutes, lid open).
+- **Held/blocked:** unchanged from the entry above; local `main` is docs-only commits ahead of
+  `origin/main` and not pushed.

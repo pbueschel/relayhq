@@ -1079,6 +1079,11 @@ sequence stands — no E18 build item starts before his UI/UX evaluation; nothin
   **Not run:** width-check, card-check and the click-path replay — owed before any merge. Tests
   changed on the branch only where a pinned word was one the proposal removes (`test/nav/*.json`,
   `test/render-check.js`; listed on the page). The page is in **Held**, below.
+  **Extended the same day from Phil's first reactions** (W17.10.1, W17.10.2): `D24`–`D26` added,
+  tip now `70e08ea`; on that tip smoke 3016, engines 280, build clean, render-check 49 of 49,
+  card-check 26 passed and none owed, width-check 19 routes at four widths — all read by the
+  lead; the replay still not run, and the nav steps repointed to the new dropdown names are
+  unverified until it is. The page was republished with 26 items (version `1797036398-4a34`).
 - [ ] W19.16 — **Build what he approves; make the adopted rules executable** — **AC:** each approved
   `D` item is merged as a `W17.10.n` item (this is his UI/UX pass) through every gate including the
   replay; each rule he adopts from the guideline is a smoke guard, a line on the styleguide's Rules
@@ -1092,11 +1097,11 @@ sequence stands — no E18 build item starts before his UI/UX evaluation; nothin
 
 - **The design before/after artifact** (published 2026-12-11, private; changes and wording by the
   lead, built by `design-after`, read in full by the lead before publishing): seven screens, each
-  a real before and after picture in both themes, and the 23 changes `D1`–`D23` on branch
-  `design/after`, each Approve / Change it / Not now with a note; a section on where the guideline
+  a real before and after picture in both themes, and the 26 changes `D1`–`D26` on branch
+  `design/after` (`D24`–`D26` are Phil's own notes of 12-11, built and added the same day), each Approve / Change it / Not now with a note; a section on where the guideline
   collides with a standing rule (`D1` flat color and `D14` the portal's plain background go
   against "the v1 visual language is preserved"); the checks run; and the "Your changes" list.
-  Saved to the artifact's store — collection `responses`, document id = `D1`…`D23`, `decision` =
+  Saved to the artifact's store — collection `responses`, document id = `D1`…`D26`, `decision` =
   `approve` | `change` | `notnow`, `note`, `title`, `at`; collection `changes`, fields `n`, `text`,
   `at`, `edited`. Read both with the artifact `db_list` tool (slug
   `f4aecaf1-f577-4b87-8cce-f3d2ca4226fd`). Both collections were empty at publish. Its source is
