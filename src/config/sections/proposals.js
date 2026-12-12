@@ -24,6 +24,6 @@ export const SECTIONS = {
     { id: 'totals', label: 'Totals', fields: [f('Today'), f('Every month'), f('Every quarter'), f('Over 12 months')] },
     { id: 'before-this-is-sent', label: 'Before this is sent', fields: [f('Blockers')] },
     { id: 'what-acceptance-wrote', label: 'What acceptance wrote', fields: [f('Contract')] },
-    { id: 'facts', label: 'Facts', fields: [f('Company'), f('Plan'), f('Sent to'), f('Owner'), f('Sent'), f('Decided')] },
+    { id: 'facts', label: 'Facts', fields: [f('Company', true), f('Plan'), f('Sent to', true), f('Owner', true), f('Sent'), f('Decided')] },
   ],
 };

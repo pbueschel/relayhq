@@ -15,6 +15,8 @@ import {
   useStore, getState, update, addTo, patchIn, findIn, uid, nowISO,
 } from '@/store/store.js';
 import { navigate } from '@/lib/router.js';
+import { deleteRecord, deleteImpact, usedInLine } from '@/lib/deleteRecord.js';
+import { RecordFooter, EditToggle } from '@/service/recordCard.jsx';
 import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
 import { CommentThread } from '@/components/CommentThread.jsx';
 import { offerable } from '@/lib/people.js';
@@ -695,6 +697,7 @@ function ProposalCard({ proposal, org, gate, shelfRows, itemOf, contacts, direct
   const [decision, setDecision] = useState(null);   // 'accepted' | 'declined'
   const [note, setNote] = useState('');
   const [adding, setAdding] = useState(false);
+  const [editingFacts, setEditingFacts] = useState(false);
 
   const st = STATES[proposal.status] || STATES.draft;
   const contact = contacts.find(c => c.id === proposal.contactId) || null;
@@ -731,7 +734,34 @@ function ProposalCard({ proposal, org, gate, shelfRows, itemOf, contacts, direct
         proposal.sentAt ? `sent ${day(proposal.sentAt)}` : 'not sent yet',
         owner ? owner.name : null,
       ].filter(Boolean).join(' · ')}
-      footer={
+      footer={editable ? (
+        /* W17.10.12.3: a draft deletes with the typed confirmation; Send stays the one decision. */
+        <RecordFooter
+          kind="proposal"
+          name={proposal.key}
+          cascadeNote={() => usedInLine(deleteImpact('proposal', proposal.id))}
+          onDelete={() => { deleteRecord('proposal', proposal.id); onClose(); }}
+          note={[
+            `${money(totals.once)} today`,
+            totals.monthly > 0 ? `${money(totals.monthly)} a month` : null,
+            `${money(totals.year)} over 12 months`,
+            blockers > 0 ? `${blockers} ${blockers === 1 ? 'blocker' : 'blockers'}` : null,
+          ].filter(Boolean).join(' · ')}
+          primary={
+            <Button
+              variant="grad" module="workspace" icon={Send}
+              disabled={unpriced > 0 || proposal.lines.length === 0}
+              onClick={() => sendProposal(proposal)}
+            >
+              {unpriced > 0
+                ? `${unpriced} ${unpriced === 1 ? 'line has' : 'lines have'} no price`
+                : proposal.lines.length === 0
+                  ? 'Add a line first'
+                  : `Send to ${contact ? contact.name : 'the client'} · ${money(totals.year)}`}
+            </Button>
+          }
+        />
+      ) : (
         <>
           <div className="min-w-0">
             <p className={cx('text-sm font-medium tabular-nums', t.text)}>
@@ -746,19 +776,6 @@ function ProposalCard({ proposal, org, gate, shelfRows, itemOf, contacts, direct
             </p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            {proposal.status === 'draft' && (
-              <Button
-                variant="grad" module="workspace" icon={Send}
-                disabled={unpriced > 0 || proposal.lines.length === 0}
-                onClick={() => sendProposal(proposal)}
-              >
-                {unpriced > 0
-                  ? `${unpriced} ${unpriced === 1 ? 'line has' : 'lines have'} no price`
-                  : proposal.lines.length === 0
-                    ? 'Add a line first'
-                    : `Send to ${contact ? contact.name : 'the client'} · ${money(totals.year)}`}
-              </Button>
-            )}
             {proposal.status === 'sent' && !decision && (
               <>
                 <Button variant="outline" icon={CircleSlash} onClick={() => setDecision('declined')}>
@@ -793,7 +810,7 @@ function ProposalCard({ proposal, org, gate, shelfRows, itemOf, contacts, direct
             )}
           </div>
         </>
-      }
+      )}
     >
       <div className="space-y-4">
         {/* WHAT WAS SAID — the decision, verbatim, attributed and timed. */}
@@ -943,15 +960,22 @@ function ProposalCard({ proposal, org, gate, shelfRows, itemOf, contacts, direct
         )}
 
         {/* FACTS. One block, never a column. */}
-        <Panel icon={Building2} accent="slate" title="Facts">
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
-            <Fact label="Company">{org?.name || '—'}</Fact>
-            <Fact label="Plan">{org?.plan || '—'}</Fact>
-            <Fact label="Sent to">{contact ? <>{contact.name} · {contact.title}{' '}<PersonStatusMark person={contact} /></> : 'Nobody named'}</Fact>
-            <Fact label="Owner">{owner ? <>{owner.name}{' '}<PersonStatusMark person={owner} /></> : 'Nobody named'}</Fact>
-            <Fact label="Sent">{stamp(proposal.sentAt) || 'Not yet'}</Fact>
-            <Fact label="Decided">{stamp(proposal.decidedAt) || 'Not yet'}</Fact>
-          </dl>
+        {/* W17.10.12.3: while a draft, company, who it is sent to and owner edit here.
+            A sent, accepted or declined proposal shows the facts and no control. */}
+        <Panel icon={Building2} accent="slate" title="Facts"
+          action={editable && <EditToggle editing={editingFacts} onToggle={() => setEditingFacts(v => !v)} />}>
+          {editable && editingFacts ? (
+            <DraftFacts proposal={proposal} contacts={contacts} directory={directory} />
+          ) : (
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+              <Fact label="Company">{org?.name || '—'}</Fact>
+              <Fact label="Plan">{org?.plan || '—'}</Fact>
+              <Fact label="Sent to">{contact ? <>{contact.name} · {contact.title}{' '}<PersonStatusMark person={contact} /></> : 'Nobody named'}</Fact>
+              <Fact label="Owner">{owner ? <>{owner.name}{' '}<PersonStatusMark person={owner} /></> : 'Nobody named'}</Fact>
+              <Fact label="Sent">{stamp(proposal.sentAt) || 'Not yet'}</Fact>
+              <Fact label="Decided">{stamp(proposal.decidedAt) || 'Not yet'}</Fact>
+            </dl>
+          )}
         </Panel>
 
         {/* COMMENTS — what people said about this proposal, last in the scroll (W17.9). */}
@@ -1106,6 +1130,45 @@ function GateList({ proposal, org, gate, owner, contact, itemOf }) {
         ))}
       </div>
     </Panel>
+  );
+}
+
+/**
+ * A draft's company, who it is sent to and its owner (W17.10.12.3). A pick is
+ * the save. A new company takes the draft's lines with it — the gate reads them
+ * against that company's shelf — and a contact who is not at the new company is
+ * cleared, so the draft never names someone it cannot be sent to.
+ */
+function DraftFacts({ proposal, contacts, directory }) {
+  const organizations = useStore(s => s.organizations) || [];
+  const selfId = useStore(s => s.settings?.selfOrgId) || null;
+  const clients = organizations.filter(o => o.id !== selfId).sort((a, b) => a.name.localeCompare(b.name));
+  const people = offerable(contacts.filter(c => c.orgId === proposal.orgId), [proposal.contactId]);
+  const staff = offerable(directory, [proposal.ownerId]).sort((a, b) => a.name.localeCompare(b.name));
+  const patch = (fields) => patchIn('proposals', proposal.id, fields);
+  const setCompany = (orgId) => {
+    if (!orgId || orgId === proposal.orgId) return;
+    const keeps = contacts.some(c => c.id === proposal.contactId && c.orgId === orgId);
+    patch({ orgId, contactId: keeps ? proposal.contactId : null });
+  };
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-start">
+      <Field label="Company">
+        <Select accent={HUE} aria-label="Company" value={proposal.orgId || ''}
+          options={clients.map(o => ({ value: o.id, label: o.name }))}
+          onChange={(e) => setCompany(e.target.value)} />
+      </Field>
+      <Field label="Sent to">
+        <Select accent={HUE} aria-label="Sent to" value={proposal.contactId || ''} placeholder="Nobody named"
+          options={people.map(c => ({ value: c.id, label: `${c.name} · ${c.title}` }))}
+          onChange={(e) => patch({ contactId: e.target.value || null })} />
+      </Field>
+      <Field label="Owner">
+        <Select accent={HUE} aria-label="Owner" value={proposal.ownerId || ''} placeholder="Nobody named"
+          options={staff.map(p => ({ value: p.id, label: p.name }))}
+          onChange={(e) => patch({ ownerId: e.target.value || null })} />
+      </Field>
+    </div>
   );
 }
 
