@@ -3,7 +3,7 @@ import { ArrowRight, Check, Lock, Pencil, ShieldAlert, Trash2, TriangleAlert, Us
 import {
   useTheme, cx, ICON,
   Button, IconButton, Chip, GroupLabel, Divider, ListRow, Input, SearchInput, TileGroup,
-  FilterPill, Menu, MenuItem, MenuLabel,
+  FilterPill, ValuePill, Menu, MenuItem, MenuLabel,
 } from '@/ds';
 import { PersonLink } from '@/components/PersonLink.jsx';
 
@@ -120,17 +120,22 @@ export function Blocked({ label, blockers }) {
 
 /* ------------------------------------------------------------------ *
  * The strip's controls — the ticket card's two pickers. A pill that opens a
- * menu IN the card; it names what it changes, because the value it would
- * otherwise print is already on the row above, in colour.
+ * menu IN the card. D25: THE VALUE IS THE CONTROL — with `valueName` the
+ * closed pill shows the current value in its own colour (ValuePill, "Status:
+ * Open — change") and the card prints no separate chip for it. `pillLabel`
+ * remains for a pill that names an action, such as Reassign.
  * ------------------------------------------------------------------ */
 
-export function TilePicker({ label, pillLabel, icon, value, options, onChange, columns = 3, accent = 'purple', width = 'w-80', align = 'left' }) {
+export function TilePicker({ label, pillLabel, icon, value, options, onChange, columns = 3, accent = 'purple', width = 'w-80', align = 'left', valueName, emptyLabel }) {
   const [open, setOpen] = useState(false);
   const current = options.find(o => o.value === value);
   return (
     <div className="relative">
-      <FilterPill icon={icon} label={pillLabel || current?.label || label} active={!pillLabel && !!current} open={open}
-        onClick={() => setOpen(o => !o)} />
+      {valueName && current
+        ? <ValuePill name={valueName} label={current.label} icon={current.icon || icon} dot={current.dot}
+            hue={current.pillHue} open={open} onClick={() => setOpen(o => !o)} />
+        : <FilterPill icon={icon} label={pillLabel || (valueName ? emptyLabel || label : current?.label || label)}
+            active={!pillLabel && !valueName && !!current} open={open} onClick={() => setOpen(o => !o)} />}
       {/* `align="right"` for a pill near the card's right edge: a menu hung from
           its left would run past the card and give the body a sideways scroll. */}
       <Menu open={open} onClose={() => setOpen(false)} width={width} align={align}>
