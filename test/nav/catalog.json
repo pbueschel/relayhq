@@ -1632,7 +1632,7 @@
      "start": "#/catalog/services",
      "path": [
       "New laptop",
-      "Change audience",
+      "aria:Audience:",
       "External"
      ],
      "clicks": 3,
