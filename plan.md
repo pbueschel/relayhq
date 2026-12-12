@@ -1384,6 +1384,11 @@ Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md`
   (`SCHEMA_VERSION` 7 → 8), `a124ca2` (two hints gone), `1c36dda` (the repoint), `c826b94`
   (22 pictures). **Not verified:** a real picture or logo upload on the merged tree; the
   "57 addresses" count in the schema comment; nobody has looked at the merged product by eye.
+  **Pushed 2026-12-12 13:34:** `main` = `origin/main` = `1762b25` (the merged tree plus two
+  `plan.md` commits; smoke 3073, engines 432, build clean again on `1762b25`, files in
+  `scratchpad/integrate/gates/final-*`). CI result to be written here when the run finishes.
+  **In flight after the push:** agent `menus` on W21.2 (`w21/menus`, worktree
+  `~/Developer/relayhq-wt/menus`) and agent `journey` on W21.5's fact-finding (`w21/journey`).
 - [ ] W21.2 — **The two left-side menus, finished on the merged tree** *(his `N1`, approved)* —
   fresh agent after W21.1. **AC:** W17.10.11's change reapplied on top of `main` as merged (not
   a merge of `3b2b1b5`'s click-path maps: the maps are rewritten again from the merged ones);
