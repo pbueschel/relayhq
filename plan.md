@@ -868,6 +868,17 @@ Needs something shown to Phil, or an answer, before it can be briefed:
   unaffected (the replay job still green).
 - [ ] W17.10 — **Phil's UI change list** — arriving in chat; each item is written here as
   `W17.10.n` with its acceptance check as it arrives.
+  - [ ] W17.10.1 — **A value is shown once, and the value is the control** *(Phil, 2026-12-11, on
+    the ticket card's band: "These items should be listed in the menu with a dropdown allowing
+    the user to change them. Having them in two separate places is redundant.")* — being built on
+    `design/after` as `D24` (ticket card) and `D25` (every other card), shown on the before/after
+    page. **AC:** for someone who can work a ticket, status, priority and queue each appear once,
+    as a dropdown showing the current value in the value's own color; the read-only chips and the
+    "Change status / Change priority / Move queue" buttons are gone and the band is one row; the
+    queue is not repeated in the subtitle; a requester's view is unchanged; the assignee stays a
+    name that opens the person's card with Reassign beside it, unless Phil asks for a dropdown
+    there too; the same rule holds on every other card that has a picker; merged only through
+    every gate including the replay.
 
 Parked by Phil ("Not now"): L1–L4, the landing page's wording and whether it is cleared for sharing.
 
