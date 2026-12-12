@@ -909,9 +909,19 @@ Needs something shown to Phil, or an answer, before it can be briefed:
     Published pill stays — "an assurance for the worker"); `D18` Status column back as it was,
     Source stays quiet; `D17` also drops the Service Catalog card's footer, the question line in
     each door card and the sentence under the headline; `D19` Details fields fill three columns;
-    `D20` the chip bar goes and its avatar and chips move into the header. Not yet answered when
-    read: `D13`, `D23`–`D26`. **AC:** each follow-up is a commit on the branch, shown on the
+    `D20` the chip bar goes and its avatar and chips move into the header. All 26 were answered by
+    00:50 UTC 12-12: `D13` and `D23`–`D26` approved as built, `D18` formally "Change it". **AC:** each follow-up is a commit on the branch, shown on the
     republished page, and merged with the approved set only through every gate including the replay.
+  - [ ] W17.10.5 — **Round two of the before/after review: the customer-facing views** *(Phil,
+    2026-12-11, entry `C1` in the page's "Your changes" list: "We did not [cover the] slideshow, or
+    the customer service views of the service catalog, get help, or knowledge base or slide show
+    views. I want to review those next.")* — **AC:** a second private page in the same form —
+    real before and after pictures, both themes, each change answerable with a note, the "Your
+    changes" list — covering the slideshow card and its editing state, and in the portal: Service
+    Catalog (landing, a category, a request form), Get Help (a category, a topic), an article and a
+    slideshow as a requester reads them, My requests, and the same in the external support portal.
+    Changes are numbered on from `D27`, built on `design/after` one commit each, decided by the
+    lead from pictures of those screens on `main` and on the branch as it stands.
 
 Parked by Phil ("Not now"): L1–L4, the landing page's wording and whether it is cleared for sharing.
 
