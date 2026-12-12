@@ -988,6 +988,15 @@ Needs something shown to Phil, or an answer, before it can be briefed:
     Assets called out, deliberate absences listed apart. Then one work item per gap, written here
     with its acceptance check, built by module. Nothing is built from the audit before Phil has
     seen the ranked list.
+    **Audit done 2026-12-11:** `docs/design/2026-12-11-crud-audit.md` — 21 ranked gaps; Assets has
+    no create on any of its tabs and most of its facts are read-only; portals could be created
+    all along, behind a toggle. Recommended to Phil in three batches (Assets; everyday records;
+    lists of choices and the multi-company layer), with tickets and people kept without a delete;
+    **awaiting his word.** **Owed first, whatever he picks:** find out what a delete leaves behind —
+    deleting an atom, form, queue, policy or SLA removes only the record, and nothing was seen
+    cleaning up the ids that point at it; smoke checks the seed only. **AC for that:** an engines
+    test that deletes one of each kind from a seeded store and asserts no reader throws and no
+    dangling id remains (or the delete is refused while referenced), before any new delete ships.
 
 Parked by Phil ("Not now"): L1–L4, the landing page's wording and whether it is cleared for sharing.
 
