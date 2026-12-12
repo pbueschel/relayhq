@@ -3567,7 +3567,6 @@ function NodeOptionRow({ node, stats: statsFor, onPick }) {
         {stats.intakes > 0 && <OptionFact icon={FileQuestion}>{plural(stats.intakes, 'form', 'forms')}</OptionFact>}
         {node.fulfillment && <OptionFact icon={Clock}>{node.fulfillment}</OptionFact>}
       </>}
-      trailing={node.popular ? <Chip accent="amber" icon={Sparkles}>Popular</Chip> : null}
       onClick={() => onPick(node)}
     />
   );
@@ -3645,7 +3644,7 @@ function ServiceCategoryOptionRow({ category, items, onPick }) {
  * when it turns up, without opening either.
  */
 function ServiceItemOptionRow({ item, policy, onPick }) {
-  const { a } = useTheme();
+  const { t, a } = useTheme();
   const c = a(entityHue('item'));
   const price = fmtMoney(item.price) || 'No charge';
   const recurring = fmtRecurring(item);
@@ -3662,22 +3661,15 @@ function ServiceItemOptionRow({ item, policy, onPick }) {
         {recurring && <OptionFact>then {recurring}</OptionFact>}
         {delivery && <OptionFact icon={Truck}>{delivery}</OptionFact>}
       </>}
-      trailing={<>
-        {item.popular && <Chip accent="amber" icon={Sparkles}>Popular</Chip>}
-        {/* The chip carries the VALUE — the policy that will run — not a count
-            and not a generic label, and it appears BEFORE the form so nobody
-            fills one in to discover it needs their director. The name only
-            falls back to the generic wording when the policy is missing. */}
-        {item.approvalPolicyId && (
-          <Chip
-            accent={entityHue('approval')}
-            icon={Stamp}
-            title={policy ? `Approval required — ${policy.name}` : 'Approval required'}
-          >
-            {policy?.name || 'Approval required'}
-          </Chip>
-        )}
-      </>}
+      /* D32: no "Popular" pill. The approval the order runs into is a fact the
+         requester uses — named BEFORE the form — so it stays, as plain text. */
+      trailing={item.approvalPolicyId ? (
+        <span className={cx('flex items-center gap-1.5 text-xs', t.textSecondary)}
+          title={policy ? `Approval required — ${policy.name}` : 'Approval required'}>
+          <Stamp size={ICON.xs} className="flex-shrink-0" />
+          {policy?.name || 'Approval required'}
+        </span>
+      ) : null}
       onClick={() => onPick(item.id)}
     />
   );
@@ -4080,11 +4072,11 @@ function LeafHelpItem({ item, trailText, atoms, forms, general, queueOf, policie
         {item.description && (
           <p className={cx('mt-2 text-[15px] leading-relaxed', t.textSecondary)}>{item.description}</p>
         )}
-        {(item.popular || item.fulfillment) && (
-          <div className="mt-3 flex items-center gap-2 flex-wrap">
-            {item.popular && <Chip accent="amber" icon={Sparkles}>Most requested</Chip>}
-            {item.fulfillment && <Chip accent="slate" icon={Clock}>{item.fulfillment}</Chip>}
-          </div>
+        {/* D32: no "Most requested" pill; the turnaround is a fact, as plain text. */}
+        {item.fulfillment && (
+          <p className={cx('mt-3 flex items-center gap-1.5 text-xs', t.textSecondary)}>
+            <Clock size={ICON.xs} className="flex-shrink-0" />{item.fulfillment}
+          </p>
         )}
       </div>
 
