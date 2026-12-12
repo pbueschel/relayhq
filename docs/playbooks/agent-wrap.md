@@ -45,6 +45,21 @@ On its own branch, in its own worktree:
 5. Commit as `Wrap <W id>: <one line>`. Never push.
 6. Write the finish marker in `done.txt` and send the report.
 
+## Commands that stall an agent
+
+On 2026-12-11 two agents sat "running" for 35 and 50 minutes on a shell command that never
+returned — `mv … && rm -f … && rmdir …` to tidy pictures, and an inline `python3 - <<EOF`. Most
+likely each was waiting on an approval nobody was at the screen to give. A `done.txt` waiter
+cannot see that. So, in every brief and for every agent:
+
+- No `rm`, no `rmdir`, no `mv` over an existing file. Scratch is never tidied; it is left as it is.
+- No heredocs and no inline `python3 -c` / `bun -e` programs. Write the script with the Write tool
+  into the agent's scratch folder and run the file with bun.
+- The lead, when a waiter times out: `ListAgents`, then the modified time of each agent's
+  transcript. A "running" agent whose transcript ends on a tool call minutes ago is stuck — stop
+  it, then resume it by message on the same item or brief a fresh agent. An idle agent beside a
+  finished background run needs a message to pick it up.
+
 ## Why the journals do not conflict
 
 Several branches each append to the end of the same two files. `.gitattributes` sets
