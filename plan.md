@@ -1359,6 +1359,19 @@ access coming from a directory (`E5`). Nothing in this layer is built before his
   (company, agreement, project, work type) and what overrides what; how they separate a paid
   agent seat from what the agent may do; whether and how they let a directory assign access, and
   the documented attacks when they do. One page of findings, then the detail.
+  **W20.1 written and wrapped 2026-12-12** (`docs/mc-audit` at `7572734`, cut from `20201f5`;
+  474 lines; smoke only). Read in full by the lead, four code claims checked against the source.
+  What it found that shapes round six: customer and client are one record and the global switch
+  reclassifies all of them (switched on, customers' tickets go read-only or vanish); the grant
+  grid is set by the operator, guarded by nothing, and read two opposite ways; chargeable has one
+  default source (an agreement in force) and no off switch; time is logged on tickets only; no
+  rate, no invoice; five things hang on the Administrator role and everything else on nothing;
+  no agent can be limited to a company; the portal reads none of the layer; a customer company
+  cannot be added in the standard build. **W20.2 written and wrapped** (`docs/msp-research` at
+  `3704867`; 577 lines). The lead spot-checked three quotes on the vendors' pages: Microsoft and
+  Zendesk hold word for word; the Autotask sentence "time with no work type is treated as
+  billable" is not on the page cited and is not relied on. ConnectWise, HaloPSA, Atera and
+  Harvest are second-hand throughout.
 - [ ] W20.3 — **Round six: the questions** — **AC:** one private page, the lead's wording and one
   recommendation per question, built from W20.1 and W20.2 and carrying W17.10.17's questions; the
   "Your changes" section; the store declared. Held like the others.
