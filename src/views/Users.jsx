@@ -401,16 +401,6 @@ function slaForOrg(db, org) {
   return (db.slaPolicies || []).find(p => p.appliesTo?.kind === 'plan' && p.appliesTo.plan === org.plan) || null;
 }
 
-/** The strip under a card's header: where the record stands. */
-function CardStrip({ children }) {
-  const { t } = useTheme();
-  return (
-    <div className={cx('px-5 py-2.5 border-b flex items-center gap-2 flex-wrap', t.border, t.bgSubtle)}>
-      {children}
-    </div>
-  );
-}
-
 /** One block of a card's single scroll. */
 function CardBlock({ label, note, action, last, children }) {
   const { t } = useTheme();
@@ -782,6 +772,18 @@ function PersonRecord({ id, onClose }) {
   const first = String(person.name || '').split(' ')[0] || 'They';
   /* A custom field sits in every section of the card (W17.12); one the directory owns is read-only (F5). */
   const locked = lockedCustom(db, person);
+  /* D42: how many chips the header carries. More than three (an external
+   * customer, a person kept by hand) and they take their own line under the
+   * subtitle instead of squeezing the name block. */
+  const statusProvider = managerOfField(db, person, 'status');
+  const headerChips = [
+    true,                                                   // Staff / Customer
+    !statusProvider || statusOf(person) !== 'active',       // status picker or chip
+    sourceOf(person) !== 'idp',                             // By hand / Imported
+    !external,                                              // role
+    external && !!person.vip,                               // VIP
+    person.id === db.currentUser?.id,                       // This is you
+  ].filter(Boolean).length;
   const slot = (sectionId, more) => (
     <CustomFieldSlot kind="person" record={person} sectionId={sectionId} accent={hue} locked={locked}
       onChange={(patch) => editPerson(person.id, patch)} {...more} />
@@ -801,6 +803,7 @@ function PersonRecord({ id, onClose }) {
       footer={
         <CardFooter onClose={onClose} note={<FooterNote person={person} />} />
       }
+      headerAsideBelow={headerChips > 3}
       headerAside={
         <>
           <Avatar name={person.name} size="lg" />
@@ -1375,6 +1378,16 @@ function PersonDraft({ external, onClose }) {
       icon={UserPlus}
       title={draft.name || (external ? 'New customer contact' : 'New person')}
       subtitle={external ? 'Customer contact · entered by hand' : 'Staff · entered by hand'}
+      /* D42: D20 for the new-person card — its chips sit in the header. */
+      headerAside={
+        <>
+          <Chip accent="amber" icon={Plus}>Not created yet</Chip>
+          {external
+            ? <Chip accent={CUSTOMER_HUE} icon={Building2}>Customer</Chip>
+            : <Chip accent={STAFF_HUE} icon={User}>Staff</Chip>}
+          <Chip accent="gray" icon={PenLine}>Entered by hand</Chip>
+        </>
+      }
       bodyClassName="p-0"
       footer={
         <CardFooter onClose={onClose}
@@ -1385,14 +1398,6 @@ function PersonDraft({ external, onClose }) {
         </CardFooter>
       }
     >
-      <CardStrip>
-        <Chip accent="amber" icon={Plus}>Not created yet</Chip>
-        {external
-          ? <Chip accent={CUSTOMER_HUE} icon={Building2}>Customer</Chip>
-          : <Chip accent={STAFF_HUE} icon={User}>Staff</Chip>}
-        <Chip accent="gray" icon={PenLine}>Entered by hand</Chip>
-      </CardStrip>
-
       <CardBlock label="Details" note="a name and an email address are all it takes" last>
         <div className="grid sm:grid-cols-2 gap-3">
           <Field label="Name" required>

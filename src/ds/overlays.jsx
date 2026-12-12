@@ -60,6 +60,9 @@ export function Modal({
   /** What sits in the header on the right, before the close button — a card's
    *  standing (avatar, kind, role) when it has no band of its own (D20). */
   headerAside,
+  /** D42: put headerAside on its own line under the subtitle, for a header
+   *  whose chips would otherwise squeeze the name block. */
+  headerAsideBelow = false,
 }) {
   const { t, a } = useTheme();
   const c = a(accent);
@@ -101,11 +104,14 @@ export function Modal({
                 )}
                 {title && <h2 className={cx('text-lg font-semibold truncate', t.text)}>{title}</h2>}
                 {subtitle && <p className={cx('text-xs mt-0.5', t.textSecondary)}>{subtitle}</p>}
+                {headerAside && headerAsideBelow && (
+                  <div className="mt-2 flex items-center gap-2 flex-wrap min-w-0">{headerAside}</div>
+                )}
               </div>
             </div>
-            {(headerAside || onClose) && (
-              <div className="flex items-center gap-2 flex-shrink-0 min-w-0 self-center">
-                {headerAside && <div className="flex items-center justify-end gap-2 flex-wrap min-w-0">{headerAside}</div>}
+            {((headerAside && !headerAsideBelow) || onClose) && (
+              <div className={cx('flex items-center gap-2 flex-shrink-0 min-w-0', headerAsideBelow ? 'self-start' : 'self-center')}>
+                {headerAside && !headerAsideBelow && <div className="flex items-center justify-end gap-2 flex-wrap min-w-0">{headerAside}</div>}
                 {onClose && (
                   <button onClick={onClose} aria-label="Close"
                     className={cx('p-2 rounded-full flex-shrink-0', t.bgHover, t.textSecondary)}>
