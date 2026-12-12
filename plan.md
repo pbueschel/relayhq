@@ -975,6 +975,17 @@ Needs something shown to Phil, or an answer, before it can be briefed:
     Configuration › Portals; smoke guards on the values and against seeded data URLs. **This
     reverses the 12-11 decision to wait for E18 — the demo needs it; storage moves server-side at
     E18.**
+  - [ ] W17.10.13 — **When the browser refuses a save, the app says so** *(found 2026-12-11 by
+    `portal-home` while building uploads)* — `persist()` in `src/store/store.js` catches a refused
+    `localStorage` write and only switches saving off (`persistEnabled = false`); every edit after
+    that looks saved and is gone on reload. It is the bug class Phil has named before — an
+    operation reporting success it did not achieve — and pictures stored in the browser make a
+    full store more likely. Pictures and logos already go through a write that lands first
+    (`patchInDurably`); nothing else does. **AC:** from the first refused write the app shows a
+    standing line that changes are no longer being saved in this browser and why, with a way to
+    free space (remove pictures, reset demo data); an engines test fills storage and asserts the
+    line appears and that no write after it is reported as saved. **Recommended before W17.10.10
+    merges.** At E18 this path is replaced by the server's answer.
   - [ ] W17.10.11 — **Configuration and Administration as two left-side menus** *(his `H2`: "We may
     need to separate Configuration and Administration into two separate left-side menus with each
     one called out appropriately as this will be more complex")* — a proposal on `w17/admin-nav`,
