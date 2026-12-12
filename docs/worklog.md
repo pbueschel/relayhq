@@ -395,3 +395,40 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   sent onward; E18 waits on the UI/UX evaluation and the separate Azure subscription (not
   TrueVet's). Local `main` is two docs commits ahead of `origin/main` (`76f1f06`); they ride
   with the next push rather than spend a 50-minute replay on journal lines.
+
+## 2026-12-11 — crud, W17.10.12.0: every delete goes through one helper that cleans what pointed at the record
+- **Changed:** `src/lib/deleteRecord.js` (new): `planDelete(state, kind, id)` is pure and returns
+  the next state and a summary (`removed`, `changed`, `refused`); `deleteRecord` applies it in
+  one store update; `deleteImpact` is the dry run; `usedInLine` is the "Used in N places; they
+  will lose it." line. Every existing delete calls it: knowledge atom, request form, portal, queue,
+  rule, approval policy, SLA, catalog node, service item, service category, course, curriculum,
+  workflow, project, task, subtask, change, problem (Knowledge, Forms, BusinessRules, Catalog,
+  ServiceCatalog, Learning, Automations, Projects, Changes, Problems). Confirmations that had no
+  where-used line gained one (portal, catalog node, service item, workflow, task, change, queue).
+  `RecordFooter` (`src/service/recordCard.jsx`) accepts `cascadeNote` as a function, read only
+  when the confirmation opens. `jsconfig.json` maps `@/` to `src/` so bun can import views in a
+  test. Seed: one asset model with no units (`MDL.LAT7450`, Dell Latitude 7450). Branch
+  `w17/crud` in `~/Developer/relayhq-wt/crud`, from `design/after` at `f2c015b`; commits
+  `ed01b80` and `7700ae7`.
+- **Before / after** (`test/deletes.js`, most-referenced seed record per kind; before = the view
+  code at `f2c015b`, re-created in a scratch script; table in
+  `<scratch>/crud/step0-before.txt` and `step0-after.txt`): before, 14 of the 16 kinds with a
+  delete left the id behind — knowledge 31 references, request form 29, queue 61, policy 17, SLA
+  12, catalog node 99, service item 3, service category 5, course 1 (a task), curriculum 2, workflow
+  2 (rule actions), task 1 (a dependency), change 3, problem 4; portal and project were clean. No
+  page or card threw on the dangling ids. After: 0 left for all 24 cases.
+- **Gates:** on `7700ae7`: `bun test/smoke.js` 0 (3029 passed at `ed01b80`), `bun test/engines.js`
+  0 (329 passed), `bun run build` 0. Chrome gates were run with batch 1 (see its entry).
+- **Not verified:** the nav maps of the modules whose delete changed were not replayed for this
+  item alone; they are in batch 1's entry. The SSR reader check runs no effects and no clicks.
+- **Tests changed:** new `test/deletes.js` (24 cases: one per deletable kind, plus the default
+  queue and an in-use model, both refused, and a region location), run from the end of
+  `test/engines.js` so CI runs it. Specific checks: a deleted queue's tickets land on the default
+  queue; a course's enrollments, a workflow's runs, a project's tasks go; an agreement's open
+  renewal task is closed; a location's units keep existing with no location; child sites lose
+  their parent.
+- **Next:** any new delete calls `deleteRecord(kind, id)` and adds a row to `TABLE` in
+  `test/deletes.js`; a new kind of record is added to `DELETE_KINDS`. A log collection that should
+  keep a deleted id goes in BOTH `HISTORY_COLLECTIONS` lists (helper and test), with a reason in
+  `docs/decisions.md`.
+- **Held/blocked:** none.

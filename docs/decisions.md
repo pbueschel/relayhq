@@ -387,3 +387,31 @@ may want differently are also listed as questions in `plan.md` (E17, "Open quest
   that the gate came from more than one run.
 - **Worktrees:** Phil's go-ahead of 12-10 covers the six `r3b/*` worktrees, their branches and
   `r3/integrate`. `r3/spelling` is not covered — deleting it needs a force — and stays.
+
+## 2026-12-11 — crud, W17.10.12.0: what a delete does to what pointed at the record
+
+- **One helper, one rule for every kind** (`src/lib/deleteRecord.js`, `planDelete` pure, `deleteRecord`
+  applies it): an id in a list is dropped; a single reference is cleared to `null`, except a queue's,
+  which falls back to the default queue everywhere it is named (tickets, forms, service items,
+  problems, changes, rule actions, approver stages, support groups); a list entry that exists only to
+  name the record goes (a ticket or task link, a proposal line for a deleted service item, a rule
+  action that ran a deleted workflow or started a deleted approval policy, a seat allocated to a
+  deleted place); records that belong to it go with it (a project's tasks, a task's subtasks, a
+  course's enrollments, a workflow's runs, a change's approvals, any record's comments and note
+  versions, a deleted catalog node's company copies). **Why:** the brief asked for one helper; a rule
+  stated once per reference shape, not per kind, cannot miss a field a later feature adds — the test
+  scans the whole store for the literal id. **Rejected:** a hand-written reference table per kind —
+  the seed already has ~60 reference paths and would drift.
+- **Logs are not rewritten:** `activity`, `automationRuns`, `syncRuns`, `identityChanges`,
+  `lessonRecords`, and any `history` / `revisions` / `audit` field keep naming a deleted record.
+  `lessonRecords` is on that list because Learning's own rule (Learning.jsx) is that what someone read
+  stays on record whether or not a course still asks for it. The test declares the same list
+  separately, so the helper cannot widen it unseen.
+- **Refused, not cleaned:** the default queue, and an asset model a unit still uses (with the count).
+- **A request form's confirmation** said "Submitted tickets are unaffected"; a deleted form now
+  clears `ticket.subformId`, so it says "Submitted tickets keep their answers." The queue's said rules
+  "will stop routing"; they now move to the default queue, and the line says so with the count.
+- **The reader check is a server render** (`react-dom/server` under bun, `jsconfig.json` mapping `@/`):
+  every module page and the card of every touched record must render over the post-delete state.
+  It runs inside `test/engines.js`, so CI runs it. It does not run effects or clicks; the Chrome
+  gates still own those.
