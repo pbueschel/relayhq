@@ -1413,3 +1413,55 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   repointed: no map asserted the old breadcrumb text.
 - **Next:** the integrator merges `w21/menus` at this wrap commit.
 - **Held/blocked:** none.
+## 2026-12-12 — journey (scout), W21.5: fact-finding for the request ↔ asset walkthrough
+- **Changed:** no product code. Added `docs/design/2026-12-12-request-asset-journey-findings.md`:
+  the three runs (employee asks for a laptop, for an Adobe seat, reports a fault on a laptop they
+  hold), each step with who acts, the control's words, the record written and what it links to; the
+  other brief points (external contact, changes, asset card, search, offboarding); every link field
+  with file:line; 14 gaps; seed counts. Branch `w21/journey`.
+- **Gates:** none run — no product change. Seed counts: `bun count.js`, exit 0, output in
+  `/private/tmp/claude-501/s/096756303256/scratchpad/journey/count-output.txt`. Capture run 1
+  (`capture.js` under `chrome-lock`): 34 pictures, 0 faults, **exit 4 VOID** — the screen was locked
+  with the display off; kept in `…/journey/shots-run1-void/`.
+- **Not verified:** every picture is to be retaken with the display on (the findings say so at the
+  top); five pictures (07b, 25b, 25c, 30b, 36-*) and the dump of the written records exist only after
+  the retake. Approving and completing a request end to end was not walked. Multi-company mode, the
+  Technology and Onboarding portals not walked.
+- **Tests changed:** none.
+- **Next:** when the display is on, rerun `bun scripts/chrome-lock.js bun …/journey/capture.js` from
+  this worktree, open every picture, fix any path in the findings, recopy them to scratch, then
+  `done.txt`. The lead writes the walkthrough page's wording from the findings.
+- **Held/blocked:** the retake waits on the screen being unlocked.
+
+## 2026-12-12 — journey (scout), W21.5: pictures retaken with the display on
+- **Changed:** `docs/design/2026-12-12-request-asset-journey-findings.md` updated from capture run 2:
+  provisional banner replaced, approval cards (1.6), license-field pictures (2.6, gap 5 rewritten:
+  David is offered two licenses as a bare "undefined"), the seeded TKT-4814 lists its approval while a
+  new request's does not (gap 9), desk search with filters cleared, global search "Figma", records
+  read back from the saved store (`records` in `capture-facts.json`). Branch `w21/journey`.
+- **Gates:** none (no product change). Capture run 2: 40 pictures, 0 faults, exit 0, `chrome-lock`
+  "no sleep and no display-off during this run" — `…/journey/capture-run2.txt`. Every picture opened
+  and checked against its step.
+- **Not verified:** approving/completing a request end to end; multi-company mode; the Technology and
+  Onboarding portals; the Return equipment and VPN forms (read from the seed).
+- **Tests changed:** none.
+- **Next:** the lead writes the walkthrough page's wording from the findings; pictures are in
+  `/private/tmp/claude-501/s/096756303256/scratchpad/journey/shots/`.
+- **Held/blocked:** none.
+
+## 2026-12-13 — journey, W21.5: the walkthrough page built (not published)
+- **Changed:** no repo code. Built `/private/tmp/claude-501/s/096756303256/scratchpad/journey/page/`
+  (index.html + 37 pictures) with `build-page.py` from the lead's wording
+  (`docs/design/2026-12-12-request-asset-journey-walkthrough.md` at `c5d592d`), head and storage
+  script taken from review-page6's page; items F1, R1–R7 in collection `responses`, the free-text
+  list in `changes`. The lead publishes it.
+- **Gates (page checks):** `bun check-page.js --final` exit 0, all held — eight ids in order, 38 files,
+  none unused, 20 of 20 carried sentences verbatim, 0 pending (`…/journey/check-page.txt`). Chrome
+  capture under `chrome-lock`, light and dark at 1280 and 390: "capture: all checks held", exit 0,
+  no sleep or display-off, no page errors (`…/journey/capture-page-final-run.txt`, slices in
+  `…/journey/page-slices/`); five slices opened.
+- **Not verified:** saving answers on the published page (this view cannot reach the store).
+- **Tests changed:** none.
+- **Next:** the lead publishes the page; Phil answers F1 and R1–R7.
+- **Held/blocked:** the page is held until Phil's go-ahead, like every outward-facing page.
+- **Rebuilt 2026-12-13:** three sentences corrected in the wording (`c57c91e`: the six forms' question, R2's Check in / Check out, the ticket numbers under the Today / After table); only index.html changed (sha256 `2dba5874abd5…`), pictures byte-identical; check-page 23 of 23 sentences, capture "all checks held", exit 0, clean power window (`capture-page-final-run2.txt`).
