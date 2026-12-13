@@ -850,3 +850,20 @@ approved, `N2` to change.
 - **The full replay was run map by map** (`bun test/nav-check.js <map>`, 14 pieces) because the
   agent shell holds a foreground command for at most 10 minutes; each piece took the lock itself
   and checked its own power window. The pieces are recorded separately for the lead to assemble.
+
+## 2026-12-13 — menus, W21.2: choices the brief left open
+- **`expect_eval: true` is a new optional key on a click path, not an `expect_*` reuse.** No
+  existing key could check an eval's result. With the key set, the eval must return deeply true
+  (`true`, or a non-empty object or array whose values are all deeply true), or the path fails
+  `eval-not-true`. Without the key, an eval is still only printed, so no other path's assertion
+  changed. **Rejected:** making every eval an assertion. Many evals are diagnostic and return
+  strings, and that would have changed what dozens of paths assert.
+- **`src/App.jsx` and `src/components/TopBar.jsx` took `3b2b1b5`'s hunks as they were**, because
+  neither file had changed since `3b2b1b5`'s base (`git diff --stat 526805c main` lists neither).
+  The two views that had changed, Configuration and Users, were edited by hand.
+- **Five smoke checks were added beyond `3b2b1b5`'s two**, so the rest of W17.10.11's acceptance
+  is executable rather than prose: each area menu's rows, the Back row and heading, the menus'
+  addresses, and no header tab strip.
+- **The three `?mc=1` users paths got `nav:Back`, not plain "Back".** A plain "Back" step would
+  search the page and dialogs first, where other "Back…" buttons exist. `nav:` limits the search
+  to the sidebar.

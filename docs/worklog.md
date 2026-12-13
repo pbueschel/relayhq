@@ -1268,3 +1268,71 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
 - **Next:** the lead reads the gate files; then fast-forward `main` to the wrap commit and push.
   W21.2 (the two left-side menus) starts from that `main`.
 - **Held/blocked:** none. Landing page still held.
+
+## 2026-12-13 — menus, W21.2: Configuration and Administration as two left-side menus, on the merged tree
+- **Changed:** branch `w21/menus` from `main` `1762b25`, build tip `573be02`.
+  - `ced3f21` — `3b2b1b5`'s source change reapplied on today's files. `src/App.jsx` and
+    `src/components/TopBar.jsx` had not changed since `3b2b1b5`'s base (`526805c`), so their hunks
+    were applied as they were (`git apply --check` clean). `src/views/Configuration.jsx` and
+    `src/views/Users.jsx` were edited by hand: the header tab strips are gone (Configuration's
+    `useMenu` reads `configurationEntries()` from App.jsx; Users' `menu` is `null`), nothing else in
+    them changed. Main sidebar: Work, Service, Content, then a rule and two entries,
+    Configuration and Administration. An area page shows Back, the area's name, then its pages:
+    Configuration has Portals, Business Rules, Automations, then "Cards and fields" (one entry per
+    module); Administration has Internal people, External people, Identity sync. Addresses are
+    unchanged.
+  - `54e4b3c` — `scripts/nav-replay.js` gains an optional `expect_eval: true`. With it, a path fails
+    `eval-not-true` unless the eval result is deeply true (`true`, or a non-empty object or array
+    whose values are all deeply true). `problems.facet.header-controls` uses it, and no other path does.
+  - `8dd186b` — click paths rewritten (see Tests changed).
+  - `573be02` — `public/shots/` regenerated (20 of 22 pictures changed; the portal's two have no
+    sidebar).
+- **Gates:** all files are in `scratchpad/menus/gates/`.
+  - On `573be02` (`sha.txt`): smoke 3081, engines 432, build clean, search 275, portal-addresses 76,
+    contrast 17/17, deletes 40 kinds clean, catalog-guards 38. Every one exited 0.
+  - On `8dd186b`, the last commit before the shots: render-check 49 routes, width-check 19 routes
+    plus 2 pop-ups, card-check 27 passed / 0 owed, each exit 0 with a clean power window.
+  - The 14 maps, one run each on `8dd186b`: 1297 of 1297 replayable paths reached (1301 mapped),
+    every map exit 0 (`nav-summary.txt`).
+  - `git diff --stat 8dd186b 573be02` lists only `public/shots/*.png` (`chrome-gates-stand.txt`),
+    so the Chrome results stand for `573be02`.
+  - The proof that `expect_eval` bites: the path with a deliberately wrong "Priority-WRONG:" label
+    failed `eval-not-true` with exit 1 in a clean window (`nav-evalproof-fail.txt`). The real path
+    passes on its own with `{status: true, priority: true}`, exit 0 (`nav-evalproof-pass.txt`).
+  - Two VOID runs are kept under their own names: `nav-evalproof-fail-void1.*` and
+    `nav-users-void1.*`. The screen was locked and the display off from 13:33 to 23:06 on 12-12.
+- **Not verified:** a single no-argument `nav-check` run (14 pieces instead). Collapsed-sidebar
+  mode of the area menus (no gate looks at it; read in code only). A click-through of Back by eye:
+  the replay drives it in 50 paths, but nobody has looked at it. The crumb "Configuration ›
+  Cards and fields" is cut off by the search box at 1280 px. The old crumb "Administration ›
+  Configuration" was cut off the same way, so this is not new, and it is not fixed.
+- **Tests changed:**
+  - Smoke: "Configuration is under Administration, after Users" (a regex that assumed the old
+    shape) is replaced by `3b2b1b5`'s two area-shape checks, plus five new ones:
+    - Configuration's menu is Portals, Business Rules, Automations, then Cards and fields.
+    - Administration's menu is Internal people, External people, Identity sync.
+    - An area menu has a Back row and the area's name as a heading.
+    - The area menus navigate only to configuration, rules, automations and users, and the
+      `AREA_HOME` addresses are fixed.
+    - Neither header carries a tab strip.
+  - Smoke went from 3073 on `1762b25` to 3081 (one check replaced by seven; the other two are the record rule's per-module check run twice more, because the two area `entry` objects repeat the ids `configuration` and `users` in `NAV_GROUPS` — worked out from the code, since smoke prints only failures).
+  - Click paths: 50 repointed, all because of the approved menu change. Each run log
+    (`scratchpad/menus/navfix-list.txt`) gives every path with its before and after.
+    - 47 by `scratchpad/menus/navfix.js`, a port of `navfix.py`:
+      - a `nav:` step taken from an area page gets `nav:Back` before it;
+      - `nav:Users` becomes `nav:Administration`;
+      - `nav:Business Rules` / `nav:Automations` from the main menu go through
+        `nav:Configuration`.
+      - By map: assets 7, automations 4, configuration 6, learning 4, library 3, portal 1,
+        projects 6, rules 3, service 5, workspace 8.
+    - 3 by hand (`navfix-users.js`): `users.r3.company.marker`, `users.r3.company.picker` and
+      `users.r3.proposal.marker` get `nav:Back` before Companies / Proposals. These are the
+      W17.10.11 note's three.
+    - Claimed click counts follow the added steps.
+  - `problems.facet.header-controls` now asserts its eval (`expect_eval`).
+  - No path was deleted and no guard was weakened. The record rule still reads the same modules
+    from `NAV_GROUPS` (the area groups keep them as `items`).
+- **Next:** the integrator merges `w21/menus` at its wrap commit into `main` and pushes. If `main`
+  has moved, rerun the maps whose files changed. W21.3 (naming the Cards and fields entries, titling
+  the people page) branches from here.
+- **Held/blocked:** none. Landing page still held.
