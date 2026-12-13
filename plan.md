@@ -1535,7 +1535,9 @@ access coming from a directory (`E5`). Nothing in this layer is built before his
   `w21/asset-link` fully gated (W21.10's note); `w21/menus` still replaying its maps at 00:25.
 - **The request-and-asset walkthrough (W21.5)** — published 2026-12-13 00:23, private (`read:
   owner`), store declared: `https://claude.ai/artifact/9RQTSgAjHHLuKJaCinGXwk`, slug
-  `44316a3b-ee25-40ef-a7bb-2961006d6da7`, version `1797142993-55ec`, 38 files. Wording by the
+  `44316a3b-ee25-40ef-a7bb-2961006d6da7`, version `1797143159-b191` (republished 00:26 with
+  three wording corrections the page builder flagged; only `index.html` changed, checks rerun
+  and read, the store was empty), 38 files. Wording by the
   lead in `docs/design/2026-12-12-request-asset-journey-walkthrough.md`; page built by agent
   `journey` (`w21/journey` `30419e5`; build script and checks in `scratchpad/journey/`). Ids
   `F1` (put W21.10 on the demo) and `R1`–`R7`; collections `responses` and `changes`. Read by
