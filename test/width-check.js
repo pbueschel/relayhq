@@ -138,12 +138,23 @@ const PROBE = `
     var field = document.querySelector('input[aria-label="Global search"]');
     var box = field && field.parentElement;
     var searchLeft = box ? box.getBoundingClientRect().left : null;
+    /* And on the right: the search box ends left of the first account control that is drawn
+     * ("Open portal", the avatar). Centring the search in the bar below xl ran it under
+     * "Open portal" at 1024px in the first try at the fix. */
+    var searchRight = box ? box.getBoundingClientRect().right : null;
+    var acts = bar ? bar.lastElementChild : null, actionsLeft = null;
+    if (acts) for (var a = 0; a < acts.children.length; a++) {
+      var ar = acts.children[a].getBoundingClientRect();
+      if (ar.width && (actionsLeft == null || ar.left < actionsLeft)) actionsLeft = ar.left;
+    }
     var crumbInfo = last ? {
       text: (crumb.innerText || '').replace(/\\s+/g, ' ').trim(),
       last: (last.textContent || '').trim(),
       right: Math.round(crumbRight * 10) / 10,
       searchLeft: searchLeft == null ? null : Math.round(searchLeft * 10) / 10,
       lastTruncated: last.scrollWidth > last.clientWidth + 0.5,
+      searchRight: searchRight == null ? null : Math.round(searchRight * 10) / 10,
+      actionsLeft: actionsLeft == null ? null : Math.round(actionsLeft * 10) / 10,
     } : null;
     return { w: window.innerWidth, h: Math.round(r.height), rows: tops.length, cols: cols, barH: barH, tallest: tallest, title: (h2.textContent || '').trim(), crumb: crumbInfo };
   }
@@ -348,11 +359,17 @@ for (const route of ROUTES) {
    * Administration › Internal people) are among them. A missing measurement is a failure too. */
   const crumbBad = seen.filter(r => !r.crumb || r.crumb.searchLeft == null
     || r.crumb.right > r.crumb.searchLeft || r.crumb.lastTruncated);
+  const actionsBad = seen.filter(r => r.crumb && (r.crumb.searchRight == null || r.crumb.actionsLeft == null
+    || r.crumb.searchRight > r.crumb.actionsLeft));
   if (crumbBad.length) {
     console.error(`FAIL  ${route}  → the breadcrumb runs under the search box or its last crumb is cut: `
       + crumbBad.map(r => r.crumb
         ? `${r.w}:"${r.crumb.text}" ends ${r.crumb.right}px, search starts ${r.crumb.searchLeft}px${r.crumb.lastTruncated ? `, "${r.crumb.last}" truncated` : ''}`
         : `${r.w}: no breadcrumb measured`).join('  '));
+    failed++;
+  } else if (actionsBad.length) {
+    console.error(`FAIL  ${route}  → the search box runs under the account controls: `
+      + actionsBad.map(r => `${r.w}: search ends ${r.crumb.searchRight}px, controls start ${r.crumb.actionsLeft}px`).join('  '));
     failed++;
   } else if (outgrown.length) {
     console.error(`FAIL  ${route}  → the top bar's content is taller than the bar: `

@@ -86,15 +86,17 @@ export function TopBar({ onOpenPalette }) {
     /* W21.2 — the search box is centred on the SCREEN by a fourth track, not a transform. It used
      * to be pulled left by half the rail with `translateX`, which the grid cannot see: the box was
      * painted over the breadcrumb's track ("Configuration › Cards and f…" at 1280px, everything at
-     * 1024px). From lg up, a last track as wide as the rail (less the one extra gap it brings, so
+     * 1024px). From xl up, a last track as wide as the rail (less the one extra gap it brings, so
      * `gap-3` and the 0.75rem below move together) sits under the account controls, which span it;
-     * equal 1fr tracks either side of the search then put its centre at the screen's. The
+     * equal 1fr tracks either side of the search then put its centre at the screen's. Below xl the
+     * search is centred in the bar instead: at 1024px the rail is a quarter of the window, and
+     * centring on the screen there left the breadcrumb no room for its first crumb at all. The
      * breadcrumb track's floor is its min-content — the separator and the page you are on, since the
      * first crumb's own track has a zero floor — so where the window is too narrow for both, the
      * fourth track gives way first and the search moves right rather than over the crumbs. */
     <header className={cx('grid items-center gap-3 px-4 h-12 border-b flex-shrink-0 relative z-30',
-      'grid-cols-[minmax(min-content,1fr)_auto_minmax(0,1fr)]',
-      'lg:grid-cols-[minmax(min-content,1fr)_auto_minmax(0,1fr)_minmax(0,calc(var(--rail,0px)-0.75rem))]',
+      'grid-cols-[minmax(min-content,1fr)_auto_minmax(min-content,1fr)]',
+      'xl:grid-cols-[minmax(min-content,1fr)_auto_minmax(0,1fr)_minmax(0,calc(var(--rail,0px)-0.75rem))]',
       t.border, t.bgSidebar)}>
       {/* The left third used to be empty. It carries the context breadcrumb now,
         * so the bar says where you are instead of only what you can search.
@@ -155,7 +157,7 @@ export function TopBar({ onOpenPalette }) {
         )}
       </div>
 
-      <div className="flex items-center justify-end gap-2 min-w-0 lg:col-span-2">
+      <div className="flex items-center justify-end gap-2 min-w-0 whitespace-nowrap xl:col-span-2">
         {/* The portal is the other side of the product, not a module — so it opens
           * from here rather than from the sidebar (audit 2026-11-27, R5). */}
         <Button variant="outline" size="sm" icon={Globe} onClick={() => navigate('portal')} className="hidden md:inline-flex flex-shrink-0">
