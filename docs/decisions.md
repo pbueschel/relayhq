@@ -867,3 +867,16 @@ approved, `N2` to change.
 - **The three `?mc=1` users paths got `nav:Back`, not plain "Back".** A plain "Back" step would
   search the page and dialogs first, where other "Back…" buttons exist. `nav:` limits the search
   to the sidebar.
+
+## 2026-12-13 — menus, W21.2 follow-up: how the top bar keeps the breadcrumb clear of the search box
+- **The search box is centered on the screen by a fourth grid track, from xl (1280px) up, and in
+  the bar below that.** The track is as wide as the rail, less one gap, and sits under the account
+  controls. Below xl, a rail that is a quarter of a 1024px window left the breadcrumb no room for
+  its first crumb. **Rejected:**
+  - keeping `translateX` and padding the crumb track by half the rail: at 1024px that left about
+    30px for the crumbs;
+  - a viewport-based clamp on the fourth track: a magic number tuned to the current rail width.
+- **The crumb track's floor is the separator plus the last crumb**: the first crumb sits in a
+  `minmax(0, max-content)` track, so it is the one that gives way.
+- **`width-check` checks every route, not only the two the brief named**, and it checks the right
+  side too, because the first try at this fix moved the overlap from the crumbs to "Open portal".

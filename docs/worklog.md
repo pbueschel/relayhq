@@ -1336,3 +1336,41 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   has moved, rerun the maps whose files changed. W21.3 (naming the Cards and fields entries, titling
   the people page) branches from here.
 - **Held/blocked:** none. Landing page still held.
+
+## 2026-12-13 — menus, W21.2 follow-up: the breadcrumb is never under the search box
+- **Changed:** `w21/menus`, tip `50e4a09`.
+  - `adbb3ec` — `test/width-check.js` checks every route at all four widths. The breadcrumb's
+    painted right edge must be left of the search box's left edge, and the last crumb must not
+    be truncated. A Configuration card page (`#/configuration/assets`) and Administration ›
+    Internal people (`#/users`) are among the routes.
+  - `f675a03` — `src/components/TopBar.jsx`. The search box was centered on the screen by
+    `translateX(-rail/2)`, which the grid cannot see, so it was painted over the breadcrumb.
+    Now a fourth grid track as wide as the rail does the centering.
+    - The breadcrumb is a grid of its own: the first crumb shortens with an ellipsis, while the
+      separator and the last crumb are never cut.
+    - The Configuration trail is two crumbs: "Configuration › My Workspace" (or Portals).
+  - `8b7b2e8` — refinements to that fix:
+    - The fourth track applies from xl (1280px) up. Below that the search box is centered in the
+      bar, because at 1024px centering on the screen left the first crumb no room at all.
+    - The account controls stay on one line (`whitespace-nowrap`), and the right track's floor
+      is their width.
+    - The first try at centering in the bar ran the search box under "Open portal" at 1024px.
+      `width-check` now also fails when the search box ends right of the first account control.
+  - `50e4a09` — landing shots regenerated (15 changed; the users page's breadcrumb changed).
+- **Gates:** in `scratchpad/menus/gates/`, suffix `-b`, all on `50e4a09`.
+  - smoke 3081, engines 432, build clean.
+  - render-check 49 routes, width-check 19 routes plus 2 pop-ups, card-check 27 / 0.
+  - nav maps: configuration 33/33, users 138/138, workspace 128/128.
+  - Every gate exited 0.
+  - The guard bites: `width-breadcrumb-fail.txt` (on `adbb3ec`, before the fix) exited 1 with 19
+    failures. At 1024px every route had its crumbs under the search box; at 1280px the two area
+    pages were also cut. `width-actions-fail.txt` (the build that overlapped "Open portal")
+    exited 1 with 19 failures.
+  - At 1280px, measured: the search box is centered at 640 of 1280, and the crumbs end at 404px
+    with the search box starting at 416px.
+- **Not verified:** the other eleven maps on `50e4a09` (the integrator reruns them on the merged
+  tree). The collapsed sidebar (rail 4rem) is not measured by any gate.
+- **Tests changed:** `width-check` gained the two checks above (stricter, every route). No path was
+  repointed: no map asserted the old breadcrumb text.
+- **Next:** the integrator merges `w21/menus` at this wrap commit.
+- **Held/blocked:** none.
