@@ -1560,6 +1560,18 @@ Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md`
   file through the file picker, the template download and copy (headless); the other twelve
   maps. **Now:** agent `integrator3` merges it alone on `w21/integrate-import`
   (`~/Developer/relayhq-wt/integrate3`) and runs every gate; pushed after the lead reads them.
+  **Merged and pushed 2026-12-13 05:28:** merge `1138c9a`, 25 gate files on it read by the
+  lead, all exit 0: smoke 3113, engines 482, build, render 49, width 19 + 2, card 27/0, 1302 of
+  1302 click paths over 14 one-map runs (none VOID; four maps ran past the shell's 10 minutes
+  in the background and finished exit 0), search 275, portal-addresses 76, contrast 17/17,
+  deletes 40, catalog-guards 38; merged code identical to `6b4b216` outside `docs/` and
+  `plan.md`. `450e2a2` merges `main`'s docs commits; smoke 3113, engines 482, build clean on it
+  (the integrator sent those three in one batch, so they may have overlapped; none uses
+  Chrome); pushed `f9a2f6e..450e2a2`, exit 0 (`scratchpad/integrate3/gates/`). CI run
+  49103904780: result written here when it finishes. `public/shots/` not regenerated (the
+  pitch does not show the import). **Seen by `integrator3`, not caused by it:** six entries
+  dated 12-11 sit after 12-12 entries in each journal on `main` (merge order, not date order);
+  nothing missing or duplicated (worklog 42 of 42, decisions 42 of 42). For W19.12's roll.
 - [ ] W21.8 — **Documents on assets and agreements** *(his `A1` note: invoices, agreements,
   contracts)* — **Design first:** where the files live in a browser-only build (the picture
   upload's size-capped approach does not stretch to PDFs), what is shown (name, type, who, when),
