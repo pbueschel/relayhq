@@ -995,3 +995,21 @@ approved, `N2` to change.
   entries; `integrator3` found it). Nothing is missing or duplicated. Left as it is: reordering
   an append-only file to fix dates would rewrite history for no reader's benefit. W19.12's roll
   may note it in the archive pointer.
+
+## 2026-12-13 — CI actions move to their newest majors; setup-bun stays on v2 (W19.20, ci-node)
+
+- **Decided:** `actions/checkout@v7`, `actions/configure-pages@v6`, `actions/upload-pages-artifact@v5`,
+  `actions/deploy-pages@v5`, each the newest major, each `node24` at that tag (looked up on each
+  action's repository 2026-12-13). Major-tag pins, as before.
+- **Decided:** `oven-sh/setup-bun@v2` is left as is: its `v2` tag is v2.2.0, already `node24`.
+- **Decided:** no `include-hidden-files: true` on the Pages upload. upload-pages-artifact v4 started
+  leaving dotfiles out of the artifact; the build has none (`dist/` and `public/` checked), so the
+  deployed tree is unchanged. A dotfile added to `public/` later would silently not deploy; that
+  input is the fix if it ever happens.
+- **Why the newest major and not the first one off Node 20** (for checkout that would be v5;
+  configure-pages and deploy-pages have no major in between): the majors in between add nothing this workflow needs, and the
+  breaking notes (checkout v6's credentials file, v7's fork-PR block on `pull_request_target`)
+  touch nothing it uses, so stopping early only means doing this again sooner.
+- **Rejected:** pinning to SHAs. The brief kept the workflow's major-tag style, and switching
+  styles is a separate decision.
+- **Actions left on Node 20:** none.

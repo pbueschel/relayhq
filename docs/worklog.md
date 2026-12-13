@@ -1638,3 +1638,25 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   to be sent onward. W21.6 waits on his reading of `A3` (round seven `C2`); W21.8 and W21.9 on
   `D1` and `D2`. Scratch under `/private/tmp/claude-501/s/096756303256/scratchpad/` holds every
   gate file and picture named in `plan.md` and does not survive a reboot.
+
+## 2026-12-13 — ci-node, W19.20: CI's actions off Node.js 20
+- **Changed:** `.github/workflows/deploy.yml` only — `actions/checkout@v4` → `@v7` (both jobs),
+  `actions/configure-pages@v5` → `@v6`, `actions/upload-pages-artifact@v3` → `@v5` (which calls
+  `upload-artifact` v7.0.0 by SHA instead of `@v4`), `actions/deploy-pages@v4` → `@v5`. Each new
+  major tag resolves to that action's newest release, and its `action.yml` says `node24` (read
+  with `gh api` at the tag, not from memory). `oven-sh/setup-bun@v2` is unchanged: the `v2` tag is
+  v2.2.0 and already runs node24. No workflow input, permission, job or step changed. Branch
+  `w19/ci-actions`, code commit `9c4c9f8`.
+- **Gates:** run on `9c4c9f8`, all exit 0: smoke 3113 passed, engines 482 passed, build clean.
+  Outputs at `/private/tmp/claude-501/s/096756303256/scratchpad/ci-node/gates/`; the version
+  lookup and the release notes read against the workflow are in `ci-node/versions.txt` beside it.
+- **Not verified:** a CI run on the new pins, the only proof that the Pages deploy still works and
+  that the Node.js 20 warning is gone (the lead triggers it after the push); actionlint (not
+  installed, not run); Chrome gates (not run: the change cannot reach them locally).
+  The one breaking note that could change the deployed bundle, upload-pages-artifact v4 leaving
+  out dotfiles, was checked locally: `dist/` and `public/` hold no dotfiles after `bun run build`.
+- **Tests changed:** none.
+- **Next:** merge `w19/ci-actions` onto `main` (one file, no conflict expected unless another branch
+  touches `deploy.yml`), push, and read the run: the build, deploy and nav-replay jobs green, no
+  "Node.js 20 is deprecated" annotation, and the live bundle hash the same as a local build.
+- **Held/blocked:** none.
