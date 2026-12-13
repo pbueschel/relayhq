@@ -1046,12 +1046,13 @@
       "type:Approval reference",
       "Required to close",
       "Add field",
+      "nav:Back",
       "nav:Changes",
       "CHG-1042",
       "Successful",
       "Close change"
      ],
-     "clicks": 9,
+     "clicks": 10,
      "lands_in": "card",
      "expect_card_text": "approval reference is required to close. fill it in on this card.",
      "expect_absent": {
@@ -1075,6 +1076,7 @@
       "type:Approval reference",
       "Required to close",
       "Add field",
+      "nav:Back",
       "nav:Changes",
       "CHG-1042",
       "Successful",
@@ -1083,7 +1085,7 @@
       "key:Enter",
       "Close change"
      ],
-     "clicks": 10,
+     "clicks": 11,
      "lands_in": "card",
      "expect_card_text": "cab-2026-118",
      "expect_absent": {
@@ -1472,11 +1474,12 @@
      "path": [
       "Identity sync",
       "Sync now",
+      "nav:Back",
       "nav:Changes",
       "CHG-1046",
       "Reassign"
      ],
-     "clicks": 5,
+     "clicks": 6,
      "lands_in": "card",
      "expect_text": "The change has no implementer",
      "expect_absent": {
@@ -1496,10 +1499,11 @@
      "path": [
       "Identity sync",
       "Sync now",
+      "nav:Back",
       "nav:Changes",
       "CHG-1048"
      ],
-     "clicks": 4,
+     "clicks": 5,
      "lands_in": "card",
      "expect_text": "NW-LT-0163",
      "expect_card_text": "deprovisioned",
@@ -1784,6 +1788,7 @@
      "expect_text": "Reassign",
      "expect_card_text": "Reassign",
      "eval": "({ status: !!document.querySelector('[role=dialog] [aria-label^=\"Status:\"]'), priority: !!document.querySelector('[role=dialog] [aria-label^=\"Priority:\"]') })",
+     "expect_eval": true,
      "probe": true,
      "notes": "Were two unnamed native selects. W21.1: D25 wrote 'Priority:', which is only the dropdown's aria-label (innerText never has it); the visible proof is the owner's Reassign beside the two value dropdowns, and the eval records both aria names."
     },
@@ -2559,11 +2564,12 @@
      "path": [
       "Identity sync",
       "Sync now",
+      "nav:Back",
       "nav:Problems",
       "PRB-202",
       "Reassign"
      ],
-     "clicks": 5,
+     "clicks": 6,
      "lands_in": "card",
      "expect_text": "Nobody owns the diagnosis",
      "expect_absent": {

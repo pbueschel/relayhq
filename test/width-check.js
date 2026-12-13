@@ -123,7 +123,40 @@ const PROBE = `
         tallest = Math.max(tallest, Math.round(bar.children[q].getBoundingClientRect().height));
       }
     }
-    return { w: window.innerWidth, h: Math.round(r.height), rows: tops.length, cols: cols, barH: barH, tallest: tallest, title: (h2.textContent || '').trim() };
+    /* THE BREADCRUMB MUST STAY LEFT OF THE SEARCH BOX, AND THE PAGE YOU ARE ON MUST READ WHOLE
+     * (W21.2). The search box is pulled left by half the rail to centre it on the screen, and it
+     * was painted over "Configuration › Cards and f…" at 1280px while every number above held.
+     * So: the right edge of the crumbs' painted text is left of the search field's left edge,
+     * and the last crumb is not truncated. */
+    var crumbs = crumb ? crumb.children : [];
+    var crumbRight = 0;
+    for (var c = 0; c < crumbs.length; c++) {
+      var cr = crumbs[c].getBoundingClientRect();
+      if (cr.width) crumbRight = Math.max(crumbRight, cr.right);
+    }
+    var last = crumbs.length ? crumbs[crumbs.length - 1] : null;
+    var field = document.querySelector('input[aria-label="Global search"]');
+    var box = field && field.parentElement;
+    var searchLeft = box ? box.getBoundingClientRect().left : null;
+    /* And on the right: the search box ends left of the first account control that is drawn
+     * ("Open portal", the avatar). Centring the search in the bar below xl ran it under
+     * "Open portal" at 1024px in the first try at the fix. */
+    var searchRight = box ? box.getBoundingClientRect().right : null;
+    var acts = bar ? bar.lastElementChild : null, actionsLeft = null;
+    if (acts) for (var a = 0; a < acts.children.length; a++) {
+      var ar = acts.children[a].getBoundingClientRect();
+      if (ar.width && (actionsLeft == null || ar.left < actionsLeft)) actionsLeft = ar.left;
+    }
+    var crumbInfo = last ? {
+      text: (crumb.innerText || '').replace(/\\s+/g, ' ').trim(),
+      last: (last.textContent || '').trim(),
+      right: Math.round(crumbRight * 10) / 10,
+      searchLeft: searchLeft == null ? null : Math.round(searchLeft * 10) / 10,
+      lastTruncated: last.scrollWidth > last.clientWidth + 0.5,
+      searchRight: searchRight == null ? null : Math.round(searchRight * 10) / 10,
+      actionsLeft: actionsLeft == null ? null : Math.round(actionsLeft * 10) / 10,
+    } : null;
+    return { w: window.innerWidth, h: Math.round(r.height), rows: tops.length, cols: cols, barH: barH, tallest: tallest, title: (h2.textContent || '').trim(), crumb: crumbInfo };
   }
 
   function emit(data) {
@@ -322,7 +355,23 @@ for (const route of ROUTES) {
   const shape = seen.map(r => `${r.w}:${r.h}px/${r.rows}r`).join('  ');
 
   const outgrown = seen.filter(r => r.barH && r.tallest > r.barH);
-  if (outgrown.length) {
+  /* W21.2: every route, at every width — the two the brief named (a Configuration card page and
+   * Administration › Internal people) are among them. A missing measurement is a failure too. */
+  const crumbBad = seen.filter(r => !r.crumb || r.crumb.searchLeft == null
+    || r.crumb.right > r.crumb.searchLeft || r.crumb.lastTruncated);
+  const actionsBad = seen.filter(r => r.crumb && (r.crumb.searchRight == null || r.crumb.actionsLeft == null
+    || r.crumb.searchRight > r.crumb.actionsLeft));
+  if (crumbBad.length) {
+    console.error(`FAIL  ${route}  → the breadcrumb runs under the search box or its last crumb is cut: `
+      + crumbBad.map(r => r.crumb
+        ? `${r.w}:"${r.crumb.text}" ends ${r.crumb.right}px, search starts ${r.crumb.searchLeft}px${r.crumb.lastTruncated ? `, "${r.crumb.last}" truncated` : ''}`
+        : `${r.w}: no breadcrumb measured`).join('  '));
+    failed++;
+  } else if (actionsBad.length) {
+    console.error(`FAIL  ${route}  → the search box runs under the account controls: `
+      + actionsBad.map(r => `${r.w}: search ends ${r.crumb.searchRight}px, controls start ${r.crumb.actionsLeft}px`).join('  '));
+    failed++;
+  } else if (outgrown.length) {
     console.error(`FAIL  ${route}  → the top bar's content is taller than the bar: `
       + outgrown.map(r => `${r.w}:${r.tallest}px in a ${r.barH}px bar`).join('  '));
     failed++;

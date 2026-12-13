@@ -903,13 +903,14 @@
       "ANY",
       "select:is false",
       "Close",
+      "nav:Back",
       "nav:Assets",
       "Software",
       "Figma Organization",
       "Add 6 seats",
       "TKT-4824"
      ],
-     "clicks": 11,
+     "clicks": 12,
      "lands_in": "card",
      "expect_card_text": "Rule “Escalate VIP customers on arrival” would have sent this to Customer Support; Procurement, set when the ticket was created, was kept.",
      "probe": true,
@@ -1437,11 +1438,12 @@
      "path": [
       "Identity sync",
       "Sync now",
+      "nav:Back",
       "nav:Assets",
       "NW-LT-0185",
       "Check out"
      ],
-     "clicks": 5,
+     "clicks": 6,
      "lands_in": "card",
      "expect_card_text": "check out to",
      "expect_absent": {
@@ -1461,10 +1463,11 @@
      "path": [
       "Identity sync",
       "Sync now",
+      "nav:Back",
       "nav:Assets",
       "NW-LT-0163"
      ],
-     "clicks": 4,
+     "clicks": 5,
      "lands_in": "card",
      "expect_card_text": "deprovisioned",
      "hold_ms": 120,
@@ -1589,12 +1592,13 @@
       "type:Disposal certificate",
       "Required to close",
       "Add field",
+      "nav:Back",
       "nav:Assets",
       "NW-LT-0142",
       "Take out of service",
       "Retire this unit"
      ],
-     "clicks": 9,
+     "clicks": 10,
      "lands_in": "card",
      "expect_card_text": "disposal certificate is required to close. fill it in on this card.",
      "hold_ms": 120,
@@ -1613,6 +1617,7 @@
       "type:Disposal certificate",
       "Required to close",
       "Add field",
+      "nav:Back",
       "nav:Assets",
       "NW-LT-0142",
       "aria:Change Disposal certificate",
@@ -1622,7 +1627,7 @@
       "Take out of service",
       "Retire this unit"
      ],
-     "clicks": 11,
+     "clicks": 12,
      "lands_in": "card",
      "expect_card_text": "dc-0142",
      "expect_absent": {
@@ -1991,6 +1996,7 @@
       "Business criticality",
       "Required to close",
       "Close",
+      "nav:Back",
       "nav:Assets",
       "Contracts",
       "Salesforce Sales Cloud Subscription",
@@ -1998,7 +2004,7 @@
       "No",
       "End it and raise the work"
      ],
-     "clicks": 9,
+     "clicks": 10,
      "lands_in": "card",
      "expect_card_text": "business criticality is required to close. fill it in on this card.",
      "requires": [],
@@ -2016,6 +2022,7 @@
       "Business criticality",
       "Required to close",
       "Close",
+      "nav:Back",
       "nav:Assets",
       "Contracts",
       "Salesforce Sales Cloud Subscription",
@@ -2025,7 +2032,7 @@
       "No",
       "End it and raise the work"
      ],
-     "clicks": 12,
+     "clicks": 13,
      "lands_in": "card",
      "expect_card_text": "high",
      "expect_absent": {

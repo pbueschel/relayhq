@@ -490,6 +490,16 @@ async function replay(p) {
     }
   }
   if (p.eval) { try { res.evalResult = await evaluate(p.eval); } catch (e) { res.evalResult = 'eval threw: ' + e.message; } }
+  /* `expect_eval: true` — the `eval` above becomes an assertion: its result must be deeply true
+   * (`true`, or a non-empty object or array whose every value is deeply true), or the path fails
+   * 'eval-not-true'. Without it an eval is only printed. Added W21.2 for the problem card's two
+   * named dropdowns. */
+  if (p.expect_eval && ['reached', 'clicked-through'].includes(res.verdict)) {
+    const deeplyTrue = (v) => v === true || (v !== null && typeof v === 'object'
+      && Object.values(v).length > 0 && Object.values(v).every(deeplyTrue));
+    if (!p.eval) { res.verdict = 'eval-not-true'; res.why = 'expect_eval is set but the path has no eval'; }
+    else if (!deeplyTrue(res.evalResult)) { res.verdict = 'eval-not-true'; res.why = `eval returned ${JSON.stringify(res.evalResult)}`; }
+  }
   if (opt.shots) {
     const shot = await send('Page.captureScreenshot', { format: 'png' });
     if (shot.result?.data) writeFileSync(join(opt.shots, `${(p.id || 'probe').replace(/[^a-z0-9._-]+/gi, '_')}.png`), Buffer.from(shot.result.data, 'base64'));

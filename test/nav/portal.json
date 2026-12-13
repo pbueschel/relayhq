@@ -1575,7 +1575,8 @@
             "Escalate VIP customers on arrival",
             "select:Devon Okafor",
             "Close",
-            "nav:Users",
+            "nav:Back",
+            "nav:Administration",
             "Identity sync",
             "Sync now",
             "Open portal",
@@ -1590,7 +1591,7 @@
             "Report the bug",
             "TKT-4824 on the agent"
           ],
-          "clicks": 19,
+          "clicks": 20,
           "lands_in": "card",
           "expect_card_text": "devon okafor was not assigned this record: deprovisioned",
           "requires": ["typing"],

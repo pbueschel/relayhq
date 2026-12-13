@@ -438,11 +438,12 @@
      "path": [
       "Identity sync",
       "Sync now",
+      "nav:Back",
       "nav:Library",
       "Reset your Northwind password",
       "Change owner"
      ],
-     "clicks": 5,
+     "clicks": 6,
      "lands_in": "card",
      "expect_card_text": "Nobody answers for this atom",
      "expect_absent": {
@@ -462,11 +463,12 @@
      "path": [
       "Identity sync",
       "Sync now",
+      "nav:Back",
       "nav:Library",
       "External monitor flickers, blanks or drops out",
       "Change owner"
      ],
-     "clicks": 5,
+     "clicks": 6,
      "lands_in": "card",
      "expect_card_text": "deprovisioned",
      "hold_ms": 120,
@@ -482,9 +484,10 @@
      "path": [
       "Identity sync",
       "Sync now",
+      "nav:Back",
       "nav:Library"
      ],
-     "clicks": 3,
+     "clicks": 4,
      "lands_in": "other-module",
      "expect_text": "Deprovisioned",
      "hold_ms": 120,

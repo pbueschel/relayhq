@@ -929,12 +929,14 @@
      "path": [
       "Identity sync",
       "Sync now",
+      "nav:Back",
+      "nav:Configuration",
       "nav:Automations",
       "New hire onboarding",
       "Test workflow",
       "Open this run"
      ],
-     "clicks": 6,
+     "clicks": 8,
      "lands_in": "card",
      "expect_card_text": "Devon Okafor was skipped: deprovisioned. This step assigned nobody.",
      "hold_ms": 120,
@@ -951,12 +953,14 @@
      "path": [
       "Identity sync",
       "Sync now",
+      "nav:Back",
+      "nav:Configuration",
       "nav:Automations",
       "New hire onboarding",
       "Test workflow",
       "Open this run"
      ],
-     "clicks": 6,
+     "clicks": 8,
      "lands_in": "card",
      "expect_card_text": "Completed with skips",
      "hold_ms": 120,
@@ -973,6 +977,8 @@
      "path": [
       "Identity sync",
       "Sync now",
+      "nav:Back",
+      "nav:Configuration",
       "nav:Automations",
       "New hire onboarding",
       "Test workflow",
@@ -982,7 +988,7 @@
       "Last run",
       "Completed with skips"
      ],
-     "clicks": 10,
+     "clicks": 12,
      "lands_in": "list",
      "expect_text": "1 of 5 shown",
      "hold_ms": 120,
@@ -999,10 +1005,12 @@
      "path": [
       "Identity sync",
       "Sync now",
+      "nav:Back",
+      "nav:Configuration",
       "nav:Automations",
       "New hire onboarding"
      ],
-     "clicks": 4,
+     "clicks": 6,
      "lands_in": "canvas",
      "expect_text": "Devon Okafor (deprovisioned)",
      "hold_ms": 120,

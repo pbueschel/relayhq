@@ -3,6 +3,7 @@ import {
   LayoutGrid, Briefcase, Package, ShoppingBag, FileText, Filter, Server, BookOpen,
   GraduationCap, Workflow, Globe, Palette, GitBranch, AlertOctagon, Stamp,
   Building2, Receipt, Moon, Sun, ChevronRight, Users as UsersIcon, Settings2,
+  ArrowLeft, ShieldCheck, LayoutTemplate, User, RefreshCw,
 } from 'lucide-react';
 import { useTheme, cx, ICON, FLAT, tint } from '@/ds';
 import { useRoute, navigate } from '@/lib/router.js';
@@ -11,6 +12,7 @@ import { CommandPalette } from '@/components/CommandPalette.jsx';
 import { ErrorBoundary } from '@/components/ErrorBoundary.jsx';
 import { CardHost } from '@/cards/CardHost.jsx';
 import { useMultiCompany } from '@/lib/tenancy.js';
+import { MODULE_SECTIONS } from '@/config/sections/index.js';
 
 /* Views are lazy so the initial paint is not gated on the automation canvas
  * or the course builder, which are the two heaviest screens. */
@@ -105,22 +107,32 @@ export const NAV_GROUPS = [
       { id: 'library', label: 'Library',             icon: BookOpen, accent: 'blue',  tint: 'knowledge' },
     ],
   },
+  /* W17.10.11 (Phil, 2026-12-11, H2): "separate Configuration and Administration into
+   * two separate left-side menus with each one called out appropriately". An AREA is
+   * one entry in the main sidebar (`entry`), set apart below the groups above, and
+   * its own left-side menu once chosen (AREA_MENUS below). `items` are still the
+   * modules it holds, so every reader of the module list (search, the landing page,
+   * Configuration's cards-and-fields entries) sees the same modules as before. */
   {
-    label: 'Configure',
+    label: 'Configuration',
+    area: 'configuration',
+    entry: { id: 'configuration', label: 'Configuration', icon: Settings2, accent: 'slate', tint: 'rules' },
     items: [
       { id: 'rules',       label: 'Business Rules', icon: Filter,   accent: 'rose', tint: 'rules' },
       { id: 'automations', label: 'Automations',    icon: Workflow, accent: 'sky', tint: 'assets' },
+      /* What each module's cards let people edit, and the custom fields placed on them
+       * (Phil, 2026-12-04, F1). Administrators change it; everyone else reads it. */
+      { id: 'configuration', label: 'Configuration', icon: Settings2, accent: 'slate', tint: 'rules' },
     ],
   },
   /* People are records (Phil, 2026-11-28): internal and external users, where each
    * one's information came from, and the identity sync that keeps them current. */
   {
     label: 'Administration',
+    area: 'administration',
+    entry: { id: 'users', label: 'Administration', icon: ShieldCheck, accent: 'violet', tint: 'learning' },
     items: [
       { id: 'users', label: 'Users', icon: UsersIcon, accent: 'violet', tint: 'learning' },
-      /* What each module's cards let people edit, and the custom fields placed on them
-       * (Phil, 2026-12-04, F1). Administrators change it; everyone else reads it. */
-      { id: 'configuration', label: 'Configuration', icon: Settings2, accent: 'slate', tint: 'rules' },
     ],
   },
 ];
@@ -139,6 +151,52 @@ export const TOP_ITEMS = [
 export function navGroups(multiCompany) {
   return NAV_GROUPS.filter(g => !g.when || (g.when === 'multiCompany' && multiCompany));
 }
+
+/** Configuration's "Cards and fields" entries: every module whose cards are described, in sidebar order. */
+export function configurationEntries(multiCompany) {
+  return navGroups(multiCompany).flatMap(g => g.items)
+    .filter(item => item.id !== 'configuration' && MODULE_SECTIONS[item.id]);
+}
+
+/** Which area a page belongs to, or null for the main menu. */
+export function areaOf(section) {
+  const g = NAV_GROUPS.find(x => x.area && x.items.some(i => i.id === section));
+  return g ? g.area : null;
+}
+
+/**
+ * Each area's own left-side menu (W17.10.11). A row is { key, label, icon, go: [section, sub],
+ * active(route) }; a `{ heading }` row is a small plain label. Addresses are unchanged —
+ * `#/configuration/<entry>`, `#/rules`, `#/automations`, `#/users/<tab>`.
+ */
+const CONFIG_DEFAULT = 'workspace';   // `#/configuration` with no entry lands here, as it always has
+function areaMenu(area, multiCompany) {
+  if (area === 'configuration') {
+    const cfgSub = (r) => r.sub || CONFIG_DEFAULT;
+    return [
+      { key: 'portals', label: 'Portals', icon: LayoutTemplate, accent: 'slate', go: ['configuration', 'portals'],
+        active: r => r.section === 'configuration' && r.sub === 'portals' },
+      { key: 'rules', label: 'Business Rules', icon: Filter, accent: 'rose', go: ['rules'], active: r => r.section === 'rules' },
+      { key: 'automations', label: 'Automations', icon: Workflow, accent: 'sky', go: ['automations'], active: r => r.section === 'automations' },
+      { heading: 'Cards and fields' },
+      ...configurationEntries(multiCompany).map(m => ({
+        key: `cfg-${m.id}`, label: m.label, icon: m.icon, accent: m.accent, go: ['configuration', m.id],
+        active: r => r.section === 'configuration' && cfgSub(r) === m.id,
+      })),
+    ];
+  }
+  if (area === 'administration') {
+    const usersSub = (r) => r.sub || 'internal';
+    return [
+      { key: 'internal', label: 'Internal people', icon: User, accent: 'violet', go: ['users', 'internal'], active: r => r.section === 'users' && usersSub(r) === 'internal' },
+      { key: 'external', label: 'External people', icon: Building2, accent: 'emerald', go: ['users', 'external'], active: r => r.section === 'users' && usersSub(r) === 'external' },
+      { key: 'sync', label: 'Identity sync', icon: RefreshCw, accent: 'sky', go: ['users', 'sync'], active: r => r.section === 'users' && usersSub(r) === 'sync' },
+    ];
+  }
+  return [];
+}
+/* Where an area's main-sidebar entry goes: its menu's first page. */
+const AREA_HOME = { configuration: ['configuration', 'portals'], administration: ['users', 'internal'] };
 
 export default function App() {
   const { t, dark, toggle } = useTheme();
@@ -237,6 +295,12 @@ function Loading() {
 function Sidebar({ collapsed, setCollapsed, route, dark, toggle }) {
   const { t, a } = useTheme();
   const multiCompany = useMultiCompany();
+  /* On an area's page the sidebar is that area's menu. "Back" shows the main menu
+   * without leaving the page; moving to another page resets it. */
+  const area = areaOf(route.section);
+  const [showMain, setShowMain] = React.useState(false);
+  React.useEffect(() => { setShowMain(false); }, [route.section, route.sub]);
+  const menuArea = area && !showMain ? area : null;
 
   return (
     <nav
@@ -267,38 +331,37 @@ function Sidebar({ collapsed, setCollapsed, route, dark, toggle }) {
       </button>
 
       <div className="flex-1 overflow-y-auto overflow-x-hidden py-2">
-        {navGroups(multiCompany).map(group => (
-          <div key={group.label} className="mb-1">
-            {!collapsed && (
-              <p className={cx('px-3 pt-2 pb-1 text-xs font-medium', t.textMuted)}>
-                {group.label}
-              </p>
-            )}
-            {collapsed && <div className={cx('mx-3 my-2 border-t', t.border)} />}
-            <div className="px-2 space-y-0.5">
-              {group.items.map(item => {
-                const active = route.section === item.id;
-                const c = a(item.accent);
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => navigate(item.id)}
-                    title={item.label}
-                    aria-current={active ? 'page' : undefined}
-                    className={cx('w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm transition-colors border',
-                      collapsed && 'justify-center',
-                      active ? cx(tint(item.tint, dark), t.text, 'font-medium')
-                             : cx('border-transparent', t.textSecondary, t.bgHover))}
-                  >
-                    <Icon size={ICON.lg} className={cx('flex-shrink-0', active ? c.fg : '')} />
-                    {!collapsed && <span className="truncate">{item.label}</span>}
-                  </button>
-                );
-              })}
+        {menuArea ? (
+          <AreaMenu area={menuArea} route={route} collapsed={collapsed} dark={dark} multiCompany={multiCompany}
+            onBack={() => setShowMain(true)} />
+        ) : (
+          <>
+            {navGroups(multiCompany).filter(g => !g.area).map(group => (
+              <div key={group.label} className="mb-1">
+                {!collapsed && (
+                  <p className={cx('px-3 pt-2 pb-1 text-xs font-medium', t.textMuted)}>
+                    {group.label}
+                  </p>
+                )}
+                {collapsed && <div className={cx('mx-3 my-2 border-t', t.border)} />}
+                <div className="px-2 space-y-0.5">
+                  {group.items.map(item => (
+                    <SideItem key={item.id} item={item} collapsed={collapsed} dark={dark}
+                      active={route.section === item.id} onClick={() => navigate(item.id)} />
+                  ))}
+                </div>
+              </div>
+            ))}
+            {/* The two areas: each its own entry, set apart from the groups above by a rule. */}
+            <div className={cx('mx-3 mt-3 mb-2 border-t', t.border)} />
+            <div className="px-2 space-y-0.5" data-relayhq-areas>
+              {navGroups(multiCompany).filter(g => g.area).map(g => (
+                <SideItem key={g.area} item={g.entry} collapsed={collapsed} dark={dark} chevron
+                  active={area === g.area} onClick={() => { setShowMain(false); navigate(...AREA_HOME[g.area]); }} />
+              ))}
             </div>
-          </div>
-        ))}
+          </>
+        )}
       </div>
 
       <div className={cx('p-2 border-t', t.border)}>
@@ -322,6 +385,67 @@ function Sidebar({ collapsed, setCollapsed, route, dark, toggle }) {
         </button>
       </div>
     </nav>
+  );
+}
+
+/** One sidebar row — a module in the main menu, an area's entry, or a page in an area's menu. */
+function SideItem({ item, active, collapsed, dark, chevron, onClick }) {
+  const { t, a } = useTheme();
+  const c = a(item.accent);
+  const Icon = item.icon;
+  return (
+    <button
+      onClick={onClick}
+      title={item.label}
+      aria-current={active ? 'page' : undefined}
+      className={cx('w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm transition-colors border',
+        collapsed && 'justify-center',
+        active ? cx(tint(item.tint || 'rules', dark), t.text, 'font-medium')
+               : cx('border-transparent', t.textSecondary, t.bgHover))}
+    >
+      <Icon size={ICON.lg} className={cx('flex-shrink-0', active ? c.fg : '')} />
+      {!collapsed && <span className="truncate flex-1 text-left">{item.label}</span>}
+      {!collapsed && chevron && <ChevronRight size={ICON.base} className={cx('flex-shrink-0', t.textMuted)} />}
+    </button>
+  );
+}
+
+/**
+ * AN AREA'S OWN LEFT-SIDE MENU (W17.10.11): Back to the main menu, the area's name
+ * called out as the heading, then its pages as ordinary sidebar rows.
+ */
+function AreaMenu({ area, route, collapsed, dark, multiCompany, onBack }) {
+  const { t } = useTheme();
+  const group = NAV_GROUPS.find(g => g.area === area);
+  const rows = areaMenu(area, multiCompany);
+  const Icon = group.entry.icon;
+  return (
+    <div data-relayhq-area={area}>
+      <div className="px-2">
+        <button onClick={onBack} title="Back to the main menu" aria-label="Back to the main menu"
+          className={cx('w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm transition-colors', t.textSecondary, t.bgHover,
+            collapsed && 'justify-center')}>
+          <ArrowLeft size={ICON.lg} className="flex-shrink-0" />
+          {!collapsed && <span>Back</span>}
+        </button>
+      </div>
+      {collapsed ? <div className={cx('mx-3 my-2 border-t', t.border)} /> : (
+        <h2 className={cx('px-3 pt-3 pb-2 flex items-center gap-2 text-base font-semibold', t.text)}>
+          <Icon size={ICON.lg} className={t.textMuted} />
+          {group.entry.label}
+        </h2>
+      )}
+      <div className="px-2 space-y-0.5">
+        {rows.map(row => row.heading ? (
+          collapsed
+            ? <div key={row.heading} className={cx('mx-1 my-2 border-t', t.border)} />
+            : <p key={row.heading} className={cx('px-1 pt-3 pb-1 text-xs font-medium', t.textMuted)}>{row.heading}</p>
+        ) : (
+          <SideItem key={row.key} item={{ ...row, tint: group.entry.tint }} collapsed={collapsed} dark={dark}
+            active={row.active(route)} onClick={() => navigate(...row.go)} />
+        ))}
+      </div>
+    </div>
   );
 }
 

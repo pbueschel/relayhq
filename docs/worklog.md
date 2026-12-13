@@ -1308,3 +1308,108 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   of `origin/main` (`1762b25`) and is not pushed on its own. Open readings Phil has not
   confirmed: `E1` (the system line counts as "shows as a note"), `A3` (retire; delete only for
   never-used units), `E5` (a synced person arrives as a Requester).
+## 2026-12-13 — menus, W21.2: Configuration and Administration as two left-side menus, on the merged tree
+- **Changed:** branch `w21/menus` from `main` `1762b25`, build tip `573be02`.
+  - `ced3f21` — `3b2b1b5`'s source change reapplied on today's files. `src/App.jsx` and
+    `src/components/TopBar.jsx` had not changed since `3b2b1b5`'s base (`526805c`), so their hunks
+    were applied as they were (`git apply --check` clean). `src/views/Configuration.jsx` and
+    `src/views/Users.jsx` were edited by hand: the header tab strips are gone (Configuration's
+    `useMenu` reads `configurationEntries()` from App.jsx; Users' `menu` is `null`), nothing else in
+    them changed. Main sidebar: Work, Service, Content, then a rule and two entries,
+    Configuration and Administration. An area page shows Back, the area's name, then its pages:
+    Configuration has Portals, Business Rules, Automations, then "Cards and fields" (one entry per
+    module); Administration has Internal people, External people, Identity sync. Addresses are
+    unchanged.
+  - `54e4b3c` — `scripts/nav-replay.js` gains an optional `expect_eval: true`. With it, a path fails
+    `eval-not-true` unless the eval result is deeply true (`true`, or a non-empty object or array
+    whose values are all deeply true). `problems.facet.header-controls` uses it, and no other path does.
+  - `8dd186b` — click paths rewritten (see Tests changed).
+  - `573be02` — `public/shots/` regenerated (20 of 22 pictures changed; the portal's two have no
+    sidebar).
+- **Gates:** all files are in `scratchpad/menus/gates/`.
+  - On `573be02` (`sha.txt`): smoke 3081, engines 432, build clean, search 275, portal-addresses 76,
+    contrast 17/17, deletes 40 kinds clean, catalog-guards 38. Every one exited 0.
+  - On `8dd186b`, the last commit before the shots: render-check 49 routes, width-check 19 routes
+    plus 2 pop-ups, card-check 27 passed / 0 owed, each exit 0 with a clean power window.
+  - The 14 maps, one run each on `8dd186b`: 1297 of 1297 replayable paths reached (1301 mapped),
+    every map exit 0 (`nav-summary.txt`).
+  - `git diff --stat 8dd186b 573be02` lists only `public/shots/*.png` (`chrome-gates-stand.txt`),
+    so the Chrome results stand for `573be02`.
+  - The proof that `expect_eval` bites: the path with a deliberately wrong "Priority-WRONG:" label
+    failed `eval-not-true` with exit 1 in a clean window (`nav-evalproof-fail.txt`). The real path
+    passes on its own with `{status: true, priority: true}`, exit 0 (`nav-evalproof-pass.txt`).
+  - Two VOID runs are kept under their own names: `nav-evalproof-fail-void1.*` and
+    `nav-users-void1.*`. The screen was locked and the display off from 13:33 to 23:06 on 12-12.
+- **Not verified:** a single no-argument `nav-check` run (14 pieces instead). Collapsed-sidebar
+  mode of the area menus (no gate looks at it; read in code only). A click-through of Back by eye:
+  the replay drives it in 50 paths, but nobody has looked at it. The crumb "Configuration ›
+  Cards and fields" is cut off by the search box at 1280 px. The old crumb "Administration ›
+  Configuration" was cut off the same way, so this is not new, and it is not fixed.
+- **Tests changed:**
+  - Smoke: "Configuration is under Administration, after Users" (a regex that assumed the old
+    shape) is replaced by `3b2b1b5`'s two area-shape checks, plus five new ones:
+    - Configuration's menu is Portals, Business Rules, Automations, then Cards and fields.
+    - Administration's menu is Internal people, External people, Identity sync.
+    - An area menu has a Back row and the area's name as a heading.
+    - The area menus navigate only to configuration, rules, automations and users, and the
+      `AREA_HOME` addresses are fixed.
+    - Neither header carries a tab strip.
+  - Smoke went from 3073 on `1762b25` to 3081 (one check replaced by seven; the other two are the record rule's per-module check run twice more, because the two area `entry` objects repeat the ids `configuration` and `users` in `NAV_GROUPS` — worked out from the code, since smoke prints only failures).
+  - Click paths: 50 repointed, all because of the approved menu change. Each run log
+    (`scratchpad/menus/navfix-list.txt`) gives every path with its before and after.
+    - 47 by `scratchpad/menus/navfix.js`, a port of `navfix.py`:
+      - a `nav:` step taken from an area page gets `nav:Back` before it;
+      - `nav:Users` becomes `nav:Administration`;
+      - `nav:Business Rules` / `nav:Automations` from the main menu go through
+        `nav:Configuration`.
+      - By map: assets 7, automations 4, configuration 6, learning 4, library 3, portal 1,
+        projects 6, rules 3, service 5, workspace 8.
+    - 3 by hand (`navfix-users.js`): `users.r3.company.marker`, `users.r3.company.picker` and
+      `users.r3.proposal.marker` get `nav:Back` before Companies / Proposals. These are the
+      W17.10.11 note's three.
+    - Claimed click counts follow the added steps.
+  - `problems.facet.header-controls` now asserts its eval (`expect_eval`).
+  - No path was deleted and no guard was weakened. The record rule still reads the same modules
+    from `NAV_GROUPS` (the area groups keep them as `items`).
+- **Next:** the integrator merges `w21/menus` at its wrap commit into `main` and pushes. If `main`
+  has moved, rerun the maps whose files changed. W21.3 (naming the Cards and fields entries, titling
+  the people page) branches from here.
+- **Held/blocked:** none. Landing page still held.
+
+## 2026-12-13 — menus, W21.2 follow-up: the breadcrumb is never under the search box
+- **Changed:** `w21/menus`, tip `50e4a09`.
+  - `adbb3ec` — `test/width-check.js` checks every route at all four widths. The breadcrumb's
+    painted right edge must be left of the search box's left edge, and the last crumb must not
+    be truncated. A Configuration card page (`#/configuration/assets`) and Administration ›
+    Internal people (`#/users`) are among the routes.
+  - `f675a03` — `src/components/TopBar.jsx`. The search box was centered on the screen by
+    `translateX(-rail/2)`, which the grid cannot see, so it was painted over the breadcrumb.
+    Now a fourth grid track as wide as the rail does the centering.
+    - The breadcrumb is a grid of its own: the first crumb shortens with an ellipsis, while the
+      separator and the last crumb are never cut.
+    - The Configuration trail is two crumbs: "Configuration › My Workspace" (or Portals).
+  - `8b7b2e8` — refinements to that fix:
+    - The fourth track applies from xl (1280px) up. Below that the search box is centered in the
+      bar, because at 1024px centering on the screen left the first crumb no room at all.
+    - The account controls stay on one line (`whitespace-nowrap`), and the right track's floor
+      is their width.
+    - The first try at centering in the bar ran the search box under "Open portal" at 1024px.
+      `width-check` now also fails when the search box ends right of the first account control.
+  - `50e4a09` — landing shots regenerated (15 changed; the users page's breadcrumb changed).
+- **Gates:** in `scratchpad/menus/gates/`, suffix `-b`, all on `50e4a09`.
+  - smoke 3081, engines 432, build clean.
+  - render-check 49 routes, width-check 19 routes plus 2 pop-ups, card-check 27 / 0.
+  - nav maps: configuration 33/33, users 138/138, workspace 128/128.
+  - Every gate exited 0.
+  - The guard bites: `width-breadcrumb-fail.txt` (on `adbb3ec`, before the fix) exited 1 with 19
+    failures. At 1024px every route had its crumbs under the search box; at 1280px the two area
+    pages were also cut. `width-actions-fail.txt` (the build that overlapped "Open portal")
+    exited 1 with 19 failures.
+  - At 1280px, measured: the search box is centered at 640 of 1280, and the crumbs end at 404px
+    with the search box starting at 416px.
+- **Not verified:** the other eleven maps on `50e4a09` (the integrator reruns them on the merged
+  tree). The collapsed sidebar (rail 4rem) is not measured by any gate.
+- **Tests changed:** `width-check` gained the two checks above (stricter, every route). No path was
+  repointed: no map asserted the old breadcrumb text.
+- **Next:** the integrator merges `w21/menus` at this wrap commit.
+- **Held/blocked:** none.
