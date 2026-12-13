@@ -1518,6 +1518,20 @@ Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md`
   CSV parser shared with the people import; an import record and per-field source stamps for
   W21.6; the stored-data version raised. It will conflict with `w21/asset-link` in
   `Assets.jsx` at merge (the integrator's job). Marker `scratchpad/importer/done.txt`.
+  **Built and read by the lead 2026-12-13 03:05** (tested `6b4b216`, wrap `59edb8e`). First pass
+  on `a32d821`, all exit 0: smoke 3113, engines 481, build, render 49, width 19 + 2, card 27/0,
+  assets 141/141 (five new paths), users 138/138, search 275, deletes 40, contrast 17/17; one
+  width run failed first and is kept (the labelled button wrapped the Assets header with the
+  multi-company switch on; it is an icon below 1600 px). **Sent back once:** the unit card said
+  8 values came from the file for a row that supplied 7; `assignmentType`, a worked-out field,
+  was stamped as imported. Fixed in `6b4b216` with a test on that row; smoke 3113, engines 482,
+  build, assets 141/141 rerun, exit 0. Columns: `asset_tag`, `model` required; `serial`,
+  `status`, `location`, `assigned_to`, `purchase_date`, `purchase_price`, `warranty_ends`,
+  `vendor`, `po_number`, `notes` optional. Stored-data version 8 → 9, a v8 save is migrated.
+  The control has no role gate because New unit has none. **Not verified:** dark theme; a real
+  file through the file picker, the template download and copy (headless); the other twelve
+  maps. **Now:** agent `integrator3` merges it alone on `w21/integrate-import`
+  (`~/Developer/relayhq-wt/integrate3`) and runs every gate; pushed after the lead reads them.
 - [ ] W21.8 — **Documents on assets and agreements** *(his `A1` note: invoices, agreements,
   contracts)* — **Design first:** where the files live in a browser-only build (the picture
   upload's size-capped approach does not stretch to PDFs), what is shown (name, type, who, when),
