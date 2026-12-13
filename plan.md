@@ -1306,7 +1306,7 @@ sequence stands — no E18 build item starts before his UI/UX evaluation; nothin
   GitHub warns that `actions/checkout@v4`, `configure-pages@v5`, `upload-artifact@v4` and
   `deploy-pages@v4` target Node.js 20 and are being forced onto 24. **AC:** each action moved to
   a release that targets a supported Node; one push proves the run still deploys the same bundle.
-  **In flight 2026-12-13 06:30:** agent `ci-node` (`w19/ci-actions`, worktree
+  **In flight 2026-12-13 06:24:** agent `ci-node` (`w19/ci-actions`, worktree
   `~/Developer/relayhq-wt/ci-node`); versions looked up from each action's own repository and
   written to `scratchpad/ci-node/versions.txt`; workflow file only; smoke, engines, build, then
   the lead reads and it pushes (the CI run is the proof). Marker `scratchpad/ci-node/done.txt`.
