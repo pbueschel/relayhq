@@ -59,6 +59,12 @@ cannot see that. So, in every brief and for every agent:
   transcript. A "running" agent whose transcript ends on a tool call minutes ago is stuck — stop
   it, then resume it by message on the same item or brief a fresh agent. An idle agent beside a
   finished background run needs a message to pick it up.
+- A Chrome command waits its turn behind other agents' runs, and the lock is not
+  first-come-first-served. An agent's shell moves a foreground command to the background at 10
+  minutes, queued time included (2026-12-13: with three agents sharing Chrome this happened to
+  every one of them). When it does: start no other Chrome command, do not stop the queued one,
+  check for its exit file between other steps and go on when it appears. The lead keeps to two
+  Chrome-using agents at a time where it can; a third costs more waiting than it saves.
 
 ## Why the journals do not conflict
 
