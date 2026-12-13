@@ -1400,6 +1400,25 @@ Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md`
   fresh agent after W21.1. **AC:** W17.10.11's change reapplied on top of `main` as merged (not
   a merge of `3b2b1b5`'s click-path maps: the maps are rewritten again from the merged ones);
   every map replays; W17.10.11's AC holds; before and after pictures retaken.
+  **Built and read by the lead 2026-12-13 01:05** (agent `menus`, `w21/menus`, tested `50e4a09`,
+  wrap `80f1c7e`). First pass on `573be02`, all exit 0: smoke 3081, engines 432, build, render
+  49, width 19 + 2, card 27/0, 1297 of 1297 click paths over 14 maps, five extras. 50 paths
+  repointed for the menu (47 by the three rules, 3 by hand — list in
+  `scratchpad/menus/navfix-list.txt`); the old smoke check on the sidebar's shape replaced by
+  seven; no path deleted. **W21.1's owed fix is in:** `expect_eval: true` in
+  `scripts/nav-replay.js` makes `problems.facet.header-controls` fail when either dropdown
+  loses its name (proved with a wrong label: exit 1, `nav-evalproof-fail.txt`). **Sent back
+  once by the lead:** the breadcrumb ran under the search box at 1280 px on the area pages —
+  no gate saw it, the after-pictures did. Fixed (`f675a03`, `8b7b2e8`: the breadcrumb keeps its
+  own track, an earlier crumb shortens, the last stays whole; Configuration's trail is two
+  crumbs) and guarded in `width-check` (`adbb3ec`; the guard failed 19 routes before the fix,
+  `width-breadcrumb-fail.txt`). Second pass on `50e4a09`, exit 0: smoke 3081, engines 432,
+  build, render 49, width 19 + 2, card 27/0, maps configuration 33/33, users 138/138, workspace
+  128/128. **Not verified on the fixed commit:** the other eleven maps (the integrator replays
+  all fourteen on the merged tree). **Open, by design:** Business Rules and Automations appear
+  twice in the Configuration menu and the people page is titled "Users" — that is W21.3.
+  **Now:** agent `integrator2` merges `w21/menus` and `w21/journey` (documents) on
+  `w21/integrate` and runs every gate; pushed after the lead reads the files.
 - [ ] W21.3 — **`N2` asked again, with the screens** — **AC:** on its own branch from W21.2, the
   recommendation built (each entry under "Cards and fields" named for its cards, so Business
   Rules and Automations no longer appear twice; the people page titled "People"); one before and
