@@ -2676,7 +2676,7 @@
      "kind": "action",
      "start": "#/assets",
      "path": [
-      "Import CSV"
+      "aria:Import CSV"
      ],
      "clicks": 1,
      "lands_in": "dialog",
@@ -2695,7 +2695,7 @@
      "kind": "action",
      "start": "#/assets",
      "path": [
-      "Import CSV",
+      "aria:Import CSV",
       "aria:Rows to import",
       "type:asset_tag,model,serial\nEX-T-0001,Latitude 7440,EXSN-0001\nEX-T-0002,Surface Laptop 9,EXSN-0002"
      ],
@@ -2717,7 +2717,7 @@
      "kind": "action",
      "start": "#/assets",
      "path": [
-      "Import CSV",
+      "aria:Import CSV",
       "aria:Rows to import",
       "type:tag,name\nEX-1,Laptop"
      ],
@@ -2737,7 +2737,7 @@
      "kind": "action",
      "start": "#/assets",
      "path": [
-      "Import CSV",
+      "aria:Import CSV",
       "aria:Rows to import",
       "type:asset_tag,model,serial\nEX-T-0001,Latitude 7440,EXSN-0001\nEX-T-0002,Surface Laptop 9,EXSN-0002",
       "Import 1 unit"
@@ -2759,7 +2759,7 @@
      "kind": "record",
      "start": "#/assets",
      "path": [
-      "Import CSV",
+      "aria:Import CSV",
       "aria:Rows to import",
       "type:asset_tag,model,serial\nEX-T-0001,Latitude 7440,EXSN-0001\nEX-T-0002,Surface Laptop 9,EXSN-0002",
       "Import 1 unit",

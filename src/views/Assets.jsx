@@ -1515,13 +1515,15 @@ function HardwareTab({ estate, tabs }) {
         subtitle={subsetLabel(rows.length, assets.length, resting)}
         nav={tabs}
         actions={
-          /* As on Users: the import sheds its label below 1200px so band 1 never wraps (width-check). */
+          /* As on Users, the import sheds its label first — but here below 1600px: Assets' menu is
+           * wider, and a labelled button wrapped band 1 at 1280 and 1440 (width-check, 2026-12-13).
+           * Both carry the same accessible name, so `aria:Import CSV` finds whichever is shown. */
           <>
-            <span className="inline-flex min-[1200px]:hidden">
+            <span className="inline-flex min-[1600px]:hidden">
               <IconButton icon={Upload} label="Import CSV" onClick={() => setImporting(true)} />
             </span>
-            <span className="hidden min-[1200px]:inline-flex">
-              <Button variant="outline" size="sm" icon={Upload} className="whitespace-nowrap" onClick={() => setImporting(true)}>Import CSV</Button>
+            <span className="hidden min-[1600px]:inline-flex">
+              <Button variant="outline" size="sm" icon={Upload} aria-label="Import CSV" className="whitespace-nowrap" onClick={() => setImporting(true)}>Import CSV</Button>
             </span>
           </>
         }
