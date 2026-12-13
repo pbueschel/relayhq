@@ -1642,7 +1642,20 @@ access coming from a directory (`E5`). Nothing in this layer is built before his
   **Closed 2026-12-13 02:02:** `w21/menus` and `w21/journey` are merged and pushed at
   `f9a2f6e` (W21.2's note); only `w21/asset-link` still waits, on his `F1`, not on the Mac.
   The lead holds `caffeinate -d -i` until about 06:35 for `names`, `preview` and `importer`.
-- **Round seven (questions page), being built 2026-12-13 05:20** — wording by the lead in
+- **Round seven (questions page)** — **published 2026-12-13 05:32, private (`read: owner`),
+  store declared:** `https://claude.ai/artifact/AtNXbxsQheVRvs9yv9EDm6`, slug
+  `500e7274-3d72-4278-a2b9-4eb9e9bb1455`, version `1797161541-2bdd`, 35 files (index.html
+  `2e96d0d95294`, 34 pictures); collections `responses` and `changes`; `responses` empty at
+  publish. Read by the lead: the file check ("all held (final)": 15 ids in order, 43 of 43
+  recommendation and reading sentences verbatim, six corrected passages, nothing pending) and
+  the four-view capture ("all checks held": light and dark at 1280 and 390, no overflow, no
+  page errors, nothing fetched from outside, lowest contrast 4.97); two light-1280 slices
+  looked at. The page builder found three of the lead's sentences contradicted by a picture or
+  the code (the import's statuses, where `S1`'s switch sits, what `S3`'s second picture shows);
+  all three corrected in the wording (`e364def`) and the page rebuilt (only `index.html`
+  changed). `S1`–`S4`'s pictures date from 12-12, before the menus went live, and the page
+  says so. **Not checked:** nobody has opened the published page on claude.ai; saving cannot be
+  tested locally. **Not to be sent onward.** Built 2026-12-13 05:20–05:31 — wording by the lead in
   `docs/design/2026-12-13-round-seven-questions.md`, fifteen items: `M1`–`M3` (W21.3, branch
   `w21/names`), `P1` (W21.4, `w21/preview`), `H1`–`H2` (W21.7 as built, and who may import),
   `D1` documents (W21.8), `D2` consumables (W21.9), `S1`–`S4` (round five's follow-ups and the
