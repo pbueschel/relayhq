@@ -1530,11 +1530,21 @@ access coming from a directory (`E5`). Nothing in this layer is built before his
   after-pictures owed), `w21/journey` (W21.5 — findings committed at `7e62395`; every picture to
   be retaken). **What unblocks it:** Phil unlocks the Mac and leaves the display on for about
   two hours; the lead then messages `menus`, `journey` and `assetlink` to run what is owed.
-- **The request-and-asset walkthrough (W21.5) — not yet a page.** Wording by the lead in
-  `docs/design/2026-12-12-request-asset-journey-walkthrough.md` (`F1` the fix, `R1`–`R7` seven
-  decisions, "Your changes"). **What unblocks it:** the retaken pictures and W21.10's five
-  after-pictures; then the `journey` agent builds the page and the lead publishes it privately
-  and declares its store. `w21/asset-link` is merged only on his `F1`.
+  **Unblocked 2026-12-12 23:06** (he unlocked it; the lead holds `caffeinate -d -i` until about
+  02:40). Since then: `w21/journey` retaken and its page published (next entry);
+  `w21/asset-link` fully gated (W21.10's note); `w21/menus` still replaying its maps at 00:25.
+- **The request-and-asset walkthrough (W21.5)** — published 2026-12-13 00:23, private (`read:
+  owner`), store declared: `https://claude.ai/artifact/9RQTSgAjHHLuKJaCinGXwk`, slug
+  `44316a3b-ee25-40ef-a7bb-2961006d6da7`, version `1797142993-55ec`, 38 files. Wording by the
+  lead in `docs/design/2026-12-12-request-asset-journey-walkthrough.md`; page built by agent
+  `journey` (`w21/journey` `30419e5`; build script and checks in `scratchpad/journey/`). Ids
+  `F1` (put W21.10 on the demo) and `R1`–`R7`; collections `responses` and `changes`. Read by
+  the lead: the file check ("all held": eight ids in order, 37 pictures all used, twenty
+  sentences verbatim) and the four-view capture ("all checks held", no overflow, no page
+  errors, clean power window); two slices looked at. **Not checked:** nobody has opened the
+  published page on claude.ai; saving cannot be tested locally. **Not to be sent onward.**
+  **What it unblocks:** `F1` → `w21/asset-link` goes to an integrator and is pushed when green;
+  each approved `R` becomes a work item under E21 with acceptance criteria.
 
 - **The round-six artifact — companies, time and access** (published 2026-12-12 10:55, private,
   store declared; wording by the lead in `docs/design/2026-12-12-round-six-questions.md`, page
