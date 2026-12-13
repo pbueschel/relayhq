@@ -908,3 +908,24 @@ approved, `N2` to change.
   `minmax(0, max-content)` track, so it is the one that gives way.
 - **`width-check` checks every route, not only the two the brief named**, and it checks the right
   side too, because the first try at this fix moved the overlap from the crumbs to "Open portal".
+
+## 2026-12-13 — Lead: the portal Preview needs a draft, so W21.4 is asked before it is merged
+- **The portal card saves every edit as it is made**, so there was nothing unsaved for a preview
+  to show. The lead's brief said otherwise without checking; agent `preview` caught it. Phil's
+  words were "a preview page option so that the admin can see what this looks like before
+  saving", which only makes sense if the look is held back until a Save.
+- **Decided (lead):** on `w21/preview` the home-page look (name, headline, supporting line,
+  background, brand color, picture, logo) becomes a draft held on the card with Save home page,
+  Discard and Preview; every other field on the card keeps saving as made; closing the card with
+  unsaved look changes asks first. The draft is its own commit, apart from the split that lets
+  the portal home take a look as a prop.
+- **Not merged when green.** He approved the card as built, saving as you type (`U1`). Changing
+  that is his call, so it goes on the next questions page with before and after pictures.
+- **Rejected:** a preview of the saved look (it shows nothing the portal does not already show);
+  a draft for the whole card (a larger change than he asked for, and unlike every other card).
+- **Also this date, for W21.3:** the entries under "Cards and fields" are one explicit label per
+  module, not derived from card kinds: a plural-noun module gives the singular plus "cards"
+  (Project cards, Asset cards, Rule cards, Automation cards, Person cards); My Workspace,
+  Products & Services and Library keep their names plus "cards". The lead's first rule
+  ("one kind → the kind's label") gave "Automation run cards" and "Business Rules cards"; agent
+  `names` caught it.
