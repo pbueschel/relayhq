@@ -1433,7 +1433,7 @@ Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md`
   Rules and Automations no longer appear twice; the people page titled "People"); one before and
   one after picture of the Configuration menu with the two duplicates marked, and one pair for
   the page title; goes on the next questions page. Not merged before his answer.
-  **In flight 2026-12-13 02:20:** agent `names` (`w21/names`, worktree
+  **In flight 2026-12-13 02:04:** agent `names` (`w21/names`, worktree
   `~/Developer/relayhq-wt/names`, from `f9a2f6e`), three separately revertable commits: A the
   entries under "Cards and fields" named for their cards, B the people page titled "People"
   (identifiers and addresses unchanged), C area pages show only the last breadcrumb crumb (the
@@ -1442,7 +1442,7 @@ Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md`
 - [ ] W21.4 — **Preview a portal's look before saving** *(his `U1` note)* — **AC:** on the portal
   card, a Preview control shows the portal's home page with the unsaved name, headline, picture
   and logo, in place, without saving; closing it returns to the card with the draft intact.
-  **In flight 2026-12-13 02:30:** agent `preview` (`w21/preview`, worktree
+  **In flight 2026-12-13 02:05:** agent `preview` (`w21/preview`, worktree
   `~/Developer/relayhq-wt/preview`). The brief adds: the preview renders the real portal home
   with the draft passed in (no look-alike), is read-only, and a test proves the store is
   unchanged by opening and closing it. Marker `scratchpad/preview/done.txt`.
@@ -1504,7 +1504,7 @@ Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md`
   the pattern of the people import (preview, row errors in words, nothing written until
   confirmed), stamping each imported field with its source for W21.6. His sentence "We may need to work out an import from" was a leftover
   (Phil, 2026-12-12: "ignore it"): CSV is the import.
-  **In flight 2026-12-13 02:30:** agent `importer` (`w21/hw-import`, worktree
+  **In flight 2026-12-13 02:05:** agent `importer` (`w21/hw-import`, worktree
   `~/Developer/relayhq-wt/importer`). The brief adds: add-only (an existing or repeated tag or
   serial is a row problem, never an overwrite); an unknown model or email is a row problem; one
   CSV parser shared with the people import; an import record and per-field source stamps for
@@ -1579,7 +1579,7 @@ access coming from a directory (`E5`). Nothing in this layer is built before his
   `w21/asset-link` fully gated (W21.10's note); `w21/menus` still replaying its maps at 00:25.
   **Closed 2026-12-13 02:02:** `w21/menus` and `w21/journey` are merged and pushed at
   `f9a2f6e` (W21.2's note); only `w21/asset-link` still waits, on his `F1`, not on the Mac.
-  The lead holds `caffeinate -d -i` until about 07:00 for `names`, `preview` and `importer`.
+  The lead holds `caffeinate -d -i` until about 06:35 for `names`, `preview` and `importer`.
 - **The request-and-asset walkthrough (W21.5)** — published 2026-12-13 00:23, private (`read:
   owner`), store declared: `https://claude.ai/artifact/9RQTSgAjHHLuKJaCinGXwk`, slug
   `44316a3b-ee25-40ef-a7bb-2961006d6da7`, version `1797143159-b191` (republished 00:26 with
