@@ -1442,6 +1442,10 @@ Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md`
 - [ ] W21.4 — **Preview a portal's look before saving** *(his `U1` note)* — **AC:** on the portal
   card, a Preview control shows the portal's home page with the unsaved name, headline, picture
   and logo, in place, without saving; closing it returns to the card with the draft intact.
+  **In flight 2026-12-13 02:30:** agent `preview` (`w21/preview`, worktree
+  `~/Developer/relayhq-wt/preview`). The brief adds: the preview renders the real portal home
+  with the draft passed in (no look-alike), is read-only, and a test proves the store is
+  unchanged by opening and closing it. Marker `scratchpad/preview/done.txt`.
 - [ ] W21.5 — **The journey: a request tied to the hardware or software it is about** *(his `A1`
   note: "I'd like to see an artifact created that walks me through the end user journey for how
   this is done")* — **AC:** a private walkthrough page, built from the merged product with real
@@ -1500,6 +1504,12 @@ Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md`
   the pattern of the people import (preview, row errors in words, nothing written until
   confirmed), stamping each imported field with its source for W21.6. His sentence "We may need to work out an import from" was a leftover
   (Phil, 2026-12-12: "ignore it"): CSV is the import.
+  **In flight 2026-12-13 02:30:** agent `importer` (`w21/hw-import`, worktree
+  `~/Developer/relayhq-wt/importer`). The brief adds: add-only (an existing or repeated tag or
+  serial is a row problem, never an overwrite); an unknown model or email is a row problem; one
+  CSV parser shared with the people import; an import record and per-field source stamps for
+  W21.6; the stored-data version raised. It will conflict with `w21/asset-link` in
+  `Assets.jsx` at merge (the integrator's job). Marker `scratchpad/importer/done.txt`.
 - [ ] W21.8 — **Documents on assets and agreements** *(his `A1` note: invoices, agreements,
   contracts)* — **Design first:** where the files live in a browser-only build (the picture
   upload's size-capped approach does not stretch to PDFs), what is shown (name, type, who, when),
@@ -1567,6 +1577,9 @@ access coming from a directory (`E5`). Nothing in this layer is built before his
   **Unblocked 2026-12-12 23:06** (he unlocked it; the lead holds `caffeinate -d -i` until about
   02:40). Since then: `w21/journey` retaken and its page published (next entry);
   `w21/asset-link` fully gated (W21.10's note); `w21/menus` still replaying its maps at 00:25.
+  **Closed 2026-12-13 02:02:** `w21/menus` and `w21/journey` are merged and pushed at
+  `f9a2f6e` (W21.2's note); only `w21/asset-link` still waits, on his `F1`, not on the Mac.
+  The lead holds `caffeinate -d -i` until about 07:00 for `names`, `preview` and `importer`.
 - **The request-and-asset walkthrough (W21.5)** — published 2026-12-13 00:23, private (`read:
   owner`), store declared: `https://claude.ai/artifact/9RQTSgAjHHLuKJaCinGXwk`, slug
   `44316a3b-ee25-40ef-a7bb-2961006d6da7`, version `1797143159-b191` (republished 00:26 with
