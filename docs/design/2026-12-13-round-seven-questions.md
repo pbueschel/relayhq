@@ -88,16 +88,54 @@ beside it; a cut-off copy of the same word in the top bar adds nothing.
 
 ### P1 — The look is a draft until you save it, and Preview shows the draft
 
-(Written after the builder's final report; see the end of this file.)
+You approved the portal card as built (round four, `U1`) and added: "We should have a preview
+page option so that the admin can see what this looks like before saving." When the builder
+started, it found there is no "before saving" on that card: every edit to the name, headline,
+picture or logo goes live as it is typed or uploaded. So a preview needed the look to be held
+back first. That is a change to a card you approved, which is why it is here and not merged.
+Branch `w21/preview`.
+
+**Before.** `preview/shots/0-before-main-card-light.png` (the card today; its footer says "Edits
+save as you make them").
+
+**After.** `preview/shots/1-after-card-unsaved-headline-light.png` (a changed headline, not yet
+saved), `preview/shots/2-preview-light.png` (the preview), `preview/shots/3-unsaved-prompt-light.png`
+(closing the card with changes unsaved). Also `preview/shots/4-preview-dark.png`,
+`preview/shots/5-preview-customer-light.png` (a customer portal) and
+`preview/shots/6-preview-1024-light.png`.
+
+**What changed.**
+- The home page look is one block on the card: portal name, headline, supporting line and its
+  switch, background, brand color, picture and logo. Changes to these wait. The block says "You
+  have unsaved changes. They are not live until you press Save home page." and offers Preview,
+  Discard and Save home page.
+- Preview opens over the card and draws the real portal home page with the unsaved look, marked
+  "Preview" and "Not saved. This is the home page as a visitor would meet it once you save."
+  Nothing in it can be clicked and opening it saves nothing. Close preview returns to the card
+  with the changes still there.
+- Closing the card, or opening another record from it, with changes unsaved asks "Save the home
+  page changes?" and lists what changed, with Keep editing, Discard changes and Save and
+  continue.
+- Everything else on the card (address, audience, products in scope, publish) still saves as you
+  make it, and the footer now says which is which.
+
+**Recommendation.** Approve. A published portal's headline should not change for every visitor
+one keystroke at a time, and this is the only way "preview before saving" can mean anything.
+
+**Worth knowing.** This makes the portal card the one card where part of it waits for a Save
+while the rest saves at once. The block is labeled so, but it is a second way of working on one
+card. Two ways out of the card are not caught by the question above: the browser's own Back
+button and typing a new address; an unsaved look is lost there without asking. Uploading a
+picture into the draft could not be driven by the automatic checks (they cannot use a file
+chooser); the draft logic and the drawn preview are tested.
 
 ---
 
 ## Section 3 — The hardware import
 
 You asked for a bulk import of hardware. It is built on a branch (`w21/hw-import`) and, because
-it is something you asked for outright, it goes live as soon as its checks pass; the page says
-at the top of this section whether that has happened. These two items are for you to see it and
-correct it.
+it is something you asked for outright, it goes live as soon as its checks pass on the merged
+product; I tell you in chat when it has. These two items are for you to see it and correct it.
 
 ### H1 — The import as built
 
