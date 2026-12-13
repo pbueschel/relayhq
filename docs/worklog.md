@@ -1288,3 +1288,19 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   this worktree, open every picture, fix any path in the findings, recopy them to scratch, then
   `done.txt`. The lead writes the walkthrough page's wording from the findings.
 - **Held/blocked:** the retake waits on the screen being unlocked.
+
+## 2026-12-12 — journey (scout), W21.5: pictures retaken with the display on
+- **Changed:** `docs/design/2026-12-12-request-asset-journey-findings.md` updated from capture run 2:
+  provisional banner replaced, approval cards (1.6), license-field pictures (2.6, gap 5 rewritten:
+  David is offered two licenses as a bare "undefined"), the seeded TKT-4814 lists its approval while a
+  new request's does not (gap 9), desk search with filters cleared, global search "Figma", records
+  read back from the saved store (`records` in `capture-facts.json`). Branch `w21/journey`.
+- **Gates:** none (no product change). Capture run 2: 40 pictures, 0 faults, exit 0, `chrome-lock`
+  "no sleep and no display-off during this run" — `…/journey/capture-run2.txt`. Every picture opened
+  and checked against its step.
+- **Not verified:** approving/completing a request end to end; multi-company mode; the Technology and
+  Onboarding portals; the Return equipment and VPN forms (read from the seed).
+- **Tests changed:** none.
+- **Next:** the lead writes the walkthrough page's wording from the findings; pictures are in
+  `/private/tmp/claude-501/s/096756303256/scratchpad/journey/shots/`.
+- **Held/blocked:** none.

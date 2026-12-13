@@ -5,16 +5,14 @@ product (`w21/journey` at `1762b25`, `bun run build`) in headless Chrome at 1280
 from a cleared store, as seeded people only. The three requests the walk raised were raised through
 the portal's own screens.
 
-> **PICTURES ARE PROVISIONAL.** Every picture path below names the file in `shots/`; the copies
-> there now come from capture run 1, taken while the Mac's screen was locked with the display off
-> (`chrome-lock` exit 4, VOID). They were opened and read, and they show what the steps describe,
-> but they are to be **retaken** with the display on. Run 1 is kept separately in `shots-run1-void/`.
-> Pictures marked *(retake adds)* do not exist yet: run 1 predates them.
+The 40 pictures in `shots/` come from capture run 2 (2026-12-12 23:08–23:09, exit 0, 0 faults; `chrome-lock`: "no sleep and no display-off during this run" — `capture-run2.txt`); each was opened and checked against its step. An earlier run taken under a locked screen is kept, void, in `shots-run1-void/`.
 
 Scratch folder (absolute): `/private/tmp/claude-501/s/096756303256/scratchpad/journey/`
 
 - `shots/NN-*.png` pictures; `shots/capture-log.json` (each step: address, cards open, checks,
-  the clicks made); `shots/capture-facts.json` (dropdown contents and ticket ids read off the screen)
+  the clicks made); `shots/capture-facts.json` (dropdown contents and ticket ids read off the screen,
+  and under `records` the three tickets, their approvals and the touched assets as the store saved
+  them after the walk)
 - `capture.js` the capture script (run as `bun scripts/chrome-lock.js bun <path>` from the worktree)
 - `count.js` → `count-output.txt` (the seed counts); `people.js` → `people-output.txt` (who holds what)
 
@@ -40,8 +38,8 @@ portal's default contact, Lumen Retail Group).
 | 1.3 | Requester | Receipt **Request received**, TKT-4825, "Waiting on approval · Spend over $500 · Sign-off sits with David Wong", "Available in 5 days". | **Ticket** TKT-4825: `requesterId` Sarah, `serviceItemId` svc-new-laptop, `subformId` sf-svc-new-laptop, `answers` = the form, `links: []` (`src/views/Portal.jsx:1858`). **Approval** with `targetType: 'ticket', targetId` = the ticket (`src/lib/approvals.js:220-258`), stage approver David Wong. **No unit, no model link** on either. | `shots/18-portal-laptop-receipt.png` |
 | 1.4 | Agent (Alex) | Opens TKT-4825 on the desk. Title "New laptop — Dell Latitude 7440 — standard Windows"; description is the answers as text. | — | `shots/19-desk-laptop-request-card.png` |
 | 1.5 | Agent | **Linked items: "Nothing is linked to this ticket yet"**, the only action **Create a linked task**. The approval waiting on David is not listed here; nor is the Latitude 7440 model the service item provisions. | — | `shots/20-desk-laptop-request-linked.png` |
-| 1.6 | Approver (David) | The approval card. | the approval names the ticket | `shots/36-approval-card-*.png` *(retake adds)* |
-| 1.7 | Agent / asset admin | Fulfilling: there is no step. Nothing on the ticket picks a unit from stock or creates one; the unit card's **Check out** menu (`src/views/Assets.jsx:1921-1930`) assigns a unit to a *person*, not to a request. Closing the ticket changes no asset. | The Latitude in stock and TKT-4825 never meet. The service item declares `fulfils: { kind: 'hardware', modelId: 'mdl-lat7440' }` (`src/store/seed/servicecatalog.js`; schema `src/store/schema.js:109-114`), and the only code that reads `fulfils` draws a label: "Provisions Dell Latitude 7440" in the desk's **New Service Request** dialog (`src/views/Workspace.jsx:4085-4094`) and filters/labels in Service Catalog and Forms admin (`src/views/ServiceCatalog.jsx:372,563`, `src/views/Forms.jsx:1073`). | `shots/10-desk-asset-card-over-ticket.png` (the Check in / Check out footer on a unit) |
+| 1.6 | Approver (David) | The approval card "TKT-4825 · New laptop — Dell Latitude 7440 — standard Windows": **What this decides — Ticket · TKT-4825** (opens the ticket), stage "Manager sign-off", David Wong waiting, "Why this approval exists: Spend over $500 (actual: 1749)". Nothing on it names a unit or the model. | approval → ticket only (`records.approvals` in `capture-facts.json`) | `shots/36-approval-card-apr-mxldvetb2y6vk.png` |
+| 1.7 | Agent / asset admin | Fulfilling: there is no step. Nothing on the ticket picks a unit from stock or creates one; the unit card's **Check out** menu (`src/views/Assets.jsx:1921-1930`) assigns a unit to a *person*, not to a request. Closing the ticket changes no asset. After the walk the two Latitude 7440s in stock (NW-LT-0185, NW-LT-0186) are still in stock with no holder (`records.stock7440` in `capture-facts.json`). | The Latitude in stock and TKT-4825 never meet. The service item declares `fulfils: { kind: 'hardware', modelId: 'mdl-lat7440' }` (`src/store/seed/servicecatalog.js`; schema `src/store/schema.js:109-114`), and the only code that reads `fulfils` draws a label: "Provisions Dell Latitude 7440" in the desk's **New Service Request** dialog (`src/views/Workspace.jsx:4085-4094`) and filters/labels in Service Catalog and Forms admin (`src/views/ServiceCatalog.jsx:372,563`, `src/views/Forms.jsx:1073`). | `shots/10-desk-asset-card-over-ticket.png` (the Check in / Check out footer on a unit) |
 | 1.8 | Agent (desk route) | **New ▾ → New Service Request**: Service, For, Quantity, Priority, Note, and "Provisions Dell Latitude 7440" under the service. Presses **Raise request**. | Ticket written by `raiseServiceRequest` (`src/lib/servicerequest.js:116-170`) with `links: []` (`:162`) and `answers: { quantity, priority, __description }` (`src/views/Workspace.jsx:4007`) — the service item's own form, including "Machine being replaced", is never shown on this route. | `shots/26-desk-new-menu.png`, `shots/27-desk-new-service-request-modal.png` |
 
 Where the link is missing in this run: request ↔ unit (none, ever); request ↔ model (only implied,
@@ -57,8 +55,8 @@ replaced machine ↔ request (asked when ticked, stored as a raw id in the answe
 | 2.2 | Requester | Picks the machine. The dropdown offers **"undefined · NW-LT-0138"** and **"undefined · NW-LT-0190"** (`shots/capture-facts.json` `adobeMachineOptions`). Presses **Request seat**. | — | (dropdown contents recorded in `capture-facts.json`; a native dropdown does not draw open in a screenshot) |
 | 2.3 | Requester | Receipt TKT-4826: "Routed to Procurement", "Waiting on approval · Spend over $500 · David Wong". | **Ticket** TKT-4826, `serviceItemId` svc-adobe-seat, `answers['ad-machine'] = 'ast-lt-0190'` (an id string), `links: []`. **Approval** targeting the ticket. **No link to the Adobe license**, although the form declares `fulfils: { kind: 'software', licenceId: 'lic-adobe-cc' }`. | `shots/22-portal-adobe-receipt.png` |
 | 2.4 | Agent | Opens TKT-4826. The description ends "**Machine it will be activated on: ast-lt-0190**" — the raw record id, not the tag, not a link. Linked items: **"Nothing is linked to this ticket yet"**. | — | `shots/23-desk-adobe-request-card.png`, `shots/24-desk-adobe-request-linked.png` |
-| 2.5 | Agent / asset admin | Opens the Creative Cloud All Apps license. **Work about this record** lists only the seeded TKT-4817 (the renewal); TKT-4826 is absent. The seat list does not change; a seat is given by hand on the license card (seat steppers, **Release**, **Add N seats**), and nothing ties that seat to the request. | License allocations untouched; nothing written by fulfilment code (no code path writes `allocations` from a ticket: `allocations` is written only in `src/views/Assets.jsx` and `src/lib/renewals.js:310`). | `shots/25-license-card-adobe-after-request.png` |
-| 2.6 | Requester (help catalog route) | Help items under Licensing ("No Adobe Creative Cloud seat yet", "Renewal or true-up due", …) use the form **Renew a software license**, whose asset field is **"License or contract"**. The picker is filled from devices the requester holds, so it never offers a license to someone who holds a laptop. | — | `shots/25b-portal-license-field-sarah.png`, `shots/25c-portal-license-field-david.png` *(retake adds)* |
+| 2.5 | Agent / asset admin | Opens the Creative Cloud All Apps license. Its seat list shows **Sarah Johnson — 1 seat** already. **Work about this record** lists only the seeded TKT-4817 (the renewal); TKT-4826 is absent. The seat list does not change; a seat is given by hand on the license card (seat steppers, **Release**, **Add N seats**), and nothing ties that seat to the request. | License allocations untouched; nothing written by fulfilment code (no code path writes `allocations` from a ticket: `allocations` is written only in `src/views/Assets.jsx` and `src/lib/renewals.js:310`). | `shots/25-license-card-adobe-after-request.png` |
+| 2.6 | Requester (help catalog route) | Help items under Licensing ("No Adobe Creative Cloud seat yet", "Renewal or true-up due", …) use the form **Renew a software license**, whose asset field is **"License or contract"**. Read as Sarah, the field's hint says "**Devices currently assigned to you.**" and it offers her two laptops ("undefined · NW-LT-0138", "undefined · NW-LT-0190") — no license. Read as David Wong (holds no hardware) it offers 40 entries: 38 Northwind units, then two entries labelled only "**undefined**" — the first two licenses in the list, with neither name nor tag (`capture-facts.json` `renewalOptionsSarah`, `renewalOptionsDavid`). | — | `shots/25b-portal-license-field-sarah.png`, `shots/25c-portal-license-field-david.png` |
 
 Where the link is missing: request ↔ license (none; only implied by the service item's `fulfils`);
 request ↔ the machine named (raw id in answers); seat ↔ request (none); the requester's existing
@@ -74,13 +72,13 @@ seat is not consulted.
 | 3.4 | Requester | The device dropdown offers exactly her two units, each labelled **"undefined · NW-LT-0138"**, **"undefined · NW-LT-0190"**. One is recorded *lost* (stolen 28 Jul), the other *in transit*; both are offered. Picks NW-LT-0138, fills the rest, presses **Book a repair**. | — | `shots/04-portal-form-filled.png` |
 | 3.5 | Requester | Receipt **Request received**, TKT-4824, "Routed to IT Support". | **Ticket** TKT-4824: `requesterId` Sarah, `subformId` sf-laptop-repair, `catalogItemId` cat-i-laptop-screen, `answers['repair-asset'] = 'ast-lt-0138'`, description "Which machine?: ast-lt-0138 …" (`src/views/Portal.jsx:444-453`), **`links: []`** (`src/views/Portal.jsx:1858`). Nothing written on the unit. | `shots/05-portal-receipt.png` |
 | 3.6 | Requester | **My requests** → the request card. "Your answers: **Which machine? ast-lt-0138**" — the id, not the laptop, and not a link (`src/views/Portal.jsx:5116-5122`). | — | `shots/06-portal-my-request-card.png` |
-| 3.7 | Agent | Opens TKT-4824 on the desk. The requester strip names Sarah; the description reads "**Which machine?: ast-lt-0138**". | — | `shots/07-desk-new-ticket-card-top.png`, `shots/07b-desk-new-ticket-description.png` *(retake adds)* |
+| 3.7 | Agent | Opens TKT-4824 on the desk. The requester strip names Sarah; the description reads "**Which machine?: ast-lt-0138**". | — | `shots/07-desk-new-ticket-card-top.png`, `shots/07b-desk-new-ticket-description.png` |
 | 3.8 | Agent | **Linked items: "Nothing is linked to this ticket yet"**. The block's only action is **Create a linked task** (`src/views/Workspace.jsx:3849-3866`). There is no control to add, change or remove an asset on an existing ticket. | — | `shots/08-desk-new-ticket-linked-items.png` |
 | 3.9 | Asset admin | Opens NW-LT-0138's card. No **Work about this record** block: the card lists work only through `ticket.links` (`src/views/Assets.jsx:2189-2245`), and the portal wrote none. | — | `shots/14-asset-card-sarah-laptop-top.png`, `shots/15-asset-card-sarah-laptop-no-ticket.png` |
 | 3.10 | Agent — how it looks when the link *does* exist (seeded TKT-4813, Tom's NW-LT-0171) | Linked items: "**NW-LT-0171 · Apple MacBook Pro 14" (M3 Pro)** · Hardware · NW-LT-0171 · Deployed", beside problem PRB-205 and change CHG-1049. | `ticket.links: [{ type: 'asset', id: 'ast-lt-0171' }, …]` (`src/store/seed/service.js:455`) — written by hand in the seed. | `shots/09-desk-tkt4813-linked-hardware.png` |
 | 3.11 | Agent | Presses the unit row: the unit's card opens **over the desk** (`#/workspace?card=asset:ast-lt-0171`, one card, back link "‹ TKT-4813"). It shows **Held by Tom Alvarez**, managed by, support group, contract, warranty. | `openCard('asset', id)` (`src/views/Workspace.jsx:3036-3101`, row click at `:3101`) | `shots/10-desk-asset-card-over-ticket.png` |
 | 3.12 | Agent | Lower on the same card, **Work about this record — 1 ticket · 1 change**: TKT-4813 (Open) and CHG-1048. Each row opens its card over the page. | `WorkAboutAsset` reads tickets' and tasks' `links` and changes' `assetIds` (`src/views/Assets.jsx:2189-2245`) | `shots/11-asset-card-work-about-this-record.png` |
-| 3.13 | Agent — software alike (seeded TKT-4814 → Figma) | The license row "Figma Organization · Software", and on the license card **Work about this record — 1 ticket**. Same `{ type: 'asset' }` link, same block. | `src/store/seed/service.js:489`; `src/views/Assets.jsx:2733` | `shots/12-desk-tkt4814-linked-software.png`, `shots/13-license-card-figma-work.png` |
+| 3.13 | Agent — software alike (seeded TKT-4814 → Figma) | The license row "Figma Organization · Figma · Software", beside its approval row "TKT-4814 · Figma Enterprise — 8 seats, $6,400 annual · Approval · stage 2 of 3" (the seed writes both links); on the license card **Work about this record — 1 ticket**. Same `{ type: 'asset' }` link, same block. | `src/store/seed/service.js:489`; `src/views/Assets.jsx:2733` | `shots/12-desk-tkt4814-linked-software.png`, `shots/13-license-card-figma-work.png` |
 | 3.14 | Anyone | **Tom's person card** → "Holds: NW-LT-0171 · MacBook Pro 14" (M3 Pro), Sales Cloud Enterprise" and "Raised by them: TKT-4813, TKT-4822" — two separate lists; nothing says which ticket is about which holding. | `attachedTo()` (`src/lib/identity.js:195-215`) | `shots/33-person-card-tom-holdings.png` |
 
 Where the link is missing: the portal captures the device and stores it as a string in `answers`,
@@ -115,16 +113,18 @@ from the Assets module is an agreement's exit ticket (`src/views/Assets.jsx:3948
 **Finding it again (point 5).**
 - Desk search (`src/views/Workspace.jsx:930`) matches key, title, description, requester, queue,
   labels — not links. "NW-LT-0171" finds nothing on the desk although TKT-4813 links that unit:
-  `shots/30-desk-search-asset-tag.png` (run 1 had the default "Assigned to me" filter on; the retake
-  clears every filter first). Searching the raw id "ast-lt-0138" does find TKT-4824, because the
-  portal wrote the id into the description: `shots/30b-desk-search-raw-asset-id.png` *(retake adds)*.
-- No desk filter by asset: the filter row is Queue, Status, Priority, SLA, Assignment, Due
-  (`shots/30-desk-search-asset-tag.png`); the predicates are at `src/views/Workspace.jsx:1073-1150`.
+  Tickets tab, **Clear all** pressed first, "0 of 125 shown", "Nothing matches that search":
+  `shots/30-desk-search-asset-tag.png`. Searching the raw id "ast-lt-0138" does find TKT-4824, because
+  the portal wrote the id into the description: `shots/30b-desk-search-raw-asset-id.png`.
+- No desk filter by asset: with every filter cleared the row is Queue, Status, Priority, SLA,
+  Assignment, Due, Group (`shots/30-desk-search-asset-tag.png`); the predicates are at
+  `src/views/Workspace.jsx:1073-1150`.
 - Global search indexes a ticket by title, key, requester, queue, company (`src/lib/search.js:251-258`)
-  and an asset by tag, serial, vendor, holder (`:375-386`). "NW-LT-0171" returns the unit only, not
-  TKT-4813: `shots/31-global-search-asset-tag.png`. "Figma": `shots/32-global-search-figma.png`
-  (run 1's picture is wrong — the box held "NW-LT-0171Figma" because the page did not reload; the
-  retake reloads between searches).
+  and an asset by tag, serial, vendor, holder (`:375-386`). "NW-LT-0171" returns one row, the unit
+  ("NW-LT-0171 · Apple MacBook Pro 14" (M3 Pro) · Deployed · Tom Alvarez · Hardware"), not TKT-4813:
+  `shots/31-global-search-asset-tag.png`. "Figma" returns the service, the license, TKT-4814, its
+  approval and the request form — TKT-4814 is found because its *title* says Figma, not through its
+  link: `shots/32-global-search-figma.png`.
 
 **Offboarding / return (point 4).** A leaver's consequences list "units still held" and "software
 seats still theirs" (`src/lib/identity.js:222-238`), counted from `assignedToId` and `allocations`;
@@ -168,10 +168,11 @@ consumables — mice, headsets — have no unit to pick here at all.)
 4. **The picker offers lost and in-transit units**, filtering only on `assignedToId`
    (`src/views/Portal.jsx:4629`): Sarah is offered NW-LT-0138, recorded stolen. Shot 04, 15. Internal and
    external alike.
-5. **A license can never be picked by someone who holds a device.** "Mine" is hardware assigned to the
-   requester; licenses have no `assignedToId`, so the "License or contract" field on **Renew a software
-   license** (7 help items) offers laptops; only a requester holding nothing falls through to the first
-   40 company assets (`src/views/Portal.jsx:4629-4630`). Shots 25b/25c *(retake adds)*.
+5. **The "License or contract" field cannot offer a license usefully.** "Mine" is hardware assigned to
+   the requester; licenses have no `assignedToId`, so on **Renew a software license** (7 help items)
+   Sarah is offered her two laptops under the hint "Devices currently assigned to you."; David, who
+   holds nothing, falls through to the first 40 company assets — 38 units and two licenses shown as a
+   bare "undefined" (`src/views/Portal.jsx:4629-4636`). Shots 25b, 25c; `capture-facts.json`.
 6. **An agent cannot attach, change or remove an asset on a ticket.** Linked items offers only
    **Create a linked task** (`src/views/Workspace.jsx:3861`); changes have **Add an asset**
    (`src/views/Changes.jsx:1925`). Shots 08, 34. All three (an external CS desk most of all).
@@ -180,18 +181,20 @@ consumables — mice, headsets — have no unit to pick here at all.)
    external if a provider ships kit to customers.
 8. **The desk's own New Service Request skips the item's form**, so its asset questions (e.g. "Machine
    being replaced") are never asked on that route (`src/views/Workspace.jsx:3977-4010`). Shot 27.
-9. **The approval is not on the ticket's Linked items** although it targets the ticket. Shot 20.
-   (Included because the AC names the approval in the chain.)
+9. **A new request's approval is not on its ticket's Linked items**, though the approval names the
+   ticket ("What this decides — Ticket · TKT-4825", shot 36-…vk). The seeded TKT-4814 does list its
+   approval there (shot 12) because the seed writes that link by hand; the portal writes `links: []`.
+   Shots 20, 24, 36-*. (Included because the AC names the approval in the chain.)
 10. **No route from an asset to a new ticket about it** — no control on the unit or license card.
     Shots 10, 11, 15.
 11. **Search and filters do not follow the link.** Desk search and global search do not match a
     ticket by its linked asset's tag or license name; no asset filter on the desk
-    (`src/views/Workspace.jsx:930`, `src/lib/search.js:251-258`). Shots 30, 31.
+    (`src/views/Workspace.jsx:930`, `src/lib/search.js:251-258`). Shots 30, 30b, 31, 32.
 12. **No external form asks for an asset** though 8 customer-owned units exist. Shot 29. External CS.
 13. **Problems cannot name an asset**; a known error about a laptop model reaches the unit only
     through a ticket's links. Seed keys in `count-output.txt`.
 14. **The requester's existing holdings are not consulted**: Sarah can request an Adobe seat she
-    already has. Shot 21.
+    already has (her seat is on the license card, shot 25). Shots 21, 25.
 
 ## Counts (from the seed — `count-output.txt`)
 
@@ -212,15 +215,15 @@ consumables — mice, headsets — have no unit to pick here at all.)
 
 ## What I could not verify
 
-- **Every picture is from a void run** (screen locked, display off) and must be retaken; five
-  pictures (07b, 25b, 25c, 30b, 36-*) do not exist yet. Picture 32 is known wrong (see point 5).
 - The open dropdown itself is not photographed (a native select draws outside the page); its
   contents are read from the page into `capture-facts.json`.
-- The approval records written by Runs 1 and 2 were read from the code path, not yet from the saved
-  store; the retake dumps them (`capture-facts.json` → `records`).
+- The records each run wrote were read back from the store's saved copy in the browser
+  (`capture-facts.json` → `records`), not from an export; the approvals were matched by the ticket id
+  appearing in them (they carry `targetType`/`targetId`), and the approval card confirms the target.
+- The "Return equipment" and "Request VPN access" forms were not opened; their asset fields are
+  read from the seed (`src/store/seed/forms.js:275`, `src/store/seed/servicecatalog.js:977`).
 - Approving and completing a request end to end (to prove nothing changes on the estate) was not
   walked; the claim rests on there being no code that writes `assignedToId`/`allocations` from a ticket.
 - Multi-company mode (`?mc=1`) was not walked; it changes which assets search and the picker can see.
 - The Technology and Onboarding portals were not walked; the forms with asset fields are listed from
   the seed, not from each portal's screens.
-- Run 2's annual cost was typed as 1749 in run 1 (the form's own help says $720); the retake types 720.
