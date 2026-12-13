@@ -1443,6 +1443,22 @@ Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md`
   (identifiers and addresses unchanged), C area pages show only the last breadcrumb crumb (the
   lead's recommendation for the tight "Confi… › My Workspace" at 1280 px that W21.2 left).
   Pictures and `facts.json` in `scratchpad/names/shots/`; marker `scratchpad/names/done.txt`.
+  **Built and read by the lead 2026-12-13 05:00** (tested `383158b`, wrap `fa3494d`; B `d59f397`,
+  C `7ac5217`, A `70679de` + `427a4b5`). Sent back once: the lead's label rule was wrong and its
+  correction arrived late, so the first pass had "Projects cards", "Assets cards" and a subtitle
+  that repeated "cards". Labels now, one explicit `cards:` value per module: My Workspace cards,
+  Project cards, Change cards, Problem cards, Asset cards, Products & Services cards, Library
+  cards, Rule cards, Automation cards, Person cards (+ Company cards, Proposal cards with the
+  multi-company switch). Subtitle names the module; search shows these pages under the new
+  labels and the old names still find them. Gate files `scratchpad/names/gates/*-b.*`, all
+  exit 0 on `383158b`: smoke 3087, engines 432, build, search 284, render 49, width 19 + 2,
+  card 27/0, maps configuration 33/33, search 61/61, assets 136/136, users 138/138. First
+  pass on `70679de` also had rules 83/83, automations 59/59, workspace 128/128. Four click
+  paths repointed, none deleted. The lead looked at the before and after menu pictures and the
+  People title. **Not verified:** the other seven maps on this branch; any merge. **To put to
+  him with the pictures:** every entry ends in "cards" under a heading that already says
+  "Cards and fields"; "Person cards" although the single-company page also shows a Company
+  block. **Not merged before his answer.**
 - [ ] W21.4 — **Preview a portal's look before saving** *(his `U1` note)* — **AC:** on the portal
   card, a Preview control shows the portal's home page with the unsaved name, headline, picture
   and logo, in place, without saving; closing it returns to the card with the draft intact.
