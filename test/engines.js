@@ -1306,9 +1306,164 @@ const T0 = '2026-08-16T09:00:00.000Z';
     held['relayhq.demo.v1'] = JSON.stringify({ v: SCHEMA_VERSION, state: { marker: 1 } });
     const now = loadPersisted();
     ok('schema: a blob saved at the current version still loads', now && now.marker === 1, now);
+
+    /* W21.7: v9 only ADDED hardwareImports, so a v8 blob is migrated, not dropped. */
+    ok('schema: the version moved past 8 for the hardware import (W21.7)', SCHEMA_VERSION >= 9, SCHEMA_VERSION);
+    held['relayhq.demo.v1'] = JSON.stringify({ v: 8, state: { marker: 8, assets: [{ id: 'ast-kept' }] } });
+    const v8 = loadPersisted();
+    ok('schema: a blob saved at v8 still loads, keeping its edits', v8 && v8.marker === 8 && v8.assets?.[0]?.id === 'ast-kept', v8);
+    ok('schema: …and gains an empty hardwareImports collection', Array.isArray(v8?.hardwareImports) && v8.hardwareImports.length === 0, v8?.hardwareImports);
   } finally {
     globalThis.localStorage = prior;
   }
+}
+
+/* ================================================================== *
+ * Hardware import (W21.7). The plan says, per row, add or skip and every
+ * problem in words; apply writes exactly the planned units, the import
+ * record and a source stamp per supplied field — and nothing when no row
+ * is good. Tags, serials and notes below are made up.
+ * ================================================================== */
+{
+  const { buildSeed } = await import('../src/store/seed/index.js');
+  const HW = await import('../src/lib/hardwareImport.js');
+  const ID = await import('../src/lib/identity.js');
+  const seed = buildSeed();
+  const plan = (csv) => HW.planHardwareImport(seed, HW.parseHardwareCsv(csv));
+  const head = 'asset_tag,model,serial,status,location,assigned_to,purchase_date,purchase_price';
+  const existing = seed.assets.find(a => a.kind === 'hardware' && a.serial);
+  const lat = seed.assetModels.find(m => m.name === 'Latitude 7440');
+  const someone = seed.directory.find(p => p.status === 'active' && p.email);
+  const leaver = seed.directory.find(p => p.status === 'deprovisioned' || p.status === 'suspended');
+
+  /* A good file. */
+  const good = plan([head,
+    `ZZ-T-0001,Latitude 7440,ZZSN-1,,Chicago HQ,${someone.email},2026-07-01,1749.00`,
+    'ZZ-T-0002,Dell Latitude 7440,ZZSN-2,In Stock,,,7/15/2026,"$1,749.50"',
+  ].join('\n'));
+  ok('hw plan: a good file adds every row', good.counts.add === 2 && good.counts.skip === 0, good.counts);
+  const g1 = good.rows[0].unit;
+  ok('hw plan: the model is matched by name, the site by name, the person by email',
+    g1.modelId === lat.id && g1.locationId === seed.locations.find(l => l.name === 'Chicago HQ').id && g1.assignedToId === someone.id && g1.assignmentType === 'person', g1);
+  ok('hw plan: an empty status with a person is Deployed; without one it is the stated status',
+    g1.status === 'deployed' && good.rows[1].unit.status === 'in_stock');
+  ok('hw plan: "Manufacturer Name" matches a model too', good.rows[1].unit.modelId === lat.id);
+  ok('hw plan: an American date and a price with $ and a thousands comma are read',
+    good.rows[1].unit.purchaseDate === '2026-07-15' && good.rows[1].unit.cost === 1749.5, good.rows[1].unit);
+  ok('hw plan: vendor and warranty come from the model when the file leaves them empty, and are not stamped',
+    g1.vendor === lat.defaults.vendor && g1.warrantyExpires === '2029-07-01'
+    && !good.rows[0].supplied.includes('vendor') && !good.rows[0].supplied.includes('warrantyExpires'), [g1.vendor, g1.warrantyExpires, good.rows[0].supplied]);
+
+  /* Each kind of row problem, one per row. */
+  const bad = plan([head,
+    ',Latitude 7440,,,,,,',
+    'ZZ-B-0002,,,,,,,',
+    'ZZ-B-0003,Surface Laptop 9,,,,,,',
+    `${existing.assetTag},Latitude 7440,,,,,,`,
+    `ZZ-B-0005,Latitude 7440,${existing.serial},,,,,`,
+    'ZZ-B-0006,Latitude 7440,,,,nobody@nowhere.example,,',
+    'ZZ-B-0007,Latitude 7440,,Retired,,,,',
+    'ZZ-B-0008,Latitude 7440,,Deployed,,,,',
+    `ZZ-B-0009,Latitude 7440,,In Stock,,${someone.email},,`,
+    'ZZ-B-0010,Latitude 7440,,,Atlantis,,,',
+    'ZZ-B-0011,Latitude 7440,,,,,2026-02-30,',
+    'ZZ-B-0012,Latitude 7440,,,,,,about 1100',
+    leaver ? `ZZ-B-0013,Latitude 7440,,,,${leaver.email},,` : 'ZZ-B-0013,Latitude 7440,,,,nobody2@nowhere.example,,',
+  ].join('\n'));
+  const why = (i) => bad.rows[i].problems.map(p => `${p.column}: ${p.text}`).join(' | ');
+  const has = (i, column, words) => bad.rows[i].verdict === 'skip' && bad.rows[i].problems.some(p => p.column === column && p.text.includes(words));
+  ok('hw plan: every bad row is skipped', bad.counts.add === 0 && bad.counts.skip === 13, bad.counts);
+  ok('hw plan: an empty asset tag says so', has(0, 'asset_tag', 'The asset tag is empty'), why(0));
+  ok('hw plan: an empty model says so', has(1, 'model', 'The model is empty'), why(1));
+  ok('hw plan: an unknown model is a problem, not a new model', has(2, 'model', 'There is no model called “Surface Laptop 9”')
+    && seed.assetModels.every(m => m.name !== 'Surface Laptop 9'), why(2));
+  ok('hw plan: a tag already here is never an overwrite', has(3, 'asset_tag', `Asset tag ${existing.assetTag} is already on a unit here. This import only adds new units`), why(3));
+  ok('hw plan: a serial already here names the unit that has it', has(4, 'serial', `is already on unit ${existing.assetTag}`), why(4));
+  ok('hw plan: an unknown email says what to do', has(5, 'assigned_to', 'No one here has the email nobody@nowhere.example'), why(5));
+  ok('hw plan: a status this import cannot use lists the ones it can', has(6, 'status', 'Write In Stock, Deployed, In Repair or In Transit'), why(6));
+  ok('hw plan: Deployed with nobody assigned is a problem', has(7, 'status', 'The status is Deployed but assigned_to is empty'), why(7));
+  ok('hw plan: assigned but In Stock is a problem', has(8, 'status', 'but its status is In Stock'), why(8));
+  ok('hw plan: an unknown site says so', has(9, 'location', 'There is no site called “Atlantis”'), why(9));
+  ok('hw plan: a date that does not exist is a problem', has(10, 'purchase_date', '“2026-02-30” is not a date'), why(10));
+  ok('hw plan: a price that is not a number is a problem', has(11, 'purchase_price', '“about 1100” is not a price'), why(11));
+  ok('hw plan: someone no longer active cannot be handed a unit', leaver ? has(12, 'assigned_to', 'is no longer active') : has(12, 'assigned_to', 'No one here has the email'), why(12));
+
+  /* Duplicates inside the file. */
+  const dup = plan([head, 'ZZ-D-0001,Latitude 7440,ZZSN-D1,,,,,', 'zz-d-0001,Latitude 7440,ZZSN-D2,,,,,', 'ZZ-D-0003,Latitude 7440,zzsn-d1,,,,,'].join('\n'));
+  ok('hw plan: a tag repeated in the file skips the later row and names the earlier one (case ignored)',
+    dup.rows[0].verdict === 'add' && dup.rows[1].problems.some(p => p.column === 'asset_tag' && p.text.includes('also on row 2 of this file')), dup.rows[1].problems);
+  ok('hw plan: a serial repeated in the file does the same', dup.rows[2].problems.some(p => p.column === 'serial' && p.text.includes('also on row 2 of this file')), dup.rows[2].problems);
+
+  /* Several problems on one row are all listed. */
+  const many = plan([head, ',Nope,,,Atlantis,,yesterday,free'].join('\n'));
+  ok('hw plan: every problem on a row is listed, not only the first', many.rows[0].problems.length === 5, many.rows[0].problems.map(p => p.column));
+
+  /* What the reader accepts. */
+  const quoted = HW.parseHardwareCsv('﻿Asset Tag,MODEL,Serial Number,Notes\r\n"ZZ-Q-0001","Latitude 7440",  ZZSN-Q1  ,"Desk 4, second floor\nby the window ""north"""\r\n');
+  ok('hw parse: a byte-order mark, headings in any case and the spellings people type are read', quoted.error === null && quoted.columns.join() === 'asset_tag,model,serial,notes', quoted);
+  ok('hw parse: a quoted cell keeps its comma, its line break and its quotes; spaces are trimmed',
+    quoted.rows.length === 1 && quoted.rows[0].cells.notes === 'Desk 4, second floor\nby the window "north"' && quoted.rows[0].cells.serial === 'ZZSN-Q1', quoted.rows);
+  const q = HW.planHardwareImport(seed, quoted);
+  ok('hw plan: …and that row adds a unit', q.counts.add === 1 && q.rows[0].unit.notes.includes('second floor'), q.rows[0].problems);
+  const empty = HW.parseHardwareCsv('');
+  ok('hw parse: an empty file is no rows and no error', empty.rows.length === 0 && empty.error === null);
+  ok('hw plan: …and plans nothing', HW.planHardwareImport(seed, empty).rows.length === 0);
+  const onlyHead = HW.parseHardwareCsv(`${head}\n`);
+  ok('hw parse: a file with only a header is no rows and no error', onlyHead.rows.length === 0 && onlyHead.error === null && onlyHead.columns.length === 8, onlyHead);
+  const noHead = HW.parseHardwareCsv('ZZ-1,Latitude 7440\nZZ-2,Latitude 7440');
+  ok('hw parse: rows with no header are refused, in words', noHead.rows.length === 0 && /The first row has to name the columns, and two of them must be asset_tag and model/.test(noHead.error || ''), noHead.error);
+  ok('hw parse: an unknown heading is listed as not imported', HW.parseHardwareCsv('asset_tag,model,colour\nZZ,Latitude 7440,red').unknown.join() === 'colour');
+  ok('hw template: the template\'s first row is every column, in order, and it parses',
+    HW.hardwareTemplate().split('\n')[0] === HW.HARDWARE_IMPORT_COLUMNS.map(c => c.key).join(',') && HW.parseHardwareCsv(HW.hardwareTemplate()).error === null);
+  ok('hw columns: required follows the New unit card — asset tag and model only',
+    HW.HARDWARE_IMPORT_COLUMNS.filter(c => c.required).map(c => c.key).join() === 'asset_tag,model');
+
+  /* Apply: a file with good and bad rows. */
+  let n = 0;
+  const makeId = (p) => `${p}-t${++n}`;
+  const mixed = plan([head, `ZZ-A-0001,Latitude 7440,ZZSN-A1,,Chicago HQ,${someone.email},2026-07-01,1749`, 'ZZ-A-0002,Latitude 7440,,,,,,', 'ZZ-A-0003,Nope,,,,,,'].join('\n'));
+  const opts = { name: 'under-test.csv', now: '2026-08-16T10:00:00.000Z', byId: 'usr-admin', importId: 'himp-under-test', orgId: 'org-zz', makeId };
+  const applied = HW.applyHardwareImport(seed, mixed, opts);
+  const added = applied.state.assets.filter(a => a.importId === 'himp-under-test');
+  ok('hw apply: writes exactly the planned units', added.length === 2 && applied.state.assets.length === seed.assets.length + 2
+    && added.map(a => a.assetTag).join() === 'ZZ-A-0001,ZZ-A-0002', added.map(a => a.assetTag));
+  ok('hw apply: …each a hardware unit of the admin\'s company, marked as imported',
+    added.every(a => a.kind === 'hardware' && a.orgId === 'org-zz' && a.source === 'import'));
+  const a1 = added[0];
+  ok('hw apply: a stamp for each value the file supplied, and only those',
+    Object.keys(a1.fieldSources).sort().join() === ['assetTag', 'modelId', 'serial', 'locationId', 'assignedToId', 'assignmentType', 'purchaseDate', 'cost'].sort().join()
+    && a1.fieldSources.serial.source === 'import' && a1.fieldSources.serial.importId === 'himp-under-test' && a1.fieldSources.cost.at === opts.now,
+    a1.fieldSources);
+  ok('hw apply: a row with only tag and model stamps only those two', Object.keys(added[1].fieldSources).sort().join() === 'assetTag,modelId', added[1].fieldSources);
+  ok('hw apply: the custody trail opens with the import, and an assigned unit is checked out to the person',
+    a1.history.length === 2 && a1.history[0].action === 'received' && a1.history[0].note.includes('under-test.csv')
+    && a1.history[1].action === 'checkout' && a1.history[1].toId === someone.id, a1.history);
+  const rec = applied.record;
+  ok('hw apply: the import record names the file, when, who and how many',
+    applied.state.hardwareImports.length === (seed.hardwareImports || []).length + 1
+    && rec.id === 'himp-under-test' && rec.name === 'under-test.csv' && rec.at === opts.now && rec.byId === 'usr-admin'
+    && rec.rows === 3 && rec.createdIds.join() === added.map(a => a.id).join() && rec.skipped.length === 1 && rec.skipped[0].row === 4, rec);
+  ok('hw apply: the seed is not mutated', seed.assets.every(a => a.importId !== 'himp-under-test') && (seed.hardwareImports || []).length === 0);
+  ok('hw apply: importOf finds a unit\'s import', HW.importOf(applied.state, a1)?.name === 'under-test.csv');
+  const again = HW.planHardwareImport(applied.state, HW.parseHardwareCsv([head, 'ZZ-A-0001,Latitude 7440,,,,,,'].join('\n')));
+  ok('hw apply: importing the same file again adds nothing — the tag is now here', again.counts.add === 0);
+  const DRh = await import('../src/lib/deleteRecord.js');
+  const unimported = DRh.planDelete(applied.state, 'asset', added[1].id);
+  ok('hw delete: deleting an imported unit (nothing points at it) takes it out of its import\'s list and leaves the record',
+    !unimported.summary.refused && unimported.state.hardwareImports.find(i => i.id === 'himp-under-test')?.createdIds.join() === a1.id
+    && !unimported.state.assets.some(a => a.id === added[1].id), unimported.summary);
+
+  /* Apply: nothing good means nothing written. */
+  const allBad = HW.applyHardwareImport(seed, bad, { ...opts, importId: 'himp-none' });
+  ok('hw apply: when every row has a problem nothing is written, not even the record',
+    allBad.state === seed && allBad.record === null);
+
+  /* Shared reader: the people import still reads the same way. */
+  const people = ID.parseCsv('﻿Name,E-mail,Shoe size\n"Doe, Jane",jane@x.example,9');
+  ok('shared csv: the people import reads through the same parser, unchanged',
+    people.error === null && people.rows[0].cells.name === 'Doe, Jane' && people.unknown.join() === 'Shoe size', people);
+  ok('shared csv: the people import still refuses a file without name and email',
+    ID.parseCsv('first,last\nA,B').error === 'The first row has to name the columns, and two of them must be name and email.');
 }
 
 /* ================================================================== */

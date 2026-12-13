@@ -2669,6 +2669,113 @@
      "probe": true,
      "hold_ms": 120,
      "notes": "W17.10.12."
+    },
+    {
+     "id": "assets.import.open",
+     "name": "Import CSV on the hardware list opens the import",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Import CSV"
+     ],
+     "clicks": 1,
+     "lands_in": "dialog",
+     "expect_text": "Paste rows or choose a CSV file",
+     "expect_dialogs": 1,
+     "requires": [],
+     "probe": true,
+     "evidence": "src/components/HardwareImport.jsx",
+     "hold_ms": 120,
+     "eval": "['Download the template', 'Copy the template', 'asset_tag, model, serial'].map(x => x + ': ' + document.querySelector('[role=dialog]').innerText.includes(x)).join(' | ')",
+     "notes": "W21.7. eval: the template is offered both ways and the columns are named."
+    },
+    {
+     "id": "assets.import.preview",
+     "name": "Pasted rows are previewed: one unit to add, one row problem in words",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Import CSV",
+      "aria:Rows to import",
+      "type:asset_tag,model,serial\nEX-T-0001,Latitude 7440,EXSN-0001\nEX-T-0002,Surface Laptop 9,EXSN-0002"
+     ],
+     "clicks": 2,
+     "lands_in": "dialog",
+     "expect_text": "1 unit will be added · 1 row will be skipped",
+     "expect_card_text": "There is no model called “Surface Laptop 9”. Use a name from Assets › Models, or add the model there first.",
+     "expect_dialogs": 1,
+     "requires": [],
+     "probe": true,
+     "evidence": "src/components/HardwareImport.jsx",
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; return { written: (st.assets || []).some(a => a.assetTag === 'EX-T-0001'), imports: (st.hardwareImports || []).length }; })()",
+     "notes": "W21.7. Nothing is written before Import: eval reports written false."
+    },
+    {
+     "id": "assets.import.bad-header",
+     "name": "Rows without asset_tag and model headings are refused, in words",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Import CSV",
+      "aria:Rows to import",
+      "type:tag,name\nEX-1,Laptop"
+     ],
+     "clicks": 2,
+     "lands_in": "dialog",
+     "expect_text": "two of them must be asset_tag and model",
+     "expect_dialogs": 1,
+     "requires": [],
+     "probe": true,
+     "evidence": "src/components/HardwareImport.jsx",
+     "hold_ms": 120,
+     "notes": "W21.7."
+    },
+    {
+     "id": "assets.import.run",
+     "name": "Import writes the good row and says how many units were added",
+     "kind": "action",
+     "start": "#/assets",
+     "path": [
+      "Import CSV",
+      "aria:Rows to import",
+      "type:asset_tag,model,serial\nEX-T-0001,Latitude 7440,EXSN-0001\nEX-T-0002,Surface Laptop 9,EXSN-0002",
+      "Import 1 unit"
+     ],
+     "clicks": 3,
+     "lands_in": "dialog",
+     "expect_text": "1 unit added · 1 row skipped",
+     "expect_dialogs": 1,
+     "requires": [],
+     "probe": true,
+     "evidence": "src/components/HardwareImport.jsx",
+     "hold_ms": 120,
+     "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const u = (st.assets || []).find(a => a.assetTag === 'EX-T-0001'); const i = (st.hardwareImports || [])[0] || {}; return u && [u.source, Object.keys(u.fieldSources || {}).sort().join(), i.name, (i.createdIds || []).length, (i.skipped || []).length]; })()",
+     "notes": "W21.7. MUTATES. eval: ['import','assetTag,modelId,serial','Pasted rows',1,1]."
+    },
+    {
+     "id": "assets.import.created-card",
+     "name": "The unit the import added opens as its card and says where it came from",
+     "kind": "record",
+     "start": "#/assets",
+     "path": [
+      "Import CSV",
+      "aria:Rows to import",
+      "type:asset_tag,model,serial\nEX-T-0001,Latitude 7440,EXSN-0001\nEX-T-0002,Surface Laptop 9,EXSN-0002",
+      "Import 1 unit",
+      "EX-T-0001"
+     ],
+     "clicks": 4,
+     "lands_in": "card",
+     "expect_card_text": "Imported from Pasted rows on",
+     "expect_hash": "card=asset:ast-",
+     "expect_dialogs": 1,
+     "requires": [],
+     "probe": true,
+     "evidence": "src/components/HardwareImport.jsx",
+     "hold_ms": 120,
+     "eval": "location.hash.replace(/ast-[a-z0-9]+/, 'ast-<new>') + ' | ' + document.querySelectorAll('[role=dialog]').length + ' dialog'",
+     "notes": "W21.7. MUTATES. The result link closes the import and opens the unit over the page with openCard."
     }
    ]
   }
