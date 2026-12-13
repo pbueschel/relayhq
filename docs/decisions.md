@@ -908,3 +908,41 @@ approved, `N2` to change.
   `minmax(0, max-content)` track, so it is the one that gives way.
 - **`width-check` checks every route, not only the two the brief named**, and it checks the right
   side too, because the first try at this fix moved the overlap from the crumbs to "Open portal".
+
+## 2026-12-13 — importer, W21.7: the hardware import's columns, and why it only adds
+- **Columns, in template order** (`HARDWARE_IMPORT_COLUMNS`, `src/lib/hardwareImport.js`):
+  `asset_tag` and `model` required — exactly what the New unit card requires — then optional
+  `serial`, `status`, `location`, `assigned_to`, `purchase_date`, `purchase_price`,
+  `warranty_ends`, `vendor`, `po_number`, `notes`. Every one is a field a seeded unit already
+  has; nothing was invented. Not columns: `managedById`, `supportQueueId`, `contractId`,
+  `dependsOnIds`, `catalogItemIds`, `eol` — they are set on the card, and a contract or a
+  dependency named in a spreadsheet would need its own matching rules. **Rejected:** a column per
+  unit field (more rows to get wrong for no ask).
+- **The import only adds.** A tag or serial already on a unit, or repeated in the file, is a row
+  problem — never an update. A unit has a custody history; overwriting it from a spreadsheet would
+  rewrite that history with nobody looking, and W21.6 locks imported serials and prices anyway.
+  **Rejected:** the people import's update-by-email behaviour.
+- **Matching:** a model by its name or "manufacturer name", a site by name (regions excluded, as
+  the New unit card does), a person by email among staff, active only. An unknown model, site or
+  email is a row problem; nothing is created on the fly.
+- **Status:** In Stock, Deployed, In Repair, In Transit (the New unit card's three plus Deployed,
+  because a unit with `assigned_to` is deployed). Empty means Deployed when `assigned_to` is given,
+  else In Stock. Deployed with nobody, or someone assigned with any other status, is a row problem.
+  Retired and Lost are refused: an import adds units in use or in stock.
+- **Dates** read as `2025-03-14` or the American `3/14/2025`, and must be real calendar dates.
+  **Prices** allow a leading `$` and thousands commas. Day-first dates are not read (ambiguous).
+- **Every problem on a row is listed,** not only the first, so the file is fixed once.
+- **The source stamp** is `unit.fieldSources[field] = { source: 'import', importId, at }` for each
+  field the file supplied, keyed by the unit's own field name, plus `unit.source = 'import'` and
+  `unit.importId` (the person card's pattern). A value the import filled from the model (vendor,
+  warranty) is not stamped. This is the shape W21.6 reads.
+- **The import record** is a new `hardwareImports` collection, not rows in `peopleImports`: the
+  two records have different shapes (no audience, no updates) and every reader of `peopleImports`
+  assumes people. Deleting an imported unit takes its id out of `createdIds` like any reference.
+- **Stored data v9 migrates a v8 blob** (adds the empty collection) instead of dropping it, because
+  the change is purely additive. `MIGRATE` in `src/store/store.js` is where the next additive bump
+  goes; a version with no entry is still dropped.
+- **The Import control is not role-gated,** because New unit is not: the brief said "shown to the
+  same roles that may create a hardware unit today", and today that is everyone who sees Assets.
+- **Below 1600px the control is an icon** (Users sheds its label below 1200px): Assets' wider menu
+  made a labelled button wrap band 1 at 1280 and 1440 under `?mc=1` (width-check).

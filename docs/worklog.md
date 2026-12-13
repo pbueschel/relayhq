@@ -1512,3 +1512,43 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
 - **Next:** on the lead's word, merge any newer `main`, re-gate smoke/engines/build,
   fast-forward `main`, push, watch CI.
 - **Held/blocked:** none.
+
+## 2026-12-13 — importer, W21.7: bulk CSV import of hardware on Assets
+- **Changed:** branch `w21/hw-import`, code tip `a32d821` (commits `e85bc95`, `dd18189`,
+  `a32d821`). `src/lib/csv.js` is now the one CSV reader (`splitRows`, `readTable`); the people
+  import's `parseCsv` (`src/lib/identity.js`) calls it with its own headings and keeps its
+  behaviour and wording. `src/lib/hardwareImport.js`: columns, template, `parseHardwareCsv`,
+  `planHardwareImport` (add or skip, every problem on a row in words), `applyHardwareImport`
+  (writes the planned units, a `hardwareImports` record and `fieldSources` stamps; nothing when
+  no row is good), `importOf`. `src/components/HardwareImport.jsx`: the dialog (paste, choose a
+  file, download or copy the template, sample rows, preview table, result linking each unit with
+  `openCard`) and `UnitImportLine` for the unit card. `src/views/Assets.jsx` gains only the
+  Import CSV control in the hardware header, the dialog mount and the card line. `schema.js` adds
+  `hardwareImports` and its typedefs; `store.js` goes to stored-data version 9 with a `MIGRATE[8]`
+  step, so a v8 blob loads with its edits instead of being dropped. Decisions: the 12-13 importer
+  entry in `docs/decisions.md`.
+- **Gates** on `a32d821`, each alone, output and exit in
+  `scratchpad/importer/gates/`: smoke 0 (3113), engines 0 (481), build 0, render-check 0 (49
+  routes), width-check 0 (19 routes, 2 pop-ups), card-check 0 (27 passed, 0 owed), nav-check
+  assets 0 (141 of 141), nav-check users 0 (138 of 138), search 0 (275), deletes 0 (40 kinds),
+  contrast 0 (17/17). One failed run, on `dd18189`: width-check 1, `#/assets` band 1 went to 3
+  control rows at 1280 and 1440 under `?mc=1` with the labelled button; kept as
+  `try-width-1.txt`; fixed in `a32d821` (icon below 1600px). No VOID runs. Pictures in
+  `scratchpad/importer/shots/` (preview with two good rows and one problem, result, imported unit
+  card), taken on `a32d821` and checked by eye.
+- **Not verified:** dark theme; the multi-company build by hand (width-check and render-check
+  run with `?mc=1`; the unit takes `settings.selfOrgId` exactly as New unit does); a real file
+  through Choose a CSV file and the template download in a headed browser (only paste was driven);
+  Copy the template (headless has no clipboard); the `eval` values of the new click paths (the
+  nav-check summary does not print them, and none is `expect_eval`); any merge with
+  `w21/asset-link`, which also edits `Assets.jsx` and `test/nav/assets.json` (both of mine are
+  small: an `actions` prop, one state line, one mount, one card line; five paths appended at the
+  end of the assets destinations).
+- **Tests changed:** engines gained 29 checks (W21.7 block, the v8 migration, delete of an
+  imported unit); no expectation repointed. `test/nav/assets.json` gained five paths
+  (`assets.import.open`, `.preview`, `.bad-header`, `.run`, `.created-card`); none deleted or
+  weakened.
+- **Next:** merge `w21/hw-import` (expect a conflict near the hardware header in `Assets.jsx` and
+  at the end of `test/nav/assets.json` if `w21/asset-link` lands first); W21.6 reads
+  `unit.fieldSources.serial` / `.cost` for its locks.
+- **Held/blocked:** none.
