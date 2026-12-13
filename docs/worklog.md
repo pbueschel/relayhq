@@ -1304,3 +1304,19 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
 - **Next:** the lead writes the walkthrough page's wording from the findings; pictures are in
   `/private/tmp/claude-501/s/096756303256/scratchpad/journey/shots/`.
 - **Held/blocked:** none.
+
+## 2026-12-13 — journey, W21.5: the walkthrough page built (not published)
+- **Changed:** no repo code. Built `/private/tmp/claude-501/s/096756303256/scratchpad/journey/page/`
+  (index.html + 37 pictures) with `build-page.py` from the lead's wording
+  (`docs/design/2026-12-12-request-asset-journey-walkthrough.md` at `c5d592d`), head and storage
+  script taken from review-page6's page; items F1, R1–R7 in collection `responses`, the free-text
+  list in `changes`. The lead publishes it.
+- **Gates (page checks):** `bun check-page.js --final` exit 0, all held — eight ids in order, 38 files,
+  none unused, 20 of 20 carried sentences verbatim, 0 pending (`…/journey/check-page.txt`). Chrome
+  capture under `chrome-lock`, light and dark at 1280 and 390: "capture: all checks held", exit 0,
+  no sleep or display-off, no page errors (`…/journey/capture-page-final-run.txt`, slices in
+  `…/journey/page-slices/`); five slices opened.
+- **Not verified:** saving answers on the published page (this view cannot reach the store).
+- **Tests changed:** none.
+- **Next:** the lead publishes the page; Phil answers F1 and R1–R7.
+- **Held/blocked:** the page is held until Phil's go-ahead, like every outward-facing page.
