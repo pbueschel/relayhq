@@ -1446,6 +1446,10 @@ Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md`
   `~/Developer/relayhq-wt/preview`). The brief adds: the preview renders the real portal home
   with the draft passed in (no look-alike), is read-only, and a test proves the store is
   unchanged by opening and closing it. Marker `scratchpad/preview/done.txt`.
+  **Changed 02:10 (decisions, 2026-12-13):** the card saves as you type today, so the look
+  fields become a draft with Save home page / Discard / Preview, and closing with unsaved look
+  changes asks first. That alters what he approved as `U1`, so the branch is **not merged when
+  green**: it goes on the next questions page with before and after pictures.
 - [ ] W21.5 — **The journey: a request tied to the hardware or software it is about** *(his `A1`
   note: "I'd like to see an artifact created that walks me through the end user journey for how
   this is done")* — **AC:** a private walkthrough page, built from the merged product with real
