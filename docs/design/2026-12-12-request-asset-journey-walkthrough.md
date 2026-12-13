@@ -182,6 +182,10 @@ With that one fix, Journey 1 works end to end:
 | The laptop's card | `15-asset-card-sarah-laptop-no-ticket.png` | `after-asset-work.png` |
 | The Adobe request, Linked items | `24-desk-adobe-request-linked.png` | `after-adobe-ticket-linked.png` |
 
+The Adobe request is now linked to the machine Sarah named on the form. It is still not linked to
+the Adobe license itself: the form never asks which license, and tying a request to the seat it
+hands out is decision R4 below.
+
 ### F1 — Put this fix on the demo
 
 **Recommendation: approve.** It changes nothing about how any screen is laid out; it makes the
