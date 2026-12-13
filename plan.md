@@ -1396,7 +1396,7 @@ Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md`
   `scratchpad/integrate/gates/final-*`). CI result to be written here when the run finishes.
   **In flight after the push:** agent `menus` on W21.2 (`w21/menus`, worktree
   `~/Developer/relayhq-wt/menus`) and agent `journey` on W21.5's fact-finding (`w21/journey`).
-- [ ] W21.2 — **The two left-side menus, finished on the merged tree** *(his `N1`, approved)* —
+- [x] W21.2 — **The two left-side menus, finished on the merged tree** *(LIVE 2026-12-13 at `f9a2f6e`; his `N1`, approved)* —
   fresh agent after W21.1. **AC:** W17.10.11's change reapplied on top of `main` as merged (not
   a merge of `3b2b1b5`'s click-path maps: the maps are rewritten again from the merged ones);
   every map replays; W17.10.11's AC holds; before and after pictures retaken.
@@ -1427,7 +1427,11 @@ Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md`
   `plan.md` the merged code is identical to `80f1c7e`. `f9a2f6e` merges `main`'s one plan
   commit; smoke 3081, engines 432, build clean on it; `main` fast-forwarded and pushed
   (`1762b25..f9a2f6e`, exit 0; files in `scratchpad/integrate2/gates/`). CI run 49084936235:
-  result written here when it finishes.
+  **success** at 02:55 (nav-replay 52m49s, build, deploy; `gh run watch --exit-status` exit 0,
+  read by the lead). The live page serves `index-DB3STA8j.js` / `index-HH44bm02.css`, the same
+  names as the local build of `f9a2f6e`. **Not verified:** the live product by eye; the top
+  bar with the sidebar collapsed (no gate measures it). CI still warns about Node.js 20
+  actions (W19.20).
 - [ ] W21.3 — **`N2` asked again, with the screens** — **AC:** on its own branch from W21.2, the
   recommendation built (each entry under "Cards and fields" named for its cards, so Business
   Rules and Automations no longer appear twice; the people page titled "People"); one before and
