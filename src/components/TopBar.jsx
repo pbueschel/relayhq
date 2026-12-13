@@ -4,6 +4,8 @@ import { useTheme, cx, ICON, Avatar, Menu, MenuItem, MenuDivider, Button } from 
 import { useStore, resetDemo } from '@/store/store.js';
 import { navigate, useRoute } from '@/lib/router.js';
 import { runSearch, openResult, useResultKeys, ResultList } from '@/components/SearchResults.jsx';
+import { useMultiCompany } from '@/lib/tenancy.js';
+import { configurationEntries } from '@/App.jsx';
 
 /**
  * Persistent top bar. THREE EQUAL TRACKS — breadcrumb left, search CENTRED on
@@ -34,6 +36,14 @@ const SECTION_LABEL = {
 
 const USERS_PAGE = { internal: 'Internal people', external: 'External people', sync: 'Identity sync' };
 
+/** The page a Configuration address names: Portals, or the module whose cards it describes.
+ * A bare `#/configuration` lands on the first module, as Configuration.jsx does. */
+function configurationPage(sub, multiCompany) {
+  if (sub === 'portals') return 'Portals';
+  const entries = configurationEntries(multiCompany);
+  return (entries.find(m => m.id === sub) || entries[0] || { label: 'Cards and fields' }).label;
+}
+
 export function TopBar({ onOpenPalette }) {
   const { t, a } = useTheme();
   const currentUser = useStore(s => s.currentUser);
@@ -42,9 +52,11 @@ export function TopBar({ onOpenPalette }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const inputRef = useRef(null);
   const route = useRoute();
+  const multiCompany = useMultiCompany();
   /* W17.10.11: Configuration and Administration are areas with their own left menus;
-   * the crumb names the page inside them. */
-  const crumb = route.section === 'configuration' && route.sub === 'portals' ? ['Configuration', 'Portals']
+   * the crumb names the page inside them. W21.2: a cards-and-fields page is two crumbs,
+   * "Configuration › My Workspace" — the area menu already shows the "Cards and fields" group. */
+  const crumb = route.section === 'configuration' ? ['Configuration', configurationPage(route.sub, multiCompany)]
     : route.section === 'users' ? ['Administration', USERS_PAGE[route.sub] || USERS_PAGE.internal]
     : SECTION_LABEL[route.section] || ['RelayHQ', 'Workspace'];
 
@@ -71,21 +83,31 @@ export function TopBar({ onOpenPalette }) {
   const open = focused && query.trim() !== '';
 
   return (
+    /* W21.2 — the search box is centred on the SCREEN by a fourth track, not a transform. It used
+     * to be pulled left by half the rail with `translateX`, which the grid cannot see: the box was
+     * painted over the breadcrumb's track ("Configuration › Cards and f…" at 1280px, everything at
+     * 1024px). From lg up, a last track as wide as the rail (less the one extra gap it brings, so
+     * `gap-3` and the 0.75rem below move together) sits under the account controls, which span it;
+     * equal 1fr tracks either side of the search then put its centre at the screen's. The
+     * breadcrumb track's floor is its min-content — the separator and the page you are on, since the
+     * first crumb's own track has a zero floor — so where the window is too narrow for both, the
+     * fourth track gives way first and the search moves right rather than over the crumbs. */
     <header className={cx('grid items-center gap-3 px-4 h-12 border-b flex-shrink-0 relative z-30',
-      'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]', t.border, t.bgSidebar)}>
+      'grid-cols-[minmax(min-content,1fr)_auto_minmax(0,1fr)]',
+      'lg:grid-cols-[minmax(min-content,1fr)_auto_minmax(0,1fr)_minmax(0,calc(var(--rail,0px)-0.75rem))]',
+      t.border, t.bgSidebar)}>
       {/* The left third used to be empty. It carries the context breadcrumb now,
-        * so the bar says where you are instead of only what you can search. */}
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0">
+        * so the bar says where you are instead of only what you can search.
+        * A grid of its own: the first crumb's track runs from nothing to its full width and is the
+        * one that shortens with an ellipsis; the separator and the last crumb — the page you are
+        * on — are never cut. */}
+      <nav aria-label="Breadcrumb" className="grid grid-cols-[minmax(0,max-content)_auto_auto] justify-start items-center gap-1.5 min-w-0">
         <span className={cx('text-xs truncate', t.textMuted)}>{crumb[0]}</span>
         <span className={cx('text-xs', t.textMuted)}>›</span>
-        <span className={cx('text-xs font-semibold truncate', t.text)}>{crumb[1]}</span>
+        <span className={cx('text-xs font-semibold whitespace-nowrap', t.text)}>{crumb[1]}</span>
       </nav>
 
-      {/* Pulled left by half the rail so the centre is the SCREEN's, not this
-        * column's. Dropped below 1024px, where the rail is a bigger share of the
-        * width and the offset would run the search into the breadcrumb. */}
-      <div className="relative w-[min(28rem,42vw)] justify-self-center
-        lg:[transform:translateX(calc(var(--rail,0px)/-2))]">
+      <div className="relative w-[min(28rem,42vw)] justify-self-center">
         <div className={cx('flex items-center gap-2.5 rounded-xl px-3 py-2 border transition-colors',
           t.bgInput, focused ? a('purple').borderStrong : t.borderLight)}>
           <Search size={ICON.md} className={t.textMuted} />
@@ -133,7 +155,7 @@ export function TopBar({ onOpenPalette }) {
         )}
       </div>
 
-      <div className="flex items-center justify-end gap-2 min-w-0">
+      <div className="flex items-center justify-end gap-2 min-w-0 lg:col-span-2">
         {/* The portal is the other side of the product, not a module — so it opens
           * from here rather than from the sidebar (audit 2026-11-27, R5). */}
         <Button variant="outline" size="sm" icon={Globe} onClick={() => navigate('portal')} className="hidden md:inline-flex flex-shrink-0">
