@@ -1467,3 +1467,48 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   repointed: no map asserted the old breadcrumb text.
 - **Next:** the integrator merges `w21/menus` at this wrap commit.
 - **Held/blocked:** none.
+
+## 2026-12-13 — integrate2, W21.2: `w21/menus` and `w21/journey` merged on `w21/integrate`, every gate green on `31bca87`
+- **Changed:** branch `w21/integrate` from `main` at `eb724aa`, worktree
+  `~/Developer/relayhq-wt/integrate2`. `81ce46f` merges `w21/menus` at `80f1c7e`; `414c861` merges
+  `w21/journey` at `791c4ad` (documents only); `31bca87` puts the merged worklog entries in time
+  order. Nothing else merged (`w21/asset-link`, `w17/admin-nav`, `r3/spelling` untouched). `main`
+  not touched, nothing pushed, `public/shots/` and `src/views/Landing.jsx` not touched.
+- **Conflicts:** none reported by git — `.gitattributes` sets `merge=union` on both journals. The
+  union put journey's three W21.5 entries after menus' two W21.2 entries. `31bca87` reorders the
+  tail of `docs/worklog.md` by commit time: journey scout (12-12 14:29) before the lead's entry
+  (12-12 15:31), then journey retake (23:36), journey page (12-13 00:22/00:26), menus W21.2
+  (00:33), menus follow-up (01:02). `docs/decisions.md` needed nothing (menus' two 12-13 entries
+  already last; journey added none). A script (scratch `verify-journal.js`) checked that every
+  `## ` section from `main`, `80f1c7e` and `791c4ad` is in the merged file byte-identical, with no
+  duplicates and nothing extra: worklog 39 sections, decisions 40, 0 problems each. The only
+  byte change beyond order is one blank line between entries. The merged code tree equals
+  `80f1c7e` outside `docs/` and `plan.md` (from `main`).
+- **Gates** (scratch `/private/tmp/claude-501/s/096756303256/scratchpad/integrate2/gates/`, each
+  with `.txt`, `.exit`, `.sha`):
+
+  | Gate | sha | exit | result |
+  |---|---|---|---|
+  | after merge 1: smoke / engines / build | `81ce46f` | 0 / 0 / 0 | 3081 / 432 / clean |
+  | after merge 2 + reorder: smoke / engines / build | `31bca87` | 0 / 0 / 0 | 3081 / 432 / clean |
+  | smoke | `31bca87` | 0 | 3081 passed |
+  | engines | `31bca87` | 0 | 432 passed |
+  | build | `31bca87` | 0 | clean |
+  | render-check (chrome-lock) | `31bca87` | 0 | 49 routes, power log clean |
+  | width-check (chrome-lock) | `31bca87` | 0 | 19 routes × 4 widths, 2 pop-ups, power log clean |
+  | card-check (chrome-lock) | `31bca87` | 0 | 27 passed, 0 owed, power log clean |
+  | nav-check, 14 maps one per run | `31bca87` | all 0 | 1297 of 1297 replayable (1301 mapped), none VOID (`nav-summary.txt`) |
+  | search / portal-addresses / contrast / deletes / catalog-guards | `31bca87` | 0 each | 275 / 76 / 17 of 17 / 40 kinds / 38 |
+
+  Before the first Chrome gate: last `Display is turned on` at 12-12 23:06, `IOConsoleLocked`
+  false. No VOID runs, no failed runs, nothing rerun.
+- **Not verified:** CI (nothing pushed). The five extras ran one after another in one shell call
+  (each with its own output and exit file), not each in its own call. This wrap commit is
+  documents only; smoke is rerun on it (`smoke-wrap.txt`), the Chrome gates are not.
+- **Tests changed:** none.
+- **Slips:** the first `nav-summary.txt` labelled every map "power-unstated" because nav-check
+  prints nothing about power on a clean run; relabelled "not-void" — the first version is kept as
+  `nav-summary-v1.txt`.
+- **Next:** on the lead's word, merge any newer `main`, re-gate smoke/engines/build,
+  fast-forward `main`, push, watch CI.
+- **Held/blocked:** none.
