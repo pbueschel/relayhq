@@ -946,3 +946,11 @@ approved, `N2` to change.
   same roles that may create a hardware unit today", and today that is everyone who sees Assets.
 - **Below 1600px the control is an icon** (Users sheds its label below 1200px): Assets' wider menu
   made a labelled button wrap band 1 at 1280 and 1440 under `?mc=1` (width-check).
+
+## 2026-12-13 — importer, W21.7 follow-up: a field written from another column is not stamped
+- **One stamp per filled column, on the field that column names, and nothing else.** When
+  `assigned_to` is given the import also writes `assignmentType: 'person'`. That field is worked
+  out, so it carries no stamp, the same rule as an empty status that becomes Deployed or In Stock
+  and a vendor or warranty taken from the model. **Rejected:** stamping `assignmentType` beside
+  `assignedToId` so that W21.6 could lock the pair together. W21.6 can read the lock off
+  `assignedToId`, and a stamp on a field the file never named makes the card's count wrong.

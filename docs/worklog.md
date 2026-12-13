@@ -1552,3 +1552,22 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   at the end of `test/nav/assets.json` if `w21/asset-link` lands first); W21.6 reads
   `unit.fieldSources.serial` / `.cost` for its locks.
 - **Held/blocked:** none.
+
+## 2026-12-13 — importer, W21.7 follow-up: only supplied fields are stamped
+- **Changed:** `6b4b216` on `w21/hw-import`. The lead saw "8 values came from the file" on the
+  imported-unit card for a row that filled seven columns. The eighth stamp was `assignmentType`,
+  which `planHardwareImport` added whenever `assigned_to` was given. It is worked out (always
+  'person'), not supplied, so it is no longer stamped. `status` was never stamped when empty.
+  W21.6 reads `fieldSources.serial` / `.cost` and is unaffected.
+- **Gates** on `6b4b216`, each alone in the foreground, `-b` files in `scratchpad/importer/gates/`:
+  smoke 0 (3113), engines 0 (482), build 0, nav-check assets 0 (141 of 141). The other gates
+  were not rerun; their last run is on `a32d821` and this change touches only
+  `src/lib/hardwareImport.js` and `test/engines.js`. `shots/imported-unit-card.png` was retaken on
+  `6b4b216` and now reads "7 values came from the file".
+- **Not verified:** render, width and card checks, nav users, search, deletes and contrast on
+  `6b4b216` (not rerun).
+- **Tests changed:** the engines check "a stamp for each value the file supplied" no longer
+  expects `assignmentType` among the stamps. That was the bug, written into the test. A new check
+  counts exactly seven stamps for the pictured row and none for `status` or `assignmentType`.
+- **Next:** as in the entry above: merge `w21/hw-import`.
+- **Held/blocked:** none.
