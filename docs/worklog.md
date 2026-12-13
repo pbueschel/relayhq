@@ -1320,3 +1320,4 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
 - **Tests changed:** none.
 - **Next:** the lead publishes the page; Phil answers F1 and R1–R7.
 - **Held/blocked:** the page is held until Phil's go-ahead, like every outward-facing page.
+- **Rebuilt 2026-12-13:** three sentences corrected in the wording (`c57c91e`: the six forms' question, R2's Check in / Check out, the ticket numbers under the Today / After table); only index.html changed (sha256 `2dba5874abd5…`), pictures byte-identical; check-page 23 of 23 sentences, capture "all checks held", exit 0, clean power window (`capture-page-final-run2.txt`).
