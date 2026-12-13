@@ -120,8 +120,8 @@ ast-lt-0190." Linked items is empty.
 Pictures: `23-desk-adobe-request-card.png`, `24-desk-adobe-request-linked.png`
 
 **Step 4 — The Adobe license's card does not show the request.** It lists only the renewal ticket
-from the demo data. Seats are given by hand on this card, and nothing ties a seat to the request
-that asked for it.
+from the demo data. Its seat list already shows "Sarah Johnson — 1 seat." Seats are given by hand
+on this card, and nothing ties a seat to the request that asked for it.
 Picture: `25-license-card-adobe-after-request.png`
 
 > **Missing today.** Approving and closing this request changes nothing on the license. Someone has
@@ -150,13 +150,14 @@ unit in stock.**
 not listed there either.
 Pictures: `19-desk-laptop-request-card.png`, `20-desk-laptop-request-linked.png`
 
-**Step 5 — David's approval names the ticket.**
-Picture: `36-approval-card-*.png`
+**Step 5 — David's approval names the ticket** ("What this decides — Ticket · TKT-4825") and why
+it exists ("Spend over $500"). Nothing on it names a laptop.
+Picture: `36-approval-card-apr-mxldvetb2y6vk.png`
 
-> **Missing today.** There is no fulfilment step. A Latitude sitting in stock and this request never
-> meet: checking a laptop out is done on the laptop's own card, to a person, with no mention of
-> the request. The catalog does record that this service "provisions Dell Latitude 7440," but
-> today that is only a label.
+> **Missing today.** There is no fulfilment step. Two Latitude 7440s sit in stock (NW-LT-0185 and
+> NW-LT-0186), and after this request they are still in stock with no holder: checking a laptop
+> out is done on the laptop's own card, to a person, with no mention of the request. The catalog
+> does record that this service "provisions Dell Latitude 7440," but today that is only a label.
 
 ---
 
@@ -219,9 +220,12 @@ changeable before saving.
 
 *Today:* the picker offers every unit recorded against the requester, whatever its state — Sarah
 is offered a laptop recorded as stolen. And a field that asks for a *license* ("Renew a software
-license," used by seven help items) offers her laptops, because the picker only knows about
-hardware held by a person.
-Pictures: `04-portal-form-filled.png`, `25b-portal-license-field-sarah.png`
+license," used by seven help items) offers Sarah her two laptops under the hint "Devices currently
+assigned to you," because the picker only knows about hardware held by a person. David, who holds
+no device, is offered the company's first forty assets instead: thirty-eight units and two
+licenses.
+Pictures: `04-portal-form-filled.png`, `25b-portal-license-field-sarah.png`,
+`25c-portal-license-field-david.png`
 
 **Recommendation:**
 - Keep offering everything the person holds, and **show each one's state** beside it ("Lost,"
@@ -254,17 +258,21 @@ Pictures: `20-desk-laptop-request-linked.png`, `25-license-card-adobe-after-requ
 
 ### R5 — The approval shows on the ticket
 
-*Today:* the approval points at the ticket, but the ticket's Linked items does not list it. The
-agent sees "Nothing is linked" on a request that is in fact waiting on a manager.
-Picture: `20-desk-laptop-request-linked.png`
+*Today:* the approval points at the ticket, but a new request's Linked items does not list it. The
+agent sees "Nothing is linked" on a request that is in fact waiting on a manager. One ticket in the
+demo data, TKT-4814, does show its approval there — like the linked laptops, because the demo data
+links it by hand.
+Pictures: `20-desk-laptop-request-linked.png` (a new request), `12-desk-tkt4814-linked-software.png`
+(the demo ticket, with its approval listed)
 
 **Recommendation:** the approval appears under Linked items with who it is waiting on and its
 state, and opens as a card over the ticket.
 
 ### R6 — Search follows the link
 
-*Today:* typing a laptop's tag on the desk finds nothing, and the search at the top of the product
-finds the laptop but not the tickets about it.
+*Today:* typing a laptop's tag on the desk finds nothing ("0 of 125 shown"), and the search at the
+top of the product finds the laptop but not the ticket linked to it. A ticket is found only when
+its own title happens to contain the word.
 Pictures: `30-desk-search-asset-tag.png`, `31-global-search-asset-tag.png`
 
 **Recommendation:** a tag, serial number or license name finds the tickets linked to that asset,
