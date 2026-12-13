@@ -974,3 +974,24 @@ approved, `N2` to change.
   and a vendor or warranty taken from the model. **Rejected:** stamping `assignmentType` beside
   `assignedToId` so that W21.6 could lock the pair together. W21.6 can read the lock off
   `assignedToId`, and a stamp on a field the file never named makes the card's count wrong.
+
+## 2026-12-13 — Lead: what was pushed overnight without asking, and what was held
+- **Pushed on the standing go-ahead (merged and green):** the left-side menus (his `N1`,
+  approved) and the hardware import (his own request on round four's `A1`). Each went out alone,
+  so a failed replay could be attributed. **Rejected:** holding the import for one push with the
+  branches that wait on answers; they may wait days.
+- **Held for an answer although built and green:** `w21/names` (round four's `N2` was asked
+  badly and he said so; it is asked again with pictures), `w21/preview` (it changes a save
+  behavior he approved), `w21/asset-link` (he asked to be walked through the journey first).
+  The test applied: a change he asked for outright, built as asked, is pushed; a change that
+  alters something he approved, or that he asked to see first, is shown first.
+- **The import has no role gate**, because adding a unit by hand has none. Guarding it alone
+  ahead of the permission work (round six, section 3) would be a one-off rule to undo; it is
+  round seven's `H2`.
+- **Three agents on Chrome at once was a mistake of scheduling, not of correctness.** Every run
+  passed, but each agent had commands pushed past the shell's ten-minute limit by queueing and
+  went idle waiting. Two at a time from here (`docs/playbooks/agent-wrap.md`).
+- **The journals are in merge order, not strict date order** (six 12-11 entries sit after 12-12
+  entries; `integrator3` found it). Nothing is missing or duplicated. Left as it is: reordering
+  an append-only file to fix dates would rewrite history for no reader's benefit. W19.12's roll
+  may note it in the archive pointer.

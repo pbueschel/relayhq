@@ -1590,3 +1590,51 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
 - **Tests changed:** none.
 - **Next:** the lead reads the gate files. If they are accepted, fast-forward `main` to this branch and push.
 - **Held/blocked:** push waits on the lead.
+
+## 2026-12-13 — Lead: the menus and the hardware import LIVE; the walkthrough and round seven out; three branches wait on answers
+- **Changed (this entry covers 2026-12-12 15:30 to 2026-12-13 06:25; the entry of 12-12 above is
+  the first half of the same session).** Phil unlocked the Mac at 23:06 and sent no message all
+  night; everything below is work he had already asked for.
+  - **LIVE at `f9a2f6e` (02:02, CI run 49084936235 success):** W21.2, the two left-side menus,
+    merged with W21.5's findings document by `integrator2`. Sent back once before the merge: the
+    breadcrumb ran under the search box at 1280 px (seen in a picture, by no gate); fixed and
+    guarded in `width-check`.
+  - **LIVE at `450e2a2` (05:28, CI run 49103904780 success):** W21.7, CSV bulk import of
+    hardware, built by `importer`, merged alone by `integrator3`. Sent back once: a worked-out
+    field was stamped as "came from the file".
+  - **Published privately, not answered:** the request-and-asset walkthrough (W21.5; `F1`,
+    `R1`–`R7`; slug `44316a3b-…`) and round seven (fifteen items; slug `500e7274-…`; wording
+    `docs/design/2026-12-13-round-seven-questions.md`). Round six (slug `90431ff4-…`) is still
+    unanswered. All three stores were empty at 06:22.
+  - **Built, gated, read, NOT merged (each waits on an answer):** `w21/asset-link` `b20ed68`
+    (W21.10, his `F1`); `w21/names` `fa3494d` (W21.3, round seven `M1`–`M3`); `w21/preview`
+    `2b681b0` (W21.4, round seven `P1`).
+  - `docs/playbooks/agent-wrap.md` gained the rule for a Chrome command queued past the shell's
+    ten minutes. `plan.md`, `docs/decisions.md` and the two wording files are the lead's; every
+    gate result quoted in `plan.md` was read from the agents' files, not from their summaries.
+- **Gates:** the lead ran none (by rule). Read from files, all exit 0: on `31bca87` (menus
+  merged) smoke 3081, engines 432, build, render 49, width 19 + 2, card 27/0, 1297 of 1297 paths,
+  five extras; on `1138c9a` (import merged) smoke 3113, engines 482, build, render 49, width
+  19 + 2, card 27/0, 1302 of 1302 paths, five extras. Both live bundles match the local builds.
+- **Not verified:** the live product by eye after either push; either new page opened on
+  claude.ai; saving on either; the top bar with the sidebar collapsed (no gate measures it);
+  the import's file picker, template download and copy; `w21/names` and `w21/asset-link` on the
+  maps they did not replay; any merge among the three waiting branches (`w21/asset-link` and
+  `w21/hw-import` both touch `Assets.jsx`; `w21/asset-link` and `w21/preview` both touch
+  `Portal.jsx`).
+- **Mistakes of the lead's, caught by agents:** a brief said the portal card had a Save (it saves
+  as you type); a label rule that produced "Automation run cards"; three sentences on round
+  seven and three on the walkthrough that a picture or the code contradicted; three clock times
+  in `plan.md` written from a wrong reading. Each is corrected where it stood.
+- **Next:** read `responses` and `changes` on the three slugs (`db_list`). On the walkthrough's
+  `F1` approve: brief an integrator to merge `w21/asset-link` onto `main` (expect a conflict
+  with the import in `src/views/Assets.jsx` and `test/nav/assets.json`), every gate, push when
+  green. On round seven's `M1`–`M3` and `P1`: the same for `w21/names` and `w21/preview`, one
+  integrator, one push. On round six: write W20.4+ and W17.10.17's acceptance criteria. With no
+  answers yet, the next buildable item that needs none is W19.20 (CI's actions off Node.js 20),
+  then W19.12 (roll `plan.md`, now past 1,900 lines).
+- **Held/blocked:** local `main` is docs-only commits ahead of `origin/main` (`450e2a2`); they
+  ride with the next code push (a push costs a 50-minute replay). The three pages' links are not
+  to be sent onward. W21.6 waits on his reading of `A3` (round seven `C2`); W21.8 and W21.9 on
+  `D1` and `D2`. Scratch under `/private/tmp/claude-501/s/096756303256/scratchpad/` holds every
+  gate file and picture named in `plan.md` and does not survive a reboot.

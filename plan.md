@@ -1536,7 +1536,7 @@ Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md`
   under a Retired filter with its whole history; delete remains for a unit nothing has ever
   pointed at. A serial number or purchase price that arrived by import shows a lock and its
   source and cannot be edited on the card.
-- [ ] W21.7 — **Bulk import of hardware** *(his `A1` note)* — **AC:** a CSV import on Assets on
+- [x] W21.7 — **Bulk import of hardware** *(LIVE 2026-12-13 at `450e2a2`; his `A1` note)* — **AC:** a CSV import on Assets on
   the pattern of the people import (preview, row errors in words, nothing written until
   confirmed), stamping each imported field with its source for W21.6. His sentence "We may need to work out an import from" was a leftover
   (Phil, 2026-12-12: "ignore it"): CSV is the import.
@@ -1568,7 +1568,11 @@ Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md`
   `plan.md`. `450e2a2` merges `main`'s docs commits; smoke 3113, engines 482, build clean on it
   (the integrator sent those three in one batch, so they may have overlapped; none uses
   Chrome); pushed `f9a2f6e..450e2a2`, exit 0 (`scratchpad/integrate3/gates/`). CI run
-  49103904780: result written here when it finishes. `public/shots/` not regenerated (the
+  49103904780: **success** at 06:21 (nav-replay 53m40s, build, deploy; `gh run watch
+  --exit-status` exit 0, read by the lead); the live page serves `index-y6VSeg76.js` /
+  `index-itmwWI8B.css`, the same names as the local build of `450e2a2`. Shown to him as `H1`
+  and `H2` on round seven. **Not verified:** the live product by eye; a real file through the
+  file picker, the template download and copy; dark theme. `public/shots/` not regenerated (the
   pitch does not show the import). **Seen by `integrator3`, not caused by it:** six entries
   dated 12-11 sit after 12-12 entries in each journal on `main` (merge order, not date order);
   nothing missing or duplicated (worklog 42 of 42, decisions 42 of 42). For W19.12's roll.
