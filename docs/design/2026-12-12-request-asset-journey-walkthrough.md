@@ -20,8 +20,8 @@ You asked to be walked through how a service request is tied to hardware and sof
 three requests through the product as it stands on the demo today, and the honest answer is: **the
 link exists, and it works well when it is there — but the portal never makes it.**
 
-- The portal asks "Which machine?" on six forms. The answer is kept as text inside the request and
-  the link is thrown away.
+- Six of the portal's forms ask which device or license a request is about ("Which machine?" on
+  the repair form). The answer is kept as text inside the request and the link is thrown away.
 - So the agent's ticket says "Nothing is linked to this ticket yet," the laptop's own card does not
   know a request was raised about it, and search cannot find the request from the laptop's tag.
 - The only tickets in the demo that show a linked laptop or license are four that were linked by
@@ -184,7 +184,8 @@ With that one fix, Journey 1 works end to end:
 
 The Adobe request is now linked to the machine Sarah named on the form. It is still not linked to
 the Adobe license itself: the form never asks which license, and tying a request to the seat it
-hands out is decision R4 below.
+hands out is decision R4 below. (The ticket numbers differ between the two columns because the
+pictures come from two separate walks of the same journey.)
 
 ### F1 — Put this fix on the demo
 
@@ -212,7 +213,7 @@ the same control; today a problem cannot name a device at all.
 
 ### R2 — Raise a ticket from a device's or license's own card
 
-*Today:* a unit's card offers Check in, Check out and Delete. If you are looking at a laptop and
+*Today:* a unit's card offers Check in (or Check out, for a unit in stock) and Delete. If you are looking at a laptop and
 want to open a ticket about it, you leave, start a ticket and describe the laptop in words.
 Picture: `10-desk-asset-card-over-ticket.png`
 
