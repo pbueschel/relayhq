@@ -1431,9 +1431,20 @@ const T0 = '2026-08-16T09:00:00.000Z';
     added.every(a => a.kind === 'hardware' && a.orgId === 'org-zz' && a.source === 'import'));
   const a1 = added[0];
   ok('hw apply: a stamp for each value the file supplied, and only those',
-    Object.keys(a1.fieldSources).sort().join() === ['assetTag', 'modelId', 'serial', 'locationId', 'assignedToId', 'assignmentType', 'purchaseDate', 'cost'].sort().join()
+    Object.keys(a1.fieldSources).sort().join() === ['assetTag', 'modelId', 'serial', 'locationId', 'assignedToId', 'purchaseDate', 'cost'].sort().join()
     && a1.fieldSources.serial.source === 'import' && a1.fieldSources.serial.importId === 'himp-under-test' && a1.fieldSources.cost.at === opts.now,
     a1.fieldSources);
+  /* The row in the W21.7 picture: status empty, assigned_to given. Seven columns filled, seven
+   * stamps — status (worked out as Deployed) and assignmentType (worked out from assigned_to) none. */
+  {
+    const pic = HW.planHardwareImport(seed, HW.parseHardwareCsv([head,
+      `EX-LT-0301,Latitude 7440,EXSN-0301,,Chicago HQ,${someone.email},2026-07-01,1749.00`].join('\n')));
+    const u = HW.applyHardwareImport(seed, pic, { ...opts, importId: 'himp-pic' }).state.assets.find(a => a.importId === 'himp-pic');
+    const keys = Object.keys(u?.fieldSources || {}).sort();
+    ok('hw apply: the picture\'s row (7 columns filled, status empty) carries exactly 7 stamps, none for status or assignmentType',
+      keys.length === 7 && !keys.includes('status') && !keys.includes('assignmentType')
+      && u.status === 'deployed' && u.assignmentType === 'person', keys);
+  }
   ok('hw apply: a row with only tag and model stamps only those two', Object.keys(added[1].fieldSources).sort().join() === 'assetTag,modelId', added[1].fieldSources);
   ok('hw apply: the custody trail opens with the import, and an assigned unit is checked out to the person',
     a1.history.length === 2 && a1.history[0].action === 'received' && a1.history[0].note.includes('under-test.csv')

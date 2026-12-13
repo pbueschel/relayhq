@@ -224,8 +224,9 @@ export function planHardwareImport(state, parsed) {
       purchaseDate, cost, warrantyExpires,
       vendor: cells.vendor || null, poNumber: cells.po_number || null, notes: cells.notes || '',
     };
+    /* One stamp per column the file filled, on the field that column names. `assignmentType`
+     * ('person') follows from assigned_to and is NOT stamped: it was worked out, not supplied. */
     const supplied = HARDWARE_IMPORT_COLUMNS.filter(c => cells[c.key]).map(c => c.field);
-    if (person) supplied.push('assignmentType');
     if (!cells.status) notes.push(`Status left empty, so it arrives as ${STATUS_WORDS[status]}`);
     if (!unit.vendor && model.defaults?.vendor) { unit.vendor = model.defaults.vendor; notes.push(`Vendor taken from the model: ${unit.vendor}`); }
     if (!unit.warrantyExpires && purchaseDate && model.defaults?.warrantyMonths) {
