@@ -1470,6 +1470,18 @@ Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md`
   fields become a draft with Save home page / Discard / Preview, and closing with unsaved look
   changes asks first. That alters what he approved as `U1`, so the branch is **not merged when
   green**: it goes on the next questions page with before and after pictures.
+  **Built and read by the lead 2026-12-13 05:16** (tested `2996886`, wrap `2b681b0`): `17c6143`
+  the portal view can draw a record it is handed; `b64734d` the look is a draft with Save home
+  page / Discard / Preview; `abfaf8a` + `2996886` a router leave guard asks "Save the home page
+  changes?" before an unsaved look is dropped (a first mixed build is reverted in history, not
+  rewritten). 22 gate files in `scratchpad/preview/gates/`, all exit 0: smoke 3081, engines 448,
+  build, render 49, width 19, card 27, portal-addresses 76, contrast 17/17, and all fourteen
+  maps (1310 paths; configuration 33 → 46), every map because the guard touches the router. The
+  lead looked at the card, the preview and the prompt. **Not verified:** the browser's Back
+  button and a typed address bypass the guard (an unsaved look is lost unasked); a picture
+  upload into the draft (no file chooser in the checks); any merge (`w21/asset-link` also
+  touches `Portal.jsx`). Asked as `P1` on round seven. To back out: revert `2996886`,
+  `abfaf8a`, `b64734d`.
 - [ ] W21.5 — **The journey: a request tied to the hardware or software it is about** *(his `A1`
   note: "I'd like to see an artifact created that walks me through the end user journey for how
   this is done")* — **AC:** a private walkthrough page, built from the merged product with real
@@ -1618,6 +1630,14 @@ access coming from a directory (`E5`). Nothing in this layer is built before his
   **Closed 2026-12-13 02:02:** `w21/menus` and `w21/journey` are merged and pushed at
   `f9a2f6e` (W21.2's note); only `w21/asset-link` still waits, on his `F1`, not on the Mac.
   The lead holds `caffeinate -d -i` until about 06:35 for `names`, `preview` and `importer`.
+- **Round seven (questions page), being built 2026-12-13 05:20** — wording by the lead in
+  `docs/design/2026-12-13-round-seven-questions.md`, fifteen items: `M1`–`M3` (W21.3, branch
+  `w21/names`), `P1` (W21.4, `w21/preview`), `H1`–`H2` (W21.7 as built, and who may import),
+  `D1` documents (W21.8), `D2` consumables (W21.9), `S1`–`S4` (round five's follow-ups and the
+  builder's calls), `C1`–`C3` (the lead's readings of his `E1`, `A3`, `E5`). Agent `page7`
+  builds it in `scratchpad/round7/page/`; the lead publishes it privately and records the URL
+  here. **What it unblocks:** `M1`–`M3` and `P1` approved → those branches go to an integrator;
+  `D1`/`D2` → W21.8 and W21.9 get acceptance criteria; `C2` → W21.6 is built.
 - **The request-and-asset walkthrough (W21.5)** — published 2026-12-13 00:23, private (`read:
   owner`), store declared: `https://claude.ai/artifact/9RQTSgAjHHLuKJaCinGXwk`, slug
   `44316a3b-ee25-40ef-a7bb-2961006d6da7`, version `1797143159-b191` (republished 00:26 with
