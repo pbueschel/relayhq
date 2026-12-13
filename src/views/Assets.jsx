@@ -7,7 +7,7 @@ import {
   ShieldAlert, TrendingDown, Layers, Tag, Link2, Recycle, Gauge,
   CircleDollarSign, LogOut, LogIn, Users, Boxes, Inbox, GitBranch, Check,
   Share2, Eye, EyeOff, Building, RefreshCw, Send, Hourglass, LayoutList, CheckSquare,
-  PencilLine, CircleOff, Archive, LifeBuoy, ClipboardList, X,
+  PencilLine, CircleOff, Archive, LifeBuoy, ClipboardList, X, Upload,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON, DENSITY, FLAT, CONTROL_H, CONTROL_R, useDismiss,
@@ -38,6 +38,7 @@ import {
   renewalPlan, renewalWords, renewalLinesFor,
 } from '@/lib/renewals.js';
 import { PrefilledTicketModal } from '@/views/Workspace.jsx';
+import { HardwareImportDialog, UnitImportLine } from '@/components/HardwareImport.jsx';
 import { nextTicketKey } from '@/lib/servicerequest.js';
 import { createTicket } from '@/lib/rules.js';
 import { Q } from '@/store/seed/ids.js';
@@ -1366,6 +1367,8 @@ function HardwareTab({ estate, tabs }) {
   const [filters, setFilters] = useState({});
   const [q, setQ] = useState('');
   const [view, setView] = useState('list');
+  /* W21.7: the hardware CSV import. Shown to whoever sees "New unit" — the same people may add units. */
+  const [importing, setImporting] = useState(false);
 
   const clearFilters = () => { setFilters({}); setQ(''); };
 
@@ -1511,6 +1514,19 @@ function HardwareTab({ estate, tabs }) {
          * estate figures the stat strip used to print above the list. */
         subtitle={subsetLabel(rows.length, assets.length, resting)}
         nav={tabs}
+        actions={
+          /* As on Users, the import sheds its label first — but here below 1600px: Assets' menu is
+           * wider, and a labelled button wrapped band 1 at 1280 and 1440 (width-check, 2026-12-13).
+           * Both carry the same accessible name, so `aria:Import CSV` finds whichever is shown. */
+          <>
+            <span className="inline-flex min-[1600px]:hidden">
+              <IconButton icon={Upload} label="Import CSV" onClick={() => setImporting(true)} />
+            </span>
+            <span className="hidden min-[1600px]:inline-flex">
+              <Button variant="outline" size="sm" icon={Upload} aria-label="Import CSV" className="whitespace-nowrap" onClick={() => setImporting(true)}>Import CSV</Button>
+            </span>
+          </>
+        }
         primary={<Button variant="grad" module="assets" icon={Plus} onClick={() => openCard('asset', DRAFT_UNIT)}>New unit</Button>}
         filterBar={
           <FilterBar
@@ -1610,6 +1626,7 @@ function HardwareTab({ estate, tabs }) {
           )}
         </div>
       </PageBody>
+      {importing && <HardwareImportDialog onClose={() => setImporting(false)} />}
     </>
   );
 }
@@ -1975,6 +1992,7 @@ function UnitCard({ asset, estate, onClose }) {
       </CardStrip>
 
       <div className="px-5 py-4 space-y-5">
+        <UnitImportLine asset={asset} />
         <CoverNotices record={asset} estate={estate} />
         {asset.status === 'lost' && (
           <Banner accent="red" icon={AlertTriangle} title="Recorded as lost or stolen">

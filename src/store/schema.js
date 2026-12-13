@@ -401,6 +401,31 @@
 
 /**
  * ============================================================================
+ * HARDWARE THAT ARRIVED BY IMPORT (W21.7, 2026-12-13)
+ * ============================================================================
+ * A CSV import on Assets only ADDS units (src/lib/hardwareImport.js). Each one
+ * says where it came from, the person card's way, plus a stamp per field:
+ *
+ * @typedef {Object} HardwareProvenance   on a hardware unit an import wrote
+ * @property {'import'} source
+ * @property {string} importId            refs `hardwareImports`
+ * @property {Object<string, {source:'import', importId:string, at:string}>} fieldSources
+ *           one stamp per unit field the file supplied (`serial`, `cost`, …).
+ *           W21.6 reads it to lock imported facts. A unit typed in by hand has none.
+ *
+ * @typedef {Object} HardwareImport
+ * @property {string} id
+ * @property {string} name                the file's name, or "Pasted rows"
+ * @property {string} at
+ * @property {string|null} byId
+ * @property {string|null} orgId          the company the units were added to
+ * @property {number} rows                rows read, good and skipped
+ * @property {string[]} createdIds        the units it added
+ * @property {{row:number, tag:string, problems:string[]}[]} skipped
+ */
+
+/**
+ * ============================================================================
  * NOTES AND COMMENTS ARE TWO THINGS (round three, W17.9, 2026-12-04)
  * ============================================================================
  * Phil: "Comments should be uneditable, except to be deleted by an approved
@@ -488,6 +513,8 @@ export const STATE_KEYS = /** @type {const} */ ([
   'automations', 'automationRuns',
   // assets
   'assets', 'assetModels', 'locations', 'contracts',
+  // the hardware CSV imports a unit can point at (W21.7)
+  'hardwareImports',
   // the client space — a company is an organizations row with a parentId
   'proposals',
   // what a child company stores about the parent's catalog: only what it changed

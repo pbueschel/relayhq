@@ -137,8 +137,17 @@ const STORAGE_KEY = 'relayhq.demo.v1';
  * delete cleans the ids that pointed at it and contacts can move company (W17.10.12, .16), and
  * people lost `roleSource` / `roleMapped` / `roleGroup` and providers their role mapping
  * (W17.10.15). A v7 blob would keep the external picture addresses and the removed role fields,
- * so it is dropped and the new seed loads. */
-export const SCHEMA_VERSION = 8;
+ * so it is dropped and the new seed loads.
+ * 9 — W21.7 (2026-12-13): the `hardwareImports` collection arrived, and a unit an import wrote
+ * carries `source`, `importId` and `fieldSources`. Nothing older is wrong, only missing, so a v8
+ * blob is NOT dropped: `MIGRATE[8]` gives it the empty collection and it loads with its edits. */
+export const SCHEMA_VERSION = 9;
+
+/* How a blob saved at an older version is brought up to the next one, where
+ * that is purely additive. A version with no entry here is dropped as before. */
+const MIGRATE = {
+  8: (state) => ({ ...state, hardwareImports: Array.isArray(state?.hardwareImports) ? state.hardwareImports : [] }),
+};
 
 let persistTimer = null;
 let persistEnabled = true;
@@ -162,8 +171,11 @@ export function loadPersisted() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (!parsed || parsed.v !== SCHEMA_VERSION) return null;
-    return parsed.state;
+    if (!parsed || !parsed.state || typeof parsed.v !== 'number') return null;
+    let { v, state: saved } = parsed;
+    while (v < SCHEMA_VERSION && MIGRATE[v]) { saved = MIGRATE[v](saved); v += 1; }
+    if (v !== SCHEMA_VERSION) return null;
+    return saved;
   } catch {
     return null;
   }

@@ -25,6 +25,7 @@
 
 import { pendingFor } from './approvals.js';
 import { PERSON_FIELDS } from '../store/seed/identity.js';
+import { readTable } from './csv.js';
 
 /* ------------------------------------------------------------------ *
  * People
@@ -614,59 +615,20 @@ const COLUMN_ALIASES = {
   timezone: ['timezone', 'time zone', 'tz'],
 };
 
-/** Split delimited text into cells. Quoted cells may hold the delimiter, a newline and "" for a quote. */
-function splitRows(text, delimiter) {
-  const rows = [];
-  let row = [], cell = '', quoted = false;
-  const src = String(text || '').replace(/\r\n?/g, '\n');
-  for (let i = 0; i < src.length; i++) {
-    const ch = src[i];
-    if (quoted) {
-      if (ch === '"' && src[i + 1] === '"') { cell += '"'; i++; }
-      else if (ch === '"') quoted = false;
-      else cell += ch;
-    } else if (ch === '"' && cell === '') quoted = true;
-    else if (ch === delimiter) { row.push(cell); cell = ''; }
-    else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
-    else cell += ch;
-  }
-  row.push(cell);
-  rows.push(row);
-  return rows.map(r => r.map(c => c.trim()));
-}
-
 /**
  * Read pasted or uploaded rows. The first row names the columns. Commas, tabs
- * (what a spreadsheet puts on the clipboard) and semicolons all work.
+ * (what a spreadsheet puts on the clipboard) and semicolons all work. The
+ * reading itself is `readTable` in src/lib/csv.js, which the hardware import
+ * shares; what is people-specific is the headings and the two it requires.
  *
  * @returns {{columns:string[], unknown:string[], rows:{line:number, cells:object}[], error:string|null}}
  */
 export function parseCsv(text) {
-  const src = String(text || '');
-  if (!src.trim()) return { columns: [], unknown: [], rows: [], error: null };
-  const head = src.replace(/\r\n?/g, '\n').split('\n').find(l => l.trim()) || '';
-  const delimiter = head.includes('\t') ? '\t' : (head.split(';').length > head.split(',').length ? ';' : ',');
-  const table = splitRows(src, delimiter).filter(r => r.some(c => c !== ''));
-  if (!table.length) return { columns: [], unknown: [], rows: [], error: null };
-
-  /* "E-mail", "e_mail" and "e mail" are one heading. */
-  const heading = (h) => norm(h).replace(/[\s_-]+/g, ' ');
-  const header = table[0].map(heading);
-  const keys = header.map(h => Object.keys(COLUMN_ALIASES).find(k => COLUMN_ALIASES[k].some(alias => heading(alias) === h)) || null);
-  const columns = keys.filter(Boolean);
-  const unknown = table[0].filter((_, i) => !keys[i] && table[0][i] !== '');
-  if (!columns.includes('name') || !columns.includes('email')) {
-    return {
-      columns, unknown, rows: [],
-      error: 'The first row has to name the columns, and two of them must be name and email.',
-    };
-  }
-  const rows = table.slice(1).map((cells, i) => {
-    const out = {};
-    keys.forEach((k, c) => { if (k && out[k] === undefined) out[k] = cells[c] || ''; });
-    return { line: i + 2, cells: out };
+  return readTable(text, {
+    aliases: COLUMN_ALIASES,
+    required: ['name', 'email'],
+    requiredError: 'The first row has to name the columns, and two of them must be name and email.',
   });
-  return { columns, unknown, rows, error: null };
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
