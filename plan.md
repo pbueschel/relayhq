@@ -1444,6 +1444,18 @@ Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md`
   removing an asset on a ticket; raising a ticket from an asset card; fulfilment assigning a
   unit or a seat; the approval under Linked items; search by linked asset; a customer form that
   asks for a device (waits on round six).
+  **Built, gated and read by the lead 2026-12-13 00:20** (tested `d16b491`, wrap `b20ed68`): the
+  link is written inside `createTicket()` (`src/lib/rules.js`) through `src/lib/assetLinks.js`,
+  which also holds the one naming rule (`assetTitle`) and the reader behind "Work about this
+  record". Gate files in `scratchpad/assetlink/gates/`, all exit 0, no sleep or display-off:
+  smoke 3084, engines 452, build, render 49, width 19 + 2, card 27/0, click paths portal 95/95
+  (seven new), workspace 128/128, assets 136/136, service 153/153, search 275, portal-addresses
+  76, contrast 17/17, deletes 40, catalog-guards 38. The seven new paths failed 2 of 7 on their
+  first run (the paths were wrong: an encoded address, two click counts) — kept as
+  `try-w21-paths-1.txt`. The lead looked at `after-ticket-linked.png` and
+  `after-request-card.png`. **Not verified:** the other ten maps on this branch, dark theme,
+  the multi-company switch, any merge. The Adobe request links the machine named, not the
+  license (that is `R4`). Waits for his `F1`.
 - [ ] W21.6 — **Hardware is retired, not deleted; imported facts are locked** *(his `A3` and `A2`
   notes)* — **AC:** a unit that has ever been assigned, linked or ticketed cannot be deleted; it
   is retired with a date, a reason and who did it, leaves the everyday lists, and stays findable
