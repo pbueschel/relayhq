@@ -1571,3 +1571,22 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   counts exactly seven stamps for the pictured row and none for `status` or `assignmentType`.
 - **Next:** as in the entry above: merge `w21/hw-import`.
 - **Held/blocked:** none.
+
+## 2026-12-13 — integrate3, W21.7: `w21/hw-import` merged on `w21/integrate-import`, every gate green on the merge
+- **Changed:** `git merge --no-ff w21/hw-import` at `59edb8e` (tested code `6b4b216`) onto `main` at
+  `f14dc32`, giving merge `1138c9a` on `w21/integrate-import`. No other branch merged. No code conflict.
+  Both journals merged by union. A script (`scratchpad/integrate3/check-journals.js`) found every entry
+  from `main` and the branch exactly once and unchanged (worklog 41 of 41, decisions 42 of 42). It also found
+  six 12-11 entries in each journal sitting after 12-12 entries. That order is already on `main`, in the
+  same places, and was not caused by this merge, so nothing was reordered.
+- **Gates** on `1138c9a`, each alone in the foreground, full output, exit code and sha in
+  `scratchpad/integrate3/gates/`: smoke 0 (3113), engines 0 (482), build 0, render-check 0 (49 routes),
+  width-check 0 (19 routes, 2 pop-ups), card-check 0 (27 passed, 0 owed), nav-check 0 on all 14 maps,
+  1302 of 1302 replayable reached (1306 mapped; assets 141 of 141), no VOID (`nav-summary.txt`). Extras:
+  search 0 (275), portal-addresses 0 (76), contrast 0 (17/17), deletes 0 (40 kinds), catalog-guards 0 (38).
+  Assets, learning, portal and projects each passed the 10-minute shell limit and finished in the
+  background. Each was waited on through its exit file before the next Chrome command started.
+- **Not verified:** CI, and the live bundle (not pushed). `public/shots/` not regenerated.
+- **Tests changed:** none.
+- **Next:** the lead reads the gate files. If they are accepted, fast-forward `main` to this branch and push.
+- **Held/blocked:** push waits on the lead.
