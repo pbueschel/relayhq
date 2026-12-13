@@ -178,7 +178,7 @@ export function HardwareImportDialog({ onClose }) {
               The first row names the columns:{' '}
               <span className="font-mono">{HARDWARE_IMPORT_COLUMNS.map(c => c.key).join(', ')}</span>. Only{' '}
               <span className="font-mono">asset_tag</span> and <span className="font-mono">model</span> are required.
-              A model, a site and a person are matched by name, name and email to what is already here.
+              A model and a site are matched by name, and a person by email, to what is already here.
               This import only adds units: a tag or serial number that is already here is skipped, never overwritten.
             </p>
             <div className="flex items-center gap-2 flex-wrap">
