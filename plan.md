@@ -1417,13 +1417,28 @@ Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md`
   128/128. **Not verified on the fixed commit:** the other eleven maps (the integrator replays
   all fourteen on the merged tree). **Open, by design:** Business Rules and Automations appear
   twice in the Configuration menu and the people page is titled "Users" — that is W21.3.
-  **Now:** agent `integrator2` merges `w21/menus` and `w21/journey` (documents) on
-  `w21/integrate` and runs every gate; pushed after the lead reads the files.
+  **Merged and pushed 2026-12-13 02:02** (agent `integrator2`, `w21/integrate`, worktree
+  `~/Developer/relayhq-wt/integrate2`): `81ce46f` merges `w21/menus`, `414c861` merges
+  `w21/journey` (documents), `31bca87` puts the union-merged worklog entries in time order (no
+  entry lost: the lead compared the headers). On `31bca87`, 26 gate files read by the lead, all
+  exit 0: smoke 3081, engines 432, build, render 49, width 19 + 2, card 27/0, 1297 of 1297
+  click paths over 14 one-map runs (none VOID; display on and unlocked since 23:06), search 275,
+  portal-addresses 76, contrast 17/17, deletes 40, catalog-guards 38. Outside `docs/` and
+  `plan.md` the merged code is identical to `80f1c7e`. `f9a2f6e` merges `main`'s one plan
+  commit; smoke 3081, engines 432, build clean on it; `main` fast-forwarded and pushed
+  (`1762b25..f9a2f6e`, exit 0; files in `scratchpad/integrate2/gates/`). CI run 49084936235:
+  result written here when it finishes.
 - [ ] W21.3 — **`N2` asked again, with the screens** — **AC:** on its own branch from W21.2, the
   recommendation built (each entry under "Cards and fields" named for its cards, so Business
   Rules and Automations no longer appear twice; the people page titled "People"); one before and
   one after picture of the Configuration menu with the two duplicates marked, and one pair for
   the page title; goes on the next questions page. Not merged before his answer.
+  **In flight 2026-12-13 02:20:** agent `names` (`w21/names`, worktree
+  `~/Developer/relayhq-wt/names`, from `f9a2f6e`), three separately revertable commits: A the
+  entries under "Cards and fields" named for their cards, B the people page titled "People"
+  (identifiers and addresses unchanged), C area pages show only the last breadcrumb crumb (the
+  lead's recommendation for the tight "Confi… › My Workspace" at 1280 px that W21.2 left).
+  Pictures and `facts.json` in `scratchpad/names/shots/`; marker `scratchpad/names/done.txt`.
 - [ ] W21.4 — **Preview a portal's look before saving** *(his `U1` note)* — **AC:** on the portal
   card, a Preview control shows the portal's home page with the unsaved name, headline, picture
   and logo, in place, without saving; closing it returns to the card with the draft intact.
