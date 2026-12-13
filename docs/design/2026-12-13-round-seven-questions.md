@@ -158,7 +158,8 @@ email), purchase date, purchase price, warranty end, vendor, purchase-order numb
   spreadsheet would rewrite that history unseen.)
 - Nothing is created on the way. A model, a site or a person the file names must already exist;
   an unknown one is a problem on that row with the place to add it.
-- Retired and Lost are refused as statuses: the import brings in units in use or in stock.
+- Retired and Lost are refused as statuses. The import takes In Stock, Deployed, In Repair and
+  In Transit.
 
 **Recommendation.** Approve as built.
 
@@ -236,16 +237,19 @@ decides: each hardware model is marked as tracked singly or counted.
 ## Section 5 — Round five's small follow-ups, live since December 12
 
 These four are already on the demo. They are here because the builder made a call on each that
-you have not seen.
+you have not seen. The pictures were taken on December 12, before the left-side menus went live,
+so where a picture shows the sidebar or the tab strip, those are the old ones.
 
 ### S1 — A time entry edits on one line (your `E3`)
 
 **Before.** `r5-small/shots/E3-before.png`. **After.** `r5-small/shots/E3-after.png`;
 `r5-small/shots/E3-after-reason.png`.
 
-**The builder's call.** Chargeable is a switch at the right end of the line. The sentence that
-used to explain why an entry defaults to chargeable or not is now the switch's tooltip, so the
-line stays one line.
+**The builder's call.** Chargeable is a switch on the line, after the note and before Save entry
+and Cancel. The sentence that used to explain why an entry defaults to chargeable or not is now
+the switch's tooltip, and the agreement an entry falls under is named in the Time line. Editing
+someone else's entry adds a second line for the required reason (the second After picture);
+otherwise the edit is one line.
 
 **Recommendation.** Approve.
 
@@ -265,10 +269,14 @@ be ended) is the proper way to retire a company that has history.
 
 ### S3 — Departments: one made in RelayHQ beside the locked ones (your `L3`)
 
-**After.** `r5-small/shots/L3-after.png`, `r5-small/shots/L3-after-locked.png`.
+**After.** `r5-small/shots/L3-after.png` (the Departments list: Field Services is the one made
+in RelayHQ, the rest come from the directory, and every row looks the same),
+`r5-small/shots/L3-after-locked.png` (Delete pressed on Field Services, the one that can be
+deleted).
 
 **The builder's call.** A department the directory supplies looks the same as one made here until
-you press it; only then does it say it is locked and by what.
+you press Rename or Delete on it; only then is it refused, with the reason. No picture here shows
+that refusal.
 
 **Recommendation.** Change: a locked row should show a small lock before you press it, as a
 directory-owned field on a person already does. One line of work.
