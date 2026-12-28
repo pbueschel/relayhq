@@ -1031,3 +1031,12 @@ approved, `N2` to change.
   to the status and not to the screen.
 - **Decided:** coming to the working-time field selects the amount. It opens filled in at 30m, and
   typing 45m into it made `30m45m`, which cannot be logged; the replay caught it.
+
+## 2026-12-28 — Landing pictures taken off macOS, and what was put in their way (W22.2, integrator)
+
+- **Decided:** the pictures were taken with `TZ=America/Chicago`. In UTC the desk's dates move by a day
+  ("6 days ago" for "7 days ago"), and the committed pictures were taken in a US time zone.
+- **Decided:** `scripts/gen-shots.js` is unchanged. It resizes with macOS's `sips`; a scratch stand-in
+  of that name did the same resize. **Rejected:** loosening its 1100px check.
+- **Decided:** the pictures are committed although their font is not the Mac's: old controls on the
+  pitch page are the larger untruth. A retake on a Mac replaces them.

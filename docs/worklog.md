@@ -1689,3 +1689,24 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   knowledge card's owner: the ticket's assignee moved left, so no name there is near the edge.
 - **Next:** run the full `nav-check` on this branch, then merge. Regenerate the landing shots (W22.2).
 - **Held/blocked:** the landing page and its pictures still show the old controls.
+
+## 2026-12-28 — integrator, W22.2: soft controls merged, finished and gated
+- **Changed:** `w22/soft-controls` (`e838261`) merged by fast-forward into `claude/project-thread-7qce8c`.
+  `067c99a`: every quick-add field in Projects ("Add a subtask…", "Add a task…", "Add an item…",
+  "Add an option…") is a well; subtask rows are a card with the field under it; the assignee control
+  finds the person among everyone (a project owner who is not a member drew as "Unknown") and gives
+  the keyboard back to its trigger after a pick or Escape; arrow-down on a time of 15 minutes or less
+  no longer raises it; the Problem card's figures lost their box. `0d49596`: the 22 landing pictures.
+- **Gates:** on `067c99a`, all exit 0: smoke 3462, engines 482, contrast 29/29, build, render-check
+  49 routes, width-check 19 routes and 2 pop-ups, card-check 27, search 275, portal-addresses 76,
+  deletes 40 kinds, catalog-guards 38, and all 13 nav maps: 1,295 destinations, 1,291 reached, 0
+  failed, 4 marked not replayable by clicking. On `0d49596` (pictures only): smoke 3462, build,
+  render-check 49. Outputs in `/tmp/scratch/integrator/gates/`; before/after pictures in
+  `/tmp/scratch/integrator/compare/`.
+- **Not verified:** any browser but Chromium; macOS. The landing pictures were taken on Linux, where
+  the system font is Inter and not San Francisco: text is a little wider, and the desk picture's title
+  reads "My Workspa…". The build before this change does the same here, so it is the font.
+- **Tests changed:** smoke's GUARD 2b also fails a bare input with a placeholder whose box is no well.
+  No click path was changed.
+- **Next:** open the pull request. Retake the landing shots on a Mac (`CLAUDE.md`, Landing-page shots).
+- **Held/blocked:** none.
