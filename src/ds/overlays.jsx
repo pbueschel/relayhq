@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useState, useRef, useCallback, creat
 import { createPortal } from 'react-dom';
 import { useTheme, cx, useDismiss } from './ThemeContext.jsx';
 import { LAYOUT, DENSITY, ICON } from './tokens.js';
-import { IconTile, IconButton } from './primitives.jsx';
+import { Button, IconTile, IconButton } from './primitives.jsx';
 
 /* ==================================================================== *
  * Modal
@@ -149,7 +149,7 @@ export function Modal({
  * every destructive action in the app can earn the same friction.
  */
 export function ConfirmDelete({ open, name, kind = 'record', cascadeNote, onCancel, onConfirm }) {
-  const { t } = useTheme();
+  const { t, a } = useTheme();
   const [typed, setTyped] = React.useState('');
   useEffect(() => { if (open) setTyped(''); }, [open, name]);
   const armed = typed === name;
@@ -166,18 +166,10 @@ export function ConfirmDelete({ open, name, kind = 'record', cascadeNote, onCanc
         <>
           <span />
           <div className="flex gap-2">
-            <button onClick={onCancel}
-              className={cx('px-4 py-2 rounded-lg text-sm border', t.bgCard, t.borderLight, t.textSecondary, t.bgHover)}>
-              Cancel
-            </button>
-            <button
-              onClick={() => armed && onConfirm()}
-              disabled={!armed}
-              className={cx('px-4 py-2 rounded-lg text-sm font-medium text-white transition-colors',
-                armed ? 'bg-red-600 hover:bg-red-700' : 'bg-red-600/40 cursor-not-allowed')}
-            >
+            <Button variant="outline" onClick={onCancel}>Cancel</Button>
+            <Button variant="solid" accent="red" disabled={!armed} onClick={() => armed && onConfirm()}>
               Delete {kind}
-            </button>
+            </Button>
           </div>
         </>
       }
@@ -196,8 +188,8 @@ export function ConfirmDelete({ open, name, kind = 'record', cascadeNote, onCanc
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
             placeholder="Enter name to confirm"
-            className={cx('w-full rounded-lg px-3 py-2 text-sm outline-none border',
-              t.bgInput, t.borderLight, t.text, 'focus:border-red-500')}
+            className={cx('w-full rounded-[10px] px-3 py-2 text-sm outline-none border',
+              t.field, t.text, a('red').ring)}
           />
         </div>
       </div>
@@ -393,6 +385,53 @@ export function Popover({ open, onClose, anchorRef, label, align = 'left', width
   );
 }
 
+/**
+ * Tooltip — the name of an icon-only tool, with its shortcut. Wrap ONE control.
+ *
+ * Drawn on <body> and `fixed`, so a card's scrolling body never clips it: above
+ * the control, or below it where there is no room above. It shows on hover and on
+ * KEYBOARD focus, and goes on a press, a scroll or Escape. It says nothing to a
+ * screen reader — the control's own `aria-label` is its name.
+ */
+export function Tooltip({ text, children }) {
+  const { t } = useTheme();
+  const ref = useRef(null);
+  const [at, setAt] = useState(null);
+  const hide = useCallback(() => setAt(null), []);
+  const show = () => {
+    const r = ref.current?.getBoundingClientRect();
+    if (!r) return;
+    const above = r.top > 44;
+    setAt({ x: Math.round(r.left + r.width / 2), y: Math.round(above ? r.top - 8 : r.bottom + 8), above });
+  };
+  useEffect(() => {
+    if (!at) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') hide(); };
+    window.addEventListener('scroll', hide, true);
+    window.addEventListener('resize', hide);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('scroll', hide, true);
+      window.removeEventListener('resize', hide);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [at, hide]);
+  return (
+    <span ref={ref} className="inline-flex" onMouseEnter={show} onMouseLeave={hide} onMouseDown={hide}
+      onFocus={(e) => { if (e.target.matches(':focus-visible')) show(); }} onBlur={hide}>
+      {children}
+      {at && createPortal(
+        <span aria-hidden="true" data-relayhq-tooltip="" style={{ left: at.x, top: at.y }}
+          className={cx('fixed -translate-x-1/2 px-2.5 py-1 rounded-lg text-xs whitespace-nowrap pointer-events-none',
+            at.above && '-translate-y-full', LAYOUT.zPortal, t.raised, t.textSecondary)}>
+          {text}
+        </span>,
+        document.body,
+      )}
+    </span>
+  );
+}
+
 export function MenuItem({ icon: Icon, iconClass, label, hint, selected, onClick, accent = 'purple' }) {
   const { t, a } = useTheme();
   const c = a(accent);
@@ -438,7 +477,7 @@ export function MenuLabel({ children, action }) {
 
 /**
  * FilterPill — the trigger button used by the workspace filter toolbar.
- * Borders go accent when the filter is engaged, which is how v1 signalled
+ * Its icon takes the accent when the filter is engaged, which is how it says
  * "this filter is doing something" without adding a badge.
  */
 export function FilterPill({ icon: Icon, label, active, open, onClick, className }) {
@@ -448,7 +487,7 @@ export function FilterPill({ icon: Icon, label, active, open, onClick, className
     <button
       onClick={onClick}
       aria-expanded={!!open}
-      className={cx('soft-ctl flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-sm border transition-colors', t.text, className)}
+      className={cx('flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-sm border transition-colors', t.press, t.text, className)}
     >
       {Icon && <Icon size={ICON.base} className={active ? c.fg : t.textMuted} />}
       {label}
@@ -460,16 +499,17 @@ export function FilterPill({ icon: Icon, label, active, open, onClick, className
 /**
  * A value that is its own control (D24). The closed pill shows the CURRENT
  * value — in that value's own colour, with its own dot or icon — on the same
- * neutral outline as FilterPill, and a chevron says it opens. Its accessible
+ * raised surface as FilterPill, and a chevron says it opens. Its accessible
  * name and tooltip read "Status: Open — change". Use it wherever a card would
  * otherwise print a value as a chip AND offer a "Change …" button for it: the
  * value is shown once, and the value is the control.
  *
  * `filled` (D26) is for a STATUS or a PRIORITY: the pill takes the hue's soft
- * fill, on-soft text and soft border, so the value's colour reads at a glance.
- * Other values (a queue, an audience) stay on the neutral outline.
+ * fill and on-soft text, so the value's colour reads at a glance. Other values
+ * (a queue, an audience) stay on the raised surface. `mark` is the status's own
+ * glyph from the STATUS map (the dashed ring of In Progress); it replaces the dot.
  */
-export function ValuePill({ name, label, icon: Icon, dot, hue, filled, open, onClick, className }) {
+export function ValuePill({ name, label, icon: Icon, dot, mark: Mark, hue, filled, open, onClick, className }) {
   const { t, a } = useTheme();
   const c = hue ? a(hue) : null;
   const tip = `${name}: ${label} — change`;
@@ -483,26 +523,17 @@ export function ValuePill({ name, label, icon: Icon, dot, hue, filled, open, onC
       title={tip}
       className={cx('flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-sm font-medium border transition-colors',
         filled && c
-          ? cx(c.softStrong, 'border-transparent', c.fgOnSoft)
-          : cx('soft-ctl', c ? c.fg : t.text),
+          ? cx(c.softStrong, 'border-transparent hover:brightness-95', t.focus, c.fgOnSoft)
+          : cx(t.press, c ? c.fg : t.text),
         className)}
     >
-      {dot && c && label === 'In Progress' ? <ProgressRing />
+      {Mark && c ? <Mark size={ICON.base} className="flex-shrink-0" />
         : dot && c
         ? <span className={cx('w-1.5 h-1.5 rounded-full flex-shrink-0', c.dot)} />
         : Icon && <Icon size={ICON.base} className={cx('flex-shrink-0', c ? (filled ? c.fgOnSoft : c.fg) : t.textMuted)} />}
       <span className="truncate">{label}</span>
       <ChevronGlyph className={cx(t.textMuted, 'transition-transform', open && 'rotate-180')} />
     </button>
-  );
-}
-
-/** Work under way: a dashed ring, so the state reads by shape as well as colour. */
-function ProgressRing() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" className="flex-shrink-0">
-      <circle cx="7" cy="7" r="5.4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeDasharray="3.2 2.45" strokeLinecap="butt" />
-    </svg>
   );
 }
 

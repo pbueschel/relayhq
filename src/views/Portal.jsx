@@ -2678,8 +2678,7 @@ function PersonPicker({ requester, people, orgs, open, onOpen, onClose, onPick }
         {...trigger}
         aria-expanded={open}
         aria-label={`Reading as ${requester.name}. Change who is reading this portal.`}
-        className={cx('flex items-center gap-1.5 pl-2 pr-1.5 h-7 rounded-lg border text-xs min-w-0 max-w-[16rem] transition-colors',
-          t.bgCard, t.borderLight, t.bgHover)}
+        className={cx('flex items-center gap-1.5 pl-2 pr-1.5 h-7 rounded-lg border text-xs min-w-0 max-w-[16rem] transition-colors', t.press)}
       >
         <span className={cx('flex-shrink-0', t.textMuted)}>Reading as</span>
         <span className={cx('font-medium truncate', t.text)}>{requester.name}</span>
@@ -2720,8 +2719,7 @@ function BrandPicker({ forms, form, open, onOpen, onClose, onPick }) {
         {...trigger}
         aria-expanded={open}
         aria-label={`Portal: ${form.name}. Show a different portal.`}
-        className={cx('flex items-center gap-1.5 pl-2 pr-1.5 h-7 rounded-lg border text-xs min-w-0 max-w-[18rem] transition-colors',
-          t.bgCard, t.borderLight, t.bgHover)}
+        className={cx('flex items-center gap-1.5 pl-2 pr-1.5 h-7 rounded-lg border text-xs min-w-0 max-w-[18rem] transition-colors', t.press)}
       >
         <span className={cx('flex-shrink-0', t.textMuted)}>Portal</span>
         <span className={cx('font-medium truncate', t.text)}>{form.name}</span>
@@ -3369,8 +3367,8 @@ function LeafSectionHead({ eyebrow, title, hint }) {
  * ==================================================================== */
 
 const SEARCH_SIZE = {
-  lg: { box: 'rounded-2xl px-5 py-4 gap-3 shadow-xl', input: 'text-base sm:text-lg', icon: ICON.xl },
-  sm: { box: 'rounded-xl px-3.5 py-2 gap-2.5 shadow-sm', input: 'text-sm', icon: ICON.md },
+  lg: { box: 'rounded-2xl px-5 py-4 gap-3', input: 'text-base sm:text-lg', icon: ICON.xl },
+  sm: { box: 'rounded-xl px-3.5 py-2 gap-2.5', input: 'text-sm', icon: ICON.md },
 };
 
 function PortalSearch({ size = 'lg', value, onChange, results, placeholder, onAtom, onThing }) {
@@ -3387,9 +3385,8 @@ function PortalSearch({ size = 'lg', value, onChange, results, placeholder, onAt
 
   return (
     <div ref={wrap} className="relative">
-      <div className={cx('flex items-center border transition-colors', dims.box, t.bgInput,
-        live ? c.borderStrong : t.borderLight)}>
-        <Search size={dims.icon} className={cx('flex-shrink-0', live ? c.fg : t.textMuted)} />
+      <div className={cx('flex items-center border transition-colors', dims.box, t.field, c.ringWithin)}>
+        <Search size={dims.icon} className={cx('flex-shrink-0', live ? c.fg : t.textSecondary)} />
         <input
           type="text"
           value={value}
@@ -4580,7 +4577,7 @@ function IntakeField({ field, value, error, people, assets, requesterId, onChang
   if (field.type === 'file') {
     return (
       <Field label={field.label} hint={field.help} required={field.required} error={error}>
-        <div className={cx('rounded-lg border border-dashed px-3 py-3 flex items-center gap-2 text-xs', t.bgInput, t.borderLight, t.textMuted)}>
+        <div className={cx('rounded-lg border border-dashed px-3 py-3 flex items-center gap-2 text-xs', t.borderLight, t.textMuted)}>
           <Paperclip size={ICON.base} />
           Attachments are collected here.
         </div>
@@ -4592,7 +4589,7 @@ function IntakeField({ field, value, error, people, assets, requesterId, onChang
     const picked = Array.isArray(value) ? value : [];
     return (
       <Field label={field.label} hint={field.help} required={field.required} error={error}>
-        <div className={cx('rounded-lg border p-2 flex flex-wrap gap-1.5', t.bgInput, t.borderLight)}>
+        <div className={cx('rounded-[10px] p-2 flex flex-wrap gap-1.5', t.well)}>
           {(field.options || []).map(o => (
             <MultiOption
               key={o}
@@ -4670,7 +4667,7 @@ function MultiOption({ label, selected, onToggle }) {
       onClick={onToggle}
       aria-pressed={selected}
       className={cx('px-2.5 py-1 rounded-full text-xs font-medium border transition-colors',
-        selected ? cx(c.soft, c.fgOnSoft, c.borderStrong) : cx(t.bgCard, t.borderLight, t.textSecondary, t.bgHover))}
+        selected ? cx(c.soft, c.fgOnSoft, c.borderStrong, t.focus) : cx(t.press, t.textSecondary))}
     >
       {label}
     </button>
@@ -5805,8 +5802,8 @@ function CheckQuestion({ index, question, picked, marked, onPick }) {
             ? o.correct ? cx(good.soft, good.borderStrong, good.fgOnSoft)
               : on ? cx(bad.soft, bad.borderStrong, bad.fgOnSoft)
               : cx(t.bgCard, t.border, t.textMuted)
-            : on ? cx(chosen.soft, chosen.borderStrong, chosen.fgOnSoft)
-              : cx(t.portalCard, t.textSecondary);
+            : on ? cx(chosen.soft, chosen.borderStrong, chosen.fgOnSoft, t.focus)
+              : cx(t.press, t.textSecondary);
           return (
             <button
               key={o.id}

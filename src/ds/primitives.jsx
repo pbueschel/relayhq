@@ -8,8 +8,9 @@ import {
 /* ==================================================================== *
  * Button
  *
- * Four variants. `solid` is the commit action, `soft` the secondary action,
- * `outline` the cancel, `ghost` the icon action in a row. Accent defaults to
+ * `solid` is the commit action, `soft` the secondary action, `outline` the
+ * neutral one (Cancel, Edit) on the raised surface, `drop` the dashed target
+ * for a real file pick, `ghost` the icon action in a row. Accent defaults to
  * the surrounding entity so a Save button in a ticket modal is rose without
  * the caller thinking about it.
  * ==================================================================== */
@@ -45,12 +46,12 @@ export function Button({
   const gradClass = gradient || moduleGradient(moduleKey || 'catalog', 'bar');
 
   const look =
-    variant === 'grad' ? cx(gradClass, 'text-white soft-primary hover:brightness-105')
-    : variant === 'solid' ? cx(c.solid, c.solidHover, 'text-white soft-primary')
-    : variant === 'soft' ? cx(c.soft, c.softHover, c.fgOnSoft)
-    : variant === 'outline' ? cx('soft-ctl', t.text)
-    : variant === 'drop' ? cx('soft-drop', t.textSecondary, t.bgHover)
-    : /* ghost */ cx(t.bgHover, t.textSecondary);
+    variant === 'grad' ? cx(gradClass, 'text-white shadow-primary hover:brightness-110 focus-visible:outline-offset-2', t.focus)
+    : variant === 'solid' ? cx(c.solid, c.solidHover, 'text-white shadow-primary focus-visible:outline-offset-2', t.focus)
+    : variant === 'soft' ? cx(c.soft, c.softHover, c.fgOnSoft, t.focus)
+    : variant === 'outline' ? cx(t.press, t.text)
+    : variant === 'drop' ? cx(t.drop, t.textSecondary)
+    : /* ghost */ cx(t.bgHover, t.textSecondary, t.focus);
 
   return (
     <As
@@ -79,7 +80,7 @@ export function IconButton({ icon: Icon, accent, label, size = ICON.base, classN
       title={label}
       aria-label={label}
       className={cx('p-1.5 rounded-lg transition-colors flex-shrink-0',
-        c ? cx(c.softHover, c.fg) : cx(t.bgHover, t.textSecondary), className)}
+        t.focus, c ? cx(c.softHover, c.fg) : cx(t.bgHover, t.textSecondary), className)}
       {...rest}
     >
       <Icon size={size} />
@@ -191,11 +192,14 @@ export function StatusPill({ status, className, showDot = true, plain = false })
   const { a } = useTheme();
   const meta = statusMeta(status);
   const c = a(meta.hue);
+  const Mark = meta.mark;
   if (plain) return <DotLabel accent={meta.hue} className={className}>{meta.label}</DotLabel>;
   return (
     <span className={cx('inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium',
       c.soft, c.fgOnSoft, className)}>
-      {showDot && <span className={cx('w-1.5 h-1.5 rounded-full flex-shrink-0', c.dot)} />}
+      {showDot && (Mark
+        ? <Mark size={ICON.xs} className="flex-shrink-0" />
+        : <span className={cx('w-1.5 h-1.5 rounded-full flex-shrink-0', c.dot)} />)}
       {meta.label}
     </span>
   );
@@ -425,7 +429,7 @@ export function Stat({ label, value, accent = 'gray', icon: Icon, active, onClic
     <button
       onClick={onClick}
       className={cx('flex items-center gap-2 px-3 py-2 rounded-xl border transition-colors text-left',
-        active ? cx(c.softStrong, c.borderStrong) : 'soft-ctl')}
+        active ? cx(c.softStrong, c.borderStrong, t.focus) : t.press)}
     >
       {Icon && <Icon size={ICON.base} className={c.fg} />}
       <span className={cx('text-sm font-semibold tabular-nums', t.text)}>{value}</span>

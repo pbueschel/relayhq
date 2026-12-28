@@ -27,7 +27,7 @@ export function LensBar({ items = [], value, onChange, split, inline = false }) 
   // next to them. Inline mode sizes to content and shrinks by scrolling.
   if (inline) {
     return (
-      <div className={cx('soft-well inline-flex flex-nowrap p-[3px] rounded-xl min-w-0 overflow-x-auto')}>
+      <div className={cx(t.well, 'inline-flex flex-nowrap p-[3px] rounded-xl min-w-0 overflow-x-auto')}>
         {items.map(item => (
           <Lens key={item.value} item={item} active={value === item.value} onChange={onChange} inline />
         ))}
@@ -37,8 +37,7 @@ export function LensBar({ items = [], value, onChange, split, inline = false }) 
 
   return (
     <div className="lens-shell flex justify-center">
-      <div className={cx('lens-track inline-flex flex-wrap justify-center p-1.5 rounded-2xl border',
-        t.bgSubtle, t.borderLight)}>
+      <div className={cx('lens-track inline-flex flex-wrap justify-center p-1.5 rounded-2xl', t.well)}>
         {groups.map((g, gi) => (
           <div key={gi} className="lens-group flex">
             {g.map(item => <Lens key={item.value} item={item} active={value === item.value} onChange={onChange} />)}
@@ -60,13 +59,13 @@ function Lens({ item, active, onChange, inline = false }) {
       title={item.label}
       className={cx('flex items-center gap-1.5 rounded-lg font-medium transition-colors whitespace-nowrap flex-shrink-0',
         inline ? 'px-2.5 py-1 text-xs' : 'lens-pill py-1.5 text-sm',
-        active ? cx('soft-ctl', t.text) : cx(t.textSecondary, t.bgHover))}
+        active ? cx(t.raised, t.focus, t.text) : cx(t.textSecondary, t.segment))}
     >
       {Icon && <Icon size={ICON.base} className={active ? c.fg : t.textMuted} />}
       <span>{item.label}</span>
       {item.count != null && (
         <span className={cx('text-[10px] tabular-nums px-1.5 py-0.5 rounded-full',
-          active ? cx(c.soft, c.fgOnSoft) : t.textMuted)}>
+          active ? cx(c.soft, c.fgOnSoft) : t.textSecondary)}>
           {item.count}
         </span>
       )}
@@ -98,7 +97,7 @@ export function SubTabs({ items = [], value, onChange, inline = false, className
    */
   if (inline) {
     return (
-      <div className={cx('inline-flex flex-nowrap items-center gap-0.5 p-0.5 rounded-[10px] soft-well h-[30px] min-w-0 overflow-x-auto', className)}>
+      <div className={cx('inline-flex flex-nowrap items-center gap-0.5 p-0.5 rounded-[10px] h-[30px] min-w-0 overflow-x-auto', t.well, className)}>
         {items.map(item => {
           const active = value === item.value;
           const c = a(item.accent || 'purple');
@@ -110,7 +109,7 @@ export function SubTabs({ items = [], value, onChange, inline = false, className
               aria-pressed={active}
               title={item.label}
               className={cx('px-2.5 h-[24px] rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap flex-shrink-0',
-                active ? cx('soft-ctl', t.text) : cx(t.textSecondary, t.bgHover))}
+                active ? cx(t.raised, t.focus, t.text) : cx(t.textSecondary, t.segment))}
             >
               {Icon && <Icon size={ICON.sm} className={active ? c.fg : t.textMuted} />}
               {item.label}
@@ -125,7 +124,7 @@ export function SubTabs({ items = [], value, onChange, inline = false, className
   }
 
   return (
-    <div className={cx('inline-flex gap-1 p-1 rounded-lg', t.bgSubtle, className)}>
+    <div className={cx('inline-flex gap-1 p-1 rounded-xl', t.well, className)}>
       {items.map(item => {
         const active = value === item.value;
         const c = a(item.accent || 'purple');
@@ -134,8 +133,8 @@ export function SubTabs({ items = [], value, onChange, inline = false, className
           <button
             key={item.value}
             onClick={() => onChange(item.value)}
-            className={cx('px-3 py-1.5 rounded-md text-sm font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap',
-              active ? cx('soft-ctl', t.text) : cx(t.textSecondary, t.bgHover))}
+            className={cx('px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap',
+              active ? cx(t.raised, t.focus, t.text) : cx(t.textSecondary, t.segment))}
           >
             {Icon && <Icon size={ICON.base} className={active ? c.fg : t.textMuted} />}
             {item.label}
@@ -163,14 +162,13 @@ export function ViewSwitcher({ items = [], value, onChange, inline = false, clas
    * The underline treatment below is meaningful as a standalone bar under a
    * title, but it cannot live in a band flattened to one control height: a
    * horizontal rule ends up floating through the middle of the row. So at
-   * header scale the distinction from SubTabs is carried differently —
-   * ViewSwitcher is an OUTLINED segmented control, SubTabs is a FILLED inset
-   * one. Same semantic split (how the data is drawn vs which data you are on),
-   * expressed in a way that fits a 30px band.
+   * header scale it is the same segmented well as SubTabs (W22.1): the outlined
+   * version that used to tell them apart is the recipe soft controls retired.
+   * Where it sits says which it is — in the filter row, beside the list it draws.
    */
   if (inline) {
     return (
-      <div className={cx('inline-flex items-center gap-0.5 p-0.5 rounded-[10px] soft-well h-[30px]', className)}>
+      <div className={cx('inline-flex items-center gap-0.5 p-0.5 rounded-[10px] h-[30px]', t.well, className)}>
         {items.map(item => {
           const active = value === item.value;
           const Icon = item.icon;
@@ -181,7 +179,7 @@ export function ViewSwitcher({ items = [], value, onChange, inline = false, clas
               aria-pressed={active}
               title={item.label}
               className={cx('flex items-center gap-1.5 px-2 h-[24px] rounded-md text-xs font-medium transition-colors whitespace-nowrap',
-                active ? cx('soft-ctl', t.text) : cx(t.textSecondary, t.bgHover))}
+                active ? cx(t.raised, t.focus, t.text) : cx(t.textSecondary, t.segment))}
             >
               {Icon && <Icon size={ICON.sm} className={active ? c.fg : t.textMuted} />}
               {item.label}

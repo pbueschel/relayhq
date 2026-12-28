@@ -2220,7 +2220,7 @@ function Canvas({
                 icon={Trash2}
                 label="Delete connection"
                 accent="red"
-                className={cx('shadow-lg border', t.floatBg, t.floatBorder)}
+                className={cx('border', t.raised)}
                 onClick={(e) => { e.stopPropagation(); onDeleteConnection(c.id); }}
               />
             </div>
@@ -2234,8 +2234,8 @@ function Canvas({
             onClick={(e) => { e.stopPropagation(); onAddFromPort(node.id, port.id, point); }}
             title={`Add node after ${node.name}`}
             aria-label={`Add node after ${node.name}${port.label ? ` (${port.label})` : ''}`}
-            className={cx('absolute z-10 w-5 h-5 rounded-md border flex items-center justify-center shadow-sm',
-              t.floatBg, t.floatBorder, t.textSecondary, FOCUS)}
+            className={cx('absolute z-10 w-5 h-5 rounded-md border flex items-center justify-center',
+              t.press, t.textSecondary)}
             style={{ left: point.x + 26, top: point.y - 10 }}
           >
             <Plus size={ICON.sm} />
@@ -2261,7 +2261,7 @@ function Canvas({
       </div>
 
       {/* zoom cluster — bottom left, n8n's position */}
-      <div className={cx('absolute bottom-3 left-3 flex items-center gap-1 p-1 rounded-xl border shadow-sm', t.floatBg, t.floatBorder)}>
+      <div className={cx('absolute bottom-3 left-3 flex items-center gap-1 p-1 rounded-xl border', t.raised)}>
         <IconButton icon={Maximize2} label="Zoom to fit" onClick={fit} />
         <IconButton icon={ZoomIn} label="Zoom in" onClick={() => zoomBy(1.2)} />
         <IconButton icon={ZoomOut} label="Zoom out" onClick={() => zoomBy(1 / 1.2)} />
@@ -2283,7 +2283,7 @@ function Canvas({
           <div
             role="status"
             aria-live="polite"
-            className={cx('pointer-events-auto flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-xl border shadow-lg max-w-full', t.floatBg, t.floatBorder)}
+            className={cx('pointer-events-auto flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-xl border max-w-full', t.raised)}
           >
             <span className={cx('text-xs truncate', t.textSecondary)}>
               Deleted <strong className={t.text}>{undo.node.name || 'a node'}</strong>
@@ -2367,7 +2367,7 @@ function FlowNode({
           the settings pane, in words. */}
       <div className={cx('absolute -top-8 right-0 flex items-center gap-0.5 group-hover:opacity-100 focus-within:opacity-100 transition-opacity z-20',
         selected ? 'opacity-100' : 'opacity-0')}>
-        <div className={cx('flex items-center gap-0.5 p-0.5 rounded-lg border shadow-sm', t.floatBg, t.floatBorder)}>
+        <div className={cx('flex items-center gap-0.5 p-0.5 rounded-[10px] border', t.raised)}>
           <IconButton icon={Play} label="Run from here" size={ICON.sm} accent="sky"
             onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onRunFrom(); }} />
           <IconButton icon={Power} label={node.disabled ? 'Enable node' : 'Disable node'} size={ICON.sm}
@@ -2548,8 +2548,7 @@ function PaletteItem({ item, onPick }) {
   return (
     <button
       onClick={onPick}
-      className={cx('w-full flex items-start gap-2.5 p-2 rounded-lg border text-left transition-colors',
-        t.bgCard, t.borderLight, t.bgHover)}
+      className={cx('w-full flex items-start gap-2.5 p-2 rounded-[10px] border text-left transition-colors', t.press)}
     >
       <IconTile icon={Glyph} accent={item.hue} size="sm" />
       <span className="min-w-0 flex-1">
@@ -2715,7 +2714,7 @@ function ConfigField({ spec, value, lookup, onChange }) {
     const selected = Array.isArray(value) ? value : EMPTY;
     return (
       <Field label={spec.label} hint={spec.hint}>
-        <div className={cx('rounded-lg border p-2 space-y-1', t.bgInput, t.borderLight)}>
+        <div className={cx('rounded-[10px] p-2 space-y-1', t.well)}>
           {(spec.options || []).map(o => (
             <Checkbox
               key={o}
@@ -2841,7 +2840,7 @@ function TagsEditor({ label, values, onChange }) {
   const [draft, setDraft] = useState('');
   return (
     <Field label={label} hint="Enter adds a label.">
-      <div className={cx('rounded-lg border p-2 space-y-2', t.bgInput, t.borderLight)}>
+      <div className={"space-y-2"}>
         <div className="flex flex-wrap gap-1">
           {values.map(v => (
             <Chip key={v} accent="purple" onRemove={() => onChange(values.filter(x => x !== v))}>{v}</Chip>
@@ -2955,13 +2954,13 @@ function ConditionGroupEditor({ group, path, depth, onUpdate, onRemove, onAppend
   return (
     <div className={cx('rounded-lg border', depth === 0 ? cx(t.bgCard, t.borderLight) : cx(c.soft, c.border))}>
       <div className="flex items-center justify-between gap-1.5 px-2 py-1.5">
-        <div className={cx('inline-flex gap-0.5 p-0.5 rounded-md', t.bgSubtle)}>
+        <div className={cx('inline-flex gap-0.5 p-0.5 rounded-lg', t.well)}>
           {['all', 'any'].map(m => (
             <button
               key={m}
               onClick={() => onUpdate(path, (g) => ({ ...g, match: m }))}
-              className={cx('px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider',
-                mode === m ? cx(t.bgCard, c.fg, 'shadow-sm') : t.textMuted)}
+              className={cx('px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider',
+                t.focus, mode === m ? cx(t.raised, c.fg) : cx(t.textSecondary, t.segment))}
             >
               {m}
             </button>

@@ -148,10 +148,19 @@ export function ModuleHeader({
 export function ScopedSearch({ value, onChange, scope, width = 'w-[190px]', accent = 'purple' }) {
   const { t, a } = useTheme();
   const c = a(accent);
+  const inputRef = useRef(null);
+  /* The magnifier sits in a raised circle, so it is pressed. Anywhere on the
+   * box that is not the field or the clear button puts the caret in the field. */
+  const toField = (e) => {
+    if (e.target.closest('input, button')) return;
+    e.preventDefault();
+    if (inputRef.current) inputRef.current.focus();
+  };
   return (
-    <div className={cx('soft-well flex items-center gap-2 pl-3 pr-1 border transition-colors flex-shrink-0',
-      CONTROL_H, CONTROL_R, width)}>
+    <div onMouseDown={toField} className={cx('flex items-center gap-2 pl-3 pr-1 border transition-colors flex-shrink-0 cursor-text',
+      t.field, c.ringWithin, CONTROL_H, CONTROL_R, width)}>
       <input
+        ref={inputRef}
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -160,12 +169,14 @@ export function ScopedSearch({ value, onChange, scope, width = 'w-[190px]', acce
         className={cx('flex-1 min-w-0 bg-transparent outline-none text-xs', t.text)}
       />
       {value && (
-        <button onClick={() => onChange('')} aria-label="Clear search"
-          className={cx('flex-shrink-0', t.textMuted)}>
+        <button onClick={() => { onChange(''); inputRef.current?.focus(); }} aria-label="Clear search" title="Clear search"
+          className={cx('flex-shrink-0 w-5 h-5 -mr-1 rounded-md flex items-center justify-center', t.textSecondary, t.segment)}>
           <X size={ICON.sm} />
         </button>
       )}
-      <span className={cx('soft-ctl w-[22px] h-[22px] rounded-full flex items-center justify-center flex-shrink-0', value ? c.fg : t.textMuted)}><Search size={12} /></span>
+      <span aria-hidden="true" className={cx('w-[22px] h-[22px] rounded-full flex items-center justify-center flex-shrink-0', t.raised, value ? c.fg : t.textMuted)}>
+        <Search size={12} />
+      </span>
     </div>
   );
 }
@@ -205,7 +216,10 @@ export function FilterBar({
         * off the end of the row, which meant a list could be filtered with no
         * visible way to unfilter it — the same class of fault as a filter whose
         * control is hidden. The way out of a state has to stay on screen. */}
-      <div className="flex items-center gap-2 min-w-0 flex-1 overflow-x-auto h-full pl-1 -ml-1">
+      {/* `h-full` and the side padding give the raised controls' shadows and the focus
+        * outline room inside this clipping box; the negative margin puts the first
+        * control back on the header's own left edge. */}
+      <div className="flex items-center gap-2 min-w-0 flex-1 overflow-x-auto h-full px-1.5 -mx-1.5">
         {search}
         {filters.map(f => (
           <MultiSelectFilter
@@ -219,7 +233,7 @@ export function FilterBar({
         {children}
       </div>
       {activeCount > 0 && (
-        <button onClick={onClearAll} className={cx('text-xs font-medium flex-shrink-0', c.fg)}>
+        <button onClick={onClearAll} className={cx('text-xs font-medium flex-shrink-0 h-6 px-1 rounded-md', t.focus, c.fg)}>
           Clear all
         </button>
       )}
@@ -235,8 +249,11 @@ export function FilterBar({
  *
  * Two further rules it enforces:
  *   - options carry COUNTS, so you can see what a choice costs before making it
- *   - a set filter shows its VALUES ("Queue · Customer Support +1"), never a
- *     bare category name. Same rule the chips follow.
+ *   - a set filter shows its VALUES ("Queue · Customer Support, IT"), never a
+ *     bare category name. Same rule and same shape as ChipGroup: two names, then
+ *     "+N", with every name in the tooltip.
+ *   - a set filter clears in one press. The clear button replaces the chevron;
+ *     the name part still opens the menu.
  *
  * The panel is `fixed`, not `absolute`. Its row scrolls horizontally, and an
  * `overflow-x: auto` box clips its children in BOTH axes — an absolute panel
@@ -281,12 +298,16 @@ export function MultiSelectFilter({ filter, selected = [], onChange, accent = 'p
   }, [open, place]);
 
   const options = filter.options || [];
-  const chosen = options.filter(o => selected.includes(o.value));
-  const on = chosen.length > 0;
+  const on = selected.length > 0;
+  /* Every selected value has a name, in the menu's order. One whose option has since gone
+   * (its queue deleted, its last record closed) still narrows the list, so it is still said. */
+  const known = options.filter(o => selected.includes(o.value)).map(o => String(o.label));
+  const names = selected.length > known.length ? [...known, 'No longer listed'] : known;
+  const shownNames = names.slice(0, 2).join(', ');
+  const allNames = names.join(', ');
 
-  const label = !on
-    ? filter.label
-    : `${filter.label} · ${chosen[0].label}${chosen.length > 1 ? ` +${chosen.length - 1}` : ''}`;
+  /** Clearing takes the clear button off the screen, so focus goes back to the filter. */
+  const clear = () => { onChange([]); if (btnRef.current) btnRef.current.focus(); };
 
   const toggle = (v) => {
     onChange(selected.includes(v) ? selected.filter(x => x !== v) : [...selected, v]);
@@ -294,24 +315,37 @@ export function MultiSelectFilter({ filter, selected = [], onChange, accent = 'p
 
   return (
     <div className="relative flex-shrink-0" ref={ref}>
-      <span className={cx('soft-ctl flex items-center', CONTROL_H, CONTROL_R)}>
+      <span className={cx('flex items-center', t.raised, CONTROL_H, CONTROL_R)}>
         <button
           ref={btnRef}
           onClick={() => setOpen(o => !o)}
           aria-expanded={open}
-          className={cx('flex items-center gap-1.5 px-2.5 h-full transition-colors max-w-[15rem]', t.textSecondary)}
+          aria-haspopup="true"
+          title={on ? `${filter.label}: ${allNames}` : undefined}
+          className={cx('flex items-center gap-1.5 h-full border border-transparent transition-colors max-w-[18rem]',
+            on ? 'pl-2.5 pr-2 rounded-l-[10px]' : cx('px-2.5', CONTROL_R), t.bgHover, t.focus, t.textSecondary)}
         >
           {filter.icon && <filter.icon size={ICON.base} className={cx('flex-shrink-0', on ? c.fg : t.textMuted)} />}
-          {on
-            ? <span className="text-xs truncate">{filter.label} · <span className={cx('font-semibold', c.fg)}>{label.slice(filter.label.length + 3)}</span></span>
-            : <span className="text-xs truncate">{label}</span>}
-          {!on && <ChevronDown size={ICON.sm} className={cx('flex-shrink-0', t.textMuted, open && 'rotate-180')} />}
+          {on ? (
+            <>
+              <span className="text-xs truncate">{filter.label} · <span className={cx('font-semibold', c.fg)}>{shownNames}</span></span>
+              {names.length > 2 && <span className={cx('text-xs font-semibold flex-shrink-0', c.fg)}>+{names.length - 2}</span>}
+            </>
+          ) : (
+            <>
+              <span className="text-xs truncate">{filter.label}</span>
+              <ChevronDown size={ICON.sm} aria-hidden="true" className={cx('flex-shrink-0', t.textMuted, open && 'rotate-180')} />
+            </>
+          )}
         </button>
         {on && (
-          <button onClick={() => onChange([])} aria-label={`Clear ${filter.label}`} title={`Clear ${filter.label}`}
-            className={cx('h-4 pl-1.5 pr-2 border-l flex items-center', t.borderLight, t.textMuted)}>
-            <X size={ICON.base} />
-          </button>
+          <>
+            <span aria-hidden="true" className={cx('w-px h-4 flex-shrink-0', t.rule)} />
+            <button onClick={clear} aria-label={`Clear ${filter.label} filter`} title={`Clear ${filter.label} filter`}
+              className={cx('h-full w-7 rounded-r-[10px] flex items-center justify-center flex-shrink-0', t.bgHover, t.focus, t.textMuted)}>
+              <X size={ICON.base} aria-hidden="true" />
+            </button>
+          </>
         )}
       </span>
 
@@ -325,7 +359,7 @@ export function MultiSelectFilter({ filter, selected = [], onChange, accent = 'p
               {filter.label}
             </span>
             {on && (
-              <button onClick={() => onChange([])} className={cx('text-[11px] font-medium', c.fg)}>Clear</button>
+              <button onClick={clear} className={cx('text-[11px] font-medium rounded', t.focus, c.fg)}>Clear</button>
             )}
           </div>
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, Lock, Minus, Pencil, PencilLine, Plus, ShieldAlert, Trash2, TriangleAlert, User, X } from 'lucide-react';
+import { ArrowRight, Check, Lock, Minus, Pencil, PencilLine, Plus, ShieldAlert, Trash2, TriangleAlert, X } from 'lucide-react';
 import {
   useTheme, cx, ICON,
   Button, IconButton, Chip, GroupLabel, Divider, ListRow, Input, SearchInput, TileGroup,
@@ -123,7 +123,8 @@ export function Blocked({ label, blockers }) {
  * menu IN the card. D25: THE VALUE IS THE CONTROL — with `valueName` the
  * closed pill shows the current value in its own colour (ValuePill, "Status:
  * Open — change") and the card prints no separate chip for it. `pillLabel`
- * remains for a pill that names an action, such as Reassign.
+ * remains for a pill that names an action. Who a record is with is not one of
+ * these: that is `AssigneeControl` (src/components/).
  * ------------------------------------------------------------------ */
 
 export function TilePicker({ label, pillLabel, icon, value, options, onChange, columns = 3, accent = 'purple', width = 'w-80', align = 'left', valueName, emptyLabel }) {
@@ -132,7 +133,7 @@ export function TilePicker({ label, pillLabel, icon, value, options, onChange, c
   return (
     <div className="relative">
       {valueName && current
-        ? <ValuePill name={valueName} label={current.label} icon={current.icon || icon} dot={current.dot}
+        ? <ValuePill name={valueName} label={current.label} icon={current.icon || icon} dot={current.dot} mark={current.mark}
             hue={current.pillHue} filled={current.fill} open={open} onClick={() => setOpen(o => !o)} />
         : <FilterPill icon={icon} label={pillLabel || (valueName ? emptyLabel || label : current?.label || label)}
             active={!pillLabel && !valueName && !!current} open={open} onClick={() => setOpen(o => !o)} />}
@@ -144,27 +145,6 @@ export function TilePicker({ label, pillLabel, icon, value, options, onChange, c
           <TileGroup value={value} onChange={(v) => { onChange(v); setOpen(false); }}
             options={options} columns={columns} accent={accent} />
         </div>
-      </Menu>
-    </div>
-  );
-}
-
-export function PeoplePicker({ label, pillLabel, people, value, onChange, noneLabel = 'Unassigned', noneHint }) {
-  const [open, setOpen] = useState(false);
-  const current = people.find(p => p.id === value);
-  return (
-    <div className="relative">
-      <FilterPill icon={User} label={pillLabel || current?.name || noneLabel} active={!pillLabel && !!current} open={open}
-        onClick={() => setOpen(o => !o)} />
-      {/* The directory is longer than the card is tall, so the list scrolls
-          inside the menu rather than stretching the card under it. */}
-      <Menu open={open} onClose={() => setOpen(false)} width="w-64" className="max-h-72 overflow-y-auto">
-        <MenuLabel>{label}</MenuLabel>
-        <MenuItem label={noneLabel} hint={noneHint} selected={!value} onClick={() => { onChange(null); setOpen(false); }} />
-        {people.map(p => (
-          <MenuItem key={p.id} label={p.name} hint={joinDots([p.title, p.department])} selected={value === p.id}
-            onClick={() => { onChange(p.id); setOpen(false); }} />
-        ))}
       </Menu>
     </div>
   );
@@ -566,9 +546,9 @@ export function ValueField({ label, value, items, onPick, accent, required, hint
 /** A count with a button either side. No typing, no native control. (From Assets.jsx, W17.10.16.) */
 export function Stepper({ value, onChange, min = 1, fewer, more }) {
   const { t } = useTheme();
-  const btn = cx('p-1.5 rounded-md transition-colors', t.bgHover, t.textSecondary);
+  const btn = cx('p-1.5 rounded-md transition-colors', t.bgHover, t.focus, t.textSecondary);
   return (
-    <span className={cx('inline-flex items-center rounded-lg border flex-shrink-0', t.bgInput, t.borderLight)}>
+    <span className={cx('inline-flex items-center rounded-[10px] border flex-shrink-0', t.raised)}>
       <button aria-label={fewer} title={fewer} disabled={value <= min}
         className={cx(btn, value <= min && 'opacity-40 cursor-not-allowed')}
         onClick={() => value > min && onChange(value - 1)}>
@@ -670,8 +650,8 @@ export function LabelEditor({ items = [], offered = [], onChange, accent = 'gray
       <span className="relative" ref={pop.ref}>
         <button type="button" onClick={pop.toggle} aria-expanded={pop.open} aria-haspopup="menu" aria-label={`Add a ${noun}`}
           title={`Add a ${noun}`}
-          className={cx('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border border-dashed transition-colors',
-            t.borderLight, t.textSecondary, t.bgHover)}>
+          className={cx('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border transition-colors',
+            t.press, t.textSecondary)}>
           <Plus size={ICON.xs} className="flex-shrink-0" />
           {items.length ? null : `Add ${noun}`}
         </button>

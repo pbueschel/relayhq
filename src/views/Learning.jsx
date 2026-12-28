@@ -2040,15 +2040,12 @@ function ModuleSection({
         )}
         {editing && pickerFor !== module.id && (
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => memory.set({ pickerFor: module.id })}
-              className={cx('flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-dashed text-xs',
-                t.borderLight, t.textMuted, t.bgHover)}
-            >
-              <Plus size={ICON.sm} /> Add lesson from knowledge
-            </button>
+            <Button variant="outline" size="xs" icon={Plus} className="flex-1 py-1.5"
+              onClick={() => memory.set({ pickerFor: module.id })}>
+              Add lesson from knowledge
+            </Button>
             {!module.quiz && (
-              <button
+              <Button variant="outline" size="xs" icon={ListChecks} className="flex-1 py-1.5"
                 onClick={() => {
                   const quizId = uid('quiz');
                   setModuleQuiz(course, module.id, {
@@ -2056,11 +2053,9 @@ function ModuleSection({
                   });
                   memory.set({ quizId, questionFor: `new:${quizId}` });
                 }}
-                className={cx('flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-dashed text-xs',
-                  t.borderLight, t.textMuted, t.bgHover)}
               >
-                <ListChecks size={ICON.sm} /> Add a module quiz
-              </button>
+                Add a module quiz
+              </Button>
             )}
           </div>
         )}
@@ -2558,7 +2553,7 @@ function QuizRunner({ course, quiz, enrollment, step, lock, credited }) {
                         : [o.id],
                     }))}
                     className={cx('w-full flex items-center gap-2 px-3 py-2 rounded-lg border text-left text-sm transition-colors',
-                      good || bad || chosen ? cx(tone.soft, tone.borderStrong) : cx(t.bgCard, t.borderLight, t.bgHover))}
+                      good || bad || chosen ? cx(tone.soft, tone.borderStrong, t.focus) : t.press)}
                   >
                     <span className={cx('w-4 h-4 rounded-full border flex items-center justify-center flex-shrink-0',
                       chosen || good ? cx(tone.solid, 'border-transparent') : t.borderLight)}>
@@ -3255,7 +3250,7 @@ function CoverageBlock({ curriculum, courses, editing, onOpenCourse }) {
                                 aria-label={`${cmp.label || 'This competency'} — covered by ${c.title}`}
                                 onClick={() => toggle(cmp, c)}
                                 className={cx('inline-flex items-center justify-center w-6 h-6 rounded-full border transition-colors',
-                                  hit ? cx(ok.softStrong, ok.borderStrong) : cx(t.bgInput, t.borderLight, t.bgHover))}
+                                  hit ? cx(ok.softStrong, ok.borderStrong, t.focus) : t.press)}
                               >
                                 {hit && <Check size={ICON.sm} className={ok.fg} />}
                               </button>

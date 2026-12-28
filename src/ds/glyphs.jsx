@@ -46,3 +46,12 @@ export function BangGlyph({ size = 24, className, ...rest }) {
     </svg>
   );
 }
+
+/** UNDER WAY — a dashed ring, the mark for a status that means work is happening now. */
+export function UnderWayGlyph({ size = 24, className, ...rest }) {
+  return (
+    <svg {...base(size)} strokeWidth={3} strokeLinecap="butt" className={className} {...rest}>
+      <circle cx="12" cy="12" r="9.25" strokeDasharray="5.5 4.19" />
+    </svg>
+  );
+}

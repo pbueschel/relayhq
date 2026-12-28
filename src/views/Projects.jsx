@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { LabelEditor } from '@/service/recordCard.jsx';
 import {
-  useTheme, useDismiss, cx, ICON, DENSITY, ENTITIES, PRIORITY, priorityMeta, CONTROL_H,
+  useTheme, useDismiss, cx, ICON, DENSITY, ENTITIES, PRIORITY, priorityMeta, statusMeta, CONTROL_H, CONTROL_R,
   Button, IconButton, IconTile, Chip, ChipGroup, PriorityFlag,
   Avatar, EmptyState, Card, GroupLabel, Banner, Divider,
   Monogram,
@@ -26,6 +26,7 @@ import { deleteRecord, deleteImpact, usedInLine } from '@/lib/deleteRecord.js';
 import { useRoute, navigate, openCard } from '@/lib/router.js';
 import { useMultiCompany } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
+import { AssigneeControl } from '@/components/AssigneeControl.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
 import { PERSONAL_STATUSES } from '@/store/seed/work.js';
 import { canSee, seesRows, RUNG, TYPE_LABEL } from '@/lib/grants.js';
@@ -1843,8 +1844,8 @@ function HeaderMenuButton({ icon: Icon, label, active, open, onClick, accent = H
     <button
       onClick={onClick}
       aria-expanded={open}
-      className={cx('flex items-center gap-1.5 px-2.5 rounded-lg border transition-colors max-w-[14rem]',
-        CONTROL_H, t.bgInput, active ? cx(c.borderStrong, t.text) : cx(t.borderLight, t.textSecondary))}
+      className={cx('flex items-center gap-1.5 px-2.5 border transition-colors max-w-[14rem]',
+        CONTROL_H, CONTROL_R, t.press, active ? t.text : t.textSecondary)}
     >
       {Icon && <Icon size={ICON.base} className={cx('flex-shrink-0', active ? c.fg : t.textMuted)} />}
       <span className="text-xs truncate">{label}</span>
@@ -1860,8 +1861,8 @@ function HeaderButton({ icon: Icon, accent = HUE_PROJECT, onClick, children }) {
   return (
     <button
       onClick={onClick}
-      className={cx('flex items-center gap-1.5 px-2.5 rounded-lg border transition-colors whitespace-nowrap',
-        CONTROL_H, t.bgInput, t.borderLight, t.text, t.bgHover)}
+      className={cx('flex items-center gap-1.5 px-2.5 border transition-colors whitespace-nowrap',
+        CONTROL_H, CONTROL_R, t.press, t.text)}
     >
       {Icon && <Icon size={ICON.base} className={cx('flex-shrink-0', c.fg)} />}
       <span className="text-xs font-medium">{children}</span>
@@ -2799,7 +2800,7 @@ function InlineLink({ accent = HUE_PROJECT, onClick, children }) {
  * ValuePill — the current value in its own colour, "Status: In progress —
  * change" — and the card prints no separate chip for it. `pillLabel` (which
  * used to name the action because the value sat on the row above) remains for
- * a pill that names an action, such as Reassign.
+ * a pill that names an action.
  */
 function TilePicker({ label, pillLabel, icon, value, options, onChange, columns = 3, accent = HUE_PROJECT, width = 288, valueName }) {
   const pop = usePopup();
@@ -2807,7 +2808,7 @@ function TilePicker({ label, pillLabel, icon, value, options, onChange, columns 
   return (
     <div className="relative" ref={pop.ref}>
       {valueName && current
-        ? <ValuePill name={valueName} label={current.label} icon={current.icon || icon} dot={current.dot}
+        ? <ValuePill name={valueName} label={current.label} icon={current.icon || icon} dot={current.dot} mark={current.mark}
             hue={current.pillHue} filled={current.fill} open={pop.open} onClick={pop.toggle} />
         : <FilterPill icon={icon} label={pillLabel || current?.label || label} active={!pillLabel && !!current} open={pop.open} onClick={pop.toggle} />}
       <FloatMenu open={pop.open} anchorRef={pop.ref} width={width}>
@@ -2816,28 +2817,6 @@ function TilePicker({ label, pillLabel, icon, value, options, onChange, columns 
           <TileGroup value={value} options={options} columns={columns} accent={accent}
             onChange={(v) => { onChange(v); pop.close(); }} />
         </div>
-      </FloatMenu>
-    </div>
-  );
-}
-
-function PeoplePicker({ label, pillLabel, people, value, onChange, allowNone = true, noneHint }) {
-  const pop = usePopup();
-  const current = people.find(p => p.id === value);
-  /* W17.2: active people, plus whoever is stored here now. */
-  const offered = offerable(people, [value]);
-  return (
-    <div className="relative" ref={pop.ref}>
-      <FilterPill icon={User} label={pillLabel || current?.name || 'Unassigned'} active={!pillLabel && !!current} open={pop.open} onClick={pop.toggle} />
-      <FloatMenu open={pop.open} anchorRef={pop.ref} width={256}>
-        <MenuLabel>{label}</MenuLabel>
-        {allowNone && (
-          <MenuItem label="Unassigned" hint={noneHint} selected={!value} onClick={() => { onChange(null); pop.close(); }} />
-        )}
-        {offered.map(p => (
-          <MenuItem key={p.id} label={<PersonName person={p} />} hint={line([p.title, p.department])} selected={value === p.id}
-            onClick={() => { onChange(p.id); pop.close(); }} />
-        ))}
       </FloatMenu>
     </div>
   );
@@ -3187,7 +3166,7 @@ export function TaskCard({ id, onClose }) {
               neither is printed again here. */}
           <div className={cx('px-5 py-2.5 border-b space-y-2', t.border, t.bgSubtle)}>
             {/* D25: status and priority are each one dropdown showing the value;
-                Reassign sits beside the assignee's name, which stays a link.
+                so is who has it — the name is a link, the chevron reassigns.
                 A project task moves through ITS project's statuses. */}
             <div className="flex items-center gap-2 flex-wrap">
               <TilePicker
@@ -3199,7 +3178,7 @@ export function TaskCard({ id, onClose }) {
                   setStatus(project, task, v);
                 }}
                 options={(project.statuses || PERSONAL_STATUSES).map(st => ({
-                  value: st.id, label: st.label, accent: st.hue || 'gray', icon: Circle, dot: true, pillHue: st.hue || 'gray', fill: true,
+                  value: st.id, label: st.label, accent: st.hue || 'gray', icon: Circle, dot: true, mark: statusMeta(st.id).mark, pillHue: st.hue || 'gray', fill: true,
                 }))}
               />
               <TilePicker
@@ -3210,6 +3189,9 @@ export function TaskCard({ id, onClose }) {
                   value: p, label: PRIORITY[p].label, accent: PRIORITY[p].hue, icon: PRIORITY[p].icon, pillHue: PRIORITY[p].hue, fill: true,
                 }))}
               />
+              <AssigneeControl id={task.assigneeId || null} quietRole people={offerable(owners, [task.assigneeId])}
+                none={{ label: 'Unassigned', hint: personalTask ? undefined : 'Stays with the project' }}
+                onChange={(v) => patchTask(task.id, { assigneeId: v })} />
               <Chip accent={overdue ? 'red' : 'gray'} icon={CalendarClock}>
                 {task.dueDate ? `Due ${fmtDay(task.dueDate)}${overdue ? ' · overdue' : ''}` : 'No due date'}
               </Chip>
@@ -3222,18 +3204,6 @@ export function TaskCard({ id, onClose }) {
               {/* W17.10.12.2: the ticket's label control — each tag removes where it stands, one Add offers the tags in use on tasks. */}
               <LabelEditor items={task.tags || []} offered={tagsInUse} accent="slate" icon={Tag} noun="tag"
                 onChange={(next) => patchTask(task.id, { tags: next })} />
-              <span className="ml-auto flex items-center gap-1.5">
-                <span className={cx('text-xs', t.textMuted)}>Assigned</span>
-                {assignee
-                  ? <><Avatar name={assignee.name} size="md" /><PersonLink id={assignee.id} className="text-xs" /><PersonStatusMark person={assignee} /></>
-                  : <Chip accent="amber">Unassigned</Chip>}
-                <PeoplePicker
-                  label="Assign to" pillLabel={assignee ? 'Reassign' : 'Assign'}
-                  people={owners} value={task.assigneeId || null}
-                  noneHint={personalTask ? undefined : 'Stays with the project'}
-                  onChange={(v) => patchTask(task.id, { assigneeId: v })}
-                />
-              </span>
             </div>
 
             {started && blockers.length > 0 && (
@@ -3970,18 +3940,9 @@ export function ProjectCard({ id, onClose }) {
               {/* A grant is printed only when it CONSTRAINS us. At Work there is
                   nothing to say, and with one company there is no grant at all. */}
               {multiCompany && !self && level !== 'work' && <GrantChip level={level} />}
-              <span className="ml-auto flex items-center gap-1.5">
-                <span className={cx('text-xs', t.textMuted)}>Owner</span>
-                {owner
-                  ? <><Avatar name={owner.name} size="md" /><PersonLink id={owner.id} className="text-xs" /><PersonStatusMark person={owner} /></>
-                  : <Chip accent="amber">No owner</Chip>}
-                {/* D25: Change owner sits beside the name, which stays a link. */}
-                <PeoplePicker
-                  label="Owner" pillLabel="Change owner" allowNone={false}
-                  people={members.length ? members : people} value={project.ownerId || null}
-                  onChange={(v) => patchProject({ ownerId: v })}
-                />
-              </span>
+              <AssigneeControl className="ml-auto" role="Owner" action="Change owner" emptyLabel="No owner" none={null}
+                id={project.ownerId || null} people={offerable(members.length ? members : people, [project.ownerId])}
+                onChange={(v) => patchProject({ ownerId: v })} />
             </div>
             {/* THE SETTINGS, NAMED, ON ARRIVAL. This is what the labelled
                 control on the project's list promises, so the three of them
@@ -4528,7 +4489,7 @@ function TemplateTile({ template, selected, onSelect }) {
     <button
       onClick={onSelect}
       className={cx('p-2.5 rounded-xl border-2 text-left transition-colors',
-        selected ? cx(c.borderStrong, c.soft) : cx('border-transparent', t.bgCard, t.bgHover))}
+        selected ? cx(c.borderStrong, c.soft, t.focus) : t.press)}
     >
       <p className={cx('text-xs font-medium', selected ? t.text : t.textSecondary)}>{template.label}</p>
       <p className={cx('text-[10px] mb-1.5', t.textMuted)}>{template.hint}</p>

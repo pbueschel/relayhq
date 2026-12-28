@@ -1309,7 +1309,7 @@ function ViewPicker({ value, onChange, options, accent = 'cyan' }) {
         aria-haspopup="listbox"
         aria-expanded={open}
         className={cx('flex items-center gap-1.5 px-2.5 border transition-colors',
-          CONTROL_H, CONTROL_R, 'soft-ctl', t.textSecondary)}
+          CONTROL_H, CONTROL_R, t.press, t.textSecondary)}
       >
         <current.icon size={ICON.base} className={cx('flex-shrink-0', c.fg)} />
         <span className="text-xs whitespace-nowrap">View · {current.label}</span>
@@ -1966,14 +1966,10 @@ function UnitCard({ asset, estate, onClose }) {
               heading="A shared device at" items={places} onPick={toPlace} accent="emerald" />
             <MenuPicker icon={Wrench} label="Take out of service" heading="Out of service"
               items={outOfService} onPick={(v) => move(v)} accent="amber" width="w-72" />
-            <input
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              aria-label="Note for the next movement"
-              placeholder="Note for the next movement"
-              className={cx('flex-1 min-w-[12rem] rounded-lg px-3 py-1.5 text-sm outline-none border transition-colors',
-                t.bgInput, t.borderLight, t.text, a('cyan').ring)}
-            />
+            <div className="flex-1 min-w-[12rem]">
+              <Input accent="cyan" value={note} onChange={(e) => setNote(e.target.value)}
+                aria-label="Note for the next movement" placeholder="Note for the next movement" />
+            </div>
           </div>
         )}
         {/* A NOTE IS SUBMITTED, NEVER SAVED AS YOU TYPE (Phil, 2026-11-28).

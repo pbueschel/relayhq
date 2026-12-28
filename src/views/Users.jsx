@@ -1053,13 +1053,14 @@ function WhoFacts({ person, db, external, org, multiCompany, onMoved, children }
 
 /* ---------- block 1, edit ---------- */
 
-/** A field that cannot be changed here: the same shape as an input, visibly not one. */
+/** A field that cannot be changed here: the same shape as an input, visibly not one. No well —
+ * a well says "type here" — so it is the value on the card with a hairline round it. */
 function LockedInput({ label, value, ...rest }) {
   const { t, a } = useTheme();
   return (
     <input readOnly aria-readonly="true" aria-label={label} value={value}
-      className={cx('w-full rounded-lg px-3 py-2 text-sm outline-none border cursor-not-allowed',
-        t.bgSubtle, t.borderLight, t.textSecondary, a(IDP_HUE).ring)}
+      className={cx('w-full rounded-[10px] px-3 py-2 text-sm outline-none border cursor-not-allowed',
+        t.border, t.textSecondary, a(IDP_HUE).ring)}
       {...rest} />
   );
 }
@@ -2082,7 +2083,7 @@ function ProviderRows({ providers, chosen, db, onChoose, onAdd }) {
             return (
               <button key={p.id} type="button" onClick={() => onChoose(p.id)} aria-pressed={on}
                 className={cx('w-full flex items-center gap-3 rounded-lg border px-3 py-2 text-left transition-colors',
-                  on ? cx(a(IDP_HUE).soft, a(IDP_HUE).border) : cx(t.bgCard, t.borderLight, t.bgHover))}>
+                  on ? cx(a(IDP_HUE).soft, a(IDP_HUE).border, t.focus) : t.press)}>
                 <RefreshCw size={ICON.base} className={cx('flex-shrink-0', a(IDP_HUE).fg)} />
                 <span className={cx('text-sm font-medium flex-1 truncate', t.text)}>{p.name}</span>
                 <span className={cx('text-xs', t.textMuted)}>{joinDots([plural(n, 'person', 'people'), p.scim?.lastSyncAt ? `synced ${fmtShort(p.scim.lastSyncAt)}` : 'never synced'])}</span>
@@ -2313,14 +2314,14 @@ function OwnerSwitch({ label, value, onChange }) {
     { value: 'relayhq', text: 'RelayHQ', aria: `${label}: RelayHQ keeps it`, icon: Pencil },
   ];
   return (
-    <div className={cx('inline-flex items-center gap-0.5 p-0.5 rounded-lg border', t.bgSubtle, t.borderLight)}>
+    <div className={cx('inline-flex items-center gap-0.5 p-0.5 rounded-[10px]', t.well)}>
       {sides.map((s) => {
         const on = value === s.value;
         const Icon = s.icon;
         return (
           <button key={s.value} type="button" aria-pressed={on} aria-label={s.aria} onClick={() => onChange(s.value)}
             className={cx('px-2 h-6 rounded-md text-xs font-medium flex items-center gap-1 transition-colors whitespace-nowrap',
-              on ? cx(t.bgCard, 'shadow-sm', s.value === 'idp' ? c.fg : t.text) : cx(t.textMuted, t.bgHover))}>
+              t.focus, on ? cx(t.raised, s.value === 'idp' ? c.fg : t.text) : cx(t.textSecondary, t.segment))}>
             <Icon size={ICON.xs} /> {s.text}
           </button>
         );

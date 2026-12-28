@@ -1763,7 +1763,7 @@ function CompanyChip({ organizations, value, onChange }) {
     <div className="relative flex-shrink-0">
       <button
         onClick={() => setOpen(v => !v)}
-        className={cx('flex items-center gap-2 h-[26px] px-2 rounded-lg border', t.bgInput, t.borderLight, t.text)}
+        className={cx('flex items-center gap-2 h-[26px] px-2 rounded-lg border', t.press, t.text)}
       >
         <Building2 size={ICON.sm} className={t.textMuted} />
         <span className="text-xs font-medium truncate max-w-[130px]">{current?.name}</span>
@@ -2691,7 +2691,7 @@ function TakeReleaseModal({ org, product, preview, rows, releaseVersion, current
                       <button
                         onClick={() => setChoices(c => ({ ...c, [key]: 'parent' }))}
                         className={cx('text-left rounded-lg border p-2.5 transition-colors',
-                          choices[key] === 'parent' ? cx(a('amber').borderStrong, a('amber').soft) : cx(t.borderLight, t.bgHover))}
+                          choices[key] === 'parent' ? cx(a('amber').borderStrong, a('amber').soft, t.focus) : t.press)}
                       >
                         <p className={cx('text-[11px] font-medium', t.textMuted)}>Northwind Systems</p>
                         <p className={cx('text-sm', t.text)}>{fieldText(d.field, d.to, knowledge, subforms)}</p>
@@ -2700,7 +2700,7 @@ function TakeReleaseModal({ org, product, preview, rows, releaseVersion, current
                       <button
                         onClick={() => setChoices(c => ({ ...c, [key]: 'child' }))}
                         className={cx('text-left rounded-lg border p-2.5 transition-colors',
-                          choices[key] === 'child' ? cx(a('amber').borderStrong, a('amber').soft) : cx(t.borderLight, t.bgHover))}
+                          choices[key] === 'child' ? cx(a('amber').borderStrong, a('amber').soft, t.focus) : t.press)}
                       >
                         <p className={cx('text-[11px] font-medium', t.textMuted)}>{org.name}</p>
                         <p className={cx('text-sm', t.text)}>{fieldText(d.field, d.childValue, knowledge, subforms)}</p>

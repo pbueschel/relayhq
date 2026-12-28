@@ -23,6 +23,26 @@
   --color-night-100: #d4d4d4; /* text             — editor.foreground (dark_vs.json) */
 }
 
+/* ------------------------------------------------------------------ *
+ * Control depth (W22.1, 2026-12-28).
+ *
+ * The app's controls are two surfaces, RAISED (you press it) and WELL (you
+ * type in it, or it holds a segmented set), and depth does what a 1px outline
+ * used to. Only the shadows live here, declared as theme values so Tailwind
+ * emits them statically; the surfaces that use them are `t.press`, `t.raised`,
+ * `t.well` and `t.field` in src/ds/tokens.js, which pick the light or the
+ * night one the way every other token does. Views never name these.
+ * ------------------------------------------------------------------ */
+@theme {
+  --shadow-raised: 0 0 0 1px rgb(28 25 23 / .07), 0 1px 1px rgb(28 25 23 / .05), 0 3px 6px -1px rgb(28 25 23 / .09);
+  --shadow-raised-hover: 0 0 0 1px rgb(28 25 23 / .12), 0 1px 2px rgb(28 25 23 / .07), 0 4px 9px -1px rgb(28 25 23 / .14);
+  --shadow-raised-night: 0 0 0 1px rgb(255 255 255 / .06), 0 1px 1px rgb(0 0 0 / .3), 0 3px 6px -1px rgb(0 0 0 / .35);
+  --shadow-well: inset 0 0 0 1px rgb(28 25 23 / .03);
+  --shadow-well-night: inset 0 0 0 1px rgb(255 255 255 / .06);
+  /* The lift under a filled action. Same in both themes: it sits on the hue, not the page. */
+  --shadow-primary: inset 0 1px 0 rgb(255 255 255 / .22), 0 1px 2px rgb(28 25 23 / .18), 0 4px 10px -3px rgb(28 25 23 / .28);
+}
+
 /* RelayHQ global styles.
  *
  * Tailwind utilities carry almost everything. This file holds only what a
@@ -135,40 +155,3 @@ body { margin: 0; -webkit-font-smoothing: antialiased; }
 
 /* Tabular numerals wherever counts are compared down a column. */
 .tabular-nums { font-variant-numeric: tabular-nums; }
-
-/* ------------------------------------------------------------------ *
- * SOFT CONTROLS (design/soft-controls, 2026-12-27) - a proposal.
- * Two surfaces only: a RAISED control you press, and a WELL you type in or
- * that holds a segmented set. Depth replaces the 1px outline.
- * ------------------------------------------------------------------ */
-:root {
-  --soft-1: #ffffff;
-  --soft-2: rgb(28 25 23 / .07);
-  --soft-3: rgb(28 25 23 / .05);
-  --soft-4: rgb(28 25 23 / .09);
-  --soft-5: #fafaf9;
-  --soft-6: #ecebe9;
-  --soft-7: #a8a29e;
-}
-:root[style*="dark"] {
-  --soft-1: #37373a;
-  --soft-2: rgb(255 255 255 / .06);
-  --soft-3: rgb(0 0 0 / .3);
-  --soft-4: rgb(0 0 0 / .35);
-  --soft-5: #404044;
-  --soft-6: #2a2a2d;
-  --soft-7: #6b6b70;
-}
-.soft-ctl {
-  border-color: transparent;
-  background-color: var(--soft-1);
-  box-shadow: 0 0 0 1px var(--soft-2),
-    0 1px 1px var(--soft-3),
-    0 3px 6px -1px var(--soft-4);
-}
-button.soft-ctl:hover { background-color: var(--soft-5); }
-.soft-well { border-color: transparent; background-color: var(--soft-6); }
-.soft-primary {
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 1px 2px rgb(28 25 23 / .18), 0 4px 10px -3px rgb(28 25 23 / .28);
-}
-.soft-drop { border: 1.5px dashed var(--soft-7); background: transparent; }

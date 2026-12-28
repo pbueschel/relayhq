@@ -22,6 +22,7 @@ import { startApproval, decide, canDecide, progress, describeApprover } from '@/
 import { navigate, openCard } from '@/lib/router.js';
 import { useMultiCompany, ownRecords } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
+import { AssigneeControl } from '@/components/AssigneeControl.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
 import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
 import { CommentThread } from '@/components/CommentThread.jsx';
@@ -30,7 +31,7 @@ import { offerable } from '@/lib/people.js';
 import { CustomFieldSlot, useCloseBlock, CloseBlockedLine } from '@/components/CustomFieldSlot.jsx';
 import { POL, USR } from '@/store/seed/ids.js';
 import {
-  joinDots, CardStrip, LifecycleTrack, StripNote, Blocked, PeoplePicker,
+  joinDots, CardStrip, LifecycleTrack, StripNote, Blocked,
   CardBlock, useEditing, useReveal, EditButton, STOP_EDITING, ReadText, RecordRow, RowPerson, LinkChip, InlinePicker, RecordFooter,
 } from '@/service/recordCard.jsx';
 import { nextChangeKey, defaultChangeWindow, changeBase } from '@/service/changeRecord.js';
@@ -1731,23 +1732,14 @@ function ChangeCardBody({ raw, onClose }) {
             <PersonLink key={c.requestedById} id={c.requestedById} name={requester} className="text-xs" />
             <PersonStatusMark id={c.requestedById} />
             <Divider vertical className="h-4" />
-            <span className={cx('text-xs', t.textMuted)}>Implementer</span>
-            {c.assigneeId
-              ? <><Avatar name={personName(c.assigneeId, directory)} size="sm" /><PersonLink key={c.assigneeId} id={c.assigneeId} name={personName(c.assigneeId, directory)} className="text-xs" /><PersonStatusMark id={c.assigneeId} /></>
-              : <Chip accent="amber" icon={CircleAlert}>Nobody is named</Chip>}
             {/* Implementers come from the DIRECTORY, not the agent roster: the
                 people who run changes are engineers, and half of them never
                 take a ticket. Only active people are offered (W17.2); the one
                 already named stays in the list so opening the card changes nothing. */}
-            <PeoplePicker
-              label="Implementer"
-              pillLabel={c.assigneeId ? 'Reassign' : 'Assign'}
+            <AssigneeControl role="Implementer" id={c.assigneeId || null} emptyLabel="Nobody is named"
               people={offerable(directory, [c.assigneeId])}
-              value={c.assigneeId}
-              noneLabel="Nobody yet"
-              noneHint="The change has no implementer"
-              onChange={(v) => patchChange(c.id, { assigneeId: v })}
-            />
+              none={{ label: 'Nobody yet', hint: 'The change has no implementer' }}
+              onChange={(v) => patchChange(c.id, { assigneeId: v })} />
             {!terminal && (
               <span className="ml-auto">
                 <Button variant="outline" size="sm" icon={Ban} aria-expanded={cancelling}

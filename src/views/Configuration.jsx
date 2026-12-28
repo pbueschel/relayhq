@@ -683,7 +683,7 @@ function AddFieldDialog({ kind, moduleId, state, onClose }) {
                 <button key={sec.id} type="button" aria-pressed={on}
                   onClick={() => { setSectionId(sec.id); setPosition(null); }}
                   className={cx('text-left px-3 py-2 rounded-lg border text-sm transition-colors',
-                    on ? cx(a(HUE).soft, a(HUE).borderStrong, t.text) : cx(t.borderLight, t.textSecondary, t.bgHover))}>
+                    on ? cx(a(HUE).soft, a(HUE).borderStrong, t.focus, t.text) : cx(t.press, t.textSecondary))}>
                   {sec.label}
                 </button>
               );
@@ -735,7 +735,7 @@ function AddFieldDialog({ kind, moduleId, state, onClose }) {
                   return (
                     <button key={d.id} type="button" aria-pressed={on} onClick={() => setExistingId(d.id)}
                       className={cx('w-full text-left px-3 py-2 rounded-lg border transition-colors',
-                        on ? cx(a(HUE).soft, a(HUE).borderStrong) : cx(t.borderLight, t.bgHover))}>
+                        on ? cx(a(HUE).soft, a(HUE).borderStrong, t.focus) : t.press)}>
                       <span className={cx('text-sm font-medium block', t.text)}>{d.name}</span>
                       <span className={cx('text-xs block', t.textMuted)}>
                         {[d.key, TYPE_LABEL[d.type], where.length ? `on ${where.join(', ')}` : 'not placed anywhere', d.required && 'required to close'].filter(Boolean).join(' · ')}

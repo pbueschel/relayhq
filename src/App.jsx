@@ -325,7 +325,7 @@ function Sidebar({ collapsed, setCollapsed, route, dark, toggle }) {
         onClick={() => setCollapsed(c => !c)}
         title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        className={cx('soft-ctl w-8 h-8 rounded-[10px] flex items-center justify-center z-10',
+        className={cx('w-8 h-8 rounded-[10px] border flex items-center justify-center z-10', t.press,
           collapsed ? 'mx-auto mt-2' : 'absolute top-[14px] right-3', t.textSecondary)}
       >
         {collapsed ? <PanelLeftOpen size={ICON.md} /> : <PanelLeftClose size={ICON.md} />}
