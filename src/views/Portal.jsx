@@ -3366,8 +3366,10 @@ function LeafSectionHead({ eyebrow, title, hint }) {
  * Search — the primary action on a help centre, sized like it.
  * ==================================================================== */
 
+/* The home page's search sits on the brand's color wash, or on an uploaded picture. A well is a
+ * translucent gray and goes muddy there, so that one box is raised (W22.1); every other is a well. */
 const SEARCH_SIZE = {
-  lg: { box: 'rounded-2xl px-5 py-4 gap-3', input: 'text-base sm:text-lg', icon: ICON.xl },
+  lg: { onWash: true, box: 'rounded-2xl px-5 py-4 gap-3', input: 'text-base sm:text-lg', icon: ICON.xl },
   sm: { box: 'rounded-xl px-3.5 py-2 gap-2.5', input: 'text-sm', icon: ICON.md },
 };
 
@@ -3385,7 +3387,7 @@ function PortalSearch({ size = 'lg', value, onChange, results, placeholder, onAt
 
   return (
     <div ref={wrap} className="relative">
-      <div className={cx('flex items-center border transition-colors', dims.box, t.field, c.ringWithin)}>
+      <div className={cx('flex items-center border transition-colors', dims.box, dims.onWash ? t.raised : t.field, c.ringWithin)}>
         <Search size={dims.icon} className={cx('flex-shrink-0', live ? c.fg : t.textSecondary)} />
         <input
           type="text"
@@ -3395,7 +3397,7 @@ function PortalSearch({ size = 'lg', value, onChange, results, placeholder, onAt
           onBlur={() => setFocused(false)}
           placeholder={placeholder}
           aria-label={placeholder}
-          className={cx('flex-1 min-w-0 bg-transparent outline-none', dims.input, t.text)}
+          className={cx('flex-1 min-w-0 bg-transparent outline-none', dims.input, t.text, t.placeholder)}
         />
         {value && (
           <button onClick={() => onChange('')} aria-label="Clear search"

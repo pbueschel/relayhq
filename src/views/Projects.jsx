@@ -668,7 +668,7 @@ function newTask(project, patch, title, selfOrgId) {
  * hue and are drawn with the DS Chip in that hue.
  */
 function StatusTag({ status, className }) {
-  return <Chip accent={status.hue} icon={Circle} className={className}>{status.label}</Chip>;
+  return <Chip accent={status.hue} icon={statusMeta(status.id).mark || Circle} className={className}>{status.label}</Chip>;
 }
 
 function ProgressBar({ pct, hue, className }) {
@@ -860,7 +860,7 @@ function StatusCell({ project, task, onChange }) {
         <MenuLabel>Status</MenuLabel>
         {(project?.statuses || PERSONAL_STATUSES).map(s => (
           <MenuItem
-            key={s.id} icon={Circle} iconClass={a(s.hue).fg} label={s.label}
+            key={s.id} icon={statusMeta(s.id).mark || Circle} iconClass={a(s.hue).fg} label={s.label}
             hint={STATUS_GROUPS.find(g => g.id === s.group)?.label}
             selected={s.id === task.status}
             onClick={() => { onChange(s.id); pop.close(); }}

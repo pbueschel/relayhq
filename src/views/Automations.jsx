@@ -2840,7 +2840,7 @@ function TagsEditor({ label, values, onChange }) {
   const [draft, setDraft] = useState('');
   return (
     <Field label={label} hint="Enter adds a label.">
-      <div className={"space-y-2"}>
+      <div className="space-y-2">
         <div className="flex flex-wrap gap-1">
           {values.map(v => (
             <Chip key={v} accent="purple" onRemove={() => onChange(values.filter(x => x !== v))}>{v}</Chip>

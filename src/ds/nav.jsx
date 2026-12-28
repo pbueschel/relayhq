@@ -61,7 +61,7 @@ function Lens({ item, active, onChange, inline = false }) {
         inline ? 'px-2.5 py-1 text-xs' : 'lens-pill py-1.5 text-sm',
         active ? cx(t.raised, t.focus, t.text) : cx(t.textSecondary, t.segment))}
     >
-      {Icon && <Icon size={ICON.base} className={active ? c.fg : t.textMuted} />}
+      {Icon && <Icon size={ICON.base} className={active ? c.fg : t.textSecondary} />}
       <span>{item.label}</span>
       {item.count != null && (
         <span className={cx('text-[10px] tabular-nums px-1.5 py-0.5 rounded-full',
@@ -111,10 +111,10 @@ export function SubTabs({ items = [], value, onChange, inline = false, className
               className={cx('px-2.5 h-[24px] rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap flex-shrink-0',
                 active ? cx(t.raised, t.focus, t.text) : cx(t.textSecondary, t.segment))}
             >
-              {Icon && <Icon size={ICON.sm} className={active ? c.fg : t.textMuted} />}
+              {Icon && <Icon size={ICON.sm} className={active ? c.fg : t.textSecondary} />}
               {item.label}
               {item.count != null && (
-                <span className={cx('text-[10px] tabular-nums', t.textMuted)}>{item.count}</span>
+                <span className={cx('text-[10px] tabular-nums', t.textSecondary)}>{item.count}</span>
               )}
             </button>
           );
@@ -136,9 +136,9 @@ export function SubTabs({ items = [], value, onChange, inline = false, className
             className={cx('px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap',
               active ? cx(t.raised, t.focus, t.text) : cx(t.textSecondary, t.segment))}
           >
-            {Icon && <Icon size={ICON.base} className={active ? c.fg : t.textMuted} />}
+            {Icon && <Icon size={ICON.base} className={active ? c.fg : t.textSecondary} />}
             {item.label}
-            {item.count != null && <span className={cx('text-xs tabular-nums', t.textMuted)}>({item.count})</span>}
+            {item.count != null && <span className={cx('text-xs tabular-nums', t.textSecondary)}>({item.count})</span>}
           </button>
         );
       })}
@@ -181,7 +181,7 @@ export function ViewSwitcher({ items = [], value, onChange, inline = false, clas
               className={cx('flex items-center gap-1.5 px-2 h-[24px] rounded-md text-xs font-medium transition-colors whitespace-nowrap',
                 active ? cx(t.raised, t.focus, t.text) : cx(t.textSecondary, t.segment))}
             >
-              {Icon && <Icon size={ICON.sm} className={active ? c.fg : t.textMuted} />}
+              {Icon && <Icon size={ICON.sm} className={active ? c.fg : t.textSecondary} />}
               {item.label}
             </button>
           );
@@ -205,7 +205,7 @@ export function ViewSwitcher({ items = [], value, onChange, inline = false, clas
                  rendered at all. A static hover surface does the job. */
               active ? cx(c.borderStrong, t.text) : cx('border-transparent', t.textSecondary, t.bgHover))}
           >
-            {Icon && <Icon size={ICON.base} className={active ? c.fg : t.textMuted} />}
+            {Icon && <Icon size={ICON.base} className={active ? c.fg : t.textSecondary} />}
             {item.label}
           </button>
         );

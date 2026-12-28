@@ -1138,8 +1138,8 @@ function HuePicker({ value, onChange }) {
             title={hue}
             aria-label={hue}
             aria-pressed={selected}
-            className={cx('w-8 h-8 rounded-lg border-2 flex items-center justify-center transition-colors',
-              c.solid, selected ? t.borderLight : 'border-transparent')}
+            className={cx('w-8 h-8 rounded-lg flex items-center justify-center transition-colors focus-visible:outline-offset-2',
+              c.solid, t.focus)}
           >
             {selected && <Check size={ICON.base} className="text-white" />}
           </button>

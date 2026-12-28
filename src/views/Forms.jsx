@@ -2233,7 +2233,7 @@ function MediaField({ kind, label, value, fill, onSave, onRemove }) {
         <div className="flex items-center gap-2 flex-wrap">
           <input ref={input} type="file" accept={ACCEPT_ATTR} className="hidden" onChange={choose}
             aria-label={`Choose a ${kind === 'logo' ? 'logo' : 'background picture'} file`} />
-          <Button size="sm" variant="outline" icon={value ? RefreshCw : Upload} disabled={busy}
+          <Button size="sm" variant={value ? 'outline' : 'drop'} icon={value ? RefreshCw : Upload} disabled={busy}
             onClick={() => input.current && input.current.click()}>
             {busy ? 'Preparing…' : value ? 'Replace' : kind === 'logo' ? 'Upload logo' : 'Upload picture'}
           </Button>

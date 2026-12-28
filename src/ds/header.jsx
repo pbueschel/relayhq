@@ -166,7 +166,7 @@ export function ScopedSearch({ value, onChange, scope, width = 'w-[190px]', acce
         onChange={(e) => onChange(e.target.value)}
         placeholder={scope ? `Search ${scope}…` : 'Search…'}
         aria-label={scope ? `Search ${scope}` : 'Search this page'}
-        className={cx('flex-1 min-w-0 bg-transparent outline-none text-xs', t.text)}
+        className={cx('flex-1 min-w-0 bg-transparent outline-none text-xs', t.text, t.placeholder)}
       />
       {value && (
         <button onClick={() => { onChange(''); inputRef.current?.focus(); }} aria-label="Clear search" title="Clear search"

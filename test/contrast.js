@@ -99,7 +99,7 @@ const hex = lin => '#' + lin.map(v => Math.round(linearToSrgb(v) * 255).toString
 /* ---------------- the check ---------------- */
 
 const TEXTS = ['text', 'textSecondary', 'textMuted'];
-const SURFACES = ['bg', 'bgCard', 'modal', 'bgSubtle', 'bgInput'];
+const SURFACES = ['bg', 'bgCard', 'modal', 'bgSubtle', 'bgInput', 'raised', 'well'];   // the last two are the controls (W22.1)
 const MIN = 4.5;
 
 let failed = 0, passed = 0;
@@ -143,7 +143,24 @@ function table(mode, enforce) {
 }
 
 const dark = table('dark', true);
-table('light', false);
+const light = table('light', false);
+
+/* The light theme as a whole is reported, not enforced (above). Its CONTROLS are new, so they are held:
+ * what a control says — its value, its label, its icon — reads at 4.5:1 on both surfaces (W22.1). */
+if (light) {
+  for (const k of ['text', 'textSecondary']) for (const s of ['raised', 'well']) {
+    if (!light.surf[s] || !light.text[k]) { fail(`light ${k} on ${s}: did not resolve`); continue; }
+    const cr = ratio(light.text[k].lin, light.surf[s].lin);
+    const what = `light ${k} on ${s} ${hex(light.surf[s].lin)}: ${cr.toFixed(2)}:1`;
+    cr >= MIN ? pass(what) : fail(`${what} — below ${MIN}:1`);
+  }
+}
+for (const [mode, x] of [['dark', dark], ['light', light]]) {
+  const v = x && ['bgCard', 'raised', 'well'].map(s => x.surf[s] && hex(x.surf[s].lin));
+  if (!v || v.some(y => !y)) fail(`${mode} raised and well: one did not resolve`);
+  else if (v[2] !== v[0] && v[1] !== v[2]) pass(`${mode}: a well differs from the card it sits on and from the raised control in it (${v.join(', ')})`);
+  else fail(`${mode}: a well must differ from the card and from a raised control (${v.join(', ')})`);
+}
 
 if (dark) {
   const three = ['bg', 'bgCard', 'bgInput'].map(s => dark.surf[s] && hex(dark.surf[s].lin));

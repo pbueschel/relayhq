@@ -241,7 +241,7 @@ export function SearchInput({ value, onChange, placeholder = 'Search…', accent
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className={cx('flex-1 min-w-0 bg-transparent outline-none text-sm', t.text)}
+        className={cx('flex-1 min-w-0 bg-transparent outline-none text-sm', t.text, t.placeholder)}
       />
       {value && (
         <button onClick={() => onChange('')} className={cx('p-1 -m-1 rounded-md', t.textSecondary, t.focus)} aria-label="Clear search" title="Clear search">

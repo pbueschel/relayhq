@@ -1151,7 +1151,7 @@ function BranchDetail({
                 pill has to say where the name came from or a whole branch reads
                 as individually assigned. A fact, so it is not a button. */}
             {owner && (
-              <span className={cx('flex items-center gap-2 px-3 py-2 rounded-xl border', t.bgCard, t.borderLight)}>
+              <span className="flex items-center gap-2 px-3 py-2">
                 <Avatar name={owner.name} size="sm" />
                 <span className={cx('text-xs', t.textMuted)}>owner</span>
                 {/* A person is a record like any other the pane names: the name
@@ -2594,7 +2594,7 @@ function ChildNodeCard({ org, product, entry, rows, heldVersion, releaseVersion,
 function Fact({ value, label }) {
   const { t } = useTheme();
   return (
-    <span className={cx('flex items-center gap-2 px-3 py-2 rounded-xl border', t.bgCard, t.borderLight)}>
+    <span className="flex items-center gap-2 px-3 py-2">
       <span className={cx('text-sm font-semibold tabular-nums', t.text)}>{value}</span>
       <span className={cx('text-xs', t.textMuted)}>{label}</span>
     </span>

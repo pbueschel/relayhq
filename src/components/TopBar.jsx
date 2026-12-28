@@ -127,7 +127,7 @@ export function TopBar({ onOpenPalette }) {
             aria-controls="topbar-results"
             aria-autocomplete="list"
             aria-activedescendant={open && results.length ? `topbar-results-${active}` : undefined}
-            className={cx('flex-1 min-w-0 bg-transparent outline-none text-sm', t.text)}
+            className={cx('flex-1 min-w-0 bg-transparent outline-none text-sm', t.text, t.placeholder)}
           />
           {query && (
             <button onMouseDown={(e) => e.preventDefault()} onClick={() => setQuery('')}

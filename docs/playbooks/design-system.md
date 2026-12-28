@@ -80,7 +80,7 @@ Three layers, and you should almost always be at the top one.
 2. **Raw hue** — `const c = a('amber')`. For UI that is not an entity: a warning banner, a
    highlight. `c` then gives you `soft`, `softStrong`, `softHover`, `fg`, `fgOnSoft`, `border`,
    `borderStrong`, `solid`, `solidHover`, `dot`, `rail`, `ring`.
-3. **Surfaces** — `t.bg`, `t.bgCard`, `t.bgInput`, `t.text`, `t.textSecondary`, `t.textMuted`,
+3. **Surfaces** — `t.bg`, `t.bgCard`, `t.bgInput` (checkboxes and code only), `t.text`, `t.textSecondary`, `t.textMuted`,
    `t.border`, `t.borderLight`, `t.modal`, `t.overlay`. Everything neutral comes from here.
 
 **Never** interpolate. `` `bg-${hue}-500` `` compiles to nothing — Tailwind resolves classes by
@@ -89,6 +89,44 @@ scanning source text and cannot see a runtime string. `test/smoke.js` fails the 
 If you need a neutral surface `t` does not have, that is a token gap: add it to both `LIGHT` and
 `DARK` in `tokens.js`. Do not inline a grey — the smoke gate rejects it, and rightly, because a
 hardcoded grey is invisible in one of the two themes.
+
+## Controls: raised or a well
+
+Phil, 2026-12-28, on the soft-controls mockups: *"I like these changes, lets go ahead and implement
+them throughout the platform."* Two surfaces replace the 1px outline a control used to wear.
+
+- **Raised** — a thing you press. A button, a filter, a menu's trigger, the active segment.
+- **Well** — a thing you type in, or the track a segmented set sits in.
+
+Use the component first: `Button` (`outline` is the neutral raised one), `FilterPill`, `ValuePill`,
+`MultiSelectFilter`, `SubTabs inline`, `TileGroup`, `Input`, `Textarea`, `Select`, `SearchInput`,
+`ScopedSearch`, `Tooltip`, and `AssigneeControl` (`src/components/`) for who a record is with. When a
+control has to be built by hand, it takes its surface from `t`:
+
+| Token | For |
+|---|---|
+| `t.press` | a button: raised, with its hover and its keyboard outline |
+| `t.raised` | the raised surface alone: a box that HOLDS buttons, the active segment, a tooltip |
+| `t.field` | an input: the well, with its hover and placeholder. Add `a(hue).ring` for focus |
+| `t.well` | the well alone: a segmented track, a box of checkboxes |
+| `t.segment` | a segment at rest, inside a well |
+| `t.drop` | the dashed target. It means "this takes a file" and nothing else |
+| `t.focus` | the keyboard outline, for a pressed thing with a surface of its own |
+
+They set colour, not width: pair them with `border` so a control is the same size as its neighbours.
+A box that holds a field (a search with an icon in it) uses `a(hue).ringWithin` instead of `ring`.
+The light or night version is chosen in `tokens.js` like every other token; the shadows are
+`--shadow-raised` and its siblings in `src/index.css`, and only `tokens.js` names those.
+
+A raised shadow is about 6px deep. Inside a box that scrolls it is clipped, so give that box room
+(`FilterBar` shows how: full height, side padding, the same negative margin).
+
+What is **not** a control keeps its line: a card, a list row, code, a checkbox, a read-only value, a
+lifecycle step. A status chip keeps its own fill. The one place a search box is raised rather than a
+well is a portal's home page, where it sits on a color wash or a picture and a gray well goes muddy.
+
+`test/smoke.js` (guard 2b) fails any control that brings the outline back, and `test/contrast.js`
+holds text on both surfaces to 4.5:1.
 
 ## Choosing a hue for a new entity
 

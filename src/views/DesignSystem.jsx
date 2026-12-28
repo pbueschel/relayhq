@@ -1,12 +1,13 @@
 import React, { useState, useRef } from 'react';
 import { PersonLink } from '@/components/PersonLink.jsx';
+import { AssigneeControl } from '@/components/AssigneeControl.jsx';
 import { USR, CON } from '@/store/seed/ids.js';
 import {
   Palette, Inbox, CheckSquare, Briefcase, BookOpen, GraduationCap, Monitor,
   Key, MapPin, GitBranch, AlertOctagon, Workflow, Stamp, FileQuestion, Folder,
   Layers, Circle, FileText, Plus, Trash2, Edit3, AlertCircle, Check, User,
   Building2, Award, ListChecks, Rocket, MessageSquare, BookMarked, UserCheck,
-  LayoutGrid, Filter, Target,
+  LayoutGrid, Filter, Target, Upload,
 } from 'lucide-react';
 import {
   useTheme, cx, ACCENT_HUES, ENTITIES, STATUS, PRIORITY, ICON, DENSITY, FLAT,
@@ -15,7 +16,7 @@ import {
   Avatar, AvatarStack, EmptyState, Card, Panel, Section, GroupLabel, ListRow, Stat,
   Banner, Divider,
   Field, Input, Textarea, Select, Checkbox, Toggle, TileGroup, SearchInput,
-  Modal, ConfirmDelete, Menu, MenuItem, MenuLabel, MenuDivider, FilterPill,
+  Modal, ConfirmDelete, Menu, MenuItem, MenuLabel, MenuDivider, FilterPill, ValuePill, Tooltip,
   Popover, FloatMenu, usePopup,
   LensBar, SubTabs, ViewSwitcher, PageBody, Breadcrumbs,
   ModuleHeader, ScopedSearch, FilterBar, MultiSelectFilter,
@@ -89,9 +90,22 @@ function Foundations() {
           <Swatch label="t.bg" className={t.bg} note="page" />
           <Swatch label="t.bgSidebar" className={t.bgSidebar} note="chrome" />
           <Swatch label="t.bgCard" className={t.bgCard} note="cards" />
-          <Swatch label="t.bgInput" className={t.bgInput} note="controls" />
-          <Swatch label="t.bgSubtle" className={t.bgSubtle} note="wells, pills" />
+          <Swatch label="t.bgInput" className={t.bgInput} note="checkboxes, code" />
+          <Swatch label="t.bgSubtle" className={t.bgSubtle} note="strips, badges" />
         </div>
+      </Section>
+
+      <Section title="Control surfaces" hint="Two, and depth instead of an outline. Raised is a thing you press. A well is a thing you type in, or the track a segmented set sits in, with its active segment raised.">
+        <Card className={cx(DENSITY.cardPad, 'grid sm:grid-cols-2 gap-4')}>
+          <div className="space-y-2">
+            <div className={cx('h-12 rounded-[10px] border', t.raised)} />
+            <p className={cx('text-xs', t.textSecondary)}><strong className={t.text}>t.press</strong> for a button: the surface, its hover and its keyboard outline. <strong className={t.text}>t.raised</strong> is the surface alone, for a box that holds buttons and for the active segment.</p>
+          </div>
+          <div className="space-y-2">
+            <div className={cx('h-12 rounded-[10px]', t.well)} />
+            <p className={cx('text-xs', t.textSecondary)}><strong className={t.text}>t.field</strong> for an input, with the accent’s ring for focus. <strong className={t.text}>t.well</strong> is the surface alone, for a segmented track (<strong className={t.text}>t.segment</strong> is a segment at rest).</p>
+          </div>
+        </Card>
       </Section>
 
       <Section title="Text" hint="Three weights of emphasis. Anything below textMuted is unreadable and not offered.">
@@ -251,6 +265,11 @@ function Entities() {
 
 /* ------------------------------------------------------------------ */
 
+const PEOPLE = [
+  { id: USR.EMMA, name: 'Emma Williams', title: 'IT Manager', department: 'IT' },
+  { id: USR.PRIYA, name: 'Priya Raman', title: 'Engineer', department: 'Product' },
+];
+
 function Demo({ title, hint, children, code }) {
   const { t } = useTheme();
   return (
@@ -279,20 +298,37 @@ function Components() {
   const [lens, setLens] = useState('all');
   const [sub, setSub] = useState('hardware');
   const [view, setView] = useState('list');
+  const [held, setHeld] = useState(USR.EMMA);
+  const [reply, setReply] = useState('public');
 
   return (
     <div className="space-y-6">
       <Demo title="Button" code="<Button variant accent size />"
-        hint="solid = commit · soft = secondary · outline = cancel · ghost = row action">
+        hint="solid = commit · soft = secondary · outline = the neutral raised button (Cancel, Edit) · drop = picks a real file · ghost = row action. Tab through them: every one shows the keyboard outline.">
         <Button variant="solid" accent="purple" icon={Check}>Save</Button>
         <Button variant="soft" accent="teal" icon={Plus}>New task</Button>
         <Button variant="outline">Cancel</Button>
+        <Button variant="drop" icon={Upload}>Import CSV</Button>
         <Button variant="ghost" icon={Edit3}>Edit</Button>
         <Button variant="solid" accent="rose" size="sm" icon={Plus}>Small</Button>
         <Button variant="solid" accent="gray" disabled>Disabled</Button>
         <Divider vertical className="h-6" />
         <IconButton icon={Edit3} label="Edit" />
         <IconButton icon={Trash2} label="Delete" accent="red" />
+      </Demo>
+
+      <Demo title="Soft controls" code="<ValuePill /> · <FilterPill /> · <SubTabs inline /> · <Tooltip />"
+        hint="Everything pressed is raised and everything typed in is a well. A status keeps its own fill, and work under way carries a dashed ring in place of the dot. Who has a record is one control: the name opens the person, the chevron reassigns.">
+        <ValuePill name="Status" label={statusMeta('open').label} dot hue={statusMeta('open').hue} filled onClick={() => {}} />
+        <ValuePill name="Status" label={statusMeta('in_progress').label} mark={statusMeta('in_progress').mark} hue={statusMeta('in_progress').hue} filled onClick={() => {}} />
+        <ValuePill name="Queue" label="Customer Support" icon={Inbox} onClick={() => {}} />
+        <AssigneeControl id={held} quietRole people={PEOPLE} onChange={setHeld} />
+        <SubTabs inline value={reply} onChange={setReply}
+          items={[
+            { value: 'public', label: 'Public reply', icon: MessageSquare, accent: 'emerald' },
+            { value: 'internal', label: 'Internal note', icon: Key, accent: 'amber' },
+          ]} />
+        <Tooltip text="Edit: what the icon does"><IconButton icon={Edit3} label="Edit" /></Tooltip>
       </Demo>
 
       <Demo title="Chip and ChipGroup" code="<ChipGroup items render max />"
@@ -801,11 +837,12 @@ function Patterns() {
 /* ------------------------------------------------------------------ */
 
 const RULES = [
+  ['A control is raised or it is a well', 'Phil, 2026-12-28: “I like these changes, lets go ahead and implement them throughout the platform.” Two surfaces replace the 1px outline. Raised is a thing you press: a button, a filter, a menu’s trigger, the active segment. A well is a thing you type in, or the track a segmented set sits in. Take them from the design system’s components first; a control built by hand uses t.press, t.raised, t.field or t.well and never a border color. Focus is always visible. A dashed outline means one thing: it takes a file. Cards, rows, code and checkboxes keep their lines, because they are not controls. A color or a gradient is not a control surface, and nothing in the app says Ask AI. test/smoke.js fails a view that brings the outline back.'],
   ['Information density over whitespace', 'When in doubt, tighten. Padding, icon sizes and card heights have been reduced repeatedly. Dense, not cluttered. Start from the DENSITY constants rather than picking a padding.'],
   ['Chips show values, not counts', 'Show the actual names with an overflow badge. Never “3 CC\'d”. Use ChipGroup, which makes the wrong thing impossible.'],
   ['Filters are multi-select', 'A single-select dropdown cannot express “unassigned or mine”, which is the first question a service desk asks each morning. Every header filter is a MultiSelectFilter, and an empty selection means everything — use passes(selected, value) so the empty case cannot be got wrong.'],
   ['Filter options carry counts', 'You should see what a choice costs before you make it. optionCounts() computes them over the WHOLE collection, never the filtered view — counting the view makes options appear to vanish as you work.'],
-  ['A set filter shows its values', '“Queue · Customer Support +1”, never a bare “Queue”. Same rule as chips: a control that is doing something has to say what it is doing. MultiSelectFilter renders the label for you, so supply options with real names.'],
+  ['A set filter shows its values', '“Queue · Customer Support, IT Support”, never a bare “Queue” and never a count. Two names, then “+N” with every name in the tooltip, as chips do, and one press on its × clears it. A control that is doing something has to say what it is doing. MultiSelectFilter renders the label for you, so supply options with real names.'],
   ['In-page search names its scope', 'Two search fields on one screen are confusing unless they announce which is which. ScopedSearch puts the set in the placeholder — “Search 24 assets…”, “Search 9 changes…” — and ⌘K in the bar above stays the one that searches everything.'],
   ['The subtitle reports the subset', '“9 of 20 shown” whenever something narrows the list, the resting label when nothing does. subsetLabel() is the only place that decides, so a subset is never read as the whole.'],
   ['Cap the width, align it left', 'A list shares its left edge with the header above it. PageBody caps the column and aligns it left by default; centering it put the rows on a different edge from the module title — 152px apart at a 1600px window, and on Assets the edge jumped sideways between tabs that used different caps. Center it with the PageBody align prop only for a reading surface, where balanced margins genuinely help. This reverses the earlier rule; the header is the thing the body has to agree with.'],

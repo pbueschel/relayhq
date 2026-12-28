@@ -39,8 +39,9 @@ const LIGHT = {
    * set its colour. Always pair with `border` where the control must not change size. */
   raised: 'bg-white border-transparent shadow-raised',
   press: 'bg-white border-transparent shadow-raised hover:bg-stone-50 hover:shadow-raised-hover focus-visible:outline-2 focus-visible:outline-purple-600',
-  well: 'bg-stone-200/80 border-transparent shadow-well',
-  field: 'bg-stone-200/80 border-transparent shadow-well hover:bg-stone-200 placeholder:text-stone-500',
+  well: 'bg-stone-200/80 border-transparent',
+  field: 'bg-stone-200/80 border-transparent hover:bg-stone-200 placeholder:text-stone-600/85',
+  placeholder: 'placeholder:text-stone-600/85',   // an input with no surface of its own, inside a well
   segment: 'hover:bg-white/60 focus-visible:outline-2 focus-visible:outline-purple-600',
   drop: 'border-[1.5px] border-dashed border-stone-400 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-purple-600',
   focus: 'focus-visible:outline-2 focus-visible:outline-purple-600',
@@ -132,6 +133,7 @@ const DARK = {
   press: 'bg-night-600 border-transparent shadow-raised-night hover:bg-night-500 focus-visible:outline-2 focus-visible:outline-purple-400',
   well: 'bg-night-800 border-transparent shadow-well-night',
   field: 'bg-night-800 border-transparent shadow-well-night hover:bg-night-700 placeholder:text-night-300',
+  placeholder: 'placeholder:text-night-300',
   segment: 'hover:bg-night-700 focus-visible:outline-2 focus-visible:outline-purple-400',
   drop: 'border-[1.5px] border-dashed border-night-400 hover:bg-night-850 focus-visible:outline-2 focus-visible:outline-purple-400',
   focus: 'focus-visible:outline-2 focus-visible:outline-purple-400',

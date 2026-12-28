@@ -588,7 +588,7 @@ function PeopleMenu({ audience, db, menu }) {
               <IconButton icon={Upload} label="Import CSV" onClick={() => setImporting(true)} />
             </span>
             <span className="hidden min-[1200px]:inline-flex">
-              <Button variant="outline" size="sm" icon={Upload} className="whitespace-nowrap" onClick={() => setImporting(true)}>Import CSV</Button>
+              <Button variant="drop" size="sm" icon={Upload} className="whitespace-nowrap" onClick={() => setImporting(true)}>Import CSV</Button>
             </span>
           </>
         }
@@ -1651,7 +1651,7 @@ function ImportDialog({ audience, db, onClose }) {
             <div className="flex items-center gap-2 flex-wrap">
               <input ref={picker} type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" onChange={choose}
                 className="sr-only" aria-label="CSV file" tabIndex={-1} />
-              <Button variant="soft" accent={hue} size="sm" icon={FileSpreadsheet} onClick={() => picker.current?.click()}>
+              <Button variant="drop" size="sm" icon={FileSpreadsheet} onClick={() => picker.current?.click()}>
                 Choose a CSV file
               </Button>
               <Button variant="outline" size="sm" icon={FlaskConical}
