@@ -394,8 +394,10 @@ for (const route of ROUTES) {
 }
 
 /* The pop-up a name opens stays inside the window at 1024px, from a name near the right edge —
- * on a page, and inside a card (where it must also be drawn ABOVE the card). */
-const POP_ROUTES = ['#/assets', '#/workspace?card=ticket:tkt-4801'];
+ * on a page, and inside a card (where it must also be drawn ABOVE the card). The card is the
+ * knowledge card, whose owner sits at the right of its strip: since W22.1 the ticket card's
+ * assignee stands with its other controls on the left, and no name on it is near the edge. */
+const POP_ROUTES = ['#/assets', '#/library/knowledge?card=knowledge:kb-reset-password'];
 const POP_W = 1024;
 async function probePop(route) {
   for (let attempt = 1; attempt <= 3; attempt++) {
