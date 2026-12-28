@@ -2958,6 +2958,7 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="What it was for"
+                aria-label="Say what this time was for"
               />
             </Field>
             <ChargeableSwitch checked={charge} ariaLabel="Chargeable" onChange={setBillable}
@@ -3020,6 +3021,10 @@ function DurationStepper({ value, onChange }) {
         aria-invalid={bad}
         title={bad ? 'Type a time such as 45m, 1:30 or 1h 30m' : 'Arrow keys change it by 15 minutes'}
         value={value}
+        /* It opens filled in, so coming to it selects what is there: typing replaces it, and a
+           second press puts the cursor inside. */
+        onFocus={(e) => e.currentTarget.select()}
+        onMouseDown={(e) => { if (document.activeElement !== e.currentTarget) { e.preventDefault(); e.currentTarget.focus(); } }}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
           if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;

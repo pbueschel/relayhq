@@ -58,7 +58,7 @@ export function AssigneeControl({
           </button>
         )}
         <FloatMenu open={pop.open} anchorRef={pop.ref} width={256}>
-          <MenuLabel>{id ? action : 'Assign to'}</MenuLabel>
+          <MenuLabel>{id && action !== 'Reassign' ? action : 'Assign to'}</MenuLabel>
           <div className="max-h-72 overflow-y-auto">
             {none && <MenuItem label={none.label} hint={none.hint} selected={!id} onClick={() => pick(null)} />}
             {people.map(p => (
