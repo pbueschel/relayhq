@@ -1599,7 +1599,7 @@ portals and both themes. Settled on the mockups 12-27: **no Ask AI** anywhere (t
 the next phase), no gradient in the app, the assignee is one control beside the queue, labels sit
 at the end of the SLA line.
 
-- [ ] W22.1 — **Build it** — **AC:** the approved patch is applied and finished as product code: the two
+- [x] W22.1 — **Build it** — **AC:** the approved patch is applied and finished as product code: the two
   surfaces are design-system tokens that follow the theme by the app's own mechanism; every
   hand-built control in `src/` that looks like a control uses them, so no screen mixes old
   outlined controls with new; keyboard focus is visible on every raised and sunken control in
@@ -1607,11 +1607,16 @@ at the end of the SLA line.
   press; nothing on screen is dead: the time control's arrows step the duration, and **Upload on
   replies is left out** until replies can hold a file; `#/design` shows the new controls and its
   Rules tab states the two surfaces; a smoke guard keeps the old outlined recipe out.
-- [ ] W22.2 — **Gate it** — **AC:** every gate in `CLAUDE.md` exit 0 on the finished tree, each
+- [x] W22.2 — **Gate it** — **AC:** every gate in `CLAUDE.md` exit 0 on the finished tree, each
   run alone, output and exit code in files; click paths repointed only where a control really
   moved; landing shots regenerated and looked at; before/after pictures of the workspace, ticket
   card, article editor, Assets and portal in light and dark. Ends in a pull request, not a push
   to `main`: this one is built in the cloud, where only its own branch may be pushed.
+  **Built and gated 2026-12-28**, code tip `067c99a`, shots `0d49596`; gate files read by the lead,
+  all exit 0: smoke 3462, engines 482, contrast 29, build, render 49, width 19 + 2, card 27/0,
+  1,291 of 1,295 paths (the other 4 are marked not replayable by clicking), four extras. The landing
+  shots were taken on Linux, whose system font is wider than the Mac's (the desk title is cut to
+  "My Workspa…"): **retake them on the Mac** before the pitch is shared.
 
 ### E20 — Multi-company, managed service provider, consultancy: settle the model (reopened 2026-12-12)
 
