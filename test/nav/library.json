@@ -441,7 +441,7 @@
       "nav:Back",
       "nav:Library",
       "Reset your Northwind password",
-      "Change owner"
+      "aria:Change owner"
      ],
      "clicks": 6,
      "lands_in": "card",
@@ -453,7 +453,7 @@
      "hold_ms": 120,
      "probe": true,
      "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const devon = (st.directory || []).find(p => p.id === 'usr-devon'); const m = document.querySelector('[role=dialog] [role=menu]'); return { devon: devon && devon.status, offered: m ? [...m.querySelectorAll('[role=menuitem]')].map(e => e.innerText.split('\\n')[0]) : null }; })()",
-     "notes": "NEW (W17.2). MUTATES. The menu's 'Unassigned' hint proves the picker is open; expect_absent fails if Devon is among its items. Before W17.2 the picker offered the whole directory. eval: Devon's stored status and the names offered."
+     "notes": "NEW (W17.2). MUTATES. The menu's 'Unassigned' hint proves the picker is open; expect_absent fails if Devon is among its items. Before W17.2 the picker offered the whole directory. eval: Devon's stored status and the names offered. W22.1: the word beside the name became the arrow of the one name-and-arrow control, so the step finds it by its label; same control, same menu, same count."
     },
     {
      "id": "knowledge.leaver.kept-and-marked",
@@ -466,7 +466,7 @@
       "nav:Back",
       "nav:Library",
       "External monitor flickers, blanks or drops out",
-      "Change owner"
+      "aria:Change owner"
      ],
      "clicks": 6,
      "lands_in": "card",
@@ -474,7 +474,7 @@
      "hold_ms": 120,
      "probe": true,
      "eval": "(() => { const d = [...document.querySelectorAll('[role=dialog]')].pop(); const mark = d && d.querySelector('[data-person-status]'); const m = d && d.querySelector('[role=menu]'); return { mark: mark && mark.getAttribute('data-person-status'), beside: mark && mark.previousElementSibling && mark.previousElementSibling.innerText, offeredHere: m ? [...m.querySelectorAll('[role=menuitem]')].some(e => e.innerText.startsWith('Devon Okafor')) : null }; })()",
-     "notes": "NEW (W17.2). MUTATES. Nothing else on the knowledge card says 'deprovisioned', so the text exists only if PersonStatusMark rendered beside the owner. eval: the mark sits right after Devon's name, and offerable keeps the stored owner selectable on his own atom (offeredHere true)."
+     "notes": "NEW (W17.2). MUTATES. Nothing else on the knowledge card says 'deprovisioned', so the text exists only if PersonStatusMark rendered beside the owner. eval: the mark sits right after Devon's name, and offerable keeps the stored owner selectable on his own atom (offeredHere true). W22.1: the word beside the name became the arrow of the one name-and-arrow control, so the step finds it by its label; same control, same menu, same count."
     },
     {
      "id": "knowledge.leaver.row-marked",

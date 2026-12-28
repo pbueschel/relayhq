@@ -2966,7 +2966,7 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
                 : `You chose this · the default was ${def.billable ? 'chargeable' : 'not chargeable'}, ${def.why}`} />
             {/* The amount and the button that logs it are one control. */}
             <LineAction>
-              <span className={cx('inline-flex items-center rounded-xl border p-[3px] gap-1.5', t.raised, a('rose').ringWithin)}>
+              <span className={cx('inline-flex items-center rounded-xl border p-[2px] gap-1.5', t.raised, a('rose').ringWithin)}>
                 <DurationStepper value={dur} onChange={setDur} />
                 <Button
                   variant="grad" size="sm"
@@ -3432,6 +3432,7 @@ function PeoplePicker({ label, people, value, onChange, allowNone = true, pillLa
         active={!pillLabel && !!current}
         open={open}
         onClick={() => setOpen(o => !o)}
+        className="py-2"   /* the height of the inputs it stands beside */
       />
       <Menu open={open} onClose={() => setOpen(false)} width="w-64" align={align}>
         <MenuLabel>{label}</MenuLabel>

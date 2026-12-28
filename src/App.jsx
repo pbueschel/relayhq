@@ -379,7 +379,7 @@ function Sidebar({ collapsed, setCollapsed, route, dark, toggle }) {
           {!collapsed && (
             <span className={cx('relative w-9 h-5 rounded-full transition-colors',
               dark ? a('purple').solid : t.trackOff)}>
-              <span className={cx('absolute top-0.5 w-4 h-4 rounded-full bg-white transition-transform',
+              <span className={cx('absolute left-0 top-0.5 w-4 h-4 rounded-full bg-white transition-transform',
                 dark ? 'translate-x-[18px]' : 'translate-x-0.5')} />
             </span>
           )}

@@ -521,9 +521,13 @@
     "Retire legacy API keys"
    ],
    "clicks": 1,
-   "expect_text": "Reassign",
+   "expect_text": "Emma Williams",
+   "expect_card_text": "Emma Williams",
    "lands_in": "card",
-   "hold_ms": 120
+   "hold_ms": 120,
+   "eval": "!!document.querySelector('[role=dialog] button[aria-label=\"Reassign\"]')",
+   "expect_eval": true,
+   "notes": "W22.1: Reassign was a word beside the name; it is now the label of the arrow in the one name-and-arrow control, so the text proof is the name and the eval requires the arrow."
   },
   {
    "id": "projects.edit.task-tag-add",
@@ -738,7 +742,7 @@
    "start": "#/projects",
    "path": [
     "Retire legacy API keys",
-    "Reassign",
+    "aria:Reassign",
     "Priya Raman"
    ],
    "clicks": 3,
@@ -746,7 +750,7 @@
    "lands_in": "card",
    "hold_ms": 120,
    "eval": "({ menuStillOpen: !!document.querySelector('[role=dialog] [role=menu]'), stillNamesEmma: /Emma Williams/.test(document.querySelector('[role=dialog]').innerText) })",
-   "notes": "MUTATES. The name beside Assigned is a person link and must follow the reassign at once — this path caught it naming the previous person."
+   "notes": "MUTATES. The name beside Assigned is a person link and must follow the reassign at once — this path caught it naming the previous person. W22.1: the word beside the name became the arrow of the one name-and-arrow control, so the step finds it by its label; same control, same menu, same count."
   },
   {
    "id": "projects.person.after-reassign",
@@ -756,7 +760,7 @@
    "start": "#/projects",
    "path": [
     "Retire legacy API keys",
-    "Reassign",
+    "aria:Reassign",
     "Priya Raman",
     "Priya Raman",
     "Open full profile"
@@ -765,7 +769,7 @@
    "lands_in": "card",
    "hold_ms": 120,
    "eval": "({ hash: location.hash, pageBeneath: location.hash.split('?')[0], dialogs: document.querySelectorAll('[role=dialog]').length })",
-   "notes": "MUTATES. Address must be #/projects?card=person:usr-priya, not usr-emma. Four clicks because it reassigns first.",
+   "notes": "MUTATES. Address must be #/projects?card=person:usr-priya, not usr-emma. Four clicks because it reassigns first. W22.1: the word beside the name became the arrow of the one name-and-arrow control, so the step finds it by its label; same control, same menu, same count.",
    "expect_card_text": "Identity source"
   },
   {
@@ -1160,9 +1164,10 @@
    "path": [
     "Mobile App Release 4.2",
     "Project settings",
-    "Change owner"
+    "aria:Change owner"
    ],
    "clicks": 3,
+   "notes": "W22.1: the word beside the name became the arrow of the one name-and-arrow control, so the step finds it by its label; same control, same menu, same count.",
    "expect_text": "Design Team Lead",
    "lands_in": "card",
    "hold_ms": 120
@@ -1556,7 +1561,7 @@
     "nav:Back",
     "nav:Projects",
     "Certification badge artwork",
-    "Reassign"
+    "aria:Reassign"
    ],
    "clicks": 6,
    "lands_in": "card",
@@ -1567,7 +1572,7 @@
     "text": "devon okafor"
    },
    "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const d = (st.directory || []).find(p => p.id === 'usr-devon') || {}; const m = [...document.querySelectorAll('[role=dialog] [role=menu]')].pop(); return { devon: d.status, offered: m ? [...m.querySelectorAll('[role=menuitem]')].map(b => b.innerText.split('\\n')[0]) : 'no menu' }; })()",
-   "notes": "NEW (W17.2). MUTATES (the sync). Devon is a member of Northwind Academy Launch, so before the sync the Assign to menu lists him; after it, only active members (Nadia Haddad is the positive control that the menu is open). expect_absent fails if the menu is missing or names him."
+   "notes": "NEW (W17.2). MUTATES (the sync). Devon is a member of Northwind Academy Launch, so before the sync the Assign to menu lists him; after it, only active members (Nadia Haddad is the positive control that the menu is open). expect_absent fails if the menu is missing or names him. W22.1: the word beside the name became the arrow of the one name-and-arrow control, so the step finds it by its label; same control, same menu, same count."
   },
   {
    "id": "projects.leaver.marked",

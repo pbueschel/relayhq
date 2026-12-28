@@ -671,14 +671,14 @@
      "start": "#/changes",
      "path": [
       "CHG-1046",
-      "Reassign"
+      "aria:Reassign"
      ],
      "clicks": 2,
      "lands_in": "card",
      "expect_text": "The change has no implementer",
      "eval": "document.querySelectorAll('[role=dialog]').length",
      "probe": true,
-     "notes": "NEW. An in-card menu (the ticket card’s people picker), not a dialog and not a native select."
+     "notes": "NEW. An in-card menu (the ticket card’s people picker), not a dialog and not a native select. W22.1: the word beside the name became the arrow of the one name-and-arrow control, so the step finds it by its label; same control, same menu, same count."
     },
     {
      "id": "changes.edit.implementer",
@@ -687,7 +687,7 @@
      "start": "#/changes",
      "path": [
       "CHG-1046",
-      "Reassign",
+      "aria:Reassign",
       "Mike Chen"
      ],
      "clicks": 3,
@@ -696,7 +696,7 @@
      "hold_ms": 120,
      "eval": "(() => { const c = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.changes || []).find(x => x.id === 'chg-1046'); return c ? c.assigneeId : 'no such change in storage'; })()",
      "probe": true,
-     "notes": "Was probe:false (an unnamed native select in the last block). An in-card menu in the strip now."
+     "notes": "Was probe:false (an unnamed native select in the last block). An in-card menu in the strip now. W22.1: the word beside the name became the arrow of the one name-and-arrow control, so the step finds it by its label; same control, same menu, same count."
     },
     {
      "id": "changes.edit.affected",
@@ -1348,7 +1348,7 @@
      "start": "#/changes",
      "path": [
       "CHG-1046",
-      "Reassign",
+      "aria:Reassign",
       "Mike Chen",
       "Mike Chen",
       "Open full profile"
@@ -1359,7 +1359,7 @@
      "hold_ms": 120,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
-     "notes": "NEW. MUTATES. Regression: the shared link kept naming and opening the previous person after a reassignment. The address must be ?card=person:usr-mike.",
+     "notes": "NEW. MUTATES. Regression: the shared link kept naming and opening the previous person after a reassignment. The address must be ?card=person:usr-mike. W22.1: the word beside the name became the arrow of the one name-and-arrow control, so the step finds it by its label; same control, same menu, same count.",
      "expect_card_text": "Identity source"
     },
     {
@@ -1477,7 +1477,7 @@
       "nav:Back",
       "nav:Changes",
       "CHG-1046",
-      "Reassign"
+      "aria:Reassign"
      ],
      "clicks": 6,
      "lands_in": "card",
@@ -1489,7 +1489,7 @@
      "hold_ms": 120,
      "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const d = (st.directory || []).find(p => p.id === 'usr-devon'); const m = document.querySelector('[role=dialog] [role=menu]'); return { devon: d && d.status, offered: m ? [...m.querySelectorAll('[role=menuitem]')].length : 'no menu', named: m ? m.innerText.includes('Devon Okafor') : null }; })()",
      "probe": true,
-     "notes": "NEW (W17.2, m-service). MUTATES (the sync). Without offerable the menu lists the whole directory, Devon included, and expect_absent fails text-present. eval: Devon's stored status and the menu's size."
+     "notes": "NEW (W17.2, m-service). MUTATES (the sync). Without offerable the menu lists the whole directory, Devon included, and expect_absent fails text-present. eval: Devon's stored status and the menu's size. W22.1: the word beside the name became the arrow of the one name-and-arrow control, so the step finds it by its label; same control, same menu, same count."
     },
     {
      "id": "changes.person.leaver-mark",
@@ -1785,12 +1785,12 @@
      ],
      "clicks": 1,
      "lands_in": "card",
-     "expect_text": "Reassign",
-     "expect_card_text": "Reassign",
-     "eval": "({ status: !!document.querySelector('[role=dialog] [aria-label^=\"Status:\"]'), priority: !!document.querySelector('[role=dialog] [aria-label^=\"Priority:\"]') })",
+     "expect_text": "Priya Raman",
+     "expect_card_text": "Priya Raman",
+     "eval": "({ owner: !!document.querySelector('[role=dialog] button[aria-label=\"Reassign\"]'), status: !!document.querySelector('[role=dialog] [aria-label^=\"Status:\"]'), priority: !!document.querySelector('[role=dialog] [aria-label^=\"Priority:\"]') })",
      "expect_eval": true,
      "probe": true,
-     "notes": "Were two unnamed native selects. W21.1: D25 wrote 'Priority:', which is only the dropdown's aria-label (innerText never has it); the visible proof is the owner's Reassign beside the two value dropdowns, and the eval records both aria names."
+     "notes": "Were two unnamed native selects. W21.1: D25 wrote 'Priority:', which is only the dropdown's aria-label (innerText never has it); the eval records both aria names. W22.1: the owner's Reassign is now the label of the arrow in the one name-and-arrow control, so the text proof is the owner's name and the eval looks for all three controls."
     },
     {
      "id": "problems.facet.ladder",
@@ -1993,7 +1993,7 @@
      "start": "#/problems",
      "path": [
       "PRB-202",
-      "Reassign",
+      "aria:Reassign",
       "Mike Chen"
      ],
      "clicks": 3,
@@ -2002,7 +2002,7 @@
      "hold_ms": 120,
      "eval": "(() => { const p = (JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state.problems || []).find(x => x.id === 'prb-sync-334'); return p ? p.assigneeId : 'no such problem in storage'; })()",
      "probe": true,
-     "notes": "NEW (was an unnamed native select). MUTATES."
+     "notes": "NEW (was an unnamed native select). MUTATES. W22.1: the word beside the name became the arrow of the one name-and-arrow control, so the step finds it by its label; same control, same menu, same count."
     },
     {
      "id": "problems.edit.priority",
@@ -2524,7 +2524,7 @@
      "start": "#/problems",
      "path": [
       "PRB-202",
-      "Reassign",
+      "aria:Reassign",
       "Mike Chen",
       "Mike Chen",
       "Open full profile"
@@ -2535,7 +2535,7 @@
      "hold_ms": 120,
      "eval": "({ hash: location.hash, dialogs: document.querySelectorAll('[role=dialog]').length, back: (document.querySelector('[role=dialog] [aria-label^=\"Back to\"]') || {}).innerText || null })",
      "probe": true,
-     "notes": "NEW. MUTATES. Regression: the avatar said Mike Chen and the link still said, and opened, Priya Raman. The address must be ?card=person:usr-mike.",
+     "notes": "NEW. MUTATES. Regression: the avatar said Mike Chen and the link still said, and opened, Priya Raman. The address must be ?card=person:usr-mike. W22.1: the word beside the name became the arrow of the one name-and-arrow control, so the step finds it by its label; same control, same menu, same count.",
      "expect_card_text": "Identity source"
     },
     {
@@ -2567,7 +2567,7 @@
       "nav:Back",
       "nav:Problems",
       "PRB-202",
-      "Reassign"
+      "aria:Reassign"
      ],
      "clicks": 6,
      "lands_in": "card",
@@ -2579,7 +2579,7 @@
      "hold_ms": 120,
      "eval": "(() => { const st = JSON.parse(localStorage.getItem('relayhq.demo.v1') || '{\"state\":{}}').state; const d = (st.directory || []).find(p => p.id === 'usr-devon'); const m = document.querySelector('[role=dialog] [role=menu]'); return { devon: d && d.status, offered: m ? [...m.querySelectorAll('[role=menuitem]')].length : 'no menu', named: m ? m.innerText.includes('Devon Okafor') : null }; })()",
      "probe": true,
-     "notes": "NEW (W17.2, m-service). MUTATES (the sync). Without offerable the menu lists the whole directory, Devon included, and expect_absent fails text-present."
+     "notes": "NEW (W17.2, m-service). MUTATES (the sync). Without offerable the menu lists the whole directory, Devon included, and expect_absent fails text-present. W22.1: the word beside the name became the arrow of the one name-and-arrow control, so the step finds it by its label; same control, same menu, same count."
     },
     {
      "id": "problems.create",
