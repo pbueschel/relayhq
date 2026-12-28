@@ -584,7 +584,7 @@ export function ViewPick({ label, items = [], value, onChange, accent = 'amber' 
         aria-expanded={open}
         aria-haspopup="menu"
         className={cx('flex items-center gap-1.5 px-2.5 border transition-colors',
-          CONTROL_H, CONTROL_R, t.bgInput, t.borderLight, t.textSecondary)}
+          CONTROL_H, CONTROL_R, 'soft-ctl', t.textSecondary)}
       >
         {Mark && <Mark size={ICON.base} className={cx('flex-shrink-0', c.fg)} />}
         <span className="text-xs whitespace-nowrap">{`${label} · ${current?.label || ''}`}</span>

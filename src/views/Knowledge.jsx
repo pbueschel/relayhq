@@ -5,6 +5,7 @@ import {
   Clock, ListChecks, Bold, Italic, Underline, List, Heading3, Image as ImageIcon,
   Video, Type, AlertCircle, Check, Layers, Circle, Lock, Target, User,
   Share2, X, Pencil, Library as LibraryIcon,
+  ListOrdered,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON, DENSITY, ENTITIES, entityHue,
@@ -1395,6 +1396,7 @@ function RichText({ value, onCommit, placeholder = 'Write…', minHeight = 'min-
         italic: document.queryCommandState('italic'),
         underline: document.queryCommandState('underline'),
         bullet: document.queryCommandState('insertUnorderedList'),
+        number: document.queryCommandState('insertOrderedList'),
         heading: /h3/i.test(document.queryCommandValue('formatBlock') || ''),
       });
     } catch { /* queryCommandState is unavailable in some engines; toolbar just stays neutral */ }
@@ -1411,25 +1413,33 @@ function RichText({ value, onCommit, placeholder = 'Write…', minHeight = 'min-
     { id: 'bold', icon: Bold, label: 'Bold', on: marks.bold, run: () => run('bold') },
     { id: 'italic', icon: Italic, label: 'Italic', on: marks.italic, run: () => run('italic') },
     { id: 'underline', icon: Underline, label: 'Underline', on: marks.underline, run: () => run('underline') },
-    { id: 'bullet', icon: List, label: 'Bullet list', on: marks.bullet, run: () => run('insertUnorderedList') },
-    { id: 'heading', icon: Heading3, label: 'Heading', on: marks.heading, run: () => run('formatBlock', marks.heading ? 'p' : 'h3') },
   ];
+  const lists = [
+    { id: 'bullet', icon: List, label: 'Bullet list', on: marks.bullet, run: () => run('insertUnorderedList') },
+    { id: 'number', icon: ListOrdered, label: 'Numbered list', on: marks.number, run: () => run('insertOrderedList') },
+  ];
+  const KEY = { bold: '⌘ + B', italic: '⌘ + I', underline: '⌘ + U' };
+  const tool = (x) => (
+    <button key={x.id} aria-label={x.label} aria-pressed={!!x.on} onMouseDown={e => e.preventDefault()} onClick={x.run}
+      className={cx('group/tip relative w-7 h-7 rounded-lg flex items-center justify-center transition-colors', x.on ? cx('soft-ctl', t.text) : cx(t.textSecondary, t.bgHover))}>
+      <x.icon size={ICON.md} />
+      <span data-tip={x.id} className={cx('soft-ctl absolute bottom-full mb-2.5 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-lg text-xs whitespace-nowrap opacity-0 pointer-events-none group-hover/tip:opacity-100', t.textSecondary)}>
+        {x.label}{KEY[x.id] ? `: ${KEY[x.id]}` : ''}
+      </span>
+    </button>
+  );
 
   return (
-    <div className={cx('rounded-xl border overflow-hidden', t.bgInput, t.borderLight)}>
-      <div className={cx('flex items-center gap-0.5 px-1.5 py-1 border-b', t.borderLight, t.bgSubtle)}>
-        {tools.map(tool => (
-          <IconButton
-            key={tool.id}
-            icon={tool.icon}
-            label={tool.label}
-            size={ICON.base}
-            accent={tool.on ? accent : undefined}
-            className={tool.on ? c.softStrong : undefined}
-            onMouseDown={e => e.preventDefault()}
-            onClick={tool.run}
-          />
-        ))}
+    <div>
+      <div className="soft-ctl flex items-center gap-1 p-1.5 rounded-[14px] mb-2 relative z-10">
+        <button onMouseDown={e => e.preventDefault()} onClick={() => run('formatBlock', marks.heading ? 'p' : 'h3')}
+          className={cx('soft-well flex items-center gap-1.5 h-[30px] px-3 rounded-[10px] text-sm font-medium', t.textSecondary)}>
+          {marks.heading ? 'Heading' : 'Body text'} <ChevronDown size={ICON.base} className={t.textMuted} />
+        </button>
+        <span className={cx('w-px h-5 mx-1.5', t.rule)} />
+        {tools.map(tool)}
+        <span className={cx('w-px h-5 mx-1.5', t.rule)} />
+        <span className="soft-well inline-flex p-px rounded-[10px] gap-0.5">{lists.map(tool)}</span>
         <span className={cx('ml-auto text-[10px] pr-1.5', t.textMuted)}>Saves when you click away</span>
       </div>
       <div
@@ -1445,7 +1455,7 @@ function RichText({ value, onCommit, placeholder = 'Write…', minHeight = 'min-
         onKeyUp={sync}
         onMouseUp={sync}
         onFocus={sync}
-        className={cx('rhq-prose px-3 py-2.5 text-sm leading-relaxed outline-none overflow-auto',
+        className={cx('rhq-prose rounded-xl border px-3 py-2.5 text-sm leading-relaxed outline-none overflow-auto', t.bgCard, t.borderLight,
           minHeight, t.text, 'focus:ring-0')}
       />
     </div>

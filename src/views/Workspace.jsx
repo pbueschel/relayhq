@@ -8,6 +8,7 @@ import {
   MonitorSmartphone, Star, Pause, X, Hash, Target, ShoppingCart,
   BookOpen, Monitor, Key,
   Eye, EyeOff, Ban, Coins, FileSignature, UserX, PencilLine, Trash2,
+  CloudUpload, ChevronsUpDown,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON, DENSITY, PRIORITY, STATUS,
@@ -2718,7 +2719,7 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
   const totals = timeTotals(entries);
   const org = companyOf(data, ticket.orgId);
 
-  const [dur, setDur] = useState('');
+  const [dur, setDur] = useState('30m');
   const [note, setNote] = useState('');
   const [who, setWho] = useState(meId);
   const [when, setWhen] = useState(() => localStamp(new Date(nowISO())));
@@ -2735,7 +2736,7 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
   const def = billableDefault(data, ticket, at);
   const charge = billable === null ? def.billable : billable;
 
-  const reset = () => { setDur(''); setNote(''); setBillable(null); };
+  const reset = () => { setDur('30m'); setNote(''); setBillable(null); };
 
   const log = () => {
     if (!mins || !note.trim()) return;
@@ -2937,16 +2938,7 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
            * the right end, then Log. Where the default came from is the
            * switch's tooltip, and the agreement is named in the Time line above. */}
           <div className="flex flex-wrap items-end gap-2">
-            <Field label="Duration" className="w-20">
-              <Input
-                accent="rose"
-                value={dur}
-                onChange={(e) => setDur(e.target.value)}
-                placeholder="45m"
-                className="font-mono"
-              />
-            </Field>
-            <Field label="When" className="w-52">
+            <Field label="When" className="w-[13.25rem]">
               <Input accent="rose" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
             </Field>
             <Field label="Who did it" className="w-36">
@@ -2966,23 +2958,30 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
                 accent="rose"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Say what this time was for"
+                placeholder="What it was for"
               />
             </Field>
             <ChargeableSwitch checked={charge} ariaLabel="Chargeable" onChange={setBillable}
               title={billable === null
                 ? `Default: ${def.billable ? 'chargeable' : 'not chargeable'} · ${def.why}`
                 : `You chose this · the default was ${def.billable ? 'chargeable' : 'not chargeable'}, ${def.why}`} />
+            {/* The amount and the button that logs it are one control. */}
             <LineAction>
+              <span className="soft-ctl inline-flex items-center rounded-xl p-1 gap-2">
+              <span className={cx('flex items-center gap-1 pl-2 text-sm', t.textMuted)}>
+                <input aria-label="Duration" value={dur} onChange={(e) => setDur(e.target.value)}
+                  className={cx('w-9 bg-transparent outline-none font-semibold', t.text)} />
+                <ChevronsUpDown size={ICON.base} aria-hidden="true" />
+              </span>
               <Button
                 variant="grad" size="sm"
                 module={MODULE}
-                icon={Timer}
                 disabled={!mins || !note.trim()}
                 onClick={log}
               >
-                {!mins ? 'Log time' : `Log ${fmtMins(mins)}`}
+                Log time
               </Button>
+              </span>
             </LineAction>
           </div>
         </Card>
@@ -3284,15 +3283,18 @@ function Composer({ onSend, accent = 'rose' }) {
   };
   return (
     <Card className={cx(DENSITY.cardPad, 'space-y-2')}>
-      <TileGroup
-        value={internal ? 'internal' : 'public'}
-        onChange={choose}
-        columns={2}
-        options={[
-          { value: 'public', label: 'Public reply', hint: 'The requester sees this', icon: Globe, accent: 'emerald' },
-          { value: 'internal', label: 'Internal note', hint: 'Staff only', icon: Lock, accent: 'amber' },
-        ]}
-      />
+      <div className="flex items-center justify-between gap-2">
+        <SubTabs
+          inline
+          value={internal ? 'internal' : 'public'}
+          onChange={choose}
+          items={[
+            { value: 'public', label: 'Public reply', icon: Globe, accent: 'emerald' },
+            { value: 'internal', label: 'Internal note', icon: Lock, accent: 'amber' },
+          ]}
+        />
+        <span className={cx('text-xs', t.textMuted)}>{internal ? 'Staff only' : 'The requester sees this'}</span>
+      </div>
       <div ref={wrapRef}>
         <Textarea
           rows={3}
@@ -3306,8 +3308,9 @@ function Composer({ onSend, accent = 'rose' }) {
           placeholder={internal ? 'What should the next agent know?' : 'Write a reply the requester will read…'}
         />
       </div>
-      <div className="flex items-center justify-end gap-2">
-        <span className={cx('text-[11px]', t.textMuted)}>⌘↵ sends</span>
+      <div className="flex items-center gap-2">
+        <Button variant="drop" icon={CloudUpload}>Upload</Button>
+        <span className={cx('text-[11px] ml-auto', t.textMuted)}>⌘↵ sends</span>
         <Button
           variant="solid"
           accent={internal ? 'amber' : accent}
@@ -3370,18 +3373,25 @@ function TilePicker({ label, icon, value, options, onChange, columns = 3, accent
   );
 }
 
-function PeoplePicker({ label, people, value, onChange, allowNone = true, pillLabel, align }) {
+function PeoplePicker({ label, people, value, onChange, allowNone = true, pillLabel, align, compact }) {
   const [open, setOpen] = useState(false);
   const current = people.find(p => p.id === value);
   return (
     <div className="relative">
-      <FilterPill
-        icon={User}
-        label={pillLabel || current?.name || 'Unassigned'}
-        active={!pillLabel && !!current}
-        open={open}
-        onClick={() => setOpen(o => !o)}
-      />
+      {compact ? (
+        <button type="button" aria-label={`${label} someone else`} aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(o => !o)}
+          className="w-6 h-6 rounded-md flex items-center justify-center">
+          <ChevronDown size={ICON.base} className="opacity-60" />
+        </button>
+      ) : (
+        <FilterPill
+          icon={User}
+          label={pillLabel || current?.name || 'Unassigned'}
+          active={!pillLabel && !!current}
+          open={open}
+          onClick={() => setOpen(o => !o)}
+        />
+      )}
       <Menu open={open} onClose={() => setOpen(false)} width="w-64" align={align}>
         <MenuLabel>{label}</MenuLabel>
         {allowNone && (
@@ -3694,10 +3704,23 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
               <PriorityFlag priority={ticket.priority} />
             </>
           )}
-          {canWork ? (
-            <LabelEditor items={labels} offered={labelsInUse} accent="rose" icon={Tag} noun="label"
-              onChange={(next) => patch({ labels: [...hiddenLabels, ...next] })} />
-          ) : labels.length > 0 && <ChipGroup items={labels} accent="rose" icon={Tag} max={4} />}
+          {/* Who has it, as one control beside the queue: the name opens the
+              person's card, the chevron reassigns (Unassigned is in its menu). */}
+          {ticket.assigneeId ? (
+            <span className="soft-ctl inline-flex items-center gap-2 rounded-[10px] h-[34px] pl-1.5 pr-1">
+              <span className="sr-only">Assigned to</span>
+              <Avatar name={personName(data, ticket.assigneeId) || 'Unknown'} size="md" />
+              <PersonLink id={ticket.assigneeId} className="text-sm font-medium" />
+              <PersonStatusMark id={ticket.assigneeId} />
+              {canWork && (
+                <PeoplePicker label="Assign to" compact people={pickablePeople(data, [ticket.assigneeId])}
+                  value={ticket.assigneeId} onChange={(v) => patch({ assigneeId: v })} align="right" />
+              )}
+            </span>
+          ) : canWork ? (
+            <PeoplePicker label="Assign to" pillLabel="Unassigned" people={pickablePeople(data, [])}
+              value={null} onChange={(v) => patch({ assigneeId: v })} />
+          ) : <Chip accent="amber">Unassigned</Chip>}
           {/* Whose desk the record sits on is a multi-company question. With
               one company the requester line below already says Customer or
               Employee, which is the same fact in the reader's own terms. */}
@@ -3710,31 +3733,6 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
             </button>
           )}
           <AccessChip access={access} />
-          <span className="ml-auto flex items-center gap-1.5">
-            <span className={cx('text-xs', t.textMuted)}>Assigned</span>
-            {/* The avatar said who by initials only; the name beside it is the
-                link to the person the ticket is with. The name stays a link, not
-                a dropdown; Reassign sits right after it (D24). */}
-            {ticket.assigneeId
-              ? (
-                <>
-                  <Avatar name={personName(data, ticket.assigneeId) || 'Unknown'} size="md" />
-                  <PersonLink id={ticket.assigneeId} className="text-xs" />
-                  <PersonStatusMark id={ticket.assigneeId} />
-                </>
-              )
-              : <Chip accent="amber">Unassigned</Chip>}
-            {canWork && (
-              <PeoplePicker
-                label="Assign to"
-                pillLabel={ticket.assigneeId ? 'Reassign' : 'Assign'}
-                people={pickablePeople(data, [ticket.assigneeId])}
-                value={ticket.assigneeId}
-                onChange={(v) => patch({ assigneeId: v })}
-                align="right"
-              />
-            )}
-          </span>
         </div>
 
         {!canWork && (
@@ -3749,9 +3747,15 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
 
         {/* THE CLOCK, in one sentence. The chip form of it is in the footer,
             which is also always on screen, so it is not drawn twice. */}
-        <div className={cx('flex items-start gap-1.5 text-xs', t.textSecondary)}>
-          <Timer size={ICON.base} className="flex-shrink-0 mt-0.5" />
-          <span className="min-w-0">{slaSentence(sla)}</span>
+        <div className="flex items-center justify-between gap-x-3 gap-y-1.5 flex-wrap">
+          <span className={cx('flex items-start gap-1.5 text-xs min-w-0', t.textSecondary)}>
+            <Timer size={ICON.base} className="flex-shrink-0 mt-0.5" />
+            <span className="min-w-0">{slaSentence(sla)}</span>
+          </span>
+          {canWork ? (
+            <LabelEditor items={labels} offered={labelsInUse} accent="rose" icon={Tag} noun="label"
+              onChange={(next) => patch({ labels: [...hiddenLabels, ...next] })} />
+          ) : labels.length > 0 && <ChipGroup items={labels} accent="rose" icon={Tag} max={4} />}
         </div>
 
         {/* What stops it closing, said where the status is changed (W17.12, W17.17). */}

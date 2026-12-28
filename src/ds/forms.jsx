@@ -28,13 +28,13 @@ export function Field({ label, hint, required, error, children, className }) {
   );
 }
 
-const CONTROL_BASE = 'w-full rounded-lg px-3 py-2 text-sm outline-none transition-colors border';
+const CONTROL_BASE = 'w-full rounded-[10px] px-3 py-2 text-sm outline-none transition-colors border';
 
 export function Input({ accent = 'purple', className, ...rest }) {
   const { t, a } = useTheme();
   return (
     <input
-      className={cx(CONTROL_BASE, t.bgInput, t.borderLight, t.text, a(accent).ring, className)}
+      className={cx(CONTROL_BASE, 'soft-well', t.text, a(accent).ring, className)}
       {...rest}
     />
   );
@@ -45,7 +45,7 @@ export function Textarea({ accent = 'purple', rows = 4, className, ...rest }) {
   return (
     <textarea
       rows={rows}
-      className={cx(CONTROL_BASE, t.bgInput, t.borderLight, t.text, a(accent).ring, 'resize-y', className)}
+      className={cx(CONTROL_BASE, 'soft-well', t.text, a(accent).ring, 'resize-y', className)}
       {...rest}
     />
   );
@@ -132,7 +132,7 @@ export function Select({ accent = 'purple', options = [], placeholder, className
   const { t, a } = useTheme();
   return (
     <select
-      className={cx(CONTROL_BASE, t.bgInput, t.borderLight, t.text, a(accent).ring, 'cursor-pointer', className)}
+      className={cx(CONTROL_BASE, 'soft-well', t.text, a(accent).ring, 'cursor-pointer', className)}
       {...rest}
     >
       {placeholder && <option value="">{placeholder}</option>}

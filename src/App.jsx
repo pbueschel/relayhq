@@ -4,6 +4,7 @@ import {
   GraduationCap, Workflow, Globe, Palette, GitBranch, AlertOctagon, Stamp,
   Building2, Receipt, Moon, Sun, ChevronRight, Users as UsersIcon, Settings2,
   ArrowLeft, ShieldCheck, LayoutTemplate, User, RefreshCw,
+  PanelLeftClose, PanelLeftOpen,
 } from 'lucide-react';
 import { useTheme, cx, ICON, FLAT, tint } from '@/ds';
 import { useRoute, navigate } from '@/lib/router.js';
@@ -324,10 +325,10 @@ function Sidebar({ collapsed, setCollapsed, route, dark, toggle }) {
         onClick={() => setCollapsed(c => !c)}
         title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        className={cx('absolute top-16 -right-3 w-6 h-6 rounded-full border shadow-sm flex items-center justify-center z-10',
-          t.floatBg, t.floatBorder, t.textSecondary)}
+        className={cx('soft-ctl w-8 h-8 rounded-[10px] flex items-center justify-center z-10',
+          collapsed ? 'mx-auto mt-2' : 'absolute top-[14px] right-3', t.textSecondary)}
       >
-        <ChevronRight size={13} className={collapsed ? '' : 'rotate-180'} />
+        {collapsed ? <PanelLeftOpen size={ICON.md} /> : <PanelLeftClose size={ICON.md} />}
       </button>
 
       <div className="flex-1 overflow-y-auto overflow-x-hidden py-2">

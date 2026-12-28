@@ -1309,7 +1309,7 @@ function ViewPicker({ value, onChange, options, accent = 'cyan' }) {
         aria-haspopup="listbox"
         aria-expanded={open}
         className={cx('flex items-center gap-1.5 px-2.5 border transition-colors',
-          CONTROL_H, CONTROL_R, t.bgInput, t.borderLight, t.textSecondary)}
+          CONTROL_H, CONTROL_R, 'soft-ctl', t.textSecondary)}
       >
         <current.icon size={ICON.base} className={cx('flex-shrink-0', c.fg)} />
         <span className="text-xs whitespace-nowrap">View · {current.label}</span>
@@ -1523,7 +1523,7 @@ function HardwareTab({ estate, tabs }) {
               <IconButton icon={Upload} label="Import CSV" onClick={() => setImporting(true)} />
             </span>
             <span className="hidden min-[1600px]:inline-flex">
-              <Button variant="outline" size="sm" icon={Upload} aria-label="Import CSV" className="whitespace-nowrap" onClick={() => setImporting(true)}>Import CSV</Button>
+              <Button variant="drop" size="sm" icon={Upload} aria-label="Import CSV" className="whitespace-nowrap" onClick={() => setImporting(true)}>Import CSV</Button>
             </span>
           </>
         }

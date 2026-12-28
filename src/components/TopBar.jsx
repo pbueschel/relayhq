@@ -110,8 +110,7 @@ export function TopBar({ onOpenPalette }) {
       </nav>
 
       <div className="relative w-[min(28rem,42vw)] justify-self-center">
-        <div className={cx('flex items-center gap-2.5 rounded-xl px-3 py-2 border transition-colors',
-          t.bgInput, focused ? a('purple').borderStrong : t.borderLight)}>
+        <div className={cx('flex items-center gap-2.5 rounded-xl pl-3 pr-1.5 h-9 border transition-colors soft-well')}>
           <Search size={ICON.md} className={t.textMuted} />
           <input
             ref={inputRef}
@@ -138,7 +137,7 @@ export function TopBar({ onOpenPalette }) {
             onMouseDown={(e) => e.preventDefault()}
             onClick={onOpenPalette}
             title="Open command palette"
-            className={cx('hidden sm:inline text-[10px] font-medium px-1.5 py-0.5 rounded', t.bgSubtle, t.textMuted)}
+            className={cx('hidden sm:inline text-[10px] font-medium px-2 py-1 rounded-lg soft-ctl', t.textMuted)}
           >
             ⌘K
           </button>

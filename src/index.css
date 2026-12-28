@@ -135,3 +135,40 @@ body { margin: 0; -webkit-font-smoothing: antialiased; }
 
 /* Tabular numerals wherever counts are compared down a column. */
 .tabular-nums { font-variant-numeric: tabular-nums; }
+
+/* ------------------------------------------------------------------ *
+ * SOFT CONTROLS (design/soft-controls, 2026-12-27) - a proposal.
+ * Two surfaces only: a RAISED control you press, and a WELL you type in or
+ * that holds a segmented set. Depth replaces the 1px outline.
+ * ------------------------------------------------------------------ */
+:root {
+  --soft-1: #ffffff;
+  --soft-2: rgb(28 25 23 / .07);
+  --soft-3: rgb(28 25 23 / .05);
+  --soft-4: rgb(28 25 23 / .09);
+  --soft-5: #fafaf9;
+  --soft-6: #ecebe9;
+  --soft-7: #a8a29e;
+}
+:root[style*="dark"] {
+  --soft-1: #37373a;
+  --soft-2: rgb(255 255 255 / .06);
+  --soft-3: rgb(0 0 0 / .3);
+  --soft-4: rgb(0 0 0 / .35);
+  --soft-5: #404044;
+  --soft-6: #2a2a2d;
+  --soft-7: #6b6b70;
+}
+.soft-ctl {
+  border-color: transparent;
+  background-color: var(--soft-1);
+  box-shadow: 0 0 0 1px var(--soft-2),
+    0 1px 1px var(--soft-3),
+    0 3px 6px -1px var(--soft-4);
+}
+button.soft-ctl:hover { background-color: var(--soft-5); }
+.soft-well { border-color: transparent; background-color: var(--soft-6); }
+.soft-primary {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 1px 2px rgb(28 25 23 / .18), 0 4px 10px -3px rgb(28 25 23 / .28);
+}
+.soft-drop { border: 1.5px dashed var(--soft-7); background: transparent; }

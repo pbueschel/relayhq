@@ -15,9 +15,9 @@ import {
  * ==================================================================== */
 
 const BTN_SIZE = {
-  xs: 'px-2 py-1 text-xs gap-1 rounded-md',
-  sm: 'px-3 py-1.5 text-sm gap-1.5 rounded-lg',
-  md: 'px-4 py-2 text-sm gap-2 rounded-lg',
+  xs: 'px-2 py-1 text-xs gap-1 rounded-lg',
+  sm: 'px-3 py-1.5 text-sm gap-1.5 rounded-[10px]',
+  md: 'px-4 py-2 text-sm gap-2 rounded-[11px]',
   lg: 'px-5 py-2.5 text-sm gap-2 rounded-xl',
 };
 
@@ -45,10 +45,11 @@ export function Button({
   const gradClass = gradient || moduleGradient(moduleKey || 'catalog', 'bar');
 
   const look =
-    variant === 'grad' ? cx(gradClass, 'text-white shadow-lg hover:brightness-105')
-    : variant === 'solid' ? cx(c.solid, c.solidHover, 'text-white shadow-sm')
+    variant === 'grad' ? cx(gradClass, 'text-white soft-primary hover:brightness-105')
+    : variant === 'solid' ? cx(c.solid, c.solidHover, 'text-white soft-primary')
     : variant === 'soft' ? cx(c.soft, c.softHover, c.fgOnSoft)
-    : variant === 'outline' ? cx(t.bgCard, 'border', t.borderLight, t.textSecondary, t.bgHover)
+    : variant === 'outline' ? cx('soft-ctl', t.text)
+    : variant === 'drop' ? cx('soft-drop', t.textSecondary, t.bgHover)
     : /* ghost */ cx(t.bgHover, t.textSecondary);
 
   return (
@@ -424,7 +425,7 @@ export function Stat({ label, value, accent = 'gray', icon: Icon, active, onClic
     <button
       onClick={onClick}
       className={cx('flex items-center gap-2 px-3 py-2 rounded-xl border transition-colors text-left',
-        active ? cx(c.softStrong, c.borderStrong) : cx(t.bgCard, t.borderLight, t.bgHover))}
+        active ? cx(c.softStrong, c.borderStrong) : 'soft-ctl')}
     >
       {Icon && <Icon size={ICON.base} className={c.fg} />}
       <span className={cx('text-sm font-semibold tabular-nums', t.text)}>{value}</span>

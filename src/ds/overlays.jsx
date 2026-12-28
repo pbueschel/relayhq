@@ -448,8 +448,7 @@ export function FilterPill({ icon: Icon, label, active, open, onClick, className
     <button
       onClick={onClick}
       aria-expanded={!!open}
-      className={cx('flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm border transition-colors',
-        t.bgInput, t.text, active ? c.borderStrong : t.borderLight, className)}
+      className={cx('soft-ctl flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-sm border transition-colors', t.text, className)}
     >
       {Icon && <Icon size={ICON.base} className={active ? c.fg : t.textMuted} />}
       {label}
@@ -482,18 +481,28 @@ export function ValuePill({ name, label, icon: Icon, dot, hue, filled, open, onC
       aria-haspopup="menu"
       aria-label={tip}
       title={tip}
-      className={cx('flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium border transition-colors',
+      className={cx('flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-sm font-medium border transition-colors',
         filled && c
-          ? cx(c.soft, c.border, c.fgOnSoft, c.softHover)
-          : cx(t.bgInput, t.borderLight, t.bgHover, c ? c.fg : t.text),
+          ? cx(c.softStrong, 'border-transparent', c.fgOnSoft)
+          : cx('soft-ctl', c ? c.fg : t.text),
         className)}
     >
-      {dot && c
+      {dot && c && label === 'In Progress' ? <ProgressRing />
+        : dot && c
         ? <span className={cx('w-1.5 h-1.5 rounded-full flex-shrink-0', c.dot)} />
         : Icon && <Icon size={ICON.base} className={cx('flex-shrink-0', c ? (filled ? c.fgOnSoft : c.fg) : t.textMuted)} />}
       <span className="truncate">{label}</span>
       <ChevronGlyph className={cx(t.textMuted, 'transition-transform', open && 'rotate-180')} />
     </button>
+  );
+}
+
+/** Work under way: a dashed ring, so the state reads by shape as well as colour. */
+function ProgressRing() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" className="flex-shrink-0">
+      <circle cx="7" cy="7" r="5.4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeDasharray="3.2 2.45" strokeLinecap="butt" />
+    </svg>
   );
 }
 

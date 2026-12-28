@@ -46,7 +46,7 @@ import { IconTile } from './primitives.jsx';
 
 /** One height, one radius, everywhere in a header. */
 export const CONTROL_H = 'h-[30px]';
-export const CONTROL_R = 'rounded-lg';
+export const CONTROL_R = 'rounded-[10px]';
 
 /** The two bands. Fixed, never `min-h-` — a floor is what let the row grow. */
 const ROW1_H = 'h-[52px]';
@@ -149,9 +149,8 @@ export function ScopedSearch({ value, onChange, scope, width = 'w-[190px]', acce
   const { t, a } = useTheme();
   const c = a(accent);
   return (
-    <div className={cx('flex items-center gap-2 px-2.5 border transition-colors flex-shrink-0',
-      CONTROL_H, CONTROL_R, t.bgInput, value ? c.borderStrong : t.borderLight, width)}>
-      <Search size={ICON.base} className={cx('flex-shrink-0', value ? c.fg : t.textMuted)} />
+    <div className={cx('soft-well flex items-center gap-2 pl-3 pr-1 border transition-colors flex-shrink-0',
+      CONTROL_H, CONTROL_R, width)}>
       <input
         type="text"
         value={value}
@@ -166,6 +165,7 @@ export function ScopedSearch({ value, onChange, scope, width = 'w-[190px]', acce
           <X size={ICON.sm} />
         </button>
       )}
+      <span className={cx('soft-ctl w-[22px] h-[22px] rounded-full flex items-center justify-center flex-shrink-0', value ? c.fg : t.textMuted)}><Search size={12} /></span>
     </div>
   );
 }
@@ -205,7 +205,7 @@ export function FilterBar({
         * off the end of the row, which meant a list could be filtered with no
         * visible way to unfilter it — the same class of fault as a filter whose
         * control is hidden. The way out of a state has to stay on screen. */}
-      <div className="flex items-center gap-2 min-w-0 flex-1 overflow-x-auto">
+      <div className="flex items-center gap-2 min-w-0 flex-1 overflow-x-auto h-full pl-1 -ml-1">
         {search}
         {filters.map(f => (
           <MultiSelectFilter
@@ -294,17 +294,26 @@ export function MultiSelectFilter({ filter, selected = [], onChange, accent = 'p
 
   return (
     <div className="relative flex-shrink-0" ref={ref}>
-      <button
-        ref={btnRef}
-        onClick={() => setOpen(o => !o)}
-        aria-expanded={open}
-        className={cx('flex items-center gap-1.5 px-2.5 border transition-colors max-w-[15rem]',
-          CONTROL_H, CONTROL_R, t.bgInput, on ? cx(c.borderStrong, t.text) : cx(t.borderLight, t.textSecondary))}
-      >
-        {filter.icon && <filter.icon size={ICON.base} className={cx('flex-shrink-0', on ? c.fg : t.textMuted)} />}
-        <span className="text-xs truncate">{label}</span>
-        <ChevronDown size={ICON.sm} className={cx('flex-shrink-0', t.textMuted, open && 'rotate-180')} />
-      </button>
+      <span className={cx('soft-ctl flex items-center', CONTROL_H, CONTROL_R)}>
+        <button
+          ref={btnRef}
+          onClick={() => setOpen(o => !o)}
+          aria-expanded={open}
+          className={cx('flex items-center gap-1.5 px-2.5 h-full transition-colors max-w-[15rem]', t.textSecondary)}
+        >
+          {filter.icon && <filter.icon size={ICON.base} className={cx('flex-shrink-0', on ? c.fg : t.textMuted)} />}
+          {on
+            ? <span className="text-xs truncate">{filter.label} · <span className={cx('font-semibold', c.fg)}>{label.slice(filter.label.length + 3)}</span></span>
+            : <span className="text-xs truncate">{label}</span>}
+          {!on && <ChevronDown size={ICON.sm} className={cx('flex-shrink-0', t.textMuted, open && 'rotate-180')} />}
+        </button>
+        {on && (
+          <button onClick={() => onChange([])} aria-label={`Clear ${filter.label}`} title={`Clear ${filter.label}`}
+            className={cx('h-4 pl-1.5 pr-2 border-l flex items-center', t.borderLight, t.textMuted)}>
+            <X size={ICON.base} />
+          </button>
+        )}
+      </span>
 
       {open && pos && (
         <div

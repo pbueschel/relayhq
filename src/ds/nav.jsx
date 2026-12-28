@@ -27,8 +27,7 @@ export function LensBar({ items = [], value, onChange, split, inline = false }) 
   // next to them. Inline mode sizes to content and shrinks by scrolling.
   if (inline) {
     return (
-      <div className={cx('inline-flex flex-nowrap p-1 rounded-xl border min-w-0 overflow-x-auto',
-        t.bgSubtle, t.borderLight)}>
+      <div className={cx('soft-well inline-flex flex-nowrap p-[3px] rounded-xl min-w-0 overflow-x-auto')}>
         {items.map(item => (
           <Lens key={item.value} item={item} active={value === item.value} onChange={onChange} inline />
         ))}
@@ -61,13 +60,13 @@ function Lens({ item, active, onChange, inline = false }) {
       title={item.label}
       className={cx('flex items-center gap-1.5 rounded-lg font-medium transition-colors whitespace-nowrap flex-shrink-0',
         inline ? 'px-2.5 py-1 text-xs' : 'lens-pill py-1.5 text-sm',
-        active ? cx(t.bgCard, t.text, 'shadow-sm') : cx(t.textSecondary, t.bgHover))}
+        active ? cx('soft-ctl', t.text) : cx(t.textSecondary, t.bgHover))}
     >
       {Icon && <Icon size={ICON.base} className={active ? c.fg : t.textMuted} />}
       <span>{item.label}</span>
       {item.count != null && (
         <span className={cx('text-[10px] tabular-nums px-1.5 py-0.5 rounded-full',
-          active ? cx(c.soft, c.fgOnSoft) : cx(t.bgSubtle, t.textMuted))}>
+          active ? cx(c.soft, c.fgOnSoft) : t.textMuted)}>
           {item.count}
         </span>
       )}
@@ -99,8 +98,7 @@ export function SubTabs({ items = [], value, onChange, inline = false, className
    */
   if (inline) {
     return (
-      <div className={cx('inline-flex flex-nowrap items-center gap-0.5 p-0.5 rounded-lg border h-[30px] min-w-0 overflow-x-auto',
-        t.bgSubtle, t.borderLight, className)}>
+      <div className={cx('inline-flex flex-nowrap items-center gap-0.5 p-0.5 rounded-[10px] soft-well h-[30px] min-w-0 overflow-x-auto', className)}>
         {items.map(item => {
           const active = value === item.value;
           const c = a(item.accent || 'purple');
@@ -112,7 +110,7 @@ export function SubTabs({ items = [], value, onChange, inline = false, className
               aria-pressed={active}
               title={item.label}
               className={cx('px-2.5 h-[24px] rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap flex-shrink-0',
-                active ? cx(t.bgCard, t.text, 'shadow-sm') : cx(t.textSecondary, t.bgHover))}
+                active ? cx('soft-ctl', t.text) : cx(t.textSecondary, t.bgHover))}
             >
               {Icon && <Icon size={ICON.sm} className={active ? c.fg : t.textMuted} />}
               {item.label}
@@ -137,7 +135,7 @@ export function SubTabs({ items = [], value, onChange, inline = false, className
             key={item.value}
             onClick={() => onChange(item.value)}
             className={cx('px-3 py-1.5 rounded-md text-sm font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap',
-              active ? cx(t.bgCard, t.text, 'shadow-sm') : cx(t.textSecondary, t.bgHover))}
+              active ? cx('soft-ctl', t.text) : cx(t.textSecondary, t.bgHover))}
           >
             {Icon && <Icon size={ICON.base} className={active ? c.fg : t.textMuted} />}
             {item.label}
@@ -172,8 +170,7 @@ export function ViewSwitcher({ items = [], value, onChange, inline = false, clas
    */
   if (inline) {
     return (
-      <div className={cx('inline-flex items-center gap-0.5 p-0.5 rounded-lg border h-[30px]',
-        t.bgInput, t.borderLight, className)}>
+      <div className={cx('inline-flex items-center gap-0.5 p-0.5 rounded-[10px] soft-well h-[30px]', className)}>
         {items.map(item => {
           const active = value === item.value;
           const Icon = item.icon;
@@ -184,7 +181,7 @@ export function ViewSwitcher({ items = [], value, onChange, inline = false, clas
               aria-pressed={active}
               title={item.label}
               className={cx('flex items-center gap-1.5 px-2 h-[24px] rounded-md text-xs font-medium transition-colors whitespace-nowrap',
-                active ? cx(c.soft, c.fgOnSoft) : cx(t.textSecondary, t.bgHover))}
+                active ? cx('soft-ctl', t.text) : cx(t.textSecondary, t.bgHover))}
             >
               {Icon && <Icon size={ICON.sm} className={active ? c.fg : t.textMuted} />}
               {item.label}
