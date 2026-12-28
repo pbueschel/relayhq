@@ -1589,6 +1589,30 @@ Round four answered 2026-12-12 (12 approved, `N2` to change; `docs/decisions.md`
   units, issued to a person or a request, with a reorder level. One question for him on the next
   page (whether an issued item is recorded against the person).
 
+### E22 — Soft controls: raised and sunken, everywhere (approved 2026-12-28)
+
+Phil, 2026-12-28, on the mockups at slug `b1e5d800-fc33-4b8e-87d5-60eda1bb51c6`: *"I like these
+changes, lets go ahead and implement them throughout the platform."* Two surfaces replace the 1px
+outline on controls: a **raised** control you press and a **well** you type in or that holds a
+segmented set. The mockup patch covered five screens; this carries it through every module, both
+portals and both themes. Settled on the mockups 12-27: **no Ask AI** anywhere (tagging agents is
+the next phase), no gradient in the app, the assignee is one control beside the queue, labels sit
+at the end of the SLA line.
+
+- [ ] W22.1 — **Build it** — **AC:** the approved patch is applied and finished as product code: the two
+  surfaces are design-system tokens that follow the theme by the app's own mechanism; every
+  hand-built control in `src/` that looks like a control uses them, so no screen mixes old
+  outlined controls with new; keyboard focus is visible on every raised and sunken control in
+  both themes; an active filter with several values still reads its values and clears in one
+  press; nothing on screen is dead: the time control's arrows step the duration, and **Upload on
+  replies is left out** until replies can hold a file; `#/design` shows the new controls and its
+  Rules tab states the two surfaces; a smoke guard keeps the old outlined recipe out.
+- [ ] W22.2 — **Gate it** — **AC:** every gate in `CLAUDE.md` exit 0 on the finished tree, each
+  run alone, output and exit code in files; click paths repointed only where a control really
+  moved; landing shots regenerated and looked at; before/after pictures of the workspace, ticket
+  card, article editor, Assets and portal in light and dark. Ends in a pull request, not a push
+  to `main`: this one is built in the cloud, where only its own branch may be pushed.
+
 ### E20 — Multi-company, managed service provider, consultancy: settle the model (reopened 2026-12-12)
 
 Phil, 2026-12-12, after round five: the client-specific items "are going to lead into
