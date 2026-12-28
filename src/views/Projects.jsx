@@ -809,8 +809,8 @@ function CellButton({ onClick, active, muted, title, className, children }) {
   );
 }
 
-/** An input that commits on Enter and clears — the inline "+ Add task" row. */
-function InlineAdd({ placeholder, label, onAdd, accent = HUE_PROJECT, indent = 0 }) {
+/** An input that commits on Enter and clears — the inline "+ Add task" row. You type in it, so it is a well. */
+function InlineAdd({ placeholder, label, onAdd, accent = HUE_PROJECT }) {
   const { t, a } = useTheme();
   const [value, setValue] = useState('');
   const c = a(accent);
@@ -820,15 +820,15 @@ function InlineAdd({ placeholder, label, onAdd, accent = HUE_PROJECT, indent = 0
     setValue('');
   };
   return (
-    <div className="flex items-center gap-2 py-1" style={{ paddingLeft: indent }}>
-      <Plus size={ICON.sm} className={c.fg} />
+    <div className={cx('flex items-center gap-2 my-1 px-2.5 py-0.5 rounded-[10px] border transition-colors', t.field, c.ringWithin)}>
+      <Plus size={ICON.sm} className={cx('flex-shrink-0', c.fg)} />
       <input
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } }}
         placeholder={placeholder}
         aria-label={label || String(placeholder || '').replace(/…$/, '')}
-        className={cx('flex-1 min-w-0 bg-transparent outline-none text-xs py-1', t.text)}
+        className={cx('flex-1 min-w-0 bg-transparent outline-none text-xs py-1', t.text, t.placeholder)}
       />
       {value.trim() && <Button size="xs" variant="soft" accent={accent} onClick={commit}>Add</Button>}
     </div>
@@ -3544,7 +3544,8 @@ function SubtaskSection({ project, task, kids, people }) {
 
   return (
     <div>
-      <Card className="p-2">
+      {/* The rows are a card; the field that adds one is a well under it, and with no rows there is no card. */}
+      {kids.length > 0 && <Card className="p-2 mb-2">
         {[...kids].sort(sortTasks).map(k => {
           const done = isComplete(project, k);
           const assignee = people.find(p => p.id === k.assigneeId);
@@ -3566,8 +3567,8 @@ function SubtaskSection({ project, task, kids, people }) {
             </div>
           );
         })}
-        <InlineAdd accent={hue} placeholder="Add a subtask…" onAdd={addSubtask} />
-      </Card>
+      </Card>}
+      <InlineAdd accent={hue} placeholder="Add a subtask…" onAdd={addSubtask} />
 
       <ConfirmDelete
         open={!!confirm}

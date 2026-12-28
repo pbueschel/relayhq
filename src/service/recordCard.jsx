@@ -251,7 +251,7 @@ export function ReadText({ value, empty = 'Not recorded.', className }) {
 export function Figure({ icon: Icon, accent = 'gray', value, label }) {
   const { t, a } = useTheme();
   return (
-    <span className={cx('inline-flex items-center gap-2 px-3 py-2 rounded-xl border', t.bgCard, t.borderLight)}>
+    <span className="inline-flex items-center gap-2 px-3 py-2">
       {Icon && <Icon size={ICON.base} className={a(accent).fg} />}
       <span className={cx('text-sm font-semibold tabular-nums', t.text)}>{value}</span>
       <span className={cx('text-xs', t.textMuted)}>{label}</span>

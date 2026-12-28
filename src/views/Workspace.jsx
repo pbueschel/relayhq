@@ -2997,6 +2997,7 @@ const DURATION_STEP = 15;
 function stepDuration(text, dir) {
   const mins = parseDuration(text);
   if (mins == null) return DEFAULT_DURATION;
+  if (dir < 0 && mins > 0 && mins <= DURATION_STEP) return text;   // nothing lower to step to
   const next = dir > 0
     ? (Math.floor(mins / DURATION_STEP) + 1) * DURATION_STEP
     : (Math.ceil(mins / DURATION_STEP) - 1) * DURATION_STEP;

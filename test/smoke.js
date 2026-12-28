@@ -146,6 +146,14 @@ for (const f of files) {
     && /\bt\.(border|borderLight|floatBorder|portalInput)\b/.test(tag);
   const outlinedTrack = ({ tag }) => /\binline-flex\b/.test(tag) && /\bp-(0\.5|1|px|\[3px\])\b/.test(tag)
     && /\brounded/.test(tag) && /\bt\.(bgSubtle|bgInput|bgCard)\b/.test(tag);
+  /* A bare input — no surface of its own, and a placeholder, so it reads as a field — must sit in a
+   * box that is one: the nearest div or span opened before it carries t.field, t.well or t.raised. */
+  const BARE_FIELD_OK = ['src/components/CommandPalette.jsx'];   // the palette's head is its field
+  const bareFields = (text) => {
+    const tags = controlTags(text);
+    return tags.filter((x, i) => /^<(input|textarea)/.test(x.tag) && /\bbg-transparent\b/.test(x.tag) && /\bplaceholder=/.test(x.tag)
+      && !/\bt\.(field|well|raised)\b/.test(tags.slice(0, i).findLast(y => /^<(div|span)/.test(y.tag))?.tag || ''));
+  };
   const oldLook = (text) => controlTags(text).filter(x => outlined(x) || outlinedTrack(x));
 
   /* The guard on itself: it must know the recipe it exists to stop, and must not flag its replacement. */
@@ -154,8 +162,16 @@ for (const f of files) {
     && oldLook("<div className={cx('inline-flex gap-0.5 p-0.5 rounded-lg', t.bgSubtle)}>").length === 1
     && oldLook("<button className={cx('px-2 rounded-lg border', t.press)}><div className={cx('inline-flex p-0.5 rounded-lg', t.well)}>").length === 0);
 
+  ok('the bare-field guard finds an input with no well round it, and passes one inside a well',
+    bareFields("<div className=\"flex\"><input placeholder=\"Add…\" className={cx('bg-transparent', t.text)} />").length === 1
+    && bareFields("<div className={cx('flex border', t.field)}><input placeholder=\"Add…\" className={cx('bg-transparent', t.text)} />").length === 0);
+
   for (const f of files) {
     if (HELD.test(f.rel)) continue;
+    if (!BARE_FIELD_OK.includes(f.rel)) {
+      const bare = bareFields(f.text);
+      ok(`no typed-in field without a well in ${f.rel} (use t.field on its box)`, bare.length === 0, bare.map(h => `line ${h.line}`).join(', '));
+    }
     const hits = oldLook(f.text).filter(x => !OUTLINED_ROWS.some(([rel, mark]) => f.rel === rel && x.tag.includes(mark)));
     ok(`no outlined control in ${f.rel} (use t.press, t.raised, t.field or t.well)`, hits.length === 0,
       hits.slice(0, 3).map(h => `line ${h.line}: ${h.tag.replace(/\s+/g, ' ').slice(0, 110)}`).join(' | '));

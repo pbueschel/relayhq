@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ChevronDown, User } from 'lucide-react';
 import { useTheme, cx, ICON, Avatar, FloatMenu, MenuItem, MenuLabel, usePopup } from '@/ds';
-import { PersonLink } from '@/components/PersonLink.jsx';
+import { PersonLink, usePerson } from '@/components/PersonLink.jsx';
 import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
 
 /**
@@ -29,7 +29,18 @@ export function AssigneeControl({
   const { t, a } = useTheme();
   const pop = usePopup();
   const pick = (v) => { onChange(v); pop.close(); };
-  const held = id ? people.find(p => p.id === id) : null;
+  /* Looked up among everyone, not in `people`: the owner of a project need not be one of the
+   * members it can be handed to, and is still named. */
+  const held = usePerson(id);
+  /* Picking or Escape takes away what had the keyboard; it goes back to whichever trigger is
+   * there now (assigning swaps the empty button for the chevron). */
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !pop.open && (!document.activeElement || document.activeElement === document.body)) {
+      pop.ref.current?.querySelector('button[aria-haspopup="menu"]')?.focus({ preventScroll: true });
+    }
+    wasOpen.current = pop.open;
+  }, [pop.open, pop.ref]);
   const hintOf = (p) => [p.title, p.department].filter(Boolean).join(' · ') || undefined;
 
   return (
@@ -39,7 +50,7 @@ export function AssigneeControl({
         {id ? (
           <span className={cx('inline-flex items-center gap-2 rounded-[10px] border h-[34px] pl-1.5 min-w-0', onChange ? 'pr-0.5' : 'pr-3', t.raised)}>
             <Avatar name={held?.name || 'Unknown'} size="md" />
-            <PersonLink id={id} className="text-sm font-medium whitespace-nowrap" />
+            <PersonLink id={id} name={held ? undefined : 'Unknown person'} className="text-sm font-medium whitespace-nowrap" />
             <PersonStatusMark id={id} />
             {onChange && (
               <button type="button" onClick={pop.toggle} aria-expanded={pop.open} aria-haspopup="menu" aria-label={action} title={action}
