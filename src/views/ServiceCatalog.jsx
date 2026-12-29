@@ -868,7 +868,7 @@ export function ServicesPanel({ route, menu }) {
 function Figure({ icon: Icon, value, label, title }) {
   const { t } = useTheme();
   return (
-    <span title={title} className={cx('flex items-center gap-2 px-3 py-2 rounded-xl border', t.bgCard, t.borderLight)}>
+    <span title={title} className="flex items-center gap-2 px-3 py-2">
       {Icon && <Icon size={ICON.base} className={cx('flex-shrink-0', t.textMuted)} />}
       <span className={cx('text-sm font-semibold tabular-nums', t.text)}>{value}</span>
       <span className={cx('text-xs', t.textMuted)}>{label}</span>

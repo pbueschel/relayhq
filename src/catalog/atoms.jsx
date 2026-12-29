@@ -646,7 +646,7 @@ export function TilePicker({ label, pillLabel, icon, value, options, onChange, c
     <div className="relative">
       {/* D25: with `valueName` the value is the control (ValuePill). */}
       {valueName && current ? (
-        <ValuePill name={valueName} label={current.label} icon={current.icon || icon} dot={current.dot}
+        <ValuePill name={valueName} label={current.label} icon={current.icon || icon} dot={current.dot} mark={current.mark}
           hue={current.pillHue} filled={current.fill} open={open} onClick={() => setOpen(o => !o)} />
       ) : (
         <FilterPill

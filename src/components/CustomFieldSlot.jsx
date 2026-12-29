@@ -191,7 +191,7 @@ function FieldControl({ def, value, accent, onSet, onDone }) {
             return (
               <button key={c} type="button" aria-pressed={on} onClick={() => flip(c)}
                 className={cx('px-2 py-0.5 rounded-full text-xs border transition-colors',
-                  on ? cx(a(accent).soft, a(accent).borderStrong, t.text) : cx(t.borderLight, t.textSecondary, t.bgHover))}>
+                  on ? cx(a(accent).soft, a(accent).borderStrong, t.focus, t.text) : cx(t.press, t.textSecondary))}>
                 {c}
               </button>
             );

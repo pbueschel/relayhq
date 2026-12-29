@@ -184,7 +184,7 @@ export function HardwareImportDialog({ onClose }) {
             <div className="flex items-center gap-2 flex-wrap">
               <input ref={picker} type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" onChange={choose}
                 className="sr-only" aria-label="CSV file" tabIndex={-1} />
-              <Button variant="soft" accent={HUE} size="sm" icon={FileSpreadsheet} onClick={() => picker.current?.click()}>
+              <Button variant="drop" size="sm" icon={FileSpreadsheet} onClick={() => picker.current?.click()}>
                 Choose a CSV file
               </Button>
               <Button variant="outline" size="sm" icon={Download} onClick={download}>Download the template</Button>

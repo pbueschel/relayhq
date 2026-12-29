@@ -28,13 +28,13 @@ export function Field({ label, hint, required, error, children, className }) {
   );
 }
 
-const CONTROL_BASE = 'w-full rounded-lg px-3 py-2 text-sm outline-none transition-colors border';
+const CONTROL_BASE = 'w-full rounded-[10px] px-3 py-2 text-sm outline-none transition-colors border';
 
 export function Input({ accent = 'purple', className, ...rest }) {
   const { t, a } = useTheme();
   return (
     <input
-      className={cx(CONTROL_BASE, t.bgInput, t.borderLight, t.text, a(accent).ring, className)}
+      className={cx(CONTROL_BASE, t.field, t.text, a(accent).ring, className)}
       {...rest}
     />
   );
@@ -45,7 +45,7 @@ export function Textarea({ accent = 'purple', rows = 4, className, ...rest }) {
   return (
     <textarea
       rows={rows}
-      className={cx(CONTROL_BASE, t.bgInput, t.borderLight, t.text, a(accent).ring, 'resize-y', className)}
+      className={cx(CONTROL_BASE, t.field, t.text, a(accent).ring, 'resize-y', className)}
       {...rest}
     />
   );
@@ -132,7 +132,7 @@ export function Select({ accent = 'purple', options = [], placeholder, className
   const { t, a } = useTheme();
   return (
     <select
-      className={cx(CONTROL_BASE, t.bgInput, t.borderLight, t.text, a(accent).ring, 'cursor-pointer', className)}
+      className={cx(CONTROL_BASE, t.field, t.text, a(accent).ring, 'cursor-pointer', className)}
       {...rest}
     >
       {placeholder && <option value="">{placeholder}</option>}
@@ -216,7 +216,7 @@ export function TileGroup({ value, onChange, options = [], columns, accent = 'pu
             key={o.value}
             onClick={() => onChange && onChange(o.value)}
             className={cx('p-2.5 rounded-xl border-2 transition-colors flex flex-col items-center gap-1 text-center',
-              selected ? cx(c.borderStrong, c.soft) : cx('border-transparent', t.bgCard, t.bgHover))}
+              selected ? cx(c.borderStrong, c.soft, t.focus) : t.press)}
           >
             {Icon && <Icon size={ICON.lg} className={selected ? c.fg : t.textMuted} />}
             <span className={cx('text-xs font-medium', selected ? t.text : t.textSecondary)}>{o.label}</span>
@@ -233,18 +233,18 @@ export function SearchInput({ value, onChange, placeholder = 'Search…', accent
   const { t, a } = useTheme();
   const c = a(accent);
   return (
-    <div className={cx('flex items-center gap-2 rounded-lg px-3 py-1.5 border transition-colors',
-      t.bgInput, value ? c.borderStrong : t.borderLight, width, className)}>
-      <SearchGlyph className={t.textMuted} />
+    <div className={cx('flex items-center gap-2 rounded-[10px] px-3 py-1.5 border transition-colors',
+      t.field, c.ringWithin, width, className)}>
+      <SearchGlyph className={value ? c.fg : t.textSecondary} />
       <input
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className={cx('flex-1 min-w-0 bg-transparent outline-none text-sm', t.text)}
+        className={cx('flex-1 min-w-0 bg-transparent outline-none text-sm', t.text, t.placeholder)}
       />
       {value && (
-        <button onClick={() => onChange('')} className={t.textMuted} aria-label="Clear search">
+        <button onClick={() => onChange('')} className={cx('p-1 -m-1 rounded-md', t.textSecondary, t.focus)} aria-label="Clear search" title="Clear search">
           <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true">
             <path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
           </svg>

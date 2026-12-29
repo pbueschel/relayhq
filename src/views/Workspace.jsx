@@ -34,6 +34,7 @@ import { RUNG, TYPE_LABEL, canSee, grantCellOf } from '@/lib/grants.js';
 import { readsBy, creditOf } from '@/lib/reads.js';
 import { useMultiCompany } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
+import { AssigneeControl } from '@/components/AssigneeControl.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
 import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
 import { CustomFieldSlot, useCloseBlock, CloseBlockedLine } from '@/components/CustomFieldSlot.jsx';
@@ -1335,8 +1336,7 @@ function ScopeChip({ companies, selfId, value = [], counts, onChange }) {
         aria-expanded={open}
         onClick={() => setOpen(o => !o)}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(o => !o); } }}
-        className={cx('inline-flex items-center gap-1.5 rounded-lg border px-1.5 py-0.5 cursor-pointer max-w-[15rem]',
-          t.bgInput, t.borderLight, t.bgHover)}
+        className={cx('inline-flex items-center gap-1.5 rounded-lg border px-1.5 py-0.5 cursor-pointer max-w-[15rem]', t.press)}
       >
         {one ? <Monogram org={one} size={18} /> : <Building2 size={ICON.base} className={t.textMuted} />}
         <span className={cx('text-[15px] font-semibold leading-tight truncate', t.text)}>{label}</span>
@@ -2713,12 +2713,12 @@ function LineAction({ children }) {
  * company, and the contract record says the allowance.
  */
 function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
-  const { t } = useTheme();
+  const { t, a } = useTheme();
   const entries = entriesFor(data, ticket.id);
   const totals = timeTotals(entries);
   const org = companyOf(data, ticket.orgId);
 
-  const [dur, setDur] = useState('');
+  const [dur, setDur] = useState(DEFAULT_DURATION);
   const [note, setNote] = useState('');
   const [who, setWho] = useState(meId);
   const [when, setWhen] = useState(() => localStamp(new Date(nowISO())));
@@ -2735,7 +2735,7 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
   const def = billableDefault(data, ticket, at);
   const charge = billable === null ? def.billable : billable;
 
-  const reset = () => { setDur(''); setNote(''); setBillable(null); };
+  const reset = () => { setDur(DEFAULT_DURATION); setNote(''); setBillable(null); };
 
   const log = () => {
     if (!mins || !note.trim()) return;
@@ -2937,16 +2937,7 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
            * the right end, then Log. Where the default came from is the
            * switch's tooltip, and the agreement is named in the Time line above. */}
           <div className="flex flex-wrap items-end gap-2">
-            <Field label="Duration" className="w-20">
-              <Input
-                accent="rose"
-                value={dur}
-                onChange={(e) => setDur(e.target.value)}
-                placeholder="45m"
-                className="font-mono"
-              />
-            </Field>
-            <Field label="When" className="w-52">
+            <Field label="When" className="w-[13.25rem]">
               <Input accent="rose" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
             </Field>
             <Field label="Who did it" className="w-36">
@@ -2966,23 +2957,27 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
                 accent="rose"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Say what this time was for"
+                placeholder="What it was for"
+                aria-label="Say what this time was for"
               />
             </Field>
             <ChargeableSwitch checked={charge} ariaLabel="Chargeable" onChange={setBillable}
               title={billable === null
                 ? `Default: ${def.billable ? 'chargeable' : 'not chargeable'} · ${def.why}`
                 : `You chose this · the default was ${def.billable ? 'chargeable' : 'not chargeable'}, ${def.why}`} />
+            {/* The amount and the button that logs it are one control. */}
             <LineAction>
-              <Button
-                variant="grad" size="sm"
-                module={MODULE}
-                icon={Timer}
-                disabled={!mins || !note.trim()}
-                onClick={log}
-              >
-                {!mins ? 'Log time' : `Log ${fmtMins(mins)}`}
-              </Button>
+              <span className={cx('inline-flex items-center rounded-xl border p-[2px] gap-1.5', t.raised, a('rose').ringWithin)}>
+                <DurationStepper value={dur} onChange={setDur} />
+                <Button
+                  variant="grad" size="sm"
+                  module={MODULE}
+                  disabled={!mins || !note.trim()}
+                  onClick={log}
+                >
+                  Log time
+                </Button>
+              </span>
             </LineAction>
           </div>
         </Card>
@@ -2991,6 +2986,65 @@ function TimeBlock({ ticket, data, meId, now, canWrite, onPatch }) {
       <CustomFieldSlot kind="ticket" record={ticket} sectionId="time" accent="rose"
         onChange={canWrite ? onPatch : undefined} />
     </div>
+  );
+}
+
+/** What the time control starts at, and goes back to once an entry is logged. */
+const DEFAULT_DURATION = '30m';
+const DURATION_STEP = 15;
+
+/** The next quarter hour up or down, never below one. Text that is not a time starts over at the default. */
+function stepDuration(text, dir) {
+  const mins = parseDuration(text);
+  if (mins == null) return DEFAULT_DURATION;
+  if (dir < 0 && mins > 0 && mins <= DURATION_STEP) return text;   // nothing lower to step to
+  const next = dir > 0
+    ? (Math.floor(mins / DURATION_STEP) + 1) * DURATION_STEP
+    : (Math.ceil(mins / DURATION_STEP) - 1) * DURATION_STEP;
+  return fmtMins(Math.max(DURATION_STEP, next));
+}
+
+/**
+ * How long it took: type it (`45m`, `1:30`, `.75h`) or step it by a quarter
+ * hour, with the two arrows or the arrow keys. It has no surface of its own; it
+ * sits inside the raised control that also holds the Log button.
+ */
+function DurationStepper({ value, onChange }) {
+  const { t, a } = useTheme();
+  const mins = parseDuration(value);
+  const bad = !mins;
+  const step = (dir) => onChange(stepDuration(value, dir));
+  const arrow = cx('w-6 h-[15px] rounded flex items-center justify-center', t.bgHover, t.focus, t.textSecondary, 'disabled:opacity-40 disabled:pointer-events-none');
+  return (
+    <span className="inline-flex items-center gap-0.5 pl-2.5">
+      <input
+        aria-label="Duration"
+        aria-invalid={bad}
+        title={bad ? 'Type a time such as 45m, 1:30 or 1h 30m' : 'Arrow keys change it by 15 minutes'}
+        value={value}
+        /* It opens filled in, so coming to it selects what is there: typing replaces it, and a
+           second press puts the cursor inside. */
+        onFocus={(e) => e.currentTarget.select()}
+        onMouseDown={(e) => { if (document.activeElement !== e.currentTarget) { e.preventDefault(); e.currentTarget.focus(); } }}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+          e.preventDefault();
+          step(e.key === 'ArrowUp' ? 1 : -1);
+        }}
+        style={{ width: `${Math.max(3, value.length) + 1}ch` }}
+        className={cx('bg-transparent outline-none text-sm font-semibold tabular-nums', bad && value.trim() ? a('red').fg : t.text)}
+      />
+      <span className="inline-flex flex-col">
+        <button type="button" aria-label="15 minutes more" title="15 minutes more" onClick={() => step(1)} className={arrow}>
+          <ChevronUp size={ICON.sm} aria-hidden="true" />
+        </button>
+        <button type="button" aria-label="15 minutes less" title="15 minutes less" onClick={() => step(-1)}
+          disabled={!bad && mins <= DURATION_STEP} className={arrow}>
+          <ChevronDown size={ICON.sm} aria-hidden="true" />
+        </button>
+      </span>
+    </span>
   );
 }
 
@@ -3284,15 +3338,18 @@ function Composer({ onSend, accent = 'rose' }) {
   };
   return (
     <Card className={cx(DENSITY.cardPad, 'space-y-2')}>
-      <TileGroup
-        value={internal ? 'internal' : 'public'}
-        onChange={choose}
-        columns={2}
-        options={[
-          { value: 'public', label: 'Public reply', hint: 'The requester sees this', icon: Globe, accent: 'emerald' },
-          { value: 'internal', label: 'Internal note', hint: 'Staff only', icon: Lock, accent: 'amber' },
-        ]}
-      />
+      <div className="flex items-center justify-between gap-2">
+        <SubTabs
+          inline
+          value={internal ? 'internal' : 'public'}
+          onChange={choose}
+          items={[
+            { value: 'public', label: 'Public reply', icon: Globe, accent: 'emerald' },
+            { value: 'internal', label: 'Internal note', icon: Lock, accent: 'amber' },
+          ]}
+        />
+        <span className={cx('text-xs', t.textMuted)}>{internal ? 'Staff only' : 'The requester sees this'}</span>
+      </div>
       <div ref={wrapRef}>
         <Textarea
           rows={3}
@@ -3342,7 +3399,7 @@ function TilePicker({ label, icon, value, options, onChange, columns = 3, accent
   return (
     <div className="relative">
       {valueName && current ? (
-        <ValuePill name={valueName} label={current.label} icon={current.icon} dot={current.dot}
+        <ValuePill name={valueName} label={current.label} icon={current.icon} dot={current.dot} mark={current.mark}
           hue={current.pillHue} filled={current.fill} open={open} onClick={() => setOpen(o => !o)} />
       ) : (
         <FilterPill
@@ -3381,6 +3438,7 @@ function PeoplePicker({ label, people, value, onChange, allowNone = true, pillLa
         active={!pillLabel && !!current}
         open={open}
         onClick={() => setOpen(o => !o)}
+        className="py-2"   /* the height of the inputs it stands beside */
       />
       <Menu open={open} onClose={() => setOpen(false)} width="w-64" align={align}>
         <MenuLabel>{label}</MenuLabel>
@@ -3658,7 +3716,7 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
                 options={['open', 'in_progress', 'pending', 'on_hold', 'resolved', 'closed']
                   .map(s => ({
                     value: s, label: statusMeta(s).label, accent: statusMeta(s).hue, icon: Target,
-                    dot: true, pillHue: statusMeta(s).hue, fill: true,
+                    dot: true, mark: statusMeta(s).mark, pillHue: statusMeta(s).hue, fill: true,
                   }))}
               />
               <TilePicker
@@ -3694,10 +3752,11 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
               <PriorityFlag priority={ticket.priority} />
             </>
           )}
-          {canWork ? (
-            <LabelEditor items={labels} offered={labelsInUse} accent="rose" icon={Tag} noun="label"
-              onChange={(next) => patch({ labels: [...hiddenLabels, ...next] })} />
-          ) : labels.length > 0 && <ChipGroup items={labels} accent="rose" icon={Tag} max={4} />}
+          {/* Who has it, as one control beside the queue: the name opens the
+              person's card, the chevron reassigns (Unassigned is in its menu). */}
+          <AssigneeControl id={ticket.assigneeId} quietRole none={{ label: 'Unassigned', hint: 'Stays in the queue' }}
+            people={pickablePeople(data, [ticket.assigneeId])}
+            onChange={canWork ? (v) => patch({ assigneeId: v }) : undefined} />
           {/* Whose desk the record sits on is a multi-company question. With
               one company the requester line below already says Customer or
               Employee, which is the same fact in the reader's own terms. */}
@@ -3710,31 +3769,6 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
             </button>
           )}
           <AccessChip access={access} />
-          <span className="ml-auto flex items-center gap-1.5">
-            <span className={cx('text-xs', t.textMuted)}>Assigned</span>
-            {/* The avatar said who by initials only; the name beside it is the
-                link to the person the ticket is with. The name stays a link, not
-                a dropdown; Reassign sits right after it (D24). */}
-            {ticket.assigneeId
-              ? (
-                <>
-                  <Avatar name={personName(data, ticket.assigneeId) || 'Unknown'} size="md" />
-                  <PersonLink id={ticket.assigneeId} className="text-xs" />
-                  <PersonStatusMark id={ticket.assigneeId} />
-                </>
-              )
-              : <Chip accent="amber">Unassigned</Chip>}
-            {canWork && (
-              <PeoplePicker
-                label="Assign to"
-                pillLabel={ticket.assigneeId ? 'Reassign' : 'Assign'}
-                people={pickablePeople(data, [ticket.assigneeId])}
-                value={ticket.assigneeId}
-                onChange={(v) => patch({ assigneeId: v })}
-                align="right"
-              />
-            )}
-          </span>
         </div>
 
         {!canWork && (
@@ -3749,9 +3783,15 @@ function TicketModal({ ticket, data, meId, now, onClose }) {
 
         {/* THE CLOCK, in one sentence. The chip form of it is in the footer,
             which is also always on screen, so it is not drawn twice. */}
-        <div className={cx('flex items-start gap-1.5 text-xs', t.textSecondary)}>
-          <Timer size={ICON.base} className="flex-shrink-0 mt-0.5" />
-          <span className="min-w-0">{slaSentence(sla)}</span>
+        <div className="flex items-center justify-between gap-x-3 gap-y-1.5 flex-wrap">
+          <span className={cx('flex items-start gap-1.5 text-xs min-w-0', t.textSecondary)}>
+            <Timer size={ICON.base} className="flex-shrink-0 mt-0.5" />
+            <span className="min-w-0">{slaSentence(sla)}</span>
+          </span>
+          {canWork ? (
+            <LabelEditor items={labels} offered={labelsInUse} accent="rose" icon={Tag} noun="label"
+              onChange={(next) => patch({ labels: [...hiddenLabels, ...next] })} />
+          ) : labels.length > 0 && <ChipGroup items={labels} accent="rose" icon={Tag} max={4} />}
         </div>
 
         {/* What stops it closing, said where the status is changed (W17.12, W17.17). */}

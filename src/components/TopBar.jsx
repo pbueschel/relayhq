@@ -110,9 +110,8 @@ export function TopBar({ onOpenPalette }) {
       </nav>
 
       <div className="relative w-[min(28rem,42vw)] justify-self-center">
-        <div className={cx('flex items-center gap-2.5 rounded-xl px-3 py-2 border transition-colors',
-          t.bgInput, focused ? a('purple').borderStrong : t.borderLight)}>
-          <Search size={ICON.md} className={t.textMuted} />
+        <div className={cx('flex items-center gap-2.5 rounded-xl pl-3 pr-1.5 h-9 border transition-colors', t.field, a('purple').ringWithin)}>
+          <Search size={ICON.md} className={focused ? a('purple').fg : t.textSecondary} />
           <input
             ref={inputRef}
             type="text"
@@ -128,17 +127,18 @@ export function TopBar({ onOpenPalette }) {
             aria-controls="topbar-results"
             aria-autocomplete="list"
             aria-activedescendant={open && results.length ? `topbar-results-${active}` : undefined}
-            className={cx('flex-1 min-w-0 bg-transparent outline-none text-sm', t.text)}
+            className={cx('flex-1 min-w-0 bg-transparent outline-none text-sm', t.text, t.placeholder)}
           />
           {query && (
             <button onMouseDown={(e) => e.preventDefault()} onClick={() => setQuery('')}
-              className={t.textMuted} aria-label="Clear"><X size={ICON.base} /></button>
+              className={cx('w-6 h-6 rounded-md flex items-center justify-center', t.textSecondary, t.segment)} aria-label="Clear" title="Clear search"><X size={ICON.base} /></button>
           )}
           <button
             onMouseDown={(e) => e.preventDefault()}
             onClick={onOpenPalette}
             title="Open command palette"
-            className={cx('hidden sm:inline text-[10px] font-medium px-1.5 py-0.5 rounded', t.bgSubtle, t.textMuted)}
+            aria-label="Open command palette (⌘K)"
+            className={cx('hidden sm:inline text-[10px] font-medium px-2 py-1 rounded-lg', t.press, t.textMuted)}
           >
             ⌘K
           </button>
@@ -166,7 +166,7 @@ export function TopBar({ onOpenPalette }) {
         <div className="relative">
           <button
             onClick={() => setMenuOpen(o => !o)}
-            className={cx('flex items-center gap-2.5 px-2 py-1.5 rounded-lg', t.bgHover)}
+            className={cx('flex items-center gap-2.5 px-2 py-1.5 rounded-lg', t.bgHover, t.focus)}
             aria-label="Account"
           >
             <Avatar name={currentUser?.name} size="lg" />

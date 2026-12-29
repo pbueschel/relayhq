@@ -32,17 +32,22 @@ const selectContacts = s => s.contacts;
 const selectAgents = s => s.agents;
 const selectCurrentUser = s => s.currentUser;
 
-export function PersonLink({ id, name, className, children }) {
-  const { t } = useTheme();
+/** The person an id names, from whichever collection holds them, or null. */
+export function usePerson(id) {
   const directory = useStore(selectDirectory);
   const contacts = useStore(selectContacts);
   const agents = useStore(selectAgents);
   const currentUser = useStore(selectCurrentUser);
-  const person = !id ? null
+  return !id ? null
     : (directory || []).find(p => p.id === id)
       || (contacts || []).find(p => p.id === id)
       || (agents || []).find(p => p.id === id)
       || (currentUser && currentUser.id === id ? currentUser : null);
+}
+
+export function PersonLink({ id, name, className, children }) {
+  const { t } = useTheme();
+  const person = usePerson(id);
   const [open, setOpen] = useState(false);
   const anchorRef = useRef(null);
   const close = useCallback(() => setOpen(false), []);

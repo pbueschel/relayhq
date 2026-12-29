@@ -1138,8 +1138,8 @@ function HuePicker({ value, onChange }) {
             title={hue}
             aria-label={hue}
             aria-pressed={selected}
-            className={cx('w-8 h-8 rounded-lg border-2 flex items-center justify-center transition-colors',
-              c.solid, selected ? t.borderLight : 'border-transparent')}
+            className={cx('w-8 h-8 rounded-lg flex items-center justify-center transition-colors focus-visible:outline-offset-2',
+              c.solid, t.focus)}
           >
             {selected && <Check size={ICON.base} className="text-white" />}
           </button>
@@ -1773,7 +1773,7 @@ function ConditionGroupEditor({ group, path, depth, accent, options, onUpdate, o
           <span className={cx('text-xs font-medium', t.textMuted)}>
             {depth === 0 ? 'Match' : 'Nested group — match'}
           </span>
-          <div className={cx('inline-flex gap-0.5 p-0.5 rounded-lg', t.bgSubtle)}>
+          <div className={cx('inline-flex gap-0.5 p-0.5 rounded-[10px]', t.well)}>
             {MATCH_MODES.map((m) => (
               <button
                 key={m.value}
@@ -1781,7 +1781,7 @@ function ConditionGroupEditor({ group, path, depth, accent, options, onUpdate, o
                 title={m.hint}
                 aria-pressed={mode === m.value}
                 className={cx('px-2.5 py-1 rounded-md text-xs font-semibold transition-colors',
-                  mode === m.value ? cx(t.bgCard, c.fg, 'shadow-sm') : t.textMuted)}
+                  t.focus, mode === m.value ? cx(t.raised, c.fg) : cx(t.textSecondary, t.segment))}
               >
                 {m.label}
               </button>
@@ -1914,7 +1914,7 @@ function ValueControl({ field, op, opMeta, value, onChange, options, accent }) {
   if (opMeta?.multi) {
     const selected = Array.isArray(value) ? value : (value == null || value === '' ? [] : [value]);
     return (
-      <div className={cx('rounded-lg border p-1.5 max-h-28 overflow-auto space-y-1', t.bgInput, t.borderLight)}>
+      <div className={cx('rounded-[10px] p-2 max-h-28 overflow-auto space-y-1', t.well)}>
         {choices.length === 0 && <p className={cx('text-xs', t.textMuted)}>No options available yet.</p>}
         {choices.map((o) => (
           <Checkbox

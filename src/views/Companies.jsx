@@ -1046,8 +1046,7 @@ function GrantRow({ type, cell, contacts, onChange }) {
 function RungLadder({ value, onChange }) {
   const { t, a } = useTheme();
   return (
-    <div className={cx('inline-flex items-center gap-0.5 p-0.5 rounded-lg border h-[30px] flex-shrink-0',
-      t.bgInput, t.borderLight)}>
+    <div className={cx('inline-flex items-center gap-0.5 p-0.5 rounded-[10px] h-[30px] flex-shrink-0', t.well)}>
       {GRANT_LEVELS.map(level => {
         const active = value === level;
         const c = a(RUNG[level].accent);
@@ -1057,7 +1056,7 @@ function RungLadder({ value, onChange }) {
             onClick={() => onChange(level)}
             aria-pressed={active}
             className={cx('px-2 h-[24px] rounded-md text-[11px] font-medium transition-colors whitespace-nowrap',
-              active ? cx(c.softStrong, c.fgOnSoft) : cx(t.textSecondary, t.bgHover))}
+              t.focus, active ? cx(t.raised, c.fg) : cx(t.textSecondary, t.segment))}
           >
             {RUNG[level].label}
           </button>

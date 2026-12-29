@@ -20,13 +20,14 @@ import { deleteRecord } from '@/lib/deleteRecord.js';
 import { navigate, openCard } from '@/lib/router.js';
 import { useMultiCompany, ownRecords } from '@/lib/tenancy.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
+import { AssigneeControl } from '@/components/AssigneeControl.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
 import { CommentThread } from '@/components/CommentThread.jsx';
 import { NoteHistory } from '@/components/NoteHistory.jsx';
 import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
 import { offerable, isActive } from '@/lib/people.js';
 import {
-  joinDots, CardStrip, LifecycleTrack, StripNote, Blocked, TilePicker, PeoplePicker,
+  joinDots, CardStrip, LifecycleTrack, StripNote, Blocked, TilePicker,
   CardBlock, useEditing, useReveal, EditButton, STOP_EDITING, ReadText, Figure, RecordRow, RowPerson, LinkChip, InlinePicker, RecordFooter,
 } from '@/service/recordCard.jsx';
 import { nextChangeKey, defaultChangeWindow, changeBase } from '@/service/changeRecord.js';
@@ -810,7 +811,7 @@ function ProblemCardBody({ record, onClose }) {
               options={LIFECYCLE.map(s => ({
                 value: s.key, label: s.label, icon: s.icon, accent: statusMeta(s.key).hue,
                 hint: s.key === 'known_error' && !ready ? 'needs a workaround' : undefined,
-                dot: true, pillHue: statusMeta(s.key).hue, fill: true,
+                dot: true, mark: statusMeta(s.key).mark, pillHue: statusMeta(s.key).hue, fill: true,
               }))}
             />
             <TilePicker
@@ -833,20 +834,12 @@ function ProblemCardBody({ record, onClose }) {
 
           <LifecycleTrack steps={steps} accent={HUE} label="Problem lifecycle" />
 
-          {/* WHO OWNS IT. The name opens their card; Reassign sits beside it. */}
+          {/* WHO OWNS IT. The name opens their card; the chevron beside it reassigns. */}
           <div className="flex items-center gap-2 flex-wrap">
-            <span className={cx('text-xs', t.textMuted)}>Owner</span>
-            {owner
-              ? <><Avatar name={owner.name} size="sm" /><PersonLink key={owner.id} id={owner.id} className="text-xs" /><PersonStatusMark person={owner} /></>
-              : <Chip accent="amber">Nobody owns the diagnosis</Chip>}
-            <PeoplePicker
-              label="Owner"
-              pillLabel={owner ? 'Reassign' : 'Assign'}
+            <AssigneeControl role="Owner" id={problem.assigneeId || null} emptyLabel="Nobody owns the diagnosis"
               people={offerable(directory, [problem.assigneeId])}
-              value={problem.assigneeId}
-              noneHint="Nobody owns the diagnosis"
-              onChange={(v) => patch({ assigneeId: v })}
-            />
+              none={{ label: 'Unassigned', hint: 'Nobody owns the diagnosis' }}
+              onChange={(v) => patch({ assigneeId: v })} />
           </div>
 
           {refused && !ready && (

@@ -584,7 +584,7 @@ export function ViewPick({ label, items = [], value, onChange, accent = 'amber' 
         aria-expanded={open}
         aria-haspopup="menu"
         className={cx('flex items-center gap-1.5 px-2.5 border transition-colors',
-          CONTROL_H, CONTROL_R, t.bgInput, t.borderLight, t.textSecondary)}
+          CONTROL_H, CONTROL_R, t.press, t.textSecondary)}
       >
         {Mark && <Mark size={ICON.base} className={cx('flex-shrink-0', c.fg)} />}
         <span className="text-xs whitespace-nowrap">{`${label} · ${current?.label || ''}`}</span>
@@ -1158,8 +1158,8 @@ function ActingAsControl({ people, requests, actingId, currentUser, onPick }) {
          * track is 150px wide below 1440 — the two together have to fit it or
          * they spill onto the menu. Narrow, it is the avatar alone; the tint,
          * the banner under the header and the label still say whose chair. */
-        className={cx('flex items-center gap-1.5 px-[2px] min-[1440px]:pl-1 min-[1440px]:pr-2 rounded-lg border transition-colors flex-shrink-0', CONTROL_H,
-          impersonating ? tint(TINT_KEY, dark) : cx(t.bgCard, t.borderLight, t.bgHover))}
+        className={cx('flex items-center gap-1.5 px-[2px] min-[1440px]:pl-1 min-[1440px]:pr-2 border transition-colors flex-shrink-0', CONTROL_H, CONTROL_R,
+          impersonating ? cx(tint(TINT_KEY, dark), t.focus) : t.press)}
       >
         <Avatar name={acting?.name} size="md" />
         <span className={cx('text-xs font-medium truncate max-w-[6rem] hidden min-[1440px]:block', t.text)}>

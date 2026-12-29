@@ -1013,3 +1013,30 @@ approved, `N2` to change.
 - **Rejected:** pinning to SHAs. The brief kept the workflow's major-tag style, and switching
   styles is a separate decision.
 - **Actions left on Node 20:** none.
+
+## 2026-12-28 — Soft controls: what was chosen while carrying them through (W22.1, soft)
+
+- **Decided:** a control is raised or a well, and a dashed outline means only "takes a file" (Import
+  CSV, Upload logo). Add label, Add lesson and Add quiz, dashed before, are raised. A figure that
+  cannot be pressed has no box. **Rejected:** a third, flat surface for quiet controls.
+- **Decided:** one assignee control on every record card that names who holds it. Who can be picked is
+  still each caller's list. The person's portal form is left alone: nothing is reassigned there.
+- **Decided:** a filter names two values, then `+N`, with all of them in its title. **Rejected:** a bare
+  count (it hides what is filtered) and every name (the row grows without limit).
+- **Decided:** the article editor's heading control is a menu, Body text or Heading, because it is a
+  choice of style; it costs one more click than the toggle did.
+- **Decided:** the portal home's search is raised, not a well: a grey well over the color wash reads as
+  disabled. The wash itself (W17.10.3) stays; "no gradient" was read as being about controls.
+- **Decided:** the In Progress ring is on every In Progress pill, Learning's included, since it belongs
+  to the status and not to the screen.
+- **Decided:** coming to the working-time field selects the amount. It opens filled in at 30m, and
+  typing 45m into it made `30m45m`, which cannot be logged; the replay caught it.
+
+## 2026-12-28 — Landing pictures taken off macOS, and what was put in their way (W22.2, integrator)
+
+- **Decided:** the pictures were taken with `TZ=America/Chicago`. In UTC the desk's dates move by a day
+  ("6 days ago" for "7 days ago"), and the committed pictures were taken in a US time zone.
+- **Decided:** `scripts/gen-shots.js` is unchanged. It resizes with macOS's `sips`; a scratch stand-in
+  of that name did the same resize. **Rejected:** loosening its 1100px check.
+- **Decided:** the pictures are committed although their font is not the Mac's: old controls on the
+  pitch page are the larger untruth. A retake on a Mac replaces them.

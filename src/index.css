@@ -23,6 +23,25 @@
   --color-night-100: #d4d4d4; /* text             — editor.foreground (dark_vs.json) */
 }
 
+/* ------------------------------------------------------------------ *
+ * Control depth (W22.1, 2026-12-28).
+ *
+ * The app's controls are two surfaces, RAISED (you press it) and WELL (you
+ * type in it, or it holds a segmented set), and depth does what a 1px outline
+ * used to. Only the shadows live here, declared as theme values so Tailwind
+ * emits them statically; the surfaces that use them are `t.press`, `t.raised`,
+ * `t.well` and `t.field` in src/ds/tokens.js, which pick the light or the
+ * night one the way every other token does. Views never name these.
+ * ------------------------------------------------------------------ */
+@theme {
+  --shadow-raised: 0 0 0 1px rgb(28 25 23 / .07), 0 1px 1px rgb(28 25 23 / .05), 0 3px 6px -1px rgb(28 25 23 / .09);
+  --shadow-raised-hover: 0 0 0 1px rgb(28 25 23 / .12), 0 1px 2px rgb(28 25 23 / .07), 0 4px 9px -1px rgb(28 25 23 / .14);
+  --shadow-raised-night: 0 0 0 1px rgb(255 255 255 / .06), 0 1px 1px rgb(0 0 0 / .3), 0 3px 6px -1px rgb(0 0 0 / .35);
+  --shadow-well-night: 0 0 0 1px rgb(255 255 255 / .06);
+  /* The lift under a filled action. Same in both themes: it sits on the hue, not the page. */
+  --shadow-primary: inset 0 1px 0 rgb(255 255 255 / .22), 0 1px 2px rgb(28 25 23 / .18), 0 4px 10px -3px rgb(28 25 23 / .28);
+}
+
 /* RelayHQ global styles.
  *
  * Tailwind utilities carry almost everything. This file holds only what a

@@ -10,7 +10,7 @@
 
 import { Flame, AlertTriangle } from 'lucide-react';
 import { ACCENTS, ACCENT_HUES, accent, accentSet } from './accents.js';
-import { BurstGlyph, BangGlyph } from './glyphs.jsx';
+import { BurstGlyph, BangGlyph, UnderWayGlyph } from './glyphs.jsx';
 
 export { ACCENTS, ACCENT_HUES, accent, accentSet };
 
@@ -27,6 +27,24 @@ const LIGHT = {
   bgSubtle: 'bg-stone-100',
   bgHover: 'hover:bg-stone-100',
   bgActive: 'bg-stone-100',
+
+  /* CONTROLS (W22.1, Phil 2026-12-28). Two surfaces, and depth instead of a 1px outline:
+   *   RAISED — a thing you press. `press` is the whole recipe for a button; `raised` is the
+   *            surface alone, for a box that holds buttons (a filter with its clear, a toolbar)
+   *            and for the active segment.
+   *   WELL   — a thing you type in, or the track a segmented set sits in. `field` is the well
+   *            with its hover, for an input; its focus is the accent's `ring`.
+   * `drop` is the dashed target for a real file pick. `segment` is a segment at rest.
+   * `focus` is the keyboard outline on anything pressed. A border WIDTH is the caller's; these
+   * set its colour. Always pair with `border` where the control must not change size. */
+  raised: 'bg-white border-transparent shadow-raised',
+  press: 'bg-white border-transparent shadow-raised hover:bg-stone-50 hover:shadow-raised-hover focus-visible:outline-2 focus-visible:outline-purple-600',
+  well: 'bg-stone-200/80 border-transparent',
+  field: 'bg-stone-200/80 border-transparent hover:bg-stone-200 placeholder:text-stone-600/85',
+  placeholder: 'placeholder:text-stone-600/85',   // an input with no surface of its own, inside a well
+  segment: 'hover:bg-white/60 focus-visible:outline-2 focus-visible:outline-purple-600',
+  drop: 'border-[1.5px] border-dashed border-stone-400 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-purple-600',
+  focus: 'focus-visible:outline-2 focus-visible:outline-purple-600',
 
   // text
   text: 'text-stone-900',
@@ -108,6 +126,17 @@ const DARK = {
   bgSubtle: 'bg-night-800',
   bgHover: 'hover:bg-night-850',
   bgActive: 'bg-night-850',
+
+  /* Controls — see LIGHT. Raised is the lightest neutral a control takes at night and the well
+   * sits a step above the card with a hairline round it, so it reads on every surface. */
+  raised: 'bg-night-600 border-transparent shadow-raised-night',
+  press: 'bg-night-600 border-transparent shadow-raised-night hover:bg-night-500 focus-visible:outline-2 focus-visible:outline-purple-400',
+  well: 'bg-night-800 border-transparent shadow-well-night',
+  field: 'bg-night-800 border-transparent shadow-well-night hover:bg-night-700 placeholder:text-night-300',
+  placeholder: 'placeholder:text-night-300',
+  segment: 'hover:bg-night-700 focus-visible:outline-2 focus-visible:outline-purple-400',
+  drop: 'border-[1.5px] border-dashed border-night-400 hover:bg-night-850 focus-visible:outline-2 focus-visible:outline-purple-400',
+  focus: 'focus-visible:outline-2 focus-visible:outline-purple-400',
 
   text: 'text-night-100',
   textSecondary: 'text-night-200',
@@ -242,7 +271,9 @@ export const STATUS = {
   todo:         { hue: 'gray',    label: 'To Do',        group: 'open' },
   open:         { hue: 'blue',    label: 'Open',         group: 'open' },
   new:          { hue: 'blue',    label: 'New',          group: 'open' },
-  in_progress:  { hue: 'amber',   label: 'In Progress',  group: 'active' },
+  // `mark` replaces the dot on every pill that shows the status (W22.1): a dashed ring, so
+  // work under way reads by shape as well as by colour.
+  in_progress:  { hue: 'amber',   label: 'In Progress',  group: 'active', mark: UnderWayGlyph },
   blocked:      { hue: 'red',     label: 'Blocked',      group: 'active' },
   on_hold:      { hue: 'slate',   label: 'On Hold',      group: 'active' },
   pending:      { hue: 'amber',   label: 'Pending',      group: 'active' },
@@ -290,7 +321,7 @@ export const STATUS = {
   // learning progress states
   not_started:  { hue: 'gray',    label: 'Not started',   group: 'open' },
   enrolled:     { hue: 'blue',    label: 'Enrolled',      group: 'open' },
-  in_lesson:    { hue: 'amber',   label: 'In progress',   group: 'active' },
+  in_lesson:    { hue: 'amber',   label: 'In progress',   group: 'active', mark: UnderWayGlyph },
   passed:       { hue: 'emerald', label: 'Passed',        group: 'done' },
   failed:       { hue: 'red',     label: 'Failed',        group: 'closed' },
   certified:    { hue: 'amber',   label: 'Certified',     group: 'done' },

@@ -3,15 +3,15 @@ import {
   BookOpen, LayoutGrid, Plus, Trash2, ChevronUp, ChevronDown,
   Tag, Package, Folder, GraduationCap, Globe, Building2, Users, ShoppingBag,
   Clock, ListChecks, Bold, Italic, Underline, List, Heading3, Image as ImageIcon,
-  Video, Type, AlertCircle, Check, Layers, Circle, Lock, Target, User,
-  Share2, X, Pencil, Library as LibraryIcon,
+  Video, Type, AlertCircle, Check, Layers, Circle, Lock, Target,
+  Share2, X, Pencil, Library as LibraryIcon, ListOrdered,
 } from 'lucide-react';
 import {
   useTheme, cx, ICON, DENSITY, ENTITIES, entityHue,
   Button, IconButton, Chip, ChipGroup, StatusPill, EntityTag, Avatar,
   EmptyState, Card, GroupLabel, ListRow, Banner, Divider,
   Field, Input, Textarea, Select, Checkbox, TileGroup,
-  Modal, ConfirmDelete, Menu, MenuItem, MenuLabel,
+  Modal, ConfirmDelete, Menu, MenuItem, MenuLabel, FloatMenu, usePopup, Tooltip,
   ViewSwitcher, PageBody,
   ModuleHeader, ScopedSearch, FilterBar, subsetLabel, optionCounts, passes,
 } from '@/ds';
@@ -19,12 +19,13 @@ import { useStore, patchIn, addTo, uid, nowISO } from '@/store/store.js';
 import { deleteRecord, deleteImpact, usedInLine } from '@/lib/deleteRecord.js';
 import { openCard } from '@/lib/router.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
+import { AssigneeControl } from '@/components/AssigneeControl.jsx';
 import { PersonLink } from '@/components/PersonLink.jsx';
 import { PersonStatusMark } from '@/components/PersonStatusMark.jsx';
 import { offerable } from '@/lib/people.js';
 import { CommentThread } from '@/components/CommentThread.jsx';
 import {
-  CardStrip, CardBlock, LinkChip, LinkChipList, Facts, TilePicker, ListPicker, joinDots, shortDate,
+  CardStrip, CardBlock, LinkChip, LinkChipList, Facts, TilePicker, joinDots, shortDate,
 } from '@/components/AtomCardParts.jsx';
 
 /**
@@ -742,7 +743,7 @@ export function KnowledgeCard({ id, onClose }) {
               and every line spent here is a line of the article pushed down. */}
           {/* D25: the value is the control. Status and audience are each shown
               once, as a dropdown showing the current value; the owner stays a
-              name that opens their card, with Change owner beside it. */}
+              name that opens their card, with the chevron beside it to change them. */}
           <div className="flex items-center gap-2 flex-wrap">
             <TilePicker
               label="Status" valueName="Status" icon={Target}
@@ -756,19 +757,11 @@ export function KnowledgeCard({ id, onClose }) {
               columns={3} accent={f.hue} width="w-80"
               options={Object.entries(AUDIENCES).map(([value, m]) => ({ value, label: m.label, icon: m.icon, accent: m.hue, pillHue: m.hue }))}
             />
-            <span className="ml-auto flex items-center gap-1.5">
-              <span className={cx('text-xs', t.textMuted)}>Owner</span>
-              {owner
-                /* A person is a record: the name opens their card (round two, 2026-11-28). */
-                ? <><Avatar name={owner.name} size="md" /><PersonLink id={owner.id} className="text-xs" /><PersonStatusMark person={owner} /></>
-                : <Chip accent="amber">Unassigned</Chip>}
-              <ListPicker
-                label="Owner" pillLabel={owner ? 'Change owner' : 'Set an owner'} icon={User}
-                value={atom.ownerId || null} onChange={(v) => touch(atom.id, { ownerId: v })}
-                accent={f.hue} none={{ label: 'Unassigned', hint: 'Nobody answers for this atom' }} align="right"
-                options={offerable(directory, [atom.ownerId]).map(p => ({ value: p.id, label: p.name, hint: joinDots([p.title, p.department]) }))}
-              />
-            </span>
+            {/* A person is a record: the name opens their card (round two, 2026-11-28). */}
+            <AssigneeControl className="ml-auto" role="Owner" action="Change owner" id={atom.ownerId || null}
+              people={offerable(directory, [atom.ownerId])}
+              none={{ label: 'Unassigned', hint: 'Nobody answers for this atom' }}
+              onChange={(v) => touch(atom.id, { ownerId: v })} />
           </div>
         </CardStrip>
 
@@ -1362,9 +1355,46 @@ function PropertiesBlock({ atom }) {
  * was on screen is never dropped silently.
  * ==================================================================== */
 
+const IS_MAC = typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.platform || '');
+
+/** One formatting button. Pressing it must not take the caret out of the text, so the press never moves focus. */
+function EditorTool({ tool }) {
+  const { t } = useTheme();
+  const tip = tool.key ? `${tool.label}: ${IS_MAC ? '⌘' : 'Ctrl'} + ${tool.key}` : tool.label;
+  return (
+    <Tooltip text={tip}>
+      <button type="button" aria-label={tool.label} aria-pressed={!!tool.on} onMouseDown={e => e.preventDefault()} onClick={tool.run}
+        className={cx('w-7 h-7 rounded-lg flex items-center justify-center transition-colors', t.focus,
+          tool.on ? cx(t.raised, t.text) : cx(t.textSecondary, t.bgHover))}>
+        <tool.icon size={ICON.md} aria-hidden="true" />
+      </button>
+    </Tooltip>
+  );
+}
+
+/** What the paragraph under the caret is, and the menu that changes it. */
+function StyleMenu({ heading, onPick }) {
+  const { t } = useTheme();
+  const pop = usePopup();
+  const pick = (tag) => { onPick(tag); pop.close(); };
+  const now = heading ? 'Heading' : 'Body text';
+  return (
+    /* The press never leaves the text: the selection is what the pick applies to. */
+    <span className="relative inline-flex" ref={pop.ref} onMouseDown={e => e.preventDefault()}>
+      <button type="button" onClick={pop.toggle} aria-expanded={pop.open} aria-haspopup="menu" aria-label={`Text style: ${now}`} title="Text style"
+        className={cx('flex items-center justify-between gap-1.5 h-[30px] w-[6.75rem] px-3 rounded-[10px] text-sm font-medium', t.well, t.focus, t.textSecondary)}>
+        {now} <ChevronDown size={ICON.base} aria-hidden="true" className={cx('transition-transform', pop.open && 'rotate-180')} />
+      </button>
+      <FloatMenu open={pop.open} anchorRef={pop.ref} width={176}>
+        <MenuItem icon={Type} label="Body text" selected={!heading} onClick={() => pick('p')} />
+        <MenuItem icon={Heading3} label="Heading" selected={heading} onClick={() => pick('h3')} />
+      </FloatMenu>
+    </span>
+  );
+}
+
 function RichText({ value, onCommit, placeholder = 'Write…', minHeight = 'min-h-[10rem]', accent = 'blue' }) {
   const { t, a } = useTheme();
-  const c = a(accent);
   const ref = useRef(null);
   const seeded = useRef(false);
   const pending = useRef(null);          // html typed and not yet written
@@ -1395,7 +1425,8 @@ function RichText({ value, onCommit, placeholder = 'Write…', minHeight = 'min-
         italic: document.queryCommandState('italic'),
         underline: document.queryCommandState('underline'),
         bullet: document.queryCommandState('insertUnorderedList'),
-        heading: /h3/i.test(document.queryCommandValue('formatBlock') || ''),
+        number: document.queryCommandState('insertOrderedList'),
+        heading: /^h[1-6]$/i.test(document.queryCommandValue('formatBlock') || ''),
       });
     } catch { /* queryCommandState is unavailable in some engines; toolbar just stays neutral */ }
   }, []);
@@ -1408,29 +1439,26 @@ function RichText({ value, onCommit, placeholder = 'Write…', minHeight = 'min-
   }, [sync]);
 
   const tools = [
-    { id: 'bold', icon: Bold, label: 'Bold', on: marks.bold, run: () => run('bold') },
-    { id: 'italic', icon: Italic, label: 'Italic', on: marks.italic, run: () => run('italic') },
-    { id: 'underline', icon: Underline, label: 'Underline', on: marks.underline, run: () => run('underline') },
+    { id: 'bold', icon: Bold, label: 'Bold', key: 'B', on: marks.bold, run: () => run('bold') },
+    { id: 'italic', icon: Italic, label: 'Italic', key: 'I', on: marks.italic, run: () => run('italic') },
+    { id: 'underline', icon: Underline, label: 'Underline', key: 'U', on: marks.underline, run: () => run('underline') },
+  ];
+  const lists = [
     { id: 'bullet', icon: List, label: 'Bullet list', on: marks.bullet, run: () => run('insertUnorderedList') },
-    { id: 'heading', icon: Heading3, label: 'Heading', on: marks.heading, run: () => run('formatBlock', marks.heading ? 'p' : 'h3') },
+    { id: 'number', icon: ListOrdered, label: 'Numbered list', on: marks.number, run: () => run('insertOrderedList') },
   ];
 
   return (
-    <div className={cx('rounded-xl border overflow-hidden', t.bgInput, t.borderLight)}>
-      <div className={cx('flex items-center gap-0.5 px-1.5 py-1 border-b', t.borderLight, t.bgSubtle)}>
-        {tools.map(tool => (
-          <IconButton
-            key={tool.id}
-            icon={tool.icon}
-            label={tool.label}
-            size={ICON.base}
-            accent={tool.on ? accent : undefined}
-            className={tool.on ? c.softStrong : undefined}
-            onMouseDown={e => e.preventDefault()}
-            onClick={tool.run}
-          />
-        ))}
-        <span className={cx('ml-auto text-[10px] pr-1.5', t.textMuted)}>Saves when you click away</span>
+    <div>
+      <div role="toolbar" aria-label="Formatting" className={cx('flex items-center gap-1 p-1.5 rounded-[14px] border mb-2', t.raised)}>
+        <StyleMenu heading={!!marks.heading} onPick={(tag) => run('formatBlock', tag)} />
+        <Divider vertical className="mx-1.5 my-1.5" />
+        {tools.map(x => <EditorTool key={x.id} tool={x} />)}
+        <Divider vertical className="mx-1.5 my-1.5" />
+        <span className={cx('inline-flex p-px rounded-[10px] gap-0.5', t.well)}>
+          {lists.map(x => <EditorTool key={x.id} tool={x} />)}
+        </span>
+        <span className={cx('ml-auto text-[10px] pr-1.5 hidden sm:block', t.textMuted)}>Saves when you click away</span>
       </div>
       <div
         ref={ref}
@@ -1445,8 +1473,8 @@ function RichText({ value, onCommit, placeholder = 'Write…', minHeight = 'min-
         onKeyUp={sync}
         onMouseUp={sync}
         onFocus={sync}
-        className={cx('rhq-prose px-3 py-2.5 text-sm leading-relaxed outline-none overflow-auto',
-          minHeight, t.text, 'focus:ring-0')}
+        className={cx('rhq-prose rounded-xl border px-3 py-2.5 text-sm leading-relaxed outline-none overflow-auto', t.bgCard, t.borderLight,
+          minHeight, t.text, a(accent).ring)}
       />
     </div>
   );

@@ -32,8 +32,12 @@ const role = (h) => ({
   solidHover:{ light: `hover:bg-${h}-700`, dark: `hover:bg-${h}-600` },
   // Small status dot — same in both modes so lists stay scannable.
   dot:       { light: `bg-${h}-500`,    dark: `bg-${h}-500` },
-  // Focus ring / active outline.
-  ring:      { light: `focus:border-${h}-500`, dark: `focus:border-${h}-500` },
+  // Focus, on a field you type in. Two pixels: the border and a ring outside it, because a
+  // well has no outline at rest and one pixel of colour is easy to lose (W22.1).
+  ring:      { light: `focus:border-${h}-500 focus:ring-1 focus:ring-${h}-500`, dark: `focus:border-${h}-400 focus:ring-1 focus:ring-${h}-400` },
+  // The same, for a box that HOLDS the field: a search box with its icon and clear button.
+  // Keyed on the input, so focusing the clear button does not light the whole box.
+  ringWithin:{ light: `has-[input:focus]:border-${h}-500 has-[input:focus]:ring-1 has-[input:focus]:ring-${h}-500`, dark: `has-[input:focus]:border-${h}-400 has-[input:focus]:ring-1 has-[input:focus]:ring-${h}-400` },
   // Left rail accent bar used on dense list rows.
   rail:      { light: `bg-${h}-400`,    dark: `bg-${h}-500/60` },
   // A page-wide wash behind a hero, faded out by a mask (W17.10.3, a portal's Color wash).

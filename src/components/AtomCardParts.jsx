@@ -133,7 +133,7 @@ function usePillMenu() {
 /** The closed pill both pickers share: a ValuePill when the value is the control. */
 function PickerPill({ icon, label, pillLabel, current, valueName, emptyLabel, open, onClick }) {
   if (valueName && current) {
-    return <ValuePill name={valueName} label={current.label} icon={current.icon || icon} dot={current.dot}
+    return <ValuePill name={valueName} label={current.label} icon={current.icon || icon} dot={current.dot} mark={current.mark}
       hue={current.pillHue} filled={current.fill} open={open} onClick={onClick} />;
   }
   return (

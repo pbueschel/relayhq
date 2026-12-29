@@ -102,6 +102,89 @@ for (const f of files) {
 }
 
 /* ------------------------------------------------------------------ *
+ * GUARD 2b — controls are RAISED or a WELL, never a 1px outline (W22.1).
+ *
+ * Phil, 2026-12-28: "lets go ahead and implement them throughout the platform."
+ * The retired recipe was a border colour on a control over a card or input
+ * fill — `border` + `t.borderLight` — written by hand in each view. This finds
+ * it on any control's opening tag, and the same thing as a segmented track. The
+ * surfaces are `t.press` / `t.raised` / `t.field` / `t.well` (src/ds/tokens.js);
+ * the shadows under them belong to tokens.js, so a view may not name one.
+ *
+ * What it does not judge: a selected option's accent border, a divider
+ * (`border-b`), a card, a checkbox (a span), and the two LIST ROWS below, which
+ * are buttons only because the whole row opens its record. (Other rows are a
+ * `<div role="button">`, because they hold links of their own; a div is a row.)
+ * ------------------------------------------------------------------ */
+{
+  const OUTLINED_ROWS = [
+    ['src/views/Projects.jsx', "openCard(link.type, link.id)"],
+    ['src/views/Projects.jsx', "openCard('task', task.id)"],
+  ];
+  const HELD = /src\/views\/Landing\.jsx$/;   // the pitch page: its own layout, held
+  /** Every opening tag that is a control, whole: braces and quotes balanced, so `=>` does not end it. */
+  const controlTags = (text) => {
+    const out = [];
+    for (const m of text.matchAll(/<(button|input|select|textarea|span|div)\b/g)) {
+      let depth = 0, quote = null, i = m.index;
+      for (; i < text.length; i++) {
+        const ch = text[i];
+        if (quote) { if (ch === '\\') i++; else if (ch === quote) quote = null; continue; }
+        if (ch === '{') depth++;
+        else if (ch === '}') depth--;
+        else if (depth === 0 && ch === '"') quote = ch;
+        else if (depth === 0 && ch === '>') break;
+      }
+      const tag = text.slice(m.index, i + 1);
+      const isControl = !/^<(span|div)/.test(tag) || (/^<span/.test(tag) && /role="button"/.test(tag));
+      out.push({ tag, isControl, line: text.slice(0, m.index).split('\n').length });
+    }
+    return out;
+  };
+  const outlined = ({ tag, isControl }) => isControl && !/readOnly/.test(tag)
+    && /['"\s]border(-2|-dashed)?['"\s]/.test(tag) && /\brounded|CONTROL_R/.test(tag)
+    && /\bt\.(border|borderLight|floatBorder|portalInput)\b/.test(tag);
+  const outlinedTrack = ({ tag }) => /\binline-flex\b/.test(tag) && /\bp-(0\.5|1|px|\[3px\])\b/.test(tag)
+    && /\brounded/.test(tag) && /\bt\.(bgSubtle|bgInput|bgCard)\b/.test(tag);
+  /* A bare input — no surface of its own, and a placeholder, so it reads as a field — must sit in a
+   * box that is one: the nearest div or span opened before it carries t.field, t.well or t.raised. */
+  const BARE_FIELD_OK = ['src/components/CommandPalette.jsx'];   // the palette's head is its field
+  const bareFields = (text) => {
+    const tags = controlTags(text);
+    return tags.filter((x, i) => /^<(input|textarea)/.test(x.tag) && /\bbg-transparent\b/.test(x.tag) && /\bplaceholder=/.test(x.tag)
+      && !/\bt\.(field|well|raised)\b/.test(tags.slice(0, i).findLast(y => /^<(div|span)/.test(y.tag))?.tag || ''));
+  };
+  const oldLook = (text) => controlTags(text).filter(x => outlined(x) || outlinedTrack(x));
+
+  /* The guard on itself: it must know the recipe it exists to stop, and must not flag its replacement. */
+  ok('the outlined-control guard recognises the retired recipe, a hand-built track, and nothing in the new one',
+    oldLook("<button onClick={() => go()} className={cx('px-2 rounded-lg border', t.bgInput, t.borderLight)}>").length === 1
+    && oldLook("<div className={cx('inline-flex gap-0.5 p-0.5 rounded-lg', t.bgSubtle)}>").length === 1
+    && oldLook("<button className={cx('px-2 rounded-lg border', t.press)}><div className={cx('inline-flex p-0.5 rounded-lg', t.well)}>").length === 0);
+
+  ok('the bare-field guard finds an input with no well round it, and passes one inside a well',
+    bareFields("<div className=\"flex\"><input placeholder=\"Add…\" className={cx('bg-transparent', t.text)} />").length === 1
+    && bareFields("<div className={cx('flex border', t.field)}><input placeholder=\"Add…\" className={cx('bg-transparent', t.text)} />").length === 0);
+
+  for (const f of files) {
+    if (HELD.test(f.rel)) continue;
+    if (!BARE_FIELD_OK.includes(f.rel)) {
+      const bare = bareFields(f.text);
+      ok(`no typed-in field without a well in ${f.rel} (use t.field on its box)`, bare.length === 0, bare.map(h => `line ${h.line}`).join(', '));
+    }
+    const hits = oldLook(f.text).filter(x => !OUTLINED_ROWS.some(([rel, mark]) => f.rel === rel && x.tag.includes(mark)));
+    ok(`no outlined control in ${f.rel} (use t.press, t.raised, t.field or t.well)`, hits.length === 0,
+      hits.slice(0, 3).map(h => `line ${h.line}: ${h.tag.replace(/\s+/g, ' ').slice(0, 110)}`).join(' | '));
+    if (!f.rel.startsWith('src/ds/')) {
+      ok(`no control shadow named outside the design system in ${f.rel}`, !/\bshadow-(raised|well|primary)\b|\bsoft-(ctl|well|primary|drop)\b/.test(f.text));
+    }
+  }
+  for (const [rel, mark] of OUTLINED_ROWS) {
+    ok(`the outlined-row exception still names a row: ${rel} › ${mark}`, files.some(f => f.rel === rel && f.text.includes(mark)));
+  }
+}
+
+/* ------------------------------------------------------------------ *
  * GUARD 3 — no <form> elements. A stray form submit navigates away and on
  * GitHub Pages that means a blank page.
  * ------------------------------------------------------------------ */
