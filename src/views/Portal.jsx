@@ -2498,7 +2498,7 @@ export default function Portal({ route }) {
  * They live here now: one slim strip above the bar, named for what it is, with
  * every control labelled in words. A card's overlay starts BELOW it (STRIP), so
  * the way back is never covered — and when a request is on screen the strip
- * offers the one cross-over a demo needs, that same request on the agent's
+ * offers the one cross-over a demo needs, that same request on the service
  * desk. That link used to be a button on the customer's own receipt.
  *
  * Nothing here is part of the product a requester is given. In a deployment
@@ -2536,7 +2536,7 @@ function PreviewStrip({
 
         {deskKey && (
           <Button variant="ghost" size="xs" iconRight={ArrowRight} onClick={onDesk} className="flex-shrink-0">
-            {deskKey} on the agent’s desk
+            {deskKey} on the service desk
           </Button>
         )}
         <Button variant="outline" size="xs" icon={ArrowLeft} onClick={onExit} className="flex-shrink-0">

@@ -372,7 +372,7 @@ export const SUBFORMS = [
       { id: 'nh-start', type: 'date', label: 'Start date', required: true,
         help: 'Raise this at least ten working days out or the laptop will not be imaged in time.' },
       { id: 'nh-function', type: 'select', label: 'Job function', required: true,
-        options: ['Support Agent', 'IT Support', 'Procurement', 'People Ops', 'Facilities', 'Finance', 'Product', 'Sales', 'Marketing'],
+        options: ['Support Specialist', 'IT Support', 'Procurement', 'People Ops', 'Facilities', 'Finance', 'Product', 'Sales', 'Marketing'],
         help: 'Determines the access bundle and the training curriculum they are enrolled on.' },
       { id: 'nh-manager', type: 'user', label: 'Reporting manager', required: true },
       { id: 'nh-site', type: 'select', label: 'Primary site', required: true, options: SITES },

@@ -1068,7 +1068,7 @@ export const SERVICE_SUBFORMS = [
       { id: 'rc-person', type: 'user', label: 'Who is moving?', required: true },
       { id: 'rc-effective', type: 'date', label: 'Effective date', required: true },
       { id: 'rc-new-function', type: 'select', label: 'New job function', required: true,
-        options: ['Support Agent', 'IT Support', 'Procurement', 'People Ops', 'Facilities', 'Finance', 'Product', 'Sales', 'Marketing'] },
+        options: ['Support Specialist', 'IT Support', 'Procurement', 'People Ops', 'Facilities', 'Finance', 'Product', 'Sales', 'Marketing'] },
       { id: 'rc-new-manager', type: 'user', label: 'New manager', required: true },
       { id: 'rc-site-change', type: 'checkbox', label: 'They are also changing site', required: false },
       { id: 'rc-new-site', type: 'select', label: 'New site', required: true, options: SITES,

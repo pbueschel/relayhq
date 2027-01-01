@@ -51,6 +51,7 @@
 
 import { evaluate, explain } from './conditions.js';
 import { isActive, statusOf } from './people.js';
+import { ROLE_LABEL } from './roles.js';
 
 export const APPROVER_KINDS = [
   { kind: 'user',              label: 'A specific person' },
@@ -188,7 +189,7 @@ export function describeApprover(spec, ctx = {}) {
     case 'manager': return "Requester's manager";
     case 'manager_of_manager': return "Requester's skip-level manager";
     case 'department_head': return `${spec.department || "Requester's"} department head`;
-    case 'role': return `Anyone with role “${spec.role}”`;
+    case 'role': return `Anyone with role “${ROLE_LABEL[spec.role] || spec.role}”`;
     default: return 'Unresolved approver';
   }
 }

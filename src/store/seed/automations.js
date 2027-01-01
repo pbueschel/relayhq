@@ -173,10 +173,10 @@ const ONBOARDING = {
     __now: '2026-08-16T09:00:00',
     // No ticket key: Sam joined on 4 August and the request that brought him in
     // is not in the seed, so the sample names the person and not a record.
-    ticket: { title: 'New hire — Sam Whitfield (Support Agent)', status: 'open', subformId: SF.NEW_HIRE, queueId: Q.PEOPLE, labels: ['onboarding'] },
+    ticket: { title: 'New hire — Sam Whitfield (Support Specialist)', status: 'open', subformId: SF.NEW_HIRE, queueId: Q.PEOPLE, labels: ['onboarding'] },
     requester: { name: 'Lisa Park', email: 'lisa.p@northwind.example', department: 'Support', vip: false, isExternal: false },
     answers: { startDate: '2026-08-04', amount: 2450, quantity: 1, accessLevel: 'write' },
-    hire: { name: 'Sam Whitfield', title: 'Support Agent', department: 'Support', manager: 'Lisa Park', site: 'Austin' },
+    hire: { name: 'Sam Whitfield', title: 'Support Specialist', department: 'Support', manager: 'Lisa Park', site: 'Austin' },
   },
   nodes: [
     {
@@ -509,7 +509,7 @@ const CSAT_FOLLOWUP = {
     {
       id: 'csat-task',
       type: 'action.createTask',
-      name: 'Coaching review with the agent',
+      name: 'Coaching review with the specialist',
       x: 1120, y: 140,
       config: { title: 'CSAT {{ $json.answers.csatScore }}/5 on {{ $json.ticket.key }} — review with {{ $json.ticket.resolvedBy }}', queueId: Q.SUPPORT, assigneeId: USR.LISA, dueDays: 3, priority: 'high' },
       demo: { ms: 164 },
@@ -808,9 +808,9 @@ const ITEM_4815 = {
 };
 
 const ITEM_SAM = {
-  ticket: { title: 'New hire — Sam Whitfield (Support Agent)', queue: 'People Ops' },
+  ticket: { title: 'New hire — Sam Whitfield (Support Specialist)', queue: 'People Ops' },
   requester: { name: 'Lisa Park', department: 'Support' },
-  hire: { name: 'Sam Whitfield', title: 'Support Agent', startDate: '2026-08-04', site: 'Austin' },
+  hire: { name: 'Sam Whitfield', title: 'Support Specialist', startDate: '2026-08-04', site: 'Austin' },
 };
 
 export const AUTOMATION_RUNS = [
@@ -878,7 +878,7 @@ export const AUTOMATION_RUNS = [
     ['csat-wait', 'success', 6, 9, { waited: '1 day' }],
     ['csat-survey', 'success', 560, 9, { notification: { channel: 'email', sent: 9, delivered: 9 }, replies: 2 }],
     ['csat-if', 'success', 18, 2, { scored: 2, threeOrLower: 1, higher: 1 }],
-    ['csat-task', 'success', 164, 1, { task: { title: 'CSAT 2/5 — coaching review with the resolving agent', queue: 'Customer Support', assignee: 'Lisa Park', dueInDays: 3, priority: 'high' } }],
+    ['csat-task', 'success', 164, 1, { task: { title: 'CSAT 2/5 — coaching review with the resolving specialist', queue: 'Customer Support', assignee: 'Lisa Park', dueInDays: 3, priority: 'high' } }],
     ['csat-comment', 'success', 92, 1, { comment: { visibility: 'internal', body: 'CSAT 2/5 — the customer waited too long for the second reply.' } }],
     ['csat-noop', 'success', 4, 1, { noop: true }],
   ]),
@@ -1049,7 +1049,7 @@ export const AUTOMATION_RUNS = [
     id: 'run-8655',
     status: 'success',
     mode: 'trigger',
-    trigger: 'New hire form submitted — Sam Whitfield (Support Agent)',
+    trigger: 'New hire form submitted — Sam Whitfield (Support Specialist)',
     startedAt: '2026-08-04T08:02:11',
     durationMs: 3196,
     items: 1,
@@ -1061,7 +1061,7 @@ export const AUTOMATION_RUNS = [
     ['onb-people', 'success', 146, 1, { task: { title: 'Welcome pack, payroll and benefits enrollment for Sam Whitfield', queue: 'People Ops', assignee: 'Patricia Davis', dueInDays: 3, priority: 'high' } }],
     ['onb-facilities', 'success', 152, 1, { task: { title: 'Desk, badge and parking at Austin', queue: 'Facilities', assignee: 'Linda Martinez', dueInDays: 7, priority: 'medium' } }],
     ['onb-merge', 'success', 12, 2, { merged: 2, mode: 'append' }],
-    ['onb-course', 'success', 288, 1, { enrollment: { learner: 'Sam Whitfield', curriculum: 'Support Agent', courses: 5, status: 'enrolled' } }],
+    ['onb-course', 'success', 288, 1, { enrollment: { learner: 'Sam Whitfield', curriculum: 'Support Specialist', courses: 5, status: 'enrolled' } }],
     ['onb-eng', 'skipped', 0, 0, null, NOT_TAKEN],
     ['onb-sales', 'skipped', 0, 0, null, NOT_TAKEN],
     ['onb-other', 'skipped', 0, 0, null, NOT_TAKEN],

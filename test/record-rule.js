@@ -56,7 +56,7 @@ export const EXTRA_PROBES = {
   'library:request-form': { list: '#/library/forms',       path: ['Report a sign-in problem'] },
   'library:portal':       { list: '#/library/forms',       path: ['Portals', 'Employee Help Center'] },
   'library:course':       { list: '#/library/courses',     path: ['Support Foundations'] },
-  'library:curriculum':   { list: '#/library/curricula',   path: ['Support Agent'] },
+  'library:curriculum':   { list: '#/library/curricula',   path: ['Support Specialist'] },
   'catalog:service':      { list: '#/catalog/services',    path: ['New laptop'] },
   'library:learner':      { list: '#/library/learners',    path: ['Sam Whitfield'] },
   'rules:rule':           { list: '#/rules',               path: ['Rules', 'Escalate VIP customers on arrival'] },

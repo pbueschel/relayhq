@@ -479,7 +479,7 @@
         },
         {
           "id": "portal.exit.receipt-to-agent-workspace",
-          "name": "From a request on screen to the same request on the agent’s desk (leaves the portal)",
+          "name": "From a request on screen to the same request on the service desk (leaves the portal)",
           "kind": "exit",
           "start": "#/portal",
           "path": [
@@ -490,7 +490,7 @@
             "select:VPN",
             "select:Password rejected",
             "Report the problem",
-            "TKT-4824 on the agent"
+            "TKT-4824 on the service desk"
           ],
           "clicks": 10,
           "lands_in": "other-module",
@@ -1074,7 +1074,7 @@
         },
         {
           "id": "portal.exit.ext-request-on-desk",
-          "name": "Customer’s request, on the agent’s desk (leaves the portal)",
+          "name": "Customer’s request, on the service desk (leaves the portal)",
           "kind": "exit",
           "start": "#/portal/support",
           "path": [
@@ -1087,7 +1087,7 @@
             "aria:What you did",
             "type:Shoppers get a 502 at the payment step",
             "Report the bug",
-            "TKT-4824 on the agent"
+            "TKT-4824 on the service desk"
           ],
           "clicks": 10,
           "lands_in": "other-module",
@@ -1544,7 +1544,7 @@
           "path": ["Access & Accounts", "Access to an application", "Request this"],
           "clicks": 3,
           "lands_in": "card",
-          "expect_card_text": "Devon Okafor — Support Agent",
+          "expect_card_text": "Devon Okafor — Support Specialist",
           "requires": [],
           "probe": true,
           "notes": "Round three, W17.2. Shows the absence check in portal.leaver.intake-picker-hides-him is not vacuous: the same select lists him while he is active."
@@ -1589,7 +1589,7 @@
             "aria:What you did",
             "type:Shoppers get a 502 at the payment step",
             "Report the bug",
-            "TKT-4824 on the agent"
+            "TKT-4824 on the service desk"
           ],
           "clicks": 20,
           "lands_in": "card",

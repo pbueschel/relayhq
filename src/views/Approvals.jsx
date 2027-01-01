@@ -360,7 +360,7 @@ export const CANDIDATES = [
     script: [],
   },
   {
-    subject: 'New hire kit — Rosa Alvarez, Support Agent, starts 1 Sep',
+    subject: 'New hire kit — Rosa Alvarez, Support Specialist, starts 1 Sep',
     targetType: 'ticket', agoHours: 21, requesterId: USR.PATTI, prefer: POL.NEW_HIRE,
     ctx: {
       ticket: { title: 'Onboarding: Rosa Alvarez', priority: 'medium', queueId: Q.PEOPLE, subformId: SF.NEW_HIRE },

@@ -33,7 +33,7 @@ import {
   labelOf, customKeyOf, customFieldState, customFieldRef, personCustomFields, mappedCustomFields, customFacts,
   setRoleIn, moveContactIn, contactMoveNote,
 } from '@/lib/identity.js';
-import { isAdministrator, signedInPerson } from '@/lib/roles.js';
+import { isAdministrator, signedInPerson, ROLE_LABEL } from '@/lib/roles.js';
 import { PERSON_FIELDS, PERSON_STATUSES, PERSON_ROLES } from '@/store/seed/identity.js';
 import { listNames } from '@/lib/choiceLists.js';
 import { statusOf, isActive, offerable, statusLabel, PERSON_STATUS_META } from '@/lib/people.js';
@@ -109,7 +109,6 @@ const SOURCE_META = {
 /* Status words and accents are src/lib/people.js's — one answer to "is this person active?". */
 const STATUS_META = PERSON_STATUS_META;
 
-const ROLE_LABEL = { admin: 'Administrator', agent: 'Agent', manager: 'Manager', employee: 'Requester' };
 
 /** What a sync did to somebody — the log's five words. */
 const ENTRY_META = {

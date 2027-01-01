@@ -3,8 +3,8 @@
  *
  * A role is already a field on every staff person: `role` on each `directory`
  * row and on `currentUser`, one of `PERSON_ROLES` (`src/store/seed/identity.js`):
- * 'admin' | 'agent' | 'manager' | 'employee'. Users shows 'admin' as
- * "Administrator", only an Administrator assigns it on the person card (a
+ * 'admin' | 'agent' | 'manager' | 'employee'. Users shows each by its
+ * `ROLE_LABEL`; only an Administrator assigns it on the person card (a
  * directory never sets a role, W17.10.15), and the
  * approval engine already reads `role` for "anyone with role …" steps. So
  * Administrator is not a new idea here — it is `role === 'admin'`, and this
@@ -16,6 +16,11 @@
  */
 
 export const ADMINISTRATOR_ROLE = 'admin';
+
+/** What each stored role is called on screen. The stored value 'agent' is a member of
+ * staff who works tickets, and the word for them is Specialist: "Agent" is kept for
+ * software agents (Phil, 2027-01-01). The value itself never changes. */
+export const ROLE_LABEL = { admin: 'Administrator', agent: 'Specialist', manager: 'Manager', employee: 'Requester' };
 
 /** True when this person holds the Administrator role. Phil, 2026-12-04:
  * "Administrator role is fine for deleting comments, we can expand this later." */

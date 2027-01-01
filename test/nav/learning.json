@@ -75,7 +75,7 @@
         },
         {
           "id": "learning.record.curriculum", "name": "A curriculum, from the landing: menu, row", "kind": "record",
-          "start": "#/library/courses", "path": ["aria:Curricula", "Support Agent"], "clicks": 2, "lands_in": "card",
+          "start": "#/library/courses", "path": ["aria:Curricula", "Support Specialist"], "clicks": 2, "lands_in": "card",
           "expect_text": "Courses, in order", "requires": [], "probe": true,
           "evidence": "src/views/Learning.jsx › CurriculumCard",
           "notes": "Was a full page."
@@ -96,28 +96,28 @@
         },
         {
           "id": "learning.record.course-via-curriculum", "name": "A course, opened from its curriculum's card", "kind": "record",
-          "start": "#/library/curricula", "path": ["Support Agent", "1. Support Foundations"], "clicks": 2, "lands_in": "card",
+          "start": "#/library/curricula", "path": ["Support Specialist", "1. Support Foundations"], "clicks": 2, "lands_in": "card",
           "expect_text": "Checks and certification", "requires": [], "probe": true,
           "evidence": "src/views/Learning.jsx › CurriculumCourseRow",
           "notes": "A card from a card: the course card replaces the curriculum card and the frame offers one step back. The page behind never changes."
         },
         {
           "id": "learning.view.back-to-curriculum", "name": "One step back from the course to its curriculum", "kind": "view",
-          "start": "#/library/curricula", "path": ["Support Agent", "1. Support Foundations", "aria:Back to Support Agent"], "clicks": 3, "lands_in": "card",
+          "start": "#/library/curricula", "path": ["Support Specialist", "1. Support Foundations", "aria:Back to Support Specialist"], "clicks": 3, "lands_in": "card",
           "expect_text": "Team readiness", "requires": [], "probe": true,
           "evidence": "src/cards/CardHost.jsx (the frame's back link)",
           "notes": "Replaces learning.view.back-from-course, whose only way back was 'All courses' — the curriculum was gone from the screen and the address."
         },
         {
           "id": "learning.record.curriculum-via-course", "name": "A curriculum, from the chip on a course card", "kind": "record",
-          "start": "#/library/courses", "path": ["Support Foundations", "aria:Open the Support Agent curriculum"], "clicks": 2, "lands_in": "card",
+          "start": "#/library/courses", "path": ["Support Foundations", "aria:Open the Support Specialist curriculum"], "clicks": 2, "lands_in": "card",
           "expect_text": "Courses, in order", "requires": [], "probe": true,
           "evidence": "src/views/Learning.jsx › CourseRecord",
           "notes": "Replaces learning.record.curriculum-via-rollup (the readiness rollup cards on the Learners tab are gone)."
         },
         {
           "id": "learning.record.learner-via-curriculum", "name": "A learner, from a curriculum's team list", "kind": "record",
-          "start": "#/library/curricula", "path": ["Support Agent", "Sam Whitfield"], "clicks": 2, "lands_in": "card",
+          "start": "#/library/curricula", "path": ["Support Specialist", "Sam Whitfield"], "clicks": 2, "lands_in": "card",
           "expect_text": "Reading record", "requires": ["scroll"], "probe": true,
           "evidence": "src/views/Learning.jsx › TeamRow",
           "notes": "Was a dead end: a person in a curriculum's team list opened nothing."
@@ -227,19 +227,19 @@
         },
         {
           "id": "learning.facet.curriculum-coverage", "name": "Which course answers for which competency", "kind": "facet",
-          "start": "#/library/curricula", "path": ["Support Agent"], "clicks": 1, "lands_in": "card",
+          "start": "#/library/curricula", "path": ["Support Specialist"], "clicks": 1, "lands_in": "card",
           "expect_text": "Close a ticket so it stays closed", "requires": ["scroll"], "probe": true,
           "evidence": "src/views/Learning.jsx › CoverageBlock"
         },
         {
           "id": "learning.facet.curriculum-team-readiness", "name": "A curriculum's team readiness", "kind": "facet",
-          "start": "#/library/curricula", "path": ["Support Agent"], "clicks": 1, "lands_in": "card",
-          "expect_text": "4 people hold the Support Agent function", "requires": ["scroll"], "probe": true,
+          "start": "#/library/curricula", "path": ["Support Specialist"], "clicks": 1, "lands_in": "card",
+          "expect_text": "4 people hold the Support Specialist function", "requires": ["scroll"], "probe": true,
           "evidence": "src/views/Learning.jsx › TeamBlock"
         },
         {
           "id": "learning.view.team-readiness-tile", "name": "A readiness tile filters the team list", "kind": "view",
-          "start": "#/library/curricula", "path": ["Support Agent", "not started"], "clicks": 2, "lands_in": "card",
+          "start": "#/library/curricula", "path": ["Support Specialist", "not started"], "clicks": 2, "lands_in": "card",
           "expect_text": "Nobody on this curriculum is in that state right now", "requires": ["scroll"], "probe": true,
           "hold_ms": 120,
           "evidence": "src/views/Learning.jsx › TeamBlock",
@@ -277,7 +277,7 @@
         },
         {
           "id": "learning.atom.lesson-via-curriculum", "name": "Curriculum › Course › Lesson", "kind": "atom",
-          "start": "#/library/curricula", "path": ["Support Agent", "1. Support Foundations", "How to read a ticket"], "clicks": 3, "lands_in": "card",
+          "start": "#/library/curricula", "path": ["Support Specialist", "1. Support Foundations", "How to read a ticket"], "clicks": 3, "lands_in": "card",
           "expect_text": "How to read a ticket",
           "expect_hash": "#/library/curricula?card=knowledge:kb-reading-a-ticket",
           "eval": "location.hash === '#/library/curricula?card=knowledge:kb-reading-a-ticket'",
@@ -415,7 +415,7 @@
         },
         {
           "id": "learning.edit.curriculum", "name": "Edit a curriculum in place", "kind": "edit",
-          "start": "#/library/curricula", "path": ["Support Agent", "Edit curriculum"], "clicks": 2, "lands_in": "card",
+          "start": "#/library/curricula", "path": ["Support Specialist", "Edit curriculum"], "clicks": 2, "lands_in": "card",
           "expect_text": "Job function it teaches", "requires": ["scroll"], "probe": true, "hold_ms": 120,
           "evidence": "src/views/Learning.jsx › CurriculumSettings",
           "notes": "New: name, summary, audience, job function, target, status, owner, certificate, note and competencies were all read-only."
@@ -429,8 +429,8 @@
         },
         {
           "id": "learning.edit.curriculum-note-discarded", "name": "A note typed and left without Save is not stored", "kind": "edit",
-          "start": "#/library/curricula", "path": ["Support Agent", "Edit curriculum", "aria:Curriculum note", "type: THIS IS NEVER SAVED ", "aria:Close", "Support Agent"], "clicks": 5, "lands_in": "card",
-          "expect_text": "The last course is the external academy course customers take at signature. Agents take the same one — it is the fastest way to know what the customer was already told.",
+          "start": "#/library/curricula", "path": ["Support Specialist", "Edit curriculum", "aria:Curriculum note", "type: THIS IS NEVER SAVED ", "aria:Close", "Support Specialist"], "clicks": 5, "lands_in": "card",
+          "expect_text": "The last course is the external academy course customers take at signature. Specialists take the same one — it is the fastest way to know what the customer was already told.",
           "eval": "!document.body.innerText.includes('THIS IS NEVER SAVED')",
           "requires": ["scroll", "typing"], "probe": true, "hold_ms": 120,
           "evidence": "src/views/Learning.jsx › CurriculumSettings (NoteField)",
@@ -438,7 +438,7 @@
         },
         {
           "id": "learning.create.competency", "name": "Add a competency to a curriculum", "kind": "create",
-          "start": "#/library/curricula", "path": ["Support Agent", "Edit curriculum", "Add competency", "Done editing"], "clicks": 4, "lands_in": "card",
+          "start": "#/library/curricula", "path": ["Support Specialist", "Edit curriculum", "Add competency", "Done editing"], "clicks": 4, "lands_in": "card",
           "expect_text": "9 competencies · 1 with no course behind it", "requires": ["scroll"], "probe": true, "hold_ms": 120,
           "evidence": "src/views/Learning.jsx › CoverageBlock"
         },
@@ -520,13 +520,13 @@
         },
         {
           "id": "learning.action.curriculum-add-course", "name": "Add a course to a curriculum", "kind": "action",
-          "start": "#/library/curricula", "path": ["Support Agent", "Edit curriculum", "Add course", "Endpoint support"], "clicks": 4, "lands_in": "card",
+          "start": "#/library/curricula", "path": ["Support Specialist", "Edit curriculum", "Add course", "Endpoint support"], "clicks": 4, "lands_in": "card",
           "expect_text": "6. Endpoint support", "requires": [], "probe": true, "hold_ms": 120,
           "evidence": "src/views/Learning.jsx › CurriculumRecord"
         },
         {
           "id": "learning.action.curriculum-remove-course", "name": "Remove a course from a curriculum", "kind": "action",
-          "start": "#/library/curricula", "path": ["Support Agent", "Edit curriculum", "aria:Remove from curriculum"], "clicks": 3, "lands_in": "card",
+          "start": "#/library/curricula", "path": ["Support Specialist", "Edit curriculum", "aria:Remove from curriculum"], "clicks": 3, "lands_in": "card",
           "expect_text": "Curriculum · 4 courses · 17 lessons", "requires": [], "probe": true, "hold_ms": 120,
           "evidence": "src/views/Learning.jsx › removeCourseFromCurriculum",
           "notes": "Always visible in Edit — it was hover-only."
@@ -546,12 +546,12 @@
         },
 
         {
-          "id": "learning.leaver.roster-skip", "name": "A leaver is left off a curriculum's roster, in words: Sync now deprovisions Devon Okafor, and Support Agent says he was skipped (W17.3)", "kind": "record",
-          "start": "#/users", "path": ["Identity sync", "Sync now", "nav:Back", "nav:Library", "aria:Curricula", "Support Agent"], "clicks": 6, "lands_in": "card",
+          "id": "learning.leaver.roster-skip", "name": "A leaver is left off a curriculum's roster, in words: Sync now deprovisions Devon Okafor, and Support Specialist says he was skipped (W17.3)", "kind": "record",
+          "start": "#/users", "path": ["Identity sync", "Sync now", "nav:Back", "nav:Library", "aria:Curricula", "Support Specialist"], "clicks": 6, "lands_in": "card",
           "expect_text": "Team readiness", "expect_card_text": "Devon Okafor was skipped: deprovisioned", "requires": ["scroll"], "probe": true, "hold_ms": 120,
           "eval": "[...document.querySelectorAll('[role=dialog] [data-relayhq-skipped] p')].map(p => p.innerText).join(' | ')",
           "evidence": "src/views/Learning.jsx › rosterOf, skippedFrom, TeamBlock",
-          "notes": "Round three. MUTATES. Before the sync Devon holds the Support Agent function and is on the roster; after it he is left out of the readiness counts, the card says so and why, and his four enrollments stay on record."
+          "notes": "Round three. MUTATES. Before the sync Devon holds the Support Specialist function and is on the roster; after it he is left out of the readiness counts, the card says so and why, and his four enrollments stay on record."
         },
         {
           "id": "learning.leaver.not-offered", "name": "A leaver is not offered for a new enrollment: after Sync now, a course's Enroll someone does not list Devon Okafor (W17.2)", "kind": "action",

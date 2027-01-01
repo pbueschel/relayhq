@@ -131,6 +131,8 @@ const SOURCE_META = {
   email:  { label: 'Email',  icon: Mail },
   chat:   { label: 'Chat',   icon: MessageCircle },
   phone:  { label: 'Phone',  icon: Phone },
+  /* Raised by staff at the desk, not by the requester. The stored value predates the word Specialist. */
+  agent:  { label: 'Service desk', icon: Inbox },
 };
 
 
@@ -3360,7 +3362,7 @@ function Composer({ onSend, accent = 'rose' }) {
              already on the keys, and the button is often below the fold of a
              long thread. */
           onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); send(); } }}
-          placeholder={internal ? 'What should the next agent know?' : 'Write a reply the requester will read…'}
+          placeholder={internal ? 'What should the next person know?' : 'Write a reply the requester will read…'}
         />
       </div>
       <div className="flex items-center justify-end gap-2">

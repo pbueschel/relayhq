@@ -24,6 +24,7 @@
  */
 
 import { pendingFor } from './approvals.js';
+import { ROLE_LABEL } from './roles.js';
 import { PERSON_FIELDS } from '../store/seed/identity.js';
 import { readTable } from './csv.js';
 
@@ -334,12 +335,12 @@ function roleRun(state, person, detail, { now, byId, runId }) {
 /** Change a staff person's role. Unchanged state when the role is already that. */
 export function setRoleIn(state, id, role, { now, byId, runId }) {
   const person = (state.directory || []).find(p => p.id === id);
-  if (!person || !ROLE_WORD[role]) return state;
+  if (!person || !ROLE_LABEL[role]) return state;
   const was = person.role || 'employee';
   if (was === role) return state;
   const fields = { role, roleSetAt: now, roleSetById: byId || null, editedAt: now, editedById: byId || null };
   let next = syncAgents(patchPersonIn(state, id, fields), id);
-  next = roleRun(next, person, `Role: ${ROLE_WORD[was]} → ${ROLE_WORD[role]}`, { now, byId, runId });
+  next = roleRun(next, person, `Role: ${ROLE_LABEL[was]} → ${ROLE_LABEL[role]}`, { now, byId, runId });
   return next;
 }
 
@@ -470,8 +471,6 @@ function diff(state, person, fields) {
   }
   return out;
 }
-
-const ROLE_WORD = { admin: 'Administrator', agent: 'Agent', manager: 'Manager', employee: 'Requester' };
 
 /** Only the custom fields of a set of mapped values. */
 function customOnly(fields) {

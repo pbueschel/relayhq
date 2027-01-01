@@ -2595,7 +2595,7 @@ ok('every client-owned unit still names the person responsible for it',
  * and is NOT surfaced.
  *
  * The decision was broken in the seed rather than in a view: a subcategory
- * description read "Every atom here is also a lesson in the Support Agent
+ * description read "Every atom here is also a lesson in the Support Agent (now Support Specialist)
  * curriculum", and Portal.jsx renders node.description verbatim on three
  * surfaces. A rule that lives only in a view can be undone by a string, so it
  * is asserted over the strings a portal reader can actually see.
@@ -3601,6 +3601,72 @@ const notUserText = (s) => /^[a-z0-9_.,\-/@:#]*$/.test(s.text.trim())
   const chromeLock = readFileSync(join(ROOT, 'scripts/chrome-lock.js'), 'utf8');
   ok('nav-replay.js and chrome-lock.js take the lock only through scripts/chrome-lock-core.js',
     [navReplay, chromeLock].every(s => /from '\.\/chrome-lock-core\.js'/.test(s) && !/relayhq-chrome\.lock/.test(s)));
+}
+
+/* ------------------------------------------------------------------ *
+ * GUARD — staff are Specialists; "Agent" means software (W23.1).
+ *
+ * Phil, 2027-01-01: support staff are called Specialist, so that "Agent" can only ever mean a
+ * software agent. Nothing a person can read may call a member of staff an agent: strings, templates
+ * and JSX text in src/, the seed's tags, README, index.html and the slide pictures.
+ *
+ * WRITING ABOUT SOFTWARE AGENTS? Allow it here, in one line: `in` is a file or a folder whose every
+ * "agent" is software (src/agents/ is already open); `phrase` is wording that can only mean software,
+ * wherever it stands, or only inside `in` when both are given.
+ * ------------------------------------------------------------------ */
+const AGENT_ALLOW = [
+  { in: 'src/agents/', ahead: true, why: 'the software-agents feature (E23): an agent there is software' },
+  { in: 'src/store/seed/agents.js', ahead: true, why: 'the software agents\' own seed (E23)' },
+  { phrase: /\b(?:software|AI) agents?\b/gi, ahead: true, why: 'says it is software' },
+  { phrase: /\bendpoint agent\b/gi, in: 'src/store/seed/assets.js', why: 'the security program installed on a device' },
+  { in: 'src/store/staffWords.js', why: 'the old words themselves, looked for in a saved copy so they can be replaced' },
+];
+{
+  const AGENT = /\bagents?\b/i;
+  const within = (rel, a) => !a.in || rel === a.in || (a.in.endsWith('/') && rel.startsWith(a.in));
+  const used = new Set();
+  /** The offending words of a text, or null. */
+  const callsStaffAgent = (rel, text) => {
+    let left = text;
+    AGENT_ALLOW.forEach((a, i) => {
+      if (!AGENT.test(left) || !within(rel, a)) return;
+      const next = a.phrase ? left.replace(a.phrase, ' ') : '';
+      if (next !== left) { used.add(i); left = next; }
+    });
+    const m = left.match(AGENT);
+    return m ? left.slice(Math.max(0, m.index - 30), m.index + 30).trim().replace(/\s+/g, ' ') : null;
+  };
+  const scan = (rel, text) => userText(text)
+    .filter(s => !(s.kind === 'string' && notUserText(s)))
+    .map(s => ({ line: s.line, words: callsStaffAgent(rel, s.text) })).filter(h => h.words);
+
+  const hits = files.flatMap(f => scan(f.rel, f.text).map(h => `${f.rel}:${h.line} "${h.words}"`));
+  const svgs = readdirSync(join(ROOT, 'public/slides')).filter(f => f.endsWith('.svg')).map(f => `public/slides/${f}`);
+  for (const rel of ['README.md', 'index.html', ...svgs]) {
+    const words = callsStaffAgent(rel, readFileSync(join(ROOT, rel), 'utf8'));
+    if (words) hits.push(`${rel} "${words}"`);
+  }
+  /* A tag is one lower-case word, so the scanner takes it for an id. People read tags. */
+  for (const [coll, rows] of Object.entries(seed)) {
+    if (!Array.isArray(rows)) continue;
+    for (const r of rows) for (const tag of [...(r?.tags || []), ...(r?.labels || [])]) {
+      if (/(^|[^a-z])agents?([^a-z]|$)/i.test(String(tag))) hits.push(`${coll}/${r.id} tag "${tag}"`);
+    }
+  }
+  ok('no text a user can read calls staff an agent (W23.1): write "specialist", or allow it in AGENT_ALLOW if it is software',
+    hits.length === 0, `${hits.length}: ${hits.slice(0, 12).join(' | ')}`);
+
+  const { ROLE_LABEL } = await import('../src/lib/roles.js');
+  ok('the stored role \'agent\' is shown as Specialist', ROLE_LABEL.agent === 'Specialist', ROLE_LABEL.agent);
+  const badAllow = AGENT_ALLOW.filter((a, i) => !a.why || !(a.in || a.phrase) || !(a.ahead || used.has(i)));
+  ok('every AGENT_ALLOW entry has a reason and still matches something (or is marked `ahead`)', badAllow.length === 0,
+    badAllow.map(a => a.in || String(a.phrase)).join(', '));
+  /* It sees what it claims to, and lets software through. */
+  const probe = (src, rel = 'src/views/X.jsx') => scan(rel, src).map(h => h.line).join(',');
+  const planted = `const a = { role: 'agent' };\n// the agent\nconst b = 'Opened by an agent';\nconst c = \`\${k} on the agent’s desk\`;\nconst d = <p>Support Agent</p>;\nconst e = 'Ask a software agent';`;
+  ok('the staff-words scanner catches strings, templates and JSX text, and skips stored values, comments and software agents',
+    probe(planted) === '3,4,5', `caught lines ${probe(planted)}`);
+  ok('…and everything under src/agents/ may say agent', probe(planted, 'src/agents/Agent.jsx') === '');
 }
 
 /* ------------------------------------------------------------------ *

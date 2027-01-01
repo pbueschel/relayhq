@@ -590,7 +590,7 @@ export const TICKETS = [
     key: 'TKT-4818',
     title: 'Second monitor for the Austin support pod',
     description:
-      'The three new agents in Austin are on single screens. Working a ticket, the knowledge base and a customer call on one '
+      'The three new specialists in Austin are on single screens. Working a ticket, the knowledge base and a customer call on one '
       + '13-inch display is genuinely slowing them down.',
     status: 'open',
     priority: 'low',
@@ -617,7 +617,7 @@ export const TICKETS = [
     id: 'tkt-4819',
     key: 'TKT-4819',
     title: 'Where do I find the macro library for refund replies?',
-    description: 'Lisa mentioned there is a saved set of replies for refunds. I cannot find it in the agent console.',
+    description: 'Lisa mentioned there is a saved set of replies for refunds. I cannot find it in my workspace.',
     status: 'resolved',
     priority: 'low',
     queueId: Q.GENERAL,
@@ -632,8 +632,8 @@ export const TICKETS = [
     cc: [],
     comments: [
       { id: 'cmt-4819-1', authorId: USR.SAM, body: 'Sorry if this is obvious — second week.', internal: false, at: '2026-08-07T13:50:00' },
-      { id: 'cmt-4819-2', authorId: USR.ADMIN, body: 'Never obvious in week two, Sam. Agent console → the lightning icon in the reply box, or type two colons. The "Using macros" guide is four screens and worth doing once properly.', internal: false, at: '2026-08-07T14:05:00' },
-      { id: 'cmt-4819-3', authorId: USR.ADMIN, body: 'This arrived through chat with no request form, so it landed in General. Third one this month from a new agent — the onboarding curriculum should cover macros in week one.', internal: true, at: '2026-08-07T14:09:00' },
+      { id: 'cmt-4819-2', authorId: USR.ADMIN, body: 'Never obvious in week two, Sam. Open a ticket in My Workspace → the lightning icon in the reply box, or type two colons. The "Using macros" guide is four screens and worth doing once properly.', internal: false, at: '2026-08-07T14:05:00' },
+      { id: 'cmt-4819-3', authorId: USR.ADMIN, body: 'This arrived through chat with no request form, so it landed in General. Third one this month from a new specialist — the onboarding curriculum should cover macros in week one.', internal: true, at: '2026-08-07T14:09:00' },
     ],
     links: [],
     slaPolicyId: SLA.INTERNAL,

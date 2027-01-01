@@ -13,7 +13,7 @@
  *
  * Two consequences you can see in the data:
  *
- *   1. The Support Agent courses use the agent-enablement atoms (triage,
+ *   1. The Support Specialist courses use the agent-enablement atoms (triage,
  *      reading a ticket, macros, SLAs, escalation, writing, angry customers,
  *      closing) AND the customer-facing product atoms (storefront setup,
  *      payments, API keys, invoices). An agent has to know the product the
@@ -63,7 +63,7 @@ const JF = {
 
 export const COURSES = [
   /* ---------------------------------------------------------------- *
-   * Support Agent track — the flagship
+   * Support Specialist track — the flagship
    * ---------------------------------------------------------------- */
   {
     id: CRS.SUPPORT_FOUNDATIONS,
@@ -174,7 +174,7 @@ export const COURSES = [
     id: CRS.SUPPORT_TOOLING,
     title: 'Working the queue: tools, macros and the questions you get daily',
     summary:
-      'The mechanics of the agent workspace plus the five topics that make up roughly half of inbound volume. Free navigation — dip in when a ticket calls for it.',
+      'The mechanics of the workspace plus the five topics that make up roughly half of inbound volume. Free navigation — dip in when a ticket calls for it.',
     audience: 'internal',
     jobFunction: JF.SUPPORT_AGENT,
     status: 'published',
@@ -731,7 +731,7 @@ export const COURSES = [
       {
         id: 'mod-ca-support',
         title: 'What support promises you',
-        summary: 'The SLA atom, read from the customer side. Same words the agents are trained on.',
+        summary: 'The SLA atom, read from the customer side. Same words the specialists are trained on.',
         lessonIds: [KB.SLA_EXPLAINED],
         quiz: {
           id: 'quiz-ca-support',
@@ -768,9 +768,9 @@ export const COURSES = [
 export const CURRICULA = [
   {
     id: CUR.SUPPORT_AGENT,
-    name: 'Support Agent',
+    name: 'Support Specialist',
     summary:
-      'Everything a Northwind support agent must know, in the order a new hire should meet it. Five courses, four weeks, and a certificate at the end that means they can be left alone with the queue.',
+      'Everything a Northwind support specialist must know, in the order a new hire should meet it. Five courses, four weeks, and a certificate at the end that means they can be left alone with the queue.',
     jobFunction: JF.SUPPORT_AGENT,
     audience: 'internal',
     status: 'published',
@@ -778,7 +778,7 @@ export const CURRICULA = [
     updatedAt: '2026-08-13T10:00:00Z',
     targetDays: 30,
     certificate: true,
-    certificateName: 'Northwind Support Agent',
+    certificateName: 'Northwind Support Specialist',
     courseIds: [
       CRS.SUPPORT_FOUNDATIONS,
       CRS.SUPPORT_TOOLING,
@@ -787,13 +787,13 @@ export const CURRICULA = [
       CRS.CUSTOMER_ONBOARDING,
     ],
     note:
-      'The last course is the external academy course customers take at signature. Agents take the same one — it is the fastest way to know what the customer was already told.',
+      'The last course is the external academy course customers take at signature. Specialists take the same one — it is the fastest way to know what the customer was already told.',
     competencies: [
       { id: 'cmp-sa-intake', label: 'Read and triage an inbound ticket', detail: 'Identify requester, impact and category inside four minutes.', courseIds: [CRS.SUPPORT_FOUNDATIONS, CRS.SUPPORT_TOOLING] },
       { id: 'cmp-sa-product', label: 'Answer product questions without escalating', detail: 'Storefront setup, imports and payments at the level a customer asks about them.', courseIds: [CRS.SUPPORT_FOUNDATIONS, CRS.CUSTOMER_ONBOARDING] },
       { id: 'cmp-sa-writing', label: 'Write a reply a customer trusts', detail: 'Answer first, plain language, no jargon shield.', courseIds: [CRS.SUPPORT_COMMS] },
       { id: 'cmp-sa-sla', label: 'Work to the SLA clock', detail: 'Know what is measured, what pauses it, and what to say when it is at risk.', courseIds: [CRS.SUPPORT_FOUNDATIONS, CRS.SUPPORT_ESCALATION] },
-      { id: 'cmp-sa-tools', label: 'Use macros and the agent workspace', detail: 'Speed without sounding automated.', courseIds: [CRS.SUPPORT_TOOLING] },
+      { id: 'cmp-sa-tools', label: 'Use macros and the workspace', detail: 'Speed without sounding automated.', courseIds: [CRS.SUPPORT_TOOLING] },
       { id: 'cmp-sa-escalate', label: 'Escalate to the right place, first time', detail: 'Complete handoffs with the ruled-out list attached.', courseIds: [CRS.SUPPORT_ESCALATION] },
       { id: 'cmp-sa-billing', label: 'Handle a billing or payout question', detail: 'Proration, seats, first-payout holds — none of which are engineering problems.', courseIds: [CRS.SUPPORT_ESCALATION, CRS.CUSTOMER_ONBOARDING] },
       { id: 'cmp-sa-close', label: 'Close a ticket so it stays closed', detail: 'Confirm the outcome, name the article, leave the door open.', courseIds: [CRS.SUPPORT_COMMS] },
@@ -829,7 +829,7 @@ export const CURRICULA = [
     id: CUR.CUSTOMER_ADMIN,
     name: 'Storefront Administrator (Academy)',
     summary:
-      'The external curriculum. A customer\'s own admin goes from signature to certified in about three weeks — same atoms our agents train on, presented as an academy rather than an onboarding.',
+      'The external curriculum. A customer\'s own admin goes from signature to certified in about three weeks — same atoms our specialists train on, presented as an academy rather than an onboarding.',
     jobFunction: JF.CUSTOMER,
     audience: 'external',
     status: 'published',
@@ -861,7 +861,7 @@ export const CURRICULA = [
  * leaving a number that used to be true.
  *
  * The demo story: Sam Whitfield started twelve days ago and is partway through
- * the Support Agent curriculum. Devon has one overdue course. Nadia is the only
+ * the Support Specialist curriculum. Devon has one overdue course. Nadia is the only
  * agent fully through. Six external contacts are in the Academy.
  * ==================================================================== */
 

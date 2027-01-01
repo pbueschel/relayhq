@@ -144,7 +144,7 @@ export const RULES = [
   {
     id: 'rule-enterprise-senior-queue',
     name: 'Enterprise plan goes to the senior queue',
-    description: 'Enterprise accounts carry a one-hour first-response target, which the new-agent rota cannot reliably hit.',
+    description: 'Enterprise accounts carry a one-hour first-response target, which the new-hire rota cannot reliably hit.',
     enabled: true,
     trigger: 'on_create',
     conditions: {
@@ -747,7 +747,7 @@ export const SLA_POLICIES = [
   {
     id: SLA.INTERNAL,
     name: 'Internal staff requests',
-    description: 'Applies to every internal queue. Deliberately looser than the customer plans so agents are not pulled off customer work by a monitor request.',
+    description: 'Applies to every internal queue. Deliberately looser than the customer plans so specialists are not pulled off customer work by a monitor request.',
     appliesTo: { kind: 'internal' },
     firstResponseHours: 4,
     resolutionHours: 40,

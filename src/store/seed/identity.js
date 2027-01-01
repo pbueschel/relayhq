@@ -192,7 +192,7 @@ export const IDENTITY_CHANGES = [
     personId: USR.SAM,
     changedAt: '2026-08-15T11:05:00',
     state: 'waiting',
-    attributes: { title: 'Support Agent', 'enterprise.costCenter': 'CC-400 Support' },
+    attributes: { title: 'Support Specialist', 'enterprise.costCenter': 'CC-400 Support' },
   },
   {
     id: 'idc-leaver',
@@ -234,7 +234,7 @@ export const SYNC_RUNS = [
     trigger: 'scheduled',
     byId: null,
     entries: [
-      { kind: 'created', personId: USR.SAM, detail: 'Support Agent (new) · Support · reports to Lisa Park' },
+      { kind: 'created', personId: USR.SAM, detail: 'Support Specialist (new) · Support · reports to Lisa Park' },
     ],
   },
   {

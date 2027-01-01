@@ -1710,3 +1710,38 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
   No click path was changed.
 - **Next:** open the pull request. Retake the landing shots on a Mac (`CLAUDE.md`, Landing-page shots).
 - **Held/blocked:** none.
+
+## 2027-01-01 — specialist, W23.1: support staff are called Specialist
+- **Changed:** branch `w23/specialist`, from `31a9fbb`. Words in the seed, nine views, `README.md` and
+  the landing page; `ROLE_LABEL` in `src/lib/roles.js`; schema 10 with `MIGRATE[9]`
+  (`src/store/staffWords.js`); one rule in the design-system playbook; the eight landing pictures that
+  showed the old words (users, person, course, atom, both themes).
+- **Gates:** exit 0 each: smoke 3476, engines 488, contrast 29/29, search 275, portal-addresses 76,
+  deletes 40 kinds, catalog-guards 38, build, render-check 49 routes. Replayed the five edited maps:
+  users 138/138, configuration 33/33, learning 85 of 86, automations 59 of 61, portal 88/88; the three
+  short are marked not replayable by clicking. After the portal's desk link was reworded, its paths were
+  replayed again. Outputs in `/tmp/scratch/specialist/gates/`, pictures in `/tmp/scratch/specialist/pics/`.
+  The old words fail the new guard with 81 hits.
+- **Not verified:** width-check, card-check and the eight unedited maps were not run. The landing
+  pictures were taken on Linux, as the last set was.
+- **Tests changed:** words only, in five maps, `record-rule.js` and three engine checks. Added: the
+  staff-words guard in smoke; the v9 copy and the role's name in an approval step in engines, with
+  `test/fixtures/staff-words-v9.json`.
+- **Next:** run width-check, card-check and the full `nav-check`, then merge. New text about software
+  agents is allowed in `AGENT_ALLOW` in `test/smoke.js`.
+- **Held/blocked:** none.
+
+## 2027-01-01 — integrator, W23.1: Specialist merged, reviewed and gated
+- **Changed:** `w23/specialist` (`e9faf45`) merged by fast-forward into `claude/project-thread-7qce8c`.
+  `4d3f8ad`: in `src/store/staffWords.js`, a saved condition or ticket answer that holds the option
+  "Support Agent" on the two hire forms follows it to "Support Specialist". The option's text is its
+  stored value, so a field shown only for that answer would have stopped showing.
+- **Gates:** on `4d3f8ad`, all exit 0: smoke 3476, engines 489, contrast 29/29, build, render-check 49
+  routes, width-check 19 routes and 2 pop-ups, card-check 27, search 275, portal-addresses 76, deletes
+  40 kinds, catalog-guards 38, and all 13 nav maps: 1,295 destinations, 1,291 reached, 0 failed, 4
+  marked not replayable by clicking. Outputs in `/tmp/scratch/int23/gates/`.
+- **Not verified:** any browser but Chromium; macOS. The landing pictures were not retaken: no screen
+  changed after they were.
+- **Tests changed:** one engine check added for the option's condition and answer.
+- **Next:** push and open the pull request.
+- **Held/blocked:** none.

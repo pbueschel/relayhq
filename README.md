@@ -15,7 +15,7 @@ A service management platform prototype that is three products on one substrate.
 ## The idea
 
 Most service tools make you author the same thing three times. The help-centre article, the
-crib sheet the agent reads while working a ticket, and the training lesson for a new hire are the
+crib sheet a specialist reads while working a ticket, and the training lesson for a new hire are the
 same knowledge — written three times, in three places, drifting apart from the day they are written.
 
 RelayHQ treats that knowledge as a single **atom** with one identity, referenced wherever it is
@@ -29,9 +29,9 @@ needed:
                      ┌─────────────┼─────────────┐
                      ▼             ▼             ▼
               DEFLECTION     ENABLEMENT       TRAINING
-        Customer drills   Agent sees it    Lesson 3 of the
-        the catalog and   in context on    Support Agent
-        reads it before   the ticket       curriculum
+        Customer drills   Specialist sees  Lesson 3 of the
+        the catalog and   it in context    Support Specialist
+        reads it before   on the ticket    curriculum
         the form appears
 ```
 
@@ -55,7 +55,7 @@ of a menu they have already entered."*
 ```
 
 - **A record is a pop-up card, never a three-panel page** (2026-08-25). A ticket, a task, a request —
-  any record — is list → card → scroll, and the same card serves the issuer and the agent.
+  any record — is list → card → scroll, and the same card serves the issuer and the specialist.
 - **Nothing you open takes you off the page.** An atom or a linked record opens as a card over the
   page you are on; it never navigates to another module. A card opened from a card replaces it, and
   the frame offers one step back.

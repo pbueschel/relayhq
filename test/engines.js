@@ -1081,7 +1081,7 @@ const T0 = '2026-08-16T09:00:00.000Z';
   const run1 = s1.syncRuns.at(-1);
   ok('role change: one line in the sync log, worded without "by hand" or "mapping"',
     s1.syncRuns.length === seed.syncRuns.length + 1 && run1.trigger === 'role' && run1.byId === 'usr-admin' && run1.entries[0].personId === synced.id
-    && run1.entries[0].detail === 'Role: Agent → Manager', JSON.stringify(run1));
+    && run1.entries[0].detail === 'Role: Specialist → Manager', JSON.stringify(run1));
   ok('role change: choosing the role it already has changes nothing', ID.setRoleIn(s1, synced.id, 'manager', opts(2)) === s1);
 
   /* W17.10.15 — THE ATTACK PHIL NAMED: somebody with rights in the directory puts
@@ -1128,9 +1128,11 @@ const T0 = '2026-08-16T09:00:00.000Z';
   const asAdmin = cardAs(admin);
   const asAgent = cardAs(other);
   ok('role: an administrator sees the role as a dropdown, and no group it came from',
-    /aria-label="Role: Agent — change"/.test(asAdmin) && !asAdmin.includes('From service-desk'));
-  ok('role: an agent sees the role as plain text, not a disabled control',
-    !/aria-label="Role: /.test(asAgent) && !asAgent.includes('From service-desk') && asAgent.includes('>Agent<'));
+    /aria-label="Role: Specialist — change"/.test(asAdmin) && !asAdmin.includes('From service-desk'));
+  ok('role: an approval step that asks for a role names it as Users does, never by its stored value',
+    describeApprover({ kind: 'role', role: 'agent' }) === 'Anyone with role “Specialist”', describeApprover({ kind: 'role', role: 'agent' }));
+  ok('role: a specialist sees the role as plain text, not a disabled control',
+    !/aria-label="Role: /.test(asAgent) && !asAgent.includes('From service-desk') && asAgent.includes('>Specialist<'));
   store.initStore(seed);
 }
 
@@ -1289,6 +1291,9 @@ const T0 = '2026-08-16T09:00:00.000Z';
  * ================================================================== */
 {
   const { loadPersisted, SCHEMA_VERSION } = await import('../src/store/store.js');
+  const { readFileSync } = await import('node:fs');
+  const { buildSeed } = await import('../src/store/seed/index.js');
+  const seed = JSON.parse(JSON.stringify(buildSeed()));
   const held = {};
   const prior = globalThis.localStorage;
   globalThis.localStorage = {
@@ -1313,6 +1318,56 @@ const T0 = '2026-08-16T09:00:00.000Z';
     const v8 = loadPersisted();
     ok('schema: a blob saved at v8 still loads, keeping its edits', v8 && v8.marker === 8 && v8.assets?.[0]?.id === 'ast-kept', v8);
     ok('schema: …and gains an empty hardwareImports collection', Array.isArray(v8?.hardwareImports) && v8.hardwareImports.length === 0, v8?.hardwareImports);
+
+    /* W23.1: v10 only changed WORDS (staff are Specialists), so a v9 blob is migrated. The fixture is
+     * every old text, where it sat and what it became; each is put back into a copy of the seed. */
+    ok('schema: the version moved past 9 when staff became Specialists (W23.1)', SCHEMA_VERSION >= 10, SCHEMA_VERSION);
+    const words = JSON.parse(readFileSync(new URL('./fixtures/staff-words-v9.json', import.meta.url), 'utf8'));
+    /* Every [holder, key] an address reaches. */
+    const spots = (root, at) => at.split('/').reduce((list, step) => list.flatMap(([o, k]) => {
+      const v = o[k];
+      if (!v || typeof v !== 'object') return [];
+      if (!Array.isArray(v)) return step in v ? [[v, step]] : [];
+      return v.map((x, i) => [v, i]).filter(([, i]) => step === '*' || v[i]?.id === step);
+    }), [[{ root }, 'root']]);
+    const load9 = (state) => { held['relayhq.demo.v1'] = JSON.stringify({ v: 9, state }); return loadPersisted(); };
+    let planted = 0;
+    const missed = [];
+    for (const w of words) for (const at of w.at) {
+      const s9 = JSON.parse(JSON.stringify(seed));
+      const spot = spots(s9, at)[0];
+      if (!spot) { missed.push(`${at}: no such place in the seed`); continue; }
+      spot[0][spot[1]] = w.old; planted += 1;
+      const got = spots(load9(s9), at)[0];
+      if (got[0][got[1]] !== w.now) missed.push(`${at}: ${JSON.stringify(got[0][got[1]]).slice(0, 80)}`);
+    }
+    ok(`schema: each of the ${planted} old staff words in a v9 blob becomes the new one`, planted > 80 && missed.length === 0, missed.slice(0, 4).join(' | '));
+    ok('schema: a v9 blob with none of them comes through unchanged', JSON.stringify(load9(seed)) === JSON.stringify(seed));
+    /* What the person wrote is theirs, even where it says "agent". */
+    const mine = JSON.parse(JSON.stringify(seed));
+    const set = (coll, id, patch) => Object.assign(mine[coll].find(r => r.id === id), patch);
+    const sla = words.find(w => w.at[0] === 'knowledge/kb-sla-explained/body').old;
+    set('directory', 'usr-devon', { title: 'Senior Support Agent' });
+    set('directory', 'usr-emma', { title: 'Support Agent' });
+    set('knowledge', 'kb-sla-explained', { body: sla + '<p>Ask an agent.</p>' });
+    mine.tickets.push({ ...mine.tickets[0], id: 'tkt-mine', title: 'Support Agent', description: 'The next agent should call.' });
+    const kept = load9(mine);
+    ok('schema: text the person edited or wrote in a v9 blob is not rewritten', JSON.stringify(kept) === JSON.stringify(mine));
+    /* An option's text is its stored value, so what points at the renamed option moves with it. */
+    const form9 = JSON.parse(JSON.stringify(seed));
+    const hire = form9.subforms.find(f => f.id === 'sf-new-hire');
+    hire.fields.find(f => f.id === 'nh-function').options[0] = 'Support Agent';
+    hire.fields.push({ id: 'my-desk', type: 'text', label: 'Desk', showIf: { fieldId: 'nh-function', op: 'eq', value: 'Support Agent' } });
+    hire.fields.push({ id: 'my-own', type: 'text', label: 'Own', showIf: { fieldId: 'my-select', op: 'eq', value: 'Support Agent' } });
+    form9.tickets.push({ ...form9.tickets[0], id: 'tkt-hire', answers: { 'nh-function': 'Support Agent', 'nh-notes': 'Support Agent' } });
+    const form10 = load9(form9);
+    const field = id => form10.subforms.find(f => f.id === 'sf-new-hire').fields.find(f => f.id === id);
+    const answers = form10.tickets.find(r => r.id === 'tkt-hire').answers;
+    ok('schema: a condition and an answer that hold the renamed option follow it; a person\'s own do not',
+      field('nh-function').options.includes(field('my-desk').showIf.value) && field('my-own').showIf.value === 'Support Agent'
+      && answers['nh-function'] === 'Support Specialist' && answers['nh-notes'] === 'Support Agent', JSON.stringify([field('my-desk'), field('my-own'), answers]));
+    ok('schema: …and no id, role or job function moved',
+      kept.directory.find(p => p.id === 'usr-sam').role === 'agent' && kept.jobFunctions.some(j => j.id === 'support-agent') && kept.curricula.some(c => c.id === 'cur-support-agent'));
   } finally {
     globalThis.localStorage = prior;
   }

@@ -477,7 +477,7 @@ function Components() {
             <ListRow accent="orange" icon={GitBranch} title="Email server memory upgrade"
               subtitle="CHG-1042 · Normal change · window Sat 22:00"
               meta={<><StatusPill status="scheduled" /><Avatar name="Emma Williams" size="sm" /></>} />
-            <ListRow accent="indigo" icon={GraduationCap} title="Support Agent onboarding"
+            <ListRow accent="indigo" icon={GraduationCap} title="Support Specialist onboarding"
               subtitle="Curriculum · 4 courses · 18 lessons"
               meta={<StatusPill status="in_lesson" />} alert />
           </div>
@@ -853,7 +853,7 @@ const RULES = [
   ['Gate features by entity type', 'Hide what does not apply rather than showing a disabled control. Subtasks and checklists are tasks-only, never tickets.'],
   ['Never interpolate a color class', 'Tailwind resolves classes by scanning source text, so `bg-${hue}-500` silently renders unstyled. Always go through accents.js. v1 shipped this bug.'],
   ['Every element themes through t', 'No hardcoded grays. If you need a surface that t does not cover, add it to tokens.js rather than inlining it.'],
-  ['The record is a pop-up card', 'Phil, 2026-08-25: “Never NEVER agree to build a three panel page like these to display ticket/task information again.” A ticket, a task, a request — any record — is list → pop-up card → scroll as needed, and the same card serves the issuer and the agent. One card carries everything: “simplicity is our gift to the end user.” A row calls openCard(kind, id); the card is a named export whose Modal is marked record, mounted by the card host in src/cards, and everything it names that has a card is a link. Two granted exceptions are pages — the Products & Services tree and the Automations canvas. CLAUDE.md is the authority.'],
+  ['The record is a pop-up card', 'Phil, 2026-08-25: “Never NEVER agree to build a three panel page like these to display ticket/task information again.” A ticket, a task, a request — any record — is list → pop-up card → scroll as needed, and the same card serves the issuer and the specialist. One card carries everything: “simplicity is our gift to the end user.” A row calls openCard(kind, id); the card is a named export whose Modal is marked record, mounted by the card host in src/cards, and everything it names that has a card is a link. Two granted exceptions are pages — the Products & Services tree and the Automations canvas. CLAUDE.md is the authority.'],
   ['Three clicks from the nav bar, and never off the page', 'Phil, 2026-11-27: “three clicks from navigation bar item, menu selection if required, then selecting an item from the list, which would show us the atom in the pop-up card style that we have with tickets that is so well defined. We should not bring the user out of the current page to show them an atom of a menu they have already entered.” Nav item → a menu only if the module needs one → item → the card. Anything opened from where you are — an atom, a linked record — opens as a card over the current page, never by navigating to another module. The address says the same thing: #/module/menu names the page and ?card=kind:id names the card.'],
 ];
 

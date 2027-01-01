@@ -627,11 +627,11 @@ function StepAtom({ n }) {
   const readThere = (k) => (k > 0 ? ` Read there ${plural(k, 'time', 'times')}.` : '');
   const rows = atom ? [
     ['The help center', `Offered on ${plural(atom.items, 'catalog item', 'catalog items')}, above the request form.${readThere(atom.reads.deflection)}`],
-    ['The desk', `Opened by an agent while working a ticket, without leaving it.${readThere(atom.reads.agent_context)}`],
+    ['The desk', `Opened by a specialist while working a ticket, without leaving it.${readThere(atom.reads.agent_context)}`],
     ['The course', `A lesson in ${plural(atom.courses, 'course', 'courses')} — by reference, never a copy.${readThere(atom.reads.course)}`],
   ] : [
     ['The help center', 'The requester reads it above the request form.'],
-    ['The desk', 'The agent opens the same page from the ticket.'],
+    ['The desk', 'The specialist opens the same page from the ticket.'],
     ['The course', 'A lesson is that page, by reference and never a copy.'],
   ];
   return (
@@ -651,7 +651,7 @@ function StepAtom({ n }) {
               <span className={cx('bg-clip-text text-transparent', GRADIENT.brandBar)}>the same page</span>.
             </h2>
             <p className="text-[15px] leading-relaxed text-white/65 mb-4 max-w-[52ch]">
-              Most companies write it three times — once for the help center, once for the agent, once
+              Most companies write it three times — once for the help center, once for the specialist, once
               for onboarding — in three tools that drift apart from the day they are written.
             </p>
             <p className="text-[15px] leading-relaxed text-white/65 mb-6 max-w-[52ch]">
@@ -703,7 +703,7 @@ function StepLibrary({ n }) {
     <Step
       num="05" accent="blue" eyebrow="Training" flip
       title="One Library, and a lesson that is the atom"
-      body="Knowledge, Forms, Courses, Curricula and Learners are one place with one menu. A course is a card that lists its lessons; open a lesson and you are reading the atom itself — the page the help center offers and the agent sends. Read it anywhere and it counts toward the course."
+      body="Knowledge, Forms, Courses, Curricula and Learners are one place with one menu. A course is a card that lists its lessons; open a lesson and you are reading the atom itself — the page the help center offers and the specialist sends. Read it anywhere and it counts toward the course."
       points={[
         `${plural(n.atoms, 'knowledge atom', 'knowledge atoms')}, ${plural(n.forms, 'request form', 'request forms')}, ${plural(n.courses, 'course', 'courses')}, ${plural(n.curricula, 'curriculum', 'curricula')}, ${plural(n.learners, 'learner', 'learners')}`,
         /* The sentence has to survive its own data: it claims "every" only while that is so. */
