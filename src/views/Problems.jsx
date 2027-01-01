@@ -1245,7 +1245,7 @@ function KnowledgeBlock({ problem }) {
   return (
     <CardBlock
       title="Knowledge atoms"
-      note={atoms.length ? `${plural(atoms.length, 'atom is', 'atoms are')} attached.` : 'The workaround, where an agent reads it'}
+      note={atoms.length ? `${plural(atoms.length, 'atom is', 'atoms are')} attached.` : 'The workaround, where a specialist reads it'}
       action={
         <Button variant="soft" accent={KB_HUE} size="sm" icon={Link2} aria-expanded={adding}
           onClick={() => setAdding(v => !v)}>Attach atom</Button>
@@ -1286,7 +1286,7 @@ function KnowledgeBlock({ problem }) {
 
       {hasWorkaround(problem) && !atoms.length && (
         <Banner accent="amber" icon={TriangleAlert} title="No knowledge atom carries this workaround">
-          It lives only in this record, so the agent working the ticket never sees it.
+          It lives only in this record, so the specialist working the ticket never sees it.
         </Banner>
       )}
       {!hasWorkaround(problem) && !atoms.length && !adding && (

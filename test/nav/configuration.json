@@ -638,7 +638,7 @@
      "kind": "action",
      "start": "#/configuration/users",
      "path": [
-      "aria:Delete job function Support Agent"
+      "aria:Delete job function Support Specialist"
      ],
      "clicks": 1,
      "lands_in": "list",

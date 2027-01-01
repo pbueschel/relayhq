@@ -1,0 +1,366 @@
+[
+ {
+  "at": [
+   "agents/usr-devon/title",
+   "agents/usr-nadia/title",
+   "directory/usr-devon/title",
+   "directory/usr-nadia/title",
+   "jobFunctions/support-agent/label",
+   "identityChanges/idc-title/attributes/title",
+   "subforms/sf-new-hire/fields/nh-function/options/*",
+   "subforms/sf-svc-role-change/fields/rc-new-function/options/*",
+   "automations/auto-onboarding/sample/hire/title",
+   "automationRuns/*/steps/*/output/hire/title",
+   "automationRuns/*/steps/*/input/hire/title",
+   "automationRuns/*/steps/*/output/enrollment/curriculum",
+   "curricula/cur-support-agent/name",
+   "activity/act-0007/targetLabel",
+   "directory/usr-sam/title",
+   "agents/usr-sam/title"
+  ],
+  "old": "Support Agent",
+  "now": "Support Specialist"
+ },
+ {
+  "at": [
+   "agents/usr-sam/title",
+   "directory/usr-sam/title"
+  ],
+  "old": "Support Agent (new)",
+  "now": "Support Specialist (new)"
+ },
+ {
+  "at": [
+   "syncRuns/syn-joiner/entries/*/detail"
+  ],
+  "old": "Support Agent (new) · Support · reports to Lisa Park",
+  "now": "Support Specialist (new) · Support · reports to Lisa Park"
+ },
+ {
+  "at": [
+   "knowledge/kb-sso-explained/body"
+  ],
+  "old": "<p>Single sign-on means you prove who you are once, to the identity provider, and every connected application trusts that proof. It is not a password vault and it does not copy your password anywhere.</p>\n<h3>What is behind SSO today</h3>\n<ul>\n<li>Mail, calendar and the file store</li>\n<li>RelayHQ itself, including the agent workspace</li>\n<li>The code host, the CI system and the observability stack</li>\n<li>Expenses, payroll self-service and the HR portal</li>\n</ul>\n<h3>What is not, and why</h3>\n<p>Three categories stay outside:</p>\n<ul>\n<li><strong>Vendor consoles with per-seat billing.</strong> Connecting them to SSO would license every employee, so we keep them on invited accounts.</li>\n<li><strong>Tools with a shared team login.</strong> These are on a migration list; a shared login cannot be attributed to a person, which is why they are being retired.</li>\n<li><strong>Anything a customer runs.</strong> Customer storefront admin accounts are their identity system, not ours.</li>\n</ul>\n<h3>Session expiry is not a bug</h3>\n<p>A desktop session lasts 12 hours and a mobile session 30 days. When it expires you get a fresh sign-in prompt, not an error. If you are being prompted several times a day, the usual cause is a browser clearing cookies on close, or a privacy extension blocking the identity provider's cookie.</p>\n<blockquote>If an application asks for your Northwind password on a page that is not <code>id.northwind.example</code>, stop and report it. SSO never collects your password anywhere else.</blockquote>",
+  "now": "<p>Single sign-on means you prove who you are once, to the identity provider, and every connected application trusts that proof. It is not a password vault and it does not copy your password anywhere.</p>\n<h3>What is behind SSO today</h3>\n<ul>\n<li>Mail, calendar and the file store</li>\n<li>RelayHQ itself, including the workspace</li>\n<li>The code host, the CI system and the observability stack</li>\n<li>Expenses, payroll self-service and the HR portal</li>\n</ul>\n<h3>What is not, and why</h3>\n<p>Three categories stay outside:</p>\n<ul>\n<li><strong>Vendor consoles with per-seat billing.</strong> Connecting them to SSO would license every employee, so we keep them on invited accounts.</li>\n<li><strong>Tools with a shared team login.</strong> These are on a migration list; a shared login cannot be attributed to a person, which is why they are being retired.</li>\n<li><strong>Anything a customer runs.</strong> Customer storefront admin accounts are their identity system, not ours.</li>\n</ul>\n<h3>Session expiry is not a bug</h3>\n<p>A desktop session lasts 12 hours and a mobile session 30 days. When it expires you get a fresh sign-in prompt, not an error. If you are being prompted several times a day, the usual cause is a browser clearing cookies on close, or a privacy extension blocking the identity provider's cookie.</p>\n<blockquote>If an application asks for your Northwind password on a page that is not <code>id.northwind.example</code>, stop and report it. SSO never collects your password anywhere else.</blockquote>"
+ },
+ {
+  "at": [
+   "knowledge/kb-triage-basics/tags/*",
+   "knowledge/kb-writing-to-customers/tags/*",
+   "knowledge/kb-escalation-paths/tags/*",
+   "knowledge/kb-using-macros/tags/*",
+   "knowledge/kb-reading-a-ticket/tags/*",
+   "knowledge/kb-sla-explained/tags/*",
+   "knowledge/kb-handling-angry/tags/*",
+   "knowledge/kb-closing-well/tags/*"
+  ],
+  "old": "agent-enablement",
+  "now": "specialist-enablement"
+ },
+ {
+  "at": [
+   "knowledge/kb-triage-basics/tags/*",
+   "knowledge/kb-writing-to-customers/tags/*",
+   "knowledge/kb-escalation-paths/tags/*",
+   "knowledge/kb-using-macros/tags/*",
+   "knowledge/kb-reading-a-ticket/tags/*",
+   "knowledge/kb-sla-explained/tags/*",
+   "knowledge/kb-handling-angry/tags/*",
+   "knowledge/kb-closing-well/tags/*"
+  ],
+  "old": "support-agent",
+  "now": "support-specialist"
+ },
+ {
+  "at": [
+   "knowledge/kb-triage-basics/check/q-tb-2/explanation"
+  ],
+  "old": "Record decisions and evidence. A guess written as fact sends the next agent down your dead end.",
+  "now": "Record decisions and evidence. A guess written as fact sends the next person down your dead end."
+ },
+ {
+  "at": [
+   "knowledge/kb-escalation-paths/body"
+  ],
+  "old": "<p>Escalating is not passing the ticket away. You remain the customer's point of contact until someone explicitly takes that over. Every escalation below assumes that.</p>\n<h3>Three kinds, three owners</h3>\n<ul>\n<li><strong>Technical.</strong> You know what is wrong but cannot fix it. Goes to the owning engineering queue with reproduction steps.</li>\n<li><strong>Managerial.</strong> The customer has asked for a manager, or the relationship is at risk. Goes to the team lead, within the hour, with a two-line summary of what has happened so far.</li>\n<li><strong>Commercial.</strong> Credits, contract terms, an exception to a policy. Goes to the account owner or Finance — never decided by the agent on the ticket.</li>\n</ul>\n<h3>What has to be in the handover</h3>\n<p>An escalation without these five things comes straight back:</p>\n<ul>\n<li>What the customer is trying to do, in their words.</li>\n<li>What actually happens, with a timestamp and an id or a screenshot.</li>\n<li>What you have already ruled out.</li>\n<li>The business impact — who is blocked and from what.</li>\n<li>What you have told the customer to expect.</li>\n</ul>\n<h3>When to escalate early</h3>\n<p>Escalate before the SLA is in danger, not after. A first response target that is 30 minutes from breaching is already late for an escalation. Also escalate immediately, without working it first, for suspected data loss, suspected security incidents, and anything affecting more than one customer.</p>\n<h3>After you escalate</h3>\n<p>Update the customer yourself at the interval you promised, even when there is nothing new. \"No update yet, still with engineering, I will check again at 4pm\" keeps a ticket calm. Silence is what turns a technical escalation into a managerial one.</p>",
+  "now": "<p>Escalating is not passing the ticket away. You remain the customer's point of contact until someone explicitly takes that over. Every escalation below assumes that.</p>\n<h3>Three kinds, three owners</h3>\n<ul>\n<li><strong>Technical.</strong> You know what is wrong but cannot fix it. Goes to the owning engineering queue with reproduction steps.</li>\n<li><strong>Managerial.</strong> The customer has asked for a manager, or the relationship is at risk. Goes to the team lead, within the hour, with a two-line summary of what has happened so far.</li>\n<li><strong>Commercial.</strong> Credits, contract terms, an exception to a policy. Goes to the account owner or Finance — never decided by the specialist on the ticket.</li>\n</ul>\n<h3>What has to be in the handover</h3>\n<p>An escalation without these five things comes straight back:</p>\n<ul>\n<li>What the customer is trying to do, in their words.</li>\n<li>What actually happens, with a timestamp and an id or a screenshot.</li>\n<li>What you have already ruled out.</li>\n<li>The business impact — who is blocked and from what.</li>\n<li>What you have told the customer to expect.</li>\n</ul>\n<h3>When to escalate early</h3>\n<p>Escalate before the SLA is in danger, not after. A first response target that is 30 minutes from breaching is already late for an escalation. Also escalate immediately, without working it first, for suspected data loss, suspected security incidents, and anything affecting more than one customer.</p>\n<h3>After you escalate</h3>\n<p>Update the customer yourself at the interval you promised, even when there is nothing new. \"No update yet, still with engineering, I will check again at 4pm\" keeps a ticket calm. Silence is what turns a technical escalation into a managerial one.</p>"
+ },
+ {
+  "at": [
+   "knowledge/kb-escalation-paths/check/q-esc-1/explanation"
+  ],
+  "old": "Credits are commercial. Agents never grant them, regardless of amount, because it sets a precedent across the account.",
+  "now": "Credits are commercial. Specialists never grant them, regardless of amount, because it sets a precedent across the account."
+ },
+ {
+  "at": [
+   "knowledge/kb-using-macros/slides/sl-mac-3/alt"
+  ],
+  "old": "Composer with an inserted macro and the first line being rewritten by the agent.",
+  "now": "Composer with an inserted macro and the first line being rewritten by the specialist."
+ },
+ {
+  "at": [
+   "knowledge/kb-reading-a-ticket/check/q-rat-1/options/o3/label"
+  ],
+  "old": "Notes always come from agents",
+  "now": "Notes always come from specialists"
+ },
+ {
+  "at": [
+   "knowledge/kb-sla-explained/body"
+  ],
+  "old": "<p>An SLA is a promise about response, not a promise about outcome. Understanding exactly what is being measured is what lets you talk about it honestly.</p>\n<h3>Two clocks</h3>\n<ul>\n<li><strong>First response</strong> — from creation until the first public reply from an agent. An auto-acknowledgment does not stop it.</li>\n<li><strong>Resolution</strong> — from creation until the ticket is marked resolved. Reopening restarts it.</li>\n</ul>\n<h3>Business hours</h3>\n<p>Internal targets run 09:00-17:00 Central, Monday to Friday. A ticket raised at 16:50 with a one-hour first-response target is due at 09:50 the next working day, not at 17:50. Enterprise customers are on 24/7 for urgent tickets only; everything else follows business hours.</p>\n<h3>What pauses the clock</h3>\n<ul>\n<li><strong>Pending customer</strong> — waiting on information you have explicitly asked for.</li>\n<li><strong>Scheduled work</strong> — an agreed maintenance window.</li>\n</ul>\n<p>What does <em>not</em> pause it: waiting on another internal team, waiting on a vendor, or a queue being busy. Those are our problem, and the target reflects that on purpose.</p>\n<h3>Talking about a breach</h3>\n<p>When a breach is unavoidable, say so before it happens rather than after. \"We are not going to make the four-hour target on this; here is where it stands and here is when I will next update you\" preserves the relationship. A silent breach followed by an apology does not.</p>\n<blockquote>Never pause a clock by moving a ticket to <em>pending customer</em> when you have not actually asked them for anything. It is visible in the audit trail, and it is the fastest way to lose the team's credibility with an account.</blockquote>",
+  "now": "<p>An SLA is a promise about response, not a promise about outcome. Understanding exactly what is being measured is what lets you talk about it honestly.</p>\n<h3>Two clocks</h3>\n<ul>\n<li><strong>First response</strong> — from creation until the first public reply from a specialist. An auto-acknowledgment does not stop it.</li>\n<li><strong>Resolution</strong> — from creation until the ticket is marked resolved. Reopening restarts it.</li>\n</ul>\n<h3>Business hours</h3>\n<p>Internal targets run 09:00-17:00 Central, Monday to Friday. A ticket raised at 16:50 with a one-hour first-response target is due at 09:50 the next working day, not at 17:50. Enterprise customers are on 24/7 for urgent tickets only; everything else follows business hours.</p>\n<h3>What pauses the clock</h3>\n<ul>\n<li><strong>Pending customer</strong> — waiting on information you have explicitly asked for.</li>\n<li><strong>Scheduled work</strong> — an agreed maintenance window.</li>\n</ul>\n<p>What does <em>not</em> pause it: waiting on another internal team, waiting on a vendor, or a queue being busy. Those are our problem, and the target reflects that on purpose.</p>\n<h3>Talking about a breach</h3>\n<p>When a breach is unavoidable, say so before it happens rather than after. \"We are not going to make the four-hour target on this; here is where it stands and here is when I will next update you\" preserves the relationship. A silent breach followed by an apology does not.</p>\n<blockquote>Never pause a clock by moving a ticket to <em>pending customer</em> when you have not actually asked them for anything. It is visible in the audit trail, and it is the fastest way to lose the team's credibility with an account.</blockquote>"
+ },
+ {
+  "at": [
+   "knowledge/kb-closing-well/objective"
+  ],
+  "old": "After this you can close a ticket so the customer knows it is done, the next agent learns from it, and it does not reopen.",
+  "now": "After this you can close a ticket so the customer knows it is done, the next person learns from it, and it does not reopen."
+ },
+ {
+  "at": [
+   "knowledge/kb-closing-well/body"
+  ],
+  "old": "<p>Reopened tickets are nearly always closing failures, not solution failures. The fix worked; the close did not explain it, or happened before the customer confirmed.</p>\n<h3>What a good close says</h3>\n<ul>\n<li><strong>What was wrong</strong>, in one sentence and in plain language.</li>\n<li><strong>What you did</strong>, specifically enough that they could describe it to a colleague.</li>\n<li><strong>What to watch for</strong>, if there is anything.</li>\n<li><strong>How to reopen</strong> — replying to the message is enough, and saying so removes a whole class of follow-up ticket.</li>\n</ul>\n<h3>When not to close</h3>\n<ul>\n<li>You have not heard back and are assuming it worked. Ask once more, then close with \"reply and this reopens\".</li>\n<li>A workaround is in place but the underlying fault is not fixed. Link a problem record and close against that, or the same issue arrives next week as a new ticket with no history.</li>\n<li>Anything the customer has explicitly asked to keep open.</li>\n</ul>\n<h3>The closing note is for the next agent</h3>\n<p>An internal closing note costs 20 seconds and pays for itself the first time this recurs: the actual cause, the thing that misled you, and whether the knowledge base needs updating. If you needed more than 15 minutes and there was no article, say so — that note is where our next atom comes from.</p>\n<h3>Tags earn their keep at close</h3>\n<p>Tag for the cause, not the symptom. \"checkout-timeout\" is useful; \"urgent\" is not, the priority field already says that. Tags set at close are what makes next quarter's trend report worth reading.</p>",
+  "now": "<p>Reopened tickets are nearly always closing failures, not solution failures. The fix worked; the close did not explain it, or happened before the customer confirmed.</p>\n<h3>What a good close says</h3>\n<ul>\n<li><strong>What was wrong</strong>, in one sentence and in plain language.</li>\n<li><strong>What you did</strong>, specifically enough that they could describe it to a colleague.</li>\n<li><strong>What to watch for</strong>, if there is anything.</li>\n<li><strong>How to reopen</strong> — replying to the message is enough, and saying so removes a whole class of follow-up ticket.</li>\n</ul>\n<h3>When not to close</h3>\n<ul>\n<li>You have not heard back and are assuming it worked. Ask once more, then close with \"reply and this reopens\".</li>\n<li>A workaround is in place but the underlying fault is not fixed. Link a problem record and close against that, or the same issue arrives next week as a new ticket with no history.</li>\n<li>Anything the customer has explicitly asked to keep open.</li>\n</ul>\n<h3>The closing note is for the next person</h3>\n<p>An internal closing note costs 20 seconds and pays for itself the first time this recurs: the actual cause, the thing that misled you, and whether the knowledge base needs updating. If you needed more than 15 minutes and there was no article, say so — that note is where our next atom comes from.</p>\n<h3>Tags earn their keep at close</h3>\n<p>Tag for the cause, not the symptom. \"checkout-timeout\" is useful; \"urgent\" is not, the priority field already says that. Tags set at close are what makes next quarter's trend report worth reading.</p>"
+ },
+ {
+  "at": [
+   "knowledge/kb-onboarding-checklist/slides/sl-onb-5/caption"
+  ],
+  "old": "Enroll them in the curriculum for their job function. For a support agent that is <strong>Support Agent Foundations</strong>, which is built from the same knowledge articles the team uses live.",
+  "now": "Enroll them in the curriculum for their job function. For a support specialist that is <strong>Support Specialist Foundations</strong>, which is built from the same knowledge articles the team uses live."
+ },
+ {
+  "at": [
+   "tickets/tkt-4818/description"
+  ],
+  "old": "The three new agents in Austin are on single screens. Working a ticket, the knowledge base and a customer call on one 13-inch display is genuinely slowing them down.",
+  "now": "The three new specialists in Austin are on single screens. Working a ticket, the knowledge base and a customer call on one 13-inch display is genuinely slowing them down."
+ },
+ {
+  "at": [
+   "tickets/tkt-4819/description"
+  ],
+  "old": "Lisa mentioned there is a saved set of replies for refunds. I cannot find it in the agent console.",
+  "now": "Lisa mentioned there is a saved set of replies for refunds. I cannot find it in my workspace."
+ },
+ {
+  "at": [
+   "tickets/tkt-4819/comments/cmt-4819-2/body"
+  ],
+  "old": "Never obvious in week two, Sam. Agent console → the lightning icon in the reply box, or type two colons. The \"Using macros\" guide is four screens and worth doing once properly.",
+  "now": "Never obvious in week two, Sam. Open a ticket in My Workspace → the lightning icon in the reply box, or type two colons. The \"Using macros\" guide is four screens and worth doing once properly."
+ },
+ {
+  "at": [
+   "tickets/tkt-4819/comments/cmt-4819-3/body"
+  ],
+  "old": "This arrived through chat with no request form, so it landed in General. Third one this month from a new agent — the onboarding curriculum should cover macros in week one.",
+  "now": "This arrived through chat with no request form, so it landed in General. Third one this month from a new specialist — the onboarding curriculum should cover macros in week one."
+ },
+ {
+  "at": [
+   "tasks/tsk-aca-02/description"
+  ],
+  "old": "The atom serves three surfaces: help center article, agent side panel, and lesson three of Support Foundations. Write it once.",
+  "now": "The atom serves three surfaces: help center article, side panel on a ticket, and lesson three of Support Foundations. Write it once."
+ },
+ {
+  "at": [
+   "tasks/tsk-aca-07/title"
+  ],
+  "old": "Wire course completion into the agent scorecard",
+  "now": "Wire course completion into the specialist scorecard"
+ },
+ {
+  "at": [
+   "tasks/tsk-aca-08/description"
+  ],
+  "old": "Three new agents ran the draft course end to end. Two lessons were too long and the macros lesson needed a rewrite.",
+  "now": "Three new specialists ran the draft course end to end. Two lessons were too long and the macros lesson needed a rewrite."
+ },
+ {
+  "at": [
+   "tasks/tsk-me-04/description",
+   "activity/act-0018/detail"
+  ],
+  "old": "Two agents in Q4, one in Q1. Lisa has the ramp plan; it needs a decision before the budget lock.",
+  "now": "Two specialists in Q4, one in Q1. Lisa has the ramp plan; it needs a decision before the budget lock."
+ },
+ {
+  "at": [
+   "projects/prj-academy-launch/description"
+  ],
+  "old": "Turn the knowledge base into courses that teach a job function — agents first, then the customer academy.",
+  "now": "Turn the knowledge base into courses that teach a job function — support specialists first, then the customer academy."
+ },
+ {
+  "at": [
+   "projects/prj-academy-launch/fields/cf-aca-audience/options/agents/label"
+  ],
+  "old": "Internal agents",
+  "now": "Specialists"
+ },
+ {
+  "at": [
+   "rules/rule-enterprise-senior-queue/description"
+  ],
+  "old": "Enterprise accounts carry a one-hour first-response target, which the new-agent rota cannot reliably hit.",
+  "now": "Enterprise accounts carry a one-hour first-response target, which the new-hire rota cannot reliably hit."
+ },
+ {
+  "at": [
+   "slaPolicies/sla-internal/description"
+  ],
+  "old": "Applies to every internal queue. Deliberately looser than the customer plans so agents are not pulled off customer work by a monitor request.",
+  "now": "Applies to every internal queue. Deliberately looser than the customer plans so specialists are not pulled off customer work by a monitor request."
+ },
+ {
+  "at": [
+   "automations/auto-onboarding/sample/ticket/title",
+   "automationRuns/*/steps/*/output/ticket/title",
+   "automationRuns/*/steps/*/input/ticket/title"
+  ],
+  "old": "New hire — Sam Whitfield (Support Agent)",
+  "now": "New hire — Sam Whitfield (Support Specialist)"
+ },
+ {
+  "at": [
+   "automations/auto-csat-followup/nodes/csat-task/name",
+   "automationRuns/*/steps/*/name"
+  ],
+  "old": "Coaching review with the agent",
+  "now": "Coaching review with the specialist"
+ },
+ {
+  "at": [
+   "automationRuns/*/steps/*/output/task/title",
+   "automationRuns/*/steps/*/input/task/title"
+  ],
+  "old": "CSAT 2/5 — coaching review with the resolving agent",
+  "now": "CSAT 2/5 — coaching review with the resolving specialist"
+ },
+ {
+  "at": [
+   "automationRuns/*/trigger"
+  ],
+  "old": "New hire form submitted — Sam Whitfield (Support Agent)",
+  "now": "New hire form submitted — Sam Whitfield (Support Specialist)"
+ },
+ {
+  "at": [
+   "curricula/cur-support-agent/summary"
+  ],
+  "old": "Everything a Northwind support agent must know, in the order a new hire should meet it. Five courses, four weeks, and a certificate at the end that means they can be left alone with the queue.",
+  "now": "Everything a Northwind support specialist must know, in the order a new hire should meet it. Five courses, four weeks, and a certificate at the end that means they can be left alone with the queue."
+ },
+ {
+  "at": [
+   "curricula/cur-support-agent/certificateName"
+  ],
+  "old": "Northwind Support Agent",
+  "now": "Northwind Support Specialist"
+ },
+ {
+  "at": [
+   "curricula/cur-support-agent/note"
+  ],
+  "old": "The last course is the external academy course customers take at signature. Agents take the same one — it is the fastest way to know what the customer was already told.",
+  "now": "The last course is the external academy course customers take at signature. Specialists take the same one — it is the fastest way to know what the customer was already told."
+ },
+ {
+  "at": [
+   "curricula/cur-support-agent/competencies/cmp-sa-tools/label"
+  ],
+  "old": "Use macros and the agent workspace",
+  "now": "Use macros and the workspace"
+ },
+ {
+  "at": [
+   "curricula/cur-customer-admin/summary"
+  ],
+  "old": "The external curriculum. A customer's own admin goes from signature to certified in about three weeks — same atoms our agents train on, presented as an academy rather than an onboarding.",
+  "now": "The external curriculum. A customer's own admin goes from signature to certified in about three weeks — same atoms our specialists train on, presented as an academy rather than an onboarding."
+ },
+ {
+  "at": [
+   "courses/crs-support-tooling/summary"
+  ],
+  "old": "The mechanics of the agent workspace plus the five topics that make up roughly half of inbound volume. Free navigation — dip in when a ticket calls for it.",
+  "now": "The mechanics of the workspace plus the five topics that make up roughly half of inbound volume. Free navigation — dip in when a ticket calls for it."
+ },
+ {
+  "at": [
+   "courses/crs-customer-admin/modules/mod-ca-support/summary"
+  ],
+  "old": "The SLA atom, read from the customer side. Same words the agents are trained on.",
+  "now": "The SLA atom, read from the customer side. Same words the specialists are trained on."
+ },
+ {
+  "at": [
+   "activity/act-0034/detail"
+  ],
+  "old": "Third lesson of Working the queue, 18 minutes. Same atom the agent panel shows next to a refund ticket.",
+  "now": "Third lesson of Working the queue, 18 minutes. Same atom the side panel shows next to a refund ticket."
+ },
+ {
+  "at": [
+   "activity/act-0042/detail"
+  ],
+  "old": "Second revision after the Parkway escalation. One atom doing three jobs: help center, agent panel, and lesson four of Writing to customers.",
+  "now": "Second revision after the Parkway escalation. One atom doing three jobs: help center, side panel, and lesson four of Writing to customers."
+ },
+ {
+  "at": [
+   "syncRuns/*/entries/*/detail"
+  ],
+  "old": "Title: Support Agent (new) → Support Agent",
+  "now": "Title: Support Specialist (new) → Support Specialist"
+ },
+ {
+  "at": [
+   "syncRuns/*/entries/*/detail"
+  ],
+  "old": "Role: Agent → Administrator",
+  "now": "Role: Specialist → Administrator"
+ },
+ {
+  "at": [
+   "syncRuns/*/entries/*/detail"
+  ],
+  "old": "Role: Administrator → Agent",
+  "now": "Role: Administrator → Specialist"
+ },
+ {
+  "at": [
+   "syncRuns/*/entries/*/detail"
+  ],
+  "old": "Role: Agent → Manager",
+  "now": "Role: Specialist → Manager"
+ },
+ {
+  "at": [
+   "syncRuns/*/entries/*/detail"
+  ],
+  "old": "Role: Manager → Agent",
+  "now": "Role: Manager → Specialist"
+ },
+ {
+  "at": [
+   "syncRuns/*/entries/*/detail"
+  ],
+  "old": "Role: Agent → Requester",
+  "now": "Role: Specialist → Requester"
+ },
+ {
+  "at": [
+   "syncRuns/*/entries/*/detail"
+  ],
+  "old": "Role: Requester → Agent",
+  "now": "Role: Requester → Specialist"
+ }
+]

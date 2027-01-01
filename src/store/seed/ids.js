@@ -292,9 +292,9 @@ export const USR = {
   PATTI:  'usr-patti',   // HR Director
   MIKE:   'usr-mike',
   LISA:   'usr-lisa',    // Support Team Lead
-  DEVON:  'usr-devon',   // Support Agent
-  NADIA:  'usr-nadia',   // Support Agent
-  SAM:    'usr-sam',     // Support Agent (new hire — the learner in the demo)
+  DEVON:  'usr-devon',   // Support Specialist
+  NADIA:  'usr-nadia',   // Support Specialist
+  SAM:    'usr-sam',     // Support Specialist (new hire — the learner in the demo)
   MICHAEL:'usr-michael', // Finance
   LINDA:  'usr-linda',   // Facilities
   ROBERT: 'usr-robert',

@@ -89,7 +89,7 @@ export const ACTIVITY = [
 
   /* ================= Tue 4 Aug — Sam Whitfield starts ================= */
   ev('2026-08-04T08:15:00', USR.LISA, 'enrolled', 'curriculum', CUR.SUPPORT_AGENT,
-    'Support Agent',
+    'Support Specialist',
     "Sam Whitfield's first day. Assigned the whole curriculum — five courses, 4h of lessons, first one due 14 Aug."),
   ev('2026-08-04T08:16:00', USR.LISA, 'enrolled', 'course', CRS.SUPPORT_FOUNDATIONS,
     'Support Foundations: your first week on the queue',
@@ -129,7 +129,7 @@ export const ACTIVITY = [
   /* ================= Fri 7 Aug ================= */
   ev('2026-08-07T09:25:00', USR.ADMIN, 'created', 'task', 'tsk-me-04',
     'Approve the Austin support center headcount plan',
-    'Two agents in Q4, one in Q1. Lisa has the ramp plan; it needs a decision before the budget lock.'),
+    'Two specialists in Q4, one in Q1. Lisa has the ramp plan; it needs a decision before the budget lock.'),
   ev('2026-08-07T10:44:00', USR.SAM, 'completed', 'course', CRS.SUPPORT_FOUNDATIONS,
     'Support Foundations: your first week on the queue',
     'Passed at 92% on the first attempt, seven days inside the due date.'),
@@ -185,7 +185,7 @@ export const ACTIVITY = [
   /* ================= Wed 12 Aug ================= */
   ev('2026-08-12T09:30:00', USR.SAM, 'completed', 'lesson', KB.USING_MACROS,
     'Using macros without sounding like a robot',
-    'Third lesson of Working the queue, 18 minutes. Same atom the agent panel shows next to a refund ticket.'),
+    'Third lesson of Working the queue, 18 minutes. Same atom the side panel shows next to a refund ticket.'),
   ev('2026-08-12T11:20:00', USR.EMMA, 'updated', 'software', LIC.ADOBE_CC,
     'Adobe Creative Cloud All Apps — 12 seats',
     'Fourteen people are assigned against twelve owned seats. Either two come off before 30 September or the renewal quote grows.'),
@@ -211,7 +211,7 @@ export const ACTIVITY = [
     'Priya owns it. Full-volume load into staging on the agreed field map, starting the 17th — the reject rate is the gate on the cutover date.'),
   ev('2026-08-13T16:05:00', USR.LISA, 'published', 'article', KB.HANDLING_ANGRY,
     'Handling an angry customer',
-    'Second revision after the Parkway escalation. One atom doing three jobs: help center, agent panel, and lesson four of Writing to customers.'),
+    'Second revision after the Parkway escalation. One atom doing three jobs: help center, side panel, and lesson four of Writing to customers.'),
 
   /* ================= Fri 14 Aug ================= */
   ev('2026-08-14T09:05:00', USR.EMMA, 'assigned', 'ticket', 'tkt-4813',

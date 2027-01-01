@@ -1,5 +1,6 @@
 import { useSyncExternalStore, useRef, useCallback } from 'react';
 import { applyRenewalDay } from '../lib/renewals.js';
+import { staffAreSpecialists } from './staffWords.js';
 
 /**
  * RelayHQ store.
@@ -140,13 +141,17 @@ const STORAGE_KEY = 'relayhq.demo.v1';
  * so it is dropped and the new seed loads.
  * 9 — W21.7 (2026-12-13): the `hardwareImports` collection arrived, and a unit an import wrote
  * carries `source`, `importId` and `fieldSources`. Nothing older is wrong, only missing, so a v8
- * blob is NOT dropped: `MIGRATE[8]` gives it the empty collection and it loads with its edits. */
-export const SCHEMA_VERSION = 9;
+ * blob is NOT dropped: `MIGRATE[8]` gives it the empty collection and it loads with its edits.
+ * 10 — W23.1 (2027-01-01): staff are called Specialist, "Agent" is kept for software. Only words
+ * moved, no id and no stored value, so `MIGRATE[9]` swaps each old seeded text that is still exactly
+ * as the seed wrote it (`staffWords.js`) and leaves everything the person edited alone. */
+export const SCHEMA_VERSION = 10;
 
 /* How a blob saved at an older version is brought up to the next one, where
  * that is purely additive. A version with no entry here is dropped as before. */
 const MIGRATE = {
   8: (state) => ({ ...state, hardwareImports: Array.isArray(state?.hardwareImports) ? state.hardwareImports : [] }),
+  9: staffAreSpecialists,
 };
 
 let persistTimer = null;

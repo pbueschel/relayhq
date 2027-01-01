@@ -276,7 +276,7 @@ const NODE_TYPES = {
   /* ---------------- actions ---------------- */
   'action.assignQueue': {
     label: 'Assign Queue', category: 'action', icon: Inbox, hue: 'gray',
-    blurb: 'Moves the ticket to a queue, optionally to a named agent',
+    blurb: 'Moves the ticket to a queue, optionally to a named person',
     outputs: () => MAIN_OUT,
     describe: (n, L) => n.config?.assigneeId ? `${L.queue(n.config?.queueId)} → ${L.person(n.config.assigneeId)}` : L.queue(n.config?.queueId),
     fields: [
@@ -619,7 +619,7 @@ function joinDots(parts) {
 
 /** Whoever is signed in — a run started by hand is theirs. */
 function currentUserName() {
-  return getState().currentUser?.name || 'an agent';
+  return getState().currentUser?.name || 'a specialist';
 }
 
 function isPlain(v) {

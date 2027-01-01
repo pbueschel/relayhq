@@ -206,7 +206,7 @@ export const PROJECTS = [
     id: PRJ.ACADEMY_LAUNCH,
     name: 'Northwind Academy Launch',
     key: 'ACAD',
-    description: 'Turn the knowledge base into courses that teach a job function — agents first, then the customer academy.',
+    description: 'Turn the knowledge base into courses that teach a job function — support specialists first, then the customer academy.',
     status: 'in_progress',
     audience: 'both',
     ownerId: USR.LISA,
@@ -228,7 +228,7 @@ export const PROJECTS = [
       {
         id: CF.ACA_AUDIENCE, label: 'Audience', type: 'select', width: 9,
         options: [
-          { id: 'agents',    label: 'Internal agents', hue: 'slate' },
+          { id: 'agents',    label: 'Specialists', hue: 'slate' },
           { id: 'customers', label: 'Customers',       hue: 'green' },
           { id: 'both',      label: 'Both',            hue: 'violet' },
         ],
@@ -792,7 +792,7 @@ export const TASKS = [
   {
     id: 'tsk-aca-02', projectId: PRJ.ACADEMY_LAUNCH, parentId: null,
     title: 'Draft the SLA lesson',
-    description: 'The atom serves three surfaces: help center article, agent side panel, and lesson three of Support Foundations. Write it once.',
+    description: 'The atom serves three surfaces: help center article, side panel on a ticket, and lesson three of Support Foundations. Write it once.',
     status: 'drafting', priority: 'high', assigneeId: USR.DEVON,
     watcherIds: [USR.LISA], tags: ['lesson'],
     startDate: '2026-08-03', dueDate: '2026-08-12', completedAt: null,
@@ -853,7 +853,7 @@ export const TASKS = [
   },
   {
     id: 'tsk-aca-07', projectId: PRJ.ACADEMY_LAUNCH, parentId: null,
-    title: 'Wire course completion into the agent scorecard',
+    title: 'Wire course completion into the specialist scorecard',
     description: 'A team lead should see certification status next to CSAT, in one place, without exporting anything.',
     status: 'outline', priority: 'medium', assigneeId: USR.ADMIN,
     watcherIds: [USR.LISA], tags: ['reporting'],
@@ -866,7 +866,7 @@ export const TASKS = [
   {
     id: 'tsk-aca-08', projectId: PRJ.ACADEMY_LAUNCH, parentId: null,
     title: "Pilot with Sam's 30-day onboarding cohort",
-    description: 'Three new agents ran the draft course end to end. Two lessons were too long and the macros lesson needed a rewrite.',
+    description: 'Three new specialists ran the draft course end to end. Two lessons were too long and the macros lesson needed a rewrite.',
     status: 'published', priority: 'high', assigneeId: USR.LISA,
     watcherIds: [USR.SAM, USR.ADMIN], tags: ['pilot'],
     startDate: '2026-07-13', dueDate: '2026-08-06', completedAt: '2026-08-06',
@@ -948,7 +948,7 @@ export const TASKS = [
   {
     id: 'tsk-me-04', projectId: null, parentId: null,
     title: 'Approve the Austin support center headcount plan',
-    description: 'Two agents in Q4, one in Q1. Lisa has the ramp plan; it needs a decision before the budget lock.',
+    description: 'Two specialists in Q4, one in Q1. Lisa has the ramp plan; it needs a decision before the budget lock.',
     status: 'todo', priority: 'high', assigneeId: USR.ADMIN,
     watcherIds: [], tags: ['people'],
     startDate: null, dueDate: '2026-08-21', completedAt: null,

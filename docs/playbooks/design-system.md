@@ -135,6 +135,12 @@ If two entities share a hue, that must *mean* something — `lesson` and `articl
 a lesson is a knowledge atom, and `project` and `projectTask` share violet because a project task
 belongs to a project. Sharing by accident is a bug.
 
+## Words: staff are Specialists
+
+Support staff are called **Specialist**; **Agent** only ever means software (Phil, 2027-01-01). The
+stored role value stays `'agent'`, so print a role through `ROLE_LABEL` (`src/lib/roles.js`), and
+`test/smoke.js` fails on text that calls staff an agent: allow software wording in its `AGENT_ALLOW`.
+
 ## Density
 
 Start from the constants; do not pick a padding.

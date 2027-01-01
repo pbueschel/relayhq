@@ -269,10 +269,10 @@
      ],
      "clicks": 2,
      "lands_in": "card",
-     "expect_text": "\"curriculum\": \"Support Agent\"",
+     "expect_text": "\"curriculum\": \"Support Specialist\"",
      "requires": [],
      "probe": true,
-     "notes": "run-8655: request form, approval, three provisioning tasks, then enrolment in the Support Agent curriculum. Older than the eight on the landing, so it is reached through its workflow's History — two clicks, over the canvas."
+     "notes": "run-8655: request form, approval, three provisioning tasks, then enrolment in the Support Specialist curriculum. Older than the eight on the landing, so it is reached through its workflow's History — two clicks, over the canvas."
     },
     {
      "id": "automations.link.run-course",

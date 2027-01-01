@@ -132,9 +132,9 @@ const AGENT_ROWS = [
   { id: 'usr-patti',  name: 'Patricia Davis',  email: 'patricia.d@northwind.example',   title: 'HR Director',             department: 'People',     role: 'agent',   jobFunction: 'people-ops' },
   { id: 'usr-mike',   name: 'Mike Chen',       email: 'mike.c@northwind.example',       title: 'Design Team Lead',        department: 'Product',    role: 'agent',   jobFunction: 'product' },
   { id: 'usr-lisa',   name: 'Lisa Park',       email: 'lisa.p@northwind.example',       title: 'Support Team Lead',       department: 'Support',    role: 'agent',   jobFunction: 'support-agent' },
-  { id: 'usr-devon',  name: 'Devon Okafor',    email: 'devon.o@northwind.example',      title: 'Support Agent',           department: 'Support',    role: 'agent',   jobFunction: 'support-agent' },
-  { id: 'usr-nadia',  name: 'Nadia Haddad',    email: 'nadia.h@northwind.example',      title: 'Support Agent',           department: 'Support',    role: 'agent',   jobFunction: 'support-agent' },
-  { id: 'usr-sam',    name: 'Sam Whitfield',   email: 'sam.w@northwind.example',        title: 'Support Agent (new)',     department: 'Support',    role: 'agent',   jobFunction: 'support-agent' },
+  { id: 'usr-devon',  name: 'Devon Okafor',    email: 'devon.o@northwind.example',      title: 'Support Specialist',      department: 'Support',    role: 'agent',   jobFunction: 'support-agent' },
+  { id: 'usr-nadia',  name: 'Nadia Haddad',    email: 'nadia.h@northwind.example',      title: 'Support Specialist',      department: 'Support',    role: 'agent',   jobFunction: 'support-agent' },
+  { id: 'usr-sam',    name: 'Sam Whitfield',   email: 'sam.w@northwind.example',        title: 'Support Specialist (new)', department: 'Support',    role: 'agent',   jobFunction: 'support-agent' },
   { id: 'usr-michael',name: 'Michael Garcia',  email: 'michael.g@northwind.example',    title: 'Finance Manager',         department: 'Finance',    role: 'agent',   jobFunction: 'finance' },
   { id: 'usr-linda',  name: 'Linda Martinez',  email: 'linda.m@northwind.example',      title: 'Facilities Lead',         department: 'Operations', role: 'agent',   jobFunction: 'facilities' },
   { id: 'usr-robert', name: 'Robert Smith',    email: 'robert.s@northwind.example',     title: 'VP Sales',                department: 'Sales',      role: 'manager', jobFunction: 'sales' },
@@ -404,7 +404,7 @@ export function orgById(id) {
  * a first-class concept rather than a free-text field.
  */
 export const JOB_FUNCTIONS = [
-  { id: 'support-agent', label: 'Support Agent',    description: 'Front-line customer support for Northwind products' },
+  { id: 'support-agent', label: 'Support Specialist', description: 'Front-line customer support for Northwind products' },
   { id: 'it-support',    label: 'IT Support',       description: 'Internal helpdesk and endpoint support' },
   { id: 'procurement',   label: 'Procurement',      description: 'Purchasing, vendors and license renewals' },
   { id: 'people-ops',    label: 'People Ops',       description: 'Onboarding, offboarding and HR requests' },

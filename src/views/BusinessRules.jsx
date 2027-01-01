@@ -29,6 +29,7 @@ import {
 import { runRules, notAssignedSentence } from '@/lib/rules.js';
 import { offerable, statusLabel } from '@/lib/people.js';
 import { resolveSlaPolicy } from '@/lib/sla.js';
+import { ROLE_LABEL } from '@/lib/roles.js';
 import { useMultiCompany } from '@/lib/tenancy.js';
 import { navigate, openCard, closeCard } from '@/lib/router.js';
 import { CardMissing } from '@/cards/CardHost.jsx';
@@ -331,7 +332,7 @@ function useRulesData() {
     everyone: directory.map(personOption),
     policies: policies.map((p) => ({ value: p.id, label: p.name })),
     automations: automations.map((a) => ({ value: a.id, label: a.name })),
-    roles: uniq(directory.map((p) => p.role)).map((r) => ({ value: r, label: r })),
+    roles: uniq(directory.map((p) => p.role)).map((r) => ({ value: r, label: ROLE_LABEL[r] || r })),
     /* `Service item` and `Service category` are condition fields with
      * `optionsFrom` these two, and neither was ever loaded — so a rule keyed on
      * a service category offered an empty picker and read back as a raw id. */

@@ -21,7 +21,7 @@
  *   `check`, because any atom must be able to act as a lesson without being
  *   rewritten. The agent-enablement cluster (triage, writing, escalation,
  *   macros, reading a ticket, SLAs, angry customers, closing) is authored to a
- *   higher standard because the Support Agent curriculum composes it verbatim.
+ *   higher standard because the Support Specialist curriculum composes it verbatim.
  *
  * The demo company is Northwind Systems — a mid-size SaaS company running
  * RelayHQ for its own employees AND for the customers who buy its storefront
@@ -243,7 +243,7 @@ export const KNOWLEDGE = [
 <h3>What is behind SSO today</h3>
 <ul>
 <li>Mail, calendar and the file store</li>
-<li>RelayHQ itself, including the agent workspace</li>
+<li>RelayHQ itself, including the workspace</li>
 <li>The code host, the CI system and the observability stack</li>
 <li>Expenses, payroll self-service and the HR portal</li>
 </ul>
@@ -1048,7 +1048,7 @@ export const KNOWLEDGE = [
   },
 
   /* ================================================================== *
-   * Agent enablement — authored as lessons first. The Support Agent
+   * Agent enablement — authored as lessons first. The Support Specialist
    * curriculum in learning.js composes these atoms directly.
    * ================================================================== */
   {
@@ -1058,7 +1058,7 @@ export const KNOWLEDGE = [
     summary: 'How to classify, prioritize and route a new ticket quickly enough that the queue never becomes the problem.',
     status: 'published',
     audience: 'internal',
-    tags: ['agent-enablement', 'triage', 'tickets', 'support-agent'],
+    tags: ['specialist-enablement', 'triage', 'tickets', 'support-specialist'],
     ownerId: USR.LISA,
     updatedAt: '2026-08-06T09:05:00Z',
     views: 1860,
@@ -1108,7 +1108,7 @@ export const KNOWLEDGE = [
           { id: 'o3', label: 'Your guess at the root cause, stated as fact', correct: false },
           { id: 'o4', label: 'What the requester has already tried', correct: true },
         ],
-        explanation: 'Record decisions and evidence. A guess written as fact sends the next agent down your dead end.',
+        explanation: 'Record decisions and evidence. A guess written as fact sends the next person down your dead end.',
       },
       {
         id: 'q-tb-3', type: 'boolean',
@@ -1129,7 +1129,7 @@ export const KNOWLEDGE = [
     summary: 'The four-part reply, the words to drop, and how to say no without sounding like a policy document.',
     status: 'published',
     audience: 'internal',
-    tags: ['agent-enablement', 'writing', 'communication', 'support-agent'],
+    tags: ['specialist-enablement', 'writing', 'communication', 'support-specialist'],
     ownerId: USR.LISA,
     updatedAt: '2026-08-06T09:20:00Z',
     views: 2110,
@@ -1200,7 +1200,7 @@ export const KNOWLEDGE = [
     summary: 'The three kinds of escalation, who owns each, and what has to be in the handover.',
     status: 'published',
     audience: 'internal',
-    tags: ['agent-enablement', 'escalation', 'process', 'support-agent'],
+    tags: ['specialist-enablement', 'escalation', 'process', 'support-specialist'],
     ownerId: USR.LISA,
     updatedAt: '2026-08-05T16:40:00Z',
     views: 1622,
@@ -1214,7 +1214,7 @@ export const KNOWLEDGE = [
 <ul>
 <li><strong>Technical.</strong> You know what is wrong but cannot fix it. Goes to the owning engineering queue with reproduction steps.</li>
 <li><strong>Managerial.</strong> The customer has asked for a manager, or the relationship is at risk. Goes to the team lead, within the hour, with a two-line summary of what has happened so far.</li>
-<li><strong>Commercial.</strong> Credits, contract terms, an exception to a policy. Goes to the account owner or Finance — never decided by the agent on the ticket.</li>
+<li><strong>Commercial.</strong> Credits, contract terms, an exception to a policy. Goes to the account owner or Finance — never decided by the specialist on the ticket.</li>
 </ul>
 <h3>What has to be in the handover</h3>
 <p>An escalation without these five things comes straight back:</p>
@@ -1238,7 +1238,7 @@ export const KNOWLEDGE = [
           { id: 'o2', label: 'The account owner or Finance — it is a commercial decision', correct: true },
           { id: 'o3', label: 'Decide it yourself if it is under $100', correct: false },
         ],
-        explanation: 'Credits are commercial. Agents never grant them, regardless of amount, because it sets a precedent across the account.',
+        explanation: 'Credits are commercial. Specialists never grant them, regardless of amount, because it sets a precedent across the account.',
       },
       {
         id: 'q-esc-2', type: 'boolean',
@@ -1270,7 +1270,7 @@ export const KNOWLEDGE = [
     summary: 'Where macros live, the three fields you always edit, and when a macro is the wrong tool.',
     status: 'published',
     audience: 'internal',
-    tags: ['agent-enablement', 'macros', 'tooling', 'support-agent'],
+    tags: ['specialist-enablement', 'macros', 'tooling', 'support-specialist'],
     ownerId: USR.DEVON,
     updatedAt: '2026-08-07T11:15:00Z',
     views: 1394,
@@ -1299,7 +1299,7 @@ export const KNOWLEDGE = [
         url: shot('relay-macro-edit'),
         heading: 'Always edit three things',
         caption: '<ul><li>The <strong>first line</strong>, so it answers <em>this</em> question</li><li>Any date or duration, so it is real</li><li>The sign-off, so it is you</li></ul>',
-        alt: 'Composer with an inserted macro and the first line being rewritten by the agent.',
+        alt: 'Composer with an inserted macro and the first line being rewritten by the specialist.',
       },
       {
         id: 'sl-mac-4', type: 'image', seconds: 6,
@@ -1345,7 +1345,7 @@ export const KNOWLEDGE = [
     summary: 'A guided tour of the ticket screen: where the truth is, where the noise is, and what to read first.',
     status: 'published',
     audience: 'internal',
-    tags: ['agent-enablement', 'tickets', 'tooling', 'support-agent'],
+    tags: ['specialist-enablement', 'tickets', 'tooling', 'support-specialist'],
     ownerId: USR.NADIA,
     updatedAt: '2026-08-09T10:30:00Z',
     views: 1720,
@@ -1403,7 +1403,7 @@ export const KNOWLEDGE = [
         options: [
           { id: 'o1', label: 'The wording — notes are less formal', correct: false },
           { id: 'o2', label: 'The lock icon and tinted background on the entry', correct: true },
-          { id: 'o3', label: 'Notes always come from agents', correct: false },
+          { id: 'o3', label: 'Notes always come from specialists', correct: false },
         ],
         explanation: 'Read the affordance, not the tone. Assuming from wording is how internal commentary reaches a customer.',
       },
@@ -1426,7 +1426,7 @@ export const KNOWLEDGE = [
     summary: 'First response versus resolution, business hours, pausing, and what to do when a breach is unavoidable.',
     status: 'published',
     audience: 'both',
-    tags: ['agent-enablement', 'sla', 'process', 'support-agent'],
+    tags: ['specialist-enablement', 'sla', 'process', 'support-specialist'],
     ownerId: USR.ADMIN,
     updatedAt: '2026-08-03T14:15:00Z',
     views: 2405,
@@ -1438,7 +1438,7 @@ export const KNOWLEDGE = [
     body: `<p>An SLA is a promise about response, not a promise about outcome. Understanding exactly what is being measured is what lets you talk about it honestly.</p>
 <h3>Two clocks</h3>
 <ul>
-<li><strong>First response</strong> — from creation until the first public reply from an agent. An auto-acknowledgment does not stop it.</li>
+<li><strong>First response</strong> — from creation until the first public reply from a specialist. An auto-acknowledgment does not stop it.</li>
 <li><strong>Resolution</strong> — from creation until the ticket is marked resolved. Reopening restarts it.</li>
 </ul>
 <h3>Business hours</h3>
@@ -1493,7 +1493,7 @@ export const KNOWLEDGE = [
     summary: 'De-escalation that works in writing, the sentences that reliably help, and where the line is.',
     status: 'published',
     audience: 'internal',
-    tags: ['agent-enablement', 'de-escalation', 'communication', 'support-agent'],
+    tags: ['specialist-enablement', 'de-escalation', 'communication', 'support-specialist'],
     ownerId: USR.LISA,
     updatedAt: '2026-08-02T13:05:00Z',
     views: 1988,
@@ -1564,13 +1564,13 @@ export const KNOWLEDGE = [
     summary: 'What a good closing message contains, when not to close, and why the closing note is what makes the queue smarter.',
     status: 'draft',
     audience: 'internal',
-    tags: ['agent-enablement', 'closing', 'process', 'support-agent'],
+    tags: ['specialist-enablement', 'closing', 'process', 'support-specialist'],
     ownerId: USR.LISA,
     updatedAt: '2026-08-15T18:45:00Z',
     views: 410,
     helpfulYes: 47,
     helpfulNo: 3,
-    objective: 'After this you can close a ticket so the customer knows it is done, the next agent learns from it, and it does not reopen.',
+    objective: 'After this you can close a ticket so the customer knows it is done, the next person learns from it, and it does not reopen.',
     minutes: 7,
     prerequisiteIds: [KB.WRITING_TO_CUSTOMERS, KB.SLA_EXPLAINED],
     body: `<p>Reopened tickets are nearly always closing failures, not solution failures. The fix worked; the close did not explain it, or happened before the customer confirmed.</p>
@@ -1587,7 +1587,7 @@ export const KNOWLEDGE = [
 <li>A workaround is in place but the underlying fault is not fixed. Link a problem record and close against that, or the same issue arrives next week as a new ticket with no history.</li>
 <li>Anything the customer has explicitly asked to keep open.</li>
 </ul>
-<h3>The closing note is for the next agent</h3>
+<h3>The closing note is for the next person</h3>
 <p>An internal closing note costs 20 seconds and pays for itself the first time this recurs: the actual cause, the thing that misled you, and whether the knowledge base needs updating. If you needed more than 15 minutes and there was no article, say so — that note is where our next atom comes from.</p>
 <h3>Tags earn their keep at close</h3>
 <p>Tag for the cause, not the symptom. "checkout-timeout" is useful; "urgent" is not, the priority field already says that. Tags set at close are what makes next quarter's trend report worth reading.</p>`,
@@ -1774,7 +1774,7 @@ export const KNOWLEDGE = [
         id: 'sl-onb-5', type: 'image', seconds: 7,
         url: shot('relay-onboard-learning'),
         heading: 'Day one afternoon: enroll in the curriculum',
-        caption: 'Enroll them in the curriculum for their job function. For a support agent that is <strong>Support Agent Foundations</strong>, which is built from the same knowledge articles the team uses live.',
+        caption: 'Enroll them in the curriculum for their job function. For a support specialist that is <strong>Support Specialist Foundations</strong>, which is built from the same knowledge articles the team uses live.',
         alt: 'Learning enrollment screen showing a curriculum assigned to a new starter.',
       },
       {
