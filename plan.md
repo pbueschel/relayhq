@@ -1625,12 +1625,15 @@ privately 2026-12-29, slug `9f068ce7-21be-4cde-bd2a-b7a0956eacd0`; nothing in th
 **Answered 2027-01-01:** support staff are called **Specialist**; "Agent" only ever means the
 software. **Open with him:** whether an agent can own a ticket, or only be tagged on one.
 
-- [ ] W23.1 — **Staff are Specialists** — **AC:** no text a user can read, search or hear calls a
+- [x] W23.1 — **Staff are Specialists** — **AC:** no text a user can read, search or hear calls a
   member of staff an agent: the role in Users, job titles, curricula and the role they teach, help
   articles, forms, rules, automations, hints, labels read aloud, and the landing page; no stored value or id changes, so
   saved data and shared links keep working, and a saved browser copy shows the new words too; "an
   agent" that is not staff (a software agent, a user agent, a carrier's agent) is left alone; a
   smoke guard holds it; every gate in `CLAUDE.md` exit 0.
+  **Built and gated 2027-01-01** at `4d3f8ad`; gate files read by the lead, all exit 0: smoke 3476,
+  engines 489, contrast 29, build, render 49, width 19 + 2, card 27/0, 1,291 of 1,295 paths (4
+  marked not replayable by clicking), four extras. Role value `agent` and every id are unchanged.
 - [ ] W23.2+ — not written until his answer on ownership.
 
 ### E20 — Multi-company, managed service provider, consultancy: settle the model (reopened 2026-12-12)
