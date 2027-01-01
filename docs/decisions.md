@@ -1040,3 +1040,20 @@ approved, `N2` to change.
   of that name did the same resize. **Rejected:** loosening its 1100px check.
 - **Decided:** the pictures are committed although their font is not the Mac's: old controls on the
   pitch page are the larger untruth. A retake on a Mac replaces them.
+
+## 2027-01-01 — What staff are called where "Specialist" read badly (W23.1, specialist)
+
+- **Decided:** the role and the job are Specialist and Support Specialist. Where the sentence was about
+  whoever comes next it says "the next person", and where it was about the place it says "the
+  workspace", "the side panel" or "the service desk". **Rejected:** the word Specialist everywhere.
+- **Decided:** two article tags changed with the words, `specialist-enablement` and
+  `support-specialist`, because people read and search tags. The job function id, the role value and
+  every address still say `agent`. **Rejected:** leaving the tags as if they were ids.
+- **Decided:** a role is printed through one `ROLE_LABEL` (`src/lib/roles.js`). The approver editor
+  printed the stored value, so it would have offered "agent"; it says Specialist. A ticket raised by
+  staff said "via agent" and says "via service desk".
+- **Decided:** a saved copy is brought forward field by field, and only where the field is still exactly
+  the seed's old text. **Rejected:** replacing the word wherever it appears (it would rewrite what
+  people wrote) and dropping the saved copy (it would lose their edits).
+- **Decided:** the smoke guard has an allow-list, and `src/agents/`, `src/store/seed/agents.js` and the
+  phrases "software agent" and "AI agent" are already on it, so the software-agents work is not blocked.
