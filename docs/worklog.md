@@ -1730,3 +1730,18 @@ its file; about twenty-five Opus agents at medium effort built; one Opus integra
 - **Next:** run width-check, card-check and the full `nav-check`, then merge. New text about software
   agents is allowed in `AGENT_ALLOW` in `test/smoke.js`.
 - **Held/blocked:** none.
+
+## 2027-01-01 — integrator, W23.1: Specialist merged, reviewed and gated
+- **Changed:** `w23/specialist` (`e9faf45`) merged by fast-forward into `claude/project-thread-7qce8c`.
+  `4d3f8ad`: in `src/store/staffWords.js`, a saved condition or ticket answer that holds the option
+  "Support Agent" on the two hire forms follows it to "Support Specialist". The option's text is its
+  stored value, so a field shown only for that answer would have stopped showing.
+- **Gates:** on `4d3f8ad`, all exit 0: smoke 3476, engines 489, contrast 29/29, build, render-check 49
+  routes, width-check 19 routes and 2 pop-ups, card-check 27, search 275, portal-addresses 76, deletes
+  40 kinds, catalog-guards 38, and all 13 nav maps: 1,295 destinations, 1,291 reached, 0 failed, 4
+  marked not replayable by clicking. Outputs in `/tmp/scratch/int23/gates/`.
+- **Not verified:** any browser but Chromium; macOS. The landing pictures were not retaken: no screen
+  changed after they were.
+- **Tests changed:** one engine check added for the option's condition and answer.
+- **Next:** push and open the pull request.
+- **Held/blocked:** none.

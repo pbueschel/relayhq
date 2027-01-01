@@ -1057,3 +1057,10 @@ approved, `N2` to change.
   people wrote) and dropping the saved copy (it would lose their edits).
 - **Decided:** the smoke guard has an allow-list, and `src/agents/`, `src/store/seed/agents.js` and the
   phrases "software agent" and "AI agent" are already on it, so the software-agents work is not blocked.
+
+## 2027-01-01 — What follows a renamed form option in a saved copy (W23.1, integrator)
+
+- **Decided:** on the New hire and Role change forms, a condition and a ticket's stored answer that hold
+  "Support Agent" move with the option. They are picks from a list, not writing. A ticket's title and
+  description built from that answer stay as submitted, and so does a copy of the form under another id.
+  **Rejected:** keeping the old option text beside a new label; form options have no separate label.
