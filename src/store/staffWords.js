@@ -16,7 +16,7 @@
  * test/fixtures/staff-words-v9.json.
  */
 const ROWS = [
-  ['Support Agent', 'Support Specialist', '', ['agents/usr-devon,usr-nadia,usr-sam/title', 'directory/usr-devon,usr-nadia,usr-sam/title', 'jobFunctions/support-agent/label', 'identityChanges/idc-title/attributes/title', 'subforms/sf-new-hire/fields/nh-function/options/*', 'subforms/sf-svc-role-change/fields/rc-new-function/options/*', 'automations/auto-onboarding/sample/hire/title', 'automationRuns/*/steps/*/output/hire/title', 'automationRuns/*/steps/*/input/hire/title', 'automationRuns/*/steps/*/output/enrollment/curriculum', 'curricula/cur-support-agent/name', 'activity/act-0007/targetLabel']],
+  ['Support Agent', 'Support Specialist', '', ['agents/usr-devon,usr-nadia,usr-sam/title', 'directory/usr-devon,usr-nadia,usr-sam/title', 'jobFunctions/support-agent/label', 'identityChanges/idc-title/attributes/title', 'subforms/sf-new-hire/fields/nh-function/options/*', 'subforms/sf-svc-role-change/fields/rc-new-function/options/*', 'tickets/*/answers/nh-function,rc-new-function', 'automations/auto-onboarding/sample/hire/title', 'automationRuns/*/steps/*/output/hire/title', 'automationRuns/*/steps/*/input/hire/title', 'automationRuns/*/steps/*/output/enrollment/curriculum', 'curricula/cur-support-agent/name', 'activity/act-0007/targetLabel']],
   ['Support Agent (new)', 'Support Specialist (new)', '', ['agents/usr-sam/title', 'directory/usr-sam/title']],
   ['Support Agent (new) · Support · reports to Lisa Park', 'Support Specialist (new) · Support · reports to Lisa Park', '', ['syncRuns/syn-joiner/entries/*/detail']],
   ['agent workspace', 'workspace', 'nydd0j', ['knowledge/kb-sso-explained/body']],
@@ -90,8 +90,26 @@ function mapAt(value, path, fn) {
   return next;
 }
 
+/** The form and question whose option 'Support Agent' was renamed: an option's text IS its stored value. */
+const RENAMED_OPTION = { 'sf-new-hire': 'nh-function', 'sf-svc-role-change': 'rc-new-function' };
+
+/** A condition someone built on that question follows the option it names, or the field it guards
+ * would never show again. A condition on any other question, or in a copy of the form, stays. */
+function followOption(state) {
+  if (!Array.isArray(state?.subforms)) return state;
+  let moved = false;
+  const subforms = state.subforms.map(form => {
+    const question = RENAMED_OPTION[form?.id];
+    const points = f => f?.showIf?.fieldId === question && f.showIf.value === 'Support Agent';
+    if (!question || !Array.isArray(form.fields) || !form.fields.some(points)) return form;
+    moved = true;
+    return { ...form, fields: form.fields.map(f => (points(f) ? { ...f, showIf: { ...f.showIf, value: 'Support Specialist' } } : f)) };
+  });
+  return moved ? { ...state, subforms } : state;
+}
+
 export function staffAreSpecialists(state) {
-  let next = state;
+  let next = followOption(state);
   for (const [from, to, sum, addresses] of ROWS) {
     const swap = text => (sum
       ? (sumOf(text) === sum ? text.replace(from, () => to) : text)

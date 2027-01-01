@@ -1353,6 +1353,19 @@ const T0 = '2026-08-16T09:00:00.000Z';
     mine.tickets.push({ ...mine.tickets[0], id: 'tkt-mine', title: 'Support Agent', description: 'The next agent should call.' });
     const kept = load9(mine);
     ok('schema: text the person edited or wrote in a v9 blob is not rewritten', JSON.stringify(kept) === JSON.stringify(mine));
+    /* An option's text is its stored value, so what points at the renamed option moves with it. */
+    const form9 = JSON.parse(JSON.stringify(seed));
+    const hire = form9.subforms.find(f => f.id === 'sf-new-hire');
+    hire.fields.find(f => f.id === 'nh-function').options[0] = 'Support Agent';
+    hire.fields.push({ id: 'my-desk', type: 'text', label: 'Desk', showIf: { fieldId: 'nh-function', op: 'eq', value: 'Support Agent' } });
+    hire.fields.push({ id: 'my-own', type: 'text', label: 'Own', showIf: { fieldId: 'my-select', op: 'eq', value: 'Support Agent' } });
+    form9.tickets.push({ ...form9.tickets[0], id: 'tkt-hire', answers: { 'nh-function': 'Support Agent', 'nh-notes': 'Support Agent' } });
+    const form10 = load9(form9);
+    const field = id => form10.subforms.find(f => f.id === 'sf-new-hire').fields.find(f => f.id === id);
+    const answers = form10.tickets.find(r => r.id === 'tkt-hire').answers;
+    ok('schema: a condition and an answer that hold the renamed option follow it; a person\'s own do not',
+      field('nh-function').options.includes(field('my-desk').showIf.value) && field('my-own').showIf.value === 'Support Agent'
+      && answers['nh-function'] === 'Support Specialist' && answers['nh-notes'] === 'Support Agent', JSON.stringify([field('my-desk'), field('my-own'), answers]));
     ok('schema: …and no id, role or job function moved',
       kept.directory.find(p => p.id === 'usr-sam').role === 'agent' && kept.jobFunctions.some(j => j.id === 'support-agent') && kept.curricula.some(c => c.id === 'cur-support-agent'));
   } finally {
